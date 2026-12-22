@@ -221,7 +221,7 @@ function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { fiel
       <button onClick={() => setOpen(true)} className="group w-full rounded-xl border border-dashed border-line bg-white/60 px-3 py-2.5 text-right transition hover:border-accent dark:bg-surface/40">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-medium">{field.label}</span>
-          <span className={`chip text-[11px] ${filled ? "border-accent/40 text-accent" : "text-muted"}`}>{filled ? TAG_LABELS[tag] : "ناقص"}</span>
+          <span className={`chip text-[11px] ${filled ? "border-accent/40 text-accent" : "text-muted"}`}>{filled ? TAG_LABELS[(row?.tag as Tag) ?? "MISSING"] : "ناقص"}</span>
         </div>
         <p className="mt-0.5 text-xs text-muted">{field.question}</p>
       </button>
@@ -233,7 +233,7 @@ function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { fiel
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold">{field.label}</h3>
-          <span className={`chip text-[11px] ${filled ? "border-accent/40 text-accent" : "text-muted"}`}>{TAG_LABELS[tag]}</span>
+          <span className={`chip text-[11px] ${filled ? "border-accent/40 text-accent" : "text-muted"}`}>{TAG_LABELS[(row?.tag as Tag) ?? "MISSING"]}</span>
           {confidence && <span className="text-[11px] text-muted">ثقة {CONFIDENCE_LABELS[confidence]}</span>}
           {row?.source && <span className="text-[11px] text-muted">· له مصدر</span>}
           {row?.version ? <span className="text-[11px] text-muted">· إصدار {row.version}</span> : null}
