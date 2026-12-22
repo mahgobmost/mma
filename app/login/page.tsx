@@ -42,7 +42,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="mt-6 text-sm text-muted">
-          مفيش حساب؟ <Link className="font-medium underline underline-offset-4" href="/signup/" style={{ color: "var(--accent)" }}>إنشاء حساب</Link>
+          مفيش حساب؟ <Link className="font-medium underline underline-offset-4" href="/signup/" style={{ color: "var(--primary)" }}>إنشاء حساب</Link>
         </p>
         {!EMAIL_CONFIRMATION_ENABLED && (
           <p className="mt-8 text-xs leading-relaxed text-muted">
