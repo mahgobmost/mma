@@ -4,41 +4,77 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { BRAND_BRAIN_SECTIONS, type FieldDef } from "@/lib/brand-brain/catalog";
-import { completeness, missingFields, validateWrite, type FieldRow, type Tag, type Confidence, TAG_LABELS, CONFIDENCE_LABELS } from "@/lib/brand-brain/rules";
+import {
+  completeness,
+  missingFields,
+  readableDbError,
+  validateWrite,
+  TAG_LABELS,
+  CONFIDENCE_LABELS,
+  type Confidence,
+  type FieldRow,
+  type SectionLike,
+  type Tag,
+} from "@/lib/brand-brain/rules";
 
+type FieldDef = { key: string; label: string; type: string; question: string; columns: { key: string; label: string }[] | null };
+type Section = { key: string; label: string; fields: FieldDef[] };
 type Project = { id: string; product_name: string; country: string; status: string };
 
 function BrandBrain() {
   const params = useSearchParams();
   const projectId = params.get("id") ?? "";
   const [project, setProject] = useState<Project | null>(null);
+  const [sections, setSections] = useState<Section[]>([]);
   const [rows, setRows] = useState<FieldRow[]>([]);
-  const [active, setActive] = useState(BRAND_BRAIN_SECTIONS[0]?.key ?? "company");
+  const [active, setActive] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!projectId) return;
+    if (!projectId) { setLoading(false); return; }
     const sb = supabase();
-    const { data: p } = await sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle();
-    const { data: f, error } = await sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,confidence").eq("project_id", projectId);
-    if (error) setError("مقدرناش نقرأ البراند برين.");
-    setProject(p as Project | null);
-    setRows((f ?? []) as FieldRow[]);
+    setLoading(true);
+    const [pRes, secRes, defRes, rowRes] = await Promise.all([
+      sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle(),
+      sb.from("brand_brain_sections").select("key,label,order_no").order("order_no"),
+      sb.from("brand_brain_field_defs").select("section_key,field_key,label,field_type,missing_question,columns,order_no").order("order_no"),
+      sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,confidence").eq("project_id", projectId),
+    ]);
+    if (pRes.error) setError(readableDbError(pRes.error.message));
+    else if (!pRes.data) setError("المشروع مش موجود أو مش من حقك تشوفه.");
+    const defs = (defRes.data ?? []) as Array<{ section_key: string; field_key: string; label: string; field_type: string; missing_question: string; columns: { key: string; label: string }[] | null }>;
+    const built: Section[] = ((secRes.data ?? []) as Array<{ key: string; label: string }>).map((s) => ({
+      key: s.key,
+      label: s.label,
+      fields: defs.filter((d) => d.section_key === s.key).map((d) => ({
+        key: d.field_key, label: d.label, type: d.field_type, question: d.missing_question, columns: d.columns,
+      })),
+    }));
+    setProject((pRes.data as Project) ?? null);
+    setSections(built);
+    setRows((rowRes.data ?? []) as FieldRow[]);
+    setActive((prev) => prev || built[0]?.key || "");
+    setLoading(false);
   }, [projectId]);
 
   useEffect(() => { load(); }, [load]);
 
-  const stats = useMemo(() => completeness(rows), [rows]);
-  const missing = useMemo(() => missingFields(rows), [rows]);
-  const section = BRAND_BRAIN_SECTIONS.find((s) => s.key === active) ?? BRAND_BRAIN_SECTIONS[0];
+  const sectionLikes: SectionLike[] = useMemo(
+    () => sections.map((s) => ({ key: s.key, label: s.label, fields: s.fields.map((f) => ({ key: f.key, label: f.label, question: f.question })) })),
+    [sections],
+  );
+  const stats = useMemo(() => completeness(rows, sectionLikes), [rows, sectionLikes]);
+  const missing = useMemo(() => missingFields(rows, sectionLikes), [rows, sectionLikes]);
+  const section = sections.find((s) => s.key === active) ?? sections[0];
 
   async function save(field: FieldDef, payload: { value: unknown; tag: Tag; source: string; confidence: Confidence | null }) {
     if (!section) return;
     const errors = validateWrite({ tag: payload.tag, source: payload.source || null, value: payload.value });
-    if (errors.length) { setError(errors.join(" · ")); return; }
-    setError(null); setSaving(field.key);
+    if (errors.length) { setError(errors.join(" · ")); setNotice(null); return; }
+    setError(null); setNotice(null); setSaving(field.key);
     const { error } = await supabase().rpc("bb_write", {
       p_project: projectId,
       p_section: section.key,
@@ -52,16 +88,20 @@ function BrandBrain() {
       p_author: "user",
     });
     setSaving(null);
-    if (error) setError(error.message.includes("tag_promotion_requires_approval") ? "ترقية الوسم لـFACT محتاجة موافقة معتمدة أولًا." : error.message);
-    else load();
+    if (error) { setError(readableDbError(error.message)); return; }
+    setNotice(`اتحفظ «${field.label}» كإصدار جديد.`);
+    await load();
   }
 
-  if (!projectId) return <p className="p-6 text-sm text-muted">اختار مشروع من الداشبورد.</p>;
-  if (!section) return <p className="p-6 text-sm text-muted">الكتالوج فاضي.</p>;
+  if (!projectId) return <Shell title="البراند برين"><p className="text-sm text-muted">اختار مشروع من الداشبورد.</p></Shell>;
+  if (loading) return <Shell title="البراند برين"><p className="text-sm text-muted">بيتحمّل…</p></Shell>;
+  if (error && !project) return <Shell title="البراند برين"><p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30">{error}</p></Shell>;
+  if (sections.length === 0) return <Shell title="البراند برين"><p className="text-sm text-muted">كتالوج البراند برين مش متسجل في القاعدة. طبّق ميجريشن الـseed.</p></Shell>;
 
   return (
     <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}>
       {error && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}
 
       <div className="card mb-4 border-line bg-white p-4 dark:bg-surface">
         <div className="flex items-center justify-between text-sm">
@@ -84,7 +124,7 @@ function BrandBrain() {
         </nav>
 
         <div className="flex flex-col gap-3">
-          {section.fields.map((f) => {
+          {section?.fields.map((f) => {
             const row = rows.find((r) => r.section_key === section.key && r.field_key === f.key && r.item_key === "default");
             return <FieldCard key={f.key} field={f} row={row} saving={saving === f.key} onSave={(p) => save(f, p)} />;
           })}
@@ -108,10 +148,10 @@ function BrandBrain() {
 }
 
 function FieldCard({ field, row, saving, onSave }: { field: FieldDef; row?: FieldRow; saving: boolean; onSave: (p: { value: unknown; tag: Tag; source: string; confidence: Confidence | null }) => void }) {
-  const [value, setValue] = useState<string>(() => (typeof row?.value === "string" ? row.value : row?.value ? JSON.stringify(row.value) : ""));
-  const [tag, setTag] = useState<Tag>((row?.tag as Tag) ?? "MISSING");
-  const [source, setSource] = useState(row?.source ?? "");
-  const [confidence, setConfidence] = useState<Confidence | "">((row?.confidence as Confidence) ?? "");
+  const [value, setValue] = useState("");
+  const [tag, setTag] = useState<Tag>("MISSING");
+  const [source, setSource] = useState("");
+  const [confidence, setConfidence] = useState<Confidence | "">("");
 
   useEffect(() => {
     setValue(typeof row?.value === "string" ? row.value : row?.value ? JSON.stringify(row.value) : "");
@@ -124,7 +164,9 @@ function FieldCard({ field, row, saving, onSave }: { field: FieldDef; row?: Fiel
     <div className="card border-line bg-white p-4 dark:bg-surface">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{field.label}</h3>
-        <span className="text-xs text-muted">{TAG_LABELS[tag]}{row?.confidence ? ` · ثقة ${CONFIDENCE_LABELS[row.confidence]}` : ""}</span>
+        <span className="text-xs text-muted">
+          {TAG_LABELS[tag]}{confidence ? ` · ثقة ${CONFIDENCE_LABELS[confidence]}` : ""}{row?.source ? " · له مصدر" : ""}
+        </span>
       </div>
       {field.type === "longtext" ? (
         <textarea className="field-input min-h-24" value={value} onChange={(e) => setValue(e.target.value)} placeholder={field.question} />

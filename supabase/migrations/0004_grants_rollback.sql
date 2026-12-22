@@ -1,0 +1,10 @@
+revoke select, insert, update, delete on all tables in schema public from authenticated;
+revoke select on all tables in schema public from anon;
+revoke all on all tables in schema public from service_role;
+revoke usage, select on all sequences in schema public from authenticated, service_role;
+revoke execute on all functions in schema public from authenticated, service_role;
+alter default privileges in schema public revoke select, insert, update, delete on tables from authenticated;
+alter default privileges in schema public revoke select on tables from anon;
+alter default privileges in schema public revoke all on tables from service_role;
+alter default privileges in schema public revoke usage, select on sequences from authenticated, service_role;
+alter default privileges in schema public revoke execute on functions from authenticated, service_role;
