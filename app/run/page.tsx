@@ -9,6 +9,18 @@ import { requiresApprovalAfter } from "@/lib/runs/state-machine";
 
 type Project = { id: string; product_name: string; country: string; status: string };
 type Run = { id: string; mode: string; status: string; started_at: string | null; finished_at: string | null; cost_usd: number; created_at: string };
+type StageOutput = {
+  id: string;
+  run_stage_id: string;
+  claims: Array<{ text: string; tag: string; source?: string | null; confidence?: number | null }>;
+  missing: string[];
+  assumptions: Array<{ text: string; tag: string; source?: string | null }>;
+  body: string | null;
+  self_score: { quality_score?: number } | null;
+  next_action: string | null;
+  created_at: string;
+};
+
 type Stage = { id: string; stage_no: number; agent_key: string; status: string; score: number | null; rounds: number; started_at: string | null; finished_at: string | null };
 
 const RUN_STATUS: Record<string, string> = {
@@ -35,6 +47,7 @@ function Runs() {
   const [project, setProject] = useState<Project | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);
+  const [outputs, setOutputs] = useState<StageOutput[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notApplied, setNotApplied] = useState(false);
@@ -88,7 +101,18 @@ function Runs() {
       const sRes = await sb.from("run_stages").select("id,stage_no,agent_key,status,score,rounds,started_at,finished_at")
         .eq("run_id", latest.id).order("stage_no");
       if (sRes.error) setError(sRes.error.message);
-      setStages((sRes.data ?? []) as Stage[]);
+      const stageRows = (sRes.data ?? []) as Stage[];
+      setStages(stageRows);
+      if (stageRows.length) {
+        const oRes = await sb
+          .from("stage_outputs")
+          .select("id,run_stage_id,claims,missing,assumptions,body,self_score,next_action,created_at")
+          .in("run_stage_id", stageRows.map((x) => x.id))
+          .order("created_at", { ascending: false });
+        if (!oRes.error) setOutputs((oRes.data ?? []) as StageOutput[]);
+      } else {
+        setOutputs([]);
+      }
     } else {
       setStages([]);
     }
@@ -200,6 +224,71 @@ function Runs() {
               </table>
               {stages.length === 0 && <div className="empty m-4"><p className="empty-title">التشغيل ده مفيش له مراحل مسجلة لسه</p></div>}
             </div>
+
+            {outputs.length > 0 && (
+              <section className="mt-8">
+                <h2 className="mb-3">مخرجات المراحل</h2>
+                {outputs.map((o) => {
+                  const stage = stages.find((x) => x.id === o.run_stage_id);
+                  return (
+                    <article key={o.id} className="mb-4 border border-line">
+                      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-[var(--background)] px-4 py-2">
+                        <span className="text-sm font-semibold">
+                          المرحلة {stage?.stage_no} · {stage?.agent_key}
+                        </span>
+                        <span className="text-xs text-muted tabular">
+                          {o.self_score?.quality_score !== undefined ? `الجودة ${o.self_score.quality_score}/10 · ` : ""}
+                          {new Date(o.created_at).toLocaleString("ar-EG")}
+                        </span>
+                      </header>
+                      <div className="px-4 py-3">
+                        {o.body && <p className="mb-3 whitespace-pre-wrap text-sm">{o.body}</p>}
+
+                        {o.claims.length > 0 && (
+                          <>
+                            <h3 className="stat-label mb-1">حقائق ({o.claims.length})</h3>
+                            <ul className="mb-3 space-y-1 text-sm">
+                              {o.claims.map((c, i) => (
+                                <li key={i} className="flex flex-wrap gap-2">
+                                  <span className="status" data-tone="ok">{c.tag}</span>
+                                  <span>{c.text}</span>
+                                  <span className="text-xs text-muted">مصدر: {c.source ?? "—"}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+
+                        {o.assumptions.length > 0 && (
+                          <>
+                            <h3 className="stat-label mb-1">افتراضات ({o.assumptions.length})</h3>
+                            <ul className="mb-3 space-y-1 text-sm">
+                              {o.assumptions.map((c, i) => (
+                                <li key={i} className="flex flex-wrap gap-2">
+                                  <span className="status" data-tone="warn">{c.tag}</span>
+                                  <span>{c.text}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+
+                        {o.missing.length > 0 && (
+                          <>
+                            <h3 className="stat-label mb-1">ناقص ({o.missing.length})</h3>
+                            <ul className="mb-3 list-disc space-y-1 ps-5 text-sm text-muted">
+                              {o.missing.map((m, i) => <li key={i}>{m}</li>)}
+                            </ul>
+                          </>
+                        )}
+
+                        {o.next_action && <p className="text-xs text-muted">الخطوة الجاية: {o.next_action}</p>}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            )}
           </section>
         </>
       )}
