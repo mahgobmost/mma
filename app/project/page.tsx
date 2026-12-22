@@ -142,7 +142,7 @@ function BrandBrain() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-        <nav className="card h-fit border-line bg-white p-2 text-sm dark:bg-surface">
+        <nav className="card h-fit p-2 text-sm lg:sticky lg:top-20">
           {stats.sections.map((s) => (
             <button key={s.key} onClick={() => setActive(s.key)}
               className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-right ${active === s.key ? "bg-accent/15 text-accent" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>
@@ -151,7 +151,7 @@ function BrandBrain() {
           ))}
         </nav>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           {section?.fields.map((f) => {
             const row = rows.find((r) => r.section_key === section.key && r.field_key === f.key && r.item_key === "default");
             return <FieldCard key={f.key} field={f} row={row} projectId={projectId} sectionKey={section.key} saving={saving === f.key} onSave={(p) => save(f, p)} />;
@@ -159,7 +159,7 @@ function BrandBrain() {
         </div>
       </div>
 
-      <section className="card mt-6 border-line bg-white p-4 dark:bg-surface">
+      <section className="card mt-6 p-4">
         <h2 className="mb-2 font-semibold">الناقص ({missing.length})</h2>
         {missing.length === 0 ? <p className="text-sm text-accent">كل الحقول مكتملة.</p> : (
           <ul className="space-y-2 text-sm">
@@ -182,6 +182,7 @@ function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { fiel
   const [source, setSource] = useState("");
   const [confidence, setConfidence] = useState<Confidence | "">("");
   const [showHistory, setShowHistory] = useState(false);
+  const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<Array<{ version: number; tag: string; source: string | null; reason: string | null; created_at: string; value: unknown }> | null>(null);
 
   useEffect(() => {
@@ -196,6 +197,7 @@ function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { fiel
     setTag((row?.tag as Tag) ?? "MISSING");
     setSource(row?.source ?? "");
     setConfidence((row?.confidence as Confidence) ?? "");
+    if (row) setOpen(true);
   }, [row, field.type]);
 
   async function loadHistory() {
@@ -212,14 +214,31 @@ function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { fiel
   }
 
   const value = field.type === "list" ? items : text;
+  const filled = !!row;
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="group w-full rounded-xl border border-dashed border-line bg-white/60 px-3 py-2.5 text-right transition hover:border-accent dark:bg-surface/40">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium">{field.label}</span>
+          <span className={`chip text-[11px] ${filled ? "border-accent/40 text-accent" : "text-muted"}`}>{filled ? TAG_LABELS[tag] : "ناقص"}</span>
+        </div>
+        <p className="mt-0.5 text-xs text-muted">{field.question}</p>
+      </button>
+    );
+  }
 
   return (
-    <div className="card border-line bg-white p-4 dark:bg-surface">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{field.label}</h3>
-        <span className="text-xs text-muted">
-          {TAG_LABELS[tag]}{confidence ? ` · ثقة ${CONFIDENCE_LABELS[confidence]}` : ""}{row?.source ? " · له مصدر" : ""}{row?.version ? ` · إصدار ${row.version}` : ""}
-        </span>
+    <div className="card p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold">{field.label}</h3>
+          <span className={`chip text-[11px] ${filled ? "border-accent/40 text-accent" : "text-muted"}`}>{TAG_LABELS[tag]}</span>
+          {confidence && <span className="text-[11px] text-muted">ثقة {CONFIDENCE_LABELS[confidence]}</span>}
+          {row?.source && <span className="text-[11px] text-muted">· له مصدر</span>}
+          {row?.version ? <span className="text-[11px] text-muted">· إصدار {row.version}</span> : null}
+        </div>
+        <button onClick={() => setOpen(false)} className="text-[11px] text-muted hover:text-accent">طيّ</button>
       </div>
 
       {field.type === "list" ? (
@@ -240,29 +259,27 @@ function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { fiel
               </div>
             </div>
           ))}
-          <button onClick={() => setItems([...items, {}])} className="self-start rounded-lg border border-line px-3 py-1.5 text-xs">+ ضيف صف</button>
+          <button onClick={() => setItems([...items, {}])} className="btn btn-ghost self-start">+ ضيف صف</button>
         </div>
       ) : field.type === "longtext" ? (
-        <textarea className="field-input min-h-24" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
+        <textarea className="field-input min-h-20" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
       ) : (
         <input className="field-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
       )}
 
-      <div className="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_1.4fr_auto_auto]">
-        <select className="field-input" value={tag} onChange={(e) => setTag(e.target.value as Tag)}>
+      <div className="mt-2 grid gap-2 md:grid-cols-[7rem_7rem_1fr_auto_auto]">
+        <select className="field-input !py-1.5 text-xs" value={tag} onChange={(e) => setTag(e.target.value as Tag)}>
           {(Object.keys(TAG_LABELS) as Tag[]).map((t) => <option key={t} value={t}>{TAG_LABELS[t]}</option>)}
         </select>
-        <select className="field-input" value={confidence} onChange={(e) => setConfidence(e.target.value as Confidence | "")}>
+        <select className="field-input !py-1.5 text-xs" value={confidence} onChange={(e) => setConfidence(e.target.value as Confidence | "")}>
           <option value="">درجة الثقة</option>
           {(Object.keys(CONFIDENCE_LABELS) as Confidence[]).map((c) => <option key={c} value={c}>{CONFIDENCE_LABELS[c]}</option>)}
         </select>
-        <input className="field-input" placeholder="المصدر (مطلوب لحقيقة)" value={source} onChange={(e) => setSource(e.target.value)} />
-        <button disabled={saving} onClick={() => onSave({ value, tag, source, confidence: confidence || null })}
-          className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-ink disabled:opacity-50">
+        <input className="field-input !py-1.5 text-xs" placeholder="المصدر (مطلوب لحقيقة)" value={source} onChange={(e) => setSource(e.target.value)} />
+        <button disabled={saving} onClick={() => onSave({ value, tag, source, confidence: confidence || null })} className="btn btn-primary">
           {saving ? "بيحفظ…" : "حفظ"}
         </button>
-        <button onClick={() => { setShowHistory((v) => !v); if (!showHistory) loadHistory(); }}
-          className="rounded-lg border border-line px-3 py-2 text-xs">السجل</button>
+        <button onClick={() => { setShowHistory((v) => !v); if (!showHistory) loadHistory(); }} className="btn btn-ghost">السجل</button>
       </div>
 
       {showHistory && (
