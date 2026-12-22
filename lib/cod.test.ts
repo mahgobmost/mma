@@ -7,7 +7,7 @@ describe("codCpa", () => {
   it("computes the documented formula", () => {
     const r = codCpa(base);
     expect(r.status).toBe("OK");
-    if (r.status === "OK") expect(r.cpa).toBe(213.2); // 0.8*(0.9*(500-150-60) - 0.1*40)
+    if (r.status === "OK") expect(r.cpa).toBe(205.6); // 0.8*(0.9*(500-150-60) - 0.1*40)
   });
   it("handles delivery rate 0", () => {
     const r = codCpa({ ...base, deliveryRate: 0 });

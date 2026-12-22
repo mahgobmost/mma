@@ -4,7 +4,11 @@ import type { NextConfig } from "next";
 // middleware are available; there is no static export.
 const nextConfig: NextConfig = {
   images: { unoptimized: true },
-  typescript: { ignoreBuildErrors: false },
+  turbopack: {
+    rules: {
+      "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
+    },
+  },
 };
 
 export default nextConfig;

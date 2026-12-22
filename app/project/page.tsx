@@ -14,7 +14,7 @@ function BrandBrain() {
   const projectId = params.get("id") ?? "";
   const [project, setProject] = useState<Project | null>(null);
   const [rows, setRows] = useState<FieldRow[]>([]);
-  const [active, setActive] = useState(BRAND_BRAIN_SECTIONS[0].key);
+  const [active, setActive] = useState(BRAND_BRAIN_SECTIONS[0]?.key ?? "company");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
 
@@ -32,9 +32,10 @@ function BrandBrain() {
 
   const stats = useMemo(() => completeness(rows), [rows]);
   const missing = useMemo(() => missingFields(rows), [rows]);
-  const section = BRAND_BRAIN_SECTIONS.find((s) => s.key === active)!;
+  const section = BRAND_BRAIN_SECTIONS.find((s) => s.key === active) ?? BRAND_BRAIN_SECTIONS[0];
 
   async function save(field: FieldDef, payload: { value: unknown; tag: Tag; source: string; confidence: Confidence | null }) {
+    if (!section) return;
     const errors = validateWrite({ tag: payload.tag, source: payload.source || null, value: payload.value });
     if (errors.length) { setError(errors.join(" · ")); return; }
     setError(null); setSaving(field.key);
@@ -56,6 +57,7 @@ function BrandBrain() {
   }
 
   if (!projectId) return <p className="p-6 text-sm text-muted">اختار مشروع من الداشبورد.</p>;
+  if (!section) return <p className="p-6 text-sm text-muted">الكتالوج فاضي.</p>;
 
   return (
     <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}>
