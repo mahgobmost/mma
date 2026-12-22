@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { APP_TAGLINE_AR, PRODUCT_NAME, isConfigured } from "@/lib/config";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function LoginPage() {
   return (
     <main className="app-frame"><div className="app-workspace"><div className="container-page auth-grid">
       <section className="auth-form order-1 lg:order-2">
-        <p className="wordmark mb-6">{PRODUCT_NAME}</p>
+        <div className="mb-6 flex items-center justify-between"><p className="wordmark">{PRODUCT_NAME}</p><ThemeToggle variant="inline" /></div>
         <p className="mb-8 text-sm text-muted lg:hidden">برين واحد لكل قرار تسويقي — بحث وتموضع ورسائل ومحتوى من نفس السياق.</p>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div>

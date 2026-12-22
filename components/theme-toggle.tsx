@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export function ThemeToggle() {
+export function ThemeToggle({ variant = "float" }: { variant?: "float" | "inline" }) {
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
   function toggle() {
@@ -15,7 +15,8 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label="تبديل الوضع الليلي"
       title={dark ? "الوضع النهاري" : "الوضع الليلي"}
-      className="fixed bottom-6 left-6 z-50 grid h-9 w-9 place-items-center border text-sm" style={{ borderColor: "var(--border)", borderRadius: "var(--radius-md)", background: "var(--card)", color: "var(--muted-foreground)" }}
+      className="theme-toggle grid h-9 w-9 place-items-center border text-sm"
+      data-variant={variant} style={{ borderColor: "var(--border)", borderRadius: "var(--radius-md)", background: "var(--card)", color: "var(--muted-foreground)" }}
     >
       {dark ? "☀︎" : "☾"}
     </button>

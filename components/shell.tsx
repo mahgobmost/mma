@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const NAV = [
   { href: "/dashboard", label: "المشاريع" },
@@ -40,6 +41,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
           </div>
           <div className="flex items-center gap-3">
             {actions}
+            <ThemeToggle variant="inline" />
             <button onClick={signOut} className="btn btn-quiet">خروج</button>
           </div>
         </div>

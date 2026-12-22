@@ -557,6 +557,16 @@ select.field-input { padding-inline-end: 28px; }
   white-space: nowrap;
 }
 
+/* ---------- theme toggle: floats on desktop, sits in the flow's safe area on phones ---------- */
+
+.theme-toggle { position: fixed; left: 24px; bottom: 24px; z-index: 50; }
+/* on phones the toggle lives in the header flow so it never floats over a block */
+.theme-toggle[data-variant="inline"] { display: none; }
+@media (max-width: 767px) {
+  .theme-toggle[data-variant="float"] { display: none; }
+  .theme-toggle[data-variant="inline"] { display: grid; position: static; }
+}
+
 /* ---------- motion ---------- */
 
 @keyframes rise {
