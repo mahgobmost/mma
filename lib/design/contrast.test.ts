@@ -19,7 +19,11 @@ const darkBlock = block(".dark {");
 
 function parse(src: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of src.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) out[m[1]] = m[2].trim();
+  for (const m of src.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) {
+    const key = m[1];
+    const value = m[2];
+    if (key && value) out[key] = value.trim();
+  }
   return out;
 }
 
@@ -27,7 +31,8 @@ function resolve(name: string, vals: Record<string, string>, depth = 0): string 
   const v = vals[name];
   if (!v) return null;
   const ref = v.match(/^var\(--([a-z0-9-]+)\)$/);
-  if (ref && depth < 5) return resolve(ref[1], vals, depth + 1);
+  const refName = ref?.[1];
+  if (refName && depth < 5) return resolve(refName, vals, depth + 1);
   return v;
 }
 
