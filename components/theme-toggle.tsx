@@ -14,9 +14,10 @@ export function ThemeToggle() {
     <button
       onClick={toggle}
       aria-label="تبديل الوضع الليلي"
-      className="fixed bottom-5 left-5 z-50 rounded-full border border-line bg-white px-3 py-2 text-xs shadow-sm dark:bg-surface dark:text-white"
+      title={dark ? "الوضع النهاري" : "الوضع الليلي"}
+      className="fixed bottom-4 left-4 z-50 grid h-9 w-9 place-items-center rounded-full border border-line bg-white/90 text-sm text-muted shadow-sm backdrop-blur transition hover:border-accent hover:text-accent dark:bg-surface/90"
     >
-      {dark ? "☀︎ نهاري" : "☾ ليلي"}
+      {dark ? "☀︎" : "☾"}
     </button>
   );
 }
