@@ -1,0 +1,99 @@
+export type FieldType = "text" | "longtext" | "list";
+export type FieldDef = { key: string; label: string; type: FieldType; question: string; columns?: { key: string; label: string }[] };
+export type SectionDef = { key: string; label: string; fields: FieldDef[] };
+
+export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
+  { key: "company", label: "الشركة", fields: [
+    { key: "brand_name", label: "اسم البراند", type: "text", question: "إيه الاسم التجاري اللي بيظهر للعميل؟" },
+    { key: "legal_name", label: "الاسم القانوني", type: "text", question: "الاسم القانوني المسجل إيه؟" },
+    { key: "country", label: "البلد", type: "text", question: "الشركة مسجلة في أي بلد؟" },
+    { key: "category", label: "المجال", type: "text", question: "المجال/الفئة اللي بتشتغل فيها إيه؟" },
+    { key: "website", label: "الموقع", type: "text", question: "إيه رابط الموقع الرسمي؟" },
+    { key: "social", label: "السوشيال", type: "longtext", question: "إيه حسابات السوشيال الرسمية؟" },
+    { key: "business_model", label: "نموذج العمل", type: "longtext", question: "بتبيع إزاي: COD، اشتراك، جملة؟" },
+    { key: "market_type", label: "نوع السوق", type: "text", question: "B2C ولا B2B ولا الاتنين؟" },
+    { key: "business_goals", label: "أهداف البزنس", type: "longtext", question: "إيه أهداف البزنس بالأرقام للسنة الجاية؟" } ] },
+  { key: "products", label: "كتالوج المنتجات", fields: [
+    { key: "products", label: "المنتجات", type: "list", question: "إيه المنتجات وأسعارها وتكاليفها؟", columns: [
+      { key: "name", label: "الاسم" }, { key: "category", label: "الفئة" }, { key: "sku", label: "SKU" },
+      { key: "price", label: "السعر" }, { key: "cost", label: "التكلفة" }, { key: "shipping", label: "الشحن" },
+      { key: "return_cost", label: "تكلفة المرتجع" }, { key: "benefits", label: "الفوائد" },
+      { key: "features", label: "الخصائص" }, { key: "claims", label: "الادعاءات" }, { key: "constraints", label: "قيود" } ] } ] },
+  { key: "audience", label: "الجمهور", fields: [
+    { key: "persona", label: "البيرسونا", type: "longtext", question: "مين العميل الأساسي بسلوكه ومعتقده؟" },
+    { key: "segments", label: "الشرائح", type: "longtext", question: "إيه الشرائح الأساسية والثانوية؟" },
+    { key: "jtbd", label: "المهام (JTBD)", type: "longtext", question: "العميل بيحاول ينجز إيه فعليًا؟" },
+    { key: "awareness", label: "مستوى الوعي", type: "text", question: "الجمهور واعي بإيه: المشكلة، الحل، المنتج؟" },
+    { key: "sophistication", label: "مستوى تشبع السوق", type: "text", question: "السوق شاف عروض زي دي قبل كده؟" },
+    { key: "pains", label: "نقاط الألم (مرتبة)", type: "longtext", question: "أكبر ٥ آلام مرتبة بالدليل؟" },
+    { key: "desires", label: "الرغبات", type: "longtext", question: "إيه الحصيلة اللي بيتمناها؟" },
+    { key: "objections", label: "الاعتراضات (مرتبة)", type: "longtext", question: "إيه الاعتراضات مرتبة بأهميتها؟" },
+    { key: "triggers", label: "محفزات الشراء", type: "longtext", question: "إيه اللي بيخليه يشتري دلوقتي؟" },
+    { key: "language", label: "لغة الجمهور", type: "longtext", question: "إيه الكلمات اللي بيستخدمها فعليًا (بمصدر)؟" },
+    { key: "vocabulary", label: "المفردات", type: "longtext", question: "إيه المفردات المتكررة في كلامه (بمصدر)؟" },
+    { key: "emotional_drivers", label: "دوافع عاطفية", type: "longtext", question: "إيه الدافع العاطفي وراء الشراء؟" },
+    { key: "functional_drivers", label: "دوافع وظيفية", type: "longtext", question: "إيه الدافع الوظيفي؟" },
+    { key: "trust_signals", label: "إشارات الثقة", type: "longtext", question: "إيه اللي بيبني ثقته؟" } ] },
+  { key: "market", label: "السوق", fields: [
+    { key: "trends", label: "الترند", type: "longtext", question: "إيه الترندات الموثقة في السوق؟" },
+    { key: "seasonality", label: "الموسمية", type: "longtext", question: "إيه مواسم الطلب؟" },
+    { key: "demand", label: "الطلب", type: "longtext", question: "إيه حجم الطلب ومصدره؟" },
+    { key: "search_intent", label: "سيرش إنتنت", type: "longtext", question: "الناس بتدور على إيه؟" },
+    { key: "opportunities", label: "فرص", type: "longtext", question: "إيه الفرص المتاحة؟" },
+    { key: "threats", label: "تهديدات", type: "longtext", question: "إيه التهديدات؟" },
+    { key: "payment_reality", label: "واقع الدفع", type: "text", question: "الدفع عند الاستلام ولا كارت؟ إيه النسب؟" },
+    { key: "logistics_reality", label: "واقع الشحن", type: "text", question: "الشحن بيتم إزاي وبتكلفة كام ومدة كام؟" } ] },
+  { key: "competitors", label: "المنافسون", fields: [
+    { key: "competitors", label: "المنافسون", type: "list", question: "مين المنافسين وأسعارهم ورسائلهم ومصادرها؟", columns: [
+      { key: "name", label: "الاسم" }, { key: "url", label: "الرابط" }, { key: "offer", label: "العرض" },
+      { key: "prices", label: "الأسعار" }, { key: "messaging", label: "الرسائل" }, { key: "positioning", label: "التموضع" },
+      { key: "creative_style", label: "ستايل الكريتيف" }, { key: "strengths", label: "نقاط القوة" },
+      { key: "weaknesses", label: "نقاط الضعف" }, { key: "sources", label: "المصادر" } ] } ] },
+  { key: "strategy", label: "استراتيجية البراند", fields: [
+    { key: "mission", label: "الرسالة", type: "longtext", question: "رسالة البراند في سطر؟" },
+    { key: "vision", label: "الرؤية", type: "longtext", question: "الرؤية؟" },
+    { key: "values", label: "القيم", type: "longtext", question: "إيه القيم اللي بتوجّه القرارات؟" },
+    { key: "positioning", label: "التموضع", type: "longtext", question: "إيه التموضع المعتمد؟" },
+    { key: "brand_promise", label: "وعد البراند", type: "text", question: "الوعد اللي بتقدر تنفذه دايمًا؟" },
+    { key: "unique_mechanism", label: "الآلية الفريدة", type: "text", question: "إيه الآلية اللي بتخليك مختلف؟" },
+    { key: "personality", label: "شخصية البراند", type: "text", question: "شخصية البراند في ٣ صفات؟" },
+    { key: "archetype", label: "الأركيتايب", type: "text", question: "الأركيتايب؟" } ] },
+  { key: "messaging", label: "الرسائل", fields: [
+    { key: "core_message", label: "الرسالة الأساسية", type: "text", question: "الرسالة الأساسية؟" },
+    { key: "supporting_messages", label: "الرسائل المساندة", type: "longtext", question: "الرسائل المساندة؟" },
+    { key: "value_proposition", label: "القيمة المقترحة", type: "longtext", question: "القيمة المقترحة؟" },
+    { key: "elevator_pitch", label: "الإليفيتور بيتش", type: "longtext", question: "الإليفيتور بيتش؟" },
+    { key: "tone", label: "نبرة الصوت", type: "text", question: "النبرة إيه؟" },
+    { key: "vocabulary", label: "المفردات المسموحة", type: "longtext", question: "إيه المفردات المسموحة؟" },
+    { key: "banned_words", label: "الكلمات الممنوعة", type: "longtext", question: "إيه الكلمات الممنوعة؟ (بتتحقق آليًا)" } ] },
+  { key: "offers", label: "مكتبة العروض", fields: [
+    { key: "offers", label: "العروض", type: "longtext", question: "إيه العروض الحالية؟" },
+    { key: "bundles", label: "الباكدجات", type: "longtext", question: "إيه الباكدجات؟" },
+    { key: "guarantees", label: "الضمانات", type: "longtext", question: "إيه الضمان؟" },
+    { key: "bonuses", label: "البونصات", type: "longtext", question: "إيه البونصات؟" },
+    { key: "pricing_rules", label: "قواعد التسعير", type: "longtext", question: "إيه قواعد التسعير؟" },
+    { key: "discount_rules", label: "قواعد الخصم", type: "longtext", question: "إيه قواعد الخصم؟" } ] },
+  { key: "creative", label: "مكتبة الكريتيف", fields: [
+    { key: "winning_hooks", label: "هوكات كاسبة", type: "longtext", question: "إيه الهوكات اللي اشتغلت (بالدليل)؟" },
+    { key: "winning_angles", label: "انجلز كاسبة", type: "longtext", question: "إيه الانجلز اللي اشتغلت؟" },
+    { key: "winning_ctas", label: "CTA كاسب", type: "longtext", question: "إيه الـCTA اللي اشتغل؟" },
+    { key: "winning_concepts", label: "كونسبتس كاسبة", type: "longtext", question: "إيه الكونسبتس اللي اشتغلت؟" },
+    { key: "formats", label: "الفورماتس", type: "longtext", question: "إيه الفورماتس المتاحة؟" },
+    { key: "visual_styles", label: "ستايلات بصرية", type: "longtext", question: "إيه الستايل البصري؟" },
+    { key: "losing_hooks", label: "هوكات فاشلة", type: "longtext", question: "إيه الهوكات اللي فشلت؟" },
+    { key: "losing_creatives", label: "كريتيفات فاشلة", type: "longtext", question: "إيه الكريتيفات اللي فشلت؟" },
+    { key: "losing_angles", label: "انجلز فاشلة", type: "longtext", question: "إيه الانجلز اللي فشلت؟" } ] },
+  { key: "campaigns", label: "ذاكرة الحملات", fields: [
+    { key: "campaigns", label: "الحملات", type: "list", question: "إيه الحملات السابقة بأرقامها؟", columns: [
+      { key: "name", label: "الحملة" }, { key: "objective", label: "الهدف" }, { key: "audience", label: "الجمهور" },
+      { key: "spend", label: "الصرف" }, { key: "ctr", label: "CTR" }, { key: "cpm", label: "CPM" },
+      { key: "cpa", label: "CPA" }, { key: "cvr", label: "CVR" }, { key: "roas", label: "ROAS" },
+      { key: "results", label: "النتائج" }, { key: "lessons", label: "الدروس" } ] } ] },
+  { key: "learning", label: "ذاكرة التعلّم", fields: [
+    { key: "what_worked", label: "اللي اشتغل", type: "longtext", question: "إيه اللي اشتغل فعلًا؟" },
+    { key: "why", label: "ليه", type: "longtext", question: "ليه اشتغل؟" },
+    { key: "evidence", label: "الدليل", type: "longtext", question: "إيه الدليل؟" },
+    { key: "recommendation", label: "التوصية", type: "longtext", question: "إيه التوصية الجاية؟" } ] },
+];
+
+export const ALL_FIELDS = BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => ({ ...f, section: s.key })));

@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mahgoub Marketing Agents
 
-## Getting Started
+AI marketing operating system: one shared Brand Brain, agents that read it and write back through a versioned, approved write path, and no fabricated data.
 
-First, run the development server:
+Stack: Next.js (App Router, static export) · TypeScript · Tailwind v4 · Supabase (auth, Postgres, RLS) · Cloudflare Pages.
+
+## Status
+
+Phase 0 (foundation) and Phase 1 (Brand Brain) in progress.
+
+## Local development
 
 ```bash
+npm install
+cp .env.example .env.local   # fill Supabase URL + anon key
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Schema
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+See `MIGRATIONS.md`. Apply with the Supabase CLI (`supabase db push`) or by running the migration file against the project's Postgres connection.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Rules that are code, not promises
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Tagged claims: `FACT` / `INFERENCE` / `ASSUMPTION` / `MISSING` on every Brand Brain field, with source and confidence.
+- `FACT` without a named source is rejected before write (`lib/brand-brain/rules.ts`).
+- History is append-only; every write creates a new version with a diff and a reason.
+- Tag promotion to `FACT` requires a human approval row.
+- COD calculator is pure code with unit tests (`lib/cod.ts`).
