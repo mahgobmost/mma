@@ -20,6 +20,34 @@ describe("model boundary", () => {
     expect(provider.key).toBe("claude");
   });
 
+  it("uses the Workers AI binding when the runtime supplies one, with no key at all", async () => {
+    const calls: Array<{ model: string; inputs: unknown }> = [];
+    const binding = {
+      async run(model: string, inputs: unknown) {
+        calls.push({ model, inputs });
+        return { response: "ok", usage: { prompt_tokens: 5, completion_tokens: 7 } };
+      },
+    };
+    expect(isModelConfigured({}, binding)).toBe(true);
+    const provider = createProvider({}, binding);
+    expect(provider.key).toBe("cloudflare_ai");
+    const out = await provider.generate({ system: "s", prompt: "p" });
+    expect(out).toMatchObject({ text: "ok", tokensIn: 5, tokensOut: 7, provider: "cloudflare_ai" });
+    expect(calls[0]?.model).toBe("@cf/meta/llama-3.2-3b-instruct");
+    expect(calls[0]?.inputs).toMatchObject({ messages: [{ role: "system" }, { role: "user" }] });
+  });
+
+  it("keeps the Workers AI model in configuration", () => {
+    const binding = { async run() { return { response: "x" }; } };
+    const provider = createProvider({ CLOUDFLARE_AI_MODEL: "@cf/test/model" }, binding);
+    expect((provider as unknown as { model: string }).model).toBe("@cf/test/model");
+  });
+
+  it("fails loudly when the binding returns nothing usable", async () => {
+    const binding = { async run() { return {}; } };
+    await expect(createProvider({}, binding).generate({ system: "s", prompt: "p" })).rejects.toThrow("model_request_failed");
+  });
+
   it("uses the OpenAI-compatible provider when a Groq key is present", () => {
     expect(isModelConfigured({ GROQ_API_KEY: "gsk-test" })).toBe(true);
     expect(createProvider({ GROQ_API_KEY: "gsk-test" }).key).toBe("groq");

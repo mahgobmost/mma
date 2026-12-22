@@ -12,7 +12,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
-import { createProvider } from "../../../lib/ai/provider";
+import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { DAILY_REQUEST_LIMIT, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
@@ -149,7 +149,18 @@ export async function POST(request: Request) {
     .gte("created_at", new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString());
   const limit = dailyLimitState(spent.count ?? 0, DAILY_REQUEST_LIMIT);
 
-  const provider = createProvider(process.env);
+  // The Workers AI binding comes from the runtime, not from a key. If it is absent the
+  // provider factory falls through to the key-based providers and then to no_model_key.
+  let cfAi: CloudflareAiBinding | undefined;
+  try {
+    const mod = await import("@opennextjs/cloudflare");
+    const ctx = mod.getCloudflareContext() as unknown as { env?: { AI?: CloudflareAiBinding } } | undefined;
+    const binding = ctx?.env?.AI;
+    if (binding && typeof binding.run === "function") cfAi = binding;
+  } catch {
+    cfAi = undefined;
+  }
+  const provider = createProvider(process.env, cfAi);
   const result = await executeStage(
     { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
     { provider, limit },

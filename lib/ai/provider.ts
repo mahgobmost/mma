@@ -30,11 +30,21 @@ export class NoModelKeyError extends Error {
   }
 }
 
-export function isModelConfigured(env: Record<string, string | undefined> = process.env): boolean {
+export function isModelConfigured(
+  env: Record<string, string | undefined> = process.env,
+  cloudflareAi?: CloudflareAiBinding,
+): boolean {
   return Boolean(
-    (env.GROQ_API_KEY && env.GROQ_API_KEY.trim()) || (env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY.trim()),
+    cloudflareAi ||
+      (env.GROQ_API_KEY && env.GROQ_API_KEY.trim()) ||
+      (env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY.trim()),
   );
 }
+
+/** The Workers AI binding as the runtime exposes it. No key, no account id, no card. */
+export type CloudflareAiBinding = {
+  run: (model: string, inputs: unknown) => Promise<unknown>;
+};
 
 class MissingKeyProvider implements ModelProvider {
   readonly key = "none";
@@ -127,7 +137,46 @@ export class OpenAICompatProvider implements ModelProvider {
   }
 }
 
-export function createProvider(env: Record<string, string | undefined> = process.env): ModelProvider {
+/**
+ * Cloudflare Workers AI, through the Worker's own binding. This is the first provider
+ * that needs no key and no card: the platform the app already runs on supplies it.
+ * The model is configuration (`CLOUDFLARE_AI_MODEL`), never hard-coded.
+ */
+export class CloudflareAiProvider implements ModelProvider {
+  readonly key = "cloudflare_ai";
+  private readonly model: string;
+  constructor(private readonly binding: CloudflareAiBinding, model: string) {
+    this.model = model;
+  }
+
+  async generate(req: ModelRequest): Promise<ModelResult> {
+    const out = (await this.binding.run(this.model, {
+      messages: [
+        { role: "system", content: req.system },
+        { role: "user", content: req.prompt },
+      ],
+      max_tokens: req.maxTokens ?? 2048,
+    })) as {
+      response?: string;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    if (!out || typeof out.response !== "string") throw new Error("model_request_failed:empty_response");
+    return {
+      text: out.response,
+      tokensIn: out.usage?.prompt_tokens ?? 0,
+      tokensOut: out.usage?.completion_tokens ?? 0,
+      provider: this.key,
+    };
+  }
+}
+
+export function createProvider(
+  env: Record<string, string | undefined> = process.env,
+  cloudflareAi?: CloudflareAiBinding,
+): ModelProvider {
+  if (cloudflareAi) {
+    return new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.2-3b-instruct");
+  }
   const groq = env.GROQ_API_KEY?.trim();
   if (groq) {
     return new OpenAICompatProvider(groq, {
