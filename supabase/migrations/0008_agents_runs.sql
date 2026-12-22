@@ -1,5 +1,7 @@
 -- 0008_agents_runs — run engine data model, exactly as the approved plan lists it
 -- (agents · agent versions · runs · run_stages · stage_outputs).
+-- Agents: the spec defines 23, each with the 21-field contract; a run walks them
+-- in dependency order, so stage_no is bounded by the roster size, not by 12.
 -- The state machines are enforced here, not only in the client: an invalid
 -- transition must fail at the database even if a future UI forgets to check.
 -- Quality thresholds are NOT hardcoded here; the QA gate reads settings
@@ -17,7 +19,6 @@ create table agent_definitions (
   organization_id uuid not null references organizations(id) on delete cascade,
   key text not null,
   name text not null,
-  role text,
   order_no int not null,
   is_builtin boolean not null default false,
   created_by uuid,
@@ -27,15 +28,34 @@ create table agent_definitions (
   unique (workspace_id, key)
 );
 
+-- The agent contract from the spec is 21 mandatory fields; they are versioned
+-- with the prompt so a new prompt version can never inherit a stale contract.
 create table agent_versions (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
   organization_id uuid not null references organizations(id) on delete cascade,
   agent_definition_id uuid not null references agent_definitions(id) on delete cascade,
   version int not null,
+  mission text not null,
+  business_goal text not null,
+  role text not null,
+  inputs jsonb not null default '[]'::jsonb,
+  reads_from_brand_brain jsonb not null default '[]'::jsonb,
+  writes_to_brand_brain jsonb not null default '[]'::jsonb,
+  frameworks_used jsonb not null default '[]'::jsonb,
+  thinking_process jsonb not null default '[]'::jsonb,
+  validation jsonb not null default '[]'::jsonb,
+  retry_rules jsonb not null default '[]'::jsonb,
+  approval_rules jsonb not null default '[]'::jsonb,
+  output_schema jsonb not null default '[]'::jsonb,
+  confidence_rules jsonb not null default '[]'::jsonb,
+  escalation_rules jsonb not null default '[]'::jsonb,
+  success_criteria jsonb not null default '[]'::jsonb,
+  failure_criteria jsonb not null default '[]'::jsonb,
+  dependencies jsonb not null default '[]'::jsonb,
+  logging jsonb not null default '[]'::jsonb,
+  owner text not null,
   system_prompt text not null,
-  output_contract jsonb not null default '[]'::jsonb,
-  refusal_rules jsonb not null default '[]'::jsonb,
   is_active boolean not null default false,
   created_by uuid,
   created_at timestamptz not null default now(),
@@ -70,7 +90,7 @@ create table run_stages (
   workspace_id uuid not null references workspaces(id) on delete cascade,
   organization_id uuid not null references organizations(id) on delete cascade,
   run_id uuid not null references runs(id) on delete cascade,
-  stage_no int not null check (stage_no between 1 and 12),
+  stage_no int not null check (stage_no between 1 and 23),
   agent_key text not null,
   status run_stage_status not null default 'pending',
   score numeric(3,1) check (score is null or (score >= 0 and score <= 10)),
@@ -152,6 +172,8 @@ create trigger run_stages_transition_guard before update on run_stages
 -- presented as if it were produced from the current inputs
 create or replace function stale_later_stages() returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- second guard against recursion, independent of the trigger WHEN clause
+  if pg_trigger_depth() > 1 then return new; end if;
   if new.status = 'done' and old.status is distinct from 'done' then
     update run_stages
        set status = 'stale', updated_at = now()
@@ -160,8 +182,11 @@ begin
   return new;
 end $$;
 
+-- WHEN keeps the cascade from re-entering itself: the nested update only ever
+-- writes status = 'stale', which never satisfies the condition again.
 create trigger run_stages_stale_later after update on run_stages
-  for each row execute function stale_later_stages();
+  for each row when (new.status = 'done' and old.status is distinct from 'done')
+  execute function stale_later_stages();
 
 -- ---------- tenant columns, RLS, grants ----------
 
