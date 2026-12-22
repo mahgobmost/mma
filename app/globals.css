@@ -568,3 +568,19 @@ select.field-input { padding-inline-end: 28px; }
   .rise { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }
+
+/* auth screen: statement one side, form the other, form capped */
+.auth-grid {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+  min-height: calc(100vh - 24px);
+  padding-block: 48px;
+}
+@media (min-width: 1024px) {
+  .auth-grid {
+    grid-template-columns: minmax(0, 400px) 1fr;
+    min-height: calc(100vh - 40px);
+  }
+}
+.auth-form { width: 100%; max-width: 400px; }

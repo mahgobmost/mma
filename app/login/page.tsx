@@ -22,8 +22,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="app-frame"><div className="app-workspace container-page grid min-h-[calc(100vh-24px)] items-center gap-12 py-12 lg:grid-cols-[minmax(0,420px)_1fr]">
-      <section className="order-1 lg:order-2">
+    <main className="app-frame"><div className="app-workspace"><div className="container-page auth-grid">
+      <section className="auth-form order-1 lg:order-2">
         <p className="wordmark mb-10">{PRODUCT_NAME}</p>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div>
@@ -59,6 +59,7 @@ export default function LoginPage() {
         </h1>
         <p className="mt-8 max-w-md text-sm text-muted">{APP_TAGLINE_AR}</p>
       </section>
+      </div>
       </div>
     </main>
   );
