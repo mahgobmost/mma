@@ -19,6 +19,18 @@ describe("model boundary", () => {
     const provider = createProvider({ ANTHROPIC_API_KEY: "sk-test" });
     expect(provider.key).toBe("claude");
   });
+
+  it("uses the OpenAI-compatible provider when a Groq key is present", () => {
+    expect(isModelConfigured({ GROQ_API_KEY: "gsk-test" })).toBe(true);
+    expect(createProvider({ GROQ_API_KEY: "gsk-test" }).key).toBe("groq");
+  });
+
+  it("keeps the Groq base URL and model in configuration, not in code", () => {
+    const provider = createProvider({ GROQ_API_KEY: "gsk-test", GROQ_BASE_URL: "https://example.test/v1/", GROQ_MODEL: "x/y" });
+    expect(provider.key).toBe("groq");
+    expect((provider as unknown as { baseUrl: string }).baseUrl).toBe("https://example.test/v1");
+    expect((provider as unknown as { model: string }).model).toBe("x/y");
+  });
 });
 
 describe("explicit stub", () => {
