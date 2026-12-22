@@ -41,7 +41,7 @@ function BrandBrain() {
       sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle(),
       sb.from("brand_brain_sections").select("key,label,order_no").order("order_no"),
       sb.from("brand_brain_field_defs").select("section_key,field_key,label,field_type,missing_question,columns,order_no").order("order_no"),
-      sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,confidence").eq("project_id", projectId),
+      sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,confidence,version").eq("project_id", projectId),
     ]);
     if (pRes.error) setError(readableDbError(pRes.error.message));
     else if (!pRes.data) setError("المشروع مش موجود أو مش من حقك تشوفه.");
@@ -126,7 +126,7 @@ function BrandBrain() {
         <div className="flex flex-col gap-3">
           {section?.fields.map((f) => {
             const row = rows.find((r) => r.section_key === section.key && r.field_key === f.key && r.item_key === "default");
-            return <FieldCard key={f.key} field={f} row={row} saving={saving === f.key} onSave={(p) => save(f, p)} />;
+            return <FieldCard key={f.key} field={f} row={row} projectId={projectId} sectionKey={section.key} saving={saving === f.key} onSave={(p) => save(f, p)} />;
           })}
         </div>
       </div>
@@ -147,33 +147,80 @@ function BrandBrain() {
   );
 }
 
-function FieldCard({ field, row, saving, onSave }: { field: FieldDef; row?: FieldRow; saving: boolean; onSave: (p: { value: unknown; tag: Tag; source: string; confidence: Confidence | null }) => void }) {
-  const [value, setValue] = useState("");
+function FieldCard({ field, row, saving, onSave, projectId, sectionKey }: { field: FieldDef; row?: FieldRow; saving: boolean; projectId: string; sectionKey: string; onSave: (p: { value: unknown; tag: Tag; source: string; confidence: Confidence | null }) => void }) {
+  const [text, setText] = useState("");
+  const [items, setItems] = useState<Record<string, string>[]>([]);
   const [tag, setTag] = useState<Tag>("MISSING");
   const [source, setSource] = useState("");
   const [confidence, setConfidence] = useState<Confidence | "">("");
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState<Array<{ version: number; tag: string; source: string | null; reason: string | null; created_at: string; value: unknown }> | null>(null);
 
   useEffect(() => {
-    setValue(typeof row?.value === "string" ? row.value : row?.value ? JSON.stringify(row.value) : "");
+    const v = row?.value;
+    if (field.type === "list") {
+      setItems(Array.isArray(v) ? (v as Record<string, string>[]) : []);
+      setText("");
+    } else {
+      setText(typeof v === "string" ? v : v ? JSON.stringify(v) : "");
+      setItems([]);
+    }
     setTag((row?.tag as Tag) ?? "MISSING");
     setSource(row?.source ?? "");
     setConfidence((row?.confidence as Confidence) ?? "");
-  }, [row]);
+  }, [row, field.type]);
+
+  async function loadHistory() {
+    const { data, error } = await supabase()
+      .from("brand_brain_versions")
+      .select("version,tag,source,reason,created_at,value")
+      .eq("project_id", projectId)
+      .eq("section_key", sectionKey)
+      .eq("field_key", field.key)
+      .eq("item_key", "default")
+      .order("version", { ascending: false })
+      .limit(20);
+    setHistory(error ? [] : ((data as typeof history) ?? []));
+  }
+
+  const value = field.type === "list" ? items : text;
 
   return (
     <div className="card border-line bg-white p-4 dark:bg-surface">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{field.label}</h3>
         <span className="text-xs text-muted">
-          {TAG_LABELS[tag]}{confidence ? ` · ثقة ${CONFIDENCE_LABELS[confidence]}` : ""}{row?.source ? " · له مصدر" : ""}
+          {TAG_LABELS[tag]}{confidence ? ` · ثقة ${CONFIDENCE_LABELS[confidence]}` : ""}{row?.source ? " · له مصدر" : ""}{row?.version ? ` · إصدار ${row.version}` : ""}
         </span>
       </div>
-      {field.type === "longtext" ? (
-        <textarea className="field-input min-h-24" value={value} onChange={(e) => setValue(e.target.value)} placeholder={field.question} />
+
+      {field.type === "list" ? (
+        <div className="flex flex-col gap-2">
+          {items.length === 0 && <p className="text-xs text-muted">مفيش صفوف. ضيف صف واملا اللي تعرفه.</p>}
+          {items.map((item, i) => (
+            <div key={i} className="rounded-lg border border-line p-2">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-xs text-muted">صف {i + 1}</span>
+                <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="text-xs text-red-500">حذف</button>
+              </div>
+              <div className="grid gap-1 md:grid-cols-2">
+                {(field.columns ?? []).map((c) => (
+                  <input key={c.key} className="field-input text-xs" placeholder={c.label}
+                    value={item[c.key] ?? ""}
+                    onChange={(e) => setItems(items.map((it, j) => (j === i ? { ...it, [c.key]: e.target.value } : it)))} />
+                ))}
+              </div>
+            </div>
+          ))}
+          <button onClick={() => setItems([...items, {}])} className="self-start rounded-lg border border-line px-3 py-1.5 text-xs">+ ضيف صف</button>
+        </div>
+      ) : field.type === "longtext" ? (
+        <textarea className="field-input min-h-24" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
       ) : (
-        <input className="field-input" value={value} onChange={(e) => setValue(e.target.value)} placeholder={field.question} />
+        <input className="field-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
       )}
-      <div className="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_1.4fr_auto]">
+
+      <div className="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_1.4fr_auto_auto]">
         <select className="field-input" value={tag} onChange={(e) => setTag(e.target.value as Tag)}>
           {(Object.keys(TAG_LABELS) as Tag[]).map((t) => <option key={t} value={t}>{TAG_LABELS[t]}</option>)}
         </select>
@@ -186,7 +233,27 @@ function FieldCard({ field, row, saving, onSave }: { field: FieldDef; row?: Fiel
           className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-ink disabled:opacity-50">
           {saving ? "بيحفظ…" : "حفظ"}
         </button>
+        <button onClick={() => { setShowHistory((v) => !v); if (!showHistory) loadHistory(); }}
+          className="rounded-lg border border-line px-3 py-2 text-xs">السجل</button>
       </div>
+
+      {showHistory && (
+        <div className="mt-2 rounded-lg border border-line p-2 text-xs">
+          {history === null ? <span className="text-muted">بيتحمّل…</span> : history.length === 0 ? <span className="text-muted">مفيش إصدارات لهذا الحقل بعد.</span> : (
+            <ul className="space-y-1">
+              {history.map((h) => (
+                <li key={h.version} className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">إصدار {h.version}</span>
+                  <span className="text-muted">{TAG_LABELS[(h.tag as Tag) ?? "MISSING"]}</span>
+                  {h.source && <span className="text-muted">· مصدر: {h.source}</span>}
+                  {h.reason && <span className="text-muted">· {h.reason}</span>}
+                  <span className="text-muted">· {new Date(h.created_at).toLocaleString("ar-EG")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

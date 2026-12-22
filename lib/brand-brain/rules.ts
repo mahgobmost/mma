@@ -9,6 +9,7 @@ export type FieldRow = {
   tag: Tag;
   source: string | null;
   confidence: Confidence | null;
+  version?: number;
 };
 
 export type FieldDefLike = { key: string; label: string; question: string };
