@@ -567,6 +567,15 @@ select.field-input { padding-inline-end: 28px; }
   .theme-toggle[data-variant="inline"] { display: grid; position: static; }
 }
 
+/* ---------- dense tables on phones: label + tag, details on open ---------- */
+
+.field-question { display: none; }
+@media (max-width: 767px) {
+  .table .col-value, .table .col-confidence, .table .col-version { display: none; }
+  .field-question { display: block; margin-top: 2px; }
+  .table thead th, .table tbody td { padding: 11px 10px; }
+}
+
 /* ---------- motion ---------- */
 
 @keyframes rise {

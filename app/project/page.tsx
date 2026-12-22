@@ -152,7 +152,7 @@ function BrandBrain() {
         </div>
       )}
 
-      <section className="mb-8 grid grid-cols-2 gap-px border border-line bg-[var(--border)] sm:grid-cols-4">
+      <section className="mb-8 grid grid-cols-2 gap-px border border-line bg-[var(--border)] sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
         {[
           { label: "الاكتمال", value: `${stats.pct}%` },
           { label: "حقول مكتملة", value: `${stats.done}` },
@@ -184,7 +184,7 @@ function BrandBrain() {
               <th style={{ width: "6.5rem" }}>الوسم</th>
               <th style={{ width: "5rem" }}>الثقة</th>
               <th style={{ width: "7rem" }}>الإصدار</th>
-              <th style={{ width: "4rem" }} />
+              <th style={{ width: "4rem" }}>تعديل</th>
             </tr>
           </thead>
           {visibleSections.map((section) => {
@@ -208,15 +208,16 @@ function BrandBrain() {
                         <td>
                           <span className="font-medium">{f.label}</span>
                           <span className="ms-2 text-xs text-muted">{f.key}</span>
+                          <span className="field-question text-xs text-muted">{f.question}</span>
                         </td>
-                        <td className="text-muted">{filled ? valuePreview(row?.value, f.type) : <span className="text-xs">— {f.question}</span>}</td>
+                        <td className="col-value text-muted">{filled ? valuePreview(row?.value, f.type) : "—"}</td>
                         <td>
                           <span className="status" data-tone={TAG_TONE[(row?.tag as Tag) ?? "MISSING"]}>
                             {TAG_LABELS[(row?.tag as Tag) ?? "MISSING"]}
                           </span>
                         </td>
-                        <td className="text-xs text-muted">{row?.confidence ? CONFIDENCE_LABELS[row.confidence as Confidence] : "—"}</td>
-                        <td className="text-xs text-muted tabular">{row?.version ? `v${row.version}` : "—"}</td>
+                        <td className="col-confidence text-xs text-muted">{row?.confidence ? CONFIDENCE_LABELS[row.confidence as Confidence] : "—"}</td>
+                        <td className="col-version text-xs text-muted tabular">{row?.version ? `v${row.version}` : "—"}</td>
                         <td className="text-end">
                           <span className="text-xs text-muted">{isOpen ? "إغلاق" : "تعديل"}</span>
                         </td>
