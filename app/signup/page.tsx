@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { APP_NAME, EMAIL_CONFIRMATION_ENABLED, isConfigured } from "@/lib/config";
+import { PRODUCT_NAME, EMAIL_CONFIRMATION_ENABLED, isConfigured } from "@/lib/config";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -24,33 +24,46 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-5 py-10">
-      <div className="rise flex items-center gap-3">
-        <span className="brand-mark !h-10 !w-10 !rounded-xl !text-base" aria-hidden>م</span>
-        <div>
-          <h1 className="text-xl font-bold leading-tight">{APP_NAME}</h1>
-          <p className="mt-0.5 text-sm text-muted">إنشاء مساحة عمل جديدة</p>
-        </div>
-      </div>
-      <form onSubmit={submit} className="card flex flex-col gap-4 p-5">
-        <label className="text-sm font-medium">الإيميل
-          <input className="field-input mt-1.5" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
-        </label>
-        <label className="text-sm font-medium">كلمة السر (٨ حروف على الأقل)
-          <input className="field-input mt-1.5" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" />
-        </label>
-        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
-        {msg && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{msg}</p>}
-        <button disabled={busy || !isConfigured} className="btn btn-primary mt-1 w-full !py-2.5">
-          {busy ? "بينشئ…" : "إنشاء الحساب"}
-        </button>
-      </form>
-      {!EMAIL_CONFIRMATION_ENABLED && (
-        <p className="rounded-lg border border-line bg-white/60 px-3 py-2 text-center text-[11px] leading-relaxed text-muted dark:bg-surface/40">
-          تأكيد الإيميل مقفول في النسخة دي، فالتسجيل بيدخل على طول من غير رسالة تحقق — المفتاح بيتفتح من الإعدادات أول ما يبقى فيه مُرسل.
+    <main className="app-frame"><div className="app-workspace"><div className="container-page auth-grid">
+      <section className="auth-form order-1 lg:order-2">
+        <p className="wordmark mb-6">{PRODUCT_NAME}</p>
+        <p className="mb-8 text-sm text-muted lg:hidden">برين واحد لكل قرار تسويقي — بحث وتموضع ورسائل ومحتوى من نفس السياق.</p>
+        <form onSubmit={submit} className="flex flex-col gap-5">
+          <div>
+            <label className="field-label" htmlFor="email">الإيميل</label>
+            <input id="email" className="field-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" autoComplete="email" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="password">كلمة السر (٨ حروف على الأقل)</label>
+            <input id="password" className="field-input" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" autoComplete="new-password" />
+          </div>
+          {!isConfigured && <p className="text-sm" style={{ color: "var(--destructive)" }}>إعدادات الاتصال ناقصة.</p>}
+          {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
+          {msg && <p className="text-sm" style={{ color: "var(--success)" }}>{msg}</p>}
+          <button disabled={busy || !isConfigured} className="btn btn-primary w-full !py-2.5">
+            {busy ? "بينشئ…" : "إنشاء الحساب"}
+          </button>
+        </form>
+        <p className="mt-6 text-sm text-muted">
+          عندك حساب؟ <Link className="font-medium underline underline-offset-4" href="/login/" style={{ color: "var(--primary)" }}>دخول</Link>
         </p>
-      )}
-      <p className="text-center text-sm text-muted">عندك حساب؟ <Link className="font-semibold text-accent hover:underline" href="/login/">دخول</Link></p>
+        {!EMAIL_CONFIRMATION_ENABLED && (
+          <p className="mt-8 text-xs leading-relaxed text-muted">
+            تأكيد الإيميل مقفول حاليًا، فالحساب الجديد بيدخل على طول من غير رسالة تحقق.
+          </p>
+        )}
+      </section>
+
+      <section className="order-2 hidden lg:order-1 lg:block">
+        <h1 className="max-w-lg text-4xl leading-tight">
+          ابدأ بمنتج وبلد.
+          <span className="mt-3 block text-xl font-normal text-muted">
+            الباقي اختياري — والوكلاء بيبنوا البحث والتموضع والرسائل من نفس البراند برين.
+          </span>
+        </h1>
+      </section>
+      </div>
+      </div>
     </main>
   );
 }
