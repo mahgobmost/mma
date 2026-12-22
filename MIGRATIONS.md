@@ -1,7 +1,13 @@
 # Migrations
 
-Every schema change ships as a migration pair: `supabase/migrations/NNNN_name.sql` and `NNNN_name_rollback.sql`.
-Nothing is applied by hand in the dashboard: the same file that runs here is the one committed.
+Every schema change ships as a migration pair, but the two halves live in different folders:
+
+- `supabase/migrations/NNNN_name.sql` — forward migrations only.
+- `supabase/rollbacks/NNNN_name_rollback.sql` — rollbacks.
+
+A rollback never goes in `supabase/migrations/`: anything in that folder is executed
+blindly by a migration runner, so a `drop function` sitting next to its `create` would
+undo the migration the moment it ran.
 
 | # | File | Applies | Rollback |
 |---|---|---|---|
@@ -29,3 +35,8 @@ Applied to `ngxfuixevxvzkibikhub` and exercised with two real accounts:
 - promoting INFERENCE → FACT rejected: `tag_promotion_requires_approval`;
 - FACT with an empty source rejected: `fact_requires_source`;
 - second account saw 0 rows of the first account's data and its write was rejected `not_authorized`.
+
+| 0007 | `0007_settings_tenant.sql` | `settings` gets the tenant trigger so a save fills `workspace_id`/`organization_id` instead of failing | drop trigger |
+| 0008 | `0008_agents_runs.sql` | `agent_definitions` · `agent_versions` (21-field agent contract, one active version per agent) · `runs` · `run_stages` · `stage_outputs`; DB-enforced run and stage state machines; finishing a stage marks later finished stages `stale` | `0008_agents_runs_rollback.sql` |
+| 0009 | `0009_agents_seed.sql` | generated from `docs/specs/roster-23.md` by `scripts/gen-agents-seed.mjs` — the 16 agents the roster text defines (numbered 8–23), contract fields left NULL where the source says nothing | `truncate agent_versions, agent_definitions` |
+| 0010 | `0010_agents_seed_12.sql` | alternative roster: the 12 agents from the user's own spec. **Apply exactly one of 0009 or 0010**, never both, until the user settles which roster is authoritative | `truncate agent_versions, agent_definitions` |
