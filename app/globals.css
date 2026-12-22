@@ -572,14 +572,16 @@ select.field-input { padding-inline-end: 28px; }
 /* auth screen: statement one side, form the other, form capped */
 .auth-grid {
   display: grid;
-  gap: 48px;
-  align-items: center;
+  gap: 32px;
+  align-items: start;
   min-height: calc(100vh - 24px);
-  padding-block: 48px;
+  padding-block: 40px;
 }
 @media (min-width: 1024px) {
   .auth-grid {
     grid-template-columns: minmax(0, 400px) 1fr;
+    align-items: center;
+    gap: 48px;
     min-height: calc(100vh - 40px);
   }
 }

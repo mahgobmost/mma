@@ -98,9 +98,9 @@ function Dashboard() {
               <tr>
                 <th>المشروع</th>
                 <th>العميل</th>
-                <th>البلد</th>
+                <th className="hidden sm:table-cell">البلد</th>
                 <th>الحالة</th>
-                <th className="num">أُنشئ</th>
+                <th className="num hidden sm:table-cell">أُنشئ</th>
               </tr>
             </thead>
             <tbody>
@@ -114,9 +114,9 @@ function Dashboard() {
                       </Link>
                     </td>
                     <td className="text-muted">{clientNames.get(p.client_id) ?? "—"}</td>
-                    <td className="text-muted">{p.country}</td>
+                    <td className="hidden text-muted sm:table-cell">{p.country}</td>
                     <td><span className="status" data-tone={st.tone}>{st.label}</span></td>
-                    <td className="num text-muted">{new Date(p.created_at).toLocaleDateString("ar-EG")}</td>
+                    <td className="num hidden text-muted sm:table-cell">{new Date(p.created_at).toLocaleDateString("ar-EG")}</td>
                   </tr>
                 );
               })}
