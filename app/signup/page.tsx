@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { APP_NAME, isConfigured } from "@/lib/config";
+import { APP_NAME, EMAIL_CONFIRMATION_ENABLED, isConfigured } from "@/lib/config";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -45,6 +45,11 @@ export default function SignupPage() {
           {busy ? "بينشئ…" : "إنشاء الحساب"}
         </button>
       </form>
+      {!EMAIL_CONFIRMATION_ENABLED && (
+        <p className="rounded-lg border border-line bg-white/60 px-3 py-2 text-center text-[11px] leading-relaxed text-muted dark:bg-surface/40">
+          تأكيد الإيميل مقفول في النسخة دي، فالتسجيل بيدخل على طول من غير رسالة تحقق — المفتاح بيتفتح من الإعدادات أول ما يبقى فيه مُرسل.
+        </p>
+      )}
       <p className="text-center text-sm text-muted">عندك حساب؟ <Link className="font-semibold text-accent hover:underline" href="/login/">دخول</Link></p>
     </main>
   );
