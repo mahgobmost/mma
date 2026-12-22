@@ -32,6 +32,7 @@ function BrandBrain() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
+  const [promotion, setPromotion] = useState<{ section: string; field: string; label: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) { setLoading(false); return; }
@@ -88,9 +89,30 @@ function BrandBrain() {
       p_author: "user",
     });
     setSaving(null);
-    if (error) { setError(readableDbError(error.message)); return; }
+    if (error) {
+      setError(readableDbError(error.message));
+      if (error.message.includes("tag_promotion_requires_approval")) {
+        setPromotion({ section: section.key, field: field.key, label: field.label });
+      }
+      return;
+    }
+    setPromotion(null);
     setNotice(`اتحفظ «${field.label}» كإصدار جديد.`);
     await load();
+  }
+
+  async function requestPromotion() {
+    if (!promotion) return;
+    setError(null); setNotice(null);
+    const { error } = await supabase().from("approvals").insert({
+      project_id: projectId,
+      type: "tag_promotion",
+      status: "pending",
+      payload: { field: `${promotion.section}.${promotion.field}.default`, note: `ترقية وسم «${promotion.label}» لحقيقة` },
+    });
+    if (error) { setError(error.message); return; }
+    setNotice("اتسجل طلب الموافقة. افتح شاشة الموافقات واعتمده، وبعدها تقدر ترقّي الوسم.");
+    setPromotion(null);
   }
 
   if (!projectId) return <Shell title="البراند برين"><p className="text-sm text-muted">اختار مشروع من الداشبورد.</p></Shell>;
@@ -102,6 +124,12 @@ function BrandBrain() {
     <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}>
       {error && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30">{error}</p>}
       {notice && <p className="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}
+      {promotion && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <span>«{promotion.label}» فيه وسم استنتاج أو افتراض، وترقيته لحقيقة محتاجة موافقة معتمدة.</span>
+          <button onClick={requestPromotion} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-ink">اطلب موافقة على الترقية</button>
+        </div>
+      )}
 
       <div className="card mb-4 border-line bg-white p-4 dark:bg-surface">
         <div className="flex items-center justify-between text-sm">
