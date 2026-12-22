@@ -1,0 +1,214 @@
+// The run route: the one place a real stage is executed from the web.
+//
+// It never talks to the database with a service key. It uses the caller's own access
+// token, so every read and write is subject to the same RLS the browser sees — a user
+// can only run stages in a workspace they belong to.
+//
+// Two actions:
+//   start — create the run and its stages from the roster, in the roster's own order
+//   next  — execute the next pending stage, store the result, and stop at the approval gate
+//
+// With no model key the call fails with `no_model_key` and writes nothing.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { createProvider } from "../../../lib/ai/provider";
+import { DAILY_REQUEST_LIMIT, dailyLimitState } from "../../../lib/ai/limits";
+import { executeStage } from "../../../lib/runs/execute";
+import { stageWriteFromResult } from "../../../lib/runs/persist";
+
+export const dynamic = "force-dynamic";
+
+/** The agent whose completion pauses the run for the user's approval (positioning). */
+const APPROVAL_GATE_AGENT = "agent_10";
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+function clientFor(token: string) {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  let body: { projectId?: string; action?: string };
+  try {
+    body = (await request.json()) as { projectId?: string; action?: string };
+  } catch {
+    return fail(400, "bad_body", "الطلب مش JSON صالح.");
+  }
+  const projectId = body.projectId?.trim();
+  const action = body.action === "start" ? "start" : "next";
+  if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
+
+  const sb = clientFor(token);
+
+  const project = await sb.from("projects").select("id,workspace_id,organization_id,product_name").eq("id", projectId).maybeSingle();
+  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
+
+  const proj = project.data;
+  const agents = await sb.from("agent_definitions").select("id,key,name,order_no").is("deleted_at", null).order("order_no");
+  if (agents.error) return fail(400, "agents_read_failed", agents.error.message);
+  const roster = (agents.data ?? []) as Array<{ id: string; key: string; name: string; order_no: number }>;
+  if (roster.length === 0) return fail(409, "no_agents", "مفيش وكلاء مسجلين — ميجريشن الـseed مش متطبّق.");
+
+  if (action === "start") {
+    const run = await sb
+      .from("runs")
+      .insert({
+        workspace_id: proj.workspace_id,
+        organization_id: proj.organization_id,
+        project_id: projectId,
+        mode: "full",
+        status: "running",
+        started_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+    if (run.error) return fail(400, "run_create_failed", run.error.message);
+
+    const stages = roster.map((a) => ({
+      workspace_id: proj.workspace_id,
+      organization_id: proj.organization_id,
+      run_id: run.data.id,
+      stage_no: a.order_no,
+      agent_key: a.key,
+      status: "pending" as const,
+    }));
+    const inserted = await sb.from("run_stages").insert(stages).select("id");
+    if (inserted.error) return fail(400, "stages_create_failed", inserted.error.message);
+
+    return NextResponse.json({ ok: true, action, runId: run.data.id, stages: inserted.data?.length ?? 0, agents: roster.length });
+  }
+
+  // next
+  const runRow = await sb
+    .from("runs")
+    .select("id,status,project_id")
+    .eq("project_id", projectId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (runRow.error) return fail(400, "run_read_failed", runRow.error.message);
+  if (!runRow.data) return fail(409, "no_run", "مفيش تشغيل على المشروع — ابدأ واحد الأول.");
+  if (runRow.data.status === "paused_approval") {
+    return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
+  }
+
+  const stages = await sb
+    .from("run_stages")
+    .select("id,stage_no,agent_key,status,rounds")
+    .eq("run_id", runRow.data.id)
+    .order("stage_no");
+  if (stages.error) return fail(400, "stages_read_failed", stages.error.message);
+  const pending = ((stages.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string; rounds: number }>).find(
+    (s) => s.status === "pending",
+  );
+  if (!pending) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
+
+  // The prompt text comes from the agent's active version, verbatim.
+  const version = await sb
+    .from("agent_versions")
+    .select("source_text,is_active")
+    .eq("agent_definition_id", roster.find((a) => a.key === pending.agent_key)?.id ?? "")
+    .eq("is_active", true)
+    .maybeSingle();
+  if (version.error) return fail(400, "agent_version_read_failed", version.error.message);
+  const promptText = (version.data?.source_text ?? "").trim();
+  if (!promptText) return fail(409, "missing_prompt_text", `الوكيل ${pending.agent_key} مفيش له نص برومت مفعّل.`);
+
+  const brain = await sb
+    .from("brand_brain_fields")
+    .select("section_key,field_key,value,tag,confidence,source")
+    .eq("project_id", projectId)
+    .eq("item_key", "default");
+  if (brain.error) return fail(400, "brand_brain_read_failed", brain.error.message);
+  const brandBrain = ((brain.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string; confidence: string | null; source: string | null }>).map(
+    (f) => ({ field: `${f.section_key}.${f.field_key}`, value: f.value, tag: f.tag, confidence: f.confidence, source: f.source }),
+  );
+
+  const settings = await sb.from("settings").select("quality_threshold").eq("workspace_id", proj.workspace_id).maybeSingle();
+  const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
+
+  // Requests already spent today, from the audit trail of this workspace.
+  const spent = await sb
+    .from("stage_outputs")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", proj.workspace_id)
+    .gte("created_at", new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString());
+  const limit = dailyLimitState(spent.count ?? 0, DAILY_REQUEST_LIMIT);
+
+  const provider = createProvider(process.env);
+  const result = await executeStage(
+    { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
+    { provider, limit },
+  );
+
+  const write = stageWriteFromResult(result, pending.rounds, 2);
+
+  if (write.row) {
+    const stored = await sb.from("stage_outputs").insert({
+      workspace_id: proj.workspace_id,
+      organization_id: proj.organization_id,
+      run_stage_id: pending.id,
+      claims: write.row.claims,
+      missing: write.row.missing,
+      assumptions: write.row.assumptions,
+      body: write.row.body,
+      self_score: write.row.self_score,
+      next_action: write.row.next_action,
+    });
+    if (stored.error) return fail(400, "stage_output_write_failed", stored.error.message);
+  }
+
+  const nextStatus = write.stageStatus;
+  const updated = await sb
+    .from("run_stages")
+    .update({
+      status: nextStatus,
+      rounds: nextStatus === "pending" ? pending.rounds + 1 : pending.rounds,
+      finished_at: nextStatus === "done" ? new Date().toISOString() : null,
+    })
+    .eq("id", pending.id);
+  if (updated.error) return fail(400, "stage_update_failed", updated.error.message);
+
+  let runStatus: string | null = null;
+  if (nextStatus === "done" && pending.agent_key === APPROVAL_GATE_AGENT) {
+    runStatus = "paused_approval";
+  } else if (nextStatus === "done" && pending.stage_no === roster[roster.length - 1]?.order_no) {
+    runStatus = "done";
+  }
+  if (runStatus) {
+    const runUpdate = await sb
+      .from("runs")
+      .update({ status: runStatus, finished_at: runStatus === "done" ? new Date().toISOString() : null })
+      .eq("id", runRow.data.id);
+    if (runUpdate.error) return fail(400, "run_update_failed", runUpdate.error.message);
+  }
+
+  return NextResponse.json({
+    ok: true,
+    action: "next",
+    stage: pending.stage_no,
+    agent: pending.agent_key,
+    status: nextStatus,
+    reason: "reason" in write ? write.reason : null,
+    provider: result.status === "done" ? result.provider : provider.key,
+    tokensIn: "tokensIn" in result ? result.tokensIn : 0,
+    tokensOut: "tokensOut" in result ? result.tokensOut : 0,
+    runStatus,
+    limit: { used: limit.used, limit: limit.limit, remaining: limit.remaining },
+    output: result.status === "done" ? result.output : null,
+  });
+}
