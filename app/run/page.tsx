@@ -38,6 +38,30 @@ function Runs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notApplied, setNotApplied] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string } | null>(null);
+
+  async function callRun(action: "start" | "next") {
+    setBusy(action);
+    setResult(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setResult({ ok: false, code: "not_authenticated", message: "مفيش جلسة." }); return; }
+      const res = await fetch("/api/run/", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ projectId, action }),
+      });
+      const body = await res.json();
+      setResult(body);
+      await load();
+    } catch (err) {
+      setResult({ ok: false, message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const load = useCallback(async () => {
     if (!projectId) { setLoading(false); return; }
@@ -80,8 +104,28 @@ function Runs() {
   const gateStageNo = awaitingGate && lastDone !== null && requiresApprovalAfter(lastDone, lastDone) ? lastDone : null;
 
   return (
-    <Shell title={project ? `تشغيل — ${project.product_name}` : "تشغيل"}>
+    <Shell
+      title={project ? `تشغيل — ${project.product_name}` : "تشغيل"}
+      actions={
+        <>
+          <button onClick={() => callRun("start")} disabled={busy !== null} className="btn">{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</button>
+          <button onClick={() => callRun("next")} disabled={busy !== null} className="btn btn-primary">{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</button>
+        </>
+      }
+    >
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+
+      {result && (
+        <div className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: result.ok ? "var(--success-line)" : "var(--danger-line)", background: result.ok ? "var(--success-soft)" : "var(--danger-soft)", color: result.ok ? "var(--success)" : "var(--destructive)" }}>
+          {result.ok ? (
+            result.stage
+              ? `المرحلة ${result.stage} (${result.agent}) → ${result.status} · الموديل ${result.provider} · توكنز ${result.tokensIn}/${result.tokensOut}${result.runStatus ? ` · التشغيل ${result.runStatus}` : ""}`
+              : `تمام: ${result.message ?? "تم"}`
+          ) : (
+            `${result.code ?? "خطأ"}: ${result.message ?? result.reason ?? ""}`
+          )}
+        </div>
+      )}
 
       {notApplied && (
         <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
