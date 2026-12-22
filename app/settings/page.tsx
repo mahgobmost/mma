@@ -61,19 +61,19 @@ function Settings() {
 
   return (
     <Shell title="الإعدادات">
-      {error && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30">{error}</p>}
-      {notice && <p className="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}
+      {error && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {notice && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }}>{notice}</p>}
       {loading ? <p className="text-sm text-muted">بيتحمّل…</p> : (
-        <div className="flex max-w-2xl flex-col gap-4">
-          <section className="card border-line bg-white p-4 dark:bg-surface">
-            <h2 className="mb-3 font-semibold">مساحة العمل</h2>
-            <label className="text-sm">الاسم
-              <input className="field-input mt-1" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} />
+        <div className="flex max-w-2xl flex-col gap-6">
+          <section className="panel">
+            <h2 className="mb-4">مساحة العمل</h2>
+            <label className="field-label">الاسم
+              <input className="field-input mt-1.5" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} />
             </label>
           </section>
 
-          <section className="card border-line bg-white p-4 dark:bg-surface">
-            <h2 className="mb-1 font-semibold">حدود الجودة والقرار</h2>
+          <section className="panel">
+            <h2 className="mb-1">حدود الجودة والقرار</h2>
             <p className="mb-3 text-xs text-muted">القيم دي بتتقرأ من القاعدة وبتتحكم في التشغيل، مش مكتوبة في الكود.</p>
             <div className="flex flex-col gap-3">
               {EDITABLE.map((item) => (
@@ -87,7 +87,7 @@ function Settings() {
             </div>
           </section>
 
-          <button onClick={save} className="self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink">حفظ الإعدادات</button>
+          <button onClick={save} className="btn btn-primary self-start">حفظ الإعدادات</button>
         </div>
       )}
     </Shell>

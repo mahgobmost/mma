@@ -23,8 +23,7 @@ function Dashboard() {
   const [productName, setProductName] = useState("");
   const [clientId, setClientId] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [showForms, setShowForms] = useState(false);
-
+  
   const load = useCallback(async () => {
     const sb = supabase();
     const { data: cl, error: e1 } = await sb.from("clients").select("id,name,country,currency").is("deleted_at", null).order("created_at");
@@ -81,9 +80,6 @@ function Dashboard() {
 
       <div className="mb-4 flex items-center justify-between">
         <h2>قائمة المشاريع</h2>
-        <button onClick={() => setShowForms((v) => !v)} className="btn">
-          {showForms ? "إغلاق" : clients.length ? "عميل أو مشروع جديد" : "أول عميل"}
-        </button>
       </div>
 
       {projects.length === 0 ? (
@@ -125,8 +121,7 @@ function Dashboard() {
         </div>
       )}
 
-      {showForms && (
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
+      <div className="mt-10 grid gap-6 md:grid-cols-2">
           <section className="panel">
             <h3 className="mb-4">عميل جديد</h3>
             <form onSubmit={addClient} className="flex flex-col gap-4">
@@ -187,7 +182,6 @@ function Dashboard() {
             )}
           </section>
         </div>
-      )}
     </Shell>
   );
 }

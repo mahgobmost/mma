@@ -66,68 +66,99 @@ function Approvals() {
 
   return (
     <Shell title="بوابة الموافقة">
-      {error && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
-      {notice && <p className="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}
+      {error && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {notice && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }}>{notice}</p>}
 
-      <section className="mb-8">
-        <div className="mb-3 flex items-center gap-2">
+      <section className="mb-10">
+        <div className="mb-4 flex items-center justify-between">
           <h2>مستني موافقتك</h2>
-          <span className="chip border-amber-300 bg-amber-50 text-[11px] text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">{pending.length}</span>
+          <span className="stat-value !text-xl">{pending.length}</span>
         </div>
         {loading ? <p className="text-sm text-muted">بيتحمّل…</p> : pending.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line bg-white/60 px-6 py-8 text-center dark:bg-surface/40">
-            <p className="text-sm font-semibold">مفيش حاجة مستنية موافقة</p>
-            <p className="mt-1 text-xs text-muted">أي ترقية وسم أو نشر أو صرف هيظهر هنا قبل ما يتنفذ.</p>
+          <div className="empty">
+            <p className="empty-title">مفيش حاجة مستنية موافقة</p>
+            <p className="empty-hint">أي ترقية وسم أو نشر أو صرف هيظهر هنا قبل ما يتنفذ.</p>
           </div>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {pending.map((a) => (
-              <li key={a.id} className="card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold">{TYPE_LABELS[a.type] ?? a.type}</span>
-                      <span className="chip border-amber-300 text-[11px] text-amber-700 dark:border-amber-900 dark:text-amber-300">{STATUS_LABELS[a.status] ?? a.status}</span>
-                    </div>
-                    <div className="mt-1 text-xs text-muted">
-                      {a.projects?.product_name ?? "مشروع"}{a.payload?.field ? ` · الحقل: ${a.payload.field}` : ""}
-                      {a.payload?.note ? ` · ${a.payload.note}` : ""}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-muted">{new Date(a.created_at).toLocaleString("ar-EG")}</div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => decide(a.id, "approved")} className="btn btn-primary">اعتماد</button>
-                    <button onClick={() => decide(a.id, "rejected")} className="btn btn-ghost">رفض</button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="card overflow-hidden">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>النوع</th>
+                  <th>المشروع</th>
+                  <th>الحقل</th>
+                  <th className="num">اتطلب</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {pending.map((a) => (
+                  <tr key={a.id}>
+                    <td className="font-medium">{TYPE_LABELS[a.type] ?? a.type}</td>
+                    <td className="text-muted">{a.projects?.product_name ?? "مشروع"}</td>
+                    <td className="text-muted">{a.payload?.field ?? "—"}</td>
+                    <td className="num text-muted">{new Date(a.created_at).toLocaleDateString("ar-EG")}</td>
+                    <td>
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => decide(a.id, "approved")} className="btn btn-primary">اعتماد</button>
+                        <button onClick={() => decide(a.id, "rejected")} className="btn">رفض</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
       <section>
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-4 flex items-center justify-between">
           <h2>اللي اتقرر</h2>
-          <span className="chip text-[11px] text-muted">{decided.length}</span>
+          <span className="stat-value !text-xl">{decided.length}</span>
         </div>
         {decided.length === 0 ? (
-          <p className="text-sm text-muted">مفيش قرارات لسه.</p>
+          <div className="empty">
+            <p className="empty-title">مفيش قرارات بعد</p>
+            <p className="empty-hint">كل قرار بيتاخد بيتسجل هنا بالتاريخ والحالة.</p>
+          </div>
         ) : (
-          <ul className="card divide-y divide-line">
-            {decided.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-                <span className="font-medium">{TYPE_LABELS[a.type] ?? a.type}</span>
-                <span className="text-xs text-muted">{a.projects?.product_name ?? "مشروع"}</span>
-                {a.payload?.field && <span className="text-xs text-muted">· {a.payload.field}</span>}
-                <span className={`chip text-[11px] ${a.status === "approved" ? "border-accent/40 text-accent" : "border-red-300 text-red-600 dark:border-red-900 dark:text-red-400"}`}>
-                  {STATUS_LABELS[a.status] ?? a.status}
-                </span>
-                <span className="text-xs text-muted">{new Date(a.decided_at ?? a.created_at).toLocaleString("ar-EG")}</span>
-                {a.project_id && <Link href={`/project/?id=${a.project_id}`} className="ms-auto text-xs font-semibold text-accent hover:underline">افتح المشروع</Link>}
-              </li>
-            ))}
-          </ul>
+          <div className="card overflow-hidden">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>النوع</th>
+                  <th>المشروع</th>
+                  <th>الحقل</th>
+                  <th>القرار</th>
+                  <th className="num">اتقرر</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {decided.map((a) => (
+                  <tr key={a.id}>
+                    <td className="font-medium">{TYPE_LABELS[a.type] ?? a.type}</td>
+                    <td className="text-muted">{a.projects?.product_name ?? "مشروع"}</td>
+                    <td className="text-muted">{a.payload?.field ?? "—"}</td>
+                    <td>
+                      <span className="status" data-tone={a.status === "approved" ? "ok" : "bad"}>
+                        {STATUS_LABELS[a.status] ?? a.status}
+                      </span>
+                    </td>
+                    <td className="num text-muted">{new Date(a.decided_at ?? a.created_at).toLocaleDateString("ar-EG")}</td>
+                    <td>
+                      {a.project_id && (
+                        <Link href={`/project/?id=${a.project_id}`} className="text-xs font-medium underline underline-offset-4" style={{ color: "var(--primary)" }}>
+                          افتح المشروع
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </Shell>

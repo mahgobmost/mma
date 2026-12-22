@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { APP_TAGLINE_AR, EMAIL_CONFIRMATION_ENABLED, PRODUCT_NAME, isConfigured } from "@/lib/config";
+import { APP_TAGLINE_AR, PRODUCT_NAME, isConfigured } from "@/lib/config";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,11 +44,6 @@ export default function LoginPage() {
         <p className="mt-6 text-sm text-muted">
           مفيش حساب؟ <Link className="font-medium underline underline-offset-4" href="/signup/" style={{ color: "var(--primary)" }}>إنشاء حساب</Link>
         </p>
-        {!EMAIL_CONFIRMATION_ENABLED && (
-          <p className="mt-8 text-xs leading-relaxed text-muted">
-            تأكيد الإيميل مقفول حاليًا، فالحساب الجديد بيدخل على طول من غير رسالة تحقق.
-          </p>
-        )}
       </section>
 
       <section className="order-2 hidden lg:order-1 lg:block">

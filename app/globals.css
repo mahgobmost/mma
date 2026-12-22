@@ -320,10 +320,10 @@ table, .stat-value, .tabular { font-variant-numeric: tabular-nums; }
 .app-frame {
   min-height: 100vh;
   background: var(--sidebar);
-  padding: 12px;
+  padding: 24px;
 }
-@media (min-width: 768px) {
-  .app-frame { padding: 20px; }
+@media (max-width: 767px) {
+  .app-frame { padding: 12px; }
 }
 
 .app-workspace {
