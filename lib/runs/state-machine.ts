@@ -56,11 +56,14 @@ export function stagesToStale(stages: StageLike[], completedStageNo: number): nu
     .sort((a, b) => a - b);
 }
 
-/** The positioning gate: nothing after this stage runs before the user approves. */
-export const APPROVAL_GATE_STAGE = 4;
-
-export function requiresApprovalAfter(stageNo: number): boolean {
-  return stageNo === APPROVAL_GATE_STAGE;
+/**
+ * The approval gate's position is data (the run's stage list / settings), never a
+ * constant here: the spec's 12-agent roster and the 23-agent roster place
+ * positioning differently, and changing that must not touch code.
+ */
+export function requiresApprovalAfter(stageNo: number, gateStage: number | null): boolean {
+  if (gateStage === null || !Number.isFinite(gateStage)) return false;
+  return stageNo === gateStage;
 }
 
 /**

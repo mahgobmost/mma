@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  APPROVAL_GATE_STAGE,
   assertRunTransition,
   assertStageTransition,
   canRetryStage,
@@ -78,10 +77,16 @@ describe("stale propagation", () => {
 });
 
 describe("gates and thresholds", () => {
-  it("pauses for approval after the positioning stage only", () => {
-    expect(requiresApprovalAfter(APPROVAL_GATE_STAGE)).toBe(true);
-    expect(requiresApprovalAfter(3)).toBe(false);
-    expect(requiresApprovalAfter(5)).toBe(false);
+  it("takes the gate position from data, so 12 and 23 rosters both work", () => {
+    expect(requiresApprovalAfter(4, 4)).toBe(true);
+    expect(requiresApprovalAfter(3, 4)).toBe(false);
+    expect(requiresApprovalAfter(10, 10)).toBe(true);
+    expect(requiresApprovalAfter(4, 10)).toBe(false);
+  });
+
+  it("has no gate at all when the data does not define one", () => {
+    expect(requiresApprovalAfter(4, null)).toBe(false);
+    expect(requiresApprovalAfter(1, Number.NaN)).toBe(false);
   });
 
   it("reads the QA threshold from settings instead of hardcoding 8", () => {

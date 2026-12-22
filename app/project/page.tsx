@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -121,7 +122,7 @@ function BrandBrain() {
   if (sections.length === 0) return <Shell title="البراند برين"><p className="text-sm text-muted">كتالوج البراند برين مش متسجل في القاعدة. طبّق ميجريشن الـseed.</p></Shell>;
 
   return (
-    <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}>
+    <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"} actions={<Link href={`/run/?id=${projectId}`} className="btn btn-ghost">التشغيل</Link>}>
       {error && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30">{error}</p>}
       {notice && <p className="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}
       {promotion && (
