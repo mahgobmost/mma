@@ -19,7 +19,8 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
     router.replace("/login/");
   }
   return (
-    <div className="min-h-screen">
+    <div className="app-frame">
+      <div className="app-workspace">
       <header className="app-header">
         <div className="container-page flex items-center justify-between gap-6">
           <div className="flex items-center gap-8">
@@ -59,6 +60,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         <h1 className="rise mb-6">{title}</h1>
         {children}
       </main>
+      </div>
     </div>
   );
 }
