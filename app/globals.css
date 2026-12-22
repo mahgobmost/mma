@@ -327,6 +327,7 @@ table, .stat-value, .tabular { font-variant-numeric: tabular-nums; }
 }
 
 .app-workspace {
+  border: 1px solid var(--sidebar-border);
   background: var(--background);
   border-radius: var(--radius-shell);
   min-height: calc(100vh - 24px);
