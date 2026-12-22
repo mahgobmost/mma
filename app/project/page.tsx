@@ -142,10 +142,10 @@ function BrandBrain() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-        <nav className="card h-fit p-2 text-sm lg:sticky lg:top-20">
+        <nav className="card -mx-1 flex h-fit gap-1 overflow-x-auto p-2 text-sm lg:sticky lg:top-20 lg:mx-0 lg:block">
           {stats.sections.map((s) => (
             <button key={s.key} onClick={() => setActive(s.key)}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-right ${active === s.key ? "bg-accent/15 text-accent" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>
+              className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-right lg:w-full ${active === s.key ? "bg-accent/15 text-accent" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>
               <span>{s.label}</span><span className="text-xs text-muted">{s.done}/{s.total}</span>
             </button>
           ))}

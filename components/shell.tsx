@@ -57,7 +57,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 md:px-6 md:py-8">
         <h1 className="rise mb-5 text-ink dark:text-white">{title}</h1>
         {children}
       </main>
