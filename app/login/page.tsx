@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { APP_NAME, isConfigured } from "@/lib/config";
+import { APP_TAGLINE_AR, EMAIL_CONFIRMATION_ENABLED, PRODUCT_NAME, isConfigured } from "@/lib/config";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,28 +22,43 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-5 py-10">
-      <div className="rise flex items-center gap-3">
-        <span className="brand-mark !h-10 !w-10 !rounded-xl !text-base" aria-hidden>م</span>
-        <div>
-          <h1 className="text-xl font-bold leading-tight">{APP_NAME}</h1>
-          <p className="mt-0.5 text-sm text-muted">تسجيل الدخول لمساحة العمل</p>
-        </div>
-      </div>
-      {!isConfigured && <p className="text-sm text-red-500">إعدادات الاتصال ناقصة.</p>}
-      <form onSubmit={submit} className="card flex flex-col gap-4 p-5">
-        <label className="text-sm font-medium">الإيميل
-          <input className="field-input mt-1.5" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
-        </label>
-        <label className="text-sm font-medium">كلمة السر
-          <input className="field-input mt-1.5" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" />
-        </label>
-        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
-        <button disabled={busy || !isConfigured} className="btn btn-primary mt-1 w-full !py-2.5">
-          {busy ? "بيدخل…" : "دخول"}
-        </button>
-      </form>
-      <p className="text-center text-sm text-muted">مفيش حساب؟ <Link className="font-semibold text-accent hover:underline" href="/signup/">إنشاء حساب</Link></p>
+    <main className="container-page grid min-h-screen items-center gap-12 py-12 lg:grid-cols-[minmax(0,420px)_1fr]">
+      <section className="order-1 lg:order-2">
+        <p className="wordmark mb-10">{PRODUCT_NAME}</p>
+        <form onSubmit={submit} className="flex flex-col gap-5">
+          <div>
+            <label className="field-label" htmlFor="email">الإيميل</label>
+            <input id="email" className="field-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" autoComplete="email" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="password">كلمة السر</label>
+            <input id="password" className="field-input" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" autoComplete="current-password" />
+          </div>
+          {!isConfigured && <p className="text-sm" style={{ color: "var(--danger)" }}>إعدادات الاتصال ناقصة.</p>}
+          {error && <p className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
+          <button disabled={busy || !isConfigured} className="btn btn-primary w-full !py-2.5">
+            {busy ? "بيدخل…" : "دخول"}
+          </button>
+        </form>
+        <p className="mt-6 text-sm text-muted">
+          مفيش حساب؟ <Link className="font-medium underline underline-offset-4" href="/signup/" style={{ color: "var(--accent)" }}>إنشاء حساب</Link>
+        </p>
+        {!EMAIL_CONFIRMATION_ENABLED && (
+          <p className="mt-8 text-xs leading-relaxed text-muted">
+            تأكيد الإيميل مقفول حاليًا، فالحساب الجديد بيدخل على طول من غير رسالة تحقق.
+          </p>
+        )}
+      </section>
+
+      <section className="order-2 hidden lg:order-1 lg:block">
+        <h1 className="max-w-lg text-4xl leading-tight">
+          برين واحد لكل قرار تسويقي.
+          <span className="mt-3 block text-xl font-normal text-muted">
+            بحث وتموضع ورسائل ووسائط ومحتوى، كلها من نفس السياق — وكل رقم فيها معاه مصدره.
+          </span>
+        </h1>
+        <p className="mt-8 max-w-md text-sm text-muted">{APP_TAGLINE_AR}</p>
+      </section>
     </main>
   );
 }

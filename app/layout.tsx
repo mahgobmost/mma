@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { Cairo } from "next/font/google";
+import { Alexandria, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
-import { APP_NAME } from "@/lib/config";
+import { PRODUCT_NAME, APP_TAGLINE_AR } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const arabic = Cairo({ subsets: ["arabic", "latin"], variable: "--font-arabic", display: "swap" });
+const heading = Alexandria({ subsets: ["arabic", "latin"], variable: "--font-heading", weight: ["500", "600", "700"], display: "swap" });
+const body = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], variable: "--font-body", weight: ["400", "500", "600"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: APP_NAME,
-  description: "نظام تشغيل تسويقي بالوكلاء — برين واحد لكل المخرجات",
+  title: PRODUCT_NAME,
+  description: APP_TAGLINE_AR,
 };
 
 const themeScript = `
@@ -21,11 +22,11 @@ try {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={arabic.variable} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`${heading.variable} ${body.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-full antialiased">
+      <body className="min-h-full">
         {children}
         <ThemeToggle />
       </body>
