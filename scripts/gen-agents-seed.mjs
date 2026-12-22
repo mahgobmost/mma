@@ -83,9 +83,9 @@ for (const r of rows) {
   lines.push(`  returning id into v_def;`);
   lines.push(`  insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)`);
   lines.push(`  values (v_ws, v_org, v_def, 1, ${q(r.mission)}, ${q(r.business_goal)}, ${q(r.role)},`);
-  lines.push(`    ${r.inputs === null ? "'[]'::jsonb" : `to_jsonb(${q(r.inputs)})`}, ${r.frameworks_used === null ? "'[]'::jsonb" : `to_jsonb(${q(r.frameworks_used)})`},`);
-  lines.push(`    ${r.validation === null ? "'[]'::jsonb" : `to_jsonb(${q(r.validation)})`}, ${r.output_schema === null ? "'[]'::jsonb" : `to_jsonb(${q(r.output_schema)})`},`);
-  lines.push(`    ${r.approval_rules === null ? "'[]'::jsonb" : `to_jsonb(${q(r.approval_rules)})`}, ${r.escalation_rules === null ? "'[]'::jsonb" : `to_jsonb(${q(r.escalation_rules)})`},`);
+  lines.push(`    ${r.inputs === null ? "'[]'::jsonb" : `to_jsonb(${q(r.inputs)}::text)`}, ${r.frameworks_used === null ? "'[]'::jsonb" : `to_jsonb(${q(r.frameworks_used)}::text)`},`);
+  lines.push(`    ${r.validation === null ? "'[]'::jsonb" : `to_jsonb(${q(r.validation)}::text)`}, ${r.output_schema === null ? "'[]'::jsonb" : `to_jsonb(${q(r.output_schema)}::text)`},`);
+  lines.push(`    ${r.approval_rules === null ? "'[]'::jsonb" : `to_jsonb(${q(r.approval_rules)}::text)`}, ${r.escalation_rules === null ? "'[]'::jsonb" : `to_jsonb(${q(r.escalation_rules)}::text)`},`);
   lines.push(`    'owner', ${q(r.body)}, true)`);
   lines.push(`  on conflict (agent_definition_id, version) do nothing;`);
   lines.push("");

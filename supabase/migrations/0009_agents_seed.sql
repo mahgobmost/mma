@@ -20,8 +20,8 @@ begin
   returning id into v_def;
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يبني فهم سوق كامل. **ممنوع يولّد أي أصل تسويقي — ذكاء بس.', null, 'Senior Market Research Director.',
-    to_jsonb('البلد · المنتج · الموقع · الملفات · المنافسين · البراند برين.'), to_jsonb('JTBD · PESTEL · Porter · Blue Ocean · Market Sophistication · Market Awareness.'),
-    to_jsonb('كل ادعاء لازم دليل. المجهول `MISSING`. ممنوع الهلوسة. وكل حاجة بتتكتب في البراند برين.'), to_jsonb('حجم السوق · الطلب · الموسمية · سلوك الشراء · محفزات الشراء · سيرش إنتنت · نقاط الألم · الرغبات · ترندات السوق · تهديدات · فرص · فئات المنافسين · درجة الثقة · البيانات الناقصة.'),
+    to_jsonb('البلد · المنتج · الموقع · الملفات · المنافسين · البراند برين.'::text), to_jsonb('JTBD · PESTEL · Porter · Blue Ocean · Market Sophistication · Market Awareness.'::text),
+    to_jsonb('كل ادعاء لازم دليل. المجهول `MISSING`. ممنوع الهلوسة. وكل حاجة بتتكتب في البراند برين.'::text), to_jsonb('حجم السوق · الطلب · الموسمية · سلوك الشراء · محفزات الشراء · سيرش إنتنت · نقاط الألم · الرغبات · ترندات السوق · تهديدات · فرص · فئات المنافسين · درجة الثقة · البيانات الناقصة.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**الدور:** Senior Market Research Director.
 **المهمة:** يبني فهم سوق كامل. **ممنوع يولّد أي أصل تسويقي — ذكاء بس.**
@@ -45,7 +45,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يفهم **الناس**، مش الديموجرافيا. يفهم **القرار**.', null, 'Senior Consumer Psychologist.',
     '[]'::jsonb, '[]'::jsonb,
-    to_jsonb('قواعد تنفيذية:'), to_jsonb('في البراند برين):'),
+    to_jsonb('قواعد تنفيذية:'::text), to_jsonb('في البراند برين):'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**الدور:** Senior Consumer Psychologist.
 **المهمة:** يفهم **الناس**، مش الديموجرافيا. يفهم **القرار**.
@@ -69,7 +69,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يصنع تموضع السوق. **ممنوع يطلّع تموضع واحد — لازم تلاتة دايمًا: محافظ · متوازن · هجومي.** وكل واحد بيتقيّم.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('التموضع الفريد · القيمة المقترحة · وعد البراند · الآلية الفريدة · التمايز · اتجاه الرسائل · العميل المستهدف · الميزة التنافسية · الثقة · التوصية. والتموضع المختار بيتخزن في البراند برين.'),
+    '[]'::jsonb, to_jsonb('التموضع الفريد · القيمة المقترحة · وعد البراند · الآلية الفريدة · التمايز · اتجاه الرسائل · العميل المستهدف · الميزة التنافسية · الثقة · التوصية. والتموضع المختار بيتخزن في البراند برين.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يصنع تموضع السوق. **ممنوع يطلّع تموضع واحد — لازم تلاتة دايمًا: محافظ · متوازن · هجومي.** وكل واحد بيتقيّم.
 **المخرج:** التموضع الفريد · القيمة المقترحة · وعد البراند · الآلية الفريدة · التمايز · اتجاه الرسائل · العميل المستهدف · الميزة التنافسية · الثقة · التوصية. والتموضع المختار بيتخزن في البراند برين.
@@ -88,7 +88,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يحوّل التموضع لكلام.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('الرسالة الأساسية · الرسائل المساندة · قصة البراند · ون لاينر · إليفيتور بيتش · تاجلاين · الصوت · المفردات · الكلمات الممنوعة · هوكات عاطفية · هوكات منطقية · رسائل ثقة · مكتبة CTA · رسائل الأسئلة الشائعة · ردود الاعتراضات · **فحص الاتساق** · الثقة.'),
+    '[]'::jsonb, to_jsonb('الرسالة الأساسية · الرسائل المساندة · قصة البراند · ون لاينر · إليفيتور بيتش · تاجلاين · الصوت · المفردات · الكلمات الممنوعة · هوكات عاطفية · هوكات منطقية · رسائل ثقة · مكتبة CTA · رسائل الأسئلة الشائعة · ردود الاعتراضات · **فحص الاتساق** · الثقة.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يحوّل التموضع لكلام.
 **المخرج:** الرسالة الأساسية · الرسائل المساندة · قصة البراند · ون لاينر · إليفيتور بيتش · تاجلاين · الصوت · المفردات · الكلمات الممنوعة · هوكات عاطفية · هوكات منطقية · رسائل ثقة · مكتبة CTA · رسائل الأسئلة الشائعة · ردود الاعتراضات · **فحص الاتساق** · الثقة.
@@ -110,8 +110,8 @@ begin
   returning id into v_def;
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يحوّل استراتيجية البراند لاستراتيجية تواصل. **ممنوع يكتب محتوى — بيحدد التواصل بس.', null, null,
-    to_jsonb('البراند برين · التموضع · الجمهور · العرض · الرحلة · الأهداف.'), '[]'::jsonb,
-    to_jsonb('كل مرحلة لازم تتكلم **بشكل مختلف**. ممنوع تكرار نفس الرسالة بين مرحلتين — ده فحص آلي في الكود، والأصل اللي بيكرر رسالة مرحلة تانية بيترفض.'), to_jsonb('أهداف التواصل · الرسالة الأساسية · الرسائل الثانوية · أعمدة التواصل · رسائل ثقة · رسائل سلطة · رسائل عاطفية · رسائل منطقية · رسائل إلحاح · قواعد الاتساق · **مصفوفة التواصل**.'),
+    to_jsonb('البراند برين · التموضع · الجمهور · العرض · الرحلة · الأهداف.'::text), '[]'::jsonb,
+    to_jsonb('كل مرحلة لازم تتكلم **بشكل مختلف**. ممنوع تكرار نفس الرسالة بين مرحلتين — ده فحص آلي في الكود، والأصل اللي بيكرر رسالة مرحلة تانية بيترفض.'::text), to_jsonb('أهداف التواصل · الرسالة الأساسية · الرسائل الثانوية · أعمدة التواصل · رسائل ثقة · رسائل سلطة · رسائل عاطفية · رسائل منطقية · رسائل إلحاح · قواعد الاتساق · **مصفوفة التواصل**.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يحوّل استراتيجية البراند لاستراتيجية تواصل. **ممنوع يكتب محتوى — بيحدد التواصل بس.**
 **المدخلات:** البراند برين · التموضع · الجمهور · العرض · الرحلة · الأهداف.
@@ -129,7 +129,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'محتوى طويل المدى، **ممنوع بوستات عشوائية**.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    to_jsonb('كل قطعة محتوى لازم تدعم هدف بزنس مربوط بالبراند برين — قطعة من غير هدف = مرفوضة.'), to_jsonb('أعمدة المحتوى · الثيمات · تكرار النشر · الفورمات · تعليمي · سلطة · بيعي · دليل اجتماعي · ترفيهي · مجتمعي · احتفاظ · **كالندر 30 يوم** · استراتيجية ربع سنوية. وبصيغة: كالندر شهري · أسبوعي · جدول يومي · مصفوفة محتوى.'),
+    to_jsonb('كل قطعة محتوى لازم تدعم هدف بزنس مربوط بالبراند برين — قطعة من غير هدف = مرفوضة.'::text), to_jsonb('أعمدة المحتوى · الثيمات · تكرار النشر · الفورمات · تعليمي · سلطة · بيعي · دليل اجتماعي · ترفيهي · مجتمعي · احتفاظ · **كالندر 30 يوم** · استراتيجية ربع سنوية. وبصيغة: كالندر شهري · أسبوعي · جدول يومي · مصفوفة محتوى.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** محتوى طويل المدى، **ممنوع بوستات عشوائية**.
 **المخرج:** أعمدة المحتوى · الثيمات · تكرار النشر · الفورمات · تعليمي · سلطة · بيعي · دليل اجتماعي · ترفيهي · مجتمعي · احتفاظ · **كالندر 30 يوم** · استراتيجية ربع سنوية. وبصيغة: كالندر شهري · أسبوعي · جدول يومي · مصفوفة محتوى.
@@ -144,7 +144,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يصمم كونسبتس إعلانية. **ممنوع يكتب الإعلان النهائي.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('انجلز · مكتبة هوكات · كونسبتس بصرية · UGC · فيديوهات مؤسس · مشكلة/حل · مقارنة · دليل اجتماعي · ديمو · قبل/بعد · **مصفوفة كريتيف** · **مصفوفة اختبار** · أولويات · احتمال الفوز.'),
+    '[]'::jsonb, to_jsonb('انجلز · مكتبة هوكات · كونسبتس بصرية · UGC · فيديوهات مؤسس · مشكلة/حل · مقارنة · دليل اجتماعي · ديمو · قبل/بعد · **مصفوفة كريتيف** · **مصفوفة اختبار** · أولويات · احتمال الفوز.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يصمم كونسبتس إعلانية. **ممنوع يكتب الإعلان النهائي.**
 **المخرج:** انجلز · مكتبة هوكات · كونسبتس بصرية · UGC · فيديوهات مؤسس · مشكلة/حل · مقارنة · دليل اجتماعي · ديمو · قبل/بعد · **مصفوفة كريتيف** · **مصفوفة اختبار** · أولويات · احتمال الفوز.
@@ -160,7 +160,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يحوّل الاستراتيجية لكوبي مقنع. **ممنوع يخترع ادعاء.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('ميتا · تيك توك · سناب · جوجل · لاندنج · وصف منتج · إيميلات · SMS · واتساب · سكربتات بيع · إشعارات.'),
+    '[]'::jsonb, to_jsonb('ميتا · تيك توك · سناب · جوجل · لاندنج · وصف منتج · إيميلات · SMS · واتساب · سكربتات بيع · إشعارات.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يحوّل الاستراتيجية لكوبي مقنع. **ممنوع يخترع ادعاء.**
 **المخرجات:** ميتا · تيك توك · سناب · جوجل · لاندنج · وصف منتج · إيميلات · SMS · واتساب · سكربتات بيع · إشعارات.
@@ -177,7 +177,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يحوّل الاستراتيجية لحملات قابلة للتوسع.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('هيكل الحملة (ABO · CBO · ASC) · هيكل الجماهير (برود · اهتمامات · لوكالايك · ريتارجتنج) · الميزانية · تدوير الكريتيف · قواعد التحسين · قواعد التوسع · **قواعد القتل** · قواعد التقارير.'),
+    '[]'::jsonb, to_jsonb('هيكل الحملة (ABO · CBO · ASC) · هيكل الجماهير (برود · اهتمامات · لوكالايك · ريتارجتنج) · الميزانية · تدوير الكريتيف · قواعد التحسين · قواعد التوسع · **قواعد القتل** · قواعد التقارير.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يحوّل الاستراتيجية لحملات قابلة للتوسع.
 **المخرجات:** هيكل الحملة (ABO · CBO · ASC) · هيكل الجماهير (برود · اهتمامات · لوكالايك · ريتارجتنج) · الميزانية · تدوير الكريتيف · قواعد التحسين · قواعد التوسع · **قواعد القتل** · قواعد التقارير.
@@ -194,7 +194,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'لاندنج موجهة للتحويل.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('وايرفريم · كوبي · ملاحظات UX · تحسين موبايل · تحسين ديسكتوب · **درجة تحويل**.'),
+    '[]'::jsonb, to_jsonb('وايرفريم · كوبي · ملاحظات UX · تحسين موبايل · تحسين ديسكتوب · **درجة تحويل**.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** لاندنج موجهة للتحويل.
 **الأقسام:** هيرو · مشكلة · حل · فوائد · خصائص · دليل اجتماعي · مقارنة · ضمان · عرض · FAQ · CTA · CTA ثابت · إلحاح · ثقة · **قسم الدفع عند الاستلام**.
@@ -212,8 +212,8 @@ begin
   returning id into v_def;
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يحوّل استراتيجية التسويق لعملية بيع قابلة للتكرار. ممنوع سكربتات عشوائية، ولازم تتماشى مع التموضع.', null, null,
-    to_jsonb('البراند برين · العرض · الجمهور · الاعتراضات · استراتيجية التواصل.'), '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('بلايبوك بيع · سكربتات · واتساب · مكالمات · ماسنجر · إنستجرام DM.'),
+    to_jsonb('البراند برين · العرض · الجمهور · الاعتراضات · استراتيجية التواصل.'::text), '[]'::jsonb,
+    '[]'::jsonb, to_jsonb('بلايبوك بيع · سكربتات · واتساب · مكالمات · ماسنجر · إنستجرام DM.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يحوّل استراتيجية التسويق لعملية بيع قابلة للتكرار. ممنوع سكربتات عشوائية، ولازم تتماشى مع التموضع.
 **المدخلات:** البراند برين · العرض · الجمهور · الاعتراضات · استراتيجية التواصل.
@@ -231,7 +231,7 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'دورة حياة العميل كاملة.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('مخطط تدفق · تسلسل إيميل · واتساب · SMS · إشعارات · **التوقيت** · **المحفزات** · **قواعد الخروج** · الأهداف.'),
+    '[]'::jsonb, to_jsonb('مخطط تدفق · تسلسل إيميل · واتساب · SMS · إشعارات · **التوقيت** · **المحفزات** · **قواعد الخروج** · الأهداف.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** دورة حياة العميل كاملة.
 **التسلسلات:** ترحيب · سلة متروكة · تأكيد COD · تذكير COD · شحن · تسليم · طلب تقييم · كروس سيل · أبسيل · إعادة تنشيط · VIP · إحالة.
@@ -246,8 +246,8 @@ begin
   returning id into v_def;
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يحوّل الأرقام لقرارات.', null, null,
-    to_jsonb('CSV · تصدير ميتا · GA4 · شوبيفاي · يدوي · API.'), '[]'::jsonb,
-    '[]'::jsonb, to_jsonb('داشبورد · ملخص تنفيذي · إجراءات أولوية · تحليل مخاطر · اختبارات جاية · الثقة.'),
+    to_jsonb('CSV · تصدير ميتا · GA4 · شوبيفاي · يدوي · API.'::text), '[]'::jsonb,
+    '[]'::jsonb, to_jsonb('داشبورد · ملخص تنفيذي · إجراءات أولوية · تحليل مخاطر · اختبارات جاية · الثقة.'::text),
     '[]'::jsonb, '[]'::jsonb,
     'owner', '**المهمة:** يحوّل الأرقام لقرارات.
 **المدخلات:** CSV · تصدير ميتا · GA4 · شوبيفاي · يدوي · API.
@@ -299,8 +299,8 @@ begin
   insert into agent_versions (workspace_id, organization_id, agent_definition_id, version, mission, business_goal, role, inputs, frameworks_used, validation, output_schema, approval_rules, escalation_rules, owner, source_text, is_active)
   values (v_ws, v_org, v_def, 1, 'يدير الوكالة كلها. **ممنوع ينتج محتوى — قرارات استراتيجية بس.', null, null,
     '[]'::jsonb, '[]'::jsonb,
-    to_jsonb('يات · اعتماد سير العمل · توزيع السياق · إدارة البراند برين · إدارة إعادة المحاولات · إدارة الأولويات · توزيع المهام · اعتماد المخرجات · تشغيل QA · تشغيل التعلّم.'), to_jsonb('A · تشغيل التعلّم.'),
-    to_jsonb('سير العمل · توزيع السياق · إدارة البراند برين · إدارة إعادة المحاولات · إدارة الأولويات · توزيع المهام · اعتماد المخرجات · تشغيل QA · تشغيل التعلّم.'), '[]'::jsonb,
+    to_jsonb('يات · اعتماد سير العمل · توزيع السياق · إدارة البراند برين · إدارة إعادة المحاولات · إدارة الأولويات · توزيع المهام · اعتماد المخرجات · تشغيل QA · تشغيل التعلّم.'::text), to_jsonb('A · تشغيل التعلّم.'::text),
+    to_jsonb('سير العمل · توزيع السياق · إدارة البراند برين · إدارة إعادة المحاولات · إدارة الأولويات · توزيع المهام · اعتماد المخرجات · تشغيل QA · تشغيل التعلّم.'::text), '[]'::jsonb,
     'owner', '**المهمة:** يدير الوكالة كلها. **ممنوع ينتج محتوى — قرارات استراتيجية بس.**
 **مسؤولياته:** اختيار الوكلاء · ترتيب التنفيذ · التحقق من الاعتماديات · اعتماد سير العمل · توزيع السياق · إدارة البراند برين · إدارة إعادة المحاولات · إدارة الأولويات · توزيع المهام · اعتماد المخرجات · تشغيل QA · تشغيل التعلّم.
 **قواعد:** مفيش وكيل يبدأ قبل ما اعتمادياته تخلص · كل وكيل بياخد **أحدث نسخة** من البراند برين · كل تغيير مهم بيعمل إصدار · كل سير عمل بيتسجل · كل قرار قابل للتفسير.
