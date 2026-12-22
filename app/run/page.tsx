@@ -119,7 +119,7 @@ function Runs() {
         <div className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: result.ok ? "var(--success-line)" : "var(--danger-line)", background: result.ok ? "var(--success-soft)" : "var(--danger-soft)", color: result.ok ? "var(--success)" : "var(--destructive)" }}>
           {result.ok ? (
             result.stage
-              ? `المرحلة ${result.stage} (${result.agent}) → ${result.status} · الموديل ${result.provider} · توكنز ${result.tokensIn}/${result.tokensOut}${result.runStatus ? ` · التشغيل ${result.runStatus}` : ""}`
+              ? `المرحلة ${result.stage} (${result.agent}) → ${result.status}${result.reason ? ` · ${result.reason}` : ""} · الموديل ${result.provider} · توكنز ${result.tokensIn}/${result.tokensOut}${result.runStatus ? ` · التشغيل ${result.runStatus}` : ""}`
               : `تمام: ${result.message ?? "تم"}`
           ) : (
             `${result.code ?? "خطأ"}: ${result.message ?? result.reason ?? ""}`
