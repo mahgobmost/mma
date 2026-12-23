@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proposalsFromOutput } from "./proposals";
+import { normalizeTag, proposalsFromOutput } from "./proposals";
 
 const valid = ["company.brand_name", "strategy.values", "messaging.voice_guardrails"];
 
@@ -65,6 +65,31 @@ describe("an agent's updates become pending proposals", () => {
     );
     expect(plan.rows).toHaveLength(0);
     expect(plan.dropped[0]!.reason).toBe("update_without_field");
+  });
+
+  it("normalises the tag the model wrote instead of accepting a new one", () => {
+    expect(normalizeTag(" fact ")).toBe("FACT");
+    expect(normalizeTag("Inference")).toBe("INFERENCE");
+    expect(normalizeTag("حقيقة")).toBe("FACT");
+    expect(normalizeTag("استنتاج")).toBe("INFERENCE");
+    expect(normalizeTag("افتراض")).toBe("ASSUMPTION");
+    expect(normalizeTag("guess")).toBeNull();
+    expect(normalizeTag(undefined)).toBeNull();
+  });
+
+  it("accepts an Arabic tag end to end and still refuses an unknown one", () => {
+    const plan = proposalsFromOutput(
+      {
+        brand_brain_updates: [
+          { field: "company.brand_name", value: "XT Stores", tag: "حقيقة", source: "ذاكرة المتجر 2026-11-28" },
+          { field: "strategy.values", value: ["x"], tag: "guess", source: "s" },
+        ],
+      },
+      { agentKey: "agent_24", validFields: valid },
+    );
+    expect(plan.rows).toHaveLength(1);
+    expect(plan.rows[0]!.tag).toBe("FACT");
+    expect(plan.dropped[0]!.reason).toBe("invalid_tag");
   });
 
   it("proposes nothing when the agent proposed nothing", () => {

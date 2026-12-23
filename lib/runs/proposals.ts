@@ -24,7 +24,25 @@ export type ProposalPlan = {
   dropped: Array<{ field: string; reason: string }>;
 };
 
-const TAGS = new Set(["FACT", "INFERENCE", "ASSUMPTION"]);
+/**
+ * The model writes the tag in whatever case or language it likes — "fact", "Fact",
+ * "حقيقة". Normalising the input is not loosening the rule: the accepted set is still
+ * exactly three tags, and anything else is dropped with `invalid_tag`.
+ */
+const TAG_ALIASES: Record<string, ProposalRow["tag"]> = {
+  fact: "FACT",
+  "حقيقة": "FACT",
+  "حقيقه": "FACT",
+  inference: "INFERENCE",
+  "استنتاج": "INFERENCE",
+  assumption: "ASSUMPTION",
+  "افتراض": "ASSUMPTION",
+};
+
+export function normalizeTag(raw: unknown): ProposalRow["tag"] | null {
+  const key = String(raw ?? "").trim().toLowerCase();
+  return TAG_ALIASES[key] ?? null;
+}
 
 /**
  * Turns one stage's updates into proposal rows.
@@ -58,8 +76,8 @@ export function proposalsFromOutput(
       dropped.push({ field, reason: "duplicate_field" });
       continue;
     }
-    const tag = String(update.tag ?? "").toUpperCase();
-    if (!TAGS.has(tag)) {
+    const tag = normalizeTag(update.tag);
+    if (!tag) {
       dropped.push({ field, reason: "invalid_tag" });
       continue;
     }
@@ -77,7 +95,7 @@ export function proposalsFromOutput(
     rows.push({
       field,
       value: update.value ?? null,
-      tag: tag as ProposalRow["tag"],
+      tag,
       source,
       rationale: tag === "INFERENCE" ? source : null,
       proposed_by: opts.agentKey,
