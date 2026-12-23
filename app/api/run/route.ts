@@ -214,7 +214,9 @@ export async function POST(request: Request) {
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
 
   if (write.row) {
-    const stored = await sb.from("stage_outputs").insert({
+    // One output per stage (unique run_stage_id): a retry replaces the stage's output
+    // instead of failing on the constraint. Earlier versions stay in the audit trail.
+    const stored = await sb.from("stage_outputs").upsert({
       workspace_id: proj.workspace_id,
       organization_id: proj.organization_id,
       run_stage_id: pending.id,
@@ -224,7 +226,7 @@ export async function POST(request: Request) {
       body: write.row.body,
       self_score: write.row.self_score,
       next_action: write.row.next_action,
-    });
+    }, { onConflict: "run_stage_id" });
     if (stored.error) return fail(400, "stage_output_write_failed", stored.error.message);
   }
 
