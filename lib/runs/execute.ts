@@ -51,6 +51,39 @@ export const STAGE_CONTRACT: Record<string, string[]> = {
   ],
 };
 
+// The critic's job is a review, not a promise to review. A stage that announces what it
+// will do has produced nothing, and it used to pass the gate on a well-written sentence.
+export const CRITIC_AGENT = "agent_26";
+STAGE_CONTRACT[CRITIC_AGENT] = [
+  "المخرج هنا مراجعة اتساق **منفّذة**، مش وصف لدورك:",
+  "- سمّي كل تعارض لقيته: المرحلة أو الأصل، إيه اللي بيتعارض مع إيه، والجملة من كل ناحية.",
+  "- كل تعارض يتحط في recommendations كسطر واحد بالشكل: «تعارض: <المرحلة/الأصل> ↔ <المرحلة/الأصل> — <الجملة من الناحية الأولى> / <الجملة من الناحية التانية>».",
+  "- لو مفيش تعارض، اكتب في summary الجملة دي بالحرف: «مفيش تعارض».",
+  "- ممنوع تكتب «هيراجع» أو «سيتم مراجعة» أو أي وصف لدورك. المخرج هو نتيجة المراجعة نفسها.",
+];
+
+/** Words that announce the review instead of doing it. */
+const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
+/** A verdict: either a named conflict or an explicit "none". */
+const HAS_VERDICT = /(تعارض|مفيش تعارض)/;
+
+/**
+ * Rules that belong to one stage, checked after the shared contract. They are errors like
+ * any other: the same corrective retry runs, and a second failure is rejected with the
+ * reason named — never stored as a finished output.
+ */
+export function stageViolations(agentKey: string | undefined, output: AgentOutput): string[] {
+  if (agentKey !== CRITIC_AGENT) return [];
+  const text = [output.summary, output.business_goal, output.reasoning, ...output.recommendations, ...output.facts.map((f) => f.text), ...output.assumptions.map((a) => a.text)].join(" \n ");
+  const out: string[] = [];
+  if (!HAS_VERDICT.test(text)) {
+    out.push("critic_no_verdict: مخرج المرحلة 26 لازم يسمّي كل تعارض لقاه (المرحلة/الأصل + إيه اللي بيتعارض + الجملة من كل ناحية) أو يقول «مفيش تعارض» — وصف الدور مش نتيجة.");
+  } else if (INTENT_ONLY.test(text) && !/تعارض:/.test(text)) {
+    out.push("critic_intent_only: المخرج بيعلن إنه هيراجع بدل ما ينفّذ المراجعة.");
+  }
+  return out;
+}
+
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string }
   | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number }
@@ -171,6 +204,7 @@ export async function executeStage(
     const validation = validateOutput(parsed);
     const test = selfTest(parsed);
     if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
+    else errors = stageViolations(input.agentKey, parsed as AgentOutput);
   }
 
   // One corrective retry, quoting the exact validation errors back to the model. The
@@ -194,6 +228,7 @@ export async function executeStage(
         const v2 = validateOutput(parsed);
         const t2 = selfTest(parsed);
         if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
+        else errors = stageViolations(input.agentKey, parsed as AgentOutput);
       }
     } catch {
       errors = errors.length ? errors : ["retry_failed"];

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ModelProvider } from "../ai/provider";
 import { createProvider } from "../ai/provider";
 import { dailyLimitState } from "../ai/limits";
-import { buildSystemPrompt, buildUserPrompt, contractInstruction, executeStage, extractJson, type StageInput } from "./execute";
+import { buildSystemPrompt, buildUserPrompt, contractInstruction, executeStage, extractJson, stageViolations, type StageInput } from "./execute";
 
 const input: StageInput = {
   runId: "run-1",
@@ -177,5 +177,34 @@ describe("the executor keeps the prompt verbatim", () => {
   it("pulls JSON out of fences and surrounding prose", () => {
     expect(extractJson('إليك:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson("no json here")).toBeNull();
+  });
+});
+
+describe("the consistency critic has to deliver a verdict, not announce one", () => {
+  const criticInput: StageInput = { ...input, agentKey: "agent_26", stageNo: 26 };
+  const criticOutput = (patch: Record<string, unknown>) => ({ ...validOutput, ...patch });
+
+  it("accepts a review that names its conflicts", () => {
+    const out = criticOutput({ summary: "تعارض: المرحلة 13 ↔ المرحلة 15 — «ضمان 14 يوم» / «استبدال خلال 30 يوم»" });
+    expect(stageViolations("agent_26", out as never)).toHaveLength(0);
+  });
+
+  it("accepts an explicit «no conflicts»", () => {
+    expect(stageViolations("agent_26", criticOutput({ summary: "مفيش تعارض بين المخرجات." }) as never)).toHaveLength(0);
+  });
+
+  it("rejects a description of the role", () => {
+    const out = criticOutput({ summary: "The Consistency Critic agent will review all produced assets against the matrix." });
+    const errors = stageViolations("agent_26", out as never);
+    expect(errors.join(" ")).toContain("critic_no_verdict");
+  });
+
+  it("rejects an announcement even when the word تعارض appears", () => {
+    const out = criticOutput({ summary: "هيراجع كل المخرجات ويحدد أي تعارض بينها." });
+    expect(stageViolations("agent_26", out as never).join(" ")).toContain("critic_intent_only");
+  });
+
+  it("leaves every other stage alone", () => {
+    expect(stageViolations("agent_8", criticOutput({ summary: "هيراجع كل حاجة" }) as never)).toHaveLength(0);
   });
 });
