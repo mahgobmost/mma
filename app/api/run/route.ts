@@ -245,7 +245,9 @@ export async function POST(request: Request) {
     return fail(409, "stage_blocked", `المرحلة ${firstUnfinished.stage_no} حالتها ${firstUnfinished.status} ومحتاجة تدخل منك.`);
   }
   const pending = firstUnfinished;
-  const builtOnFlagged = ordered.filter((s) => s.status === "flagged").map((s) => s.agent_key);
+  // Only the stages that ran BEFORE this one: an output cannot be built on a stage that
+  // comes after it, and saying so would put a shadow on work that does not have one.
+  const builtOnFlagged = ordered.filter((s) => s.status === "flagged" && s.stage_no < pending.stage_no).map((s) => s.agent_key);
 
   // The prompt text comes from the agent's active version, verbatim.
   const version = await sb
