@@ -301,16 +301,23 @@ function Runs() {
               {stages.length === 0 && <div className="empty m-4"><p className="empty-title">التشغيل ده مفيش له مراحل مسجلة لسه</p></div>}
             </div>
 
-            {stages.some((x) => x.status === "flagged") && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
-                <span>
-                  المرحلة {stages.find((x) => x.status === "flagged")?.stage_no} معلّمة للمراجعة — اختار:
-                </span>
-                <button onClick={() => callRun("retry")} disabled={busy !== null} className="btn">أعد تشغيلها</button>
-                <button onClick={() => callRun("skip")} disabled={busy !== null} className="btn">تخطّيها</button>
-                <span className="text-xs text-muted">التخطّي بيتسجل، والمخرج النهائي بيقول إن مرحلة اتخطّت.</span>
-              </div>
-            )}
+            {(() => {
+              const stuck = stages.find((x) => x.status === "flagged") ?? stages.find((x) => x.status === "rejected");
+              if (!stuck) return null;
+              const isFlagged = stuck.status === "flagged";
+              return (
+                <div className="mt-3 flex flex-wrap items-center gap-2 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
+                  <span>
+                    {isFlagged
+                      ? `المرحلة ${stuck.stage_no} معلّمة للمراجعة — السلسلة ماشية، وكل مخرج بعدها بيقول إنه مبني على مدخل معلّم. اختار:`
+                      : `المرحلة ${stuck.stage_no} اترفضت — مفيش مخرج صالح منها، فالسلسلة واقفة عندها. أعد تشغيلها بعد ما تصلّح اللي في سطر الأخطاء.`}
+                  </span>
+                  <button onClick={() => callRun("retry")} disabled={busy !== null} className="btn">أعد تشغيلها</button>
+                  {isFlagged && <button onClick={() => callRun("skip")} disabled={busy !== null} className="btn">تخطّيها</button>}
+                  {isFlagged && <span className="text-xs text-muted">التخطّي بيتسجل، والمخرج النهائي بيقول إن مرحلة اتخطّت.</span>}
+                </div>
+              );
+            })()}
 
             {outputs.length > 0 && (
               <section className="mt-8">

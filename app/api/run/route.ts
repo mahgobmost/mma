@@ -134,22 +134,31 @@ export async function POST(request: Request) {
   }
 
   if (action === "retry" || action === "skip") {
+    // A rejected stage has no usable output, so the chain stops on it — and it must be
+    // retryable, otherwise a run can die with no way forward from the screen. A flagged
+    // stage is retryable too; skipping stays a choice that only makes sense for flagged.
+    const retryableStatuses = action === "retry" ? ["flagged", "rejected"] : ["flagged"];
     const target = await sb
       .from("run_stages")
       .select("id,stage_no,agent_key,status")
       .eq("run_id", (await sb.from("runs").select("id").eq("project_id", projectId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.id ?? "")
-      .eq("status", "flagged")
+      .in("status", retryableStatuses)
       .order("stage_no")
       .limit(1)
       .maybeSingle();
     if (target.error) return fail(400, "stage_read_failed", target.error.message);
-    if (!target.data) return fail(409, "no_flagged_stage", "مفيش مرحلة معلّمة للمراجعة.");
+    if (!target.data) {
+      return action === "retry"
+        ? fail(409, "no_retryable_stage", "مفيش مرحلة محتاجة إعادة تشغيل.")
+        : fail(409, "no_flagged_stage", "مفيش مرحلة معلّمة للمراجعة.");
+    }
     const stageId = target.data.id as string;
+    const fromStatus = target.data.status as string;
 
     if (action === "retry") {
-      // flagged -> running -> rejected: both transitions are legal, and the stage becomes
-      // runnable again without pretending it passed.
-      const toRunning = await sb.from("run_stages").update({ status: "running" }).eq("id", stageId).eq("status", "flagged");
+      // flagged/rejected -> running -> rejected: both transitions are legal, and the stage
+      // becomes runnable again without pretending it passed.
+      const toRunning = await sb.from("run_stages").update({ status: "running" }).eq("id", stageId).eq("status", fromStatus);
       if (toRunning.error) return fail(400, "stage_retry_failed", toRunning.error.message);
       // The counter guards against an automatic loop, not against the user. A manual
       // retry starts a fresh allowance, otherwise filling the brand brain and pressing
