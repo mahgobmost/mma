@@ -130,6 +130,32 @@ export function stageViolations(
     else if (bad.length) out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«←» (${String(bad[0]).slice(0, 60)}).`);
   }
 
+  // Stages 12 and 17: the banned words are the brand's, set by the stage before them.
+  // Producing one is not a style issue, it is the one rule those stages must not break.
+  if (agentKey === "agent_11" || agentKey === "agent_15") {
+    const bannedRaw = brainValue("messaging.banned_words") ?? brainValue("messaging.voice_guardrails");
+    const banned = (Array.isArray(bannedRaw) ? bannedRaw : String(bannedRaw ?? "").split(/[·•,\n]+/))
+      .map((w) => normalizeValue(w))
+      .filter((w) => w.length > 1);
+    if (banned.length) {
+      const produced = [
+        ...updates.map((u) => normalizeValue(u?.value)),
+        normalizeValue(output.summary),
+        ...output.recommendations.map((r) => normalizeValue(r)),
+      ].join(" \n ");
+      const hit = banned.filter((w) => produced.includes(w));
+      if (hit.length) out.push(`forbidden_word_used: ${hit.slice(0, 3).join(" · ")} — الكلمة دي ممنوعة في البراند برين (المرحلة 11).`);
+    }
+  }
+
+  // Stage 21: a lifecycle message with no exit rule keeps messaging a customer forever.
+  if (agentKey === "agent_19") {
+    const rows = output.recommendations.filter((r) => String(r).trim());
+    const noExit = rows.filter((r) => (String(r).match(/←/g) ?? []).length < 5);
+    if (!rows.length) out.push("missing_flows: المرحلة دي لازم تطلع تدفقات في recommendations.");
+    else if (noExit.length) out.push(`flow_without_exit: ${noExit.length} تدفق مش فيه شرط خروج (الخانة السادسة) — ${String(noExit[0]).slice(0, 50)}.`);
+  }
+
   // Stage 21: a landing page may not invent a number. Price, delivery, guarantee and
   // discount all come from the brand brain, and a number that is not there is a lie.
   if (agentKey === "agent_19") {

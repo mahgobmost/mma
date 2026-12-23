@@ -24,7 +24,7 @@
 - summary: الرسالة الأساسية في سطر واحد + ٣ مساندات، كل واحدة مربوطة بالتموضع.
 - recommendations: لكل رسالة — القناة اللي تنفع فيها، وإيه اللي يخليها تفشل.
 - facts: الحقائق اللي بنيت عليها بمرجعها.
-- brand_brain_updates: messaging.core_message · messaging.supporting_messages · messaging.voice · messaging.vocabulary · messaging.cta_library · messaging.objection_responses
+- brand_brain_updates: messaging.core_message · messaging.supporting_messages · messaging.tone · messaging.vocabulary · messaging.value_proposition · messaging.banned_words
 - next_agent: agent_12
 
 # ممنوع
@@ -105,7 +105,7 @@
 - summary: ٣–٥ جمل: الفكرة الكبيرة اللي كل الأنجلز بتخدمها، وليه مناسبة للجمهور ده.
 - recommendations: ٥–٧ أنجلز، كل سطر: «الأنجل ← أول ٣ ثواني بالحرف ← نوع الفيديو ← الرسالة المرجعية ← إيه اللي بيتقاس».
 - assumptions: أي حاجة عن قدرة الإنتاج (مصور، مونتاج، ممثل) مش موجودة.
-- brand_brain_updates: creative.angles · creative.hooks · creative.formats · creative.testing_matrix
+- brand_brain_updates: creative.winning_angles · creative.winning_hooks · creative.visual_styles · creative.formats
 - next_agent: agent_25
 
 # ممنوع
@@ -116,7 +116,7 @@
 - ممنوع وعد أو رقم في الأنجل مش موجود في البراند برين.
 
 # إمتى تقول «مش عندي بيانات كافية»
-لو مفيش رسالة من المرحلة 12: متعمليش أنجلز، وسجّل الناقص. ولو لغة الجمهور مش موجودة: اكتب الأن جلز بالعربي العادي وقول إنها مش مبنية على لغة الجمهور.
+لو مفيش رسالة من المرحلة 12: متعمليش أنجلز، وسجّل الناقص. ولو لغة الجمهور مش موجودة: اكتب الأنجلز بالعربي العادي وقول إنها مش مبنية على لغة الجمهور.
 
 # اللي يخلي المخرج مفيد
 مصور أو صاحب البراند يقرا سطر الأنجل ويعرف يصوّره بكاميرا الموبايل النهاردة.
@@ -147,12 +147,13 @@
 - recommendations: الكوبي نفسه، كل سطر: «القناة والشكل ← النص بالحرف ← الرسالة المرجعية ← الأنجل المرجعي».
   على الأقل ٥ قطع: إعلان قصير · كابشن · عنوان رئيسي + عنوان فرعي · سكريبت ١٥ ثانية · رسالة واتساب.
 - facts: الأرقام والوعود اللي استخدمتها بمرجعها من البراند برين.
-- brand_brain_updates: messaging.copy_library · messaging.hooks_used · messaging.objection_responses
+- brand_brain_updates: copy.ads · copy.captions · copy.scripts · copy.whatsapp
 - next_agent: agent_16
 
 # ممنوع
 - ممنوع رقم أو ادعاء مش في البراند برين (خصم، مدة، عدد عملاء، ضمان).
 - ممنوع شهادة عميل متألفة.
+- **`messaging.core_message` مرجع تقراه ومتكتبش فيه** — الكتابة فيه شغل المرحلة 12.
 - ممنوع كلمة من قايمة الممنوع في المرحلة 11.
 - ممنوع نص من غير الرسالة المرجعية.
 - ممنوع «أفضل/الأقوى/الأول» من غير دليل مكتوب.
