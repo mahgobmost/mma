@@ -45,6 +45,9 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
 /** A refusal has to tell the user what to do next, not print a validator code. */
 function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] }, projectId: string) {
   const reason = result.reason ?? "";
+  if (result.ok && result.stage && !result.status) {
+    return { tone: "ok" as const, title: result.message ?? "تم", detail: "", href: null as string | null };
+  }
   if (result.ok && result.stage) {
     if (result.status === "done") {
       return { tone: "ok" as const, title: `المرحلة ${result.stage} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}`, href: null as string | null };
@@ -263,7 +266,9 @@ function Runs() {
                 </thead>
                 <tbody>
                   {stages.map((s) => {
-                    const st = STAGE_STATUS[s.status] ?? { label: s.status, tone: "" };
+                    const out = outputs.find((o) => o.run_stage_id === s.id);
+                    const skipped = s.status === "done" && (out?.next_action ?? "").includes("اتخطّت");
+                    const st = skipped ? { label: "متخطّية (بقرار المستخدم)", tone: "warn" } : (STAGE_STATUS[s.status] ?? { label: s.status, tone: "" });
                     return (
                       <tr key={s.id}>
                         <td className="text-muted tabular">{s.stage_no}</td>
