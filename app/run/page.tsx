@@ -43,7 +43,7 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
 
 
 /** A refusal has to tell the user what to do next, not print a validator code. */
-function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null; proposals?: { written: number; dropped: Array<{ field: string; reason: string }>; error: string | null } | null }, projectId: string) {
+function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null; judge?: { dimensions: Record<string, number> } | null; proposals?: { written: number; dropped: Array<{ field: string; reason: string }>; error: string | null } | null }, projectId: string) {
   const reason = result.reason ?? "";
   if (result.ok && result.stage && !result.status) {
     return { tone: "ok" as const, title: result.message ?? "تم", detail: "", href: null as string | null };
@@ -61,7 +61,10 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
     }
     if (reason.includes("quality_gate")) {
       const names = (result.missingFields ?? []).join(" · ");
-      const scored = typeof result.percent === "number" ? `الحكم المستقل حط ${result.percent}% والمطلوب 85%. ` : "";
+      const dims = result.judge?.dimensions
+        ? Object.entries(result.judge.dimensions).map(([k, v]) => `${k} ${v}/10`).join(" · ")
+        : "";
+      const scored = typeof result.percent === "number" ? `الحكم المستقل حط ${result.percent}% والمطلوب 85%. ${dims ? `الأبعاد: ${dims}. ` : ""}` : "";
       return {
         tone: "warn" as const,
         title: `المرحلة ${result.stage} اترفضت: المخرج مش مبني على معلومات كفاية`,

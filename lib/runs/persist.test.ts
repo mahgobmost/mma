@@ -65,7 +65,9 @@ describe("what a finished stage becomes", () => {
     };
     const first = stageWriteFromResult(retry, 0, 2, { threshold: 85 });
     expect(first.stageStatus).toBe("rejected");
-    expect(first.row).toBeNull();
+    // the scores survive the rejection, so the reason can be read dimension by dimension
+    expect(first.row?.self_score?.judge_percent).toBe(70);
+    expect(first.row?.body).toBeNull();
     const last = stageWriteFromResult(retry, 2, 2, { threshold: 85 });
     expect(last.stageStatus).toBe("flagged");
     if (last.stageStatus === "flagged") {

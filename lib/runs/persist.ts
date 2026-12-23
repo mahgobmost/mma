@@ -30,7 +30,7 @@ export type StageOutputRow = {
 export type StageWrite =
   | { stageStatus: "done"; row: StageOutputRow }
   | { stageStatus: "flagged"; row: StageOutputRow | null; reason: string }
-  | { stageStatus: "rejected"; row: null; reason: string };
+  | { stageStatus: "rejected"; row: StageOutputRow | null; reason: string };
 
 /**
  * A done stage stores the output. A stage that failed validation stores nothing and
@@ -74,7 +74,32 @@ export function stageWriteFromResult(
     const human = percent !== null && threshold !== undefined
       ? `مراجعة بشرية: المخرج أخد ${percent}% والمطلوب ${threshold}% — ${result.errors.join(" · ")}`
       : `مراجعة بشرية: ${reason}`;
-    if (rounds < maxRounds) return { stageStatus: "rejected", row: null, reason };
+    // The breakdown is stored even on a rejection: "74%" alone does not say whether the
+    // output lacked evidence or lacked originality, and that difference decides what to
+    // fix. A rejected row carries no body — nothing was accepted — but keeps the scores.
+    if (rounds < maxRounds) {
+      return {
+        stageStatus: "rejected",
+        row: {
+          claims: [],
+          missing: [],
+          assumptions: [],
+          body: null as unknown as string,
+          self_score: result.judge
+            ? {
+                rubric: result.judge.rubric,
+                judge_percent: result.judge.percent,
+                judge_average: result.judge.average,
+                dimensions: result.judge.dimensions,
+                notes: result.judge.notes,
+                self_reported: (result as { output?: { quality_score?: number } }).output?.quality_score ?? 0,
+              }
+            : null,
+          next_action: human.slice(0, 400),
+        },
+        reason,
+      };
+    }
     return {
       stageStatus: "flagged",
       row: {
