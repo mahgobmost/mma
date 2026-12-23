@@ -33,9 +33,21 @@ export type StageResult =
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
 export function contractInstruction(): string {
   return [
-    "Return ONE JSON object only, with exactly these keys:",
+    "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
+    "The object has exactly these keys, all present:",
     OUTPUT_FIELDS.join(", "),
-    "Every claim in facts/assumptions carries {text, tag, source, confidence}.",
+    "",
+    "Types, exactly:",
+    "- summary, business_goal, reasoning: strings, never empty.",
+    "- frameworks_used, missing_information, recommendations: arrays of strings.",
+    "- facts: array of {text, tag: \"FACT\", source (non-empty string), confidence: 0-100}.",
+    "- assumptions: array of {text, tag: \"ASSUMPTION\", source, confidence: 0-100}.",
+    "- confidence: integer 0-100.",
+    "- quality_score: integer 0-10.",
+    "- next_agent: string.",
+    "- brand_brain_updates: array of {field, value, tag, source}.",
+    "- sources: array of {url, title}.",
+    "",
     "A claim with no source is ASSUMPTION or MISSING, never FACT.",
     "Do not invent numbers, reviews, competitors, prices or legal claims. Unknown stays MISSING.",
   ].join("\n");
@@ -112,22 +124,42 @@ export async function executeStage(
     return { status: "failed", reason: "model_error", error: err instanceof Error ? err.message : String(err), tokensIn: 0, tokensOut: 0 };
   }
 
-  const parsed = extractJson(text);
+  let parsed = extractJson(text);
+  let errors: string[] = [];
+  if (parsed === null) errors = ["unparseable"];
+  else {
+    const validation = validateOutput(parsed);
+    const test = selfTest(parsed);
+    if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
+  }
+
+  // One corrective retry, quoting the exact validation errors back to the model. The
+  // second answer is the one judged; a third attempt belongs to the orchestrator, not here.
+  if (errors.length > 0) {
+    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction()}\n\nYour previous answer was rejected by the validator with these errors:\n- ${errors.join("\n- ")}\nReturn the corrected JSON object only.`;
+    try {
+      const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input) });
+      tokensIn += second.tokensIn;
+      tokensOut += second.tokensOut;
+      text = second.text;
+      parsed = extractJson(second.text);
+      errors = [];
+      if (parsed === null) errors = ["unparseable"];
+      else {
+        const v2 = validateOutput(parsed);
+        const t2 = selfTest(parsed);
+        if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
+      }
+    } catch {
+      errors = errors.length ? errors : ["retry_failed"];
+    }
+  }
+
   if (parsed === null) {
     return { status: "failed", reason: "unparseable", error: "unparseable: المخرج مش JSON صالح", tokensIn, tokensOut };
   }
-
-  const validation = validateOutput(parsed);
-  const test = selfTest(parsed);
-  if (!validation.ok || !test.passed) {
-    return {
-      status: "needs_retry",
-      reason: "invalid_output",
-      errors: [...validation.errors, ...test.failures],
-      raw: text,
-      tokensIn,
-      tokensOut,
-    };
+  if (errors.length > 0) {
+    return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut };
   }
 
   const output = parsed as AgentOutput;

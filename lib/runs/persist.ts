@@ -50,9 +50,9 @@ export function stageWriteFromResult(result: StageResult, rounds: number, maxRou
         claims: [],
         missing: [],
         assumptions: [],
-        body: result.raw,
+        body: null as unknown as string,
         self_score: null,
-        next_action: "مراجعة بشرية: المخرج تحت عتبة الجودة بعد آخر جولة",
+        next_action: `مراجعة بشرية: ${result.errors.join(" · ")}`.slice(0, 400),
       },
       reason,
     };

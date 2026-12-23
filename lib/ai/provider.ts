@@ -158,7 +158,7 @@ export class CloudflareAiProvider implements ModelProvider {
       max_tokens: req.maxTokens ?? 2048,
     })) as {
       response?: string;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     };
     if (!out || typeof out.response !== "string") throw new Error("model_request_failed:empty_response");
     return {
