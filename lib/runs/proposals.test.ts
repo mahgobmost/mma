@@ -98,3 +98,47 @@ describe("an agent's updates become pending proposals", () => {
     expect(plan.dropped).toEqual([]);
   });
 });
+
+describe("noise gate: a proposal must add information", () => {
+  const base = { agentKey: "agent_8", validFields: ["audience.persona", "audience.language"] };
+
+  it("drops a proposal that only reformats the current value", () => {
+    const currentValues = new Map<string, unknown>([["audience.language", "«بتقطع زي الزبدة» · «مش بتزحلق»"]]);
+    const plan = proposalsFromOutput(
+      { brand_brain_updates: [{ field: "audience.language", value: "بتقطع زي الزبدة · مش بتزحلق", tag: "FACT", source: "العميل" }] },
+      { ...base, currentValues },
+    );
+    expect(plan.rows).toHaveLength(0);
+    expect(plan.dropped[0]?.reason).toBe("same_value");
+  });
+
+  it("drops a proposal that removes details and adds nothing", () => {
+    const currentValues = new Map<string, unknown>([["audience.persona", "ستات بيوت ٢٨-٤٥ في المدن، بيطبخوا كل يوم، بيشتروا من فيسبوك"]]);
+    const plan = proposalsFromOutput(
+      { brand_brain_updates: [{ field: "audience.persona", value: "ستات بيوت في المدن", tag: "FACT", source: "العميل" }] },
+      { ...base, currentValues },
+    );
+    expect(plan.rows).toHaveLength(0);
+    expect(plan.dropped[0]?.reason).toBe("poorer_than_current");
+  });
+
+  it("keeps a proposal that adds something, but never as FACT when it also drops something", () => {
+    const currentValues = new Map<string, unknown>([["audience.persona", "ستات بيوت ٢٨-٤٥ في المدن"]]);
+    const plan = proposalsFromOutput(
+      { brand_brain_updates: [{ field: "audience.persona", value: "ستات بيوت في المدن والقرى، بيطبخوا كل يوم", tag: "FACT", source: "العميل" }] },
+      { ...base, currentValues },
+    );
+    expect(plan.rows).toHaveLength(1);
+    expect(plan.rows[0]?.tag).toBe("INFERENCE");
+  });
+
+  it("leaves a new field alone", () => {
+    const currentValues = new Map<string, unknown>();
+    const plan = proposalsFromOutput(
+      { brand_brain_updates: [{ field: "audience.language", value: "بتقطع زي الزبدة", tag: "FACT", source: "العميل" }] },
+      { ...base, currentValues },
+    );
+    expect(plan.rows).toHaveLength(1);
+    expect(plan.rows[0]?.tag).toBe("FACT");
+  });
+});

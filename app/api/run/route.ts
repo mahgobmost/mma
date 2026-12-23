@@ -204,6 +204,9 @@ export async function POST(request: Request) {
   if (runRow.error) return fail(400, "run_read_failed", runRow.error.message);
   if (!runRow.data) return fail(409, "no_run", "مفيش تشغيل على المشروع — ابدأ واحد الأول.");
   const runId = runRow.data.id;
+  if (runRow.data.status === "paused_quota") {
+    return fail(409, "quota_exhausted", "رصيد الموديل خلص. التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الرصيد يرجع 00:00 UTC — ٢ الفجر بتوقيتك.");
+  }
   if (runRow.data.status === "paused_approval") {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
   }
@@ -333,6 +336,49 @@ export async function POST(request: Request) {
     return releaseStage(err instanceof Error ? err.message : String(err));
   }
 
+  // Every model call is a row. A failure to write it is a warning next to the result,
+  // never a failed stage: the work was done, and losing the receipt must not undo it.
+  let callsError: string | null = null;
+  const calls = "calls" in result && result.calls ? result.calls : [];
+  if (calls.length) {
+    const insertedCalls = await sb.from("stage_calls").insert(
+      calls.map((c) => ({
+        workspace_id: proj.workspace_id,
+        organization_id: proj.organization_id,
+        run_id: runId,
+        run_stage_id: pending.id,
+        kind: c.kind,
+        round: c.round,
+        model: c.model,
+        prompt_tokens: c.promptTokens,
+        completion_tokens: c.completionTokens,
+        duration_ms: c.durationMs,
+        outcome: c.outcome,
+        error_text: c.errorText,
+      })),
+    );
+    if (insertedCalls.error) callsError = insertedCalls.error.message;
+  }
+
+  // The daily allowance is a limit, not a bad output. The stage goes back to where it
+  // was, the run pauses with the reset time, and nothing before it is lost: pressing
+  // "next" after the reset continues from this same stage.
+  if (result.status === "failed" && (result.reason === "quota_exhausted" || result.reason === "daily_limit_reached")) {
+    const backTo = pending.status === "pending" ? "pending" : "rejected";
+    await sb.from("run_stages").update({ status: backTo }).eq("id", pending.id).eq("status", "running");
+    const paused = await sb.from("runs").update({ status: "paused_quota" }).eq("id", runRow.data.id);
+    return NextResponse.json({
+      ok: false,
+      code: "quota_exhausted",
+      action: "next",
+      stage: pending.stage_no,
+      agent: pending.agent_key,
+      message: result.error,
+      paused: !paused.error,
+      calls: { recorded: calls.length, error: callsError },
+    }, { status: 409 });
+  }
+
   let missingFields: string[] = [];
   if (result.status === "needs_retry" && result.reason === "quality_gate") {
     const defs = await sb.from("brand_brain_field_defs").select("section_key,field_key,label");
@@ -365,30 +411,6 @@ export async function POST(request: Request) {
     if (stored.error) return releaseStage(`stage_output_write_failed: ${stored.error.message}`);
   }
 
-  // Every model call is a row. A failure to write it is a warning next to the result,
-  // never a failed stage: the work was done, and losing the receipt must not undo it.
-  let callsError: string | null = null;
-  const calls = "calls" in result && result.calls ? result.calls : [];
-  if (calls.length) {
-    const insertedCalls = await sb.from("stage_calls").insert(
-      calls.map((c) => ({
-        workspace_id: proj.workspace_id,
-        organization_id: proj.organization_id,
-        run_id: runId,
-        run_stage_id: pending.id,
-        kind: c.kind,
-        round: c.round,
-        model: c.model,
-        prompt_tokens: c.promptTokens,
-        completion_tokens: c.completionTokens,
-        duration_ms: c.durationMs,
-        outcome: c.outcome,
-        error_text: c.errorText,
-      })),
-    );
-    if (insertedCalls.error) callsError = insertedCalls.error.message;
-  }
-
   // A done stage's brand-brain updates become pending proposals. A write that fails here
   // is reported next to the result, never swallowed: an output that proposed nothing and
   // an output whose proposals were lost must not look the same.
@@ -400,7 +422,8 @@ export async function POST(request: Request) {
     const validFields = ((catalogue.data ?? []) as Array<{ section_key: string; field_key: string }>).map(
       (f) => `${f.section_key}.${f.field_key}`,
     );
-    const plan = proposalsFromOutput(result.output, { agentKey: pending.agent_key, validFields });
+    const currentValues = new Map(brandBrain.map((f) => [f.field, f.value]));
+    const plan = proposalsFromOutput(result.output, { agentKey: pending.agent_key, validFields, currentValues });
     proposalsDropped = plan.dropped;
     if (plan.rows.length) {
       const inserted = await sb.from("brand_brain_proposals").insert(

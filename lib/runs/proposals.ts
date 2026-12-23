@@ -9,6 +9,32 @@
 // A field the catalogue does not define is dropped and reported, never inserted: a key
 // that does not exist is how a second source of truth starts.
 import type { AgentOutput } from "./output-contract";
+import { isEmptyValue } from "../brand-brain/rules";
+
+
+/**
+ * Digits, punctuation, spacing and diacritics carry no meaning in a brand-brain value;
+ * the value does. "٢٠٠ طلب شهريًا" and "200 طلب شهريا" are the same fact written twice,
+ * and a proposal that only reformats it is noise the owner has to read and reject.
+ */
+export function normalizeValue(v: unknown): string {
+  const text = typeof v === "string" ? v : v === null || v === undefined ? "" : JSON.stringify(v);
+  return text
+    .replace(/[\u0660-\u0669]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[\u064B-\u0652\u0670]/g, "")
+    .replace(/[«»"'“”]/g, "")
+    .replace(/[·•]/g, " ")
+    .replace(/[–—−]/g, "-")
+    .replace(/[.,،؛;:!؟?()\[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+export function valueTokens(v: unknown): string[] {
+  return normalizeValue(v).split(" ").filter(Boolean);
+}
 
 export type ProposalRow = {
   field: string;
@@ -54,7 +80,7 @@ export function normalizeTag(raw: unknown): ProposalRow["tag"] | null {
  */
 export function proposalsFromOutput(
   output: Pick<AgentOutput, "brand_brain_updates">,
-  opts: { agentKey: string; validFields: Iterable<string> },
+  opts: { agentKey: string; validFields: Iterable<string>; currentValues?: Map<string, unknown> },
 ): ProposalPlan {
   const valid = new Set(opts.validFields);
   const rows: ProposalRow[] = [];
@@ -91,13 +117,39 @@ export function proposalsFromOutput(
       dropped.push({ field, reason: "inference_without_basis" });
       continue;
     }
+    const proposedValue = update.value ?? null;
+    const current = opts.currentValues?.get(field);
+
+    // A proposal that says what the field already says is dropped before it is stored:
+    // it would only ask the owner to re-read their own value.
+    if (current !== undefined && normalizeValue(current) === normalizeValue(proposedValue)) {
+      dropped.push({ field, reason: "same_value" });
+      continue;
+    }
+
+    // A value that drops details the current one carries is never a correction, and it
+    // must never be offered as a FACT. Strictly poorer values are refused outright.
+    let effectiveTag = tag;
+    if (current !== undefined && !isEmptyValue(current)) {
+      const currentTokens = valueTokens(current);
+      const proposedTokens = valueTokens(proposedValue);
+      const currentSet = new Set(currentTokens);
+      const addsSomething = proposedTokens.some((t) => !currentSet.has(t));
+      const removesSomething = currentTokens.some((t) => !new Set(proposedTokens).has(t));
+      if (removesSomething && !addsSomething) {
+        dropped.push({ field, reason: "poorer_than_current" });
+        continue;
+      }
+      if (removesSomething && addsSomething && effectiveTag === "FACT") effectiveTag = "INFERENCE";
+    }
+
     seen.add(field);
     rows.push({
       field,
-      value: update.value ?? null,
-      tag,
+      value: proposedValue,
+      tag: effectiveTag,
       source,
-      rationale: tag === "INFERENCE" ? source : null,
+      rationale: effectiveTag === "INFERENCE" ? source : null,
       proposed_by: opts.agentKey,
     });
   }

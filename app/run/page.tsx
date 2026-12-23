@@ -27,6 +27,7 @@ const RUN_STATUS: Record<string, string> = {
   queued: "في الطابور",
   running: "بيشتغل",
   paused_approval: "مستني موافقة",
+  paused_quota: "واقف لحد ما رصيد الموديل يرجع",
   failed: "فشل",
   done: "خلص",
   canceled: "اتلغى",
@@ -95,7 +96,8 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
     awaiting_approval: { title: "التشغيل واقف مستني موافقتك", detail: "التموضع خلص، والمرحلة اللي بعده مش هتشتغل قبل موافقتك.", href: "/approvals" },
     no_run: { title: "مفيش تشغيل على المشروع", detail: "ابدأ تشغيل الأول.", href: null },
     missing_prompt_text: { title: "الوكيل مفيش له نص برومت", detail: "الـroster ناقص في مساحة العمل دي.", href: null },
-    daily_limit_reached: { title: "حصة الموديل اليومية خلصت", detail: "بتترجع 00:00 UTC.", href: null },
+    daily_limit_reached: { title: "حصة الموديل اليومية خلصت", detail: "بتترجع 00:00 UTC — ٢ الفجر بتوقيتك. التشغيل واقف عند نفس المرحلة وهيكمّل منها.", href: null },
+    quota_exhausted: { title: "رصيد الموديل المجاني خلص", detail: "التشغيل واقف عند المرحلة اللي وقف عندها، ومش هيعيد حاجة. الرصيد بيرجع 00:00 UTC — ٢ الفجر بتوقيتك.", href: null },
     no_agents: { title: "مفيش وكلاء في مساحة العمل", detail: "أول تشغيل بيعمل الـseed تلقائيًا — أعد المحاولة.", href: null },
   };
   const known = result.code ? map[result.code] : undefined;
