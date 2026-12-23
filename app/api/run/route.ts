@@ -146,14 +146,37 @@ export async function POST(request: Request) {
 
   const stages = await sb
     .from("run_stages")
-    .select("id,stage_no,agent_key,status,rounds")
+    .select("id,stage_no,agent_key,status,rounds,started_at")
     .eq("run_id", runRow.data.id)
     .order("stage_no");
   if (stages.error) return fail(400, "stages_read_failed", stages.error.message);
-  const pending = ((stages.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string; rounds: number }>).find(
-    (s) => s.status === "pending" || s.status === "rejected",
-  );
-  if (!pending) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
+  type StageRow = { id: string; stage_no: number; agent_key: string; status: string; rounds: number; started_at?: string | null };
+  const stageRows = (stages.data ?? []) as StageRow[];
+
+  // A stage left `running` by an interrupted call must never block the run for good.
+  // It is released to `rejected` once it is clearly abandoned, so it can be retried.
+  const STALE_MS = 120_000;
+  for (const row of stageRows) {
+    if (row.status !== "running") continue;
+    const startedAt = row.started_at ? Date.parse(row.started_at) : 0;
+    if (Number.isFinite(startedAt) && Date.now() - startedAt > STALE_MS) {
+      const released = await sb.from("run_stages").update({ status: "rejected" }).eq("id", row.id).eq("status", "running");
+      if (!released.error) row.status = "rejected";
+    }
+  }
+
+  // Order is enforced here, not assumed: a stage may run only when every earlier stage
+  // is done. A run that skips ahead produces output built on nothing.
+  const ordered = [...stageRows].sort((a, b) => a.stage_no - b.stage_no);
+  const firstUnfinished = ordered.find((s) => s.status !== "done");
+  if (!firstUnfinished) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
+  if (firstUnfinished.status === "running") {
+    return fail(409, "stage_in_progress", `المرحلة ${firstUnfinished.stage_no} لسه بتشتغل. استنى أو أعد تحميل الصفحة.`);
+  }
+  if (firstUnfinished.status !== "pending" && firstUnfinished.status !== "rejected") {
+    return fail(409, "stage_blocked", `المرحلة ${firstUnfinished.stage_no} حالتها ${firstUnfinished.status} ومحتاجة تدخل منك.`);
+  }
+  const pending = firstUnfinished;
 
   // The prompt text comes from the agent's active version, verbatim.
   const version = await sb
@@ -199,14 +222,25 @@ export async function POST(request: Request) {
     cfAi = undefined;
   }
   const provider = createProvider(process.env, cfAi);
+  const releaseStage = async (reason: string) => {
+    // Any path out of this handler that is not a recorded result leaves the stage
+    // retryable instead of stuck in `running` forever.
+    await sb.from("run_stages").update({ status: "rejected" }).eq("id", pending.id).eq("status", "running");
+    return fail(500, "stage_interrupted", reason);
+  };
 
   // pending/rejected -> running happens before the call, so the guard sees a legal path.
   const started = await sb.from("run_stages").update({ status: "running" }).eq("id", pending.id);
   if (started.error) return fail(400, "stage_start_failed", started.error.message);
-  const result = await executeStage(
-    { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
-    { provider, limit },
-  );
+  let result: Awaited<ReturnType<typeof executeStage>>;
+  try {
+    result = await executeStage(
+      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
+      { provider, limit },
+    );
+  } catch (err) {
+    return releaseStage(err instanceof Error ? err.message : String(err));
+  }
 
   const write = stageWriteFromResult(result, pending.rounds, 2);
 
@@ -227,7 +261,7 @@ export async function POST(request: Request) {
       self_score: write.row.self_score,
       next_action: write.row.next_action,
     }, { onConflict: "run_stage_id" });
-    if (stored.error) return fail(400, "stage_output_write_failed", stored.error.message);
+    if (stored.error) return releaseStage(`stage_output_write_failed: ${stored.error.message}`);
   }
 
   const nextStatus = write.stageStatus;
@@ -235,7 +269,7 @@ export async function POST(request: Request) {
     .from("run_stages")
     .update({ status: nextStatus })
     .eq("id", pending.id);
-  if (updated.error) return fail(400, "stage_update_failed", updated.error.message);
+  if (updated.error) return releaseStage(`stage_update_failed: ${updated.error.message}`);
 
   let runStatus: string | null = null;
   if (nextStatus === "done" && pending.agent_key === APPROVAL_GATE_AGENT) {
