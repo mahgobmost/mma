@@ -6,6 +6,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "ai": { "binding": "AI" },
-  "vars": { "CLOUDFLARE_AI_MODEL": "@cf/qwen/qwen3-30b-a3b-fp8" },
+  "vars": { "CLOUDFLARE_AI_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct" },
   "observability": { "enabled": true }
 }
