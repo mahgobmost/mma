@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stageWriteFromResult } from "./persist";
+import { asMissingText, stageWriteFromResult } from "./persist";
 import type { StageResult } from "./execute";
 
 const output = {
@@ -75,5 +75,13 @@ describe("what a finished stage becomes", () => {
     expect(write.row?.next_action).toContain("مراجعة بشرية");
     expect(write.row?.next_action).toContain("70%");
     expect(write.row?.next_action).toContain("85%");
+  });
+});
+
+describe("missing information is always text", () => {
+  it("turns a tagged claim object into its sentence, so the screen can render it", () => {
+    expect(asMissingText("حجم السوق")).toBe("حجم السوق");
+    expect(asMissingText({ tag: "MISSING", text: "بيانات الحملات", source: "learning.what_worked", confidence: 0 })).toBe("بيانات الحملات");
+    expect(asMissingText(null)).toBe("");
   });
 });

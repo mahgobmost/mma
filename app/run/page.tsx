@@ -373,7 +373,7 @@ function Runs() {
                           <>
                             <h3 className="stat-label mb-1">ناقص ({(o.missing ?? []).length})</h3>
                             <ul className="mb-3 list-disc space-y-1 ps-5 text-sm text-muted">
-                              {(o.missing ?? []).map((m, i) => <li key={i}>{m}</li>)}
+                              {(o.missing ?? []).map((m, i) => <li key={i}>{typeof m === "string" ? m : (m as { text?: string })?.text ?? JSON.stringify(m)}</li>)}
                             </ul>
                           </>
                         )}

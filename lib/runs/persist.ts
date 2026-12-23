@@ -20,6 +20,16 @@ export type StoredScore = {
   built_on_flagged?: string[];
 };
 
+/**
+ * A missing item is text. Models sometimes answer with a tagged claim object instead of a
+ * sentence, and a row like that used to crash the screen that renders it.
+ */
+export function asMissingText(item: unknown): string {
+  if (typeof item === "string") return item;
+  if (item && typeof item === "object" && typeof (item as { text?: unknown }).text === "string") return (item as { text: string }).text;
+  return item === null || item === undefined ? "" : String(item);
+}
+
 export type StageOutputRow = {
   claims: AgentOutput["facts"];
   missing: string[];
@@ -84,7 +94,7 @@ export function stageWriteFromResult(
       stageStatus: "flagged",
       row: {
         claims: out?.facts ?? [],
-        missing: out?.missing_information ?? [],
+        missing: (out?.missing_information ?? []).map(asMissingText),
         assumptions: out?.assumptions ?? [],
         body: (out?.summary ?? null) as unknown as string,
         self_score: result.judge
