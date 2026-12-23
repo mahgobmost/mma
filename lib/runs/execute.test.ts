@@ -241,3 +241,50 @@ describe("every model call is recorded", () => {
     expect(result.calls?.[0]?.completionTokens).toBeNull();
   });
 });
+
+describe("stage contracts are checked, not just described", () => {
+  const brain = [
+    { field: "audience.language", value: "«بتقطع زي الزبدة» · «ماسكة إيدي»" },
+    { field: "market.payment_reality", value: "الدفع عند الاستلام" },
+    { field: "offers.guarantees", value: "استبدال خلال 14 يوم" },
+  ];
+
+  it("rejects audience language that is not quoted speech", () => {
+    const out = { ...validOutput, brand_brain_updates: [{ field: "audience.language", value: "جودة عالية · سعر مناسب", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_11", out as never, brain).join(" ")).toContain("audience_language_not_a_quote");
+  });
+
+  it("accepts quoted audience language", () => {
+    const out = { ...validOutput, brand_brain_updates: [{ field: "audience.language", value: "«بتقطع زي الزبدة» · «ماسكة إيدي»", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_11", out as never, brain)).toHaveLength(0);
+  });
+
+  it("rejects a core message that is too long or outside the audience's words", () => {
+    const long = { ...validOutput, brand_brain_updates: [{ field: "messaging.core_message", value: "احنا بنقدم لك افضل تجربة تسوق في مصر من غير ما تدفع حاجة غير لما توصلك", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_13", long as never, brain).join(" ")).toContain("core_message_too_long");
+    const foreign = { ...validOutput, brand_brain_updates: [{ field: "messaging.core_message", value: "جودة عالمية تستحقها", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_13", foreign as never, brain).join(" ")).toContain("core_message_not_in_audience_words");
+  });
+
+  it("accepts a short message that uses the audience's own words", () => {
+    const ok = { ...validOutput, brand_brain_updates: [{ field: "messaging.core_message", value: "بتقطع زي الزبدة وماسكة إيدي", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_13", ok as never, brain)).toHaveLength(0);
+  });
+
+  it("rejects a page with a number that is not in the brand brain", () => {
+    const out = { ...validOutput, brand_brain_updates: [{ field: "offers.page_copy", value: "خصم 30% واستبدال خلال 14 يوم", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_19", out as never, brain).join(" ")).toContain("number_not_in_brand_brain");
+  });
+
+  it("accepts a page whose numbers all come from the brand brain", () => {
+    const out = { ...validOutput, brand_brain_updates: [{ field: "offers.page_copy", value: "استبدال خلال 14 يوم", tag: "FACT", source: "العميل" }] };
+    expect(stageViolations("agent_19", out as never, brain)).toHaveLength(0);
+  });
+
+  it("rejects a matrix or calendar that is a paragraph instead of a table", () => {
+    const matrix = { ...validOutput, recommendations: ["غطّي فيسبوك وإنستجرام في كل المراحل بمزيج من الرسائل"] };
+    expect(stageViolations("agent_14", matrix as never, brain).join(" ")).toContain("table_rows_incomplete");
+    const calendar = { ...validOutput, recommendations: ["انشر ٣ مرات في الأسبوع"] };
+    expect(stageViolations("agent_15", calendar as never, brain).join(" ")).toContain("table_rows_incomplete");
+  });
+});

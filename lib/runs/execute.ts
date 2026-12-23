@@ -14,6 +14,7 @@ import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./out
 import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
+import { normalizeValue, valueTokens } from "./proposals";
 
 export { extractJson };
 
@@ -72,15 +73,77 @@ const HAS_VERDICT = /(تعارض|مفيش تعارض)/;
  * any other: the same corrective retry runs, and a second failure is rejected with the
  * reason named — never stored as a finished output.
  */
-export function stageViolations(agentKey: string | undefined, output: AgentOutput): string[] {
-  if (agentKey !== CRITIC_AGENT) return [];
-  const text = [output.summary, output.business_goal, output.reasoning, ...output.recommendations, ...output.facts.map((f) => f.text), ...output.assumptions.map((a) => a.text)].join(" \n ");
+export function stageViolations(
+  agentKey: string | undefined,
+  output: AgentOutput,
+  brandBrain: Array<{ field: string; value: unknown }> = [],
+): string[] {
   const out: string[] = [];
-  if (!HAS_VERDICT.test(text)) {
-    out.push("critic_no_verdict: مخرج المرحلة 26 لازم يسمّي كل تعارض لقاه (المرحلة/الأصل + إيه اللي بيتعارض + الجملة من كل ناحية) أو يقول «مفيش تعارض» — وصف الدور مش نتيجة.");
-  } else if (INTENT_ONLY.test(text) && !/تعارض:/.test(text)) {
-    out.push("critic_intent_only: المخرج بيعلن إنه هيراجع بدل ما ينفّذ المراجعة.");
+  const updates = Array.isArray(output.brand_brain_updates) ? output.brand_brain_updates : [];
+  const updateValue = (field: string) => updates.find((u) => String(u?.field) === field)?.value;
+  const brainValue = (field: string) => brandBrain.find((f) => f.field === field)?.value;
+
+  if (agentKey === CRITIC_AGENT) {
+    const text = [output.summary, output.business_goal, output.reasoning, ...output.recommendations, ...output.facts.map((f) => f.text), ...output.assumptions.map((a) => a.text)].join(" \n ");
+    if (!HAS_VERDICT.test(text)) {
+      out.push("critic_no_verdict: مخرج المرحلة 26 لازم يسمّي كل تعارض لقاه (المرحلة/الأصل + إيه اللي بيتعارض + الجملة من كل ناحية) أو يقول «مفيش تعارض» — وصف الدور مش نتيجة.");
+    } else if (INTENT_ONLY.test(text) && !/تعارض:/.test(text)) {
+      out.push("critic_intent_only: المخرج بيعلن إنه هيراجع بدل ما ينفّذ المراجعة.");
+    }
   }
+
+  // Stage 12: the audience's language is quoted speech, not a description of it. A list of
+  // adjectives passes a judge and is useless in an ad, so it fails the contract instead.
+  if (agentKey === "agent_11") {
+    for (const field of ["audience.language", "audience.vocabulary"]) {
+      const value = updateValue(field);
+      if (value === undefined) continue;
+      const segments = String(value ?? "").split(/[·•\n]+/).map((t) => t.trim()).filter(Boolean);
+      const notQuoted = segments.filter((t) => !/^[«"“].+[»"”]$/.test(t));
+      if (segments.length === 0) out.push(`audience_language_empty: ${field} مفيش فيه ولا جملة.`);
+      else if (notQuoted.length) out.push(`audience_language_not_a_quote: ${notQuoted.length} سطر في ${field} مش جملة عميل بين تنصيصين (${notQuoted.slice(0, 2).join(" · ")})`);
+    }
+  }
+
+  // Stage 14: one message a team can repeat, in the audience's own words.
+  if (agentKey === "agent_13") {
+    const core = String(updateValue("messaging.core_message") ?? "").trim();
+    if (core) {
+      const words = core.split(/\s+/).filter(Boolean);
+      if (words.length > 15) out.push(`core_message_too_long: ${words.length} كلمة والحد ١٥.`);
+      const audienceWords = new Set([
+        ...valueTokens(updateValue("audience.language")),
+        ...valueTokens(brainValue("audience.language")),
+      ]);
+      const usesAudience = words.some((w) => audienceWords.has(normalizeValue(w)));
+      if (!usesAudience) out.push("core_message_not_in_audience_words: الرسالة الأساسية مفيهاش ولا كلمة من audience.language.");
+    }
+  }
+
+  // Stages 15 and 17: the matrix and the calendar are tables. A paragraph is not a table,
+  // and "←" is how the prompt tells the model to separate the columns.
+  if (agentKey === "agent_14" || agentKey === "agent_15") {
+    const need = agentKey === "agent_14" ? 3 : 6;
+    const rows = output.recommendations.filter((r) => String(r).trim());
+    const bad = rows.filter((r) => (String(r).match(/←/g) ?? []).length < need);
+    if (!rows.length) out.push(`missing_table_rows: المرحلة دي لازم تطلع جدول في recommendations.`);
+    else if (bad.length) out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«←» (${String(bad[0]).slice(0, 60)}).`);
+  }
+
+  // Stage 21: a landing page may not invent a number. Price, delivery, guarantee and
+  // discount all come from the brand brain, and a number that is not there is a lie.
+  if (agentKey === "agent_19") {
+    const copyFields = ["offers.page_copy", "offers.guarantees", "offers.objection_handling"];
+    const copyNumbers = new Set<string>();
+    for (const field of copyFields) {
+      for (const n of normalizeValue(updateValue(field)).match(/\d+/g) ?? []) copyNumbers.add(n);
+    }
+    const brainNumbers = new Set<string>();
+    for (const f of brandBrain) for (const n of normalizeValue(f.value).match(/\d+/g) ?? []) brainNumbers.add(n);
+    const invented = [...copyNumbers].filter((n) => !brainNumbers.has(n));
+    if (invented.length) out.push(`number_not_in_brand_brain: ${invented.slice(0, 4).join(" · ")} — أي رقم في الصفحة لازم يكون موجود في البراند برين.`);
+  }
+
   return out;
 }
 
@@ -230,7 +293,7 @@ export async function executeStage(
     const validation = validateOutput(parsed);
     const test = selfTest(parsed);
     if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
-    else errors = stageViolations(input.agentKey, parsed as AgentOutput);
+    else errors = stageViolations(input.agentKey, parsed as AgentOutput, input.brandBrain);
   }
 
   // One corrective retry, quoting the exact validation errors back to the model. The
@@ -259,7 +322,7 @@ export async function executeStage(
         const v2 = validateOutput(parsed);
         const t2 = selfTest(parsed);
         if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
-        else errors = stageViolations(input.agentKey, parsed as AgentOutput);
+        else errors = stageViolations(input.agentKey, parsed as AgentOutput, input.brandBrain);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
