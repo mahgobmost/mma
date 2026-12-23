@@ -138,15 +138,18 @@ export async function POST(request: Request) {
     // retryable, otherwise a run can die with no way forward from the screen. A flagged
     // stage is retryable too; skipping stays a choice that only makes sense for flagged.
     const retryableStatuses = action === "retry" ? ["flagged", "rejected"] : ["flagged"];
-    const target = await sb
+    const candidates = await sb
       .from("run_stages")
       .select("id,stage_no,agent_key,status")
       .eq("run_id", (await sb.from("runs").select("id").eq("project_id", projectId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.id ?? "")
       .in("status", retryableStatuses)
-      .order("stage_no")
-      .limit(1)
-      .maybeSingle();
-    if (target.error) return fail(400, "stage_read_failed", target.error.message);
+      .order("stage_no");
+    if (candidates.error) return fail(400, "stage_read_failed", candidates.error.message);
+    // Retry targets what actually blocks the run. A rejected stage stops the chain; a
+    // flagged one does not, so retrying the earliest flagged stage first would re-run a
+    // stage that was already carried forward and leave the real blocker untouched.
+    const rows = (candidates.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string }>;
+    const target = { data: rows.find((r) => r.status === "rejected") ?? rows[0] };
     if (!target.data) {
       return action === "retry"
         ? fail(409, "no_retryable_stage", "مفيش مرحلة محتاجة إعادة تشغيل.")
