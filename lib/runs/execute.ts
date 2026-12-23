@@ -33,6 +33,22 @@ export type StageInput = {
    * outputs would judge an asset against a different brand's work.
    */
   priorOutputs?: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }>;
+  /** Stages earlier in this run that are flagged: this output is built on them. */
+  builtOnFlagged?: string[];
+};
+
+/**
+ * Extra contract lines for stages whose output is easy to write vaguely. The agent's own
+ * prompt stays verbatim; this is the shape its answer has to take, nothing more.
+ */
+export const STAGE_CONTRACT: Record<string, string[]> = {
+  agent_10: [
+    "المخرج لازم يحتوي، زيادة على العقد:",
+    "- جملة تموضع واحدة، في سطر واحد.",
+    "- المقياس اللي التموضع هيتقاس بيه: رقم أو مؤشر واضح — مش «زيادة الوعي».",
+    "- ٣ خطوات تنفيذ، كل خطوة بفعل ومسؤول ومخرَج.",
+    "- إيه اللي هيتبط بيه التموضع في المنتج أو الصفحة أو الكامبين.",
+  ],
 };
 
 export type StageResult =
@@ -41,7 +57,7 @@ export type StageResult =
   | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number };
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
-export function contractInstruction(): string {
+export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
     "The object has exactly these keys, all present:",
@@ -60,11 +76,19 @@ export function contractInstruction(): string {
     "",
     "A claim with no source is ASSUMPTION or MISSING, never FACT.",
     "Do not invent numbers, reviews, competitors, prices or legal claims. Unknown stays MISSING.",
+    ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
 }
 
 export function buildSystemPrompt(input: StageInput): string {
-  return [input.promptText.trim(), "", "---", contractInstruction()].join("\n");
+  const flagged = input.builtOnFlagged?.length
+    ? [
+        "",
+        `تنبيه إلزامي: المخرج ده مبني على مراحل معلّمة للمراجعة (${input.builtOnFlagged.join(" · ")}).`,
+        "لازم تقول ده صريح في reasoning، وتحط في assumptions إن أساس المرحلة دي نفسه محتاج مراجعة.",
+      ].join("\n")
+    : "";
+  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + flagged].join("\n");
 }
 
 export function buildUserPrompt(input: StageInput): string {

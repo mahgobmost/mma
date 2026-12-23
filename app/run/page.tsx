@@ -16,7 +16,7 @@ type StageOutput = {
   missing: string[];
   assumptions: Array<{ text: string; tag: string; source?: string | null }>;
   body: string | null;
-  self_score: { quality_score?: number; judge_percent?: number; judge_average?: number; self_reported?: number } | null;
+  self_score: { quality_score?: number; judge_percent?: number; judge_average?: number; self_reported?: number; built_on_flagged?: string[] } | null;
   next_action: string | null;
   created_at: string;
 };
@@ -324,6 +324,7 @@ function Runs() {
                           المرحلة {stage?.stage_no} · {stage?.agent_key}
                         </span>
                         <span className="text-xs text-muted tabular">
+                          {o.self_score?.built_on_flagged?.length ? `⚠ مبني على مدخل معلّم (${o.self_score.built_on_flagged.join(" · ")}) · ` : ""}
                           {o.self_score?.judge_percent !== undefined ? `حكم مستقل ${o.self_score.judge_percent}% · ` : ""}
                           {o.self_score?.quality_score !== undefined ? `الجودة ${o.self_score.quality_score}/10 · ` : ""}
                           {new Date(o.created_at).toLocaleString("ar-EG")}

@@ -16,6 +16,8 @@ export type StoredScore = {
   notes?: string[];
   /** What the writer said about itself, kept for comparison only. Never the gate. */
   self_reported: number;
+  /** Stages earlier in this run that are flagged: this output was built on them. */
+  built_on_flagged?: string[];
 };
 
 export type StageOutputRow = {
@@ -41,7 +43,7 @@ export function stageWriteFromResult(
   result: StageResult,
   rounds: number,
   maxRounds: number,
-  opts: { threshold?: number } = {},
+  opts: { threshold?: number; builtOnFlagged?: string[] } = {},
 ): StageWrite {
   if (result.status === "done") {
     const o = result.output;
@@ -59,6 +61,7 @@ export function stageWriteFromResult(
           dimensions: result.judge.dimensions,
           notes: result.judge.notes,
           self_reported: o.quality_score,
+          ...(opts.builtOnFlagged?.length ? { built_on_flagged: opts.builtOnFlagged } : {}),
         },
         next_action: o.next_agent,
       },

@@ -144,6 +144,19 @@ describe("the executor keeps the prompt verbatim", () => {
     if (result.status === "failed") expect(result.reason).toBe("unparseable");
   });
 
+  it("tells a stage that it is building on a flagged input", () => {
+    const system = buildSystemPrompt({ ...input, builtOnFlagged: ["agent_10"] });
+    expect(system).toContain("مبني على مراحل معلّمة");
+    expect(system).toContain("agent_10");
+  });
+
+  it("adds the positioning stage's own required shape to the contract", () => {
+    const system = buildSystemPrompt({ ...input, agentKey: "agent_10" });
+    expect(system).toContain("جملة تموضع واحدة");
+    expect(system).toContain("المقياس اللي التموضع هيتقاس بيه");
+    expect(system).toContain("٣ خطوات تنفيذ");
+  });
+
   it("pulls JSON out of fences and surrounding prose", () => {
     expect(extractJson('إليك:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson("no json here")).toBeNull();

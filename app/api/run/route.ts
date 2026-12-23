@@ -220,7 +220,11 @@ export async function POST(request: Request) {
   // Order is enforced here, not assumed: a stage may run only when every earlier stage
   // is done. A run that skips ahead produces output built on nothing.
   const ordered = [...stageRows].sort((a, b) => a.stage_no - b.stage_no);
-  const firstUnfinished = ordered.find((s) => s.status !== "done");
+  // A flagged stage does not stop the run. It is recorded as flagged, the chain continues,
+  // and every later output carries the fact that it was built on a flagged input — a
+  // result must never look better founded than it is.
+  const CLEARED = new Set(["done", "flagged"]);
+  const firstUnfinished = ordered.find((s) => !CLEARED.has(s.status));
   if (!firstUnfinished) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
   if (firstUnfinished.status === "running") {
     return fail(409, "stage_in_progress", `المرحلة ${firstUnfinished.stage_no} لسه بتشتغل. استنى أو أعد تحميل الصفحة.`);
@@ -229,6 +233,7 @@ export async function POST(request: Request) {
     return fail(409, "stage_blocked", `المرحلة ${firstUnfinished.stage_no} حالتها ${firstUnfinished.status} ومحتاجة تدخل منك.`);
   }
   const pending = firstUnfinished;
+  const builtOnFlagged = ordered.filter((s) => s.status === "flagged").map((s) => s.agent_key);
 
   // The prompt text comes from the agent's active version, verbatim.
   const version = await sb
@@ -324,7 +329,7 @@ export async function POST(request: Request) {
       .map((d) => d.label);
   }
 
-  const write = stageWriteFromResult(result, pending.rounds, 2, { threshold });
+  const write = stageWriteFromResult(result, pending.rounds, 2, { threshold, builtOnFlagged });
 
   // The stage is marked running before the result is applied: the database only lets a
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
@@ -416,6 +421,7 @@ export async function POST(request: Request) {
     limit: { used: limit.used, limit: limit.limit, remaining: limit.remaining },
     output: result.status === "done" ? result.output : null,
     judge: "judge" in result && result.judge ? result.judge : null,
+    builtOnFlagged,
     proposals: { written: proposalsWritten, dropped: proposalsDropped, error: proposalsError },
     percent: "judge" in result && result.judge ? result.judge.percent : null,
     missingFields,
