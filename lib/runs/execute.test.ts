@@ -70,7 +70,7 @@ describe("the executor keeps the prompt verbatim", () => {
   });
 
   it("refuses to start once the daily cap is spent", async () => {
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(100) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(500) });
     expect(result.status).toBe("failed");
     if (result.status === "failed") expect(result.reason).toBe("daily_limit_reached");
   });
@@ -121,6 +121,20 @@ describe("the executor keeps the prompt verbatim", () => {
     const broken = { ...validOutput, facts: [{ text: "ادعاء بلا مصدر", tag: "FACT" }] };
     const result = await executeStage(input, { provider: stub(JSON.stringify(broken)), judge: judgeStub(), limit: dailyLimitState(0) });
     expect(result.status).toBe("needs_retry");
+  });
+
+  it("says the allowance is gone in the user's words, not with a 429", async () => {
+    const spent: ModelProvider = {
+      key: "cloudflare_ai",
+      async generate() { throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons"); },
+    };
+    const result = await executeStage(input, { provider: spent, judge: judgeStub(), limit: dailyLimitState(0) });
+    expect(result.status).toBe("failed");
+    if (result.status === "failed") {
+      expect(result.reason).toBe("quota_exhausted");
+      expect(result.error).toContain("00:00 UTC");
+      expect(result.error).toContain("٢ الفجر");
+    }
   });
 
   it("treats a non-JSON answer as a failure, not a result", async () => {

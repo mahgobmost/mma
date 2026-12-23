@@ -1,7 +1,33 @@
-// The free Groq tier allows 100 requests a day. The cap is counted in code and shown
-// on screen so a run never dies halfway through because nobody was watching the quota.
+// The real limit is the platform's: Cloudflare Workers AI gives 10,000 free Neurons a
+// day and resets at 00:00 UTC. This counter is a guard against an open loop, not a
+// product limit, so it deliberately sits above the platform's own ceiling: the thing
+// that stops a workspace is the real limit, with a message that can be explained, and
+// not a number somebody copied from an older free tier.
 
-export const DAILY_REQUEST_LIMIT = 100;
+export const DAILY_REQUEST_LIMIT = 500;
+
+/** What the user reads when the day's model allowance is gone. */
+export const QUOTA_MESSAGE =
+  "خلص رصيد الموديل المجاني النهاردة. بيرجع 00:00 UTC — ٢ الفجر بتوقيتك.";
+
+/**
+ * True when a model call failed because the allowance ran out, rather than because the
+ * model was wrong. The markers cover the Workers AI error code for the daily Neuron
+ * allocation and the usual rate-limit wording from OpenAI-compatible providers.
+ */
+export function isQuotaError(message: string): boolean {
+  const text = message.toLowerCase();
+  return (
+    text.includes("4006") ||
+    text.includes("daily free allocation") ||
+    text.includes("neuron") ||
+    text.includes("quota") ||
+    text.includes("rate limit") ||
+    text.includes("rate_limit") ||
+    text.includes("429") ||
+    text.includes("capacity")
+  );
+}
 
 export type LimitState = {
   used: number;

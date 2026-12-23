@@ -9,7 +9,7 @@
 // named stub provider and a real database writer is the only thing left to wire.
 import type { ModelProvider } from "../ai/provider";
 import { NoModelKeyError } from "../ai/provider";
-import { canSpendRequest, type LimitState } from "../ai/limits";
+import { canSpendRequest, isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
@@ -32,7 +32,7 @@ export type StageInput = {
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string }
   | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; tokensIn: number; tokensOut: number }
-  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number };
+  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number };
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
 export function contractInstruction(): string {
@@ -93,7 +93,7 @@ export async function executeStage(
   deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState },
 ): Promise<StageResult> {
   if (!canSpendRequest(deps.limit)) {
-    return { status: "failed", reason: "daily_limit_reached", error: `daily_limit_reached:${deps.limit.used}/${deps.limit.limit}`, tokensIn: 0, tokensOut: 0 };
+    return { status: "failed", reason: "daily_limit_reached", error: `${QUOTA_MESSAGE} (${deps.limit.used}/${deps.limit.limit})`, tokensIn: 0, tokensOut: 0 };
   }
 
   let text: string;
@@ -110,7 +110,12 @@ export async function executeStage(
     if (err instanceof NoModelKeyError) {
       return { status: "failed", reason: "no_model_key", error: err.message, tokensIn: 0, tokensOut: 0 };
     }
-    return { status: "failed", reason: "model_error", error: err instanceof Error ? err.message : String(err), tokensIn: 0, tokensOut: 0 };
+    const message = err instanceof Error ? err.message : String(err);
+    // A spent allowance is not the model being wrong: it says when it comes back.
+    if (isQuotaError(message)) {
+      return { status: "failed", reason: "quota_exhausted", error: `${QUOTA_MESSAGE} [${message}]`, tokensIn: 0, tokensOut: 0 };
+    }
+    return { status: "failed", reason: "model_error", error: message, tokensIn: 0, tokensOut: 0 };
   }
 
   let parsed = extractJson(text);

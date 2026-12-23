@@ -67,8 +67,8 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
     if (reason.includes("invalid_output") || reason.includes("unparseable")) {
       return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مطابق للعقد`, detail: "الوكيل رجّع مخرج ناقص حقول. التفاصيل تحت في سطر الأخطاء.", href: `/project?id=${projectId}` };
     }
-    if (reason.includes("daily_limit_reached")) {
-      return { tone: "warn" as const, title: "حصة الموديل اليومية خلصت", detail: "الحصة المجانية بتترجع 00:00 UTC. كمّل بكرة أو غيّر المزوّد.", href: null };
+    if (reason.includes("daily_limit_reached") || reason.includes("quota_exhausted")) {
+      return { tone: "warn" as const, title: "رصيد الموديل المجاني خلص", detail: "بيرجع 00:00 UTC — ٢ الفجر بتوقيتك. التشغيل اللي بعده هيشتغل عادي.", href: null };
     }
     if (reason.includes("judge_error")) {
       return { tone: "warn" as const, title: `المرحلة ${result.stage} متحكمتش`, detail: "الحكم المستقل مردّش بشكل صحيح — المرحلة رجعت للطابور ولسه محتاجة تشتغل تاني.", href: null };
