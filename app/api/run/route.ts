@@ -17,6 +17,7 @@ import { DAILY_REQUEST_LIMIT, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
+import { tagCoverage } from "../../../lib/runs/output-contract";
 
 export const dynamic = "force-dynamic";
 
@@ -389,7 +390,22 @@ export async function POST(request: Request) {
       .map((d) => d.label);
   }
 
-  const write = stageWriteFromResult(result, { threshold, builtOnFlagged });
+  const coverage = result.status === "done" ? tagCoverage(result.output) : null;
+  let write = stageWriteFromResult(result, { threshold, builtOnFlagged });
+  // The owner's rule: a sentence with no source tag is a defect, not a style choice. The
+  // text is kept and the stage is flagged — never thrown away — so the chain continues and
+  // the gap stays visible on the stage instead of hiding inside a finished output.
+  if (write.stageStatus === "done" && coverage && coverage.untagged.length) {
+    const row = write.row;
+    if (row.self_score) {
+      row.self_score = { ...row.self_score, tag_coverage: { sentences: coverage.sentences, tagged: coverage.tagged, untagged: coverage.untagged.length } };
+    }
+    write = {
+      stageStatus: "flagged",
+      row,
+      reason: `untagged_sentences: ${coverage.untagged.length} من ${coverage.sentences} جملة بلا وسم — «${(coverage.untagged[0] ?? "").slice(0, 70)}»`,
+    };
+  }
 
   // The stage is marked running before the result is applied: the database only lets a
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.

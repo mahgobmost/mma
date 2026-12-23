@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeSelfScore, passesQualityGate, SCORE_DIMENSIONS } from "./scoring";
-import { OUTPUT_FIELDS, selfTest, validateOutput } from "./output-contract";
+import { OUTPUT_FIELDS, selfTest, tagCoverage, validateOutput } from "./output-contract";
 
 const fullScore = () => Object.fromEntries(SCORE_DIMENSIONS.map((d) => [d.key, 9]));
 
@@ -94,5 +94,37 @@ describe("output contract", () => {
       selfTest({ ...goodOutput(), brand_brain_updates: [{ field: "company.category", value: "x", tag: "FACT" }] }).failures,
     ).toContain("update_fact_without_source:0");
     expect(selfTest(goodOutput()).passed).toBe(true);
+  });
+});
+
+describe("source tags on every sentence", () => {
+  const base = {
+    summary: "",
+    business_goal: "",
+    reasoning: "",
+    recommendations: [] as string[],
+  };
+
+  it("counts a sentence with no tag as untagged", () => {
+    const c = tagCoverage({ ...base, summary: "السوق المصري كبير. السعر ٦٩٩ جنيه [FACT: products.products]." });
+    expect(c.sentences).toBe(2);
+    expect(c.tagged).toBe(1);
+    expect(c.untagged).toEqual(["السوق المصري كبير."]);
+  });
+
+  it("accepts INFERENCE and ASSUMPTION with a confidence", () => {
+    const c = tagCoverage({
+      ...base,
+      summary: "الجمهور بيدور على هدية [INFERENCE].",
+      reasoning: "الطلب بيزيد في رمضان [ASSUMPTION: ٦٠٪].",
+    });
+    expect(c.untagged).toEqual([]);
+    expect(c.tagged).toBe(2);
+  });
+
+  it("counts every recommendation line, including the untagged ones", () => {
+    const c = tagCoverage({ ...base, recommendations: ["ابدأ بالسعر [FACT: offers.offers]", "وسّع الجمهور"] });
+    expect(c.sentences).toBe(2);
+    expect(c.untagged).toEqual(["وسّع الجمهور"]);
   });
 });

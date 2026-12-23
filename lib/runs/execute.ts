@@ -217,6 +217,13 @@ export function contractInstruction(agentKey?: string): string {
     "",
     "A claim with no source is ASSUMPTION or MISSING, never FACT.",
     "Do not invent numbers, reviews, competitors, prices or legal claims. Unknown stays MISSING.",
+    "",
+    "وسم المصدر إلزامي على كل جملة بتكتبها في summary و business_goal و reasoning و recommendations:",
+    "- جملة جاية من البراند برين أو من بيانات المتجر تنتهي بـ [FACT: <مفتاح الحقل أو المصدر>].",
+    "- جملة استنتجتها من حقائق موجودة تنتهي بـ [INFERENCE].",
+    "- جملة مش متأكد منها تنتهي بـ [ASSUMPTION: <الثقة %>].",
+    "- اللي مش معروف يتكتب «مش معروف» وينضاف في missing_information. ممنوع رقم أو جمهور أو عرض من عندك.",
+    "جملة واحدة بلا وسم = مخرج ناقص، مش أسلوب.",
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
 }

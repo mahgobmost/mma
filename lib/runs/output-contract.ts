@@ -113,3 +113,30 @@ export function selfTest(output: unknown): { passed: boolean; failures: string[]
   }
   return { passed: failures.length === 0, failures };
 }
+
+/**
+ * How much of a stage's prose carries a source tag. The owner's standard: a sentence with
+ * no tag is a defect, not a style choice — the reader cannot tell a fact from a guess.
+ * Counted here so the number is a measurement, not an opinion.
+ */
+export function tagCoverage(output: Pick<AgentOutput, "summary" | "business_goal" | "reasoning" | "recommendations">): {
+  sentences: number;
+  tagged: number;
+  untagged: string[];
+} {
+  const TAG = /\[(FACT|INFERENCE|ASSUMPTION)[^\]]*\]/i;
+  const prose = [
+    output.summary,
+    output.business_goal,
+    output.reasoning,
+    ...(Array.isArray(output.recommendations) ? output.recommendations : []),
+  ]
+    .map((s) => String(s ?? ""))
+    .join("\n");
+  const sentences = prose
+    .split(/(?<=[.!؟])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+  const untagged = sentences.filter((s) => !TAG.test(s));
+  return { sentences: sentences.length, tagged: sentences.length - untagged.length, untagged };
+}

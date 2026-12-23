@@ -18,6 +18,8 @@ export type StoredScore = {
   self_reported: number;
   /** Stages earlier in this run that are flagged: this output was built on them. */
   built_on_flagged?: string[];
+  /** How many of the output's sentences carry a source tag. A sentence with none is a defect. */
+  tag_coverage?: { sentences: number; tagged: number; untagged: number };
 };
 
 /**
