@@ -176,7 +176,12 @@ export async function executeStage(
   // One corrective retry, quoting the exact validation errors back to the model. The
   // second answer is the one judged; a third attempt belongs to the orchestrator, not here.
   if (errors.length > 0) {
-    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction()}\n\nYour previous answer was rejected by the validator with these errors:\n- ${errors.join("\n- ")}\nReturn the corrected JSON object only.`;
+    // Prose instead of an object is the call failing to produce the shape, not the
+    // content failing the check — so the retry asks for the shape in as many words.
+    const shapeNote = errors.includes("unparseable")
+      ? "Your previous answer was not a JSON object at all. Return ONE JSON object and nothing else: no prose, no explanation, no ``` fences."
+      : `Your previous answer was rejected by the validator with these errors:\n- ${errors.join("\n- ")}`;
+    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}\nReturn the corrected JSON object only.`;
     try {
       const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input) });
       tokensIn += second.tokensIn;

@@ -9,7 +9,7 @@ type Approval = {
   id: string;
   type: string;
   status: string;
-  payload: { field?: string; note?: string } | null;
+  payload: { field?: string; note?: string; run_id?: string; stage_no?: number; positioning?: string | null; judge_percent?: number | null } | null;
   created_at: string;
   decided_at: string | null;
   project_id: string;
@@ -52,12 +52,26 @@ function Approvals() {
 
   async function decide(id: string, status: "approved" | "rejected") {
     setError(null); setNotice(null);
+    const row = rows.find((r) => r.id === id);
     const { error } = await supabase()
       .from("approvals")
       .update({ status, decided_at: new Date().toISOString() })
       .eq("id", id);
     if (error) { setError(error.message); return; }
-    setNotice(status === "approved" ? "اتعتمد الطلب." : "اترفض الطلب.");
+    // A run paused at the gate stays paused until somebody decides, so the decision is
+    // what moves it: approved lets the chain go on, rejected sends the gated stage back
+    // for a retry. Either way the run is never left stopped with no way forward.
+    const runId = typeof row?.payload?.run_id === "string" ? row.payload.run_id : null;
+    if (runId) {
+      const resumed = await supabase().from("runs").update({ status: "running", finished_at: null }).eq("id", runId);
+      if (resumed.error) { setError(resumed.error.message); return; }
+      const stageNo = typeof row?.payload?.stage_no === "number" ? row.payload.stage_no : null;
+      if (status === "rejected" && stageNo !== null) {
+        const back = await supabase().from("run_stages").update({ status: "rejected" }).eq("run_id", runId).eq("stage_no", stageNo);
+        if (back.error) { setError(back.error.message); return; }
+      }
+    }
+    setNotice(status === "approved" ? "اتعمد الطلب، والتشغيل كمّل من المرحلة اللي بعدها." : "اترفض الطلب، والمرحلة رجعت لإعادة التشغيل.");
     load();
   }
 

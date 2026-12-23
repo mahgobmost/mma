@@ -144,6 +144,23 @@ describe("the executor keeps the prompt verbatim", () => {
     if (result.status === "failed") expect(result.reason).toBe("unparseable");
   });
 
+  it("asks again for the shape when the model answers with prose, and keeps the result", async () => {
+    const seen: string[] = [];
+    const proseThenJson: ModelProvider = {
+      key: "stub",
+      async generate({ system }) {
+        seen.push(system);
+        return { text: seen.length === 1 ? "عذرًا، هكتب كلام عادي" : JSON.stringify(validOutput), tokensIn: 1, tokensOut: 1, provider: "stub" };
+      },
+    };
+    const result = await executeStage(input, { provider: proseThenJson, judge: judgeStub(), limit: dailyLimitState(0) });
+    // The content was never judged — the call failed to produce the shape — so a retry is
+    // the right answer, and the second answer is what gets scored.
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toContain("not a JSON object at all");
+    expect(result.status).toBe("done");
+  });
+
   it("tells a stage that it is building on a flagged input", () => {
     const system = buildSystemPrompt({ ...input, builtOnFlagged: ["agent_10"] });
     expect(system).toContain("مبني على مراحل معلّمة");

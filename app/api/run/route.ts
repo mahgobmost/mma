@@ -420,6 +420,40 @@ export async function POST(request: Request) {
       .update({ status: runStatus, finished_at: runStatus === "done" ? new Date().toISOString() : null })
       .eq("id", runRow.data.id);
     if (runUpdate.error) return fail(400, "run_update_failed", runUpdate.error.message);
+
+    // The gate asks one real question: is this positioning what the rest of the chain
+    // should be built on? A run that says "waiting for your approval" with nothing to
+    // approve is a dead end — so the row it waits for is created here, with the text and
+    // the score, and approving it is what lets the chain go on.
+    if (runStatus === "paused_approval") {
+      const existing = await sb
+        .from("approvals")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("type", "positioning")
+        .eq("status", "pending")
+        .is("deleted_at", null)
+        .limit(1)
+        .maybeSingle();
+      if (!existing.error && !existing.data) {
+        const created = await sb.from("approvals").insert({
+          workspace_id: proj.workspace_id,
+          organization_id: proj.organization_id,
+          project_id: projectId,
+          type: "positioning",
+          payload: {
+            run_id: runRow.data.id,
+            stage_no: pending.stage_no,
+            agent: pending.agent_key,
+            positioning: write.row?.body ?? null,
+            judge_percent: write.row?.self_score?.judge_percent ?? null,
+            dimensions: write.row?.self_score?.dimensions ?? null,
+            built_on_flagged: write.row?.self_score?.built_on_flagged ?? [],
+          },
+        });
+        if (created.error) return fail(400, "approval_create_failed", created.error.message);
+      }
+    }
   }
 
   return NextResponse.json({
