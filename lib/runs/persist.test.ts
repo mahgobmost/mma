@@ -27,7 +27,7 @@ const done: StageResult = { status: "done", output, judge: verdict, tokensIn: 1,
 
 describe("what a finished stage becomes", () => {
   it("stores a validated output with its own claims, missing and assumptions", () => {
-    const write = stageWriteFromResult(done, 0, 2);
+    const write = stageWriteFromResult(done);
     expect(write.stageStatus).toBe("done");
     if (write.stageStatus === "done") {
       expect(write.row.claims).toHaveLength(1);
@@ -46,13 +46,13 @@ describe("what a finished stage becomes", () => {
   });
 
   it("never writes a row for a stage that failed validation", () => {
-    const write = stageWriteFromResult({ status: "failed", reason: "no_model_key", error: "no_model_key", tokensIn: 0, tokensOut: 0 }, 0, 2);
+    const write = stageWriteFromResult({ status: "failed", reason: "no_model_key", error: "no_model_key", tokensIn: 0, tokensOut: 0 });
     expect(write.stageStatus).toBe("rejected");
     expect(write.row).toBeNull();
     if (write.stageStatus === "rejected") expect(write.reason).toContain("no_model_key");
   });
 
-  it("retries a below-threshold output, then flags it for a human", () => {
+  it("flags a below-threshold output at once, keeping its text so the run can continue on it", () => {
     const retry: StageResult = {
       status: "needs_retry",
       reason: "quality_gate",
@@ -60,21 +60,20 @@ describe("what a finished stage becomes", () => {
       raw: "{}",
       percent: 70,
       judge: { ...verdict, average: 7, percent: 70 },
+      output,
       tokensIn: 1,
       tokensOut: 1,
     };
-    const first = stageWriteFromResult(retry, 0, 2, { threshold: 85 });
-    expect(first.stageStatus).toBe("rejected");
-    // the scores survive the rejection, so the reason can be read dimension by dimension
-    expect(first.row?.self_score?.judge_percent).toBe(70);
-    expect(first.row?.body).toBeNull();
-    const last = stageWriteFromResult(retry, 2, 2, { threshold: 85 });
-    expect(last.stageStatus).toBe("flagged");
-    if (last.stageStatus === "flagged") {
-      expect(last.row?.next_action).toContain("مراجعة بشرية");
-      // the note is about this attempt, on today's brand brain, not an older failure
-      expect(last.row?.next_action).toContain("70%");
-      expect(last.row?.next_action).toContain("85%");
-    }
+    const write = stageWriteFromResult(retry, { threshold: 85, builtOnFlagged: ["agent_10"] });
+    // Never "rejected": a stage that missed the gate is flagged, and the chain goes on.
+    expect(write.stageStatus).toBe("flagged");
+    expect(write.row?.body).toBe("ملخص");
+    expect(write.row?.claims).toHaveLength(1);
+    expect(write.row?.missing).toEqual(["حجم السوق"]);
+    expect(write.row?.self_score?.judge_percent).toBe(70);
+    expect(write.row?.self_score?.built_on_flagged).toEqual(["agent_10"]);
+    expect(write.row?.next_action).toContain("مراجعة بشرية");
+    expect(write.row?.next_action).toContain("70%");
+    expect(write.row?.next_action).toContain("85%");
   });
 });

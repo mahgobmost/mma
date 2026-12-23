@@ -36,13 +36,11 @@ export type StageWrite =
 
 /**
  * A done stage stores the output. A stage that failed validation stores nothing and
- * goes back to pending for a retry. A stage that only missed the quality gate keeps its
- * text (so the retry and the reviewer can see it) but is flagged, never done.
+ * goes back to pending for a retry. A stage that missed the quality gate is flagged: it
+ * keeps its text, claims and breakdown, the run continues on it, and it is never done.
  */
 export function stageWriteFromResult(
   result: StageResult,
-  rounds: number,
-  maxRounds: number,
   opts: { threshold?: number; builtOnFlagged?: string[] } = {},
 ): StageWrite {
   if (result.status === "done") {
@@ -77,41 +75,18 @@ export function stageWriteFromResult(
     const human = percent !== null && threshold !== undefined
       ? `مراجعة بشرية: المخرج أخد ${percent}% والمطلوب ${threshold}% — ${result.errors.join(" · ")}`
       : `مراجعة بشرية: ${reason}`;
-    // The breakdown is stored even on a rejection: "74%" alone does not say whether the
-    // output lacked evidence or lacked originality, and that difference decides what to
-    // fix. A rejected row carries no body — nothing was accepted — but keeps the scores.
-    if (rounds < maxRounds) {
-      return {
-        stageStatus: "rejected",
-        row: {
-          claims: [],
-          missing: [],
-          assumptions: [],
-          body: null as unknown as string,
-          self_score: result.judge
-            ? {
-                rubric: result.judge.rubric,
-                judge_percent: result.judge.percent,
-                judge_average: result.judge.average,
-                dimensions: result.judge.dimensions,
-                notes: result.judge.notes,
-                self_reported: (result as { output?: { quality_score?: number } }).output?.quality_score ?? 0,
-              }
-            : null,
-          next_action: human.slice(0, 400),
-        },
-        reason,
-      };
-    }
+    // A below-threshold stage is flagged, never rejected: the run continues on it and
+    // every later output carries that fact. It keeps its own text, claims and breakdown,
+    // because a flagged input with no text would leave the next stage building on nothing
+    // — and a human deciding "retry or keep it" has to read what was actually written.
+    const out = result.output;
     return {
       stageStatus: "flagged",
       row: {
-        claims: [],
-        missing: [],
-        assumptions: [],
-        body: null as unknown as string,
-        // A flagged stage keeps its breakdown too: the reviewer needs to see which
-        // dimension fell short, not only the total.
+        claims: out?.facts ?? [],
+        missing: out?.missing_information ?? [],
+        assumptions: out?.assumptions ?? [],
+        body: (out?.summary ?? null) as unknown as string,
         self_score: result.judge
           ? {
               rubric: result.judge.rubric,
@@ -119,7 +94,8 @@ export function stageWriteFromResult(
               judge_average: result.judge.average,
               dimensions: result.judge.dimensions,
               notes: result.judge.notes,
-              self_reported: 0,
+              self_reported: out?.quality_score ?? 0,
+              ...(opts.builtOnFlagged?.length ? { built_on_flagged: opts.builtOnFlagged } : {}),
             }
           : null,
         next_action: human.slice(0, 400),

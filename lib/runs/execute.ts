@@ -53,7 +53,7 @@ export const STAGE_CONTRACT: Record<string, string[]> = {
 
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string }
-  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; tokensIn: number; tokensOut: number }
+  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number }
   | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number };
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
@@ -222,6 +222,9 @@ export async function executeStage(
       raw: text,
       percent: judged.verdict.percent,
       judge: judged.verdict,
+      // The text stays with the result: the stage is flagged, not thrown away, and the run
+      // continues on what was actually written.
+      output,
       tokensIn,
       tokensOut,
     };

@@ -338,7 +338,7 @@ export async function POST(request: Request) {
       .map((d) => d.label);
   }
 
-  const write = stageWriteFromResult(result, pending.rounds, 2, { threshold, builtOnFlagged });
+  const write = stageWriteFromResult(result, { threshold, builtOnFlagged });
 
   // The stage is marked running before the result is applied: the database only lets a
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
@@ -403,9 +403,12 @@ export async function POST(request: Request) {
   if (updated.error) return releaseStage(`stage_update_failed: ${updated.error.message}`);
 
   let runStatus: string | null = null;
+  const isLastStage = pending.stage_no === roster[roster.length - 1]?.order_no;
   if (nextStatus === "done" && pending.agent_key === APPROVAL_GATE_AGENT) {
     runStatus = "paused_approval";
-  } else if (nextStatus === "done" && pending.stage_no === roster[roster.length - 1]?.order_no) {
+  } else if ((nextStatus === "done" || nextStatus === "flagged") && isLastStage) {
+    // The chain reached its end. A flagged last stage still ends the run: the asset is
+    // marked on screen, not hidden, and the run must not sit "running" forever.
     runStatus = "done";
   }
   if (runStatus) {
