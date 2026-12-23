@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     return fail(400, "bad_body", "الطلب مش JSON صالح.");
   }
   const projectId = body.projectId?.trim();
-  const action = body.action === "start" ? "start" : "next";
+  const action = body.action === "start" || body.action === "retry" || body.action === "skip" ? body.action : "next";
   if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
 
   const sb = clientFor(token);
@@ -127,6 +127,50 @@ export async function POST(request: Request) {
     if (inserted.error) return fail(400, "stages_create_failed", inserted.error.message);
 
     return NextResponse.json({ ok: true, action, runId: run.data.id, stages: inserted.data?.length ?? 0, agents: roster.length });
+  }
+
+  if (action === "retry" || action === "skip") {
+    const target = await sb
+      .from("run_stages")
+      .select("id,stage_no,agent_key,status")
+      .eq("run_id", (await sb.from("runs").select("id").eq("project_id", projectId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.id ?? "")
+      .eq("status", "flagged")
+      .order("stage_no")
+      .limit(1)
+      .maybeSingle();
+    if (target.error) return fail(400, "stage_read_failed", target.error.message);
+    if (!target.data) return fail(409, "no_flagged_stage", "مفيش مرحلة معلّمة للمراجعة.");
+    const stageId = target.data.id as string;
+
+    if (action === "retry") {
+      // flagged -> running -> rejected: both transitions are legal, and the stage becomes
+      // runnable again without pretending it passed.
+      const toRunning = await sb.from("run_stages").update({ status: "running" }).eq("id", stageId).eq("status", "flagged");
+      if (toRunning.error) return fail(400, "stage_retry_failed", toRunning.error.message);
+      const toRejected = await sb.from("run_stages").update({ status: "rejected" }).eq("id", stageId);
+      if (toRejected.error) return fail(400, "stage_retry_failed", toRejected.error.message);
+      return NextResponse.json({ ok: true, action, stage: target.data.stage_no, message: "المرحلة رجعت للطابور — اضغط «نفّذ المرحلة التالية»." });
+    }
+
+    // skip: recorded, never silent. The stage finishes with an output row that says it was
+    // skipped and by whom, so the run's result can never look complete.
+    const toRunning = await sb.from("run_stages").update({ status: "running" }).eq("id", stageId).eq("status", "flagged");
+    if (toRunning.error) return fail(400, "stage_skip_failed", toRunning.error.message);
+    const toDone = await sb.from("run_stages").update({ status: "done" }).eq("id", stageId);
+    if (toDone.error) return fail(400, "stage_skip_failed", toDone.error.message);
+    const note = await sb.from("stage_outputs").upsert({
+      workspace_id: proj.workspace_id,
+      organization_id: proj.organization_id,
+      run_stage_id: stageId,
+      claims: [],
+      missing: [],
+      assumptions: [],
+      body: null,
+      self_score: null,
+      next_action: "اتخطّت بقرار المستخدم — مفيش مخرج للمرحلة دي",
+    }, { onConflict: "run_stage_id" });
+    if (note.error) return fail(400, "stage_skip_note_failed", note.error.message);
+    return NextResponse.json({ ok: true, action, stage: target.data.stage_no, message: "المرحلة اتخطّت واتسجل إنها متخطّية." });
   }
 
   // next
@@ -242,6 +286,16 @@ export async function POST(request: Request) {
     return releaseStage(err instanceof Error ? err.message : String(err));
   }
 
+  let missingFields: string[] = [];
+  if (result.status === "needs_retry" && result.reason === "quality_gate") {
+    const defs = await sb.from("brand_brain_field_defs").select("section_key,field_key,label");
+    const filled = new Set(brandBrain.filter((f) => f.value !== null && f.value !== undefined && String(JSON.stringify(f.value)).replace(/"/g, "").trim() !== "").map((f) => f.field));
+    missingFields = ((defs.data ?? []) as Array<{ section_key: string; field_key: string; label: string }>)
+      .filter((d) => !filled.has(`${d.section_key}.${d.field_key}`))
+      .slice(0, 6)
+      .map((d) => d.label);
+  }
+
   const write = stageWriteFromResult(result, pending.rounds, 2);
 
   // The stage is marked running before the result is applied: the database only lets a
@@ -298,5 +352,6 @@ export async function POST(request: Request) {
     runStatus,
     limit: { used: limit.used, limit: limit.limit, remaining: limit.remaining },
     output: result.status === "done" ? result.output : null,
+    missingFields,
   });
 }

@@ -43,14 +43,22 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
 
 
 /** A refusal has to tell the user what to do next, not print a validator code. */
-function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string }, projectId: string) {
+function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] }, projectId: string) {
   const reason = result.reason ?? "";
   if (result.ok && result.stage) {
     if (result.status === "done") {
       return { tone: "ok" as const, title: `المرحلة ${result.stage} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}`, href: null as string | null };
     }
     if (reason.includes("quality_gate")) {
-      return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مبني على معلومات كفاية`, detail: "الوكيل كتب مخرج مطابق للشكل بس من غير معلومات كافية. املأ البراند برين وأعد التشغيل.", href: `/project?id=${projectId}` };
+      const names = (result.missingFields ?? []).join(" · ");
+      return {
+        tone: "warn" as const,
+        title: `المرحلة ${result.stage} اترفضت: المخرج مش مبني على معلومات كفاية`,
+        detail: names
+          ? `ناقص في البراند برين: ${names}. املأهم وأعد التشغيل.`
+          : "الوكيل كتب مخرج مطابق للشكل بس من غير معلومات كافية. املأ البراند برين وأعد التشغيل.",
+        href: `/project?id=${projectId}`,
+      };
     }
     if (reason.includes("invalid_output") || reason.includes("unparseable")) {
       return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مطابق للعقد`, detail: "الوكيل رجّع مخرج ناقص حقول. التفاصيل تحت في سطر الأخطاء.", href: `/project?id=${projectId}` };
@@ -93,9 +101,9 @@ function Runs() {
   const [error, setError] = useState<string | null>(null);
   const [notApplied, setNotApplied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] } | null>(null);
 
-  async function callRun(action: "start" | "next") {
+  async function callRun(action: "start" | "next" | "retry" | "skip") {
     setBusy(action);
     setResult(null);
     try {
@@ -273,6 +281,17 @@ function Runs() {
               </table>
               {stages.length === 0 && <div className="empty m-4"><p className="empty-title">التشغيل ده مفيش له مراحل مسجلة لسه</p></div>}
             </div>
+
+            {stages.some((x) => x.status === "flagged") && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
+                <span>
+                  المرحلة {stages.find((x) => x.status === "flagged")?.stage_no} معلّمة للمراجعة — اختار:
+                </span>
+                <button onClick={() => callRun("retry")} disabled={busy !== null} className="btn">أعد تشغيلها</button>
+                <button onClick={() => callRun("skip")} disabled={busy !== null} className="btn">تخطّيها</button>
+                <span className="text-xs text-muted">التخطّي بيتسجل، والمخرج النهائي بيقول إن مرحلة اتخطّت.</span>
+              </div>
+            )}
 
             {outputs.length > 0 && (
               <section className="mt-8">
