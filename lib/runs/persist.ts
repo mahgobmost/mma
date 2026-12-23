@@ -18,7 +18,7 @@ export type StageOutputRow = {
 export type StageWrite =
   | { stageStatus: "done"; row: StageOutputRow }
   | { stageStatus: "flagged"; row: StageOutputRow | null; reason: string }
-  | { stageStatus: "pending"; row: null; reason: string };
+  | { stageStatus: "rejected"; row: null; reason: string };
 
 /**
  * A done stage stores the output. A stage that failed validation stores nothing and
@@ -43,7 +43,7 @@ export function stageWriteFromResult(result: StageResult, rounds: number, maxRou
 
   if (result.status === "needs_retry" && result.reason === "quality_gate") {
     const reason = result.errors.join(" · ");
-    if (rounds < maxRounds) return { stageStatus: "pending", row: null, reason };
+    if (rounds < maxRounds) return { stageStatus: "rejected", row: null, reason };
     return {
       stageStatus: "flagged",
       row: {
@@ -59,7 +59,7 @@ export function stageWriteFromResult(result: StageResult, rounds: number, maxRou
   }
 
   return {
-    stageStatus: "pending",
+    stageStatus: "rejected",
     row: null,
     reason: result.status === "failed" ? `${result.reason}: ${result.error}` : (result.status === "needs_retry" ? result.errors.join(" · ") : ""),
   };

@@ -151,7 +151,7 @@ export async function POST(request: Request) {
     .order("stage_no");
   if (stages.error) return fail(400, "stages_read_failed", stages.error.message);
   const pending = ((stages.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string; rounds: number }>).find(
-    (s) => s.status === "pending",
+    (s) => s.status === "pending" || s.status === "rejected",
   );
   if (!pending) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
 
@@ -199,12 +199,19 @@ export async function POST(request: Request) {
     cfAi = undefined;
   }
   const provider = createProvider(process.env, cfAi);
+
+  // pending/rejected -> running happens before the call, so the guard sees a legal path.
+  const started = await sb.from("run_stages").update({ status: "running" }).eq("id", pending.id);
+  if (started.error) return fail(400, "stage_start_failed", started.error.message);
   const result = await executeStage(
     { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
     { provider, limit },
   );
 
   const write = stageWriteFromResult(result, pending.rounds, 2);
+
+  // The stage is marked running before the result is applied: the database only lets a
+  // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
 
   if (write.row) {
     const stored = await sb.from("stage_outputs").insert({
@@ -224,11 +231,7 @@ export async function POST(request: Request) {
   const nextStatus = write.stageStatus;
   const updated = await sb
     .from("run_stages")
-    .update({
-      status: nextStatus,
-      rounds: nextStatus === "pending" ? pending.rounds + 1 : pending.rounds,
-      finished_at: nextStatus === "done" ? new Date().toISOString() : null,
-    })
+    .update({ status: nextStatus })
     .eq("id", pending.id);
   if (updated.error) return fail(400, "stage_update_failed", updated.error.message);
 

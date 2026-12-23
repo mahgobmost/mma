@@ -27,15 +27,15 @@ describe("what a finished stage becomes", () => {
 
   it("never writes a row for a stage that failed validation", () => {
     const write = stageWriteFromResult({ status: "failed", reason: "no_model_key", error: "no_model_key", tokensIn: 0, tokensOut: 0 }, 0, 2);
-    expect(write.stageStatus).toBe("pending");
+    expect(write.stageStatus).toBe("rejected");
     expect(write.row).toBeNull();
-    if (write.stageStatus === "pending") expect(write.reason).toContain("no_model_key");
+    if (write.stageStatus === "rejected") expect(write.reason).toContain("no_model_key");
   });
 
   it("retries a below-threshold output, then flags it for a human", () => {
     const retry: StageResult = { status: "needs_retry", reason: "quality_gate", errors: ["quality_gate: 70 < 85"], raw: "{}", tokensIn: 1, tokensOut: 1 };
     const first = stageWriteFromResult(retry, 0, 2);
-    expect(first.stageStatus).toBe("pending");
+    expect(first.stageStatus).toBe("rejected");
     expect(first.row).toBeNull();
     const last = stageWriteFromResult(retry, 2, 2);
     expect(last.stageStatus).toBe("flagged");
