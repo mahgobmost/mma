@@ -59,7 +59,45 @@ export async function POST(request: Request) {
   const proj = project.data;
   const agents = await sb.from("agent_definitions").select("id,key,name,order_no").is("deleted_at", null).order("order_no");
   if (agents.error) return fail(400, "agents_read_failed", agents.error.message);
-  const roster = (agents.data ?? []) as Array<{ id: string; key: string; name: string; order_no: number }>;
+  let roster = (agents.data ?? []) as Array<{ id: string; key: string; name: string; order_no: number }>;
+
+  // A new workspace starts empty. The roster lives once in prompt_registry (readable by
+  // every signed-in user) and is copied into this workspace on first use, with the
+  // prompt text verbatim — so nobody has to run a seed by hand per tenant.
+  if (roster.length === 0) {
+    const source = await sb
+      .from("prompt_registry")
+      .select("number,title,source_text")
+      .eq("kind", "agent")
+      .eq("version", 1)
+      .order("number");
+    if (source.error) return fail(400, "prompt_registry_read_failed", source.error.message);
+    const rows = (source.data ?? []) as Array<{ number: number; title: string; source_text: string }>;
+    if (rows.length === 0) return fail(409, "no_agents", "مفيش وكلاء ولا نصوص برومت في القاعدة.");
+
+    for (const row of rows) {
+      const key = `agent_${row.number - 2}`;
+      const def = await sb
+        .from("agent_definitions")
+        .insert({ workspace_id: proj.workspace_id, organization_id: proj.organization_id, key, name: row.title, order_no: row.number - 2, is_builtin: true })
+        .select("id")
+        .single();
+      if (def.error) return fail(400, "agent_seed_failed", def.error.message);
+      const ver = await sb.from("agent_versions").insert({
+        workspace_id: proj.workspace_id,
+        organization_id: proj.organization_id,
+        agent_definition_id: def.data.id,
+        version: 1,
+        source_text: row.source_text,
+        is_active: true,
+      });
+      if (ver.error) return fail(400, "agent_version_seed_failed", ver.error.message);
+    }
+
+    const again = await sb.from("agent_definitions").select("id,key,name,order_no").is("deleted_at", null).order("order_no");
+    if (again.error) return fail(400, "agents_read_failed", again.error.message);
+    roster = (again.data ?? []) as Array<{ id: string; key: string; name: string; order_no: number }>;
+  }
   if (roster.length === 0) return fail(409, "no_agents", "مفيش وكلاء مسجلين — ميجريشن الـseed مش متطبّق.");
 
   if (action === "start") {
