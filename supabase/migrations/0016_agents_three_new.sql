@@ -1,16 +1,31 @@
--- 0016_agents_three_new — the roster grows from 23 to 26 stages.
+-- 0016_agents_three_new — the roster grows to 19 agents and is renumbered once.
 --
 -- Three agents the account owner reviewed and accepted, inserted with his own wording as
 -- source_text. Their structured read/write targets use the catalogue's real keys; the
 -- draft's key names that have no field in brand_brain_field_defs (brand.archetype,
 -- brand.values, brand.personality, brand.pyramid, brand.brand_key, brand.do_dont,
 -- brand.voice_guardrails, brand.tone_by_channel, content.video_scripts,
--- qa.consistency_decisions, positioning.*, communication.*) are NOT written as fields:
--- they map onto strategy.* / messaging.* where a field exists, and the two that have no
--- field (video scripts, consistency decisions) stay run artifacts in stage_outputs.
+-- qa.consistency_decisions, positioning.*, communication.*) are NOT written as fields.
+-- Where a real field exists the key maps onto it (strategy.* / messaging.*); where none
+-- exists — video scripts, consistency decisions — the output stays a run artifact in
+-- stage_outputs, because the brand brain holds durable brand facts, not one run's files.
 --
--- Stage numbers come from agent_definitions.order_no, and run_stages refused anything
--- above 23, so the bound moves with the roster.
+-- Renumbering, and why now: agent_24 must run before the messaging stage it feeds, and
+-- agent_26 must run last because it reviews every asset the run produced. Every run in
+-- the database is still a test run, so moving stage numbers costs nothing today and
+-- would cost a migration of live runs later. Keys keep their names: the key is an
+-- identity, the number is a position.
+--
+-- New order (stage — key — agent):
+--   8 agent_8 MARKET RESEARCH · 9 agent_9 AUDIENCE · 10 agent_10 POSITIONING
+--   11 agent_24 BRAND STRATEGY (new) · 12 agent_11 MESSAGING · 13 agent_12 COMMUNICATION
+--   14 agent_13 CONTENT · 15 agent_14 CREATIVE DIRECTOR · 16 agent_25 VIDEO SCRIPT (new)
+--   17 agent_15 COPYWRITER · 18 agent_16 MEDIA BUYING · 19 agent_17 CRO · 20 agent_18 SALES
+--   21 agent_19 LIFECYCLE · 22 agent_20 ANALYST · 23 agent_21 QA · 24 agent_22 GROWTH
+--   25 agent_23 MARKETING DIRECTOR · 26 agent_26 CONSISTENCY CRITIC (new)
+--
+-- Depends on 0014: agent_24 writes strategy.do_dont and messaging.voice_guardrails,
+-- which 0014 adds to the catalogue.
 --
 -- Rollback: supabase/rollbacks/0016_agents_three_new.sql
 
@@ -32,7 +47,7 @@ end $$;
 alter table public.run_stages
   add constraint run_stages_stage_no_check check (stage_no between 1 and 26);
 
--- ---------- the three agents ----------
+-- ---------- renumber, then add the three agents ----------
 
 do $$
 declare
@@ -44,9 +59,31 @@ begin
     from memberships m where m.deleted_at is null order by m.created_at limit 1;
   if v_ws is null then raise notice '0016 skipped: no workspace yet'; return; end if;
 
-  -- agent_24 — BRAND STRATEGY AGENT
+  update agent_definitions d
+     set order_no = m.new_no, updated_at = now()
+    from (values
+    ('agent_8', 8, 8),
+    ('agent_9', 9, 9),
+    ('agent_10', 10, 10),
+    ('agent_11', 11, 12),
+    ('agent_12', 12, 13),
+    ('agent_13', 13, 14),
+    ('agent_14', 14, 15),
+    ('agent_15', 15, 17),
+    ('agent_16', 16, 18),
+    ('agent_17', 17, 19),
+    ('agent_18', 18, 20),
+    ('agent_19', 19, 21),
+    ('agent_20', 20, 22),
+    ('agent_21', 21, 23),
+    ('agent_22', 22, 24),
+    ('agent_23', 23, 25)
+    ) as m(key, old_no, new_no)
+   where d.workspace_id = v_ws and d.key = m.key;
+
+  -- agent_24 — BRAND STRATEGY AGENT — stage 11
   insert into agent_definitions (workspace_id, organization_id, key, name, order_no, is_builtin)
-  values (v_ws, v_org, 'agent_24', 'Brand Strategy Agent', 24, true)
+  values (v_ws, v_org, 'agent_24', 'Brand Strategy Agent', 11, true)
   on conflict (workspace_id, key) do update set name = excluded.name, order_no = excluded.order_no
   returning id into v_def;
 
@@ -89,9 +126,9 @@ begin
   )
   on conflict (agent_definition_id, version) do nothing;
 
-  -- agent_25 — VIDEO SCRIPT AGENT
+  -- agent_25 — VIDEO SCRIPT AGENT — stage 16
   insert into agent_definitions (workspace_id, organization_id, key, name, order_no, is_builtin)
-  values (v_ws, v_org, 'agent_25', 'Video Script Agent', 25, true)
+  values (v_ws, v_org, 'agent_25', 'Video Script Agent', 16, true)
   on conflict (workspace_id, key) do update set name = excluded.name, order_no = excluded.order_no
   returning id into v_def;
 
@@ -134,7 +171,7 @@ begin
   )
   on conflict (agent_definition_id, version) do nothing;
 
-  -- agent_26 — CONSISTENCY CRITIC
+  -- agent_26 — CONSISTENCY CRITIC — stage 26
   insert into agent_definitions (workspace_id, organization_id, key, name, order_no, is_builtin)
   values (v_ws, v_org, 'agent_26', 'Consistency Critic', 26, true)
   on conflict (workspace_id, key) do update set name = excluded.name, order_no = excluded.order_no

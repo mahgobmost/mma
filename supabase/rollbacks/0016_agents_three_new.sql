@@ -15,6 +15,18 @@ delete from run_stages where agent_key in ('agent_24', 'agent_25', 'agent_26');
 
 delete from agent_definitions where key in ('agent_24', 'agent_25', 'agent_26');
 
+-- The old numbering, restored exactly: the sixteen agents that were here before this
+-- migration get their original order_no back, so a rollback leaves the roster as it was.
+update agent_definitions d
+   set order_no = m.old_no, updated_at = now()
+  from (values
+    ('agent_8', 8), ('agent_9', 9), ('agent_10', 10), ('agent_11', 11),
+    ('agent_12', 12), ('agent_13', 13), ('agent_14', 14), ('agent_15', 15),
+    ('agent_16', 16), ('agent_17', 17), ('agent_18', 18), ('agent_19', 19),
+    ('agent_20', 20), ('agent_21', 21), ('agent_22', 22), ('agent_23', 23)
+  ) as m(key, old_no)
+ where d.key = m.key;
+
 do $$
 declare c record;
 begin
