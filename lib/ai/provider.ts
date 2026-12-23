@@ -158,11 +158,18 @@ export class CloudflareAiProvider implements ModelProvider {
       max_tokens: req.maxTokens ?? 2048,
     })) as {
       response?: string;
+      choices?: Array<{ message?: { content?: string } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+      errors?: unknown;
     };
-    if (!out || typeof out.response !== "string") throw new Error("model_request_failed:empty_response");
+    // Chat-style models answer in `response`; OpenAI-shaped ones answer in choices[0].
+    const text = typeof out?.response === "string" ? out.response : out?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || text.trim() === "") {
+      const shape = out && typeof out === "object" ? Object.keys(out).join(",") : typeof out;
+      throw new Error(`model_request_failed:empty_response:keys=${shape}`);
+    }
     return {
-      text: out.response,
+      text,
       tokensIn: out.usage?.prompt_tokens ?? 0,
       tokensOut: out.usage?.completion_tokens ?? 0,
       provider: this.key,
