@@ -98,7 +98,7 @@
 - recommendations: المصفوفة نفسها، كل سطر بالشكل: «قناة × مرحلة رحلة ← رسالة (رقمها من المرحلة 14) ← الهدف ← إيه اللي ممنوع يتقال هنا».
   غطّي القنوات اللي البراند بيبيع فيها فعليًا (من البراند برين) — مش كل القنوات في الدنيا.
 - facts: مصادر اللي بنيت عليه (قنوات البيع، رحلة العميل الحالية).
-- brand_brain_updates: [] (مفيش حقل للمصفوفة في الكتالوج — المخرج بيتخزن في stage_outputs)
+- brand_brain_updates: messaging.channel_matrix · messaging.journey_messages
 - next_agent: agent_13
 
 # ممنوع
@@ -140,7 +140,7 @@
   ٥–٨ سطور كحد أقصى، وكلها بميزانية من البراند برين أو بافتراض مكتوب.
 - assumptions: الميزانية ونسبة الهامش لو مش موجودين.
 - facts: أرقام البراند برين اللي بنيت عليها.
-- brand_brain_updates: [] (مفيش قسم media في الكتالوج — المخرج بيتخزن في stage_outputs)
+- brand_brain_updates: media.campaign_blueprint · media.budget_plan · media.testing_roadmap · media.kill_rules
 - next_agent: agent_17
 
 # ممنوع
@@ -181,7 +181,7 @@
   الأقسام الإلزامية: فوق الصفحة (وعد + سعر + زرار) · المشكلة · الحل · الفايدة مش الخصيصة · دليل (شهادة/صور) · الضمان والاستبدال · السعر وطريقة الدفع (من البراند برين) · الأسئلة الشائعة · الزرار التاني.
 - facts: اللي بنيت عليه من البراند برين (السعر، الضمان، التوصيل، طريقة الدفع).
 - assumptions: أي حاجة عن الصفحة الحالية مش موجودة.
-- brand_brain_updates: [] (مفيش حقل لصفحة الهبوط في الكتالوج — المخرج بيتخزن في stage_outputs)
+- brand_brain_updates: offers.page_copy · offers.objection_handling
 - next_agent: agent_18
 
 # ممنوع
@@ -257,7 +257,7 @@
 - recommendations: لكل تعارض سطر: «التعارض ← مين الصح وليه ← إيه اللي يتغيّر بالحرف».
   ولكل التزام مكسور: «القاعدة ← الأصل اللي كسرها ← النص المخالف».
 - missing_information: الأصول اللي المفروض تراجعها ومش موجودة.
-- brand_brain_updates: [] (مفيش قسم qa في الكتالوج — المخرج بيتخزن في stage_outputs)
+- brand_brain_updates: qa.consistency_findings · qa.compliance_findings
 - next_agent: agent_22
 
 # ممنوع
@@ -283,7 +283,7 @@
 سبعة برومتات (8 · 9 · 13 · 18 · 19 · 22 · 23) + السبعة في الملف (أ) = الـ١٤ كاملين، ٤٣٩ سطر إجمالًا.
 مفيش تفعيل ولا تشغيل.
 
-## الحقول الناقصة في الكتالوج (محتاجة قرار)
+## الحقول الناقصة في الكتالوج (اتقررت — ميجريشن 0023)
 خمس مراحل بتطلّع حاجات ملهاش حقل: 13 (مصفوفة التواصل) · 18 (خطة الميديا: بلوبرنت · ميزانية · خريطة اختبار · قواعد قتل) · 19 (كوبي صفحة الهبوط · ردود الاعتراضات) · 20 (ردود الاعتراضات في البيع) · 23 (نتايج QA).
 يعني ١١ حقل في ٤ أقسام: `messaging.channel_matrix` · `messaging.journey_messages` · `messaging.objection_responses` · `media.campaign_blueprint` · `media.budget_plan` · `media.testing_roadmap` · `media.kill_rules` · `offers.page_copy` · `offers.objection_handling` · `qa.consistency_findings` · `qa.compliance_findings`.
-دلوقتي مخرجهم بيتخزن في `stage_outputs` وبس، ومش بيتكتب في البراند برين.
+الميجريشن `0023_catalogue_messaging_media_offers_qa.sql` بيضيفهم (٨٢ ← ٩٣ حقل)، والبرومتات دي بتكتب فيهم من أول ما يتطبّق. لحد التطبيق مخرجهم بيتخزن في `stage_outputs`.

@@ -142,7 +142,7 @@
 - recommendations: العملية، كل سطر: «الخطوة ← اللي بيتقال بالحرف ← الاعتراض اللي بيقفله ← إمتى ننتقل للخطوة اللي بعدها».
   الخطوات الإلزامية: افتتاحية · تأكيد الطلب · تأكيد الدفع عند الاستلام · الرد على «غالي» · الرد على «هستشير» · الإغلاق · المتابعة لو مردّش.
 - facts: السعر والضمان ومدة التوصيل بمرجعها.
-- brand_brain_updates: offers.offers · offers.guarantees · copy.whatsapp
+- brand_brain_updates: offers.offers · offers.guarantees · messaging.objection_responses · copy.whatsapp
 - next_agent: agent_19
 
 # ممنوع
