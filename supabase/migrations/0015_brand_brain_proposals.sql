@@ -88,9 +88,14 @@ create trigger brand_brain_proposals_field_guard
 -- ---------- approval and rejection ----------
 
 /**
- * Moves one pending proposal into brand_brain_fields, atomically, and records who
- * approved it. Owner only. A second approval of the same proposal is refused rather
- * than silently overwriting the field a second time.
+ * Moves one pending proposal into the brand brain, atomically, and records who approved
+ * it. Owner only. A second approval of the same proposal is refused rather than
+ * silently overwriting the field a second time.
+ *
+ * The value lands through `bb_write`, the same function the brand-brain screen writes
+ * with, so an approved proposal gets a version row, an audit entry and the existing
+ * write guards. A second write path here would be a second truth: the screen would read
+ * one row and the approval would write another.
  */
 create or replace function approve_brand_brain_proposal(p_proposal uuid, p_note text default null)
 returns brand_brain_fields
@@ -99,6 +104,7 @@ declare
   p brand_brain_proposals;
   v_section text;
   v_field text;
+  v_prev brand_brain_fields;
   v_row brand_brain_fields;
 begin
   select * into p from brand_brain_proposals where id = p_proposal for update;
@@ -109,24 +115,30 @@ begin
   v_section := split_part(p.field, '.', 1);
   v_field := split_part(p.field, '.', 2);
 
-  insert into brand_brain_fields (
-    workspace_id, project_id, section_key, field_key, item_key,
-    value, tag, source, confidence, author, created_by
-  ) values (
-    p.workspace_id, p.project_id, v_section, v_field, 'default',
+  -- Promoting an INFERENCE or ASSUMPTION to FACT is a decision, and the write guard asks
+  -- for an approved tag_promotion before it lets the value through. Approving this
+  -- proposal IS that decision, so record it where the guard looks instead of bypassing
+  -- the guard.
+  select * into v_prev from brand_brain_fields
+    where project_id = p.project_id
+      and section_key = v_section
+      and field_key = v_field
+      and item_key = 'default';
+
+  if v_prev.id is not null and v_prev.tag in ('INFERENCE', 'ASSUMPTION') and p.tag = 'FACT' then
+    insert into approvals (workspace_id, project_id, type, status, payload, note, decided_by, decided_at, created_by)
+    values (p.workspace_id, p.project_id, 'tag_promotion', 'approved',
+            jsonb_build_object('field', v_section || '.' || v_field || '.default', 'proposal_id', p.id),
+            p_note, auth.uid(), now(), auth.uid());
+  end if;
+
+  v_row := bb_write(
+    p.project_id, v_section, v_field, 'default',
     p.value, p.tag, p.source,
     (case p.tag when 'FACT' then 'high' when 'INFERENCE' then 'medium' else 'low' end)::confidence_level,
-    'agent', auth.uid()
-  )
-  on conflict (project_id, section_key, field_key, item_key) do update
-    set value = excluded.value,
-        tag = excluded.tag,
-        source = excluded.source,
-        confidence = excluded.confidence,
-        author = 'agent',
-        updated_at = now(),
-        deleted_at = null
-  returning * into v_row;
+    'اعتماد مقترح وكيل' || coalesce(': ' || p_note, ''),
+    'agent'
+  );
 
   update brand_brain_proposals
      set status = 'approved',
