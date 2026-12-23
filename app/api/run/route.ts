@@ -365,6 +365,30 @@ export async function POST(request: Request) {
     if (stored.error) return releaseStage(`stage_output_write_failed: ${stored.error.message}`);
   }
 
+  // Every model call is a row. A failure to write it is a warning next to the result,
+  // never a failed stage: the work was done, and losing the receipt must not undo it.
+  let callsError: string | null = null;
+  const calls = "calls" in result && result.calls ? result.calls : [];
+  if (calls.length) {
+    const insertedCalls = await sb.from("stage_calls").insert(
+      calls.map((c) => ({
+        workspace_id: proj.workspace_id,
+        organization_id: proj.organization_id,
+        run_id: runId,
+        run_stage_id: pending.id,
+        kind: c.kind,
+        round: c.round,
+        model: c.model,
+        prompt_tokens: c.promptTokens,
+        completion_tokens: c.completionTokens,
+        duration_ms: c.durationMs,
+        outcome: c.outcome,
+        error_text: c.errorText,
+      })),
+    );
+    if (insertedCalls.error) callsError = insertedCalls.error.message;
+  }
+
   // A done stage's brand-brain updates become pending proposals. A write that fails here
   // is reported next to the result, never swallowed: an output that proposed nothing and
   // an output whose proposals were lost must not look the same.
@@ -423,6 +447,22 @@ export async function POST(request: Request) {
       .eq("id", runRow.data.id);
     if (runUpdate.error) return fail(400, "run_update_failed", runUpdate.error.message);
 
+    // The run's totals are the sum of the recorded calls and nothing else. A sum over
+    // rows with no token count stays null, so "not reported" never reads as "zero".
+    const recorded = await sb.from("stage_calls").select("prompt_tokens,completion_tokens").eq("run_id", runRow.data.id);
+    if (!recorded.error) {
+      const rows = (recorded.data ?? []) as Array<{ prompt_tokens: number | null; completion_tokens: number | null }>;
+      const sumOrNull = (values: Array<number | null>) => {
+        const known = values.filter((v): v is number => typeof v === "number");
+        return known.length ? known.reduce((a, b) => a + b, 0) : null;
+      };
+      await sb.from("runs").update({
+        call_count: rows.length,
+        prompt_tokens: sumOrNull(rows.map((r) => r.prompt_tokens)),
+        completion_tokens: sumOrNull(rows.map((r) => r.completion_tokens)),
+      }).eq("id", runRow.data.id);
+    }
+
     // The gate asks one real question: is this positioning what the rest of the chain
     // should be built on? A run that says "waiting for your approval" with nothing to
     // approve is a dead end — so the row it waits for is created here, with the text and
@@ -474,6 +514,7 @@ export async function POST(request: Request) {
     judge: "judge" in result && result.judge ? result.judge : null,
     builtOnFlagged,
     proposals: { written: proposalsWritten, dropped: proposalsDropped, error: proposalsError },
+    calls: { recorded: calls.length, error: callsError },
     percent: "judge" in result && result.judge ? result.judge.percent : null,
     missingFields,
   });

@@ -84,10 +84,29 @@ export function stageViolations(agentKey: string | undefined, output: AgentOutpu
   return out;
 }
 
+/**
+ * One model call, recorded as it happens. A token count the provider did not return is
+ * null, never 0: "we were not told" and "it cost nothing" are different facts.
+ */
+export type StageCall = {
+  kind: "writer" | "judge" | "repair";
+  round: number;
+  model: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  durationMs: number | null;
+  outcome: "ok" | "parse_error" | "http_error";
+  errorText: string | null;
+};
+
+function tokenOrNull(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
 export type StageResult =
-  | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string }
-  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number }
-  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number };
+  | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[] }
+  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
+  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
 export function contractInstruction(agentKey?: string): string {
@@ -179,27 +198,34 @@ export async function executeStage(
   let tokensIn = 0;
   let tokensOut = 0;
   let provider = deps.provider.key;
+  const calls: StageCall[] = [];
+  const startedAt = Date.now();
   try {
     const result = await deps.provider.generate({ system: buildSystemPrompt(input), prompt: buildUserPrompt(input) });
     text = result.text;
     tokensIn = result.tokensIn;
     tokensOut = result.tokensOut;
     provider = result.provider;
+    calls.push({ kind: "writer", round: 1, model: result.provider ?? null, promptTokens: tokenOrNull(result.tokensIn), completionTokens: tokenOrNull(result.tokensOut), durationMs: Date.now() - startedAt, outcome: "ok", errorText: null });
   } catch (err) {
-    if (err instanceof NoModelKeyError) {
-      return { status: "failed", reason: "no_model_key", error: err.message, tokensIn: 0, tokensOut: 0 };
-    }
     const message = err instanceof Error ? err.message : String(err);
+    calls.push({ kind: "writer", round: 1, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - startedAt, outcome: "http_error", errorText: message.slice(0, 500) });
+    if (err instanceof NoModelKeyError) {
+      return { status: "failed", reason: "no_model_key", error: err.message, tokensIn: 0, tokensOut: 0, calls };
+    }
     // A spent allowance is not the model being wrong: it says when it comes back.
     if (isQuotaError(message)) {
-      return { status: "failed", reason: "quota_exhausted", error: `${QUOTA_MESSAGE} [${message}]`, tokensIn: 0, tokensOut: 0 };
+      return { status: "failed", reason: "quota_exhausted", error: `${QUOTA_MESSAGE} [${message}]`, tokensIn: 0, tokensOut: 0, calls };
     }
-    return { status: "failed", reason: "model_error", error: message, tokensIn: 0, tokensOut: 0 };
+    return { status: "failed", reason: "model_error", error: message, tokensIn: 0, tokensOut: 0, calls };
   }
 
   let parsed = extractJson(text);
   let errors: string[] = [];
-  if (parsed === null) errors = ["unparseable"];
+  if (parsed === null) {
+    errors = ["unparseable"];
+    if (calls.length) { const last = calls[calls.length - 1]; if (last) last.outcome = "parse_error"; }
+  }
   else {
     const validation = validateOutput(parsed);
     const test = selfTest(parsed);
@@ -216,41 +242,59 @@ export async function executeStage(
       ? "Your previous answer was not a JSON object at all. Return ONE JSON object and nothing else: no prose, no explanation, no ``` fences."
       : `Your previous answer was rejected by the validator with these errors:\n- ${errors.join("\n- ")}`;
     const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}\nReturn the corrected JSON object only.`;
+    const repairStart = Date.now();
     try {
       const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input) });
       tokensIn += second.tokensIn;
       tokensOut += second.tokensOut;
+      calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
       text = second.text;
       parsed = extractJson(second.text);
       errors = [];
-      if (parsed === null) errors = ["unparseable"];
+      if (parsed === null) {
+        errors = ["unparseable"];
+        if (calls.length) { const last = calls[calls.length - 1]; if (last) last.outcome = "parse_error"; }
+      }
       else {
         const v2 = validateOutput(parsed);
         const t2 = selfTest(parsed);
         if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
         else errors = stageViolations(input.agentKey, parsed as AgentOutput);
       }
-    } catch {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      calls.push({ kind: "repair", round: 2, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - repairStart, outcome: "http_error", errorText: message.slice(0, 500) });
       errors = errors.length ? errors : ["retry_failed"];
     }
   }
 
   if (parsed === null) {
-    return { status: "failed", reason: "unparseable", error: "unparseable: المخرج مش JSON صالح", tokensIn, tokensOut };
+    return { status: "failed", reason: "unparseable", error: "unparseable: المخرج مش JSON صالح", tokensIn, tokensOut, calls };
   }
   if (errors.length > 0) {
-    return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut };
+    return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut, calls };
   }
 
   const output = parsed as AgentOutput;
 
   // The writer is done; now somebody else reads it. A judge that cannot answer is a
   // retryable failure, not a rejected stage: nothing was judged.
+  const judgeStart = Date.now();
   const judged = await judgeOutput({ output, brandBrain: input.brandBrain, agentKey: input.agentKey }, { provider: deps.judge });
   tokensIn += judged.tokensIn;
   tokensOut += judged.tokensOut;
+  calls.push({
+    kind: "judge",
+    round: 1,
+    model: deps.judge.key ?? null,
+    promptTokens: tokenOrNull(judged.tokensIn),
+    completionTokens: tokenOrNull(judged.tokensOut),
+    durationMs: Date.now() - judgeStart,
+    outcome: judged.ok ? "ok" : "http_error",
+    errorText: judged.ok ? null : String(judged.error).slice(0, 500),
+  });
   if (!judged.ok) {
-    return { status: "failed", reason: "judge_error", error: `judge_error: ${judged.error}`, tokensIn, tokensOut };
+    return { status: "failed", reason: "judge_error", error: `judge_error: ${judged.error}`, tokensIn, tokensOut, calls };
   }
 
   if (judged.verdict.percent < input.qualityThreshold) {
@@ -262,6 +306,7 @@ export async function executeStage(
       raw: text,
       percent: judged.verdict.percent,
       judge: judged.verdict,
+      calls,
       // The text stays with the result: the stage is flagged, not thrown away, and the run
       // continues on what was actually written.
       output,
@@ -270,5 +315,5 @@ export async function executeStage(
     };
   }
 
-  return { status: "done", output, judge: judged.verdict, tokensIn, tokensOut, provider };
+  return { status: "done", output, judge: judged.verdict, tokensIn, tokensOut, provider, calls };
 }

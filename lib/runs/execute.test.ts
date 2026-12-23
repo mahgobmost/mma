@@ -208,3 +208,36 @@ describe("the consistency critic has to deliver a verdict, not announce one", ()
     expect(stageViolations("agent_8", criticOutput({ summary: "هيراجع كل حاجة" }) as never)).toHaveLength(0);
   });
 });
+
+describe("every model call is recorded", () => {
+  it("records the writer and the judge, with their own token counts", async () => {
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(0) });
+    expect(result.calls?.map((c) => c.kind)).toEqual(["writer", "judge"]);
+    const writer = result.calls?.[0];
+    expect(writer?.promptTokens).toBe(11);
+    expect(writer?.completionTokens).toBe(22);
+    expect(writer?.outcome).toBe("ok");
+    expect(typeof writer?.durationMs).toBe("number");
+  });
+
+  it("marks a prose answer as a parse error and records the repair call", async () => {
+    let n = 0;
+    const proseThenJson: ModelProvider = {
+      key: "stub",
+      async generate() {
+        n += 1;
+        return { text: n === 1 ? "مش JSON" : JSON.stringify(validOutput), tokensIn: 5, tokensOut: 6, provider: "stub" };
+      },
+    };
+    const result = await executeStage(input, { provider: proseThenJson, judge: judgeStub(), limit: dailyLimitState(0) });
+    const kinds = result.calls?.map((c) => `${c.kind}:${c.outcome}`);
+    expect(kinds).toEqual(["writer:parse_error", "repair:ok", "judge:ok"]);
+  });
+
+  it("leaves the token count null when the provider does not report one", async () => {
+    const noTokens: ModelProvider = { key: "stub", async generate() { return { text: JSON.stringify(validOutput), provider: "stub" } as never; } };
+    const result = await executeStage(input, { provider: noTokens, judge: judgeStub(), limit: dailyLimitState(0) });
+    expect(result.calls?.[0]?.promptTokens).toBeNull();
+    expect(result.calls?.[0]?.completionTokens).toBeNull();
+  });
+});
