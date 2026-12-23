@@ -340,11 +340,11 @@ function Runs() {
                       <div className="px-4 py-3">
                         {o.body && <p className="mb-3 whitespace-pre-wrap text-sm">{o.body}</p>}
 
-                        {o.claims.length > 0 && (
+                        {(o.claims ?? []).length > 0 && (
                           <>
-                            <h3 className="stat-label mb-1">حقائق ({o.claims.length})</h3>
+                            <h3 className="stat-label mb-1">حقائق ({(o.claims ?? []).length})</h3>
                             <ul className="mb-3 space-y-1 text-sm">
-                              {o.claims.map((c, i) => (
+                              {(o.claims ?? []).map((c, i) => (
                                 <li key={i} className="flex flex-wrap gap-2">
                                   <span className="status" data-tone="ok">{c.tag}</span>
                                   <span>{c.text}</span>
@@ -355,11 +355,11 @@ function Runs() {
                           </>
                         )}
 
-                        {o.assumptions.length > 0 && (
+                        {(o.assumptions ?? []).length > 0 && (
                           <>
-                            <h3 className="stat-label mb-1">افتراضات ({o.assumptions.length})</h3>
+                            <h3 className="stat-label mb-1">افتراضات ({(o.assumptions ?? []).length})</h3>
                             <ul className="mb-3 space-y-1 text-sm">
-                              {o.assumptions.map((c, i) => (
+                              {(o.assumptions ?? []).map((c, i) => (
                                 <li key={i} className="flex flex-wrap gap-2">
                                   <span className="status" data-tone="warn">{c.tag}</span>
                                   <span>{c.text}</span>
@@ -369,11 +369,11 @@ function Runs() {
                           </>
                         )}
 
-                        {o.missing.length > 0 && (
+                        {(o.missing ?? []).length > 0 && (
                           <>
-                            <h3 className="stat-label mb-1">ناقص ({o.missing.length})</h3>
+                            <h3 className="stat-label mb-1">ناقص ({(o.missing ?? []).length})</h3>
                             <ul className="mb-3 list-disc space-y-1 ps-5 text-sm text-muted">
-                              {o.missing.map((m, i) => <li key={i}>{m}</li>)}
+                              {(o.missing ?? []).map((m, i) => <li key={i}>{m}</li>)}
                             </ul>
                           </>
                         )}
