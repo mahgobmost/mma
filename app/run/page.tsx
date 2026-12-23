@@ -43,14 +43,21 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
 
 
 /** A refusal has to tell the user what to do next, not print a validator code. */
-function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null }, projectId: string) {
+function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null; proposals?: { written: number; dropped: Array<{ field: string; reason: string }>; error: string | null } | null }, projectId: string) {
   const reason = result.reason ?? "";
   if (result.ok && result.stage && !result.status) {
     return { tone: "ok" as const, title: result.message ?? "تم", detail: "", href: null as string | null };
   }
   if (result.ok && result.stage) {
     if (result.status === "done") {
-      return { tone: "ok" as const, title: `المرحلة ${result.stage} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}`, href: null as string | null };
+      const p = result.proposals;
+      const proposalLine = p?.error
+        ? ` · المقترحات ما اتسجلتش: ${p.error}`
+        : p && p.written > 0
+          ? ` · ${p.written} مقترح براند برين بانتظار اعتمادك`
+          : "";
+      const droppedLine = p && p.dropped.length ? ` · ${p.dropped.length} تحديث اترفض (${p.dropped[0]?.reason})` : "";
+      return { tone: "ok" as const, title: `المرحلة ${result.stage} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}${proposalLine}${droppedLine}`, href: null as string | null };
     }
     if (reason.includes("quality_gate")) {
       const names = (result.missingFields ?? []).join(" · ");

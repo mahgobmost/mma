@@ -16,11 +16,15 @@ import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provid
 import { DAILY_REQUEST_LIMIT, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
+import { proposalsFromOutput } from "../../../lib/runs/proposals";
 
 export const dynamic = "force-dynamic";
 
 /** The agent whose completion pauses the run for the user's approval (positioning). */
 const APPROVAL_GATE_AGENT = "agent_10";
+// The agent whose job is to read what the run produced. It is the only stage that gets
+// the earlier stages' outputs handed to it.
+const CRITIC_AGENT = "agent_26";
 
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
@@ -187,6 +191,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (runRow.error) return fail(400, "run_read_failed", runRow.error.message);
   if (!runRow.data) return fail(409, "no_run", "مفيش تشغيل على المشروع — ابدأ واحد الأول.");
+  const runId = runRow.data.id;
   if (runRow.data.status === "paused_approval") {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
   }
@@ -246,6 +251,26 @@ export async function POST(request: Request) {
     (f) => ({ field: `${f.section_key}.${f.field_key}`, value: f.value, tag: f.tag, confidence: f.confidence, source: f.source }),
   );
 
+  // The consistency critic reads what the earlier stages in THIS run produced, and
+  // nothing else: another run's outputs belong to another piece of work.
+  let priorOutputs: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }> | undefined;
+  if (pending.agent_key === CRITIC_AGENT) {
+    const earlier = ordered.filter((s) => s.stage_no < pending.stage_no);
+    const ids = earlier.map((s) => s.id);
+    const outputs = ids.length
+      ? await sb.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids)
+      : { data: [], error: null as null };
+    if (outputs.error) return fail(400, "stage_outputs_read_failed", outputs.error.message);
+    const byStage = new Map<string, { body: string | null; missing: string[] }>();
+    for (const row of (outputs.data ?? []) as Array<{ run_stage_id: string; body: string | null; missing: string[] }>) {
+      byStage.set(row.run_stage_id, { body: row.body, missing: Array.isArray(row.missing) ? row.missing : [] });
+    }
+    priorOutputs = earlier.map((s) => {
+      const row = byStage.get(s.id);
+      return { stageNo: s.stage_no, agentKey: s.agent_key, status: s.status, body: row?.body ?? null, missing: row?.missing ?? [] };
+    });
+  }
+
   const settings = await sb.from("settings").select("quality_threshold").eq("workspace_id", proj.workspace_id).maybeSingle();
   const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
 
@@ -282,7 +307,7 @@ export async function POST(request: Request) {
   let result: Awaited<ReturnType<typeof executeStage>>;
   try {
     result = await executeStage(
-      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
+      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs },
       { provider, judge: provider, limit },
     );
   } catch (err) {
@@ -321,6 +346,40 @@ export async function POST(request: Request) {
     if (stored.error) return releaseStage(`stage_output_write_failed: ${stored.error.message}`);
   }
 
+  // A done stage's brand-brain updates become pending proposals. A write that fails here
+  // is reported next to the result, never swallowed: an output that proposed nothing and
+  // an output whose proposals were lost must not look the same.
+  let proposalsWritten = 0;
+  let proposalsDropped: Array<{ field: string; reason: string }> = [];
+  let proposalsError: string | null = null;
+  if (result.status === "done") {
+    const catalogue = await sb.from("brand_brain_field_defs").select("section_key,field_key");
+    const validFields = ((catalogue.data ?? []) as Array<{ section_key: string; field_key: string }>).map(
+      (f) => `${f.section_key}.${f.field_key}`,
+    );
+    const plan = proposalsFromOutput(result.output, { agentKey: pending.agent_key, validFields });
+    proposalsDropped = plan.dropped;
+    if (plan.rows.length) {
+      const inserted = await sb.from("brand_brain_proposals").insert(
+        plan.rows.map((r) => ({
+          workspace_id: proj.workspace_id,
+          organization_id: proj.organization_id,
+          project_id: projectId,
+          run_id: runId,
+          run_stage_id: pending.id,
+          field: r.field,
+          value: r.value,
+          tag: r.tag,
+          source: r.source,
+          rationale: r.rationale,
+          proposed_by: r.proposed_by,
+        })),
+      ).select("id");
+      if (inserted.error) proposalsError = inserted.error.message;
+      else proposalsWritten = (inserted.data ?? []).length;
+    }
+  }
+
   const nextStatus = write.stageStatus;
   const judgeScore = "judge" in result && result.judge ? result.judge.average : null;
   const updated = await sb
@@ -357,6 +416,7 @@ export async function POST(request: Request) {
     limit: { used: limit.used, limit: limit.limit, remaining: limit.remaining },
     output: result.status === "done" ? result.output : null,
     judge: "judge" in result && result.judge ? result.judge : null,
+    proposals: { written: proposalsWritten, dropped: proposalsDropped, error: proposalsError },
     percent: "judge" in result && result.judge ? result.judge.percent : null,
     missingFields,
   });

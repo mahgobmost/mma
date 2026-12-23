@@ -27,6 +27,12 @@ export type StageInput = {
   brandBrain: Array<{ field: string; value: unknown; tag: string; confidence?: string | null; source?: string | null }>;
   /** Minimum quality percentage for the gate (from workspace settings). */
   qualityThreshold: number;
+  /**
+   * Outputs of the earlier stages in this same run, for the agents whose job is to read
+   * them. Only this run's rows are ever passed: a critic that could read another run's
+   * outputs would judge an asset against a different brand's work.
+   */
+  priorOutputs?: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }>;
 };
 
 export type StageResult =
@@ -67,12 +73,28 @@ export function buildUserPrompt(input: StageInput): string {
         .map((f) => `- ${f.field} [${f.tag}${f.confidence ? `/${f.confidence}` : ""}]: ${typeof f.value === "string" ? f.value : JSON.stringify(f.value)}`)
         .join("\n")
     : "(البراند برين فاضي: كل حقل محتاجه هيظهر في missing_information)";
-  return [
+  const parts = [
     `المشروع: ${input.runId} · المرحلة ${input.stageNo} · الوكيل ${input.agentKey}`,
     "",
     "سياق البراند برين (المصدر الوحيد للحقيقة):",
     brain,
-  ].join("\n");
+  ];
+
+  if (input.priorOutputs && input.priorOutputs.length) {
+    const lines = input.priorOutputs.map((o) => {
+      const body = o.body && o.body.trim() ? o.body.trim().slice(0, 800) : "(مفيش مخرج)";
+      return `- المرحلة ${o.stageNo} · ${o.agentKey} · ${o.status}: ${body}`;
+    });
+    parts.push(
+      "",
+      "مخرجات المراحل السابقة في نفس التشغيل (نفس run_id فقط):",
+      ...lines,
+      "",
+      "أي مرحلة مالهاش مخرج: اكتبها في missing_information كأصل غايب — متحكمش عليها كإنها متسقة.",
+    );
+  }
+
+  return parts.join("\n");
 }
 
 /**
