@@ -11,6 +11,7 @@ const output = {
 };
 
 const verdict = {
+  rubric: "strategy",
   dimensions: {
     research_accuracy: 9, evidence: 9, logic: 9, brand_fit: 9, audience_fit: 9,
     business_impact: 9, originality: 9, consistency: 9, conversion_likelihood: 9, compliance: 9,
@@ -34,6 +35,7 @@ describe("what a finished stage becomes", () => {
       expect(write.row.assumptions).toHaveLength(1);
       expect(write.row.next_action).toBe("agent_9");
       expect(write.row.self_score).toEqual({
+        rubric: "strategy",
         judge_percent: 90,
         judge_average: 9,
         dimensions: verdict.dimensions,

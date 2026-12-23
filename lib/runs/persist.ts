@@ -7,6 +7,8 @@ import type { AgentOutput } from "./output-contract";
 import type { StageResult } from "./execute";
 
 export type StoredScore = {
+  /** The rubric profile this stage was judged on. */
+  rubric: string;
   /** What the separate judge said, as a percentage of the 85% threshold's own scale. */
   judge_percent: number;
   judge_average: number;
@@ -51,6 +53,7 @@ export function stageWriteFromResult(
         assumptions: o.assumptions,
         body: o.summary,
         self_score: {
+          rubric: result.judge.rubric,
           judge_percent: result.judge.percent,
           judge_average: result.judge.average,
           dimensions: result.judge.dimensions,

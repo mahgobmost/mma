@@ -33,10 +33,11 @@ function stub(text: string, key = "stub"): ModelProvider {
   return { key, async generate() { return { text, tokensIn: 11, tokensOut: 22, provider: key }; } };
 }
 
-const allNine = {
-  research_accuracy: 9, evidence: 9, logic: 9, brand_fit: 9, audience_fit: 9,
-  business_impact: 9, originality: 9, consistency: 9, conversion_likelihood: 9, compliance: 9,
-};
+import { rubricForAgent } from "./rubrics";
+// The judge only scores the dimensions the stage actually owns, so the stub answers with
+// exactly that profile's keys.
+const stageProfile = rubricForAgent(input.agentKey);
+const allNine = Object.fromEntries(stageProfile.dimensions.map((d) => [d.key, 9]));
 
 /** A judge that answers with a fixed rubric score. */
 function judgeStub(dimensions: Record<string, number> = allNine, key = "judge"): ModelProvider {

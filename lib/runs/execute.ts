@@ -182,7 +182,7 @@ export async function executeStage(
 
   // The writer is done; now somebody else reads it. A judge that cannot answer is a
   // retryable failure, not a rejected stage: nothing was judged.
-  const judged = await judgeOutput({ output, brandBrain: input.brandBrain }, { provider: deps.judge });
+  const judged = await judgeOutput({ output, brandBrain: input.brandBrain, agentKey: input.agentKey }, { provider: deps.judge });
   tokensIn += judged.tokensIn;
   tokensOut += judged.tokensOut;
   if (!judged.ok) {
