@@ -107,7 +107,18 @@ export function stageWriteFromResult(
         missing: [],
         assumptions: [],
         body: null as unknown as string,
-        self_score: null,
+        // A flagged stage keeps its breakdown too: the reviewer needs to see which
+        // dimension fell short, not only the total.
+        self_score: result.judge
+          ? {
+              rubric: result.judge.rubric,
+              judge_percent: result.judge.percent,
+              judge_average: result.judge.average,
+              dimensions: result.judge.dimensions,
+              notes: result.judge.notes,
+              self_reported: 0,
+            }
+          : null,
         next_action: human.slice(0, 400),
       },
       reason,
