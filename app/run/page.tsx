@@ -16,7 +16,7 @@ type StageOutput = {
   missing: string[];
   assumptions: Array<{ text: string; tag: string; source?: string | null }>;
   body: string | null;
-  self_score: { quality_score?: number } | null;
+  self_score: { quality_score?: number; judge_percent?: number; judge_average?: number; self_reported?: number } | null;
   next_action: string | null;
   created_at: string;
 };
@@ -43,7 +43,7 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
 
 
 /** A refusal has to tell the user what to do next, not print a validator code. */
-function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] }, projectId: string) {
+function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null }, projectId: string) {
   const reason = result.reason ?? "";
   if (result.ok && result.stage && !result.status) {
     return { tone: "ok" as const, title: result.message ?? "تم", detail: "", href: null as string | null };
@@ -54,12 +54,13 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
     }
     if (reason.includes("quality_gate")) {
       const names = (result.missingFields ?? []).join(" · ");
+      const scored = typeof result.percent === "number" ? `الحكم المستقل حط ${result.percent}% والمطلوب 85%. ` : "";
       return {
         tone: "warn" as const,
         title: `المرحلة ${result.stage} اترفضت: المخرج مش مبني على معلومات كفاية`,
         detail: names
-          ? `ناقص في البراند برين: ${names}. املأهم وأعد التشغيل.`
-          : "الوكيل كتب مخرج مطابق للشكل بس من غير معلومات كافية. املأ البراند برين وأعد التشغيل.",
+          ? `${scored}ناقص في البراند برين: ${names}. املأهم وأعد التشغيل.`
+          : `${scored}الوكيل كتب مخرج مطابق للشكل بس من غير معلومات كافية. املأ البراند برين وأعد التشغيل.`,
         href: `/project?id=${projectId}`,
       };
     }
@@ -68,6 +69,9 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
     }
     if (reason.includes("daily_limit_reached")) {
       return { tone: "warn" as const, title: "حصة الموديل اليومية خلصت", detail: "الحصة المجانية بتترجع 00:00 UTC. كمّل بكرة أو غيّر المزوّد.", href: null };
+    }
+    if (reason.includes("judge_error")) {
+      return { tone: "warn" as const, title: `المرحلة ${result.stage} متحكمتش`, detail: "الحكم المستقل مردّش بشكل صحيح — المرحلة رجعت للطابور ولسه محتاجة تشتغل تاني.", href: null };
     }
     if (reason.includes("no_model_key")) {
       return { tone: "bad" as const, title: "مفيش موديل متظبط", detail: "الـWorkers AI binding مش موصول بالبيئة.", href: null };
@@ -310,6 +314,7 @@ function Runs() {
                           المرحلة {stage?.stage_no} · {stage?.agent_key}
                         </span>
                         <span className="text-xs text-muted tabular">
+                          {o.self_score?.judge_percent !== undefined ? `حكم مستقل ${o.self_score.judge_percent}% · ` : ""}
                           {o.self_score?.quality_score !== undefined ? `الجودة ${o.self_score.quality_score}/10 · ` : ""}
                           {new Date(o.created_at).toLocaleString("ar-EG")}
                         </span>

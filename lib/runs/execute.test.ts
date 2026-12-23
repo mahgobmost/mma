@@ -33,6 +33,23 @@ function stub(text: string, key = "stub"): ModelProvider {
   return { key, async generate() { return { text, tokensIn: 11, tokensOut: 22, provider: key }; } };
 }
 
+const allNine = {
+  research_accuracy: 9, evidence: 9, logic: 9, brand_fit: 9, audience_fit: 9,
+  business_impact: 9, originality: 9, consistency: 9, conversion_likelihood: 9, compliance: 9,
+};
+
+/** A judge that answers with a fixed rubric score. */
+function judgeStub(dimensions: Record<string, number> = allNine, key = "judge"): ModelProvider {
+  return {
+    key,
+    async generate() {
+      return { text: JSON.stringify({ dimensions, notes: ["حكم"] }), tokensIn: 5, tokensOut: 6, provider: key };
+    },
+  };
+}
+
+const good = { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(0) };
+
 describe("the executor keeps the prompt verbatim", () => {
   it("sends the agent's own prompt text, unchanged, plus the contract", () => {
     const system = buildSystemPrompt(input);
@@ -47,38 +64,67 @@ describe("the executor keeps the prompt verbatim", () => {
   });
 
   it("fails loudly with no model key instead of inventing output", async () => {
-    const result = await executeStage(input, { provider: createProvider({}), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: createProvider({}), judge: judgeStub(), limit: dailyLimitState(0) });
     expect(result.status).toBe("failed");
     if (result.status === "failed") expect(result.reason).toBe("no_model_key");
   });
 
   it("refuses to start once the daily cap is spent", async () => {
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), limit: dailyLimitState(100) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(100) });
     expect(result.status).toBe("failed");
     if (result.status === "failed") expect(result.reason).toBe("daily_limit_reached");
   });
 
   it("accepts an output that satisfies the contract and the quality gate", async () => {
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), limit: dailyLimitState(0) });
+    const result = await executeStage(input, good);
     expect(result.status).toBe("done");
-    if (result.status === "done") expect(result.output.quality_score).toBe(9);
+    if (result.status === "done") {
+      expect(result.output.quality_score).toBe(9);
+      expect(result.judge.percent).toBe(90);
+    }
   });
 
   it("sends a below-threshold output back instead of storing it as success", async () => {
     const low = { ...validOutput, quality_score: 7 };
-    const result = await executeStage(input, { provider: stub(JSON.stringify(low)), limit: dailyLimitState(0) });
+    const sixes = Object.fromEntries(Object.keys(allNine).map((k) => [k, 6]));
+    const result = await executeStage(input, { provider: stub(JSON.stringify(low)), judge: judgeStub(sixes), limit: dailyLimitState(0) });
     expect(result.status).toBe("needs_retry");
-    if (result.status === "needs_retry") expect(result.reason).toBe("quality_gate");
+    if (result.status === "needs_retry") {
+      expect(result.reason).toBe("quality_gate");
+      expect(result.percent).toBe(60);
+      // the refusal names the weakest dimensions, not a bare number
+      expect(result.errors.join(" ")).toContain("أضعف");
+    }
+  });
+
+  it("does not let a writer pass itself: a confident self score with a weak output still fails", async () => {
+    const boastful = { ...validOutput, quality_score: 10 };
+    const sixes = Object.fromEntries(Object.keys(allNine).map((k) => [k, 6]));
+    const result = await executeStage(input, { provider: stub(JSON.stringify(boastful)), judge: judgeStub(sixes), limit: dailyLimitState(0) });
+    expect(result.status).toBe("needs_retry");
+  });
+
+  it("does not fail a modest writer: a low self score with a judged-strong output passes", async () => {
+    const modest = { ...validOutput, quality_score: 3 };
+    const result = await executeStage(input, { provider: stub(JSON.stringify(modest)), judge: judgeStub(), limit: dailyLimitState(0) });
+    expect(result.status).toBe("done");
+  });
+
+  it("treats an unusable judge answer as retryable, never as a pass or a failure of the work", async () => {
+    const badJudge: ModelProvider = { key: "judge", async generate() { return { text: "مش JSON", tokensIn: 1, tokensOut: 1, provider: "judge" }; } };
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: badJudge, limit: dailyLimitState(0) });
+    expect(result.status).toBe("failed");
+    if (result.status === "failed") expect(result.reason).toBe("judge_error");
   });
 
   it("rejects output that breaks the contract", async () => {
     const broken = { ...validOutput, facts: [{ text: "ادعاء بلا مصدر", tag: "FACT" }] };
-    const result = await executeStage(input, { provider: stub(JSON.stringify(broken)), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(broken)), judge: judgeStub(), limit: dailyLimitState(0) });
     expect(result.status).toBe("needs_retry");
   });
 
   it("treats a non-JSON answer as a failure, not a result", async () => {
-    const result = await executeStage(input, { provider: stub("عذرًا، لا أستطيع"), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub("عذرًا، لا أستطيع"), judge: judgeStub(), limit: dailyLimitState(0) });
     expect(result.status).toBe("failed");
     if (result.status === "failed") expect(result.reason).toBe("unparseable");
   });

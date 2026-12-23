@@ -147,7 +147,10 @@ export async function POST(request: Request) {
       // runnable again without pretending it passed.
       const toRunning = await sb.from("run_stages").update({ status: "running" }).eq("id", stageId).eq("status", "flagged");
       if (toRunning.error) return fail(400, "stage_retry_failed", toRunning.error.message);
-      const toRejected = await sb.from("run_stages").update({ status: "rejected" }).eq("id", stageId);
+      // The counter guards against an automatic loop, not against the user. A manual
+      // retry starts a fresh allowance, otherwise filling the brand brain and pressing
+      // "أعد تشغيلها" would flag the stage again on the first attempt.
+      const toRejected = await sb.from("run_stages").update({ status: "rejected", rounds: 0 }).eq("id", stageId);
       if (toRejected.error) return fail(400, "stage_retry_failed", toRejected.error.message);
       return NextResponse.json({ ok: true, action, stage: target.data.stage_no, message: "المرحلة رجعت للطابور — اضغط «نفّذ المرحلة التالية»." });
     }
@@ -280,7 +283,7 @@ export async function POST(request: Request) {
   try {
     result = await executeStage(
       { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold },
-      { provider, limit },
+      { provider, judge: provider, limit },
     );
   } catch (err) {
     return releaseStage(err instanceof Error ? err.message : String(err));
@@ -296,7 +299,7 @@ export async function POST(request: Request) {
       .map((d) => d.label);
   }
 
-  const write = stageWriteFromResult(result, pending.rounds, 2);
+  const write = stageWriteFromResult(result, pending.rounds, 2, { threshold });
 
   // The stage is marked running before the result is applied: the database only lets a
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
@@ -319,9 +322,10 @@ export async function POST(request: Request) {
   }
 
   const nextStatus = write.stageStatus;
+  const judgeScore = "judge" in result && result.judge ? result.judge.average : null;
   const updated = await sb
     .from("run_stages")
-    .update({ status: nextStatus })
+    .update(judgeScore === null ? { status: nextStatus } : { status: nextStatus, score: judgeScore })
     .eq("id", pending.id);
   if (updated.error) return releaseStage(`stage_update_failed: ${updated.error.message}`);
 
@@ -352,6 +356,8 @@ export async function POST(request: Request) {
     runStatus,
     limit: { used: limit.used, limit: limit.limit, remaining: limit.remaining },
     output: result.status === "done" ? result.output : null,
+    judge: "judge" in result && result.judge ? result.judge : null,
+    percent: "judge" in result && result.judge ? result.judge.percent : null,
     missingFields,
   });
 }

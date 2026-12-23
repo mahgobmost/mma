@@ -12,6 +12,10 @@ import { NoModelKeyError } from "../ai/provider";
 import { canSpendRequest, type LimitState } from "../ai/limits";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
+import { extractJson } from "./json";
+import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
+
+export { extractJson };
 
 export type StageInput = {
   runId: string;
@@ -26,9 +30,9 @@ export type StageInput = {
 };
 
 export type StageResult =
-  | { status: "done"; output: AgentOutput; tokensIn: number; tokensOut: number; provider: string }
-  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; tokensIn: number; tokensOut: number }
-  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "model_error" | "unparseable"; error: string; tokensIn: number; tokensOut: number };
+  | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string }
+  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; tokensIn: number; tokensOut: number }
+  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number };
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
 export function contractInstruction(): string {
@@ -71,26 +75,11 @@ export function buildUserPrompt(input: StageInput): string {
   ].join("\n");
 }
 
-/** Pull the first JSON object out of a model answer, tolerating fences and prose. */
-export function extractJson(text: string): unknown | null {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidate: string = fenced?.[1] ?? text;
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(candidate.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-}
-
 /**
- * Two shapes reach the gate, and both are the user's own:
- *  - block 36: ten named dimensions, each 0-10, pass at 85%
- *  - block 38: one `quality_score` 0-10 on the output itself
- * A dimension score wins when the agent supplied one; otherwise the single score is
- * converted to a percentage. Incomplete or invalid dimensions never pass.
+ * The self score is recorded, never trusted as the gate. A model that grades its own
+ * work moves the number with the wording of the prompt, not with the quality of the
+ * output, so the gate reads the separate judge (see judge.ts). This function stays for
+ * the stored comparison and for older rows.
  */
 export function qualityGate(output: AgentOutput & { self_score?: unknown }, thresholdPercent: number): boolean {
   if (output.self_score && typeof output.self_score === "object") {
@@ -101,7 +90,7 @@ export function qualityGate(output: AgentOutput & { self_score?: unknown }, thre
 
 export async function executeStage(
   input: StageInput,
-  deps: { provider: ModelProvider; limit: LimitState },
+  deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState },
 ): Promise<StageResult> {
   if (!canSpendRequest(deps.limit)) {
     return { status: "failed", reason: "daily_limit_reached", error: `daily_limit_reached:${deps.limit.used}/${deps.limit.limit}`, tokensIn: 0, tokensOut: 0 };
@@ -163,16 +152,29 @@ export async function executeStage(
   }
 
   const output = parsed as AgentOutput;
-  if (!qualityGate(output, input.qualityThreshold)) {
+
+  // The writer is done; now somebody else reads it. A judge that cannot answer is a
+  // retryable failure, not a rejected stage: nothing was judged.
+  const judged = await judgeOutput({ output, brandBrain: input.brandBrain }, { provider: deps.judge });
+  tokensIn += judged.tokensIn;
+  tokensOut += judged.tokensOut;
+  if (!judged.ok) {
+    return { status: "failed", reason: "judge_error", error: `judge_error: ${judged.error}`, tokensIn, tokensOut };
+  }
+
+  if (judged.verdict.percent < input.qualityThreshold) {
+    const weak = weakestDimensions(judged.verdict).map((w) => `${w.ar} ${w.score}/10`).join(" · ");
     return {
       status: "needs_retry",
       reason: "quality_gate",
-      errors: [`quality_gate: ${output.quality_score} < ${input.qualityThreshold}`],
+      errors: [`quality_gate: ${judged.verdict.percent} < ${input.qualityThreshold} · أضعف: ${weak}`],
       raw: text,
+      percent: judged.verdict.percent,
+      judge: judged.verdict,
       tokensIn,
       tokensOut,
     };
   }
 
-  return { status: "done", output, tokensIn, tokensOut, provider };
+  return { status: "done", output, judge: judged.verdict, tokensIn, tokensOut, provider };
 }

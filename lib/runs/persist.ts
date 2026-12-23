@@ -6,12 +6,22 @@
 import type { AgentOutput } from "./output-contract";
 import type { StageResult } from "./execute";
 
+export type StoredScore = {
+  /** What the separate judge said, as a percentage of the 85% threshold's own scale. */
+  judge_percent: number;
+  judge_average: number;
+  dimensions: Record<string, number>;
+  notes?: string[];
+  /** What the writer said about itself, kept for comparison only. Never the gate. */
+  self_reported: number;
+};
+
 export type StageOutputRow = {
   claims: AgentOutput["facts"];
   missing: string[];
   assumptions: AgentOutput["assumptions"];
   body: string;
-  self_score: { quality_score: number; self_score?: unknown } | null;
+  self_score: StoredScore | null;
   next_action: string;
 };
 
@@ -25,7 +35,12 @@ export type StageWrite =
  * goes back to pending for a retry. A stage that only missed the quality gate keeps its
  * text (so the retry and the reviewer can see it) but is flagged, never done.
  */
-export function stageWriteFromResult(result: StageResult, rounds: number, maxRounds: number): StageWrite {
+export function stageWriteFromResult(
+  result: StageResult,
+  rounds: number,
+  maxRounds: number,
+  opts: { threshold?: number } = {},
+): StageWrite {
   if (result.status === "done") {
     const o = result.output;
     return {
@@ -35,7 +50,13 @@ export function stageWriteFromResult(result: StageResult, rounds: number, maxRou
         missing: o.missing_information,
         assumptions: o.assumptions,
         body: o.summary,
-        self_score: { quality_score: o.quality_score },
+        self_score: {
+          judge_percent: result.judge.percent,
+          judge_average: result.judge.average,
+          dimensions: result.judge.dimensions,
+          notes: result.judge.notes,
+          self_reported: o.quality_score,
+        },
         next_action: o.next_agent,
       },
     };
@@ -43,6 +64,13 @@ export function stageWriteFromResult(result: StageResult, rounds: number, maxRou
 
   if (result.status === "needs_retry" && result.reason === "quality_gate") {
     const reason = result.errors.join(" · ");
+    const percent = result.percent ?? (result.judge ? result.judge.percent : null);
+    const threshold = opts.threshold;
+    // The flagged note describes THIS attempt, scored on the brand brain as it is now:
+    // an old reason would point the reviewer at a problem that may already be fixed.
+    const human = percent !== null && threshold !== undefined
+      ? `مراجعة بشرية: المخرج أخد ${percent}% والمطلوب ${threshold}% — ${result.errors.join(" · ")}`
+      : `مراجعة بشرية: ${reason}`;
     if (rounds < maxRounds) return { stageStatus: "rejected", row: null, reason };
     return {
       stageStatus: "flagged",
@@ -52,7 +80,7 @@ export function stageWriteFromResult(result: StageResult, rounds: number, maxRou
         assumptions: [],
         body: null as unknown as string,
         self_score: null,
-        next_action: `مراجعة بشرية: ${result.errors.join(" · ")}`.slice(0, 400),
+        next_action: human.slice(0, 400),
       },
       reason,
     };
