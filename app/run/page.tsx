@@ -41,6 +41,47 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
   flagged: { label: "معلّم للمراجعة", tone: "warn" },
 };
 
+
+/** A refusal has to tell the user what to do next, not print a validator code. */
+function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string }, projectId: string) {
+  const reason = result.reason ?? "";
+  if (result.ok && result.stage) {
+    if (result.status === "done") {
+      return { tone: "ok" as const, title: `المرحلة ${result.stage} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}`, href: null as string | null };
+    }
+    if (reason.includes("quality_gate")) {
+      return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مبني على معلومات كفاية`, detail: "الوكيل كتب مخرج مطابق للشكل بس من غير معلومات كافية. املأ البراند برين وأعد التشغيل.", href: `/project?id=${projectId}` };
+    }
+    if (reason.includes("invalid_output") || reason.includes("unparseable")) {
+      return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مطابق للعقد`, detail: "الوكيل رجّع مخرج ناقص حقول. التفاصيل تحت في سطر الأخطاء.", href: `/project?id=${projectId}` };
+    }
+    if (reason.includes("daily_limit_reached")) {
+      return { tone: "warn" as const, title: "حصة الموديل اليومية خلصت", detail: "الحصة المجانية بتترجع 00:00 UTC. كمّل بكرة أو غيّر المزوّد.", href: null };
+    }
+    if (reason.includes("no_model_key")) {
+      return { tone: "bad" as const, title: "مفيش موديل متظبط", detail: "الـWorkers AI binding مش موصول بالبيئة.", href: null };
+    }
+    return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت`, detail: reason || "السبب مش واضح.", href: `/project?id=${projectId}` };
+  }
+  const map: Record<string, { title: string; detail: string; href: string | null }> = {
+    not_authenticated: { title: "مفيش جلسة", detail: "سجّل دخول تاني.", href: "/login" },
+    stage_in_progress: { title: "مرحلة بتشتغل دلوقتي", detail: "استنى شوية أو أعد تحميل الصفحة.", href: null },
+    stage_blocked: { title: "مرحلة واقفة محتاجة تدخل منك", detail: "افتح التشغيل وشوف حالة المرحلة.", href: null },
+    awaiting_approval: { title: "التشغيل واقف مستني موافقتك", detail: "التموضع خلص، والمرحلة اللي بعده مش هتشتغل قبل موافقتك.", href: "/approvals" },
+    no_run: { title: "مفيش تشغيل على المشروع", detail: "ابدأ تشغيل الأول.", href: null },
+    missing_prompt_text: { title: "الوكيل مفيش له نص برومت", detail: "الـroster ناقص في مساحة العمل دي.", href: null },
+    daily_limit_reached: { title: "حصة الموديل اليومية خلصت", detail: "بتترجع 00:00 UTC.", href: null },
+    no_agents: { title: "مفيش وكلاء في مساحة العمل", detail: "أول تشغيل بيعمل الـseed تلقائيًا — أعد المحاولة.", href: null },
+  };
+  const known = result.code ? map[result.code] : undefined;
+  return {
+    tone: "bad" as const,
+    title: known?.title ?? "التنفيذ وقف",
+    detail: `${known?.detail ?? ""}${known ? " · " : ""}${result.message ?? ""}`.trim() || "سبب غير معروف.",
+    href: known?.href ?? null,
+  };
+}
+
 function Runs() {
   const params = useSearchParams();
   const projectId = params.get("id") ?? "";
@@ -139,17 +180,25 @@ function Runs() {
     >
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
 
-      {result && (
-        <div className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: result.ok ? "var(--success-line)" : "var(--danger-line)", background: result.ok ? "var(--success-soft)" : "var(--danger-soft)", color: result.ok ? "var(--success)" : "var(--destructive)" }}>
-          {result.ok ? (
-            result.stage
-              ? `المرحلة ${result.stage} (${result.agent}) → ${result.status}${result.reason ? ` · ${result.reason}` : ""} · الموديل ${result.provider} · توكنز ${result.tokensIn}/${result.tokensOut}${result.runStatus ? ` · التشغيل ${result.runStatus}` : ""}`
-              : `تمام: ${result.message ?? "تم"}`
-          ) : (
-            `${result.code ?? "خطأ"}: ${result.message ?? result.reason ?? ""}`
-          )}
-        </div>
-      )}
+      {result && (() => {
+        const d = describe(result, projectId);
+        const palette = d.tone === "ok"
+          ? { borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }
+          : d.tone === "warn"
+            ? { borderColor: "var(--warning-line)", background: "var(--warning-soft)", color: "var(--foreground)" }
+            : { borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" };
+        return (
+          <div className="mb-4 border px-3 py-2 text-sm" style={palette}>
+            <div className="font-semibold">{d.title}</div>
+            <div className="mt-0.5 text-xs">{d.detail}</div>
+            {d.href && (
+              <Link href={d.href} className="mt-2 inline-block text-xs font-semibold underline">
+                {d.href.includes("project") ? "افتح البراند برين واملأ الناقص" : d.href.includes("approvals") ? "افتح بوابة الموافقة" : "روح للصفحة"}
+              </Link>
+            )}
+          </div>
+        );
+      })()}
 
       {notApplied && (
         <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
