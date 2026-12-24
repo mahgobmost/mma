@@ -111,6 +111,27 @@ for (const key of ["agent_14", "agent_15"]) {
   ];
 }
 
+// The audience's own words are quoted speech, not a description of it. The check refuses an
+// unquoted segment, so the contract has to say so.
+STAGE_CONTRACT["agent_11"] = [
+  ...(STAGE_CONTRACT["agent_11"] ?? []),
+  "لو كتبت audience.language أو audience.vocabulary: كل سطر جملة عميل بين تنصيصين «...» زي ما بيقولها بالحرف، ومفصولة بـ«·». وصف لكلامه مش جملة — والفحص بيرفضه.",
+];
+
+// One repeatable message: short, and in the words the audience actually uses.
+STAGE_CONTRACT["agent_13"] = [
+  ...(STAGE_CONTRACT["agent_13"] ?? []),
+  "messaging.core_message: جملة واحدة، ١٥ كلمة أو أقل، وفيها كلمة واحدة على الأقل من audience.language بالحرف.",
+];
+
+// A flow with no exit keeps messaging a customer forever, and a landing page may not invent
+// a number. Both fail the stage, so both are stated here.
+STAGE_CONTRACT["agent_19"] = [
+  ...(STAGE_CONTRACT["agent_19"] ?? []),
+  "كل تدفق في recommendations سطر واحد فيه ٦ خانات مفصولة بـ«←»: التدفق ← المشغّل ← القناة ← النص ← شرط الخروج ← المقياس. تدفق من غير شرط خروج = مخرج مرفوض.",
+  "أي رقم في offers.page_copy أو offers.guarantees أو offers.objection_handling لازم يكون موجود في البراند برين. رقم مش موجود = مخرج مرفوض.",
+];
+
 /** Words that announce the review instead of doing it. */
 const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
 /** A verdict: either a named conflict or an explicit "none". */
