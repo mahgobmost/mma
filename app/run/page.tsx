@@ -431,7 +431,9 @@ function Runs() {
                             ? `محكّم مستقل ${o.self_score.judge_percent ?? ""}% · `
                             : o.self_score?.judged === false
                               ? "تقييم الموديل لنفسه · "
-                              : ""}
+                              : o.self_score?.judge_percent !== undefined
+                                ? "مصدر السكور مش مسجّل · "
+                                : ""}
                           {o.self_score?.quality_score !== undefined ? `الجودة ${o.self_score.quality_score}/10 · ` : ""}
                           {new Date(o.created_at).toLocaleString("ar-EG")}
                         </span>
