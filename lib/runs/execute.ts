@@ -63,6 +63,15 @@ STAGE_CONTRACT[CRITIC_AGENT] = [
   "- ممنوع تكتب «هيراجع» أو «سيتم مراجعة» أو أي وصف لدورك. المخرج هو نتيجة المراجعة نفسها.",
 ];
 
+/**
+ * The stages that still get a second, independent model call to judge them. Every other
+ * stage is written once and checked by the contract: the free Workers AI allowance is
+ * 10,000 neurons a day, and a writer call plus a judge call per stage spent it before the
+ * chain finished. These three are the ones where a plausible-but-wrong answer costs the
+ * most: the offer (numbers and margin), the copy (banned words, claims) and the critic.
+ */
+export const JUDGED_STAGES = new Set(["agent_27", "agent_15", "agent_26"]);
+
 /** Words that announce the review instead of doing it. */
 const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
 /** A verdict: either a named conflict or an explicit "none". */
@@ -284,7 +293,7 @@ export function qualityGate(output: AgentOutput & { self_score?: unknown }, thre
 
 export async function executeStage(
   input: StageInput,
-  deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState },
+  deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState; judgeStages?: Set<string> },
 ): Promise<StageResult> {
   if (!canSpendRequest(deps.limit)) {
     return { status: "failed", reason: "daily_limit_reached", error: `${QUOTA_MESSAGE} (${deps.limit.used}/${deps.limit.limit})`, tokensIn: 0, tokensOut: 0 };
@@ -375,6 +384,31 @@ export async function executeStage(
 
   // The writer is done; now somebody else reads it. A judge that cannot answer is a
   // retryable failure, not a rejected stage: nothing was judged.
+  // A stage outside JUDGED_STAGES is written once and checked by the contract. It is
+  // stored as done with judged:false — never presented as independently judged.
+  const judgedStages = deps.judgeStages ?? JUDGED_STAGES;
+  if (!judgedStages.has(String(input.agentKey))) {
+    const selfPercent = Math.max(0, Math.min(100, Math.round((Number(output.quality_score) || 0) * 10)));
+    return {
+      status: "done",
+      output,
+      judge: {
+        rubric: "self",
+        dimensions: {},
+        average: selfPercent / 10,
+        percent: selfPercent,
+        notes: ["مش محكّم مستقل — المرحلة دي بتتفحص بالعقد مش بنداء حكم تاني"],
+        judged: false,
+        tokensIn: 0,
+        tokensOut: 0,
+      },
+      tokensIn,
+      tokensOut,
+      provider,
+      calls,
+    };
+  }
+
   const judgeStart = Date.now();
   const judged = await judgeOutput({ output, brandBrain: input.brandBrain, agentKey: input.agentKey }, { provider: deps.judge });
   tokensIn += judged.tokensIn;

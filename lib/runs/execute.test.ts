@@ -49,7 +49,7 @@ function judgeStub(dimensions: Record<string, number> = allNine, key = "judge"):
   };
 }
 
-const good = { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(0) };
+const good = { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) };
 
 describe("the executor keeps the prompt verbatim", () => {
   it("sends the agent's own prompt text, unchanged, plus the contract", () => {
@@ -88,7 +88,7 @@ describe("the executor keeps the prompt verbatim", () => {
   it("sends a below-threshold output back instead of storing it as success", async () => {
     const low = { ...validOutput, quality_score: 7 };
     const sixes = Object.fromEntries(Object.keys(allNine).map((k) => [k, 6]));
-    const result = await executeStage(input, { provider: stub(JSON.stringify(low)), judge: judgeStub(sixes), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(low)), judge: judgeStub(sixes), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     expect(result.status).toBe("needs_retry");
     if (result.status === "needs_retry") {
       expect(result.reason).toBe("quality_gate");
@@ -101,19 +101,32 @@ describe("the executor keeps the prompt verbatim", () => {
   it("does not let a writer pass itself: a confident self score with a weak output still fails", async () => {
     const boastful = { ...validOutput, quality_score: 10 };
     const sixes = Object.fromEntries(Object.keys(allNine).map((k) => [k, 6]));
-    const result = await executeStage(input, { provider: stub(JSON.stringify(boastful)), judge: judgeStub(sixes), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(boastful)), judge: judgeStub(sixes), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     expect(result.status).toBe("needs_retry");
   });
 
   it("does not fail a modest writer: a low self score with a judged-strong output passes", async () => {
     const modest = { ...validOutput, quality_score: 3 };
-    const result = await executeStage(input, { provider: stub(JSON.stringify(modest)), judge: judgeStub(), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(modest)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     expect(result.status).toBe("done");
+  });
+
+  it("writes a stage outside the judged set once, and records that nothing judged it", async () => {
+    let judgeCalls = 0;
+    const countingJudge: ModelProvider = { key: "judge", async generate() { judgeCalls++; return { text: "{}", tokensIn: 1, tokensOut: 1, provider: "judge" }; } };
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: countingJudge, limit: dailyLimitState(0) });
+    expect(result.status).toBe("done");
+    expect(judgeCalls).toBe(0);
+    if (result.status === "done") {
+      expect(result.judge.judged).toBe(false);
+      expect(result.judge.notes.join(" ")).toContain("مش محكّم");
+      expect(result.calls?.filter((c) => c.kind === "judge")).toHaveLength(0);
+    }
   });
 
   it("treats an unusable judge answer as retryable, never as a pass or a failure of the work", async () => {
     const badJudge: ModelProvider = { key: "judge", async generate() { return { text: "مش JSON", tokensIn: 1, tokensOut: 1, provider: "judge" }; } };
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: badJudge, limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: badJudge, limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     expect(result.status).toBe("failed");
     if (result.status === "failed") expect(result.reason).toBe("judge_error");
   });

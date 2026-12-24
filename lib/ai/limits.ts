@@ -8,7 +8,7 @@ export const DAILY_REQUEST_LIMIT = 500;
 
 /** What the user reads when the day's model allowance is gone. */
 export const QUOTA_MESSAGE =
-  "خلص رصيد الموديل المجاني النهاردة. بيرجع 00:00 UTC — ٢ الفجر بتوقيتك.";
+  "الكوتة المجانية اليومية للموديل خلصت. التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الكوتة ترجع.";
 
 /**
  * True when a model call failed because the allowance ran out, rather than because the

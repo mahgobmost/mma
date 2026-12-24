@@ -16,6 +16,8 @@ export type StoredScore = {
   notes?: string[];
   /** What the writer said about itself, kept for comparison only. Never the gate. */
   self_reported: number;
+  /** False when the stage was checked by the contract only, with no second judging call. */
+  judged?: boolean;
   /** Stages earlier in this run that are flagged: this output was built on them. */
   built_on_flagged?: string[];
   /** How many of the output's sentences carry a source tag. A sentence with none is a defect. */
@@ -71,6 +73,7 @@ export function stageWriteFromResult(
           dimensions: result.judge.dimensions,
           notes: result.judge.notes,
           self_reported: o.quality_score,
+          ...(result.judge.judged === false ? { judged: false } : {}),
           ...(opts.builtOnFlagged?.length ? { built_on_flagged: opts.builtOnFlagged } : {}),
         },
         next_action: o.next_agent,

@@ -22,6 +22,8 @@ export type JudgeVerdict = {
   /** The average as a percentage (0-100), which is what the threshold is expressed in. */
   percent: number;
   notes: string[];
+  /** False when no second call judged this output: the contract checked it, nothing scored it. */
+  judged?: boolean;
   tokensIn: number;
   tokensOut: number;
 };
