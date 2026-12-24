@@ -181,6 +181,10 @@ export function incompleteOutput(agent: string): AgentOutput {
     case "agent_15":
       out.recommendations = [`${JSON.stringify({ الهوك: "س", الجسم: "ص" })} ${TAGS}`];
       break;
+    case "agent_16":
+      // A media line with no channel and no journey stage is a sentence looking for a place.
+      out.recommendations = ["خطة على تيك توك ٤٠٪ من الميزانية"];
+      break;
     case "agent_17":
       out.recommendations = [`هيرو ← صورة الساعة في اليد ${TAGS}`];
       break;
