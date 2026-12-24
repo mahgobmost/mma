@@ -19,7 +19,7 @@ type StageOutput = {
   /** Stored since 0028. NULL on stages written before it. */
   reasoning: string | null;
   recommendations: string[] | null;
-  self_score: { quality_score?: number; judge_percent?: number; judge_average?: number; self_reported?: number; built_on_flagged?: string[] } | null;
+  self_score: { quality_score?: number; judge_percent?: number; judge_average?: number; self_reported?: number; built_on_flagged?: string[]; judged?: boolean } | null;
   next_action: string | null;
   created_at: string;
 };
