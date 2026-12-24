@@ -129,3 +129,41 @@ describe("the report keeps the owner's order and loses nothing", () => {
     expect(escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 });
+
+describe("a stage that stored its analysis and recommendations reads as a whole stage", () => {
+  const full: ReportInput = {
+    ...base,
+    stages: [
+      {
+        stage_no: 8,
+        agent_key: "agent_8",
+        status: "done",
+        score: 8.6,
+        body: "السوق بيكبر [FACT — تقرير السوق ٢٠٢٦].",
+        reasoning: "العميل بيسأل عن الضمان قبل السعر [INFERENCE].",
+        recommendations: ["تيك توك: هوك أول ٣ ثواني [قناة: تيك توك] [رحلة: واعي بالمشكلة]"],
+        claims: [{ text: "الشحن ٢–٥ أيام", tag: "FACT", source: "صفحة المتجر" }],
+      },
+    ],
+  };
+
+  it("prints the analysis and the tagged recommendations", () => {
+    const report = buildReport(full);
+    expect(report.html).toContain("التحليل");
+    expect(report.html).toContain("العميل بيسأل عن الضمان قبل السعر");
+    expect(report.html).toContain("تيك توك · واعي بالمشكلة");
+    expect(report.html).toContain("هوك أول ٣ ثواني");
+  });
+
+  it("stops warning that the analysis was never stored", () => {
+    const report = buildReport(full);
+    expect(report.notStored).toHaveLength(0);
+    expect(report.html).not.toContain("مش متسجل");
+  });
+
+  it("still warns for a stage written before the columns existed", () => {
+    const old = buildReport(base);
+    expect(old.notStored.length).toBeGreaterThan(0);
+    expect(old.html).toContain("مش متسجل");
+  });
+});
