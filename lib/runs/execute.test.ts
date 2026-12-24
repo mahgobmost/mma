@@ -368,3 +368,35 @@ describe("a distribution line says where it goes and when it is read", () => {
     expect(text).toContain("[رحلة:");
   });
 });
+
+describe("a review that names a conflict also says what to write instead", () => {
+  const base = {
+    summary: "مفيش تعارض",
+    business_goal: "هدف",
+    reasoning: "سبب",
+    frameworks_used: [],
+    confidence: 80,
+    facts: [],
+    assumptions: [],
+    missing_information: [],
+    recommendations: [],
+    next_agent: "",
+    brand_brain_updates: [],
+    quality_score: 9,
+    sources: [],
+  };
+
+  it("refuses a conflict with no revised sentence", () => {
+    const out = { ...base, summary: "لقيت تعارض", recommendations: ["تعارض: الكوبي ↔ الصفحة — «خصم ٣٠٪» / «خصم ٥٠ جنيه»"] };
+    expect(stageViolations("agent_26", out as never).join(" ")).toContain("critic_no_revision");
+  });
+
+  it("accepts a conflict that carries the sentence to write instead", () => {
+    const out = { ...base, summary: "لقيت تعارض", recommendations: ["تعارض: الكوبي ↔ الصفحة — «خصم ٣٠٪» / «خصم ٥٠ جنيه» — معدّل: خصم ٥٠ جنيه بكوبون SAVE10"] };
+    expect(stageViolations("agent_26", out as never)).toHaveLength(0);
+  });
+
+  it("still accepts a clean run that says there is no conflict", () => {
+    expect(stageViolations("agent_26", base as never)).toHaveLength(0);
+  });
+});
