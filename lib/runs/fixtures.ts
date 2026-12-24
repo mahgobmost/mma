@@ -123,11 +123,16 @@ export function compliantOutput(agent: string): AgentOutput {
       out.recommendations = [`المرحلة ١٥ (الكوبي) ← نكمل ← عدّت الگيت والفيكستشر مطابق ${TAGS}`];
       break;
     case "agent_24":
-      out.frameworks_used = ["JTBD", "AIDA"];
-      out.reasoning = "١ فهم الطلب · ٢ كشف الناقص · ٣ قراءة البراند برين · ٤ اختيار الفريموركات · ٥ فرضيات · ٦ مسودة · ٧ نقد ذاتي · ٨ تحسين [INFERENCE].";
+      out.brand_brain_updates = [
+        { field: "strategy.do_dont", value: "قول «بتعيش معاك» — ممنوع تقول «أرخص» أو توعد بضمان مش مسجّل", tag: "INFERENCE", source: "التموضع" },
+        { field: "messaging.voice_guardrails", value: "كلمات تتقال: بتعيش · عملية · كلمات ممنوعة: أرخص · جملة أطول من ١٢ كلمة ممنوعة · رسمي بسيط · مفيش هزار", tag: "INFERENCE", source: "حدود البراند" },
+      ];
       break;
     case "agent_25":
-      out.recommendations = [`المرحلة ١٥ ← المرحلة ١٣ (المحتوى) ← جدول الكوبي ${TAGS}`];
+      out.recommendations = [
+        `المشهد الأول ← ٠–٣ ثانية ← «الساعة بتقطع؟» ← صوت: هوك من المكتبة H-07 ${TAGS}`,
+        `المشهد التاني ← ٣–١٢ ثانية ← صورة البطارية ٣ أيام ← صوت: الفرق في البطارية ${TAGS}`,
+      ];
       break;
     case "agent_26":
       out.summary = "مفيش تعارض [INFERENCE].";
@@ -208,10 +213,10 @@ export function incompleteOutput(agent: string): AgentOutput {
       out.recommendations = [`المرحلة ١٥ ${TAGS}`];
       break;
     case "agent_24":
-      out.frameworks_used = ["JTBD", "AIDA", "PAS", "FAB", "4Ps"];
+      out.brand_brain_updates = [];
       break;
     case "agent_25":
-      out.recommendations = [`المرحلة ١٥ ${TAGS}`];
+      out.recommendations = [`سكريبت فيديو عن البطارية ${TAGS}`];
       break;
     case "agent_26":
       out.summary = "هيراجع كل الأصول وأرجع بالتعارضات [INFERENCE].";

@@ -382,9 +382,25 @@ export function stageViolations(
     else if (short.length) out.push(`${rowRule.code}: ${short.length} سطر من ${lines.length} أقل من ${rowRule.need} خانات (${rowRule.what}) — «${String(short[0]).slice(0, 60)}»`);
   }
 
-  // Stage 24: the reasoning engine picks the fewest frameworks that do the job.
-  if (agentKey === "agent_24" && (output.frameworks_used?.length ?? 0) > 3) {
-    out.push(`frameworks_excessive: ${output.frameworks_used.length} فريموركات — الحد ٣، والزيادة تعقيد مش عمق.`);
+  // Stage 24 is the brand's limits: what may be said and what may not, in a voice an editor can
+  // enforce. The prompt in the database is the Brand Strategy Agent — the roster calls it
+  // something else, and the agent that actually runs wins (docs/verify/prompts-vs-orders.md).
+  if (agentKey === "agent_24") {
+    const limits = updates.filter((u) => ["strategy.do_dont", "messaging.voice_guardrails"].includes(String(u?.field)) && String(u?.value ?? "").trim());
+    if (!limits.length) out.push("brand_limits_missing: مفيش strategy.do_dont ولا messaging.voice_guardrails — المرحلة دي وظيفتها الحدود.");
+    const guardrails = updates.find((u) => String(u?.field) === "messaging.voice_guardrails");
+    if (guardrails && !/ممنوع/.test(String(guardrails.value ?? ""))) {
+      out.push("guardrails_without_banned_words: الـguardrails مفيش فيها كلمات ممنوعة — قاعدة مش قابلة للتنفيذ.");
+    }
+  }
+
+  // Stage 25 is a short-form video script: scenes on a clock, a hook from the library, one CTA.
+  if (agentKey === "agent_25") {
+    const scriptRows = lines.filter((l) => columns(String(l)) < 4);
+    if (!lines.length) out.push("script_missing: مرحلة السكريبت لازم تطلع مشاهد في recommendations.");
+    else if (scriptRows.length) out.push(`script_row_incomplete: ${scriptRows.length} سطر من ${lines.length} مش فيه ٤ خانات (المشهد ← الثانية ← النص على الشاشة ← التعليق الصوتي).`);
+    if (!/ثانية|ثواني|٠–٣/.test(prose)) out.push("script_without_timing: مفيش توقيت بالثواني — السكريبت مش قابل للتصوير.");
+    if (!/هوك/.test(prose)) out.push("script_without_hook: مفيش هوك من المكتبة.");
   }
 
   // Stage 27: the offer's numbers come from the brand brain, exactly like the landing page's.
