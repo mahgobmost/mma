@@ -26,7 +26,9 @@ What runs today, and what each part waits on.
 
 **Known limits**
 - Rows written before `0028` have no `reasoning` or `recommendations`, and the report names them instead of pretending it read them.
-- Only three stages get an independent judge (`agent_27`, `agent_15`, `agent_26`); every other stage's percentage is the model's own `quality_score`, and the report says which is which.
+- Only three stages get an independent judge (`agent_27`, `agent_15`, `agent_26`); every other stage's percentage is the model's own `quality_score`, and the report says which is which. The run screen says it too: the stage table marks a self-scored row, the output card names the source, and a row written before the flag existed says «مصدر السكور مش مسجّل» instead of guessing.
+- The 85% gate is compared to an independent verdict only. A stage nobody judges is stored `done` at the score it gave itself (`lib/runs/chain.test.ts` pins this), so what stops a weak self-scored stage is the contract and the tag coverage, not the gate.
+- A whole run, stage 8 through 27, is walked with a mock model in `lib/runs/chain.test.ts` — no database and no allowance — so the first real call after the allowance returns is the first problem.
 
 ## Local development
 
