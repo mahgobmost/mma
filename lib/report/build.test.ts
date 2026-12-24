@@ -167,3 +167,11 @@ describe("a stage that stored its analysis and recommendations reads as a whole 
     expect(old.html).toContain("مش متسجل");
   });
 });
+
+describe("the cover speaks the owner's language, not the database's", () => {
+  it("labels a paused run in Arabic", () => {
+    const report = buildReport({ ...base, run: { ...base.run, status: "paused_quota" } });
+    expect(report.html).toContain("واقف لحد ما رصيد الموديل يرجع");
+    expect(report.html).not.toContain("paused_quota");
+  });
+});

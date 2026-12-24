@@ -103,6 +103,13 @@ export type BuiltReport = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
+  // A run's own states, so the cover never prints a database word to the owner.
+  queued: "في الطابور",
+  running: "بيشتغل",
+  paused_approval: "مستني موافقة",
+  paused_quota: "واقف لحد ما رصيد الموديل يرجع",
+  failed: "فشل",
+  canceled: "اتلغى",
   done: "خلص",
   flagged: "معلّم للمراجعة",
   pending: "لسه ما اشتغلش",
