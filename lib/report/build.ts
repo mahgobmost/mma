@@ -259,14 +259,14 @@ export function buildReport(input: ReportInput): BuiltReport {
     <li>${numbers.stages} مرحلة · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين · ${numbers.pending} لسه</li>
     <li>${numbers.sentences} جملة · ${numbers.tagged} موسومة · ${numbers.untagged} من غير وسم</li>
     <li>${numbers.brainFilled} حقل متسجل في البراند برين · ${numbers.brainMissing} ناقص</li>
-    <li>${numbers.sources} مصدر مختلف · ${numbers.removed} سطر اتشال لمعدل التفاعل</li>
+    <li>${numbers.sources} مصدر مختلف · ${numbers.removed} سطر اتشال لمقياس ممنوع</li>
   </ul>`);
   if (notStored.length) {
     parts.push(`<p class="warn">${notStored.length} مرحلة خلصت و«التحليل» بتاعها مش متسجل في القاعدة (${notStored.join(" · ")}) — التقرير بيعرض اللي اتسجل بس.</p>`);
   }
   parts.push(`</section></body></html>`);
 
-  const numbersLine = `${numbers.stages} مرحلة · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين · ${numbers.pending} لسه · ${numbers.sentences} جملة (${numbers.tagged} موسومة، ${numbers.untagged} من غير وسم) · ${numbers.brainFilled} حقل متسجل و${numbers.brainMissing} ناقص · ${numbers.sources} مصدر · ${numbers.removed} سطر اتشال لمعدل التفاعل`;
+  const numbersLine = `${numbers.stages} مرحلة · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين · ${numbers.pending} لسه · ${numbers.sentences} جملة (${numbers.tagged} موسومة، ${numbers.untagged} من غير وسم) · ${numbers.brainFilled} حقل متسجل و${numbers.brainMissing} ناقص · ${numbers.sources} مصدر · ${numbers.removed} سطر اتشال لمقياس ممنوع`;
 
   return { html: parts.join("\n"), numbers, numbersLine, questions: openQuestions, notStored };
 }
