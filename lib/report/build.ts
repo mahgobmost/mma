@@ -20,7 +20,7 @@ export type ReportStage = {
   body?: string | null;
   /** Present once the run stores it. The report shows it when it is there and says so when it is not. */
   reasoning?: string | null;
-  recommendations?: string[];
+  recommendations?: string[] | null;
   claims?: Claim[];
   assumptions?: Claim[];
   missing?: string[];
