@@ -72,6 +72,22 @@ STAGE_CONTRACT[CRITIC_AGENT] = [
  */
 export const JUDGED_STAGES = new Set(["agent_27", "agent_15", "agent_26"]);
 
+/**
+ * The stages whose output goes out on a channel, at a point in the journey. Every line they
+ * produce names both, so a reader can tell a TikTok hook from an email in a win-back flow —
+ * and so the same message is never reused across two journey stages by accident.
+ */
+export const DISTRIBUTION_AGENTS = new Set(["agent_15", "agent_25", "agent_19", "agent_18", "agent_13"]);
+for (const key of DISTRIBUTION_AGENTS) {
+  STAGE_CONTRACT[key] = [
+    ...(STAGE_CONTRACT[key] ?? []),
+    "كل سطر في recommendations لازم يقول هو لمين وفين:",
+    "- القناة: [قناة: ميتا | إنستجرام | تيك توك | جوجل | إيميل | واتساب | SMS | لاندنج | مكالمة | DM]",
+    "- مرحلة الرحلة: [رحلة: غير واعي | واعي بالمشكلة | واعي بالحل | واعي بالمنتج | الأكثر وعيًا | عميل | عميل متكرر]",
+    "سطر من غير الاتنين = مخرج ناقص، مش أسلوب.",
+  ];
+}
+
 /** Words that announce the review instead of doing it. */
 const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
 /** A verdict: either a named conflict or an explicit "none". */
@@ -99,6 +115,15 @@ export function stageViolations(
     } else if (INTENT_ONLY.test(text) && !/تعارض:/.test(text)) {
       out.push("critic_intent_only: المخرج بيعلن إنه هيراجع بدل ما ينفّذ المراجعة.");
     }
+  }
+
+  // A distribution line says where it goes and when in the journey it is read. A line
+  // with neither is a sentence looking for a channel, and it used to be stored as done.
+  if (DISTRIBUTION_AGENTS.has(String(agentKey))) {
+    const rows = output.recommendations.filter((r) => String(r).trim());
+    const untagged = rows.filter((r) => !/\[قناة:/.test(String(r)) || !/\[رحلة:/.test(String(r)));
+    if (!rows.length) out.push("distribution_empty: المرحلة دي لازم تطلع أسطر موزعة على القنوات.");
+    else if (untagged.length) out.push(`distribution_not_tagged: ${untagged.length} سطر من ${rows.length} مش فيه [قناة: …] و[رحلة: …] — «${String(untagged[0]).slice(0, 60)}»`);
   }
 
   // Stage 12: the audience's language is quoted speech, not a description of it. A list of

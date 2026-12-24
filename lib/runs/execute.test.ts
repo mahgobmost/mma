@@ -329,3 +329,42 @@ describe("the brand's banned words and lifecycle exit rules are contract", () =>
     expect(stageViolations("agent_19", out as never, brain)).toHaveLength(0);
   });
 });
+
+describe("a distribution line says where it goes and when it is read", () => {
+  const base = {
+    summary: "ملخص [FACT: messaging.core_message]",
+    business_goal: "هدف [FACT: company.business_goals]",
+    reasoning: "سبب [INFERENCE]",
+    frameworks_used: ["JTBD"],
+    confidence: 80,
+    facts: [{ text: "السعر ٦٩٩", tag: "FACT" as const, source: "products.products", confidence: 90 }],
+    assumptions: [],
+    missing_information: [],
+    recommendations: ["اكتب هوك أول ٣ ثواني [قناة: تيك توك] [رحلة: واعي بالمشكلة]"],
+    next_agent: "agent_16",
+    brand_brain_updates: [],
+    quality_score: 9,
+    sources: [],
+  };
+
+  it("accepts a line that names its channel and its journey stage", () => {
+    expect(stageViolations("agent_15", base as never)).toHaveLength(0);
+  });
+
+  it("refuses a line with no channel or no journey stage", () => {
+    const noChannel = { ...base, recommendations: ["اكتب إعلان عن الساعة"] };
+    expect(stageViolations("agent_15", noChannel as never).join(" ")).toContain("distribution_not_tagged");
+    const noJourney = { ...base, recommendations: ["اكتب إعلان [قناة: ميتا]"] };
+    expect(stageViolations("agent_15", noJourney as never).join(" ")).toContain("distribution_not_tagged");
+  });
+
+  it("leaves an analysis stage alone", () => {
+    expect(stageViolations("agent_8", { ...base, recommendations: ["اقرأ السوق"] } as never)).toHaveLength(0);
+  });
+
+  it("puts the rule in the contract the model is sent", () => {
+    const text = contractInstruction("agent_15");
+    expect(text).toContain("[قناة:");
+    expect(text).toContain("[رحلة:");
+  });
+});
