@@ -33,20 +33,25 @@ select json_build_object(
     ) rows
   ),
   'brandBrain', (
-    select coalesce(json_agg(field order by section_key, field_key), '[]'::json)
+    -- Every field the catalogue defines, not only the ones with a row: a field the owner
+    -- never filled has no row, and its question is the whole point of listing it.
+    select coalesce(json_agg(field order by section_key, order_no, field_key), '[]'::json)
     from (
-      select
-        b.section_key,
-        b.field_key,
+      select d.section_key, d.order_no, d.field_key,
         json_build_object(
-          'field', b.section_key || '.' || b.field_key,
+          'field', d.section_key || '.' || d.field_key,
           'value', b.value,
-          'tag', b.tag::text,
+          'tag', coalesce(b.tag::text, 'MISSING'),
           'source', b.source,
-          'missing_question', b.missing_question
+          'missing_question', coalesce(b.missing_question, d.missing_question)
         ) as field
-      from brand_brain_fields b
-      where b.project_id = p.id and b.deleted_at is null
+      from brand_brain_field_defs d
+      left join brand_brain_fields b
+        on b.project_id = p.id
+       and b.section_key = d.section_key
+       and b.field_key = d.field_key
+       and b.item_key = 'default'
+       and b.deleted_at is null
     ) fields
   )
 )::text as report_json
