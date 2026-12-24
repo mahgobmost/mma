@@ -7,10 +7,25 @@
 -- The seven fields the file lists under "needs the owner" are NOT written: an empty field
 -- stays empty and its question comes from brand_brain_field_defs.missing_question.
 --
--- Workspace: the one whose project is «ساعة T Ultra» (3e3f76cb…).
+-- Project: 940d00fc-… «ساعة T Ultra» in the owner's own workspace 128a8cc6-… (the one the
+-- signed-in user sees). An earlier run of this seed wrote to a different workspace with the
+-- same product name; that write is removed below, before anything is inserted here.
 -- Rollback: supabase/rollbacks/xt-stores-brand-brain.sql
 
 begin;
+
+-- The first run of this seed targeted the wrong workspace (same product name, different
+-- tenant). Remove exactly those rows: the fourteen keys, nothing else.
+delete from brand_brain_fields f
+using projects p
+where f.workspace_id = p.workspace_id and f.project_id = p.id
+  and p.workspace_id::text like '3e3f76cb%'
+  and (f.section_key, f.field_key) in (
+    ('company','brand_name'),('company','country'),('company','category'),('company','website'),
+    ('company','social'),('company','business_model'),('company','market_type'),
+    ('products','products'),('offers','offers'),('offers','bundles'),('offers','guarantees'),
+    ('market','payment_reality'),('market','logistics_reality'),('audience','persona')
+  );
 
 insert into brand_brain_fields (workspace_id, project_id, section_key, field_key, item_key, value, tag, source)
 select p.workspace_id, p.id, v.section_key, v.field_key, 'default', to_jsonb(v.val::text), v.tag::claim_tag, v.src
@@ -31,7 +46,7 @@ cross join (values
   ('market','logistics_reality','توصيل ٢–٥ أيام عمل · تكلفة الشحن مش مسجلة','FACT','ملف XT Stores · ذاكرة المتجر؛ قال «مدة التوصيل مظبوطه» · ٢٨ نوفمبر ٢٠٢٦'),
   ('audience','persona','نساء/أمهات ٢٥–٤٥، بيشتروا من إنستجرام، حساسين للسعر، بيدوروا على ساعة شكلها فخم أو هدية','INFERENCE','ملف XT Stores · مبني على: الكريتيفات اللي هو بعتها بتستهدف نساء/أمهات + عرض ٥٠٪ · ٢٠ نوفمبر ٢٠٢٦')
 ) as v(section_key, field_key, val, tag, src)
-where p.product_name = 'ساعة T Ultra' and p.workspace_id::text like '3e3f76cb%'
+where p.id = '940d00fc-b402-472e-a307-6e0e6e76e5c5'
   and not exists (
     select 1 from brand_brain_fields f
     where f.workspace_id = p.workspace_id and f.project_id = p.id
