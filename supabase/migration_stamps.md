@@ -1,0 +1,31 @@
+# Migration stamps
+
+The ledger of what has actually been applied to `ngxfuixevxvzkibikhub`, and what proves it.
+A row is only marked **متحقق** when a probe ran against the live database after the apply and
+found the migration's own object. A row with no probe says so instead of assuming.
+
+**الرقم الحر اللي بعده: `0029`** — أي ميجريشن جديد ياخد الرقم ده، ويقول للعميل قبل ما يتطبق.
+
+| # | الملف | الرولباك | الحالة | الدليل (فحص ٢٠٢٦-١٢-٢٤) |
+|---|---|---|---|---|
+| 0001–0017 | `0001_init.sql` … `0017_brand_brain_catalog_guard.sql` | `rollbacks/` | مطبّق قبل كده | الجداول والدوال موجودة (brand_brain_fields, brand_brain_versions, approvals, audit_log, bb_write, has_permission …) |
+| 0018 | `0018_stage_calls.sql` | `rollbacks/0018_stage_calls.sql` | متحقق | `stage_calls` موجود (1) |
+| 0019 | `0019_quota_pause_enum.sql` | `rollbacks/0019_quota_pause.sql` | متحقق | `run_status` فيه القيمة `paused_quota` (1) |
+| 0020 | `0020_quota_pause_trigger.sql` | `rollbacks/0019_quota_pause.sql` | متحقق | `guard_run_transition` بيقبل `paused_quota` (الدالة اتستبدلت، مفيش تريجر جديد باسم) |
+| 0021–0024 | برومتات v2 | `rollbacks/` | مطبّق | `prompt_registry` فيه 16 برومت v1 للوكلاء (8–23) |
+| 0022–0023 | الكتالوج | `rollbacks/` | متحقق | `brand_brain_field_defs` = 93 · `brand_brain_sections` = 16 |
+| 0025 | `0025_offer_architect.sql` | `rollbacks/0025_offer_architect.sql` | متحقق | `agent_27` موجود في 4 ورش · حدود المراحل 1..27 |
+| 0026 | `0026_stage_numbers_in_prompts.sql` | `rollbacks/0026_stage_numbers_in_prompts.sql` | مطبّق | نصوص البرومتات فيها أرقام المراحل الجديدة |
+| 0027 | `0027_workspaces_missing_three_agents.sql` | `rollbacks/0027_workspaces_missing_three_agents.sql` | متحقق | 4 ورش × 20 وكيل = 80 تعريف، كلهم 8→27 |
+| 0028 | `0028_stage_output_text.sql` | `rollbacks/0028_stage_output_text.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٤ | `stage_outputs.reasoning` (text, nullable) و`recommendations` (jsonb, nullable) موجودين (2) + الكومنتات مطابقة للملف |
+
+## إجراء التطبيق اللي اتبعناه في 0028
+
+1. الملف مكتوب بـ`begin; … commit;` جوّاه، والرولباك في `supabase/rollbacks/` مش في `migrations/`.
+2. فحص قبل التنفيذ: الأعمدة مش موجودة (0)، عدد أعمدة `stage_outputs` = 12، صفوف المخرجات = 20،
+   حدود `stage_no` = 1..27.
+3. **الرولباك اتنفّذ فعلًا جوه ترانزاكشن مرجوعة**: بعد التطبيق 2 أعمدة، بعد الرولباك 0، وبعدين `rollback`.
+4. التطبيق: محتوى الملف كما هو في ترانزاكشن واحدة.
+5. تحقق بعد التطبيق: العمودين موجودين بأنواعهم و`is_nullable=YES`، والكومنتات زي الملف.
+6. إثبات الكتابة: صف اتعدّل بـ`reasoning` و`recommendations` جوه ترانزاكشن، واتقرأ صح، وبعدين `rollback`
+   (مفيش بيانات تجربة سايبة في القاعدة).

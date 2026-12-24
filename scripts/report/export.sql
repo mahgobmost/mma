@@ -3,10 +3,9 @@
 -- Run it in the SQL editor for the project, copy the single cell, post it to the endpoint,
 -- save the HTML it returns, print the HTML to PDF. Nothing here writes: it is a read.
 --
--- `reasoning` and `recommendations` are null because stage_outputs does not store them yet —
--- today a finished stage keeps its summary, its claims, its assumptions and its missing
--- items, and the report says so in its own numbers block. When 0028 lands, replace the two
--- nulls with so.reasoning and so.recommendations.
+-- Since 0028 a finished stage also keeps its analysis and its recommendations, so the report
+-- prints the whole stage and not just its summary. Rows written before 0028 keep NULL, and
+-- the report names those stages in its numbers block instead of pretending it read them.
 
 select json_build_object(
   'project', json_build_object('name', p.product_name, 'country', p.country),
@@ -22,8 +21,8 @@ select json_build_object(
           'status', rs.status::text,
           'score', rs.score,
           'body', so.body,
-          'reasoning', null,
-          'recommendations', null,
+          'reasoning', so.reasoning,
+          'recommendations', so.recommendations,
           'claims', coalesce(so.claims, '[]'::jsonb),
           'assumptions', coalesce(so.assumptions, '[]'::jsonb),
           'missing', coalesce(so.missing, '[]'::jsonb)

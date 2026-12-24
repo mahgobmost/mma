@@ -426,6 +426,8 @@ export async function POST(request: Request) {
       missing: write.row.missing,
       assumptions: write.row.assumptions,
       body: write.row.body,
+      reasoning: write.row.reasoning,
+      recommendations: write.row.recommendations,
       self_score: write.row.self_score,
       next_action: write.row.next_action,
     }, { onConflict: "run_stage_id" });

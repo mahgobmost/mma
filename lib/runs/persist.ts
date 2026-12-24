@@ -39,6 +39,10 @@ export type StageOutputRow = {
   missing: string[];
   assumptions: AgentOutput["assumptions"];
   body: string;
+  /** The stage's own analysis, verbatim. Stored since 0028: without it a report can only print summaries. */
+  reasoning: string | null;
+  /** The stage's recommendations. This is where a distribution line's channel and journey tags live. */
+  recommendations: string[] | null;
   self_score: StoredScore | null;
   next_action: string;
 };
@@ -66,6 +70,8 @@ export function stageWriteFromResult(
         missing: o.missing_information,
         assumptions: o.assumptions,
         body: o.summary,
+        reasoning: o.reasoning?.trim() ? o.reasoning : null,
+        recommendations: Array.isArray(o.recommendations) && o.recommendations.length ? o.recommendations.map(String) : null,
         self_score: {
           rubric: result.judge.rubric,
           judge_percent: result.judge.percent,
@@ -102,6 +108,8 @@ export function stageWriteFromResult(
         missing: (out?.missing_information ?? []).map(asMissingText),
         assumptions: out?.assumptions ?? [],
         body: (out?.summary ?? null) as unknown as string,
+        reasoning: out?.reasoning?.trim() ? out.reasoning : null,
+        recommendations: Array.isArray(out?.recommendations) && out.recommendations.length ? out.recommendations.map(String) : null,
         self_score: result.judge
           ? {
               rubric: result.judge.rubric,
