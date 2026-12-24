@@ -383,7 +383,10 @@ function Runs() {
                           {gateStageNo !== null && s.stage_no === gateStageNo && <span className="ms-2 text-xs text-muted">بوابة الموافقة</span>}
                         </td>
                         <td><span className="status" data-tone={st.tone}>{st.label}</span></td>
-                        <td className="text-muted tabular">{s.score !== null ? `${s.score}/10` : "—"}</td>
+                        <td className="text-muted tabular">
+                          {s.score !== null ? `${s.score}/10` : "—"}
+                          {out?.self_score?.judged === false && <span className="text-xs"> · نفسه</span>}
+                        </td>
                         <td className="text-muted tabular">{s.rounds > 0 ? s.rounds : "—"}</td>
                       </tr>
                     );
@@ -424,7 +427,11 @@ function Runs() {
                         </span>
                         <span className="text-xs text-muted tabular">
                           {o.self_score?.built_on_flagged?.length ? `⚠ مبني على مدخل معلّم (${o.self_score.built_on_flagged.join(" · ")}) · ` : ""}
-                          {o.self_score?.judge_percent !== undefined ? `حكم مستقل ${o.self_score.judge_percent}% · ` : ""}
+                          {o.self_score?.judged === true
+                            ? `محكّم مستقل ${o.self_score.judge_percent ?? ""}% · `
+                            : o.self_score?.judged === false
+                              ? "تقييم الموديل لنفسه · "
+                              : ""}
                           {o.self_score?.quality_score !== undefined ? `الجودة ${o.self_score.quality_score}/10 · ` : ""}
                           {new Date(o.created_at).toLocaleString("ar-EG")}
                         </span>
