@@ -124,6 +124,8 @@ function Runs() {
   const [notApplied, setNotApplied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] } | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportLine, setReportLine] = useState<string | null>(null);
 
   async function callRun(action: "start" | "next" | "retry" | "skip") {
     setBusy(action);
@@ -192,6 +194,85 @@ function Runs() {
 
   useEffect(() => { load(); }, [load]);
 
+  /**
+   * The report, from what is on this screen. It is built from the stored rows — every field
+   * the catalogue defines, filled or not — and opened as a document the owner can print.
+   */
+  async function openReport() {
+    if (!projectId || !project) return;
+    setReportBusy(true);
+    setReportLine(null);
+    try {
+      const sb = supabase();
+      const [defsRes, valuesRes] = await Promise.all([
+        sb.from("brand_brain_field_defs").select("section_key,field_key,missing_question,order_no").order("order_no"),
+        sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,missing_question").eq("project_id", projectId).is("deleted_at", null),
+      ]);
+      if (defsRes.error || valuesRes.error) {
+        setReportLine(defsRes.error?.message ?? valuesRes.error?.message ?? "مقدرناش نقرا البراند برين.");
+        return;
+      }
+      type Def = { section_key: string; field_key: string; missing_question: string | null; order_no: number };
+      type Val = { section_key: string; field_key: string; item_key: string; value: unknown; tag: string; source: string | null; missing_question: string | null };
+      const values = new Map<string, Val>();
+      for (const row of (valuesRes.data ?? []) as Val[]) {
+        if (row.item_key === "default") values.set(`${row.section_key}.${row.field_key}`, row);
+      }
+      const brandBrain = ((defsRes.data ?? []) as Def[]).map((d) => {
+        const key = `${d.section_key}.${d.field_key}`;
+        const row = values.get(key);
+        return {
+          field: key,
+          value: row?.value ?? null,
+          tag: row?.tag ?? "MISSING",
+          source: row?.source ?? null,
+          missing_question: row?.missing_question ?? d.missing_question ?? null,
+        };
+      });
+
+      const latestByStage = new Map<string, StageOutput>();
+      for (const out of outputs) if (!latestByStage.has(out.run_stage_id)) latestByStage.set(out.run_stage_id, out);
+
+      const payload = {
+        project: { name: project.product_name, country: project.country ?? null },
+        run: { id: run?.id ?? "", status: run?.status ?? "", started_at: run?.started_at ?? null },
+        stages: stages.map((stage) => {
+          const out = latestByStage.get(stage.id);
+          return {
+            stage_no: stage.stage_no,
+            agent_key: stage.agent_key,
+            status: stage.status,
+            score: stage.score,
+            body: out?.body ?? null,
+            reasoning: out?.reasoning ?? null,
+            recommendations: out?.recommendations ?? null,
+            claims: out?.claims ?? [],
+            assumptions: out?.assumptions ?? [],
+            missing: out?.missing ?? [],
+          };
+        }),
+        brandBrain,
+      };
+
+      const response = await fetch("/api/report", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const built = (await response.json()) as { ok?: boolean; html?: string; numbersLine?: string; message?: string };
+      if (!built.ok || !built.html) {
+        setReportLine(built.message ?? "التقرير مطلعش.");
+        return;
+      }
+      setReportLine(built.numbersLine ?? null);
+      const url = URL.createObjectURL(new Blob([built.html], { type: "text/html;charset=utf-8" }));
+      window.open(url, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
   // Where the gate sits comes from the run itself: the run pauses there, so the
   // database says it, not a constant. Nothing here knows if the roster has 12 or 23.
   const awaitingGate = run?.status === "paused_approval";
@@ -205,9 +286,12 @@ function Runs() {
         <>
           <button onClick={() => callRun("start")} disabled={busy !== null} className="btn">{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</button>
           <button onClick={() => callRun("next")} disabled={busy !== null} className="btn btn-primary">{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</button>
+          <button onClick={openReport} disabled={reportBusy || !run} className="btn btn-quiet">{reportBusy ? "بيطلع…" : "طلّع التقرير"}</button>
         </>
       }
     >
+      {reportLine && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{reportLine}</p>}
+
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
 
       {result && (() => {
