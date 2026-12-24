@@ -19,7 +19,7 @@ import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
 import { tagOutput } from "../../../lib/runs/tagging";
-import { firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
+import { canRetryStage, firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
 import { agentsWithoutActivePrompt } from "../../../lib/agents/readiness";
 
 export const dynamic = "force-dynamic";
@@ -234,6 +234,13 @@ export async function POST(request: Request) {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
   }
 
+  const settings = await sb.from("settings").select("quality_threshold,max_rounds").eq("workspace_id", proj.workspace_id).maybeSingle();
+  const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
+  // How many times one stage may be attempted. A rejected stage that keeps being retried is a
+  // model call each time, and a loop that retries it burned a whole day's allowance on one
+  // stage. The cap is what stops that: at most two attempts, then it waits for a human.
+  const maxRounds = Number((settings.data as { max_rounds?: number } | null)?.max_rounds ?? 2);
+
   const stages = await sb
     .from("run_stages")
     .select("id,stage_no,agent_key,status,rounds,started_at")
@@ -268,6 +275,20 @@ export async function POST(request: Request) {
   }
   if (firstUnfinished.status !== "pending" && firstUnfinished.status !== "rejected") {
     return fail(409, "stage_blocked", `المرحلة ${firstUnfinished.stage_no} حالتها ${firstUnfinished.status} ومحتاجة تدخل منك.`);
+  }
+  if (firstUnfinished.status === "rejected" && !canRetryStage(firstUnfinished.rounds ?? 0, maxRounds)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "stage_attempts_exhausted",
+        action: "next",
+        stage: firstUnfinished.stage_no,
+        agent: firstUnfinished.agent_key,
+        message: `المرحلة ${firstUnfinished.stage_no} اتجربت ${firstUnfinished.rounds} مرات ولسه مرفوضة — محتاجة تدخل منك بدل ما نحرق رصيد الموديل عليها.`,
+        reason: null,
+      },
+      { status: 409 },
+    );
   }
   const pending = firstUnfinished;
   // Only the stages that ran BEFORE this one: an output cannot be built on a stage that
@@ -315,8 +336,6 @@ export async function POST(request: Request) {
     });
   }
 
-  const settings = await sb.from("settings").select("quality_threshold").eq("workspace_id", proj.workspace_id).maybeSingle();
-  const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
 
   // Requests already spent today, from the audit trail of this workspace.
   const spent = await sb
@@ -444,6 +463,26 @@ export async function POST(request: Request) {
   // The stage is marked running before the result is applied: the database only lets a
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
 
+  // A rejection used to leave nothing behind: the reason lived only in the HTTP response, so
+  // a failed attempt was a model call with no record of what it said or why it was refused.
+  // It is written as the call it was — same stage, same round, the reasons and the raw answer.
+  if (nextStatus === "rejected" && result.status === "needs_retry") {
+    const raw = String(result.raw ?? "");
+    const reasons = Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
+    const logged = await sb.from("stage_calls").insert({
+      workspace_id: proj.workspace_id,
+      organization_id: proj.organization_id,
+      run_id: runId,
+      run_stage_id: pending.id,
+      kind: "writer",
+      round: (pending.rounds ?? 0) + 1,
+      model: provider.key,
+      outcome: "parse_error",
+      error_text: `rejected: ${reasons}`.slice(0, 900) + (raw ? `\n--- raw ---\n${raw.slice(0, 3500)}` : ""),
+    });
+    if (logged.error) callsError = logged.error.message;
+  }
+
   if (write.row) {
     // One output per stage (unique run_stage_id): a retry replaces the stage's output
     // instead of failing on the constraint. Earlier versions stay in the audit trail.
@@ -500,9 +539,12 @@ export async function POST(request: Request) {
 
   const nextStatus = write.stageStatus;
   const judgeScore = "judge" in result && result.judge ? result.judge.average : null;
+  // A rejection counts as a spent attempt; a stored stage resets the count. Without this the
+  // cap never fires: `rounds` stayed at zero however many times the stage was tried.
+  const roundUpdate = nextStatus === "rejected" ? { rounds: (pending.rounds ?? 0) + 1 } : { rounds: 0 };
   const updated = await sb
     .from("run_stages")
-    .update(judgeScore === null ? { status: nextStatus } : { status: nextStatus, score: judgeScore })
+    .update(judgeScore === null ? { status: nextStatus, ...roundUpdate } : { status: nextStatus, score: judgeScore, ...roundUpdate })
     .eq("id", pending.id);
   if (updated.error) return releaseStage(`stage_update_failed: ${updated.error.message}`);
 
