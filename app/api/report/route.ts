@@ -118,8 +118,8 @@ export async function GET(request: Request) {
       body: out?.body ?? null,
       reasoning: out?.reasoning ?? null,
       recommendations: Array.isArray(out?.recommendations) ? (out?.recommendations as string[]) : null,
-      claims: Array.isArray(out?.claims) ? (out?.claims as ReportStage["claims"]) : [],
-      assumptions: Array.isArray(out?.assumptions) ? (out?.assumptions as ReportStage["assumptions"]) : [],
+      claims: Array.isArray(out?.claims) ? (out?.claims as NonNullable<ReportStage["claims"]>) : [],
+      assumptions: Array.isArray(out?.assumptions) ? (out?.assumptions as NonNullable<ReportStage["assumptions"]>) : [],
       missing: Array.isArray(out?.missing) ? (out?.missing as string[]) : [],
       reason: out?.next_action ?? null,
     };

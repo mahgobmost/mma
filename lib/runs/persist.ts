@@ -22,6 +22,12 @@ export type StoredScore = {
   built_on_flagged?: string[];
   /** How many of the output's sentences carry a source tag. A sentence with none is a defect. */
   tag_coverage?: { sentences: number; tagged: number; untagged: number };
+  /**
+   * How much of the tagging was the rule's rather than the model's: `added` tags written by
+   * lib/runs/tagging.ts, and `leftBare` sentences it refused to tag because they carry a
+   * number with no source behind it.
+   */
+  tagging?: { added: number; leftBare: number; sentences: number };
 };
 
 /**
