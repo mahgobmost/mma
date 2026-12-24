@@ -143,7 +143,7 @@ describe("coverage names what is missing instead of hiding it", () => {
   });
 
   it("counts every post per channel and per journey stage", () => {
-    const checked = checkPosts([good, { ...good, journey: "الأكثر وعيًا" }, { ...good, channel: "واتساب" }]);
+    const checked = checkPosts([good, { ...good, journey: "الأكثر وعيًا" }, { ...good, channel: "واتساب", hashtags: [] }]);
     expect(checked.ok).toBe(true);
     const rendered = renderPosts(checked.posts, { brandName: "XT Stores" });
     expect(rendered.coverage["instagram"]?.total).toBe(2);
