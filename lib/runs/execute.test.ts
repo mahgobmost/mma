@@ -105,10 +105,22 @@ describe("the executor keeps the prompt verbatim", () => {
     expect(result.status).toBe("needs_retry");
   });
 
-  it("does not fail a modest writer: a low self score with a judged-strong output passes", async () => {
+  it("holds a modest writer for a human: a low self score with a judged-strong output is flagged, not done", async () => {
     const modest = { ...validOutput, quality_score: 3 };
     const result = await executeStage(input, { provider: stub(JSON.stringify(modest)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
-    expect(result.status).toBe("done");
+    // The owner's rule: the judge is the gate, the model's own score is a floor. A writer that
+    // marks itself 3/10 keeps its text and goes to a person — it is never failed on its own word.
+    expect(result.status).toBe("needs_retry");
+    if (result.status === "needs_retry") {
+      expect(result.reason).toBe("self_score_floor");
+      expect(result.output?.quality_score).toBe(3);
+    }
+  });
+
+  it("does not fail on the model's word alone: the floor never becomes a rejection", async () => {
+    const modest = { ...validOutput, quality_score: 0 };
+    const result = await executeStage(input, { provider: stub(JSON.stringify(modest)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
+    expect(result.status).not.toBe("failed");
   });
 
   it("writes a stage outside the judged set once, and records that nothing judged it", async () => {
