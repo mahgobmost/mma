@@ -113,7 +113,6 @@ const STATUS_LABEL: Record<string, string> = {
   done: "خلص",
   flagged: "معلّم للمراجعة",
   pending: "لسه ما اشتغلش",
-  running: "بيشتغل",
   stale: "قديم",
   rejected: "مرفوض",
 };
