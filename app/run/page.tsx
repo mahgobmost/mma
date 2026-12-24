@@ -2,6 +2,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { REQUIRED_FIELDS, REQUIRED_FIELD_COUNT } from "../../lib/brand/required-fields";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -327,9 +328,16 @@ function Runs() {
         <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
           <h2 className="text-sm font-semibold">البراند برين فاضي</h2>
           <p className="mt-1 text-sm text-muted">
-            املا الحقول المطلوبة قبل أول تشغيل. أي مرحلة بتشتغل على براند برين فاضي بتكتب من غير مصدر،
-            وكل رقم فيها بيبقى مخترع — وده مرفوض.
+            املا الـ{REQUIRED_FIELD_COUNT} حقل دول قبل أول تشغيل. أي مرحلة بتشتغل على براند برين فاضي
+            بتكتب من غير مصدر، وكل رقم فيها بيبقى مخترع — وده مرفوض.
           </p>
+          <ol className="mt-2 grid gap-1 text-xs text-muted" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))" }}>
+            {REQUIRED_FIELDS.map((f, i) => (
+              <li key={f.field}>
+                {i + 1}. {f.label} <code className="text-[0.7rem]">{f.field}</code>
+              </li>
+            ))}
+          </ol>
           <Link href={`/project/?id=${projectId}`} className="btn mt-3">افتح البراند برين واملا الحقول</Link>
         </div>
       )}
