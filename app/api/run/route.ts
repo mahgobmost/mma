@@ -19,6 +19,7 @@ import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
 import { firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
+import { agentsWithoutActivePrompt } from "../../../lib/agents/readiness";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,20 @@ export async function POST(request: Request) {
     roster = (again.data ?? []) as Array<{ id: string; key: string; name: string; order_no: number }>;
   }
   if (roster.length === 0) return fail(409, "no_agents", "مفيش وكلاء مسجلين — ميجريشن الـseed مش متطبّق.");
+
+  // A definition with no active prompt is a stage that cannot run. Checking the whole roster
+  // once, before any work, is the difference between one clear refusal and a chain that dies
+  // halfway through — which is exactly what happened when five agents had no active version.
+  const versionsRead = await sb
+    .from("agent_versions")
+    .select("agent_definition_id,is_active,source_text")
+    .in("agent_definition_id", roster.map((r) => r.id))
+    .eq("is_active", true);
+  if (versionsRead.error) return fail(400, "agent_versions_read_failed", versionsRead.error.message);
+  const unready = agentsWithoutActivePrompt(roster, versionsRead.data ?? []);
+  if (unready.length) {
+    return fail(409, "prompts_missing", `وكلاء من غير نسخة برومت مفعّلة: ${unready.join(" · ")} — السلسلة هتقف عندهم.`);
+  }
 
   if (action === "start") {
     const run = await sb

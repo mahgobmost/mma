@@ -249,6 +249,7 @@ function Runs() {
             claims: out?.claims ?? [],
             assumptions: out?.assumptions ?? [],
             missing: out?.missing ?? [],
+            reason: out?.next_action ?? null,
           };
         }),
         brandBrain,

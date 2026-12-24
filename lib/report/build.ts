@@ -24,6 +24,8 @@ export type ReportStage = {
   claims?: Claim[];
   assumptions?: Claim[];
   missing?: string[];
+  /** Why the stage is flagged, in the owner's words. Stored as the stage's next_action. */
+  reason?: string | null;
 };
 
 export type BrandField = {
@@ -199,6 +201,27 @@ export function buildReport(input: ReportInput): BuiltReport {
   <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div></dl>
   <p class="rule">الوسوم: <span class="tag fact">FACT</span> بمصدره · <span class="tag inference">INFERENCE</span> استنتاج من الوقائع · <span class="tag assumption">ASSUMPTION</span> بثقته. أي جملة من غير وسم مذكورة في آخر الملف بالعدد، والحقول الناقصة مكتوبة كأسئلة مش متخمّنة.</p></section>`);
 
+  // Flagged stages come first, by name and with the reason, because a reader who only reads
+  // the first page must still know which of these outputs is a draft and why. Burying them in
+  // an appendix is how a flagged positioning reads like an approved one.
+  const flagged = stages.filter((s) => s.status === "flagged");
+  parts.push(`<section class="flagged-block"><h2>المراحل المعلّمة — اقرأها الأول</h2>`);
+  if (!flagged.length) {
+    parts.push(`<p class="todo">مفيش مرحلة معلّمة في التشغيل ده.</p>`);
+  } else {
+    parts.push(
+      `<ul class="flagged-list">${flagged
+        .map(
+          (s) =>
+            `<li><span class="status flagged">مرحلة ${s.stage_no}${s.score !== null && s.score !== undefined ? ` · ${s.score}/10` : ""}</span> <strong>${escapeHtml(
+              s.title ?? s.agent_key,
+            )}</strong>${s.reason ? `<span class="why"> — ${escapeHtml(s.reason)}</span>` : ""}</li>`,
+        )
+        .join("")}</ul>`,
+    );
+  }
+  parts.push(`</section>`);
+
   // The seven sections, then the appendices
   for (const section of SECTIONS) {
     parts.push(`<section class="chapter"><h2>${escapeHtml(section.title)}</h2>`);
@@ -306,5 +329,9 @@ li{margin:2pt 0}
 .todo{color:#8a5300;background:#fdf7ef;border:1px solid #f3e2c9;border-radius:8px;padding:8pt;font-size:10pt}
 .warn{color:#a11d1d;background:#fdf0f0;border:1px solid #f3d2d2;border-radius:8px;padding:8pt;font-size:10pt}
 .questions li{margin:5pt 0}
+.flagged-block{page-break-after:always}
+.flagged-list{padding-inline-start:0}
+.flagged-list li{list-style:none;border:1px solid #f3e2c9;background:#fdf7ef;border-radius:8px;padding:8pt 10pt;margin:0 0 6pt}
+.why{display:block;color:#8a5300;font-size:10pt;margin-top:3pt}
 .numbers li{list-style:none;margin:3pt 0}
 `;

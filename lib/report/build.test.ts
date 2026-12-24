@@ -175,3 +175,29 @@ describe("the cover speaks the owner's language, not the database's", () => {
     expect(report.html).not.toContain("paused_quota");
   });
 });
+
+describe("flagged stages are on the first page, by name and reason", () => {
+  const input: ReportInput = {
+    ...base,
+    stages: [
+      { stage_no: 10, agent_key: "agent_10", status: "flagged", score: 7.4, title: "Chief Brand Strategist", reason: "مراجعة بشرية: المخرج أخد 74% والمطلوب 85% — تموضع عام" },
+      { stage_no: 8, agent_key: "agent_8", status: "done", score: 8.6, body: "نص [FACT — مصدر]." },
+    ],
+  };
+
+  it("lists the flagged stage with its name and its reason before the sections", () => {
+    const report = buildReport(input);
+    const flaggedAt = report.html.indexOf("المراحل المعلّمة");
+    const firstSection = report.html.indexOf("بحث السوق");
+    expect(flaggedAt).toBeGreaterThan(-1);
+    expect(flaggedAt).toBeLessThan(firstSection);
+    expect(report.html).toContain("مرحلة 10");
+    expect(report.html).toContain("Chief Brand Strategist");
+    expect(report.html).toContain("تموضع عام");
+  });
+
+  it("says so plainly when nothing is flagged", () => {
+    const clean = buildReport({ ...base, stages: [{ stage_no: 8, agent_key: "agent_8", status: "done", body: "نص [FACT — مصدر]." }] });
+    expect(clean.html).toContain("مفيش مرحلة معلّمة");
+  });
+});

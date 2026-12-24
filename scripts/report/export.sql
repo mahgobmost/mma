@@ -25,7 +25,8 @@ select json_build_object(
           'recommendations', so.recommendations,
           'claims', coalesce(so.claims, '[]'::jsonb),
           'assumptions', coalesce(so.assumptions, '[]'::jsonb),
-          'missing', coalesce(so.missing, '[]'::jsonb)
+          'missing', coalesce(so.missing, '[]'::jsonb),
+          'reason', so.next_action
         ) as stage
       from run_stages rs
       left join stage_outputs so on so.run_stage_id = rs.id
