@@ -90,6 +90,16 @@ for (const key of DISTRIBUTION_AGENTS) {
   ];
 }
 
+// The banned words are the brand's, and using one fails the stage. A rule that fails a stage
+// has to be in the contract the model reads — it used to live only in the check, which is a
+// trap, not a rule.
+for (const key of ["agent_11", "agent_15"]) {
+  STAGE_CONTRACT[key] = [
+    ...(STAGE_CONTRACT[key] ?? []),
+    "ممنوع تستخدم أي كلمة أو عبارة من الحقل messaging.banned_words في البراند برين — مش في النص ومش في الاقتباسات. الكلمة الممنوعة = مخرج مرفوض.",
+  ];
+}
+
 // The two stages that build a table say so once, in the shape a small model can hold: a JSON
 // object per row, its keys naming the columns. The separators are the code's problem.
 for (const key of ["agent_14", "agent_15"]) {

@@ -50,3 +50,11 @@ describe("a copy table written to the letter passes stage 18", () => {
     expect(stageViolations("agent_15", short).join(" ")).toContain("table_rows_incomplete");
   });
 });
+
+describe("every rule that can fail a stage is in the contract the model reads", () => {
+  it("tells the copywriter the banned words are off limits", async () => {
+    const { contractInstruction } = await import("./execute");
+    expect(contractInstruction("agent_15")).toContain("messaging.banned_words");
+    expect(contractInstruction("agent_11")).toContain("messaging.banned_words");
+  });
+});
