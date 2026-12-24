@@ -281,7 +281,7 @@ describe("stage contracts are checked, not just described", () => {
   });
 
   it("accepts a short message that uses the audience's own words", () => {
-    const ok = { ...validOutput, brand_brain_updates: [{ field: "messaging.core_message", value: "بتقطع زي الزبدة وماسكة إيدي", tag: "FACT", source: "العميل" }] };
+    const ok = { ...validOutput, recommendations: ["بوست عن السكينة [قناة: إنستجرام] [رحلة: واعي بالمشكلة]"], brand_brain_updates: [{ field: "messaging.core_message", value: "بتقطع زي الزبدة وماسكة إيدي", tag: "FACT", source: "العميل" }] };
     expect(stageViolations("agent_13", ok as never, brain)).toHaveLength(0);
   });
 
@@ -291,7 +291,7 @@ describe("stage contracts are checked, not just described", () => {
   });
 
   it("accepts a page whose numbers all come from the brand brain", () => {
-    const out = { ...validOutput, recommendations: ["تدفق ← مشغّل ← واتساب ← نص ← شرط خروج ← مقياس"], brand_brain_updates: [{ field: "offers.page_copy", value: "استبدال خلال 14 يوم", tag: "FACT", source: "العميل" }] };
+    const out = { ...validOutput, recommendations: ["تدفق ← مشغّل ← واتساب ← نص ← شرط خروج ← مقياس [قناة: واتساب] [رحلة: عميل]"], brand_brain_updates: [{ field: "offers.page_copy", value: "استبدال خلال 14 يوم", tag: "FACT", source: "العميل" }] };
     expect(stageViolations("agent_19", out as never, brain)).toHaveLength(0);
   });
 
@@ -320,12 +320,12 @@ describe("the brand's banned words and lifecycle exit rules are contract", () =>
   });
 
   it("rejects a lifecycle flow with no exit rule", () => {
-    const out = { ...validOutput, recommendations: ["تذكير سلة متروكة ← بعد ٤ ساعات ← واتساب ← «سلتك مستنياك» ← ١٠٪ تحويل"] };
+    const out = { ...validOutput, recommendations: ["تذكير سلة متروكة ← بعد ٤ ساعات ← واتساب ← «سلتك مستنياك» ← ١٠٪ تحويل [قناة: واتساب] [رحلة: واعي بالمنتج]"] };
     expect(stageViolations("agent_19", out as never, brain).join(" ")).toContain("flow_without_exit");
   });
 
   it("accepts a flow with six slots", () => {
-    const out = { ...validOutput, recommendations: ["تذكير سلة ← ٤ ساعات ← واتساب ← «سلتك مستنياك» ← ما يشتريش ← نسبة الاسترجاع"] };
+    const out = { ...validOutput, recommendations: ["تذكير سلة ← ٤ ساعات ← واتساب ← «سلتك مستنياك» ← ما يشتريش ← نسبة الاسترجاع [قناة: واتساب] [رحلة: واعي بالمنتج]"] };
     expect(stageViolations("agent_19", out as never, brain)).toHaveLength(0);
   });
 });
@@ -348,14 +348,14 @@ describe("a distribution line says where it goes and when it is read", () => {
   };
 
   it("accepts a line that names its channel and its journey stage", () => {
-    expect(stageViolations("agent_15", base as never)).toHaveLength(0);
+    expect(stageViolations("agent_13", base as never)).toHaveLength(0);
   });
 
   it("refuses a line with no channel or no journey stage", () => {
     const noChannel = { ...base, recommendations: ["اكتب إعلان عن الساعة"] };
-    expect(stageViolations("agent_15", noChannel as never).join(" ")).toContain("distribution_not_tagged");
+    expect(stageViolations("agent_13", noChannel as never).join(" ")).toContain("distribution_not_tagged");
     const noJourney = { ...base, recommendations: ["اكتب إعلان [قناة: ميتا]"] };
-    expect(stageViolations("agent_15", noJourney as never).join(" ")).toContain("distribution_not_tagged");
+    expect(stageViolations("agent_13", noJourney as never).join(" ")).toContain("distribution_not_tagged");
   });
 
   it("leaves an analysis stage alone", () => {
