@@ -79,7 +79,7 @@ export const JUDGED_STAGES = new Set(["agent_27", "agent_15", "agent_26"]);
  * produce names both, so a reader can tell a TikTok hook from an email in a win-back flow —
  * and so the same message is never reused across two journey stages by accident.
  */
-export const DISTRIBUTION_AGENTS = new Set(["agent_15", "agent_25", "agent_19", "agent_18", "agent_13"]);
+export const DISTRIBUTION_AGENTS = new Set(["agent_15", "agent_25", "agent_19", "agent_18", "agent_13", "agent_16"]);
 for (const key of DISTRIBUTION_AGENTS) {
   STAGE_CONTRACT[key] = [
     ...(STAGE_CONTRACT[key] ?? []),

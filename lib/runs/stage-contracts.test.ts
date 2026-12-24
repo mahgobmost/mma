@@ -73,6 +73,14 @@ const cases: Array<{ agent: string; output: AgentOutput; brandBrain: Array<{ fie
     brandBrain: [],
   },
   {
+    agent: "agent_16",
+    output: {
+      ...base,
+      recommendations: [`تيك توك ٤٠٪ من الميزانية على الوعي ${tagged}`],
+    },
+    brandBrain: [],
+  },
+  {
     agent: "agent_19",
     output: {
       ...base,
