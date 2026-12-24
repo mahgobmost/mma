@@ -90,6 +90,17 @@ const cases: Array<{ agent: string; output: AgentOutput; brandBrain: Array<{ fie
     brandBrain: brain([{ field: "offers.price", value: "٦٩٩ جنيه" }]),
   },
   {
+    agent: "agent_20",
+    output: {
+      ...base,
+      recommendations: [
+        `أوقف الخصم على السعر الأساسي ← ٦٩٩ جنيه هو السعر المسجّل في البراند برين ← لو الخصم مش بيزوّد الأوردرات هنحمي الهامش ← نحكم بعد أسبوع ${tagged}`,
+      ],
+      missing_information: ["CTR آخر ١٤ يوم من مدير الإعلانات"],
+    },
+    brandBrain: brain([{ field: "offers.price", value: "٦٩٩ جنيه" }]),
+  },
+  {
     agent: "agent_26",
     output: {
       ...base,
@@ -136,6 +147,12 @@ describe("the rules that used to be enforced but never written are written now",
     const contract = contractInstruction("agent_15");
     expect(contract).toContain("messaging.banned_words");
     expect(contract).toContain("JSON object");
+  });
+
+  it("agent_20: four columns per recommendation, and no data-collection-only answer", () => {
+    const contract = contractInstruction("agent_20");
+    expect(contract).toContain("إمتى نحكم");
+    expect(contract).toContain("نحتاج نجمع بيانات أكتر");
   });
 
   it("agent_26: a verdict, a revision, and no promise to review", () => {

@@ -132,6 +132,17 @@ STAGE_CONTRACT["agent_19"] = [
   "أي رقم في offers.page_copy أو offers.guarantees أو offers.objection_handling لازم يكون موجود في البراند برين. رقم مش موجود = مخرج مرفوض.",
 ];
 
+// A recommendation from the analyst is a decision, not a wish: the action, the number it
+// was built on, what happens if the number is right, and when we judge it. The prompt asks
+// for those four columns; without them the owner reads a paragraph and still does not know
+// what to stop or continue today.
+STAGE_CONTRACT["agent_20"] = [
+  ...(STAGE_CONTRACT["agent_20"] ?? []),
+  "كل سطر في recommendations فيه ٤ خانات مفصولة بـ«←»: الفعل ← الرقم اللي بنيت عليه ومصدره ← اللي هيحصل لو الرقم صح ← إمتى نحكم. سطر ناقص خانة = مخرج مرفوض.",
+  "الخانة التانية تسمّي المصدر بالاسم (البراند برين أو مرحلة قبلها) — «الأرقام بتقول» مش مصدر.",
+  "لو مفيش أرقام حملات، recommendations تفضل أفعال بتتاخد قبل الأرقام (إيه اللي يتقاس من أول يوم). «نحتاج نجمع بيانات أكتر» لوحدها = مخرج مرفوض.",
+];
+
 /** Words that announce the review instead of doing it. */
 const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
 /** A verdict: either a named conflict or an explicit "none". */
@@ -263,6 +274,17 @@ export function stageViolations(
     const noExit = rows.filter((r) => (String(r).match(/←/g) ?? []).length < 5);
     if (!rows.length) out.push("missing_flows: المرحلة دي لازم تطلع تدفقات في recommendations.");
     else if (noExit.length) out.push(`flow_without_exit: ${noExit.length} تدفق مش فيه شرط خروج (الخانة السادسة) — ${String(noExit[0]).slice(0, 50)}.`);
+  }
+
+  // Stage 20: an analyst's recommendation is a decision. Four columns or it is a wish, and a
+  // list of "we need more data" is not an answer — the prompt forbids both, so the check does.
+  if (agentKey === "agent_20") {
+    const rows = output.recommendations.filter((r) => String(r).trim());
+    const short = rows.filter((r) => (String(r).match(/←/g) ?? []).length < 3);
+    if (!rows.length) out.push("analysis_no_recommendations: المرحلة دي لازم تقترح أفعال في recommendations.");
+    else if (short.length) out.push(`analysis_row_incomplete: ${short.length} سطر من ${rows.length} مش فيه ٤ خانات (الفعل ← الرقم ← الأثر ← إمتى نحكم) — ${String(short[0]).slice(0, 60)}`);
+    const dataOnly = rows.length > 0 && rows.every((r) => /(نجمع|نحتاج|محتاجين|جمع)\s*(بيانات|أرقام)/.test(String(r)));
+    if (dataOnly) out.push("analysis_data_request_only: كل التوصيات «نجمع بيانات» — دي مش توصية، دي تأجيل.");
   }
 
   // Stage 21: a landing page may not invent a number. Price, delivery, guarantee and
