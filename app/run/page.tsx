@@ -122,6 +122,8 @@ function Runs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notApplied, setNotApplied] = useState(false);
+  // How many brand-brain values this project actually holds. Zero is a reason not to start.
+  const [brainFilled, setBrainFilled] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] } | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
@@ -155,6 +157,10 @@ function Runs() {
     setLoading(true);
     const pRes = await sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle();
     setProject((pRes.data as Project) ?? null);
+
+    const bRes = await sb.from("brand_brain_fields").select("id", { count: "exact", head: true })
+      .eq("project_id", projectId).is("deleted_at", null);
+    setBrainFilled(bRes.count ?? 0);
 
     const rRes = await sb.from("runs").select("id,mode,status,started_at,finished_at,cost_usd,created_at")
       .eq("project_id", projectId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1);
@@ -287,7 +293,7 @@ function Runs() {
       title={project ? `تشغيل — ${project.product_name}` : "تشغيل"}
       actions={
         <>
-          <button onClick={() => callRun("start")} disabled={busy !== null} className="btn">{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</button>
+          <button onClick={() => callRun("start")} disabled={busy !== null || brainFilled === 0} title={brainFilled === 0 ? "البراند برين فاضي — املا الحقول الأول" : undefined} className="btn">{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</button>
           <button onClick={() => callRun("next")} disabled={busy !== null} className="btn btn-primary">{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</button>
           <button onClick={openReport} disabled={reportBusy || !run} className="btn btn-quiet">{reportBusy ? "بيطلع…" : "طلّع التقرير"}</button>
         </>
@@ -316,6 +322,17 @@ function Runs() {
           </div>
         );
       })()}
+
+      {!loading && brainFilled === 0 && (
+        <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
+          <h2 className="text-sm font-semibold">البراند برين فاضي</h2>
+          <p className="mt-1 text-sm text-muted">
+            املا الحقول المطلوبة قبل أول تشغيل. أي مرحلة بتشتغل على براند برين فاضي بتكتب من غير مصدر،
+            وكل رقم فيها بيبقى مخترع — وده مرفوض.
+          </p>
+          <Link href={`/project/?id=${projectId}`} className="btn mt-3">افتح البراند برين واملا الحقول</Link>
+        </div>
+      )}
 
       {notApplied && (
         <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
