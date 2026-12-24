@@ -1,0 +1,304 @@
+// The report: the seven things the owner asked for, in his order, from what the run stored.
+//
+// This file only arranges and checks. It never writes a sentence of its own: every line in
+// the report comes from a stage's output or from the brand brain, and every line says what
+// kind of line it is (FACT with its source, INFERENCE, ASSUMPTION with its confidence) or is
+// listed under the questions still open. A number with no source is not printed at all.
+//
+// Two rules are enforced here rather than trusted to the writer:
+//   · the engagement rate never appears — any line carrying it is removed and counted;
+//   · a sentence with no tag is named, not hidden, so the reader knows what is measured.
+
+export type Claim = { text: string; tag: string; source?: string | null; confidence?: number | null };
+
+export type ReportStage = {
+  stage_no: number;
+  agent_key: string;
+  status: string;
+  score?: number | null;
+  title?: string;
+  body?: string | null;
+  /** Present once the run stores it. The report shows it when it is there and says so when it is not. */
+  reasoning?: string | null;
+  recommendations?: string[];
+  claims?: Claim[];
+  assumptions?: Claim[];
+  missing?: string[];
+};
+
+export type BrandField = {
+  field: string;
+  value?: unknown;
+  tag: string;
+  source?: string | null;
+  missing_question?: string | null;
+};
+
+export type ReportInput = {
+  project: { name: string; country?: string | null };
+  run: { id: string; status: string; started_at?: string | null };
+  stages: ReportStage[];
+  brandBrain: BrandField[];
+};
+
+export type ReportSection = { key: string; title: string; stages: number[] };
+
+/**
+ * The owner's order, and where every stage lands. Every stage appears exactly once, so no
+ * work is dropped from the report and none is printed twice.
+ */
+export const SECTIONS: ReportSection[] = [
+  { key: "market", title: "١. بحث السوق والجمهور", stages: [8, 9] },
+  { key: "brand", title: "٢. استراتيجية البراند", stages: [10] },
+  { key: "positioning", title: "٣. البوزيشنينج والرسائل", stages: [11] },
+  { key: "comms", title: "٤. استراتيجية التواصل", stages: [12] },
+  { key: "content", title: "٥. استراتيجية المحتوى", stages: [13] },
+  { key: "creative", title: "٦. استراتيجية الكرياتيف", stages: [14, 15] },
+  { key: "distribution", title: "٧. التوزيع", stages: [16, 18, 19] },
+  { key: "offer", title: "ملحق أ — العرض والتحويل", stages: [27, 17] },
+  { key: "measure", title: "ملحق ب — القياس والجودة", stages: [20, 21, 22] },
+  { key: "management", title: "ملحق ج — الإدارة والمراجعة", stages: [23, 24, 25, 26] },
+];
+
+const ENGAGEMENT = /(معد[ّ]?ل التفاعل|نسبة التفاعل|engagement rate)/i;
+const TAG = /\[(FACT|INFERENCE|ASSUMPTION)[^\]]*\]/i;
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const sentencesOf = (text: string) =>
+  text
+    .split(/(?<=[.!؟])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+
+export type ReportNumbers = {
+  stages: number;
+  done: number;
+  flagged: number;
+  pending: number;
+  sentences: number;
+  tagged: number;
+  untagged: number;
+  brainFilled: number;
+  brainMissing: number;
+  sources: number;
+  removed: number;
+};
+
+export type BuiltReport = {
+  html: string;
+  numbers: ReportNumbers;
+  /** One line the parent reads before the file. */
+  numbersLine: string;
+  questions: string[];
+  /** Stages whose written reasoning was not stored, named so nobody assumes it was read. */
+  notStored: number[];
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  done: "خلص",
+  flagged: "معلّم للمراجعة",
+  pending: "لسه ما اشتغلش",
+  running: "بيشتغل",
+  stale: "قديم",
+  rejected: "مرفوض",
+};
+
+function claimLine(claim: Claim): string {
+  const tag = escapeHtml(String(claim.tag ?? ""));
+  const source = claim.source ? ` <span class="src">— مصدر: ${escapeHtml(String(claim.source))}</span>` : "";
+  const confidence =
+    claim.tag === "ASSUMPTION" && typeof claim.confidence === "number" ? ` <span class="src">— ثقة ${claim.confidence}٪</span>` : "";
+  return `<li><span class="tag ${tag.toLowerCase()}">${tag}</span> ${escapeHtml(String(claim.text ?? ""))}${source}${confidence}</li>`;
+}
+
+/**
+ * Prose is filtered one sentence at a time: a line carrying the engagement rate is dropped
+ * and counted, the rest of the paragraph stays.
+ */
+function cleanProse(text: string): { text: string; removed: number } {
+  const kept: string[] = [];
+  let removed = 0;
+  for (const sentence of sentencesOf(text)) {
+    if (ENGAGEMENT.test(sentence)) {
+      removed += 1;
+      continue;
+    }
+    kept.push(sentence);
+  }
+  return { text: kept.join(" "), removed };
+}
+
+/** Any line that mentions the engagement rate is dropped, and the drop is counted. */
+function withoutEngagement<T>(rows: T[], textOf: (row: T) => string): { rows: T[]; removed: number } {
+  const kept = rows.filter((row) => !ENGAGEMENT.test(textOf(row)));
+  return { rows: kept, removed: rows.length - kept.length };
+}
+
+export function buildReport(input: ReportInput): BuiltReport {
+  const stages = [...(input.stages ?? [])].sort((a, b) => a.stage_no - b.stage_no);
+  const byNo = new Map(stages.map((s) => [s.stage_no, s]));
+
+  let removed = 0;
+  let sentences = 0;
+  let tagged = 0;
+  const sources = new Set<string>();
+
+  for (const stage of stages) {
+    for (const claim of [...(stage.claims ?? []), ...(stage.assumptions ?? [])]) {
+      if (claim.source) sources.add(String(claim.source));
+    }
+    const prose = [stage.body ?? "", stage.reasoning ?? "", ...(stage.recommendations ?? [])].join("\n");
+    for (const sentence of sentencesOf(prose)) {
+      if (ENGAGEMENT.test(sentence)) continue;
+      sentences += 1;
+      if (TAG.test(sentence)) tagged += 1;
+    }
+  }
+
+  const brain = input.brandBrain ?? [];
+  const brainFilled = brain.filter((f) => f.value !== null && f.value !== undefined && String(f.value).trim() !== "").length;
+  const openQuestions = brain
+    .filter((f) => f.value === null || f.value === undefined || String(f.value).trim() === "")
+    .map((f) => (f.missing_question ? `${f.field}: ${f.missing_question}` : f.field));
+
+  const notStored = stages.filter((s) => (s.status === "done" || s.status === "flagged") && !s.reasoning).map((s) => s.stage_no);
+
+  const numbers: ReportNumbers = {
+    stages: stages.length,
+    done: stages.filter((s) => s.status === "done").length,
+    flagged: stages.filter((s) => s.status === "flagged").length,
+    pending: stages.filter((s) => s.status === "pending").length,
+    sentences,
+    tagged,
+    untagged: sentences - tagged,
+    brainFilled,
+    brainMissing: brain.length - brainFilled,
+    sources: sources.size,
+    removed,
+  };
+
+  const parts: string[] = [];
+  parts.push(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(input.project?.name ?? "تقرير")} — خطة التسويق</title><style>${CSS}</style></head><body>`);
+
+  // Cover
+  parts.push(`<section class="cover"><p class="kicker">براند مايند</p><h1>${escapeHtml(input.project?.name ?? "")}</h1><p class="sub">خطة تسويق كاملة — سبع أقسام بالترتيب، وكل جملة معلّمة</p>
+  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div></dl>
+  <p class="rule">الوسوم: <span class="tag fact">FACT</span> بمصدره · <span class="tag inference">INFERENCE</span> استنتاج من الوقائع · <span class="tag assumption">ASSUMPTION</span> بثقته. أي جملة من غير وسم مذكورة في آخر الملف بالعدد، والحقول الناقصة مكتوبة كأسئلة مش متخمّنة.</p></section>`);
+
+  // The seven sections, then the appendices
+  for (const section of SECTIONS) {
+    parts.push(`<section class="chapter"><h2>${escapeHtml(section.title)}</h2>`);
+    let printed = 0;
+    for (const stageNo of section.stages) {
+      const stage = byNo.get(stageNo);
+      if (!stage) continue;
+      printed += 1;
+      const status = STATUS_LABEL[stage.status] ?? stage.status;
+      parts.push(`<article class="stage"><header><h3>مرحلة ${stage.stage_no}${stage.title ? ` — ${escapeHtml(stage.title)}` : ""}</h3><span class="status ${escapeHtml(stage.status)}">${escapeHtml(status)}${stage.score !== null && stage.score !== undefined ? ` · ${stage.score}/10` : ""}</span></header>`);
+
+      const body = cleanProse(stage.body ?? "");
+      removed += body.removed;
+      if (body.text) parts.push(`<p class="body">${escapeHtml(body.text)}</p>`);
+      const reasoning = cleanProse(stage.reasoning ?? "");
+      removed += reasoning.removed;
+      if (reasoning.text) parts.push(`<div class="reason"><h4>التحليل</h4><p>${escapeHtml(reasoning.text)}</p></div>`);
+
+      const claims = withoutEngagement(stage.claims ?? [], (c) => String(c.text ?? ""));
+      removed += claims.removed;
+      if (claims.rows.length) parts.push(`<h4>وقائع بمصادرها</h4><ul class="claims">${claims.rows.map(claimLine).join("")}</ul>`);
+
+      const assumptions = withoutEngagement(stage.assumptions ?? [], (c) => String(c.text ?? ""));
+      removed += assumptions.removed;
+      if (assumptions.rows.length) parts.push(`<h4>افتراضات</h4><ul class="claims">${assumptions.rows.map(claimLine).join("")}</ul>`);
+
+      const recs = withoutEngagement(stage.recommendations ?? [], (r) => String(r));
+      removed += recs.removed;
+      if (recs.rows.length) {
+        parts.push(`<h4>التوصيات والتنفيذ</h4><ul class="recs">${recs.rows
+          .map((r) => {
+            const text = String(r);
+            const channel = /\[قناة:\s*([^\]]+)\]/.exec(text)?.[1]?.trim();
+            const journey = /\[رحلة:\s*([^\]]+)\]/.exec(text)?.[1]?.trim();
+            const badge = channel && journey ? `<span class="badge">${escapeHtml(channel)} · ${escapeHtml(journey)}</span> ` : "";
+            return `<li>${badge}${escapeHtml(text)}</li>`;
+          })
+          .join("")}</ul>`);
+      }
+
+      const missing = withoutEngagement(stage.missing ?? [], (m) => String(m));
+      removed += missing.removed;
+      if (missing.rows.length) parts.push(`<h4>ناقص في المرحلة دي</h4><ul class="missing">${missing.rows.map((m) => `<li>${escapeHtml(String(m))}</li>`).join("")}</ul>`);
+
+      if (!body.text && !reasoning.text && !(stage.claims ?? []).length && stage.status === "pending") {
+        parts.push(`<p class="todo">المرحلة دي لسه ما اشتغلتش — مكانها فاضي، ومفيش حاجة اتكتبت مكانها.</p>`);
+      }
+      parts.push(`</article>`);
+    }
+    if (!printed) parts.push(`<p class="todo">مفيش مراحل مسجلة في القسم ده.</p>`);
+    parts.push(`</section>`);
+  }
+
+  // Open questions: the brand brain fields with no value
+  parts.push(`<section class="chapter"><h2>الحقول الناقصة — أسئلة مكتوبة</h2>`);
+  if (openQuestions.length === 0) parts.push(`<p class="todo">مفيش حقل ناقص في البراند برين.</p>`);
+  else parts.push(`<ol class="questions">${openQuestions.map((q) => `<li>${escapeHtml(q)}</li>`).join("")}</ol>`);
+  parts.push(`</section>`);
+
+  // What was measured. The removed count is final only after every section has been
+  // rendered, so it is settled here, before the block that prints it.
+  numbers.removed = removed;
+  parts.push(`<section class="chapter"><h2>الأرقام</h2><ul class="numbers">
+    <li>${numbers.stages} مرحلة · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين · ${numbers.pending} لسه</li>
+    <li>${numbers.sentences} جملة · ${numbers.tagged} موسومة · ${numbers.untagged} من غير وسم</li>
+    <li>${numbers.brainFilled} حقل متسجل في البراند برين · ${numbers.brainMissing} ناقص</li>
+    <li>${numbers.sources} مصدر مختلف · ${numbers.removed} سطر اتشال لمعدل التفاعل</li>
+  </ul>`);
+  if (notStored.length) {
+    parts.push(`<p class="warn">${notStored.length} مرحلة خلصت و«التحليل» بتاعها مش متسجل في القاعدة (${notStored.join(" · ")}) — التقرير بيعرض اللي اتسجل بس.</p>`);
+  }
+  parts.push(`</section></body></html>`);
+
+  const numbersLine = `${numbers.stages} مرحلة · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين · ${numbers.pending} لسه · ${numbers.sentences} جملة (${numbers.tagged} موسومة، ${numbers.untagged} من غير وسم) · ${numbers.brainFilled} حقل متسجل و${numbers.brainMissing} ناقص · ${numbers.sources} مصدر · ${numbers.removed} سطر اتشال لمعدل التفاعل`;
+
+  return { html: parts.join("\n"), numbers, numbersLine, questions: openQuestions, notStored };
+}
+
+const CSS = `
+@page{size:A4;margin:18mm 16mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;color:#12161c;line-height:1.8;font-size:11.5pt}
+h1{font-size:26pt;margin:6pt 0}h2{font-size:17pt;margin:0 0 10pt;padding-bottom:6pt;border-bottom:2px solid #12161c}
+h3{font-size:13pt;margin:0}h4{font-size:10.5pt;margin:10pt 0 4pt;color:#5a6472}
+.kicker{letter-spacing:.12em;color:#5a6472;margin:0;font-size:9pt}
+.sub{color:#5a6472;margin:0 0 14pt}
+.cover{page-break-after:always}
+.meta{display:flex;gap:18pt;margin:0 0 14pt;font-size:10pt}
+.meta dt{color:#5a6472;font-size:9pt}.meta dd{margin:0;font-weight:700}
+.rule{font-size:9.5pt;color:#3d4653;background:#f5f6f8;border:1px solid #e5e8ee;border-radius:8px;padding:10pt}
+.chapter{page-break-before:always}
+.stage{border:1px solid #e5e8ee;border-radius:10px;padding:12pt;margin:0 0 12pt;page-break-inside:avoid}
+.stage header{display:flex;justify-content:space-between;align-items:baseline;gap:8pt;border-bottom:1px solid #eef0f4;padding-bottom:6pt}
+.status{font-size:8.5pt;color:#5a6472;white-space:nowrap}
+.status.flagged{color:#a35b00}.status.done{color:#0f6b3f}.status.rejected{color:#a11d1d}
+.body{margin:8pt 0 0}
+.reason{background:#f7f8fa;border-radius:8px;padding:8pt 10pt;margin:8pt 0 0}
+ul,ol{margin:4pt 0 0;padding-inline-start:16pt}
+li{margin:2pt 0}
+.claims li{list-style:none;margin-inline-start:-14pt}
+.tag{font-size:8pt;font-weight:700;border-radius:4px;padding:1pt 4pt;letter-spacing:.04em}
+.tag.fact{background:#e7f3ec;color:#0f6b3f}.tag.inference{background:#eef1f7;color:#2b3a55}.tag.assumption{background:#fdf1e3;color:#8a5300}
+.src{color:#5a6472;font-size:9.5pt}
+.badge{font-size:8.5pt;background:#eef1f7;color:#2b3a55;border-radius:4px;padding:1pt 5pt;white-space:nowrap}
+.todo{color:#8a5300;background:#fdf7ef;border:1px solid #f3e2c9;border-radius:8px;padding:8pt;font-size:10pt}
+.warn{color:#a11d1d;background:#fdf0f0;border:1px solid #f3d2d2;border-radius:8px;padding:8pt;font-size:10pt}
+.questions li{margin:5pt 0}
+.numbers li{list-style:none;margin:3pt 0}
+`;

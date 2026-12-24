@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { SECTIONS, buildReport, escapeHtml, type ReportInput } from "./build";
+
+const base: ReportInput = {
+  project: { name: "XT Stores", country: "EG" },
+  run: { id: "f5c7a016-5b5f-421c-b512-dac0660980e7", status: "running", started_at: "2026-12-23T22:10:00Z" },
+  brandBrain: [
+    { field: "company.brand_name", value: "XT Stores", tag: "FACT", source: "العميل" },
+    { field: "company.legal_name", value: null, tag: "MISSING", missing_question: "إيه الاسم اللي يتحط في الفاتورة؟" },
+    { field: "audience.segments", value: "", tag: "MISSING", missing_question: "مين نوعين أو تلاتة العملاء اللي بتشوفهم فعلًا؟" },
+  ],
+  stages: [
+    {
+      stage_no: 8,
+      agent_key: "agent_8",
+      status: "done",
+      score: 8.6,
+      title: "Senior Market Research Director",
+      body: "السوق بيكبر [FACT — تقرير السوق ٢٠٢٦] والعميل بيشتري بالثقة [INFERENCE].",
+      claims: [{ text: "الشحن ٢–٥ أيام", tag: "FACT", source: "صفحة المتجر" }],
+      assumptions: [{ text: "الطلب بيزيد في رمضان", tag: "ASSUMPTION", confidence: 60 }],
+      missing: ["حجم السوق بالأرقام"],
+    },
+    { stage_no: 9, agent_key: "agent_9", status: "pending" },
+    {
+      stage_no: 16,
+      agent_key: "agent_16",
+      status: "flagged",
+      score: 7.2,
+      body: "الميزانية مقسمة على القنوات [INFERENCE].",
+      recommendations: [
+        "تيك توك: هوك أول ٣ ثواني [قناة: تيك توك] [رحلة: واعي بالمشكلة]",
+        "البوست ده معدل التفاعل عليه عالي",
+      ],
+    },
+  ],
+};
+
+describe("the report keeps the owner's order and loses nothing", () => {
+  it("places every stage exactly once, from 8 to 27", () => {
+    const seen = SECTIONS.flatMap((s) => s.stages).sort((a, b) => a - b);
+    expect(seen).toEqual(Array.from({ length: 20 }, (_, i) => i + 8));
+  });
+
+  it("keeps the seven sections in the order the owner asked for", () => {
+    expect(SECTIONS[0]?.key).toBe("market");
+    expect(SECTIONS[6]?.key).toBe("distribution");
+    expect(SECTIONS[0]?.title).toContain("بحث السوق");
+    expect(SECTIONS[6]?.title).toContain("التوزيع");
+    expect(SECTIONS.length).toBe(10);
+  });
+
+  it("renders the seven sections, then the open questions, then the numbers", () => {
+    const report = buildReport(base);
+    const html = report.html;
+    const order = ["بحث السوق", "استراتيجية البراند", "البوزيشنينج", "استراتيجية التواصل", "استراتيجية المحتوى", "الكرياتيف", "التوزيع", "الحقول الناقصة", "الأرقام"];
+    let at = -1;
+    for (const title of order) {
+      const found = html.indexOf(title, at + 1);
+      expect(found).toBeGreaterThan(at);
+      at = found;
+    }
+  });
+
+  it("counts what it printed", () => {
+    const report = buildReport(base);
+    expect(report.numbers.stages).toBe(3);
+    expect(report.numbers.done).toBe(1);
+    expect(report.numbers.flagged).toBe(1);
+    expect(report.numbers.pending).toBe(1);
+    expect(report.numbers.brainFilled).toBe(1);
+    expect(report.numbers.brainMissing).toBe(2);
+    expect(report.numbers.sources).toBe(1);
+    expect(report.numbersLine).toContain("3 مرحلة");
+  });
+
+  it("asks for a missing field instead of inventing a value", () => {
+    const report = buildReport(base);
+    expect(report.questions).toHaveLength(2);
+    expect(report.questions.join(" ")).toContain("الفاتورة");
+    expect(report.html).toContain("الحقول الناقصة — أسئلة مكتوبة");
+    expect(report.html).not.toContain("XT Stores SAR");
+  });
+
+  it("leaves a pending stage empty and says so", () => {
+    const report = buildReport(base);
+    expect(report.html).toContain("المرحلة دي لسه ما اشتغلتش");
+  });
+
+  it("shows a claim with its source and an assumption with its confidence", () => {
+    const report = buildReport(base);
+    expect(report.html).toContain("الشحن ٢–٥ أيام");
+    expect(report.html).toContain("مصدر: صفحة المتجر");
+    expect(report.html).toContain("ثقة 60٪");
+    expect(report.html).toContain("FACT");
+  });
+
+  it("tags a distribution line with its channel and journey stage", () => {
+    const report = buildReport(base);
+    expect(report.html).toContain("تيك توك · واعي بالمشكلة");
+    expect(report.html).toContain("هوك أول ٣ ثواني");
+  });
+
+  it("removes any line carrying the engagement rate and counts the removal", () => {
+    const report = buildReport(base);
+    expect(report.html).not.toContain("معدل التفاعل");
+    expect(report.numbers.removed).toBe(1);
+    expect(report.numbersLine).toContain("1 سطر اتشال");
+  });
+
+  it("names how many sentences carry no tag", () => {
+    const report = buildReport(base);
+    expect(report.numbers.sentences).toBeGreaterThan(0);
+    expect(report.numbers.untagged).toBeGreaterThan(0);
+    expect(report.numbers.tagged).toBeGreaterThan(0);
+  });
+
+  it("says when a finished stage's reasoning was never stored", () => {
+    const report = buildReport(base);
+    expect(report.notStored).toContain(8);
+    expect(report.notStored).toContain(16);
+    expect(report.html).toContain("التحليل» بتاعها مش متسجل");
+  });
+
+  it("escapes what the model wrote", () => {
+    const report = buildReport({ ...base, stages: [{ stage_no: 8, agent_key: "agent_8", status: "done", body: "<script>alert(1)</script> نص" }] });
+    expect(report.html).not.toContain("<script>alert(1)</script>");
+    expect(report.html).toContain("&lt;script&gt;");
+    expect(escapeHtml("<b>")).toBe("&lt;b&gt;");
+  });
+});
