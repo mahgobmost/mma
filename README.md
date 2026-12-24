@@ -6,7 +6,27 @@ Stack: Next.js (App Router, static export) · TypeScript · Tailwind v4 · Supab
 
 ## Status
 
-Phase 0 (foundation) and Phase 1 (Brand Brain) in progress.
+What runs today, and what each part waits on.
+
+**Built and working**
+- **Brand Brain**: 93 fields across 16 sections, every write versioned through `bb_write()`, `FACT` requires a source, tag promotion needs an approval row.
+- **The chain**: 20 agents per workspace (8 → 27), each with an active prompt version the route checks before it starts any work (`lib/agents/readiness.ts`).
+- **The run**: `POST /api/run` executes one stage at a time, stores the output, and never leaves a stage half-written. A stage that misses the gate is `flagged` and the chain continues; a rejection is capped at two attempts and then waits for a person.
+- **Outputs**: the landing page (`lib/landing`), the channel posts (`lib/social`) and the seven-section report (`lib/report`) are built from text a stage wrote, never by a model writing markup. Each one is reachable from a screen: `/outputs` and the report button on `/run`.
+- **Tagging**: a sentence the model left untagged is tagged by rule — `FACT` only on a match to a source the model itself declared, `ASSUMPTION` otherwise, and a number with no source stays bare (`lib/runs/tagging.ts`).
+
+**Blocked on the model**
+- The stage call itself. The free Workers AI allowance is spent (`4006`), so the chain sits at stage 18 with 8 → 17 stored and 19 → 27 pending. Nothing is lost: a run resumes at the first unfinished stage.
+- Adding `GROQ_API_KEY` switches the provider with no code change (`createProvider` prefers an explicit key over the platform binding). Everything else is ready for it.
+
+**How a cycle ends**
+1. `POST /api/run` with `action: "next"` until the run reports done.
+2. `GET /api/report?project=<id>` with the user's session token returns the finished HTML; print it to PDF. The `/run` screen does the same with its button.
+3. The report opens with every flagged stage, by name and reason, then the seven sections, then the open fields as questions, then the numbers.
+
+**Known limits**
+- Rows written before `0028` have no `reasoning` or `recommendations`, and the report names them instead of pretending it read them.
+- Only three stages get an independent judge (`agent_27`, `agent_15`, `agent_26`); every other stage's percentage is the model's own `quality_score`, and the report says which is which.
 
 ## Local development
 
