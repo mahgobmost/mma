@@ -205,8 +205,13 @@ export async function POST(request: Request) {
   if (runRow.error) return fail(400, "run_read_failed", runRow.error.message);
   if (!runRow.data) return fail(409, "no_run", "مفيش تشغيل على المشروع — ابدأ واحد الأول.");
   const runId = runRow.data.id;
+  // A spent allowance is a pause, not a lock. The next call tries the model again: if the
+  // allowance is back the run continues from the same stage, and if it is not, the failed
+  // call puts the run straight back to paused_quota. Refusing here meant a run could never
+  // resume on its own — the screen said "waiting" while nothing was waiting.
   if (runRow.data.status === "paused_quota") {
-    return fail(409, "quota_exhausted", QUOTA_MESSAGE);
+    const resumed = await sb.from("runs").update({ status: "running" }).eq("id", runId);
+    if (resumed.error) return fail(400, "run_resume_failed", resumed.error.message);
   }
   if (runRow.data.status === "paused_approval") {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
