@@ -99,7 +99,10 @@ export function parseVerdict(
   const average = Math.round((percent / 10) * 10) / 10;
   const notesRaw = (input as Record<string, unknown>).notes;
   const notes = Array.isArray(notesRaw) ? notesRaw.filter((n): n is string => typeof n === "string").slice(0, 3) : [];
-  return { verdict: { rubric: profile.id, dimensions, average, percent, notes } };
+  // Said out loud, not left to be inferred from a missing field: the report and the run
+  // screen label a score by this flag, and "absent" used to mean "a judge scored it" — which
+  // is exactly how a self-assessment gets printed as an independent verdict.
+  return { verdict: { rubric: profile.id, dimensions, average, percent, notes, judged: true } };
 }
 
 /**

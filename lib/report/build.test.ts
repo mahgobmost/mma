@@ -221,6 +221,15 @@ describe("a self-assessment never reads like a judgement", () => {
     expect(report.html).toContain("الموديل قيّم نفسه 8/10");
   });
 
+  it("says the source is unknown rather than guessing, on a row that predates the flag", () => {
+    const report = buildReport({
+      ...base,
+      stages: [{ stage_no: 9, agent_key: "agent_9", status: "flagged", score: 8.5, title: "Consumer Psychologist" }],
+    });
+    expect(report.html).toContain("مصدره مش مسجّل");
+    expect(report.html).not.toContain("محكّم مستقل");
+  });
+
   it("uses the same wording on the first page and inside the section", () => {
     const report = buildReport({
       ...base,

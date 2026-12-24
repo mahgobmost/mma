@@ -115,9 +115,13 @@ export type BuiltReport = {
  */
 export function scoreSource(stage: ReportStage): string {
   const percent = stage.score === null || stage.score === undefined ? null : Math.round(stage.score * 10);
-  if (stage.judged) return percent === null ? "محكّم مستقل" : `محكّم مستقل ${percent}%`;
-  const self = typeof stage.selfScore === "number" ? ` · الموديل قيّم نفسه ${stage.selfScore}/10` : "";
-  return percent === null ? "تقييم الموديل لنفسه" : `تقييم الموديل لنفسه ${percent}%${self}`;
+  if (stage.judged === true) return percent === null ? "محكّم مستقل" : `محكّم مستقل ${percent}%`;
+  if (stage.judged === false) {
+    const self = typeof stage.selfScore === "number" ? ` · الموديل قيّم نفسه ${stage.selfScore}/10` : "";
+    return percent === null ? "تقييم الموديل لنفسه" : `تقييم الموديل لنفسه ${percent}%${self}`;
+  }
+  // Rows written before the flag existed: say so instead of guessing which one it was.
+  return percent === null ? "مصدر السكور مش مسجّل" : `سكور ${percent}% · مصدره مش مسجّل`;
 }
 
 const STATUS_LABEL: Record<string, string> = {

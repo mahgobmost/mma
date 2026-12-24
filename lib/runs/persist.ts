@@ -85,7 +85,7 @@ export function stageWriteFromResult(
           dimensions: result.judge.dimensions,
           notes: result.judge.notes,
           self_reported: o.quality_score,
-          ...(result.judge.judged === false ? { judged: false } : {}),
+          ...(typeof result.judge.judged === "boolean" ? { judged: result.judge.judged } : {}),
           ...(opts.builtOnFlagged?.length ? { built_on_flagged: opts.builtOnFlagged } : {}),
         },
         next_action: o.next_agent,
@@ -124,6 +124,7 @@ export function stageWriteFromResult(
               dimensions: result.judge.dimensions,
               notes: result.judge.notes,
               self_reported: out?.quality_score ?? 0,
+              ...(typeof result.judge.judged === "boolean" ? { judged: result.judge.judged } : {}),
               ...(opts.builtOnFlagged?.length ? { built_on_flagged: opts.builtOnFlagged } : {}),
             }
           : null,
