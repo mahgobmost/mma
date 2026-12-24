@@ -32,6 +32,7 @@ type OutputRow = {
   reasoning: string | null;
   recommendations: unknown;
   next_action: string | null;
+  self_score: { judged?: boolean; self_reported?: number } | null;
 };
 
 export async function GET(request: Request) {
@@ -71,7 +72,7 @@ export async function GET(request: Request) {
   const outputs = stageRows.length
     ? await sb
         .from("stage_outputs")
-        .select("run_stage_id,claims,missing,assumptions,body,reasoning,recommendations,next_action")
+        .select("run_stage_id,claims,missing,assumptions,body,reasoning,recommendations,next_action,self_score")
         .in("run_stage_id", stageRows.map((s) => s.id))
         .order("created_at", { ascending: false })
     : { data: [], error: null };
@@ -122,6 +123,8 @@ export async function GET(request: Request) {
       assumptions: Array.isArray(out?.assumptions) ? (out?.assumptions as NonNullable<ReportStage["assumptions"]>) : [],
       missing: Array.isArray(out?.missing) ? (out?.missing as string[]) : [],
       reason: out?.next_action ?? null,
+      judged: out?.self_score?.judged === true,
+      selfScore: typeof out?.self_score?.self_reported === "number" ? out.self_score.self_reported : null,
     };
   });
 

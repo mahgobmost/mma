@@ -26,6 +26,10 @@ export type ReportStage = {
   missing?: string[];
   /** Why the stage is flagged, in the owner's words. Stored as the stage's next_action. */
   reason?: string | null;
+  /** True when a separate judge scored this stage. False means the score is the model's own. */
+  judged?: boolean;
+  /** The model's own quality score, 0–10. Shown next to the percentage so the two are never confused. */
+  selfScore?: number | null;
 };
 
 export type BrandField = {
@@ -103,6 +107,18 @@ export type BuiltReport = {
   /** Stages whose written reasoning was not stored, named so nobody assumes it was read. */
   notStored: number[];
 };
+
+/**
+ * Who gave a stage its number. The owner asked for this in every report: a self-assessment and
+ * an independent judgement are not the same evidence, and printing them identically made the
+ * chain look worse founded than it was.
+ */
+export function scoreSource(stage: ReportStage): string {
+  const percent = stage.score === null || stage.score === undefined ? null : Math.round(stage.score * 10);
+  if (stage.judged) return percent === null ? "محكّم مستقل" : `محكّم مستقل ${percent}%`;
+  const self = typeof stage.selfScore === "number" ? ` · الموديل قيّم نفسه ${stage.selfScore}/10` : "";
+  return percent === null ? "تقييم الموديل لنفسه" : `تقييم الموديل لنفسه ${percent}%${self}`;
+}
 
 const STATUS_LABEL: Record<string, string> = {
   // A run's own states, so the cover never prints a database word to the owner.
@@ -213,7 +229,7 @@ export function buildReport(input: ReportInput): BuiltReport {
       `<ul class="flagged-list">${flagged
         .map(
           (s) =>
-            `<li><span class="status flagged">مرحلة ${s.stage_no}${s.score !== null && s.score !== undefined ? ` · ${s.score}/10` : ""}</span> <strong>${escapeHtml(
+            `<li><span class="status flagged">مرحلة ${s.stage_no} · ${escapeHtml(scoreSource(s))}</span> <strong>${escapeHtml(
               s.title ?? s.agent_key,
             )}</strong>${s.reason ? `<span class="why"> — ${escapeHtml(s.reason)}</span>` : ""}</li>`,
         )
@@ -231,7 +247,7 @@ export function buildReport(input: ReportInput): BuiltReport {
       if (!stage) continue;
       printed += 1;
       const status = STATUS_LABEL[stage.status] ?? stage.status;
-      parts.push(`<article class="stage"><header><h3>مرحلة ${stage.stage_no}${stage.title ? ` — ${escapeHtml(stage.title)}` : ""}</h3><span class="status ${escapeHtml(stage.status)}">${escapeHtml(status)}${stage.score !== null && stage.score !== undefined ? ` · ${stage.score}/10` : ""}</span></header>`);
+      parts.push(`<article class="stage"><header><h3>مرحلة ${stage.stage_no}${stage.title ? ` — ${escapeHtml(stage.title)}` : ""}</h3><span class="status ${escapeHtml(stage.status)}">${escapeHtml(status)} · ${escapeHtml(scoreSource(stage))}</span></header>`);
 
       const body = cleanProse(stage.body ?? "");
       removed += body.removed;

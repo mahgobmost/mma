@@ -26,7 +26,9 @@ select json_build_object(
           'claims', coalesce(so.claims, '[]'::jsonb),
           'assumptions', coalesce(so.assumptions, '[]'::jsonb),
           'missing', coalesce(so.missing, '[]'::jsonb),
-          'reason', so.next_action
+          'reason', so.next_action,
+          'judged', coalesce((so.self_score->>'judged')::boolean, false),
+          'selfScore', (so.self_score->>'self_reported')::numeric
         ) as stage
       from run_stages rs
       left join stage_outputs so on so.run_stage_id = rs.id

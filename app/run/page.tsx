@@ -250,6 +250,8 @@ function Runs() {
             assumptions: out?.assumptions ?? [],
             missing: out?.missing ?? [],
             reason: out?.next_action ?? null,
+            judged: out?.self_score?.judged === true,
+            selfScore: typeof out?.self_score?.self_reported === "number" ? out.self_score.self_reported : null,
           };
         }),
         brandBrain,
