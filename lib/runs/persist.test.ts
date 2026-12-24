@@ -96,12 +96,16 @@ describe("a finished stage keeps what it wrote, not only its summary", () => {
 
   it("stores them for a flagged stage too: the text is what the reviewer reads", () => {
     const flagged: StageResult = {
-      ...done,
       status: "needs_retry",
       reason: "quality_gate",
       errors: ["ضعيف"],
+      raw: "{}",
       percent: 60,
-    } as StageResult;
+      judge: verdict,
+      output,
+      tokensIn: 1,
+      tokensOut: 2,
+    };
     const write = stageWriteFromResult(flagged, { threshold: 85 });
     expect(write.stageStatus).toBe("flagged");
     expect(write.row?.reasoning).toBe("سبب");
@@ -109,7 +113,14 @@ describe("a finished stage keeps what it wrote, not only its summary", () => {
   });
 
   it("keeps an empty analysis empty rather than storing whitespace", () => {
-    const empty: StageResult = { ...done, output: { ...output, reasoning: "   ", recommendations: [] } } as StageResult;
+    const empty: StageResult = {
+      status: "done",
+      output: { ...output, reasoning: "   ", recommendations: [] },
+      judge: verdict,
+      tokensIn: 1,
+      tokensOut: 2,
+      provider: "stub",
+    };
     const write = stageWriteFromResult(empty);
     if (write.stageStatus !== "done") throw new Error("expected done");
     expect(write.row.reasoning).toBeNull();
