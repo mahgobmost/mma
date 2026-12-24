@@ -18,6 +18,7 @@ import { executeStage } from "../../../lib/runs/execute";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
+import { tagOutput } from "../../../lib/runs/tagging";
 import { firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
 import { agentsWithoutActivePrompt } from "../../../lib/agents/readiness";
 
@@ -410,11 +411,24 @@ export async function POST(request: Request) {
       .map((d) => d.label);
   }
 
+  // Every sentence has to say what it is. The model tags most of them and misses some, so the
+  // missing ones are filled by rule before the coverage is measured — and the counts are
+  // stored next to the score, so a reader can tell the model's own tagging from the rule's.
+  let tagging: { added: number; leftBare: number; sentences: number } | null = null;
+  if (result.status === "done") {
+    const tagged = tagOutput(result.output);
+    tagging = { added: tagged.added, leftBare: tagged.leftBare, sentences: tagged.sentences };
+    result = { ...result, output: tagged.output };
+  }
+
   const coverage = result.status === "done" ? tagCoverage(result.output) : null;
   let write = stageWriteFromResult(result, { threshold, builtOnFlagged });
   // The owner's rule: a sentence with no source tag is a defect, not a style choice. The
   // text is kept and the stage is flagged — never thrown away — so the chain continues and
   // the gap stays visible on the stage instead of hiding inside a finished output.
+  if (write.row?.self_score && tagging) {
+    write.row.self_score = { ...write.row.self_score, tagging };
+  }
   if (write.stageStatus === "done" && coverage && coverage.untagged.length) {
     const row = write.row;
     if (row.self_score) {

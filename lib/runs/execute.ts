@@ -127,7 +127,16 @@ export function stageViolations(
   // with neither is a sentence looking for a channel, and it used to be stored as done.
   if (DISTRIBUTION_AGENTS.has(String(agentKey))) {
     const rows = output.recommendations.filter((r) => String(r).trim());
-    const untagged = rows.filter((r) => !/\[قناة:/.test(String(r)) || !/\[رحلة:/.test(String(r)));
+    // The rule is that the line names its channel and its journey stage. Two brackets or one
+    // bracket holding both are the same answer to that rule, and a model that writes the
+    // second shape is not wrong — it used to be rejected for the shape of its brackets.
+    const taggedLine = (line: string) => {
+      const text = String(line);
+      const both = /\[قناة:/.test(text) && /\[رحلة:/.test(text);
+      const combined = /\[[^\]]*قناة:[^\]]*رحلة:[^\]]*\]/.test(text) || /\[[^\]]*رحلة:[^\]]*قناة:[^\]]*\]/.test(text);
+      return both || combined;
+    };
+    const untagged = rows.filter((r) => !taggedLine(r));
     if (!rows.length) out.push("distribution_empty: المرحلة دي لازم تطلع أسطر موزعة على القنوات.");
     else if (untagged.length) out.push(`distribution_not_tagged: ${untagged.length} سطر من ${rows.length} مش فيه [قناة: …] و[رحلة: …] — «${String(untagged[0]).slice(0, 60)}»`);
   }
