@@ -175,6 +175,10 @@ export const STAGE_PROFILE: Record<string, string> = {
   agent_22: "strategy",
   agent_23: "strategy",
   agent_26: "qa",
+  // Added in 0025, after the profile map was written: the offer architect builds the price,
+  // the guarantee and the margin, so it is judged as strategy. It used to fall back to the
+  // strategy profile silently — right answer, wrong reason, and nothing said so.
+  agent_27: "strategy",
 };
 
 export function rubricForAgent(agentKey: string): RubricProfile {

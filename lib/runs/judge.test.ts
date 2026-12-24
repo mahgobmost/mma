@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelProvider } from "../ai/provider";
 import { judgeInstruction, judgeOutput, parseVerdict, weakestDimensions } from "./judge";
+import { JUDGED_STAGES } from "./execute";
 import { RUBRIC_PROFILES, STAGE_PROFILE, profileWeightsSum, rubricForAgent } from "./rubrics";
 
 const research = rubricForAgent("agent_8");
@@ -29,10 +30,15 @@ describe("every stage is judged on its own work", () => {
     }
   });
 
-  it("maps all nineteen stages to a profile", () => {
-    const agents = ["agent_8","agent_9","agent_10","agent_11","agent_12","agent_13","agent_14","agent_15","agent_16","agent_17","agent_18","agent_19","agent_20","agent_21","agent_22","agent_23","agent_24","agent_25","agent_26"];
+  it("maps all twenty stages to a profile", () => {
+    const agents = ["agent_8","agent_9","agent_10","agent_11","agent_12","agent_13","agent_14","agent_15","agent_16","agent_17","agent_18","agent_19","agent_20","agent_21","agent_22","agent_23","agent_24","agent_25","agent_26","agent_27"];
     expect(Object.keys(STAGE_PROFILE).sort()).toEqual(agents.sort());
     for (const key of agents) expect(rubricForAgent(key).id).toBeTruthy();
+  });
+
+  it("never judges a stage on a profile it never named", () => {
+    // A judged stage with no mapping is scored on the fallback profile and nobody is told.
+    for (const key of JUDGED_STAGES) expect(Object.keys(STAGE_PROFILE)).toContain(key);
   });
 
   it("does not judge a research stage on conversion", () => {
