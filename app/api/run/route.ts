@@ -463,26 +463,6 @@ export async function POST(request: Request) {
   // The stage is marked running before the result is applied: the database only lets a
   // running stage finish as done/rejected/flagged, and the row must reflect that it ran.
 
-  // A rejection used to leave nothing behind: the reason lived only in the HTTP response, so
-  // a failed attempt was a model call with no record of what it said or why it was refused.
-  // It is written as the call it was — same stage, same round, the reasons and the raw answer.
-  if (nextStatus === "rejected" && result.status === "needs_retry") {
-    const raw = String(result.raw ?? "");
-    const reasons = Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
-    const logged = await sb.from("stage_calls").insert({
-      workspace_id: proj.workspace_id,
-      organization_id: proj.organization_id,
-      run_id: runId,
-      run_stage_id: pending.id,
-      kind: "writer",
-      round: (pending.rounds ?? 0) + 1,
-      model: provider.key,
-      outcome: "parse_error",
-      error_text: `rejected: ${reasons}`.slice(0, 900) + (raw ? `\n--- raw ---\n${raw.slice(0, 3500)}` : ""),
-    });
-    if (logged.error) callsError = logged.error.message;
-  }
-
   if (write.row) {
     // One output per stage (unique run_stage_id): a retry replaces the stage's output
     // instead of failing on the constraint. Earlier versions stay in the audit trail.
@@ -538,6 +518,27 @@ export async function POST(request: Request) {
   }
 
   const nextStatus = write.stageStatus;
+
+  // A rejection used to leave nothing behind: the reason lived only in the HTTP response, so
+  // a failed attempt was a model call with no record of what it said or why it was refused.
+  // It is written as the call it was — same stage, same round, the reasons and the raw answer.
+  if (nextStatus === "rejected" && result.status === "needs_retry") {
+    const raw = String(result.raw ?? "");
+    const reasons = Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
+    const logged = await sb.from("stage_calls").insert({
+      workspace_id: proj.workspace_id,
+      organization_id: proj.organization_id,
+      run_id: runId,
+      run_stage_id: pending.id,
+      kind: "writer",
+      round: (pending.rounds ?? 0) + 1,
+      model: provider.key,
+      outcome: "parse_error",
+      error_text: `rejected: ${reasons}`.slice(0, 900) + (raw ? `\n--- raw ---\n${raw.slice(0, 3500)}` : ""),
+    });
+    if (logged.error) callsError = logged.error.message;
+  }
+
   const judgeScore = "judge" in result && result.judge ? result.judge.average : null;
   // A rejection counts as a spent attempt; a stored stage resets the count. Without this the
   // cap never fires: `rounds` stayed at zero however many times the stage was tried.
