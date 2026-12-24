@@ -7,7 +7,9 @@ import {
   canTransitionStage,
   qaPass,
   requiresApprovalAfter,
+  firstStageToRun,
   stagesToStale,
+  stageStatusAfterQuota,
   type StageStatus,
 } from "./state-machine";
 
@@ -104,5 +106,38 @@ describe("gates and thresholds", () => {
     expect(canRetryStage(0, 2)).toBe(true);
     expect(canRetryStage(1, 2)).toBe(true);
     expect(canRetryStage(2, 2)).toBe(false);
+  });
+});
+
+describe("a paused run resumes where it stopped", () => {
+  const chain = (overrides: Record<number, string> = {}) =>
+    Array.from({ length: 20 }, (_, i) => ({ stage_no: i + 8, status: overrides[i + 8] ?? "pending" }));
+
+  it("returns stage 8 on a run that has not started", () => {
+    expect(firstStageToRun(chain())?.stage_no).toBe(8);
+  });
+
+  it("returns the same stage it stopped on, not the first one", () => {
+    expect(firstStageToRun(chain({ 8: "done", 9: "done", 10: "done" }))?.stage_no).toBe(11);
+  });
+
+  it("keeps going past a flagged stage", () => {
+    expect(firstStageToRun(chain({ 8: "flagged", 9: "done" }))?.stage_no).toBe(10);
+  });
+
+  it("returns nothing when every stage is finished", () => {
+    const all: Record<number, string> = {};
+    for (let n = 8; n <= 27; n++) all[n] = n % 3 === 0 ? "flagged" : "done";
+    expect(firstStageToRun(chain(all))).toBeUndefined();
+  });
+
+  it("does not care what order the rows arrive in", () => {
+    const shuffled = [...chain({ 8: "done", 9: "done" })].reverse();
+    expect(firstStageToRun(shuffled)?.stage_no).toBe(10);
+  });
+
+  it("puts a stage that got no answer back where it was", () => {
+    expect(stageStatusAfterQuota("pending")).toBe("pending");
+    expect(stageStatusAfterQuota("rejected")).toBe("rejected");
   });
 });

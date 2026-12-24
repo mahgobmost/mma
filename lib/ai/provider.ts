@@ -177,13 +177,22 @@ export class CloudflareAiProvider implements ModelProvider {
   }
 }
 
+/**
+ * The provider, chosen in this order and nowhere else:
+ *
+ *   1. an explicit key in the environment (Groq, then Claude) — a key someone put there on
+ *      purpose is a decision, and it has to win over the binding the platform injects;
+ *   2. the Workers AI binding, which is the free default;
+ *   3. no provider at all, which fails loudly.
+ *
+ * The binding used to come first, and that made an added key do nothing in production: the
+ * binding is always present there, so the key was never reached. Adding a key is meant to be
+ * one variable, so the order is part of the contract and is tested.
+ */
 export function createProvider(
   env: Record<string, string | undefined> = process.env,
   cloudflareAi?: CloudflareAiBinding,
 ): ModelProvider {
-  if (cloudflareAi) {
-    return new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.2-3b-instruct");
-  }
   const groq = env.GROQ_API_KEY?.trim();
   if (groq) {
     return new OpenAICompatProvider(groq, {
@@ -193,5 +202,9 @@ export function createProvider(
     });
   }
   const key = env.ANTHROPIC_API_KEY?.trim();
-  return key ? new ClaudeProvider(key) : new MissingKeyProvider();
+  if (key) return new ClaudeProvider(key);
+  if (cloudflareAi) {
+    return new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.2-3b-instruct");
+  }
+  return new MissingKeyProvider();
 }

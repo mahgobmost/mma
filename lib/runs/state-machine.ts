@@ -49,6 +49,27 @@ export type StageLike = { stage_no: number; status: StageStatus };
  * stage that currently holds a done output. Mirrors the database trigger, which
  * is what actually writes the update.
  */
+/**
+ * The stage that runs next: the first one that is not finished. A flagged stage counts as
+ * finished — the run continues on it, and stopping there would freeze the chain on a result
+ * a human already has to look at anyway.
+ *
+ * This is also what makes a pause resumable: a run that stopped on a spent allowance keeps
+ * every earlier stage done, so the same call returns the same stage it stopped on — never
+ * the first one, and never a later one out of order.
+ */
+export const CLEARED_STAGE_STATUSES = ["done", "flagged"] as const;
+
+export function firstStageToRun<T extends { stage_no: number; status: string }>(stages: T[]): T | undefined {
+  const cleared: readonly string[] = CLEARED_STAGE_STATUSES;
+  return [...stages].sort((a, b) => a.stage_no - b.stage_no).find((s) => !cleared.includes(s.status));
+}
+
+/** A stage that never got an answer goes back to the status it had before the call. */
+export function stageStatusAfterQuota(previous: string): "pending" | "rejected" {
+  return previous === "pending" ? "pending" : "rejected";
+}
+
 export function stagesToStale(stages: StageLike[], completedStageNo: number): number[] {
   return stages
     .filter((s) => s.stage_no > completedStageNo && s.status === "done")

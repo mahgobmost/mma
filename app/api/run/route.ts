@@ -18,6 +18,7 @@ import { executeStage } from "../../../lib/runs/execute";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
+import { firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
 
 export const dynamic = "force-dynamic";
 
@@ -244,8 +245,7 @@ export async function POST(request: Request) {
   // A flagged stage does not stop the run. It is recorded as flagged, the chain continues,
   // and every later output carries the fact that it was built on a flagged input — a
   // result must never look better founded than it is.
-  const CLEARED = new Set(["done", "flagged"]);
-  const firstUnfinished = ordered.find((s) => !CLEARED.has(s.status));
+  const firstUnfinished = firstStageToRun(ordered);
   if (!firstUnfinished) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
   if (firstUnfinished.status === "running") {
     return fail(409, "stage_in_progress", `المرحلة ${firstUnfinished.stage_no} لسه بتشتغل. استنى أو أعد تحميل الصفحة.`);
@@ -370,7 +370,7 @@ export async function POST(request: Request) {
   // was, the run pauses with the reset time, and nothing before it is lost: pressing
   // "next" after the reset continues from this same stage.
   if (result.status === "failed" && (result.reason === "quota_exhausted" || result.reason === "daily_limit_reached")) {
-    const backTo = pending.status === "pending" ? "pending" : "rejected";
+    const backTo = stageStatusAfterQuota(pending.status);
     await sb.from("run_stages").update({ status: backTo }).eq("id", pending.id).eq("status", "running");
     const paused = await sb.from("runs").update({ status: "paused_quota" }).eq("id", runRow.data.id);
     return NextResponse.json({

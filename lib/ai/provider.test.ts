@@ -78,3 +78,26 @@ describe("explicit stub", () => {
     expect(result.text).toBe("stub-output");
   });
 });
+
+describe("an added key is the whole switch", () => {
+  const binding = { run: async () => ({ response: "من الموديل" }) };
+
+  it("takes Groq over the platform's Workers AI binding", () => {
+    const provider = createProvider({ GROQ_API_KEY: "gsk-test" }, binding);
+    expect(provider.key).toBe("groq");
+  });
+
+  it("still uses the binding when no key is set", () => {
+    expect(createProvider({}, binding).key).toBe("cloudflare_ai");
+  });
+
+  it("takes Claude when that is the key present", () => {
+    expect(createProvider({ ANTHROPIC_API_KEY: "sk-test" }, binding).key).toBe("claude");
+  });
+
+  it("fails loudly with nothing at all", async () => {
+    const provider = createProvider({});
+    expect(provider.key).toBe("none");
+    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toThrow(/no_model_key/);
+  });
+});

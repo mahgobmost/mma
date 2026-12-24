@@ -127,3 +127,17 @@ describe("a finished stage keeps what it wrote, not only its summary", () => {
     expect(write.row.recommendations).toBeNull();
   });
 });
+
+describe("a call that never got an answer writes nothing", () => {
+  it("stores no row when the allowance is spent", () => {
+    const quota: StageResult = { status: "failed", reason: "quota_exhausted", error: "4006", tokensIn: 0, tokensOut: 0 };
+    const write = stageWriteFromResult(quota);
+    expect(write.stageStatus).toBe("rejected");
+    expect(write.row).toBeNull();
+  });
+
+  it("stores no row when the provider itself fails", () => {
+    const broken: StageResult = { status: "failed", reason: "model_error", error: "500", tokensIn: 0, tokensOut: 0 };
+    expect(stageWriteFromResult(broken).row).toBeNull();
+  });
+});
