@@ -16,6 +16,9 @@ type StageOutput = {
   missing: string[];
   assumptions: Array<{ text: string; tag: string; source?: string | null }>;
   body: string | null;
+  /** Stored since 0028. NULL on stages written before it. */
+  reasoning: string | null;
+  recommendations: string[] | null;
   self_score: { quality_score?: number; judge_percent?: number; judge_average?: number; self_reported?: number; built_on_flagged?: string[] } | null;
   next_action: string | null;
   created_at: string;
@@ -174,7 +177,7 @@ function Runs() {
       if (stageRows.length) {
         const oRes = await sb
           .from("stage_outputs")
-          .select("id,run_stage_id,claims,missing,assumptions,body,self_score,next_action,created_at")
+          .select("id,run_stage_id,claims,missing,assumptions,body,reasoning,recommendations,self_score,next_action,created_at")
           .in("run_stage_id", stageRows.map((x) => x.id))
           .order("created_at", { ascending: false });
         if (!oRes.error) setOutputs((oRes.data ?? []) as StageOutput[]);
@@ -341,6 +344,22 @@ function Runs() {
                       </header>
                       <div className="px-4 py-3">
                         {o.body && <p className="mb-3 whitespace-pre-wrap text-sm">{o.body}</p>}
+
+                        {o.reasoning && (
+                          <>
+                            <h3 className="stat-label mb-1">التحليل</h3>
+                            <p className="mb-3 whitespace-pre-wrap text-sm text-muted">{o.reasoning}</p>
+                          </>
+                        )}
+
+                        {(o.recommendations ?? []).length > 0 && (
+                          <>
+                            <h3 className="stat-label mb-1">التوصيات ({(o.recommendations ?? []).length})</h3>
+                            <ul className="mb-3 list-disc space-y-1 ps-5 text-sm">
+                              {(o.recommendations ?? []).map((r, i) => <li key={i}>{r}</li>)}
+                            </ul>
+                          </>
+                        )}
 
                         {(o.claims ?? []).length > 0 && (
                           <>
