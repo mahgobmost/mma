@@ -15,6 +15,7 @@ import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
+import { channelTagLine, journeyTagLine } from "../distribution";
 
 export { extractJson };
 
@@ -83,8 +84,8 @@ for (const key of DISTRIBUTION_AGENTS) {
   STAGE_CONTRACT[key] = [
     ...(STAGE_CONTRACT[key] ?? []),
     "كل سطر في recommendations لازم يقول هو لمين وفين:",
-    "- القناة: [قناة: ميتا | إنستجرام | تيك توك | جوجل | إيميل | واتساب | SMS | لاندنج | مكالمة | DM]",
-    "- مرحلة الرحلة: [رحلة: غير واعي | واعي بالمشكلة | واعي بالحل | واعي بالمنتج | الأكثر وعيًا | عميل | عميل متكرر]",
+    `- القناة: ${channelTagLine}`,
+    `- مرحلة الرحلة: ${journeyTagLine}`,
     "سطر من غير الاتنين = مخرج ناقص، مش أسلوب.",
   ];
 }
