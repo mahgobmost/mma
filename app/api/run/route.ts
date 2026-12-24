@@ -13,7 +13,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
-import { DAILY_REQUEST_LIMIT, dailyLimitState } from "../../../lib/ai/limits";
+import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
@@ -206,7 +206,7 @@ export async function POST(request: Request) {
   if (!runRow.data) return fail(409, "no_run", "مفيش تشغيل على المشروع — ابدأ واحد الأول.");
   const runId = runRow.data.id;
   if (runRow.data.status === "paused_quota") {
-    return fail(409, "quota_exhausted", "رصيد الموديل خلص. التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الرصيد يرجع 00:00 UTC — ٢ الفجر بتوقيتك.");
+    return fail(409, "quota_exhausted", QUOTA_MESSAGE);
   }
   if (runRow.data.status === "paused_approval") {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");

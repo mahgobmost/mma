@@ -79,7 +79,7 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
       return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مطابق للعقد`, detail: "الوكيل رجّع مخرج ناقص حقول. التفاصيل تحت في سطر الأخطاء.", href: `/project?id=${projectId}` };
     }
     if (reason.includes("daily_limit_reached") || reason.includes("quota_exhausted")) {
-      return { tone: "warn" as const, title: "رصيد الموديل المجاني خلص", detail: "بيرجع 00:00 UTC — ٢ الفجر بتوقيتك. التشغيل اللي بعده هيشتغل عادي.", href: null };
+      return { tone: "warn" as const, title: "رصيد الموديل المجاني خلص", detail: "التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الرصيد يرجع. مفيش حاجة اتلغت.", href: null };
     }
     if (reason.includes("judge_error")) {
       return { tone: "warn" as const, title: `المرحلة ${result.stage} متحكمتش`, detail: "الحكم المستقل مردّش بشكل صحيح — المرحلة رجعت للطابور ولسه محتاجة تشتغل تاني.", href: null };
@@ -96,8 +96,8 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
     awaiting_approval: { title: "التشغيل واقف مستني موافقتك", detail: "التموضع خلص، والمرحلة اللي بعده مش هتشتغل قبل موافقتك.", href: "/approvals" },
     no_run: { title: "مفيش تشغيل على المشروع", detail: "ابدأ تشغيل الأول.", href: null },
     missing_prompt_text: { title: "الوكيل مفيش له نص برومت", detail: "الـroster ناقص في مساحة العمل دي.", href: null },
-    daily_limit_reached: { title: "حصة الموديل اليومية خلصت", detail: "بتترجع 00:00 UTC — ٢ الفجر بتوقيتك. التشغيل واقف عند نفس المرحلة وهيكمّل منها.", href: null },
-    quota_exhausted: { title: "رصيد الموديل المجاني خلص", detail: "التشغيل واقف عند المرحلة اللي وقف عندها، ومش هيعيد حاجة. الرصيد بيرجع 00:00 UTC — ٢ الفجر بتوقيتك.", href: null },
+    daily_limit_reached: { title: "حصة الموديل اليومية خلصت", detail: "التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الحصة ترجع.", href: null },
+    quota_exhausted: { title: "رصيد الموديل المجاني خلص", detail: "التشغيل واقف عند المرحلة اللي وقف عندها، ومش هيعيد حاجة. هيكمّل لما الرصيد يرجع.", href: null },
     no_agents: { title: "مفيش وكلاء في مساحة العمل", detail: "أول تشغيل بيعمل الـseed تلقائيًا — أعد المحاولة.", href: null },
   };
   const known = result.code ? map[result.code] : undefined;
