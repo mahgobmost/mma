@@ -16,7 +16,7 @@ describe("the execution order", () => {
 
   it("names a broken chain instead of passing it", () => {
     // Brand limits moved after the copy stage: now the copy reads a stage that has not run.
-    const broken = [...STAGE_ORDER].filter((a) => a !== "agent_24");
+    const broken: string[] = [...STAGE_ORDER].filter((a) => a !== "agent_24");
     broken.splice(broken.indexOf("agent_15") + 1, 0, "agent_24");
     const violations = orderViolations(broken);
     expect(violations.length).toBeGreaterThan(0);
