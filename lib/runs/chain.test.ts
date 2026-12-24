@@ -155,7 +155,7 @@ describe("a whole run, with a mock model", () => {
       if (result.status !== "done") continue;
       expect(result.judge.percent).toBe(90);
       // A stage outside the judged set carries the model's own score, labelled as such.
-      expect(result.judge.judged).toBe(!JUDGED_STAGES.has(stage.agent_key));
+      expect(result.judge.judged).toBe(JUDGED_STAGES.has(stage.agent_key));
     }
   });
 
@@ -206,9 +206,10 @@ describe("a whole run, with a mock model", () => {
     }
   });
 
-  it("carries a stage the gate refused as flagged, and the chain steps over it", async () => {
+  it("carries a judged stage the gate refused as flagged, and the chain steps over it", async () => {
     const stages: Sim[] = STAGES.map((s) => ({ ...s, status: "pending" as StageStatus }));
-    const pending = firstStageToRun(stages)!;
+    // agent_15 is one of the three stages a second call judges, so the gate applies to it.
+    const pending = stages.find((s) => s.agent_key === "agent_15")!;
 
     // The judge scores 6/10: below the 85 gate, so the stage is not done — but the text is
     // kept and the stage is flagged, which the chain treats as cleared.
@@ -224,6 +225,23 @@ describe("a whole run, with a mock model", () => {
     }
 
     pending.status = "flagged";
-    expect(firstStageToRun(stages)?.stage_no).toBe(9);
+    expect(firstStageToRun(stages)?.stage_no).toBe(8);
+  });
+
+  // Pinned on purpose: a stage nobody judges is stored done at the score the model gave
+  // itself, and the 85 gate is never compared to that number. It is labelled "the model's
+  // own score" on screen and in the report, so the reader is not misled — but only the three
+  // judged stages can fail the gate. If that changes, this test is the place it shows.
+  it("does not gate a self-scored stage on its own score, and says so in the verdict", async () => {
+    const result = await executeStage(stageInput("agent_8", 8), {
+      provider: mockModel("agent_8", 4),
+      judge: mockJudge(),
+      limit: dailyLimitState(0),
+    });
+    expect(result.status).toBe("done");
+    if (result.status === "done") {
+      expect(result.judge.judged).toBe(false);
+      expect(result.judge.percent).toBe(40);
+    }
   });
 });
