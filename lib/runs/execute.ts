@@ -13,6 +13,7 @@ import { canSpendRequest, isQuotaError, QUOTA_MESSAGE, type LimitState } from ".
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
+import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
 import { channelTagLine, journeyTagLine } from "../distribution";
@@ -142,6 +143,19 @@ STAGE_CONTRACT["agent_20"] = [
   "الخانة التانية تسمّي المصدر بالاسم (البراند برين أو مرحلة قبلها) — «الأرقام بتقول» مش مصدر.",
   "لو مفيش أرقام حملات، recommendations تفضل أفعال بتتاخد قبل الأرقام (إيه اللي يتقاس من أول يوم). «نحتاج نجمع بيانات أكتر» لوحدها = مخرج مرفوض.",
 ];
+
+// Every stage carries its written order: what it takes, what it gives, what it refuses. It is
+// appended here, in one place, so no stage can be run without one — and so the rules the checks
+// enforce are always in the text the model was given.
+for (const [key, order] of Object.entries(STAGE_ORDERS)) {
+  if (!order) continue;
+  STAGE_CONTRACT[key] = [...(STAGE_CONTRACT[key] ?? []), ...orderLines(key)];
+}
+
+/** How many «←»-separated columns a line has. One column means no separator at all. */
+function columns(line: string): number {
+  return (String(line).match(/←/g) ?? []).length + 1;
+}
 
 /** Words that announce the review instead of doing it. */
 const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
@@ -299,6 +313,88 @@ export function stageViolations(
     for (const f of brandBrain) for (const n of normalizeValue(f.value).match(/\d+/g) ?? []) brainNumbers.add(n);
     const invented = [...copyNumbers].filter((n) => !brainNumbers.has(n));
     if (invented.length) out.push(`number_not_in_brand_brain: ${invented.slice(0, 4).join(" · ")} — أي رقم في الصفحة لازم يكون موجود في البراند برين.`);
+  }
+
+  // ---- one shape per stage, from the order each stage was given ----
+
+  const lines = output.recommendations.filter((r) => String(r).trim());
+  const prose = [output.summary, output.business_goal, output.reasoning, ...lines].join(" \n ");
+
+  // Stage 8: research is evidence or a named gap. A stage that produces neither produced nothing.
+  if (agentKey === "agent_8") {
+    const evidence = (output.facts?.length ?? 0) + (output.missing_information?.length ?? 0);
+    if (evidence < 3) out.push(`research_thin: ${evidence} بند بين حقيقة ومعلومة ناقصة — البحث لازم ٣ على الأقل.`);
+  }
+
+  // Stage 9: the audience stage writes the audience. Anything else is another stage's job.
+  if (agentKey === "agent_9") {
+    const audience = updates.filter((u) => String(u?.field ?? "").startsWith("audience.") && String(u?.value ?? "").trim());
+    if (!audience.length) out.push("audience_missing: مفيش ولا تحديث audience.* — المرحلة دي وظيفتها الجمهور.");
+  }
+
+  // Stage 10: three positions, one recommendation, and the tradeoff written down.
+  if (agentKey === "agent_10") {
+    for (const word of ["محافظ", "متوازن", "هجومي"]) {
+      if (!prose.includes(word)) out.push(`positions_not_three: التموضع «${word}» مش موجود — لازم التلاتة معروضين.`);
+    }
+    if (!/مقايضة/.test(prose)) out.push("no_tradeoff: مفيش ذكر للمقايضة — إيه اللي بنتنازل عنه عشان نملك التموضع.");
+  }
+
+  // Stage 12: the matrix is channel × journey, so a line with neither is not a matrix row.
+  if (agentKey === "agent_12") {
+    const untagged = lines.filter((l) => !(/\[قناة:/.test(String(l)) && /\[رحلة:/.test(String(l))));
+    if (!lines.length) out.push("matrix_empty: مصفوفة التواصل لازم تطلع أسطر.");
+    else if (untagged.length) out.push(`matrix_not_tagged: ${untagged.length} سطر من ${lines.length} من غير [قناة: …] و[رحلة: …].`);
+  }
+
+  // Stage 17: a landing page for this market without the cash-on-delivery section is not sellable.
+  if (agentKey === "agent_17" && !/الدفع عند الاستلام/.test(prose)) {
+    out.push("no_cod_section: قسم «الدفع عند الاستلام» مش موجود — إلزامي في السوق ده.");
+  }
+
+  // Stage 18: the objection library is the point of the sales playbook.
+  if (agentKey === "agent_18") {
+    const library = [/غالي/, /وقت/, /أهل/, /مهتم/, /واثق/, /الشحن/, /الجودة/, /منافس/];
+    const covered = library.filter((r) => r.test(prose)).length;
+    if (covered < 4) out.push(`objections_thin: ${covered} اعتراضات من المكتبة الإلزامية (المطلوب ٤ على الأقل).`);
+    if (!/الدفع عند الاستلام/.test(prose)) out.push("no_cod_script: سكربت تأكيد الدفع عند الاستلام مش موجود.");
+  }
+
+  // Stage 21: the QA officer returns a verdict and never a score — scoring is the judge's job.
+  if (agentKey === "agent_21") {
+    if (!HAS_VERDICT.test(prose)) out.push("qa_no_verdict: لازم «مفيش تعارض» أو تعارضات مسمّاة — وصف الدور مش نتيجة.");
+    if (/\d+\s*\/\s*10/.test(prose)) out.push("qa_scored_an_asset: ممنوع درجة من ١٠ لأي أصل — الدرجات مش شغل الـQA.");
+  }
+
+  // Stages 22, 23, 25 and 27: every line is a row with a fixed number of columns.
+  const rowsByStage: Record<string, { need: number; code: string; what: string }> = {
+    agent_22: { need: 4, code: "growth_row_incomplete", what: "التغيير ← الدليل ← المقياس ← عتبة النجاح" },
+    agent_23: { need: 3, code: "director_row_incomplete", what: "البند ← القرار ← السبب" },
+    agent_25: { need: 3, code: "workflow_row_incomplete", what: "المرحلة ← الاعتمادية ← المخرج" },
+    agent_27: { need: 3, code: "offer_row_incomplete", what: "البند ← القيمة ← المصدر أو الثقة" },
+  };
+  const rowRule = agentKey ? rowsByStage[agentKey] : undefined;
+  if (rowRule) {
+    const short = lines.filter((l) => columns(String(l)) < rowRule.need);
+    if (!lines.length) out.push(`${rowRule.code}: المرحلة دي لازم تطلع جدول في recommendations.`);
+    else if (short.length) out.push(`${rowRule.code}: ${short.length} سطر من ${lines.length} أقل من ${rowRule.need} خانات (${rowRule.what}) — «${String(short[0]).slice(0, 60)}»`);
+  }
+
+  // Stage 24: the reasoning engine picks the fewest frameworks that do the job.
+  if (agentKey === "agent_24" && (output.frameworks_used?.length ?? 0) > 3) {
+    out.push(`frameworks_excessive: ${output.frameworks_used.length} فريموركات — الحد ٣، والزيادة تعقيد مش عمق.`);
+  }
+
+  // Stage 27: the offer's numbers come from the brand brain, exactly like the landing page's.
+  if (agentKey === "agent_27") {
+    const brainNumbers = new Set<string>();
+    for (const f of brandBrain) for (const n of normalizeValue(f.value).match(/\d+/g) ?? []) brainNumbers.add(n);
+    const offerNumbers = new Set<string>();
+    for (const f of ["offers.offers", "offers.bundles", "offers.pricing_rules", "offers.bonuses"]) {
+      for (const n of normalizeValue(updateValue(f)).match(/\d+/g) ?? []) offerNumbers.add(n);
+    }
+    const invented = [...offerNumbers].filter((n) => !brainNumbers.has(n));
+    if (invented.length) out.push(`number_not_in_brand_brain: ${invented.slice(0, 4).join(" · ")} — أي رقم في العرض لازم يكون في البراند برين.`);
   }
 
   return out;

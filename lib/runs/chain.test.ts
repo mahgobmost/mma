@@ -10,76 +10,12 @@ import type { ModelProvider } from "../ai/provider";
 import { dailyLimitState } from "../ai/limits";
 import { executeStage, JUDGED_STAGES, type StageInput } from "./execute";
 import { firstStageToRun, stageStatusAfterQuota, type StageStatus } from "./state-machine";
+import { compliantOutput, FIXTURE_BRAIN, STAGE_AGENTS } from "./fixtures";
 
 /** The roster the run is built from: one stage per agent, 8 through 27. */
-const STAGES = Array.from({ length: 20 }, (_, i) => ({ stage_no: 8 + i, agent_key: `agent_${8 + i}` }));
-
-const BRAIN = [
-  { field: "company.brand_name", value: "T Ultra", tag: "FACT", confidence: "high", source: "العميل" },
-  { field: "offers.price", value: "٦٩٩ جنيه", tag: "FACT", confidence: "high", source: "المتجر" },
-  { field: "messaging.banned_words", value: ["أرخص"], tag: "FACT", confidence: "high", source: "المالك" },
-  { field: "audience.language", value: "«الساعة بتقطع زي الزبدة»", tag: "FACT", confidence: "high", source: "رسايل العملاء" },
-];
-
-const TAGS = "[قناة: إنستجرام] [رحلة: واعي بالمشكلة]";
-
-/**
- * One output per stage that follows that stage's contract to the letter. It is deliberately
- * the same shape the by-the-letter fixtures use: this file tests the chain, not the rules.
- */
-function compliantOutput(agent: string): Record<string, unknown> {
-  const output: Record<string, unknown> = {
-    summary: "ملخص [INFERENCE].",
-    business_goal: "هدف [INFERENCE].",
-    reasoning: "سبب [ASSUMPTION — ثقة 60٪].",
-    frameworks_used: ["AIDA"],
-    confidence: 80,
-    facts: [{ text: "اسم البراند T Ultra", tag: "FACT", source: "العميل", confidence: 90 }],
-    assumptions: [{ text: "العميل بيسأل عن الضمان", tag: "ASSUMPTION", source: "", confidence: 60 }],
-    missing_information: [],
-    recommendations: [`كمّل على النص ده ${TAGS}`],
-    next_agent: "agent_21",
-    brand_brain_updates: [],
-    quality_score: 9,
-    sources: [],
-  };
-
-  if (agent === "agent_11") {
-    output.brand_brain_updates = [
-      { field: "audience.language", value: "«الساعة بتقطع زي الزبدة» · «عايز حاجة تعيش معايا»", tag: "FACT", source: "رسايل العملاء" },
-    ];
-  }
-  if (agent === "agent_13") {
-    output.brand_brain_updates = [{ field: "messaging.core_message", value: "الساعة بتقطع زي الزبدة", tag: "FACT", source: "رسايل العملاء" }];
-  }
-  if (agent === "agent_14") {
-    output.recommendations = [`أنجل ← صورة المنتج في اليد ← ريلز ← ٣ ثواني ${TAGS}`];
-  }
-  if (agent === "agent_15") {
-    output.recommendations = [
-      `${JSON.stringify({ الهوك: "س", الجسم: "ص", الدليل: "ع", الطلب: "ف", القناة: "إنستجرام", الرحلة: "واعي", الشكل: "ريلز" })} ${TAGS}`,
-    ];
-  }
-  if (agent === "agent_19") {
-    output.recommendations = [
-      `سلة متروكة ← بعد ساعتين ← واتساب ← «سلتك مستنياك» ← ما اشتراش خلال يوم ← نسبة الاسترجاع ${TAGS}`,
-    ];
-    output.brand_brain_updates = [
-      { field: "offers.page_copy", value: "الدفع عند الاستلام والاستبدال خلال أسبوع", tag: "FACT", source: "سياسة المتجر" },
-    ];
-  }
-  if (agent === "agent_20") {
-    output.recommendations = [
-      `أوقف الخصم على السعر الأساسي ← ٦٩٩ جنيه هو السعر المسجّل في البراند برين ← لو الخصم مش بيزوّد الأوردرات هنحمي الهامش ← نحكم بعد أسبوع`,
-    ];
-    output.missing_information = ["CTR آخر ١٤ يوم من مدير الإعلانات"];
-  }
-  if (agent === "agent_26") {
-    output.summary = "مفيش تعارض [INFERENCE].";
-    output.recommendations = [];
-  }
-  return output;
-}
+// The roster 0027 puts every workspace on: twenty agents, numbered 8 through 27. The order is
+// the roster's own, not the agent number — stage 11 is the reasoning engine, stage 18 the copy.
+const STAGES = STAGE_AGENTS.map((agent, i) => ({ stage_no: 8 + i, agent_key: agent }));
 
 /** A model that answers with the compliant output for one stage, every time. */
 function mockModel(agent: string, score = 9): ModelProvider {
@@ -111,7 +47,7 @@ function stageInput(agent: string, stageNo: number): StageInput {
     stageNo,
     agentKey: agent,
     promptText: `**الدور:** ${agent}.\n**المهمة:** نفّذ شغلك.`,
-    brandBrain: BRAIN,
+    brandBrain: FIXTURE_BRAIN,
     qualityThreshold: 85,
   };
 }
