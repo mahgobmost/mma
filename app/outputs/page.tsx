@@ -174,7 +174,7 @@ function Outputs() {
             <input id="product" className="field-input mt-1 w-full" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="T Ultra" />
 
             <label className="field-label mt-3 block" htmlFor="slots">السلات (JSON)</label>
-            <textarea id="slots" className="field-input mt-1 min-h-48 w-full font-mono text-xs" value={slotsText} onChange={(e) => setSlotsText(e.target.value)} />
+            <textarea id="slots" dir="ltr" className="field-input mt-1 min-h-48 w-full font-mono text-xs" value={slotsText} onChange={(e) => setSlotsText(e.target.value)} />
 
             <button onClick={buildLanding} disabled={landingBusy} className="btn btn-primary mt-3">
               {landingBusy ? "بيبني…" : "ابنِ الصفحة"}
@@ -219,7 +219,7 @@ function Outputs() {
             <input id="banned" className="field-input mt-1 w-full" value={bannedWords} onChange={(e) => setBannedWords(e.target.value)} placeholder="أرخص، مضمون ١٠٠٪" />
 
             <label className="field-label mt-3 block" htmlFor="posts">البوستات (JSON)</label>
-            <textarea id="posts" className="field-input mt-1 min-h-48 w-full font-mono text-xs" value={postsText} onChange={(e) => setPostsText(e.target.value)} />
+            <textarea id="posts" dir="ltr" className="field-input mt-1 min-h-48 w-full font-mono text-xs" value={postsText} onChange={(e) => setPostsText(e.target.value)} />
 
             <button onClick={buildSocial} disabled={socialBusy} className="btn btn-primary mt-3">
               {socialBusy ? "بيتحقق…" : "اتحقّق وطلع البوستات"}
@@ -238,7 +238,10 @@ function Outputs() {
                     </details>
                   </>
                 ) : (
-                  <p className="font-semibold">{social.message ?? "البوستات معدّتش"}</p>
+                  <p className="font-semibold">
+                    {social.message ?? "البوستات معدّتش"}
+                    {typeof social.kept === "number" ? ` — ${social.kept} بوست عدّى وفضل في الطابور` : ""}
+                  </p>
                 )}
                 {!!social.dropped?.length && (
                   <ul className="mt-2 list-disc pe-5 text-xs">
