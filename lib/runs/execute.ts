@@ -189,9 +189,13 @@ export function stageViolations(
     const rows = output.recommendations.filter((r) => String(r).trim());
     const columnsIn = (line: string): number => {
       const text = String(line).trim();
-      if (text.startsWith("{")) {
+      // The row's tags usually sit after the object, so the object is found inside the line
+      // rather than at its start.
+      const open = text.indexOf("{");
+      const close = text.lastIndexOf("}");
+      if (open >= 0 && close > open) {
         try {
-          const parsed = JSON.parse(text) as Record<string, unknown>;
+          const parsed = JSON.parse(text.slice(open, close + 1)) as Record<string, unknown>;
           return Object.keys(parsed).length;
         } catch {
           return 0;
