@@ -80,7 +80,12 @@ export function compliantOutput(agent: string): AgentOutput {
       out.recommendations = [`عمود البطارية: بوست أسبوعي على إنستجرام ${TAGS}`];
       break;
     case "agent_14":
-      out.recommendations = [`أنجل البطارية ← الساعة بتشتغل ٣ أيام في لقطة واحدة ← ريلز ← ٣٠ ثانية ${TAGS}`];
+      out.recommendations = [
+        `أنجل البطارية ← الساعة بتشتغل ٣ أيام في لقطة واحدة ← ريلز ← ٣٠ ثانية ${TAGS}`,
+        `H-01 ← «الساعة بتقطع في نص اليوم؟» ← سؤال مباشر ← بيسمّي المشكلة اللي بيعيشها كل يوم ← وسم INFERENCE ${TAGS}`,
+        `H-02 ← «جربتها ٣ أيام من غير شاحن» ← وعد قابل للتجربة ← وعد محدد بيتقاس ← وسم INFERENCE ${TAGS}`,
+        `H-03 ← «سيبك من الساعات اللي بتنام قبلك» ← مقارنة ← بيحط المنتج في مقابل اللي فشل معاه ← وسم INFERENCE ${TAGS}`,
+      ];
       break;
     case "agent_15":
       out.recommendations = [
@@ -183,6 +188,7 @@ export function incompleteOutput(agent: string): AgentOutput {
     case "agent_14":
       out.recommendations = [`أنجل البطارية ← ريلز ${TAGS}`];
       break;
+
     case "agent_15":
       out.recommendations = [`${JSON.stringify({ الهوك: "س", الجسم: "ص" })} ${TAGS}`];
       break;

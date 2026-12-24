@@ -221,6 +221,13 @@ export function stageViolations(
     }
   }
 
+  // Stage 14 also builds the hook library the video stage reads by id. Without it that stage has
+  // nothing to cite and invents a hook — which is exactly what it is told not to do.
+  if (agentKey === "agent_14") {
+    const hooks = output.recommendations.filter((r) => /H-\d{2}/.test(String(r)) && columns(String(r)) >= 4);
+    if (hooks.length < 3) out.push(`hook_library_missing: ${hooks.length} هوك مرقّم — المكتبة لازم ٣ على الأقل بالشكل H-NN ← النص ← النوع ← ليه بيوقف السكرول.`);
+  }
+
   // Stage 14: one message a team can repeat, in the audience's own words.
   if (agentKey === "agent_13") {
     const core = String(updateValue("messaging.core_message") ?? "").trim();
@@ -400,7 +407,7 @@ export function stageViolations(
     if (!lines.length) out.push("script_missing: مرحلة السكريبت لازم تطلع مشاهد في recommendations.");
     else if (scriptRows.length) out.push(`script_row_incomplete: ${scriptRows.length} سطر من ${lines.length} مش فيه ٤ خانات (المشهد ← الثانية ← النص على الشاشة ← التعليق الصوتي).`);
     if (!/ثانية|ثواني|٠–٣/.test(prose)) out.push("script_without_timing: مفيش توقيت بالثواني — السكريبت مش قابل للتصوير.");
-    if (!/هوك/.test(prose)) out.push("script_without_hook: مفيش هوك من المكتبة.");
+      if (!/H-\d{2}/.test(prose)) out.push("script_without_hook: مفيش هوك برقم من المكتبة (H-NN) — الهوك المخترع مرفوض.");
   }
 
   // Stage 27: the offer's numbers come from the brand brain, exactly like the landing page's.

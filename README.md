@@ -71,6 +71,9 @@ See `MIGRATIONS.md`. Apply with the Supabase CLI (`supabase db push`) or by runn
 
 ## Rules that are code, not promises
 
+- **مفيش مرحلة بتقرا مرحلة جاية بعدها.** جدول «مين بيقرا مين» في `lib/runs/dependencies.ts`، وتست بيقارنه بترتيب التنفيذ ويفشل البناء لو فيه اعتمادية على مرحلة متأخرة. الترتيب نفسه ما اتحركش في ٢٥ ديسمبر لأنه كان سليم أصلاً: حدود البراند (المرحلة ١١) قبل الرسائل (١٢)، والسكريبت (١٦) بعد الأنجلز (١٥) وقبل الكوبي (١٨). اللي اتغيّر إن مرحلة الكريتيف بقت تطلّع **مكتبة هوكات مرقّمة (H-01 …)**، ومرحلة السكريبت بقت تاخد الهوك بالرقم ده — مش بتخترعه.
+
+
 - Tagged claims: `FACT` / `INFERENCE` / `ASSUMPTION` / `MISSING` on every Brand Brain field, with source and confidence.
 - `FACT` without a named source is rejected before write (`lib/brand-brain/rules.ts`).
 - History is append-only; every write creates a new version with a diff and a reason.
