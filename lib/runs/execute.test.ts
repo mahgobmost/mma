@@ -146,8 +146,9 @@ describe("the executor keeps the prompt verbatim", () => {
     expect(result.status).toBe("failed");
     if (result.status === "failed") {
       expect(result.reason).toBe("quota_exhausted");
-      expect(result.error).toContain("00:00 UTC");
-      expect(result.error).toContain("٢ الفجر");
+      expect(result.error).toContain("الكوتة");
+      // The message no longer promises a time: the reset did not happen at 00:00 UTC.
+      expect(result.error).not.toContain("00:00 UTC");
     }
   });
 
@@ -166,7 +167,7 @@ describe("the executor keeps the prompt verbatim", () => {
         return { text: seen.length === 1 ? "عذرًا، هكتب كلام عادي" : JSON.stringify(validOutput), tokensIn: 1, tokensOut: 1, provider: "stub" };
       },
     };
-    const result = await executeStage(input, { provider: proseThenJson, judge: judgeStub(), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: proseThenJson, judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     // The content was never judged — the call failed to produce the shape — so a retry is
     // the right answer, and the second answer is what gets scored.
     expect(seen).toHaveLength(2);
@@ -224,7 +225,7 @@ describe("the consistency critic has to deliver a verdict, not announce one", ()
 
 describe("every model call is recorded", () => {
   it("records the writer and the judge, with their own token counts", async () => {
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     expect(result.calls?.map((c) => c.kind)).toEqual(["writer", "judge"]);
     const writer = result.calls?.[0];
     expect(writer?.promptTokens).toBe(11);
@@ -242,7 +243,7 @@ describe("every model call is recorded", () => {
         return { text: n === 1 ? "مش JSON" : JSON.stringify(validOutput), tokensIn: 5, tokensOut: 6, provider: "stub" };
       },
     };
-    const result = await executeStage(input, { provider: proseThenJson, judge: judgeStub(), limit: dailyLimitState(0) });
+    const result = await executeStage(input, { provider: proseThenJson, judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
     const kinds = result.calls?.map((c) => `${c.kind}:${c.outcome}`);
     expect(kinds).toEqual(["writer:parse_error", "repair:ok", "judge:ok"]);
   });

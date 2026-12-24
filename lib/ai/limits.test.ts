@@ -24,9 +24,10 @@ describe("daily request cap", () => {
     expect(isQuotaError("model_request_failed:empty_response:keys=response")).toBe(false);
   });
 
-  it("tells the user when it comes back, in their own language", () => {
-    expect(QUOTA_MESSAGE).toContain("00:00 UTC");
-    expect(QUOTA_MESSAGE).toContain("٢ الفجر");
+  it("says the allowance is gone, without promising a time that was not true", () => {
+    expect(QUOTA_MESSAGE).toContain("الكوتة");
+    expect(QUOTA_MESSAGE).toContain("هيكمّل");
+    expect(QUOTA_MESSAGE).not.toContain("00:00 UTC");
   });
 
   it("never reports a negative remainder for bad input", () => {
