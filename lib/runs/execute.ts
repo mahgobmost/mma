@@ -90,6 +90,17 @@ for (const key of DISTRIBUTION_AGENTS) {
   ];
 }
 
+// The two stages that build a table say so once, in the shape a small model can hold: a JSON
+// object per row, its keys naming the columns. The separators are the code's problem.
+for (const key of ["agent_14", "agent_15"]) {
+  STAGE_CONTRACT[key] = [
+    ...(STAGE_CONTRACT[key] ?? []),
+    "لو المخرج جدول: كل سطر في recommendations يبقى JSON object في سطر واحد، ومفاتيحه هي أسماء الخانات.",
+    "شكل مقبول: {\"الخانة\": \"القيمة\", \"الخانة التانية\": \"القيمة\"} — من غير أي كلام قبله أو بعده.",
+    "الفاصل «←» مقبول برضه، بس JSON أوضح ومفيش خانات بتضيع.",
+  ];
+}
+
 /** Words that announce the review instead of doing it. */
 const INTENT_ONLY = /(هيراجع|هتراجع|سيتم مراجعة|سيقوم بمراجعة|هيقوم بمراجعة|سيتم التحقق|will review|will be reviewed|is going to review)/i;
 /** A verdict: either a named conflict or an explicit "none". */
@@ -169,14 +180,28 @@ export function stageViolations(
     }
   }
 
-  // Stages 15 and 17: the matrix and the calendar are tables. A paragraph is not a table,
-  // and "←" is how the prompt tells the model to separate the columns.
+  // The creative matrix and the copy table are tables. A paragraph is not a table, and a
+  // model that writes one loses every row. Two shapes are accepted: a line separated with
+  // "←", or a JSON object whose keys name the columns — the second is what a small model can
+  // actually hold, and the shape is the code's business, not the model's.
   if (agentKey === "agent_14" || agentKey === "agent_15") {
     const need = agentKey === "agent_14" ? 3 : 6;
     const rows = output.recommendations.filter((r) => String(r).trim());
-    const bad = rows.filter((r) => (String(r).match(/←/g) ?? []).length < need);
+    const columnsIn = (line: string): number => {
+      const text = String(line).trim();
+      if (text.startsWith("{")) {
+        try {
+          const parsed = JSON.parse(text) as Record<string, unknown>;
+          return Object.keys(parsed).length;
+        } catch {
+          return 0;
+        }
+      }
+      return (text.match(/←/g) ?? []).length + 1;
+    };
+    const bad = rows.filter((r) => columnsIn(r) < need + 1);
     if (!rows.length) out.push(`missing_table_rows: المرحلة دي لازم تطلع جدول في recommendations.`);
-    else if (bad.length) out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«←» (${String(bad[0]).slice(0, 60)}).`);
+    else if (bad.length) out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات — إما مفصولة بـ«←» أو JSON object بمفاتيح (${String(bad[0]).slice(0, 60)}).`);
   }
 
   // Stages 12 and 17: the banned words are the brand's, set by the stage before them.

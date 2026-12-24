@@ -400,3 +400,32 @@ describe("a review that names a conflict also says what to write instead", () =>
     expect(stageViolations("agent_26", base as never)).toHaveLength(0);
   });
 });
+
+describe("a table row may be JSON, and the code reads its columns", () => {
+  const base = {
+    summary: "ملخص", business_goal: "هدف", reasoning: "سبب", frameworks_used: [], confidence: 80,
+    facts: [], assumptions: [], missing_information: [], next_action: "agent_16",
+    brand_brain_updates: [], quality_score: 9, sources: [],
+  };
+
+  it("accepts a JSON row with enough keys", () => {
+    const row = JSON.stringify({ القناة: "إنستجرام", الرحلة: "واعي", الهوك: "س", الجسم: "ص", الدليل: "ع", الملاحظة: "ف", الشكل: "ق" });
+    const out = { ...base, recommendations: [`${row} [قناة: إنستجرام] [رحلة: واعي]`] };
+    expect(stageViolations("agent_15", out as never)).toEqual([]);
+  });
+
+  it("still refuses a plain sentence", () => {
+    const out = { ...base, recommendations: ["بوست حلو على إنستجرام [قناة: إنستجرام] [رحلة: واعي]"] };
+    expect(stageViolations("agent_15", out as never).join(" ")).toContain("table_rows_incomplete");
+  });
+
+  it("accepts the arrow shape as before", () => {
+    const out = { ...base, recommendations: ["أ ← ب ← ج ← د ← هـ ← و ← ز [قناة: إنستجرام] [رحلة: واعي]"] };
+    expect(stageViolations("agent_15", out as never)).toEqual([]);
+  });
+
+  it("accepts a channel and a journey in one bracket", () => {
+    const out = { ...base, recommendations: ["أ ← ب ← ج ← د ← هـ ← و ← ز [قناة: إنستجرام | رحلة: واعي]"] };
+    expect(stageViolations("agent_15", out as never)).toEqual([]);
+  });
+});
