@@ -320,10 +320,12 @@ export function stageViolations(
   const lines = output.recommendations.filter((r) => String(r).trim());
   const prose = [output.summary, output.business_goal, output.reasoning, ...lines].join(" \n ");
 
-  // Stage 8: research is evidence or a named gap. A stage that produces neither produced nothing.
+  // Stage 8: research is evidence or a named gap. A stage that produces neither produced
+  // nothing — the rule is that it must not be empty, not that it must reach some quota of
+  // items, which the roster never asked for and a short honest answer would fail.
   if (agentKey === "agent_8") {
     const evidence = (output.facts?.length ?? 0) + (output.missing_information?.length ?? 0);
-    if (evidence < 3) out.push(`research_thin: ${evidence} بند بين حقيقة ومعلومة ناقصة — البحث لازم ٣ على الأقل.`);
+    if (evidence === 0) out.push("research_empty: مفيش ولا حقيقة بمصدر ولا معلومة ناقصة — ده مخرج فاضي.");
   }
 
   // Stage 9: the audience stage writes the audience. Anything else is another stage's job.
