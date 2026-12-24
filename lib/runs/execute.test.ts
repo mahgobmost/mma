@@ -199,7 +199,7 @@ describe("the consistency critic has to deliver a verdict, not announce one", ()
   const criticOutput = (patch: Record<string, unknown>) => ({ ...validOutput, ...patch });
 
   it("accepts a review that names its conflicts", () => {
-    const out = criticOutput({ summary: "تعارض: المرحلة 13 ↔ المرحلة 15 — «ضمان 14 يوم» / «استبدال خلال 30 يوم»" });
+    const out = criticOutput({ summary: "تعارض: المرحلة 13 ↔ المرحلة 15 — «ضمان 14 يوم» / «استبدال خلال 30 يوم» — معدّل: استبدال خلال 14 يوم" });
     expect(stageViolations("agent_26", out as never)).toHaveLength(0);
   });
 
