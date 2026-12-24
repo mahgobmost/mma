@@ -228,20 +228,28 @@ describe("a whole run, with a mock model", () => {
     expect(firstStageToRun(stages)?.stage_no).toBe(8);
   });
 
-  // Pinned on purpose: a stage nobody judges is stored done at the score the model gave
-  // itself, and the 85 gate is never compared to that number. It is labelled "the model's
-  // own score" on screen and in the report, so the reader is not misled — but only the three
-  // judged stages can fail the gate. If that changes, this test is the place it shows.
-  it("does not gate a self-scored stage on its own score, and says so in the verdict", async () => {
-    const result = await executeStage(stageInput("agent_8", 8), {
+  // The owner's rule: the judge is the gate, and the model's own score is a floor. A stage
+  // that marks its own work below 6/10 keeps its text and goes to a human — it never passes
+  // as done in silence, and it is never failed on the model's word alone.
+  it("flags a stage whose model scored itself below the floor, judge or no judge", async () => {
+    const unjudged = await executeStage(stageInput("agent_8", 8), {
       provider: mockModel("agent_8", 4),
       judge: mockJudge(),
       limit: dailyLimitState(0),
     });
-    expect(result.status).toBe("done");
-    if (result.status === "done") {
-      expect(result.judge.judged).toBe(false);
-      expect(result.judge.percent).toBe(40);
+    expect(unjudged.status).toBe("needs_retry");
+    if (unjudged.status === "needs_retry") {
+      expect(unjudged.reason).toBe("self_score_floor");
+      expect(unjudged.output).toBeTruthy();
     }
+
+    // agent_15 is judged: the judge passes it at 90%, and the floor still holds it back.
+    const judged = await executeStage(stageInput("agent_15", 17), {
+      provider: mockModel("agent_15", 5),
+      judge: mockJudge(9),
+      limit: dailyLimitState(0),
+    });
+    expect(judged.status).toBe("needs_retry");
+    if (judged.status === "needs_retry") expect(judged.reason).toBe("self_score_floor");
   });
 });

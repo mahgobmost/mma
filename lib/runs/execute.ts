@@ -325,8 +325,23 @@ function tokenOrNull(v: unknown): number | null {
 
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[] }
-  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
+  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate" | "self_score_floor"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
   | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
+
+/**
+ * The model's own score is not a gate — it is unstable, and a writer marking itself low is not
+ * proof the work is bad. But it is a signal, and silence about it is what let a stage pass at
+ * 4/10 while nobody noticed the judge was never recording a verdict at all. Below the floor the
+ * stage keeps its text and is flagged for a human, even when an independent judge passed it.
+ * It never fails on its own.
+ */
+export const SELF_SCORE_FLOOR = 6;
+
+function selfScoreFloor(output: AgentOutput): string | null {
+  const score = Number((output as { quality_score?: unknown })?.quality_score);
+  if (!Number.isFinite(score) || score >= SELF_SCORE_FLOOR) return null;
+  return `self_score_floor: الموديل قيّم شغله ${score}/10 والأرضية ${SELF_SCORE_FLOOR} — المرحلة تتعلم للمراجعة ومش بتعدّي done.`;
+}
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
 export function contractInstruction(agentKey?: string): string {
@@ -511,6 +526,20 @@ export async function executeStage(
   const judgedStages = deps.judgeStages ?? JUDGED_STAGES;
   if (!judgedStages.has(String(input.agentKey))) {
     const selfPercent = Math.max(0, Math.min(100, Math.round((Number(output.quality_score) || 0) * 10)));
+    const floor = selfScoreFloor(output);
+    if (floor) {
+      return {
+        status: "needs_retry",
+        reason: "self_score_floor",
+        errors: [floor],
+        raw: text,
+        percent: selfPercent,
+        output,
+        calls,
+        tokensIn,
+        tokensOut,
+      };
+    }
     return {
       status: "done",
       output,
@@ -562,6 +591,24 @@ export async function executeStage(
       // The text stays with the result: the stage is flagged, not thrown away, and the run
       // continues on what was actually written.
       output,
+      tokensIn,
+      tokensOut,
+    };
+  }
+
+  // The judge passed it, but the writer does not believe in its own answer. That is not a
+  // failure — it is a stage a person should read before the chain builds on it.
+  const floor = selfScoreFloor(output);
+  if (floor) {
+    return {
+      status: "needs_retry",
+      reason: "self_score_floor",
+      errors: [floor],
+      raw: text,
+      percent: judged.verdict.percent,
+      judge: judged.verdict,
+      output,
+      calls,
       tokensIn,
       tokensOut,
     };

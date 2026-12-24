@@ -4,7 +4,7 @@
 // things: a validated output stored with its own claims/missing/assumptions, or a
 // failure with a reason. There is no third "looks fine" path.
 import type { AgentOutput } from "./output-contract";
-import type { StageResult } from "./execute";
+import { SELF_SCORE_FLOOR, type StageResult } from "./execute";
 
 export type StoredScore = {
   /** The rubric profile this stage was judged on. */
@@ -93,20 +93,22 @@ export function stageWriteFromResult(
     };
   }
 
-  if (result.status === "needs_retry" && result.reason === "quality_gate") {
+  if (result.status === "needs_retry" && (result.reason === "quality_gate" || result.reason === "self_score_floor")) {
     const reason = result.errors.join(" · ");
     const percent = result.percent ?? (result.judge ? result.judge.percent : null);
     const threshold = opts.threshold;
+    const out = result.output;
     // The flagged note describes THIS attempt, scored on the brand brain as it is now:
     // an old reason would point the reviewer at a problem that may already be fixed.
-    const human = percent !== null && threshold !== undefined
-      ? `مراجعة بشرية: المخرج أخد ${percent}% والمطلوب ${threshold}% — ${result.errors.join(" · ")}`
-      : `مراجعة بشرية: ${reason}`;
+    const human = result.reason === "self_score_floor"
+      ? `مراجعة بشرية: الموديل قيّم شغله ${out?.quality_score ?? "—"}/10 والأرضية ${SELF_SCORE_FLOOR} — ${result.errors.join(" · ")}`
+      : percent !== null && threshold !== undefined
+        ? `مراجعة بشرية: المخرج أخد ${percent}% والمطلوب ${threshold}% — ${result.errors.join(" · ")}`
+        : `مراجعة بشرية: ${reason}`;
     // A below-threshold stage is flagged, never rejected: the run continues on it and
     // every later output carries that fact. It keeps its own text, claims and breakdown,
     // because a flagged input with no text would leave the next stage building on nothing
     // — and a human deciding "retry or keep it" has to read what was actually written.
-    const out = result.output;
     return {
       stageStatus: "flagged",
       row: {
