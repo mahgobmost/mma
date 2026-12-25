@@ -126,11 +126,11 @@ export function renderLanding(
   const palette = PALETTES.find((p) => p.key === o.palette) ?? PALETTES[0]!;
   const off = discountPercent(facts.price, facts.wasPrice);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
+  const dropped = new Set<string>();
+  const clean = (t: string): string => cleanText(t, dropped);
   const ctas = (copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)]).map((c) => clean(c));
   const cta = (i: number): string => esc(ctas[i % ctas.length] ?? ctas[0]!);
   const headerCta = esc(pick(bank.cta, o.ctaIndex));
-  const dropped = new Set<string>();
-  const clean = (t: string): string => cleanText(t, dropped);
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
   const trust = (facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)]).map((t) => clean(t));
