@@ -6,14 +6,14 @@ describe("skill library", () => {
   import { CLICHES, LIBRARY, combine, clicheHits, normalizeArabic, platformGuidance, retrieve } from "./library";
 
   it("the library is 807 items and every file is counted from itself", () => {
-    expect(LIBRARY.total).toBe(807);
-    expect(LIBRARY.hooks).toBe(300);
-    expect(LIBRARY.angles).toBe(120);
-    expect(LIBRARY.frameworks).toBe(40);
-    expect(LIBRARY.segments).toBe(60);
-    expect(LIBRARY.objections).toBe(80);
+    expect(LIBRARY.total).toBe(1227);
+    expect(LIBRARY.hooks).toBe(400);
+    expect(LIBRARY.angles).toBe(180);
+    expect(LIBRARY.frameworks).toBe(60);
+    expect(LIBRARY.segments).toBe(100);
+    expect(LIBRARY.objections).toBe(180);
     expect(LIBRARY.platforms).toBe(7);
-    expect(LIBRARY.cliches).toBe(200);
+    expect(LIBRARY.cliches).toBe(300);
   });
 
     it("retrieval returns pools that fit the request, never the whole library", () => {
