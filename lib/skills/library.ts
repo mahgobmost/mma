@@ -399,7 +399,9 @@ export function clicheHits(text: string): ClicheItem[] {
       continue;
     }
     const parts = phrase.split(" ").filter(Boolean);
-    if (!parts.length) continue;
+    // A short phrase is too easy to reach with two edits, so fuzzy matching only applies to phrases
+    // long enough that a two-letter difference is still the same phrase.
+    if (!parts.length || phrase.length < 10) continue;
     const width = parts.length;
     for (let i = 0; i + width <= words.length; i += 1) {
       const window = words.slice(i, i + width).join(" ");
