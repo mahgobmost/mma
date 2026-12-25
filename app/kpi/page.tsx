@@ -5,6 +5,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { buildKpis, meetsTarget, type Kpi } from "@/lib/kpi/score";
+import { splitCoverage } from "@/lib/brand/coverage";
 
 type Run = { id: string; status: string; created_at: string };
 type Stage = { run_id: string; status: string };
@@ -17,6 +18,7 @@ function KpiPage() {
   const [stages, setStages] = useState<Stage[]>([]);
   const [calls, setCalls] = useState<Call[]>([]);
   const [brain, setBrain] = useState<{ filled: number; total: number }>({ filled: 0, total: 0 });
+  const [coverage, setCoverage] = useState<{ inputs: { percent: number | null; filled: number; total: number }; outputs: { percent: number | null; filled: number; total: number } } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -38,6 +40,17 @@ function KpiPage() {
       const f = await sb.from("brand_brain_fields").select("id", { count: "exact", head: true }).eq("project_id", id);
       if (f.error) setError(f.error.message);
       filled = f.count ?? 0;
+    }
+    if (id) {
+      // The denominator is split: a page can fill an input, and only a stage can fill an output.
+      const [defRows, fieldRows] = await Promise.all([
+        sb.from("brand_brain_field_defs").select("section_key,field_key").limit(1000),
+        sb.from("brand_brain_fields").select("section_key,field_key").eq("project_id", id).limit(2000),
+      ]);
+      const have = new Set(((fieldRows.data ?? []) as Array<{ section_key: string; field_key: string }>).map((r) => `${r.section_key}.${r.field_key}`));
+      const states = ((defRows.data ?? []) as Array<{ section_key: string; field_key: string }>).map((d) => ({ section: d.section_key, filled: have.has(`${d.section_key}.${d.field_key}`) }));
+      const split = splitCoverage(states);
+      setCoverage({ inputs: split.inputs, outputs: split.outputs });
     }
     setBrain({ filled, total: defs.count ?? 0 });
   }, []);
@@ -89,6 +102,20 @@ function KpiPage() {
           );
         })}
       </section>
+      {coverage && (
+        <section className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="border border-line p-3">
+            <p className="text-xs text-muted">مدخلات البرين (بتتعبأ من صفحاته أو منك)</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{coverage.inputs.percent === null ? "مفيش داتا" : `${coverage.inputs.percent}%`}</p>
+            <p className="mt-1 text-xs text-muted">{coverage.inputs.filled} من {coverage.inputs.total} حقل</p>
+          </div>
+          <div className="border border-zinc-300 p-3">
+            <p className="text-xs text-muted">مخرجات المراحل (مش بتتعبأ غير لما السلسلة تشتغل)</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{coverage.outputs.percent === null ? "مفيش داتا" : `${coverage.outputs.percent}%`}</p>
+            <p className="mt-1 text-xs text-muted">{coverage.outputs.filled} من {coverage.outputs.total} حقل</p>
+          </div>
+        </section>
+      )}
       <p className="mt-4 text-xs text-muted">
         الأرقام من `runs` · `run_stages` · `stage_calls` · `brand_brain_fields`. اللي مش مقاس بيقول «مفيش داتا» — مش صفر.
       </p>
