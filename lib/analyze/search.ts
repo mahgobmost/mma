@@ -31,7 +31,7 @@ export type SearchOutcome = {
 
 /** Sites that answer about the word, not about the product: time, definitions, encyclopedias. */
 const OFF_TOPIC_DOMAINS = [
-  "time.is", "analogueclock.com", "timeanddate.com", "vclock.com", "clocktab.com",
+  "time.is", "analogueclock.com", "timeanddate.com", "vclock.com", "v-clock.com", "clocktab.com",
   "wikipedia.org", "wiktionary.org", "dictionary.cambridge.org", "almaany.com", "mo3jam.com",
   "youtube.com", "facebook.com", "pinterest.com", "quora.com",
 ];
@@ -60,8 +60,10 @@ export function isRelevant(result: SearchResult, terms: string[]): boolean {
     }
   })();
   if (OFF_TOPIC_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`))) return false;
+  if (/(^|[.-])(clock|timer|alarm|time|timezone)([.-]|$)/i.test(domain)) return false;
   const haystack = `${result.title} ${result.snippet} ${result.url}`.toLowerCase();
-  return terms.some((t) => haystack.includes(t));
+  const hits = terms.filter((t) => haystack.includes(t)).length;
+  return hits >= Math.min(2, terms.length);
 }
 
 /** Fewer than this many relevant results is not evidence, it is noise with a source attached. */

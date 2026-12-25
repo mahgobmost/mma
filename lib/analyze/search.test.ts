@@ -13,6 +13,12 @@ describe("isRelevant", () => {
 
   it("rejects a clock site that only shares the word ساعة", () => {
     expect(isRelevant({ title: "Time.is - الوقت بالضبط", url: "https://time.is/ar/", snippet: "مزامنة مع وقت الساعة الذرية" }, terms)).toBe(false);
+    expect(isRelevant({ title: "المؤقت - عدّاد الوقت", url: "https://v-clock.com/timer/", snippet: "اضبط الساعة والدقيقة" }, terms)).toBe(false);
+  });
+
+  it("needs two core terms, because one shared word is a coincidence", () => {
+    expect(isRelevant({ title: "الساعة الآن", url: "https://example.com/clock", snippet: "ساعة رقمية" }, terms)).toBe(false);
+    expect(isRelevant({ title: "ساعة ذكية للبيع", url: "https://shop.example/watch", snippet: "ساعة ذكية بشياكة" }, terms)).toBe(true);
   });
 
   it("rejects an encyclopedia entry", () => {
