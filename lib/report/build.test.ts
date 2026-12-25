@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SECTIONS, buildReport, escapeHtml, type ReportInput } from "./build";
+import { buildBrief } from "./brief";
 
 const base: ReportInput = {
   project: { name: "XT Stores", country: "EG" },
