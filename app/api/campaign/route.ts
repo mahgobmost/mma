@@ -7,23 +7,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
-import anglesData from "../../../lib/skills/data/angles.json";
-import objectionsData from "../../../lib/skills/data/objections.json";
-import segmentsData from "../../../lib/skills/data/segments.json";
-
-// Only the three name lists are read here: importing the whole library would parse the hooks and
-// the cliché blacklist on every request for nothing.
-const ANGLES = (anglesData as { items: Array<{ id: string; name_ar: string }> }).items;
-const OBJECTIONS = (objectionsData as { items: Array<{ id: string; objection_ar: string }> }).items;
-const SEGMENTS = (segmentsData as { items: Array<{ id: string; name_ar: string }> }).items;
-
-/** The ids stored with a copy are the library's, so the page can show the names a person reads. */
-const nameOf = (kind: "angle" | "objection" | "segment", id: string | null): string | null => {
-  if (!id) return null;
-  if (kind === "angle") return ANGLES.find((a) => a.id === id)?.name_ar ?? id;
-  if (kind === "objection") return OBJECTIONS.find((o) => o.id === id)?.objection_ar ?? id;
-  return SEGMENTS.find((s) => s.id === id)?.name_ar ?? id;
-};
 
 export const dynamic = "force-dynamic";
 
@@ -89,8 +72,8 @@ export async function GET(request: Request) {
   // The angles that actually produced the stock, with the audience each was written for.
   const byAngle = new Map<string, { angle: string; segment: string; objection: string; count: number; example: string }>();
   for (const row of unique) {
-    const angle = nameOf("angle", row.angle) ?? "عام";
-    const entry = byAngle.get(angle) ?? { angle, segment: nameOf("segment", row.segment) ?? "—", objection: nameOf("objection", row.objection) ?? "—", count: 0, example: row.hook };
+    const angle = row.angle ?? "عام";
+    const entry = byAngle.get(angle) ?? { angle, segment: row.segment ?? "—", objection: row.objection ?? "—", count: 0, example: row.hook };
     entry.count += 1;
     byAngle.set(angle, entry);
   }
@@ -116,9 +99,9 @@ export async function GET(request: Request) {
       cta: row.cta,
       why: whyFor(row),
       shape: row.hook_type ?? null,
-      angle: nameOf("angle", row.angle),
-      objection: nameOf("objection", row.objection),
-      segment: nameOf("segment", row.segment),
+      angle: row.angle,
+      objection: row.objection,
+      segment: row.segment,
       awareness: row.awareness,
       framework: row.framework,
     })),
@@ -131,9 +114,9 @@ export async function GET(request: Request) {
 /** Why this copy exists, in the owner's words: the angle it takes and the objection it closes. */
 function whyFor(row: Row): string {
   const parts = [
-    row.angle ? `الزاوية: ${nameOf("angle", row.angle)}` : "",
-    row.objection ? `بتقفل اعتراض: ${nameOf("objection", row.objection)}` : "",
-    row.segment ? `للشريحة: ${nameOf("segment", row.segment)}` : "",
+    row.angle ? `الزاوية: ${row.angle}` : "",
+    row.objection ? `بتقفل اعتراض: ${row.objection}` : "",
+    row.segment ? `للشريحة: ${row.segment}` : "",
     row.awareness ? `مرحلة: ${row.awareness}` : "",
   ].filter(Boolean);
   return parts.join(" · ") || "مفيش تركيبة مسجلة";

@@ -402,10 +402,6 @@ export function clicheHits(text: string): ClicheItem[] {
     // A short phrase is too easy to reach with two edits, so fuzzy matching only applies to phrases
     // long enough that a two-letter difference is still the same phrase.
     if (!parts.length || phrase.length < 10) continue;
-    // Cheap prefilter: a phrase whose distinctive words are all absent cannot be a near match, and
-    // skipping it here keeps the edit-distance scan off the CPU path.
-    const distinctive = parts.filter((w) => w.length >= 4);
-    if (distinctive.length && !distinctive.some((w) => norm.includes(w.slice(0, Math.max(3, w.length - 1))))) continue;
     const width = parts.length;
     for (let i = 0; i + width <= words.length; i += 1) {
       const window = words.slice(i, i + width).join(" ");
