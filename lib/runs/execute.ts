@@ -17,6 +17,7 @@ import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
+import { normalizeOutputText, textQualityErrors } from "./text-quality";
 import { channelTagLine, journeyTagLine } from "../distribution";
 
 export { extractJson };
@@ -479,6 +480,22 @@ function selfScoreFloor(output: AgentOutput): string | null {
 }
 
 /** The contract instructions appended to every call. Never part of the prompt text itself. */
+/**
+ * The copy stages write for a channel, so the brand's voice is part of their order: Egyptian,
+ * not فصحى. It is a rule in the prompt and a check in the code, because the model wrote
+ * «اكتشفي» and «خلي إطلالتك» while being told the brand speaks Egyptian in general terms.
+ */
+const COPY_STAGES = new Set(["agent_15", "agent_16", "agent_17", "agent_18", "agent_19", "agent_20"]);
+
+const COPY_VOICE_RULES = [
+  "قواعد الكوبي — دي على كل مرحلة بتكتب نص لجمهور:",
+  "- الكوبي كله بالعامية المصرية اللي بنتكلم بها، مش بالفصحى.",
+  "- ممنوع: اكتشفي · استمتعي · أناقتك · خلي إطلالتك · يمكنك · بإمكانك · فورًا · لا تفوتي · احصلي على · تسوّقي · يرجى.",
+  "- استخدم: خدي · اطلبي · بتدوري · دلوقتي · شوف · جرب · تعالى · معاك · ليك.",
+  "- كل حقل نصي نص عادي جاهز للقراءة: ممنوع تحط كائن JSON جوه recommendations أو body.",
+  "- الإعلان يتكتب سطر تحت سطر (هوك / جسم / دليل / طلب)، مش كائن مفاتيح.",
+];
+
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
@@ -509,6 +526,7 @@ export function contractInstruction(agentKey?: string): string {
     "قاعدتين على السلسلة كلها، مش على مرحلة واحدة:",
     "- ممنوع تستخدم أي كلمة من messaging.banned_words في أي نص بتكتبه — القاعدة على كل مرحلة. (المحكّم والـQA بس هما اللي بيقتبسوا النص المخالف عشان يسمّوه.)",
     "- ممنوع تكرار سطر من مرحلة سابقة حرفيًا: نفس الرسالة على قناة تانية أو مرحلة رحلة تانية مرفوضة — كل مرحلة تقولها بطريقتها.",
+    ...(agentKey && COPY_STAGES.has(agentKey) ? ["", ...COPY_VOICE_RULES] : []),
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
 }
@@ -611,7 +629,11 @@ export async function executeStage(
     const validation = validateOutput(parsed);
     const test = selfTest(parsed);
     if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
-    else errors = allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+    else
+      errors = [
+        ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
+        ...textQualityErrors(input.agentKey, parsed as AgentOutput),
+      ];
   }
 
   // One corrective retry, quoting the exact validation errors back to the model. The
@@ -622,7 +644,13 @@ export async function executeStage(
     const shapeNote = errors.includes("unparseable")
       ? "Your previous answer was not a JSON object at all. Return ONE JSON object and nothing else: no prose, no explanation, no ``` fences."
       : `Your previous answer was rejected by the validator with these errors:\n- ${errors.join("\n- ")}`;
-    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}\nReturn the corrected JSON object only.`;
+    // Two of these are about the words, not the shape, and the model needs them spelled out:
+    // a JSON object inside a text field is the machine's shape leaking into the copy, and فصحى
+    // where the brand speaks Egyptian is the wrong voice. Neither is fixed by re-reading a key.
+    const wordingNote = errors.some((e) => e.startsWith("raw_json") || e.startsWith("msa_wording"))
+      ? "\nقواعد النص: كل حقل نصي لازم يكون نص عادي جاهز للقراءة — ممنوع تحط كائن JSON جوه أي حقل. والكوبي بالعامية المصرية: ممنوع «اكتشفي/استمتعي/أناقتك/فورًا/يمكنك/خلي إطلالتك»، واستخدم «خدي/اطلبي/بتدوري/دلوقتي»."
+      : "";
+    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}${wordingNote}\nReturn the corrected JSON object only.`;
     const repairStart = Date.now();
     try {
       const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input) });
@@ -640,7 +668,11 @@ export async function executeStage(
         const v2 = validateOutput(parsed);
         const t2 = selfTest(parsed);
         if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
-        else errors = allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+        else
+          errors = [
+            ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
+            ...textQualityErrors(input.agentKey, parsed as AgentOutput),
+          ];
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -656,7 +688,9 @@ export async function executeStage(
     return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut, calls };
   }
 
-  const output = parsed as AgentOutput;
+  // Stored text is what a person reads: a JSON blob left inside a field is rendered into
+  // lines here even when the retry could not talk the model out of it.
+  const output = normalizeOutputText(parsed as AgentOutput);
 
   // The writer is done; now somebody else reads it. A judge that cannot answer is a
   // retryable failure, not a rejected stage: nothing was judged.

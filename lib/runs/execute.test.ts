@@ -34,6 +34,7 @@ function stub(text: string, key = "stub"): ModelProvider {
 }
 
 import { rubricForAgent } from "./rubrics";
+import { judgeInstruction } from "./judge";
 // The judge only scores the dimensions the stage actually owns, so the stub answers with
 // exactly that profile's keys.
 const stageProfile = rubricForAgent(input.agentKey);
@@ -439,5 +440,55 @@ describe("a table row may be JSON, and the code reads its columns", () => {
   it("accepts a channel and a journey in one bracket", () => {
     const out = { ...base, recommendations: ["أ ← ب ← ج ← د ← هـ ← و ← ز [قناة: إنستجرام | رحلة: واعي]"] };
     expect(stageViolations("agent_15", out as never)).toEqual([]);
+  });
+});
+
+describe("the three defects that shipped in a real output are now refused", () => {
+  it("refuses a recommendation that is a raw JSON object, and says so", async () => {
+    const raw = {
+      ...validOutput,
+      recommendations: ['{"الهوك":"بتدوري على هدية؟","الجسم":"ساعة T Ultra بـ٦٩٩ جنيه"}'],
+    };
+    const result = await executeStage(input, { provider: stub(JSON.stringify(raw)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
+    expect(result.status).toBe("needs_retry");
+    if (result.status === "needs_retry") {
+      expect(result.errors.some((e) => e.startsWith("raw_json:recommendations[0]"))).toBe(true);
+    }
+  });
+
+  it("refuses فصحى in a copy stage and passes the same words to a non-copy stage", async () => {
+    const msa = { ...validOutput, recommendations: ["اكتشفي أناقة تليق بك، واطلبيها فورًا"] };
+    const copy = { ...input, agentKey: "agent_15" };
+    const copyProfile = rubricForAgent("agent_15");
+    const copyNine = Object.fromEntries(copyProfile.dimensions.map((d) => [d.key, 9]));
+    const refused = await executeStage(copy, { provider: stub(JSON.stringify(msa)), judge: judgeStub(copyNine), limit: dailyLimitState(0), judgeStages: new Set(["agent_15"]) });
+    expect(refused.status).toBe("needs_retry");
+    if (refused.status === "needs_retry") {
+      expect(refused.errors.some((e) => e.startsWith("msa_wording:"))).toBe(true);
+      expect(refused.errors.join(" ")).toContain("اكتشفي");
+    }
+
+    const analyst = await executeStage(input, { provider: stub(JSON.stringify(msa)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
+    expect(analyst.status).toBe("done");
+  });
+
+  it("stores readable lines, never a JSON blob, when the retry could not fix it", async () => {
+    const raw = {
+      ...validOutput,
+      recommendations: ['{"الهوك":"خدي شوف","الجسم":"سعر حلو"}'],
+    };
+    const analyst = await executeStage(input, { provider: stub(JSON.stringify(raw)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
+    // agent_8 is not a copy stage: no retry, but the blob is still rendered before storage.
+    expect(analyst.status).toBe("done");
+    if (analyst.status === "done") {
+      expect(analyst.output.recommendations[0]).toContain("الهوك: خدي شوف");
+      expect(analyst.output.recommendations[0]).not.toContain("{");
+    }
+  });
+
+  it("a judge that scores a defective output 9 still cannot pass it: the caps live in the rubric", () => {
+    const text = judgeInstruction(rubricForAgent("agent_15"));
+    expect(text).toMatch(/JSON خام[\s\S]*أقصى 4/);
+    expect(text).toMatch(/الفصحى[\s\S]*أقصى 5/);
   });
 });
