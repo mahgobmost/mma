@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { runPlugin, type PluginRow } from "../../../lib/plugins/run";
+
+export const dynamic = "force-dynamic";
+
+const KINDS = new Set(["source", "channel", "tool", "exporter"]);
+
+function client(token: string) {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+function bearer(request: Request): string {
+  const auth = request.headers.get("authorization") ?? "";
+  return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  let body: { action?: string; id?: string; key?: string; name?: string; kind?: string; description?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  const sb = client(token);
+
+  if (body.action === "run") {
+    if (!body.id) return NextResponse.json({ ok: false, code: "missing_id" }, { status: 400 });
+    const read = await sb.from("plugins").select("id,workspace_id,organization_id,key,name,kind,config,enabled").eq("id", body.id).maybeSingle();
+    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+    if (!read.data) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
+    const plugin = read.data as PluginRow & { enabled: boolean };
+    if (!plugin.enabled) return NextResponse.json({ ok: false, code: "disabled", message: "البلاگن مقفول — افتحه الأول." }, { status: 409 });
+    const outcome = await runPlugin(sb, plugin);
+    return NextResponse.json({ ok: outcome.ok, ...outcome });
+  }
+
+  const key = String(body.key ?? "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  const name = String(body.name ?? "").trim();
+  const kind = String(body.kind ?? "").trim();
+  if (!key || !name) return NextResponse.json({ ok: false, code: "missing_fields", message: "محتاج مفتاح واسم." }, { status: 400 });
+  if (!KINDS.has(kind)) return NextResponse.json({ ok: false, code: "bad_kind", message: "النوع لازم يكون source/channel/tool/exporter." }, { status: 400 });
+
+  const project = await sb.from("projects").select("workspace_id,organization_id").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!project.data) return NextResponse.json({ ok: false, code: "no_project" }, { status: 409 });
+  const ws = project.data as { workspace_id: string; organization_id: string };
+
+  const insert = await sb
+    .from("plugins")
+    .insert({ workspace_id: ws.workspace_id, organization_id: ws.organization_id, key, name, kind, description: String(body.description ?? "").trim() || null, enabled: false, is_builtin: false })
+    .select("id")
+    .single();
+  if (insert.error) return NextResponse.json({ ok: false, code: "insert_failed", message: insert.error.message }, { status: 400 });
+  return NextResponse.json({ ok: true, id: insert.data.id, enabled: false });
+}
+
+export async function PATCH(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  let body: { id?: string; enabled?: boolean };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  if (!body.id || typeof body.enabled !== "boolean") return NextResponse.json({ ok: false, code: "missing_fields" }, { status: 400 });
+  const upd = await client(token).from("plugins").update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq("id", body.id);
+  if (upd.error) return NextResponse.json({ ok: false, code: "update_failed", message: upd.error.message }, { status: 400 });
+  return NextResponse.json({ ok: true, id: body.id, enabled: body.enabled });
+}
