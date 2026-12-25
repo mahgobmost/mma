@@ -136,3 +136,43 @@ export function isServiceFact(phrase: string): boolean {
     return norm.includes(f) || f.includes(norm);
   });
 }
+
+/**
+ * Replacing a number instead of throwing the copy away. A number the product does not state is
+ * swapped for the closest number it does state (so «٧٩٩» becomes «٦٩٩», never a new invention); a
+ * sentence that carries a number with nothing to swap it for is removed, because a sentence without
+ * the number is still usable copy. Only a hook or a CTA that cannot be repaired is left to fail.
+ */
+export function repairNumbers(copy: Copy, allowedNumbers: string[]): { copy: Copy; replaced: string[]; droppedSentences: string[] } {
+  const allowed = allowedNumbers.filter((n) => /^[0-9]+$/.test(n)).map((n) => ({ raw: n, value: Number(n) }));
+  const replaced: string[] = [];
+  const droppedSentences: string[] = [];
+
+  const fixSentence = (sentence: string): string | null => {
+    const numbers = toAsciiDigits(sentence).match(/\d[\d,٫.]{0,6}/g) ?? [];
+    const bad = numbers.map((n) => n.replace(/[.,]$/, "").replace(/,/g, "")).filter((n) => !allowedNumbers.includes(n));
+    if (!bad.length) return sentence;
+    if (!allowed.length) return null;
+    let out = sentence;
+    for (const n of bad) {
+      const target = allowed.reduce((best, cand) => (Math.abs(cand.value - Number(n)) < Math.abs(best.value - Number(n)) ? cand : best), allowed[0]!);
+      const pattern = new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      if (pattern.test(out)) {
+        out = out.replace(pattern, target.raw);
+        replaced.push(`${n}→${target.raw}`);
+      }
+    }
+    const left = toAsciiDigits(out).match(/\d[\d,٫.]{0,6}/g) ?? [];
+    const stillBad = left.map((n) => n.replace(/[.,]$/, "").replace(/,/g, "")).filter((n) => !allowedNumbers.includes(n));
+    return stillBad.length ? null : out;
+  };
+
+  const parts = copy.body.split(/(?<=[.!؟])\s+/);
+  const kept: string[] = [];
+  for (const sentence of parts) {
+    const fixed = fixSentence(sentence);
+    if (fixed === null) droppedSentences.push(sentence.trim().slice(0, 80));
+    else kept.push(fixed);
+  }
+  return { copy: { ...copy, body: kept.join(" ") || copy.body }, replaced, droppedSentences };
+}

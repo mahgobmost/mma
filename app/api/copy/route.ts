@@ -12,7 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
-import { ALLOWED_NUMBERS, consistency, guardCopy, repairCliches, type Copy } from "../../../lib/copy/guard";
+import { ALLOWED_NUMBERS, consistency, guardCopy, repairCliches, repairNumbers, type Copy } from "../../../lib/copy/guard";
 import { similarity } from "../../../lib/copy/variety";
 import { SHAPE_SHARE_MAX, clicheShare, fingerprint, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
 import { LIBRARY, combine, platformGuidance, retrieve, type Combo } from "../../../lib/skills/library";
@@ -228,6 +228,7 @@ export async function POST(request: Request) {
   const byTemplate = new Map<string, Copy[]>();
   let combinationRepeats = 0;
   let repairedCount = 0;
+  let numbersRepaired = 0;
   let repairedRejected = 0;
 
   const all: Array<Copy & { violations: string[] }> = [];
@@ -381,6 +382,17 @@ export async function POST(request: Request) {
           repairedRejected += 1;
         }
       }
+      // 2b. A number the product does not state is replaced by one it does, or the sentence that
+      // carries it is removed — the copy is not thrown away over a figure.
+      if (guarded.violations.some((v) => v.startsWith("رقم_مش_من_مصدره"))) {
+        const fixed = repairNumbers(candidate, allowedNumbers);
+        if (fixed.replaced.length || fixed.droppedSentences.length) {
+          candidate = fixed.copy;
+          guarded = guardCopy(candidate, allowedNumbers);
+          numbersRepaired += 1;
+          for (const r of fixed.replaced) bump(`رقم_مستبدل_${r.split("→")[1]}`);
+        }
+      }
       if (guarded.violations.length) {
         rejected += 1;
         for (const v of guarded.violations) bump(v.split(":")[0]!.trim());
@@ -501,7 +513,7 @@ export async function POST(request: Request) {
     duplicates_dropped: dropped,
     shape_balance: { blocked: shapeBlocked, cap_per_shape: shapeCap, shapes_used: shapeCounts.size },
     rejection_reasons: rejectionReasons,
-    repair: { cliches_repaired: repairedCount, still_rejected: repairedRejected, combination_repeats: combinationRepeats },
+    repair: { cliches_repaired: repairedCount, numbers_repaired: numbersRepaired, still_rejected: repairedRejected, combination_repeats: combinationRepeats },
     templates: {
       in_db_pool: templateRows.length,
       by_shape: templateRows.reduce<Record<string, number>>((acc, r) => { const k = r.shape ?? "unknown"; acc[k] = (acc[k] ?? 0) + 1; return acc; }, {}),
