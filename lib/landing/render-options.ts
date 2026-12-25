@@ -335,9 +335,10 @@ h2{font-size:22px;margin:0 0 12px}
 .sticky .btn{width:auto;padding:12px 18px}
 footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
-${typeCss}
 ${skin.head}
 @media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
+/* what the merchant set for one element wins, including on a phone */
+${typeCss}
 </style></head><body>
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
 <header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>

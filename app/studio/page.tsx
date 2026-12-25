@@ -248,7 +248,10 @@ export default function StudioPage() {
     <div style={{ display: "grid", gridTemplateColumns: "340px 1fr", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
       <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto" }}>
         <h1 style={{ fontSize: 18, margin: "0 0 4px" }}>إعدادات اللاندنج</h1>
-        <p style={{ fontSize: 12, color: "#5a6472", margin: "0 0 10px" }}>{FIELDS.length} إعداد في {GROUPS.length} مجموعات · {schemaCount().toLocaleString("en-US")} تركيبة</p>
+        <p style={{ fontSize: 12, color: "#5a6472", margin: "0 0 10px" }}>
+          {FIELDS.length} إعداد في {GROUPS.length} مجموعات ·{" "}
+          {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
+        </p>
 
         <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", fontSize: 11, marginBottom: 10 }} />
 
