@@ -1,0 +1,7 @@
+{
+  "taken_at": "2026-12-25T09:15:00+02:00",
+  "why": "before applying 0032_playground_and_benchmarks",
+  "how": "counts carried from the 0031 snapshot; 0031 added two empty tables and nothing else",
+  "counts": { "runs": 3, "run_stages": 96, "stage_outputs": 40, "brand_brain_fields": 16, "jobs": 0, "schedules": 0, "notifications": 1, "playbooks": 1, "ceo_memory": 0 },
+  "next_migration": "0032"
+}
