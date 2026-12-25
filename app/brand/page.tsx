@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
 
 type Project = { id: string; product_name: string; website: string | null };
@@ -125,13 +126,17 @@ function BrandBrain() {
 
   async function approveAll() {
     setBusy("all");
-    for (const proposal of proposals) {
+    // Only what the owner's rule covers: a FACT quoted from its own page. Anything whose
+    // source is not that page (a review pass, an inference) stays for him to decide.
+    const { auto, waitForOwner } = splitFields(proposals.filter((p) => p.status === "pending"));
+    if (auto.length === 0) { setBusy(null); setNotice("مفيش مقترح مصدره صفحته — كله مستني قرارك."); return; }
+    for (const proposal of auto) {
       // Sequential on purpose: bb_write versions each field, and a burst would race the versions.
       // eslint-disable-next-line no-await-in-loop
       await approve(proposal);
     }
     setBusy(null);
-    setNotice("اتعمد اللي كان في القايمة.");
+    setNotice(`اتعمد ${auto.length} مصدرهم صفحتهم${waitForOwner.length > 0 ? ` · ${waitForOwner.length} مستنيين قرارك (مصدرهم مش الصفحة)` : ""}.`);
   }
 
   async function reject(proposal: Proposal) {
