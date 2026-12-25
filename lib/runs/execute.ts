@@ -17,7 +17,7 @@ import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
-import { normalizeOutputText, textQualityErrors } from "./text-quality";
+import { MSA_MARKERS, normalizeOutputText, textQualityErrors } from "./text-quality";
 import { sourceQualityErrors } from "./source-quality";
 import { channelTagLine, journeyTagLine } from "../distribution";
 
@@ -491,7 +491,9 @@ const COPY_STAGES = new Set(["agent_15", "agent_16", "agent_17", "agent_18", "ag
 const COPY_VOICE_RULES = [
   "قواعد الكوبي — دي على كل مرحلة بتكتب نص لجمهور:",
   "- الكوبي كله بالعامية المصرية اللي بنتكلم بها، مش بالفصحى.",
-  "- ممنوع: اكتشفي · استمتعي · أناقتك · خلي إطلالتك · يمكنك · بإمكانك · فورًا · لا تفوتي · احصلي على · تسوّقي · يرجى.",
+  // The list the checker enforces, verbatim: a prompt that names fewer words than the gate refuses
+  // is a prompt that sends the model into a retry it cannot win.
+  `- ممنوع: ${MSA_MARKERS.join(" · ")}.`,
   "- استخدم: خدي · اطلبي · بتدوري · دلوقتي · شوف · جرب · تعالى · معاك · ليك.",
   "- كل حقل نصي نص عادي جاهز للقراءة: ممنوع تحط كائن JSON جوه recommendations أو body.",
   "- الإعلان يتكتب سطر تحت سطر (هوك / جسم / دليل / طلب)، مش كائن مفاتيح.",

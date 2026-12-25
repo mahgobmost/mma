@@ -18,7 +18,7 @@ export type StageText = {
 };
 
 /** Words that are فصحى in any Egyptian sentence. Egyptian equivalents are not listed. */
-const MSA_MARKERS = [
+export const MSA_MARKERS = [
   "اكتشفي",
   "اكتشف",
   "استمتعي",
