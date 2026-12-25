@@ -450,7 +450,7 @@ export default function StudioPage() {
               <div key={t.id} style={{ borderBottom: "1px solid #f4f6fa", padding: "6px 8px" }}>
                 <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <span style={{ flex: 1, fontSize: 11, fontWeight: 700 }}>{t.name}</span>
-                  <button onClick={() => setValues((v) => ({ ...v, ...t.options }))} style={{ border: "1px solid #00163A", background: "#fff", color: "#00163A", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: "pointer" }}>استخدم</button>
+                  <button onClick={() => setValues((v) => ({ ...v, ...(t.options as Values) }))} style={{ border: "1px solid #00163A", background: "#fff", color: "#00163A", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: "pointer" }}>استخدم</button>
                   <button onClick={() => setOpenTemplate(openTemplate === t.id ? null : t.id)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 6px", font: "inherit", fontSize: 11, cursor: "pointer" }}>بطاقة</button>
                 </div>
                 {openTemplate === t.id && (
