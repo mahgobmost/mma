@@ -98,7 +98,16 @@ export async function POST(request: Request) {
     p_reason: `طبقة من الست · قرأت ${evidence.length} طبقة قبلها و${brain.length} دليل`,
     p_author: "ai",
   });
-  if (writeError) return NextResponse.json({ ok: false, code: "write_failed", message: writeError.message }, { status: 400 });
-
-  return NextResponse.json({ ok: true, layer, text: text.slice(0, 6000), read_layers: evidence.length, evidence: brain.length, model: provider.key });
+  // The output is returned either way. A brain write that the catalogue refuses is reported as
+  // a warning, not as a failed layer: the work was done, and hiding it would lose the text.
+  return NextResponse.json({
+    ok: true,
+    layer,
+    text: text.slice(0, 6000),
+    read_layers: evidence.length,
+    evidence: brain.length,
+    model: provider.key,
+    stored: !writeError,
+    warning: writeError ? `المخرج اترجع بس ماتخزنش في البرين: ${writeError.message}` : undefined,
+  });
 }
