@@ -131,6 +131,9 @@ export default function StudioPage() {
   const [tplName, setTplName] = useState("");
   const [tplMsg, setTplMsg] = useState<string | null>(null);
   const [openImported, setOpenImported] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [paletteMs, setPaletteMs] = useState<number | null>(null);
   const [metrics, setMetrics] = useState<{ heroRatio: number; ctaTop: number; ctaHeight: number; fold: number; overflow: number } | null>(null);
   const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null } | null>(null);
 
@@ -139,6 +142,20 @@ export default function StudioPage() {
     const { data } = await supabase().auth.getSession();
     return data.session?.access_token ?? null;
   };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        const started = performance.now();
+        setPaletteOpen(true);
+        requestAnimationFrame(() => setPaletteMs(Math.round(performance.now() - started)));
+      }
+      if (event.key === "Escape") setPaletteOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const loadTemplates = async (id: string) => {
     try {
@@ -442,6 +459,48 @@ export default function StudioPage() {
               <li key={g.gate} style={{ color: g.ok ? "#0b7a3b" : "#a11" }}>{g.gate}: {g.note}</li>
             ))}
           </ul>
+        )}
+        {paletteOpen && (
+          <div style={{ position: "fixed", inset: 0, background: "rgba(10,18,32,.35)", zIndex: 60, display: "flex", justifyContent: "center", alignItems: "flex-start", paddingTop: 80 }} onClick={() => setPaletteOpen(false)}>
+            <div style={{ width: 420, maxWidth: "92vw", background: "#fff", borderRadius: 14, padding: 12, boxShadow: "0 20px 60px rgba(0,0,0,.25)" }} onClick={(e) => e.stopPropagation()}>
+              <input
+                autoFocus
+                value={paletteQuery}
+                onChange={(e) => setPaletteQuery(e.target.value)}
+                placeholder="اكتبي أمر… (نشر · احفظ · بريست · موبايل · قالب)"
+                style={{ width: "100%", padding: 10, borderRadius: 10, border: "1px solid #cfd6e4", font: "inherit" }}
+              />
+              <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0, maxHeight: 260, overflow: "auto" }}>
+                {[
+                  { label: "انشر وطلّع لينك", run: () => void publish() },
+                  { label: "احفظ الإعدادات", run: () => save() },
+                  { label: "رجّع الافتراضي", run: () => { setValues(schemaDefaults()); localStorage.removeItem(STORAGE_KEY); } },
+                  { label: "معاينة موبايل ٣٩٠", run: () => setWidth(390) },
+                  { label: "معاينة ديسكتوب ١٢٨٠", run: () => setWidth(1280) },
+                  ...ACTIVITIES.map((a) => ({ label: `بريست ${a.label}`, run: () => set("activity", a.key) })),
+                ]
+                  .filter((command) => command.label.includes(paletteQuery.trim()))
+                  .slice(0, 8)
+                  .map((command) => (
+                    <li key={command.label}>
+                      <button
+                        onClick={() => {
+                          command.run();
+                          setPaletteOpen(false);
+                          setPaletteQuery("");
+                        }}
+                        style={{ width: "100%", textAlign: "right", background: "none", border: "none", padding: "8px 6px", font: "inherit", fontSize: 13, cursor: "pointer", borderRadius: 8 }}
+                      >
+                        {command.label}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+              <p style={{ fontSize: 11, color: "#5a6472", margin: "6px 0 0" }}>
+                Ctrl/⌘+K لفتحها · Esc للإغلاق{paletteMs !== null ? ` · فتحت في ${paletteMs}ms` : ""}
+              </p>
+            </div>
+          </div>
         )}
       </aside>
 
