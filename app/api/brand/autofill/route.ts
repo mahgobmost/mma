@@ -1,0 +1,131 @@
+// One link and one product in, a filled brand brain out — as proposals, not as facts.
+//
+// The brain is what every stage reads, and an empty brain is why the outputs read generic.
+// This route reads the brand's own page and proposes the fields that page actually supports:
+// the name, the price it shows, the payment and shipping it states, the guarantees it prints,
+// the words it uses. Everything it cannot support is returned as a named gap, never filled.
+//
+// Nothing is written into the brain here. Rows land in `brand_brain_proposals` with their tag
+// and their quote, and a person approves them — the owner's rule is that the brain is the one
+// source of truth, so an automatic write straight into it would be a second one.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { auditSite, parseHtml } from "../../../../lib/analyze/site";
+import { fillPlanFromAudit } from "../../../../lib/brand/autofill";
+
+export const dynamic = "force-dynamic";
+
+const UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  let body: { projectId?: string; url?: string; productName?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return fail(400, "bad_body", "الطلب مش JSON صالح.");
+  }
+  const projectId = body.projectId?.trim();
+  const rawUrl = body.url?.trim();
+  if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
+  if (!rawUrl) return fail(400, "missing_url", "مفيش لينك الموقع في الطلب.");
+
+  let url = rawUrl;
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  try {
+    new URL(url);
+  } catch {
+    return fail(400, "bad_url", "اللينك مش صالح.");
+  }
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const project = await sb
+    .from("projects")
+    .select("id,workspace_id,organization_id,product_name")
+    .eq("id", projectId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
+
+  // The page itself. A page that will not load is a fact to report, not a reason to invent.
+  let html = "";
+  try {
+    const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html,*/*" }, redirect: "follow" });
+    if (!res.ok) return fail(422, "page_unreachable", `الموقع رجّع ${res.status} — مفيش صفحة نقراها.`);
+    html = await res.text();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return fail(422, "page_unreachable", `مقدرناش نفتح الموقع: ${message.slice(0, 160)}`);
+  }
+
+  const facts = parseHtml(html, url);
+  const audit = auditSite(facts);
+  const plan = fillPlanFromAudit(audit, body.productName?.trim() || String(project.data.product_name ?? ""));
+
+  const validFields = new Set(
+    ((await sb.from("brand_brain_field_defs").select("section_key,field_key")).data ?? []).map(
+      (row) => `${row.section_key as string}.${row.field_key as string}`,
+    ),
+  );
+
+  const rows = plan.proposals
+    .filter((p) => p.tag !== "MISSING" && validFields.has(p.field))
+    .map((p) => ({
+      workspace_id: project.data.workspace_id as string,
+      organization_id: project.data.organization_id as string,
+      project_id: projectId,
+      run_id: null,
+      run_stage_id: null,
+      field: p.field,
+      value: p.value,
+      tag: p.tag,
+      source: p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null,
+      rationale: p.tag === "INFERENCE" ? `استنتاج من كوبي الصفحة: «${(p.quote ?? "").slice(0, 160)}»` : null,
+      proposed_by: "autofill:site",
+    }));
+
+  if (rows.length) {
+    const inserted = await sb.from("brand_brain_proposals").insert(rows).select("id");
+    if (inserted.error) return fail(400, "proposal_write_failed", inserted.error.message);
+  }
+
+  const missingFields = plan.proposals.filter((p) => p.tag === "MISSING").map((p) => ({ field: p.field, reason: p.missingReason }));
+
+  return NextResponse.json({
+    ok: true,
+    url,
+    written: rows.length,
+    filled: plan.filled,
+    missing: plan.missing,
+    percent: plan.percent,
+    missingFields,
+    audit: {
+      title: facts.title,
+      wordCount: facts.wordCount,
+      prices: facts.prices.length,
+      guarantees: facts.guarantee.length,
+      shipping: facts.shipping.length,
+      cod: facts.cashOnDelivery.length,
+      faq: facts.faq.length,
+      trust: facts.trust.length,
+      findings: audit.findings.length,
+      unavailable: audit.unavailable,
+    },
+  });
+}
