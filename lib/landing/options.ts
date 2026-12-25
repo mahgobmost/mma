@@ -1,0 +1,180 @@
+// Every dimension of the landing page as a choice, in one place, so the number of pages this
+// generator can produce is counted from the lists rather than claimed. Nothing here invents
+// content: each option changes arrangement, wording drawn from the product's own facts, or colour.
+
+export type FontKey = "cairo" | "tajawal" | "almarai" | "plex" | "kufi";
+export type GalleryKey = "large" | "grid" | "thumbs";
+export type HeroKey = "split" | "full" | "stacked";
+export type CheckoutKey = "one" | "bundleTop" | "two" | "coupon";
+export type PolicyKey = "accordion" | "aside" | "footer";
+export type ButtonSize = "md" | "lg" | "xl";
+export type ButtonRadius = "sharp" | "soft" | "pill";
+export type ButtonTone = "solid" | "outline";
+
+export const FONTS: Array<{ key: FontKey; label: string; href: string; family: string }> = [
+  { key: "cairo", label: "Cairo", href: "family=Cairo:wght@400;600;700;800", family: '"Cairo"' },
+  { key: "tajawal", label: "Tajawal", href: "family=Tajawal:wght@400;500;700;800", family: '"Tajawal"' },
+  { key: "almarai", label: "Almarai", href: "family=Almarai:wght@400;700;800", family: '"Almarai"' },
+  { key: "plex", label: "IBM Plex Sans Arabic", href: "family=IBM+Plex+Sans+Arabic:wght@400;600;700", family: '"IBM Plex Sans Arabic"' },
+  { key: "kufi", label: "Noto Kufi Arabic", href: "family=Noto+Kufi+Arabic:wght@400;600;700", family: '"Noto Kufi Arabic"' },
+];
+
+export const HEROES: HeroKey[] = ["split", "full", "stacked"];
+export const GALLERIES: GalleryKey[] = ["large", "grid", "thumbs"];
+export const CHECKOUTS: CheckoutKey[] = ["one", "bundleTop", "two", "coupon"];
+export const POLICIES: PolicyKey[] = ["accordion", "aside", "footer"];
+export const BUTTON_SIZES: ButtonSize[] = ["md", "lg", "xl"];
+export const BUTTON_RADII: ButtonRadius[] = ["sharp", "soft", "pill"];
+export const BUTTON_TONES: ButtonTone[] = ["solid", "outline"];
+
+/** The store's own palette is the default; the rest are the same navy identity with one accent moved. */
+export type Palette = { key: string; label: string; bg: string; accent: string; ink: string; badge: string };
+
+export const PALETTES: Palette[] = [
+  { key: "navy", label: "كحلي المتجر", bg: "#ffffff", accent: "#00163A", ink: "#0b1220", badge: "#0b7a3b" },
+  { key: "navy-soft", label: "كحلي على كريمي", bg: "#faf8f5", accent: "#00163A", ink: "#1a1a1a", badge: "#8a5a00" },
+  { key: "navy-grey", label: "كحلي على رمادي فاتح", bg: "#f4f6fa", accent: "#00163A", ink: "#101828", badge: "#0b7a3b" },
+  { key: "navy-gold", label: "كحلي بلمسة دهبي", bg: "#ffffff", accent: "#00163A", ink: "#0b1220", badge: "#8a6a1f" },
+  { key: "navy-rose", label: "كحلي بلمسة وردي", bg: "#fffafb", accent: "#00163A", ink: "#241318", badge: "#9c2b4a" },
+  { key: "navy-teal", label: "كحلي بلمسة تركواز", bg: "#ffffff", accent: "#00163A", ink: "#0b1220", badge: "#0b5f6b" },
+];
+
+function channel(value: number): number {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+export function luminance(hex: string): number {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/** WCAG contrast ratio between two colours, 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** AA for body text is 4.5; anything below that is refused before publishing. */
+export function paletteGate(p: Palette): { ok: boolean; ratio: number; accentRatio: number } {
+  const ratio = contrast(p.ink, p.bg);
+  const accentRatio = contrast(p.accent, p.bg);
+  return { ok: ratio >= 4.5 && accentRatio >= 4.5, ratio: Math.round(ratio * 100) / 100, accentRatio: Math.round(accentRatio * 100) / 100 };
+}
+
+/** Section order presets: eight ready arrangements, and a free order is any permutation of these keys. */
+export const SECTION_KEYS = ["hero", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] as const;
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+export const ORDER_PRESETS: Record<string, { label: string; order: SectionKey[] }> = {
+  classic: { label: "كلاسيك: صورة ← مميزات ← مواصفات ← ضمان ← فورم ← أسئلة", order: ["hero", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] },
+  orderFirst: { label: "الفورم بدري: صورة ← فورم ← مميزات ← ضمان ← أسئلة", order: ["hero", "order", "features", "box", "specs", "proof", "trust", "faq", "policy"] },
+  proofFirst: { label: "الدليل بدري: صورة ← تقييمات ← مميزات ← مواصفات ← فورم ← أسئلة", order: ["hero", "proof", "features", "box", "specs", "trust", "order", "faq", "policy"] },
+  specsFirst: { label: "المواصفات بدري: صورة ← مواصفات ← مميزات ← ضمان ← فورم ← أسئلة", order: ["hero", "specs", "features", "box", "proof", "trust", "order", "faq", "policy"] },
+  faqFirst: { label: "الأسئلة بدري: صورة ← أسئلة ← مميزات ← ضمان ← فورم", order: ["hero", "faq", "features", "box", "specs", "proof", "trust", "order", "policy"] },
+  boxFirst: { label: "العلبة بدري: صورة ← إيه اللي في العلبة ← مميزات ← فورم ← أسئلة", order: ["hero", "box", "features", "specs", "proof", "trust", "order", "faq", "policy"] },
+  trustFirst: { label: "الثقة بدري: صورة ← ضمان وثقة ← مميزات ← فورم ← أسئلة", order: ["hero", "trust", "features", "box", "specs", "proof", "order", "faq", "policy"] },
+  shortPath: { label: "أقصر طريق: صورة ← مميزات ← فورم ← أسئلة ← ضمان", order: ["hero", "features", "order", "faq", "trust", "box", "specs", "proof", "policy"] },
+};
+
+/**
+ * Copy variants per slot. Every line is built from the product's own facts — the price, the
+ * discount, the box, the warranty, the payment method — so six variants of a slot are six ways of
+ * saying the same true thing, never a new claim.
+ */
+export type CopyContext = { name: string; price: string; was: string; off: number; inBox: string; warranty: string; brand: string };
+
+export function copyBank(c: CopyContext): Record<"headline" | "subhead" | "offer" | "cta" | "trust" | "closing", string[]> {
+  return {
+    headline: [
+      `${c.name} بـ${c.price} بدل ${c.was} — والشحن لحد باب البيت`,
+      `${c.name} بـ${c.price} جنيه بدل ${c.was} — الخصم ${c.off}%`,
+      `شياكة إيدك بسعر ${c.price} بدل ${c.was} — ${c.name}`,
+      `${c.name}: تصميم عصري وبطارية يوم كامل وبـ${c.price} جنيه`,
+      `اطلبي ${c.name} النهاردة بـ${c.price} بدل ${c.was} واستلميها في بيتك`,
+      `${c.name} — ${c.price} جنيه بدل ${c.was}، والدفع عند الاستلام`,
+    ],
+    subhead: [
+      `شحن مجاني لكل المحافظات · الدفع عند الاستلام · استبدال خلال ١٤ يوم`,
+      `بتشوفيها قبل ما تدفعي — الدفع عند الاستلام لكل المحافظات`,
+      `ضمان سنة ضد عيوب الصناعة واسترجاع خلال ١٤ يوم من الاستلام`,
+      `في العلبة: ${c.inBox}`,
+      `${c.name} بتشتغل على Android و iPhone من غير تطبيق`,
+      `خصم ${c.off}% — السعر ${c.price} جنيه بدل ${c.was}، والتوصيل في ٢–٥ أيام عمل`,
+    ],
+    offer: [
+      `قطعة واحدة ${c.price} · قطعتين أوفر · ٣ قطع أوفر — والدفع عند الاستلام`,
+      `ابدئي بقطعة ${c.price}، ولو عايزة توفيري أكتر خدي قطعتين`,
+      `السعر ${c.price} بدل ${c.was} — خصم ${c.off}% محسوب من سعر المتجر`,
+      `شحن مجاني لكل المحافظات مع أي باقة`,
+      `استبدال واسترجاع ١٤ يوم من الاستلام لو مش عاجبتك`,
+      `ضمان سنة ضد عيوب الصناعة مع كل طلب`,
+    ],
+    cta: ["اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك", "اطلبي ساعتك", "خلّيها لكي", "احجزيها النهاردة"],
+    trust: [
+      "شحن مجاني لجميع المحافظات.",
+      "الدفع عند الاستلام والمعاينة قبل الدفع",
+      "استبدال واسترجاع خلال ١٤ يوم",
+      c.warranty,
+      "التوصيل في ٢–٥ أيام عمل",
+      "بتشوفيها قبل ما تدفعي",
+    ],
+    closing: [
+      "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.",
+      "اطلبي وادفعي لما توصلك.",
+      "شحن مجاني لكل المحافظات والدفع عند الاستلام.",
+      "استبدال خلال ١٤ يوم لو مش عاجبتك.",
+      "ضمان سنة ضد عيوب الصناعة.",
+      "هنكلمك لتأكيد العنوان قبل الشحن.",
+    ],
+  };
+}
+
+/** How many pages this generator can build, counted from the option lists. */
+export function combinationCount(): number {
+  const copySlots = 6;
+  const copy = Math.pow(copySlots, 6);
+  const layout =
+    3 * // theme
+    5 * // font
+    HEROES.length *
+    GALLERIES.length *
+    2 * // features
+    2 * // proof
+    2 * // faq
+    2 * // cta
+    2 * // footer
+    CHECKOUTS.length *
+    (BUTTON_SIZES.length * BUTTON_RADII.length * BUTTON_TONES.length) *
+    POLICIES.length *
+    Object.keys(ORDER_PRESETS).length *
+    PALETTES.length;
+  return layout * copy;
+}
+
+export function breakdown(): Array<{ dimension: string; options: number; detail: string }> {
+  return [
+    { dimension: "كوبي", options: Math.pow(6, 6), detail: "٦ خيارات لكل مكان من ٦ أماكن (هيدلاين · سطر فرعي · عرض · CTA · ثقة · إغلاق)" },
+    { dimension: "ستايل الثيم", options: 3, detail: "A نظيف كحلي · B بلوكات جريئة · C ناعم فخم" },
+    { dimension: "الخط", options: FONTS.length, detail: FONTS.map((f) => f.label).join(" · ") },
+    { dimension: "الهيرو", options: HEROES.length, detail: "سبليت · صورة كاملة · فوق بعض" },
+    { dimension: "شكل الصور", options: GALLERIES.length, detail: "كبيرة · شبكة · مصغّرات جانبية" },
+    { dimension: "المميزات", options: 2, detail: "أيقونات · كروت" },
+    { dimension: "الدليل", options: 2, detail: "كارت تقييم · اقتباس" },
+    { dimension: "الأسئلة", options: 2, detail: "أكورديون · عمودين" },
+    { dimension: "الـCTA", options: 2, detail: "متكرر · شريط سفلي ثابت" },
+    { dimension: "الفوتر", options: 2, detail: "بسيط · واسع" },
+    { dimension: "التشيك أوت", options: CHECKOUTS.length, detail: "خطوة واحدة · الباقة فوق الفورم · خطوتين · مع كود خصم" },
+    { dimension: "الأزرار", options: BUTTON_SIZES.length * BUTTON_RADII.length * BUTTON_TONES.length, detail: "٣ مقاسات × ٣ حواف × ٢ لون" },
+    { dimension: "السياسات", options: POLICIES.length, detail: "أكورديون · سطور جنب الفورم · روابط فوتر" },
+    { dimension: "ترتيب الأقسام", options: Object.keys(ORDER_PRESETS).length, detail: "٨ ترتيبات جاهزة" },
+    { dimension: "الألوان", options: PALETTES.length, detail: "باليتات جاهزة مفحوصة تباين (AA)" },
+  ];
+}

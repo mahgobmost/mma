@@ -1,0 +1,74 @@
+// Publishing from the editor: the same words and facts, the options the merchant picked, and the
+// gates standing in front of the public link. A page that fails a gate is not published at all.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
+import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
+import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
+import { bankFromSlots } from "../preview/route";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  let body: { sourceId?: string; options?: Partial<RenderOptions> };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  const sourceId = String(body.sourceId ?? "").trim();
+  if (!sourceId) return NextResponse.json({ ok: false, code: "missing_source" }, { status: 400 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const read = await sb.from("landing_pages").select("id,workspace_id,organization_id,project_id,body").eq("id", sourceId).maybeSingle();
+  if (read.error || !read.data) return NextResponse.json({ ok: false, code: "source_not_found", message: read.error?.message }, { status: 404 });
+  const row = read.data as {
+    id: string;
+    workspace_id: string;
+    organization_id: string;
+    project_id: string;
+    body: { slots?: LandingCopy; facts?: ProductFacts; html?: string };
+  };
+  const slots = row.body?.slots;
+  const facts = row.body?.facts;
+  if (!slots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
+
+  const options: Partial<RenderOptions> = { ...body.options };
+  if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
+  const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
+  const failed = gates.filter((g) => !g.ok);
+  if (failed.length) {
+    return NextResponse.json({ ok: false, code: "gates_failed", gates, failed: failed.map((g) => g.gate) }, { status: 422 });
+  }
+
+  const stored = await sb
+    .from("landing_pages")
+    .insert({
+      workspace_id: row.workspace_id,
+      organization_id: row.organization_id,
+      project_id: row.project_id,
+      campaign_promise: slots.headline,
+      headline: (slots.headline || "").slice(0, 300),
+      subheadline: (slots.subhead || "").slice(0, 400),
+      body: { html, slots, facts, options },
+      promise_match: true,
+      violations: [],
+      conflicts: [],
+      model: "editor",
+    })
+    .select("id")
+    .maybeSingle();
+  if (stored.error) return NextResponse.json({ ok: false, code: "store_failed", message: stored.error.message }, { status: 400 });
+  const id = (stored.data as { id: string }).id;
+  return NextResponse.json({ ok: true, id, url: `/l/${id}`, gates });
+}

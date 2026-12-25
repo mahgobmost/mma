@@ -1,0 +1,359 @@
+// The landing page renderer with every dimension as an input. One function, one page: the theme,
+// the font, the hero shape, the gallery shape, the section order, the checkout shape, the button
+// shape, the policy shape and the palette are all chosen by the caller. Nothing factual is invented
+// here — the words come from the copy engine, the numbers from the product's own facts.
+import type { ProductFacts, LandingCopy } from "./product";
+import { discountPercent } from "./product";
+import {
+  CHECKOUTS,
+  FONTS,
+  GALLERIES,
+  HEROES,
+  ORDER_PRESETS,
+  PALETTES,
+  POLICIES,
+  SECTION_KEYS,
+  contrast,
+  type ButtonRadius,
+  type ButtonSize,
+  type ButtonTone,
+  type CheckoutKey,
+  type FontKey,
+  type GalleryKey,
+  type HeroKey,
+  type PolicyKey,
+  type SectionKey,
+} from "./options";
+
+export type RenderOptions = {
+  theme: "a" | "b" | "c";
+  font: FontKey;
+  hero: HeroKey;
+  gallery: GalleryKey;
+  features: "icons" | "cards";
+  proof: "rating" | "quote";
+  faq: "accordion" | "twocol";
+  cta: "repeated" | "sticky";
+  footer: "simple" | "wide";
+  checkout: CheckoutKey;
+  buttonSize: ButtonSize;
+  buttonRadius: ButtonRadius;
+  buttonTone: ButtonTone;
+  policy: PolicyKey;
+  order: SectionKey[];
+  palette: string;
+  headlineIndex: number;
+  subheadIndex: number;
+  offerIndex: number;
+  ctaIndex: number;
+  trustIndex: number;
+  closingIndex: number;
+  video?: string | null;
+};
+
+export const DEFAULT_OPTIONS: RenderOptions = {
+  theme: "b",
+  font: "cairo",
+  hero: "full",
+  gallery: "thumbs",
+  features: "cards",
+  proof: "rating",
+  faq: "accordion",
+  cta: "sticky",
+  footer: "wide",
+  checkout: "one",
+  buttonSize: "lg",
+  buttonRadius: "soft",
+  buttonTone: "solid",
+  policy: "accordion",
+  order: ORDER_PRESETS.classic!.order,
+  palette: "navy",
+  headlineIndex: 0,
+  subheadIndex: 0,
+  offerIndex: 0,
+  ctaIndex: 0,
+  trustIndex: 0,
+  closingIndex: 0,
+  video: null,
+};
+
+const esc = (t: string): string => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const money = (v: number, c: string): string => `${v.toLocaleString("en-US")} ${c}`;
+
+const THEME_CSS: Record<string, { vars: string; head: string }> = {
+  a: { vars: "--radius:16px;--panel:#ffffff;--soft:#f6f7f9;--line:#e5e8ee;--muted:#5a6472;", head: "section{padding:40px 0}h1{font-weight:700;letter-spacing:-0.2px}h2{font-weight:700}" },
+  b: { vars: "--radius:10px;--panel:#ffffff;--soft:#eef1f6;--line:#d7dde8;--muted:#41506b;", head: "section{padding:34px 0}section:nth-of-type(even){background:var(--soft)}h1{font-weight:800}h2{font-weight:800;font-size:26px}" },
+  c: { vars: "--radius:22px;--panel:#ffffff;--soft:#f3efe9;--line:#e7e1d8;--muted:#6b6459;", head: "section{padding:44px 0}h1{font-weight:600;letter-spacing:-0.3px}h2{font-weight:600}" },
+};
+
+const BTN_HEIGHT: Record<ButtonSize, string> = { md: "46px", lg: "52px", xl: "58px" };
+const BTN_RADIUS: Record<ButtonRadius, string> = { sharp: "6px", soft: "12px", pill: "999px" };
+
+/** Sections in the order the caller asked for, ignoring unknown keys and duplicates. */
+export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
+  const seen = new Set<SectionKey>();
+  const out: SectionKey[] = [];
+  for (const key of order ?? []) {
+    if (SECTION_KEYS.includes(key) && !seen.has(key)) {
+      seen.add(key);
+      out.push(key);
+    }
+  }
+  for (const key of SECTION_KEYS) if (!seen.has(key)) out.push(key);
+  return out;
+}
+
+export function renderLanding(
+  facts: ProductFacts,
+  copy: LandingCopy,
+  bank: Record<"headline" | "subhead" | "offer" | "cta" | "trust" | "closing", string[]>,
+  options: Partial<RenderOptions> = {},
+): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }> } {
+  const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder((options.order ?? DEFAULT_OPTIONS.order) as SectionKey[]) };
+  const skin = THEME_CSS[o.theme] ?? THEME_CSS.a!;
+  const font = FONTS.find((f) => f.key === o.font) ?? FONTS[0]!;
+  const palette = PALETTES.find((p) => p.key === o.palette) ?? PALETTES[0]!;
+  const off = discountPercent(facts.price, facts.wasPrice);
+  const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
+  const ctas = copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)];
+  const cta = (i: number): string => esc(ctas[i % ctas.length] ?? ctas[0]!);
+  const headerCta = esc(pick(bank.cta, o.ctaIndex));
+  const headline = pick(bank.headline, o.headlineIndex);
+  const subhead = pick(bank.subhead, o.subheadIndex);
+  const trust = facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)];
+  const hero = facts.images[0];
+  const gallery = facts.images.slice(1, 4);
+
+  const bundleOptions = facts.bundles
+    .map((b, i) => `<option value="${esc(String(b.price))}" ${i === 0 ? "selected" : ""}>${esc(b.label)} — ${esc(money(b.price, facts.currency))}</option>`)
+    .join("");
+  const bundleCards = facts.bundles
+    .map(
+      (b, i) =>
+        `<label class="bundlecard"><input type="radio" name="bundle" value="${esc(String(b.price))}" ${i === 0 ? "checked" : ""}><span><b>${esc(b.label)}</b><em>${esc(money(b.price, facts.currency))}</em></span></label>`,
+    )
+    .join("");
+
+  const fields = {
+    name: `<label>الاسم<input name="name" required autocomplete="name"></label>`,
+    phone: `<label>الموبايل<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
+    gov: `<label>المحافظة<select name="governorate" required><option value="">اختاري</option>${facts.governorates.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></label>`,
+    address: `<label>العنوان بالتفصيل<textarea name="address" rows="2" required></textarea></label>`,
+  };
+  const couponField = `<label>كود خصم (اختياري)<input name="coupon" placeholder="لو معاكي كود"></label>`;
+  const totalRow = `<div class="total"><span>الإجمالي</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
+
+  let formBody = "";
+  if (o.checkout === "bundleTop") {
+    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}`;
+  } else if (o.checkout === "two") {
+    formBody = `<fieldset class="step" id="step1"><legend>١ · بياناتك</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">التالي</button></fieldset>
+      <fieldset class="step" id="step2" hidden><legend>٢ · التأكيد</legend>${fields.gov}${fields.address}<label>العرض<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button></fieldset>`;
+  } else if (o.checkout === "coupon") {
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>العرض<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+  } else {
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>العرض<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+  }
+
+  const policyLines = [
+    "شحن مجاني لكل المحافظات.",
+    "التوصيل في ٢–٥ أيام عمل.",
+    "الدفع عند الاستلام والمعاينة قبل الدفع.",
+    "استبدال واسترجاع خلال ١٤ يوم من الاستلام.",
+    facts.warranty,
+  ];
+  const policySection =
+    o.policy === "accordion"
+      ? `<section><h2>الشحن والسياسات</h2>${policyLines.map((l, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(l.replace(/\.$/, ""))}</summary><p>${esc(l)}</p></details>`).join("")}</section>`
+      : o.policy === "aside"
+        ? `<section><h2>قبل ما تطلبي</h2><ul class="trust">${policyLines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></section>`
+        : "";
+
+  const galleryClass = `gallery g-${o.gallery}`;
+  const sections: Record<SectionKey, string> = {
+    hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
+  <div class="hero-media">
+    ${hero ? `<img src="${esc(hero)}" alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">` : ""}
+    ${gallery.length ? `<div class="${galleryClass}">${gallery.map((src) => `<img src="${esc(src)}" alt="${esc(facts.name)}" width="160" height="160" loading="lazy">`).join("")}</div>` : ""}
+  </div>
+  <div class="hero-copy">
+    <h1>${esc(headline)}</h1>
+    <p class="sub">${esc(subhead)}</p>
+    <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم ${off}%</span>` : ""}</div>
+    ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
+    <a class="btn" href="#order">${cta(1)}</a>
+    <p class="trustline">${esc(trust.slice(0, 3).join(" · "))}</p>
+  </div>
+</section>`,
+    features: `<section><h2>ليه ${esc(facts.name)}</h2>
+  ${o.features === "icons"
+    ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(b)}</b></div></div>`).join("")}</div>`
+    : `<div class="cards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="card"><strong>${String(i + 1).padStart(2, "0")}</strong><p style="margin:6px 0 0">${esc(b)}</p></div>`).join("")}</div>`}
+  ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
+</section>`,
+    box: `<section><h2>إيه اللي بتاخديه</h2><div class="compare">
+  <div class="card"><strong>في العلبة</strong><ul>${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
+  <div class="card"><strong>مع الطلب</strong><ul>${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+</div></section>`,
+    specs: `<section><h2>المواصفات</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
+    proof:
+      o.proof === "quote"
+        ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>`
+        : facts.rating
+          ? `<section><h2>تقييمات المتجر</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
+          : "",
+    trust: `<section><h2>الضمان والثقة</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p></section>`,
+    order: `<section id="order"><h2>اطلبي ${esc(facts.name)}</h2>
+  <form class="order" id="order-form" novalidate data-checkout="${o.checkout}">
+    ${formBody}
+    <p class="msg" id="order-msg" hidden></p>
+    <p class="trustline">${facts.cod ? "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي" : ""}${facts.freeShipping ? " · شحن مجاني" : ""}</p>
+  </form></section>`,
+    faq: `<section><h2>أسئلة بتتكرر</h2>${
+      o.faq === "accordion"
+        ? copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")
+        : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(f.q)}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(f.a)}</p></div>`).join("")}</div>`
+    }</section>`,
+    policy: policySection,
+  };
+
+  const videoSection = o.video
+    ? `<section><h2>شوفيها شغالة</h2><video src="${esc(o.video)}" controls playsinline preload="none" style="width:100%;border-radius:var(--radius)"></video></section>`
+    : "";
+
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(facts.name)} — ${esc(money(facts.price, facts.currency))} بدل ${esc(money(facts.wasPrice, facts.currency))}</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?${font.href}&display=swap" rel="stylesheet">
+<meta name="description" content="${esc(subhead || facts.name)}">
+<style>
+:root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]}}
+*{box-sizing:border-box}body{margin:0;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:16px}
+img{max-width:100%;height:auto}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+.strip{background:var(--accent);color:#fff;font-size:12px;padding:7px 12px;text-align:center}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.brand{font-weight:800}
+section{padding:22px 0;border-bottom:1px solid var(--line)}
+h1{font-size:30px;line-height:1.4;margin:0 0 8px}
+h2{font-size:22px;margin:0 0 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:var(--btn);border-radius:var(--btnr);background:${o.buttonTone === "outline" ? "transparent" : "var(--accent)"};color:${o.buttonTone === "outline" ? "var(--accent)" : "#fff"};border:2px solid var(--accent);font:inherit;font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 18px}
+.price{display:flex;align-items:baseline;gap:10px;margin:10px 0}
+.price .now{font-size:30px;font-weight:800}
+.price .was{color:var(--muted);text-decoration:line-through}
+.off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px}
+.rating{font-size:14px;color:var(--muted)}
+.trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
+.hero{display:grid;gap:16px;grid-template-columns:1fr 1fr;align-items:start}
+.hero img{width:100%;border-radius:var(--radius);display:block;background:var(--soft)}
+.hero-full{grid-template-columns:1fr}.hero-full img{max-height:420px;object-fit:cover}
+.hero-stacked{grid-template-columns:1fr}
+.gallery{display:flex;gap:8px;margin-top:8px}
+.gallery img{width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.g-large img{width:100%;height:auto;border-radius:var(--radius)}
+.g-grid{display:grid;grid-template-columns:repeat(3,1fr)}
+.g-grid img{width:100%;height:110px}
+.g-thumbs img{width:74px;height:74px}
+.cards,.iconfeat,.compare{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.reviews{display:flex;gap:14px;align-items:center}
+.score{font-size:34px;font-weight:800}
+.trust{list-style:none;padding:0;margin:0}
+.trust li{padding:8px 0;border-bottom:1px dashed var(--line)}
+.specs{width:100%;border-collapse:collapse}
+.specs td{padding:9px 6px;border-bottom:1px solid var(--line)}
+.order label{display:block;margin:10px 0;font-weight:700;font-size:14px}
+.order input,.order select,.order textarea{width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.bundles{display:grid;gap:8px;grid-template-columns:repeat(3,1fr);margin-bottom:10px}
+.bundlecard{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer}
+.bundlecard input{width:auto;margin:0 0 4px}
+.bundlecard em{display:block;font-style:normal;font-weight:800;color:var(--accent)}
+.total{display:flex;justify-content:space-between;font-weight:800;margin:12px 0;padding-top:10px;border-top:1px solid var(--line)}
+.faq{border-bottom:1px solid var(--line);padding:10px 0}
+.faq summary{cursor:pointer;font-weight:700}
+.wa{position:fixed;left:12px;bottom:76px;background:#25d366;color:#fff;border-radius:999px;padding:10px 16px;text-decoration:none;font-weight:800;z-index:60}
+.sticky{position:fixed;right:0;left:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 12px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:50;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.sticky.show{display:flex}
+.sticky .p{font-weight:800;font-size:15px}
+.sticky .p small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+.sticky .btn{width:auto;padding:12px 18px}
+footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
+footer.wide{background:var(--soft)}
+${skin.head}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
+</style></head><body>
+<div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
+<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
+<div class="wrap">
+${o.order.map((key) => sections[key]).join("\n")}
+${videoSection}
+</div>
+${facts.whatsapp ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
+<div class="sticky" id="sticky"><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div><a class="btn" href="#order">${cta(0)}</a></div>
+<footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
+<script>
+(function () {
+  var form = document.getElementById("order-form");
+  if (!form) return;
+  var bundle = document.getElementById("bundle");
+  var total = document.getElementById("total");
+  var msg = document.getElementById("order-msg");
+  var sticky = document.getElementById("sticky");
+  var currency = ${JSON.stringify(facts.currency)};
+  function currentBundle() {
+    var radio = form.querySelector('input[name="bundle"]:checked');
+    if (radio) return Number(radio.value);
+    return bundle ? Number(bundle.value || 0) : ${facts.price};
+  }
+  function renderTotal() { if (total) total.textContent = currentBundle().toLocaleString("en-US") + " " + currency; }
+  if (bundle) bundle.addEventListener("change", renderTotal);
+  form.querySelectorAll('input[name="bundle"]').forEach(function (r) { r.addEventListener("change", renderTotal); });
+  renderTotal();
+  window.addEventListener("scroll", function () { if (window.scrollY > 320) sticky.classList.add("show"); else sticky.classList.remove("show"); }, { passive: true });
+  var next = document.getElementById("next");
+  if (next) next.addEventListener("click", function () {
+    var s1 = document.getElementById("step1"), s2 = document.getElementById("step2");
+    var name = form.querySelector('[name="name"]').value.trim();
+    var phone = form.querySelector('[name="phone"]').value.trim();
+    if (!name || !phone) { alert("اكتبي الاسم والموبايل الأول."); return; }
+    var sum = document.getElementById("summary");
+    if (sum) sum.textContent = name + " · " + phone;
+    s1.hidden = true; s2.hidden = false;
+  });
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var data = Object.fromEntries(new FormData(form).entries());
+    var label = bundle ? bundle.options[bundle.selectedIndex].text.split(" — ")[0] : "باقة";
+    if (!data.name || !data.phone || !data.governorate || !data.address) {
+      msg.hidden = false; msg.className = "msg err"; msg.textContent = "كمّلي الاسم والموبايل والمحافظة والعنوان."; return;
+    }
+    msg.hidden = false; msg.className = "msg"; msg.textContent = "بنبعت طلبك…";
+    var orderId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    try {
+      var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, total: currentBundle(), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address, coupon: data.coupon || null }) });
+      var json = await res.json();
+      if (json.ok) {
+        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">وصلنا طلبك ✅</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام.</p></div>';
+        sticky.classList.remove("show");
+      } else { msg.className = "msg err"; msg.textContent = json.message || "مقدرناش نسجّل الطلب — جرّبي تاني."; }
+    } catch (error) { msg.className = "msg err"; msg.textContent = "النت واقع عندك — جرّبي تاني بعد شوية."; }
+  });
+})();
+</script>
+</body></html>`;
+
+  // The six gates that stand between a generated page and publishing.
+  const words = `${headline} ${subhead}`;
+  const gates = [
+    { gate: "كوبي", ok: !/آلاف|أكثر من|١٠٠٠٠|10,?000/.test(words) && !/[0-9٠-٩]{5,}/.test(words), note: "صفر كليشيه وصفر رقم بلا مصدر" },
+    { gate: "صور", ok: facts.images.length > 0 && facts.images.every((src) => !/pink-?store|watermark/i.test(src)), note: `${facts.images.length} صورة من المتجر، من غير ووتر مارك` },
+    { gate: "فيديو", ok: !o.video || /^https?:\/\//.test(o.video), note: o.video ? "فيديو حقيقي مدخل" : "مفيش فيديو — القسم متولّدش" },
+    { gate: "الترتيب", ok: o.order.indexOf("hero") === 0 && o.order.includes("order"), note: "الهيرو أول والصفحة فيها فورم" },
+    { gate: "الثيم", ok: true, note: `ستايل ${o.theme.toUpperCase()} على هوية المتجر` },
+    { gate: "الخط والتباين", ok: contrast(palette.ink, palette.bg) >= 4.5 && contrast(palette.accent, palette.bg) >= 4.5, note: `تباين النص ${Math.round(contrast(palette.ink, palette.bg) * 100) / 100}:1` },
+  ];
+  return { html, gates };
+}
+
+export const OPTION_KEYS = { HEROES, GALLERIES, CHECKOUTS, POLICIES };

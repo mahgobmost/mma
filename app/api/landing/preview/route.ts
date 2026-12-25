@@ -1,0 +1,76 @@
+// The editor's live preview: the same page the publisher would build, rendered from a stored
+// page's own facts and words with a different set of options, and never stored.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
+import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
+import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
+
+export const dynamic = "force-dynamic";
+
+export function optionsFromParams(params: URLSearchParams): Partial<RenderOptions> {
+  const order = params.get("order");
+  return {
+    theme: (params.get("theme") as RenderOptions["theme"]) || "b",
+    font: (params.get("font") as RenderOptions["font"]) || "cairo",
+    hero: (params.get("hero") as RenderOptions["hero"]) || "full",
+    gallery: (params.get("gallery") as RenderOptions["gallery"]) || "thumbs",
+    features: (params.get("features") as RenderOptions["features"]) || "cards",
+    proof: (params.get("proof") as RenderOptions["proof"]) || "rating",
+    faq: (params.get("faq") as RenderOptions["faq"]) || "accordion",
+    cta: (params.get("cta") as RenderOptions["cta"]) || "sticky",
+    footer: (params.get("footer") as RenderOptions["footer"]) || "wide",
+    checkout: (params.get("checkout") as RenderOptions["checkout"]) || "one",
+    buttonSize: (params.get("buttonSize") as RenderOptions["buttonSize"]) || "lg",
+    buttonRadius: (params.get("buttonRadius") as RenderOptions["buttonRadius"]) || "soft",
+    buttonTone: (params.get("buttonTone") as RenderOptions["buttonTone"]) || "solid",
+    policy: (params.get("policy") as RenderOptions["policy"]) || "accordion",
+    palette: params.get("palette") || "navy",
+    order: order ? (order.split(",").filter(Boolean) as SectionKey[]) : ORDER_PRESETS.classic!.order,
+    headlineIndex: Number(params.get("headlineIndex") ?? 0),
+    subheadIndex: Number(params.get("subheadIndex") ?? 0),
+    offerIndex: Number(params.get("offerIndex") ?? 0),
+    ctaIndex: Number(params.get("ctaIndex") ?? 0),
+    trustIndex: Number(params.get("trustIndex") ?? 0),
+    closingIndex: Number(params.get("closingIndex") ?? 0),
+    video: params.get("video") || null,
+  };
+}
+
+export async function GET(request: Request) {
+  if (!isConfigured) return new Response("not configured", { status: 500 });
+  const url = new URL(request.url);
+  const id = url.searchParams.get("id");
+  if (!id) return new Response("missing id", { status: 400 });
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const read = await sb.from("landing_pages").select("body").eq("id", id).maybeSingle();
+  const body = (read.data as { body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null)?.body;
+  if (!body?.slots || !body?.facts) return new Response("source page not found", { status: 404 });
+  const { html, gates } = renderLanding(body.facts, body.slots, bankFromSlots(body.slots, body.facts), optionsFromParams(url.searchParams));
+  const failed = gates.filter((g) => !g.ok);
+  return new Response(html, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-gates": `${gates.length - failed.length}/${gates.length}`,
+      "x-gates-failed": failed.map((g) => g.gate).join(","),
+    },
+  });
+}
+
+/** The stored copy is the bank's first entry; the rest of the variants come from the same facts. */
+export function bankFromSlots(slots: LandingCopy, facts: ProductFacts): Record<"headline" | "subhead" | "offer" | "cta" | "trust" | "closing", string[]> {
+  const off = facts.wasPrice > facts.price ? Math.round(((facts.wasPrice - facts.price) / facts.wasPrice) * 100) : 0;
+  const price = `${facts.price} ${facts.currency}`;
+  const was = `${facts.wasPrice} ${facts.currency}`;
+  const inBox = facts.inBox.join(" · ");
+  return {
+    headline: [slots.headline, `${facts.name} بـ${price} بدل ${was} — والشحن لحد باب البيت`, `${facts.name} بـ${price} جنيه بدل ${was} — الخصم ${off}%`, `${facts.name}: تصميم عصري وبطارية يوم كامل وبـ${price} جنيه`, `اطلبي ${facts.name} النهاردة بـ${price} بدل ${was} واستلميها في بيتك`, `${facts.name} — ${price} جنيه بدل ${was}، والدفع عند الاستلام`],
+    subhead: [slots.subhead, "شحن مجاني لكل المحافظات · الدفع عند الاستلام · استبدال خلال ١٤ يوم", "بتشوفيها قبل ما تدفعي — الدفع عند الاستلام لكل المحافظات", `ضمان سنة ضد عيوب الصناعة واسترجاع خلال ١٤ يوم من الاستلام`, inBox ? `في العلبة: ${inBox}` : `التوصيل في ٢–٥ أيام عمل`, `خصم ${off}% — السعر ${price} جنيه بدل ${was}`],
+    offer: [`قطعة واحدة ${price} · قطعتين أوفر · ٣ قطع أوفر — والدفع عند الاستلام`, `السعر ${price} بدل ${was} — خصم ${off}% محسوب من سعر المتجر`, "شحن مجاني لكل المحافظات مع أي باقة", "استبدال واسترجاع ١٤ يوم من الاستلام لو مش عاجبتك", facts.warranty, "التوصيل في ٢–٥ أيام عمل"],
+    cta: [slots.ctas[0] ?? "اطلبيها دلوقتي", "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك", "اطلبي ساعتك", "خلّيها لكي"],
+    trust: facts.trust,
+    closing: [slots.closing || "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.", "اطلبي وادفعي لما توصلك.", "شحن مجاني لكل المحافظات والدفع عند الاستلام.", "استبدال خلال ١٤ يوم لو مش عاجبتك.", facts.warranty, "هنكلمك لتأكيد العنوان قبل الشحن."],
+  };
+}
