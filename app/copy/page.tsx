@@ -10,6 +10,9 @@ type Row = { id: string; hook: string; body: string; cta: string; core_promise: 
 
 function Copies() {
   const [rows, setRows] = useState<Row[]>([]);
+  const [count, setCount] = useState("10");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
@@ -20,12 +23,38 @@ function Copies() {
       .select("id,hook,body,cta,core_promise,violations,channel,created_at")
       .eq("project_id", projectId)
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(1000);
     if (readError) { setError(readError.message); return; }
     setRows((data ?? []) as Row[]);
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function generate() {
+    const want = Math.max(1, Math.floor(Number(count) || 1));
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: want }) });
+      const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
+      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "التوليد فشل."}`); return; }
+      const parts = [
+        `طلبت ${body.requested}`,
+        `اتولد ${body.generated}`,
+        `مكرر اتشال ${body.duplicates_dropped ?? 0}`,
+        `فشل ${body.failed ?? 0}`,
+      ];
+      if (body.remaining) parts.push(`الباقي ${body.remaining} — اضغط تاني`);
+      if (body.total_stored != null) parts.push(`المخزون كله ${body.total_stored}`);
+      if ((body.warnings ?? []).length) parts.push(`تحذيرات: ${(body.warnings ?? []).join(" · ")}`);
+      setNote(parts.join(" · "));
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const clean = rows.filter((r) => (r.violations ?? []).length === 0).length;
   const promises = new Set(rows.map((r) => r.core_promise ?? ""));
@@ -33,6 +62,18 @@ function Copies() {
   return (
     <Shell title="الكوبيز">
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{toArabicDigits(note)}</p>}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          className="w-24 border border-line px-2 py-1 text-sm"
+          inputMode="numeric"
+          value={count}
+          onChange={(e) => setCount(e.target.value.replace(/[^0-9]/g, ""))}
+          aria-label="عدد الكوبيز"
+        />
+        <button onClick={generate} disabled={busy} className="btn btn-primary">{busy ? "بيولّد…" : "ولّد دفعة جديدة"}</button>
+        <span className="text-xs text-muted">مفيش سقف — اكتب أي عدد، وكل كوبي بيتولد من جديد بزاوية وجمهور ونوع هوك مختلفين.</span>
+      </div>
       <p className="mb-4 text-xs text-muted">{rows.length} كوبي · {clean} عدّوا كل الفحوص · {rows.length - clean} فيهم مخالفة · {promises.size === 1 ? "الـ" + rows.length + " على وعد واحد" : promises.size + " وعود مختلفة"}</p>
       <div className="space-y-2">
         {rows.map((row, i) => (

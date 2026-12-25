@@ -1,18 +1,22 @@
 // Generating copies, storing every one of them, and counting what they actually promise.
 //
-// The owner asked for a hundred full copies (hook, body, CTA) with real consistency checking.
-// So each batch is generated, every copy is guarded against the three rules that have already
-// burned this project, and every copy is stored — a copy that is not stored is a copy lost.
+// No ceiling and no saved pattern. The owner asked for as many copies as he asks for, each one
+// written fresh: every batch gets its own angles, segments and hook types, a copy that repeats
+// one already written is dropped, and the answer says how many were asked for, written, dropped
+// and stored. A request larger than one call can finish comes back with what is left to do.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
 import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib/copy/guard";
+import { isDuplicate, planSlice, type Plan } from "../../../lib/copy/variety";
 
 export const dynamic = "force-dynamic";
 
 const BATCH = 10;
+/** How many batches one call will attempt before it reports the rest as remaining. */
+const MAX_BATCHES_PER_CALL = 12;
 
 function parseCopies(text: string): Copy[] {
   const start = text.indexOf("{");
@@ -50,7 +54,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   const projectId = String(body.projectId ?? "").trim();
-  const count = Math.max(1, Math.min(100, Number(body.count ?? 10)));
+  const requested = Math.max(1, Math.floor(Number(body.count ?? 10)));
   const channel = String(body.channel ?? "generic").trim() || "generic";
   if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
 
@@ -87,27 +91,43 @@ export async function POST(request: Request) {
 
   const system = [
     "انت كوبي رايتر مصري شاطر. بتكتب إعلانات بالعامية المصرية، من غير فصحى.",
-    "قواعد ممنوعة منعًا باتًا: ممنوع تقول شحن مجاني · ممنوع تذكر كوبون أو كود خصم · ممنوع أي رقم غير الأرقام المسموحة.",
+    "الشحن مجاني للعميل — تقدر تقولها. الكوبون المسموح SAVE10 بس (خصم ٥٠ جنيه).",
+    "ممنوع أي نسبة خصم (٥٠٪ وأمثالها) · ممنوع كوبون غير SAVE10 · ممنوع أي رقم بره الأرقام المسموحة.",
     `الأرقام المسموحة بس: ${ALLOWED_NUMBERS.filter((n) => /^[0-9]/.test(n)).join(" · ")}.`,
     `الوعد الأساسي لازم يكون نفس الجملة دي بالحرف في core_promise: «${corePromise}»`,
     "كل كوبي: {\"hook\":\"...\",\"body\":\"...\",\"cta\":\"...\",\"core_promise\":\"...\"}.",
     "الرد JSON بس: {\"copies\":[...]}",
   ].join("\n");
 
+  // What is already written, so a new batch does not repeat it.
+  const existingRead = await sb.from("copy_drafts").select("hook,body").eq("project_id", projectId).is("deleted_at", null).limit(2000);
+  if (existingRead.error) return NextResponse.json({ ok: false, code: "existing_read_failed", message: existingRead.error.message }, { status: 400 });
+  const existing: Copy[] = ((existingRead.data ?? []) as Array<{ hook: string; body: string }>).map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
+
   const all: Array<Copy & { violations: string[] }> = [];
   const warnings: string[] = [];
   let batches = 0;
+  let dropped = 0;
+  let failed = 0;
+  let planned = 0;
 
-  for (let done = 0; done < count; done += BATCH) {
-    const want = Math.min(BATCH, count - done);
+  while (all.length < requested && batches < MAX_BATCHES_PER_CALL) {
+    const want = Math.min(BATCH, requested - all.length);
+    const plans: Plan[] = planSlice(existing.length + planned, want);
+    planned += want;
+    batches += 1;
+
     const prompt = [
       `المنتج: ${row.product_name ?? ""}`,
       `القناة: ${channel}`,
       "",
       "أدلة البرين:",
-      brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 6000),
+      brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 5000),
       "",
-      `اكتب ${want} كوبي كاملة ومختلفة عن بعضها في الأنجل، وكل واحدة هوك + بودي + CTA.`,
+      "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA:",
+      ...plans.map((p, i) => `${i + 1}. زاوية: ${p.angle} · الجمهور: ${p.segment} · نوع الهوك: ${p.hookType}`),
+      "",
+      "ممنوع تكرار فكرة أو جملة من أي كوبي تانية. كل واحدة لازم تكون فكرة مستقلة.",
     ].join("\n");
 
     let text = "";
@@ -117,18 +137,28 @@ export async function POST(request: Request) {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
-      if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
-      warnings.push(`batch ${batches + 1}: ${message.slice(0, 100)}`);
+      if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message, generated: all.length, stored: all.length }, { status: 409 });
+      failed += want;
+      warnings.push(`batch ${batches}: ${message.slice(0, 100)}`);
       continue;
     }
 
     const parsed = parseCopies(text);
-    batches += 1;
     if (parsed.length === 0) {
+      failed += want;
       warnings.push(`batch ${batches}: الرد مش JSON صالح أو مفيهوش copies`);
       continue;
     }
-    for (const copy of parsed) all.push(guardCopy(copy));
+
+    for (const copy of parsed) {
+      if (all.length >= requested) break;
+      const guarded = guardCopy(copy);
+      if (isDuplicate(guarded, [...existing, ...all])) {
+        dropped += 1;
+        continue;
+      }
+      all.push(guarded);
+    }
   }
 
   if (all.length === 0) {
@@ -160,10 +190,17 @@ export async function POST(request: Request) {
     violationCounts[key] = (violationCounts[key] ?? 0) + 1;
   }
 
+  const storedTotal = await sb.from("copy_drafts").select("id", { count: "exact", head: true }).eq("project_id", projectId).is("deleted_at", null);
+
   return NextResponse.json({
     ok: true,
+    requested,
     generated: all.length,
+    failed,
+    duplicates_dropped: dropped,
     stored: all.length,
+    total_stored: storedTotal.count ?? null,
+    remaining: Math.max(0, requested - all.length),
     batches,
     core_promise: corePromise,
     consistency: stats,
