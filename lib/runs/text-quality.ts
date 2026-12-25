@@ -106,11 +106,9 @@ function render(value: unknown, depth = 0): string[] {
 /** The فصحى words this text uses, in the order they first appear. */
 export function msaMarkers(text: string): string[] {
   const body = String(text ?? "");
-  const found: string[] = [];
-  for (const word of MSA_MARKERS) {
-    if (body.includes(word) && !found.includes(word)) found.push(word);
-  }
-  return found;
+  const hits = MSA_MARKERS.filter((word) => body.includes(word));
+  // «اكتشفي» contains «اكتشف»: report the word the copy actually used, not its stem.
+  return hits.filter((word) => !hits.some((other) => other !== word && other.includes(word)));
 }
 
 /** Every text field a reader sees, unwrapped. The output is otherwise untouched. */

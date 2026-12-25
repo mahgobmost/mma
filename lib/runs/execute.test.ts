@@ -472,17 +472,15 @@ describe("the three defects that shipped in a real output are now refused", () =
     expect(analyst.status).toBe("done");
   });
 
-  it("stores readable lines, never a JSON blob, when the retry could not fix it", async () => {
+  it("refuses a raw JSON blob on any stage, copy or not", async () => {
     const raw = {
       ...validOutput,
       recommendations: ['{"الهوك":"خدي شوف","الجسم":"سعر حلو"}'],
     };
     const analyst = await executeStage(input, { provider: stub(JSON.stringify(raw)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
-    // agent_8 is not a copy stage: no retry, but the blob is still rendered before storage.
-    expect(analyst.status).toBe("done");
-    if (analyst.status === "done") {
-      expect(analyst.output.recommendations[0]).toContain("الهوك: خدي شوف");
-      expect(analyst.output.recommendations[0]).not.toContain("{");
+    expect(analyst.status).toBe("needs_retry");
+    if (analyst.status === "needs_retry") {
+      expect(analyst.errors.some((e) => e.startsWith("raw_json:"))).toBe(true);
     }
   });
 
