@@ -170,6 +170,22 @@ export async function POST(request: Request) {
   }
   // A call to action that names a price or a quantity is wrong the moment the buyer picks another
   // bundle, so those are dropped and the plain ones take their place.
+  // A benefit that talks about tracking a child belongs to another product: the writer drifts to
+  // the category, so anything that is not this watch is dropped and replaced from its own specs.
+  const offProduct = /(طفلك|أطفال|اطفال|تتبع|مدرسه|مدرسة|الطفل)/;
+  copy.benefits = copy.benefits.filter((line) => !offProduct.test(line));
+  copy.faqs = copy.faqs.filter((item) => !offProduct.test(item.q + " " + item.a));
+  for (const spec of facts.specs) {
+    if (copy.benefits.length >= 6) break;
+    const line = `${spec.label}: ${spec.value}`;
+    if (!copy.benefits.includes(line)) copy.benefits.push(line);
+  }
+  while (copy.faqs.length < 6 && facts.trust[copy.faqs.length % facts.trust.length]) {
+    const trust = facts.trust[copy.faqs.length % facts.trust.length]!;
+    if (!copy.faqs.some((f) => f.q === trust)) copy.faqs.push({ q: trust, a: "متاح ومؤكد على الطلب." });
+    else break;
+  }
+
   const safeCtas = copy.ctas.filter((cta) => !/[0-9٠-٩]/.test(cta) && cta.length <= 40);
   copy.ctas = [...safeCtas, "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك"].slice(0, 3);
 

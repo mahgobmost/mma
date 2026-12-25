@@ -67,7 +67,7 @@ export function renderProductLanding(facts: ProductFacts, copy: LandingCopy): st
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(facts.name)} — ${esc(facts.brand)}</title>
 <style>
-:root{--ink:#12161c;--muted:#5a6472;--line:#e5e8ee;--accent:#0f766e;--soft:#f6f7f9}
+:root{--ink:#12161c;--muted:#5a6472;--line:#e5e8ee;--accent:#00163A;--soft:#f6f7f9}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:#fff;line-height:1.8}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
 .strip{background:var(--ink);color:#fff;font-size:13px;padding:8px 16px;text-align:center}
@@ -84,7 +84,7 @@ h2{font-size:22px;margin:0 0 14px}
 .price{display:flex;align-items:baseline;gap:10px;margin:6px 0 4px}
 .now{font-size:28px;font-weight:800}
 .was{color:var(--muted);text-decoration:line-through}
-.off{background:#fee2e2;color:#991b1b;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.off{background:#e6ebf3;color:#00163A;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
 .btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:14px 24px;border-radius:12px;font-weight:800;border:0;cursor:pointer;font-size:16px}
 .btn.wide{display:block;text-align:center}
 ul.benefits{list-style:none;padding:0;margin:0;display:grid;gap:10px;grid-template-columns:1fr 1fr}
