@@ -33,6 +33,6 @@ describe("isPageSourced", () => {
     ]);
     expect(auto).toHaveLength(2);
     expect(waitForOwner).toHaveLength(1);
-    expect(waitForOwner[0].source).toBe("qa_review");
+    expect(waitForOwner[0]?.source).toBe("qa_review");
   });
 });
