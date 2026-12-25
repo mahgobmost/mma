@@ -1,3 +1,4 @@
+import { classifyBraveStatus } from "./brave-guard";
 // Web search, as a source of evidence for the brain — never as a source of imagination.
 //
 // Two adapters behind one call. Brave when `BRAVE_API_KEY` is set (its free tier is the plan),
@@ -40,7 +41,10 @@ async function brave(query: string, limit: number, key: string): Promise<SearchO
   const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${limit}`;
   const res = await fetch(url, { headers: { accept: "application/json", "x-subscription-token": key } });
   if (!res.ok) {
-    return { query, provider: "brave", results: [], error: `brave_${res.status}` };
+    // A refused key is named, not turned into an empty result set: an empty market read as a
+    // real one is worse than a search that says it never ran.
+    const verdict = classifyBraveStatus(res.status);
+    return { query, provider: "brave", results: [], error: `brave_${res.status}:${verdict.code}:${verdict.message}` };
   }
   const data = (await res.json()) as { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } };
   const results = (data.web?.results ?? [])

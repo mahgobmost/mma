@@ -14,6 +14,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { auditSite, parseHtml } from "../../../../lib/analyze/site";
 import { fillPlanFromAudit, type BrandProposal } from "../../../../lib/brand/autofill";
 import { fillPlanFromSearch } from "../../../../lib/brand/search-fill";
+import { extractInputFields, type FieldDef } from "../../../../lib/brand/inputs";
 import { brainQueries, searchWeb, type SearchOutcome } from "../../../../lib/analyze/search";
 
 export const dynamic = "force-dynamic";
@@ -102,9 +103,20 @@ export async function POST(request: Request) {
   }
   const searchPlan = fillPlanFromSearch(outcomes, { brand, product: body.productName?.trim() || null });
 
+  // Every input field the brain defines gets a row: filled with the sentence that supports it,
+  // or named as missing with the question that would fill it. The extractor runs over the whole
+  // input side, so a field the page cannot answer is recorded rather than left blank.
+  const inputDefs = await sb
+    .from("brand_brain_field_defs")
+    .select("section_key,field_key,missing_question")
+    .not("section_key", "in", "(campaigns,content,copy,creative,learning,lifecycle,media,qa)");
+  const inputProposals = inputDefs.error
+    ? []
+    : extractInputFields(audit.facts, (inputDefs.data ?? []) as FieldDef[], body.productName?.trim() || String(projectRow.product_name ?? ""));
+
   // Page evidence wins over search evidence for the same field: the page is the brand's own word.
   const merged = new Map<string, BrandProposal>();
-  for (const proposal of [...searchPlan, ...pagePlan.proposals]) {
+  for (const proposal of [...searchPlan, ...pagePlan.proposals, ...inputProposals]) {
     const current = merged.get(proposal.field);
     if (!current || (current.tag === "MISSING" && proposal.tag !== "MISSING")) merged.set(proposal.field, proposal);
   }
