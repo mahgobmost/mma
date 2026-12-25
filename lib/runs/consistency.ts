@@ -90,7 +90,7 @@ export function crossStageViolations(
         return text.length >= 20 && earlier.has(text);
       });
     if (repeated.length) {
-      out.push(`repeated_line: ${repeated.length} سطر مكرر حرفيًا من مرحلة سابقة — «${repeated[0].slice(0, 60)}». نفس الرسالة على قناة تانية مرفوضة.`);
+      out.push(`repeated_line: ${repeated.length} سطر مكرر حرفيًا من مرحلة سابقة — «${String(repeated[0] ?? "").slice(0, 60)}». نفس الرسالة على قناة تانية مرفوضة.`);
     }
   }
 
