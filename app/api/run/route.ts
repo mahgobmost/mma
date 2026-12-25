@@ -10,6 +10,7 @@
 //
 // With no model key the call fails with `no_model_key` and writes nothing.
 import { NextResponse } from "next/server";
+import { retryDecision } from "../../../lib/runs/retry";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
@@ -181,6 +182,13 @@ export async function POST(request: Request) {
     const fromStatus = target.data.status as string;
 
     if (action === "retry") {
+      // A retry that can requeue forever is a loop: the stage fails the same gate and comes
+      // back. Count this stage's calls and stop at the limit, leaving it flagged for review.
+      const callCount = await sb.from("stage_calls").select("id", { count: "exact", head: true }).eq("run_stage_id", stageId);
+      if (callCount.error) return fail(400, "call_read_failed", callCount.error.message);
+      const decision = retryDecision(callCount.count ?? 0);
+      if (!decision.allowed) return fail(409, "retry_limit_reached", decision.reason ?? "المرحلة استنفدت محاولاتها.");
+
       // flagged/rejected -> running -> rejected: both transitions are legal, and the stage
       // becomes runnable again without pretending it passed.
       const toRunning = await sb.from("run_stages").update({ status: "running" }).eq("id", stageId).eq("status", fromStatus);
