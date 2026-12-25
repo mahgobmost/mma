@@ -6,7 +6,7 @@ import { Shell } from "@/components/shell";
 import { toArabicDigits } from "@/lib/text/digits";
 import { supabase } from "@/lib/supabase";
 
-type Row = { id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[]; channel: string; created_at: string };
+type Row = { id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[]; channel: string; created_at: string; framework?: string | null; angle?: string | null; hook_type?: string | null };
 
 function Copies() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -20,7 +20,7 @@ function Copies() {
     if (!projectId) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
     const { data, error: readError } = await supabase()
       .from("copy_drafts")
-      .select("id,hook,body,cta,core_promise,violations,channel,created_at")
+      .select("id,hook,body,cta,core_promise,violations,channel,created_at,framework,angle,hook_type")
       .eq("project_id", projectId)
       .order("created_at", { ascending: false })
       .limit(1000);
@@ -79,7 +79,10 @@ function Copies() {
         {rows.map((row, i) => (
           <article key={row.id} className="border border-line px-3 py-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold">#{rows.length - i} · {row.channel}</h3>
+              <h3 className="text-sm font-semibold">
+                #{rows.length - i} · {row.channel}
+                {row.framework && <span className="text-xs text-muted"> · {row.framework} × {row.angle} × {row.hook_type}</span>}
+              </h3>
               <span className="text-xs text-muted">{(row.violations ?? []).length === 0 ? "نضيف" : row.violations.join(" · ")}</span>
             </div>
             <p className="mt-1 text-sm font-semibold">{toArabicDigits(row.hook)}</p>
