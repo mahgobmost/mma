@@ -156,48 +156,55 @@ export async function POST(request: Request) {
       continue;
     }
 
+    const accepted: Array<Copy & { violations: string[] }> = [];
+    const acceptedProvenance: Array<{ framework: string; angle: string; hook_type: string }> = [];
     for (const [n, copy] of parsed.entries()) {
-      if (all.length >= requested) break;
+      if (all.length + accepted.length >= requested) break;
       const pick = picks[n] ?? picks[picks.length - 1]!;
       const guarded = guardCopy(copy);
-      if (isDuplicate(guarded, [...existing, ...all])) {
+      if (isDuplicate(guarded, [...existing, ...all, ...accepted])) {
         dropped += 1;
         continue;
       }
-      // A copy that breaks a rule is not stored at all: the owner wants every batch clean, so it
-      // is thrown away and the batch keeps writing until the number asked for is reached.
       if (guarded.violations.length) {
         rejected += 1;
         continue;
       }
-      all.push(guarded);
-      provenance.push({ framework: pick.framework.key, angle: pick.angle.key, hook_type: pick.hook.key });
+      accepted.push(guarded);
+      acceptedProvenance.push({ framework: pick.framework.key, angle: pick.angle.key, hook_type: pick.hook.key });
+    }
+
+    // Stored as soon as they exist: a batch that dies on the next call must not lose this one.
+    if (accepted.length) {
+      const written = await sb.from("copy_drafts").insert(
+        accepted.map((copy, i) => ({
+          workspace_id: row.workspace_id,
+          organization_id: row.organization_id,
+          project_id: projectId,
+          batch: batches,
+          channel,
+          hook: copy.hook.slice(0, 400),
+          body: copy.body.slice(0, 2000),
+          cta: copy.cta.slice(0, 200),
+          core_promise: copy.core_promise ?? null,
+          violations: copy.violations,
+          framework: acceptedProvenance[i]?.framework ?? null,
+          angle: acceptedProvenance[i]?.angle ?? null,
+          hook_type: acceptedProvenance[i]?.hook_type ?? null,
+        })),
+      );
+      if (written.error) {
+        failed += accepted.length;
+        warnings.push(`store_failed_batch_${batches}: ${written.error.message}`);
+      } else {
+        all.push(...accepted);
+        provenance.push(...acceptedProvenance);
+      }
     }
   }
 
   if (all.length === 0) {
     return NextResponse.json({ ok: false, code: "no_copies", message: warnings.join(" · ") || "مفيش كوبي اتولّد.", warnings }, { status: 502 });
-  }
-
-  const inserted = await sb.from("copy_drafts").insert(
-    all.map((copy, index) => ({
-      workspace_id: row.workspace_id,
-      organization_id: row.organization_id,
-      project_id: projectId,
-      batch: Math.floor(index / BATCH) + 1,
-      channel,
-      hook: copy.hook.slice(0, 400),
-      framework: provenance[index]?.framework ?? null,
-      angle: provenance[index]?.angle ?? null,
-      hook_type: provenance[index]?.hook_type ?? null,
-      body: copy.body.slice(0, 2000),
-      cta: copy.cta.slice(0, 200),
-      core_promise: copy.core_promise ?? null,
-      violations: copy.violations,
-    })),
-  );
-  if (inserted.error) {
-    return NextResponse.json({ ok: false, code: "store_failed", message: inserted.error.message, generated: all.length }, { status: 400 });
   }
 
   const stats = consistency(all, corePromise);
