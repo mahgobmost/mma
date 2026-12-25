@@ -10,6 +10,13 @@
   // free daily allocation of 10k. The small model costs a fraction per call, which is what makes
   // a free run of twenty stages possible at all. Quality is the trade: a 3B answer is weaker,
   // and the contracts and fixtures are what hold it to the shape.
-  "vars": { "CLOUDFLARE_AI_MODEL": "@cf/meta/llama-3.2-3b-instruct" },
+  // Every variable the runtime reads belongs here, not only in the dashboard: a deploy from the
+  // repo replaces the dashboard's plain variables, and the model silently fell back to a default
+  // that the Gemini endpoint answers with 404. The key stays a secret and never appears in a file.
+  "vars": {
+    "CLOUDFLARE_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "AI_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "AI_MODEL": "gemini-3.5-flash-lite"
+  },
   "observability": { "enabled": true }
 }
