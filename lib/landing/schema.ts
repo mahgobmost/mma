@@ -57,6 +57,15 @@ const TYPE_ELEMENTS = [
   { key: "trust", label: "سطر الثقة", size: 13, weight: "400", color: "#4a5568" },
 ];
 
+const TYPE_RHYTHM: Field[] = [
+  { key: "h1LineHeight", label: "العنوان — تباعد الأسطر", group: "type", type: "range", min: 1, max: 2, step: 0.05, unit: "×", value: 1.4 },
+  { key: "h1Spacing", label: "العنوان — تباعد الحروف", group: "type", type: "range", min: -2, max: 4, step: 0.5, unit: "px", value: 0 },
+  { key: "subLineHeight", label: "النص — تباعد الأسطر", group: "type", type: "range", min: 1.2, max: 2.2, step: 0.05, unit: "×", value: 1.7 },
+  { key: "subSpacing", label: "النص — تباعد الحروف", group: "type", type: "range", min: -1, max: 3, step: 0.5, unit: "px", value: 0 },
+  { key: "sectionPad", label: "مسافة كل قسم (فوق وتحت)", group: "sections", type: "range", min: 8, max: 56, step: 2, unit: "px", value: 22 },
+  { key: "btnHoverColor", label: "لون الزر عند المرور", group: "buttons", type: "color", value: "#0b2b5e" },
+];
+
 const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"].map((w) => ({ value: w, label: w }));
 
 const typeFields: Field[] = TYPE_ELEMENTS.flatMap((element) => [
@@ -67,6 +76,7 @@ const typeFields: Field[] = TYPE_ELEMENTS.flatMap((element) => [
 
 export const FIELDS: Field[] = [
   ...typeFields,
+  ...TYPE_RHYTHM,
 
   // بريست النشاط
   {
@@ -90,6 +100,10 @@ export const FIELDS: Field[] = [
   { key: "accentColor", label: "اللون الأساسي (أزرار وعناوين)", group: "colors", type: "color", value: "#00163A" },
   { key: "inkColor", label: "لون النص", group: "colors", type: "color", value: "#0b1220" },
   { key: "badgeColor", label: "لون الشارات والأسعار", group: "colors", type: "color", value: "#0b7a3b" },
+  { key: "lineColor", label: "لون الحدود والفواصل", group: "colors", type: "color", value: "#e5e8ee" },
+  { key: "panelColor", label: "خلفية الكروت", group: "colors", type: "color", value: "#ffffff" },
+  { key: "softColor", label: "خلفية ثانوية (أقسام متبادلة)", group: "colors", type: "color", value: "#eef1f6" },
+  { key: "linkColor", label: "لون الروابط", group: "colors", type: "color", value: "#00163A" },
 
   // الهيرو والصور
   { key: "hero", label: "شكل الهيرو", group: "hero", type: "select", options: heroOptions, value: "full" },
