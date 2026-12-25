@@ -1,14 +1,18 @@
 // The things that kill an ad, checked on every copy before it counts.
 //
-// Three rules, and each one comes from a real defect: a copy promised free shipping while the
-// checkout charged 80; a copy offered a coupon nobody had created; a copy carried a number no
-// page or decision supported. A copy that breaks a rule is kept and marked, never silently
-// dropped — the owner sees the count and the reason.
+// Each rule came from a real defect and each one was settled by the owner on 25 December:
+// free shipping is what the customer is promised (the 80 is an internal cost in the flow), the
+// bundle and SAVE10 exist, and only a percentage discount is still off-limits because SAVE10 is
+// 50 pounds, not 50%. A number still has to come from a source. A copy that breaks a rule is
+// kept and marked, never silently dropped — the owner sees the count and the reason.
 
 export type Copy = { hook: string; body: string; cta: string; core_promise?: string };
 export type Guarded = Copy & { violations: string[] };
 
-export const ALLOWED_NUMBERS = ["699", "1300", "14", "10000"];
+export const ALLOWED_NUMBERS = ["699", "1300", "14", "10000", "1299", "1949", "50"];
+
+/** Coupons the owner confirmed exist. A code outside this list is still unverified. */
+export const ALLOWED_COUPONS = ["SAVE10"];
 
 /** Arabic-Indic digits are digits: a copy that says ٦٩٩ is stating 699, and the guard reads it so. */
 export function toAsciiDigits(text: string): string {
@@ -18,10 +22,19 @@ export function toAsciiDigits(text: string): string {
 }
 
 const FORBIDDEN: Array<{ rule: string; test: RegExp; why: string }> = [
-  { rule: "شحن_مجاني", test: /شحن\s*(مجاني|ببلاش|فري)/, why: "وعد بشحن مجاني — تعارض مفتوح بين الصفحة والـcheckout" },
-  { rule: "كوبون", test: /\b(SAVE|OFF|CODE|PROMO)\s*\d{0,3}\b|كوبون\s*[A-Z0-9]{3,}/i, why: "كوبون مش متحقق إنه موجود في المتجر" },
+  { rule: "نسبة_خصم", test: /%|٪|\d+\s*(في\s*المية|بالمية)|خصم\s*نسبة/, why: "نسبة مئوية — SAVE10 خصم ٥٠ جنيه مش نسبة، والنسبة مش من مصدرها" },
   { rule: "فصحى", test: /(يُعد|تعتبر|إنّ|يعتبر|يتميز بأنه)/, why: "فصحى — الكوبي لازم يكون عامية" },
 ];
+
+/** A coupon code the owner has not confirmed: SAVE10 exists, anything else is a promise nobody made. */
+function unknownCoupon(text: string): string | null {
+  const codes = text.match(/\b(?:SAVE|OFF|CODE|PROMO)\s*\d{0,3}\b|كوبون\s*([A-Z0-9]{3,})/gi) ?? [];
+  for (const code of codes) {
+    const normalized = code.replace(/^كوبون\s*/i, "").replace(/\s+/g, "").toUpperCase();
+    if (!ALLOWED_COUPONS.some((allowed) => normalized.includes(allowed))) return code;
+  }
+  return null;
+}
 
 export function guardCopy(copy: Copy): Guarded {
   const text = `${copy.hook} ${copy.body} ${copy.cta}`;
@@ -30,6 +43,9 @@ export function guardCopy(copy: Copy): Guarded {
   for (const rule of FORBIDDEN) {
     if (rule.test.test(text)) violations.push(`${rule.rule}: ${rule.why}`);
   }
+
+  const coupon = unknownCoupon(text);
+  if (coupon) violations.push(`كوبون: «${coupon}» مش من الكوبونات المؤكدة (${ALLOWED_COUPONS.join(" · ")})`);
 
   const numbers = toAsciiDigits(text).match(/\d[\d,٫.]{0,6}/g) ?? [];
   const allowed = new Set(ALLOWED_NUMBERS);

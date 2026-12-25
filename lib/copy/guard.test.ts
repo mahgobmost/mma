@@ -8,16 +8,22 @@ describe("guardCopy", () => {
     expect(guardCopy(ok).violations).toEqual([]);
   });
 
-  it("catches a free-shipping promise", () => {
-    expect(guardCopy({ ...ok, body: "شحن مجاني لكل المحافظات" }).violations.join(" ")).toContain("شحن_مجاني");
+  it("allows the free shipping the owner settled on 25 December", () => {
+    expect(guardCopy({ ...ok, body: "شحن مجاني لكل المحافظات" }).violations).toEqual([]);
   });
 
-  it("catches a coupon that may not exist", () => {
-    expect(guardCopy({ ...ok, cta: "استخدم كود SAVE10" }).violations.join(" ")).toContain("كوبون");
+  it("allows SAVE10 and the bundle prices, because the owner confirmed they exist", () => {
+    expect(guardCopy({ ...ok, cta: "استخدم كود SAVE10 وخد اتنين بـ١٢٩٩" }).violations).toEqual([]);
+    expect(guardCopy({ ...ok, cta: "تلاتة بـ١٩٤٩" }).violations).toEqual([]);
   });
 
-  it("catches a number no source supports", () => {
-    expect(guardCopy({ ...ok, body: "خصم ٥٠٪ لفترة محدودة" }).violations.join(" ")).toContain("رقم_مش_من_مصدره");
+  it("still catches a coupon nobody confirmed", () => {
+    expect(guardCopy({ ...ok, cta: "استخدم كود SAVE25" }).violations.join(" ")).toContain("كوبون");
+    expect(guardCopy({ ...ok, cta: "كوبون WELCOME100" }).violations.join(" ")).toContain("كوبون");
+  });
+
+  it("catches a percentage discount, because SAVE10 is 50 pounds not 50%", () => {
+    expect(guardCopy({ ...ok, body: "خصم ٥٠٪ لفترة محدودة" }).violations.join(" ")).toContain("نسبة_خصم");
   });
 
   it("catches فصحى", () => {
@@ -25,7 +31,7 @@ describe("guardCopy", () => {
   });
 
   it("keeps the copy even when it breaks a rule", () => {
-    const guarded = guardCopy({ ...ok, body: "شحن مجاني" });
+    const guarded = guardCopy({ ...ok, body: "خصم ٧٠٪" });
     expect(guarded.hook).toBe(ok.hook);
     expect(guarded.violations.length).toBeGreaterThan(0);
   });
