@@ -239,6 +239,12 @@ export function buildReport(input: ReportInput): BuiltReport {
   // A reader holding a marketing plan has no use for stage numbers, agent keys or the model's
   // score of itself: that is the machine's bookkeeping. What matters is which deliverable is a
   // draft. The list is therefore the brief's own sections, by name, and nothing else.
+  // A value the owner approved rather than the page stated is named as such: a reader must be
+  // able to tell a fact from a decision, and a decision nobody can trace is not one.
+  const ownerApproved = brain
+    .filter((field) => /معتمد من المالك/.test(String(field.source ?? "")))
+    .map((field) => `${field.field}: ${String(field.source ?? "").slice(0, 200)}`);
+
   const flaggedSections = briefAll.filter((s) => s.status === "flagged");
   parts.push(`<section class="flagged-block"><h2>اللي محتاج مراجعة قبل النشر</h2>`);
   if (!flaggedSections.length) {
@@ -249,6 +255,9 @@ export function buildReport(input: ReportInput): BuiltReport {
         .map((s) => `<li><span class="status flagged">مسودة</span> <strong>${escapeHtml(s.title)}</strong></li>`)
         .join("")}</ul>`,
     );
+  }
+  if (ownerApproved.length) {
+    parts.push(`<h3>قيم معتمدة من المالك مش من الصفحة</h3><ul class="flagged-list">${ownerApproved.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`);
   }
   parts.push(`</section>`);
 
