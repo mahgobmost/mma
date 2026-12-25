@@ -131,6 +131,7 @@ export default function StudioPage() {
   const [tplName, setTplName] = useState("");
   const [tplMsg, setTplMsg] = useState<string | null>(null);
   const [openImported, setOpenImported] = useState<string | null>(null);
+  const [metrics, setMetrics] = useState<{ heroRatio: number; ctaTop: number; ctaHeight: number; fold: number; overflow: number } | null>(null);
   const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null } | null>(null);
 
   const token = async (): Promise<string | null> => {
@@ -231,6 +232,47 @@ export default function StudioPage() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  useEffect(() => {
+    // The page is measured where it matters: a real 390-wide viewport, reading the DOM it renders.
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:absolute;left:-9999px;top:0;width:390px;height:760px;border:0";
+    frame.src = `/api/landing/preview?${query}`;
+    let done = false;
+    const measure = () => {
+      if (done) return;
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.querySelector("h1")) return;
+        done = true;
+        const fold = doc.documentElement.clientHeight;
+        const hero = doc.querySelector("section") ?? doc.querySelector(".hero");
+        const cta = doc.querySelector(".hero .btn") ?? doc.querySelector(".btn");
+        setMetrics({
+          heroRatio: hero ? Math.round((hero.getBoundingClientRect().height / fold) * 100) / 100 : 0,
+          ctaTop: cta ? Math.round(cta.getBoundingClientRect().top) : 0,
+          ctaHeight: cta ? Math.round(cta.getBoundingClientRect().height) : 0,
+          fold,
+          overflow: doc.documentElement.scrollWidth - doc.documentElement.clientWidth,
+        });
+      } catch {
+        /* a frame that cannot be read leaves the previous numbers alone */
+      }
+    };
+    frame.addEventListener("load", () => {
+      setTimeout(measure, 600);
+    });
+    document.body.appendChild(frame);
+    const timer = setTimeout(() => {
+      measure();
+      frame.remove();
+    }, 2500);
+    return () => {
+      clearTimeout(timer);
+      frame.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
   const save = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
     setSaved(new Date().toLocaleTimeString("ar-EG"));
@@ -269,6 +311,12 @@ export default function StudioPage() {
           {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
         </p>
 
+        {metrics && (
+          <p style={{ fontSize: 11, margin: "0 0 8px", color: metrics.overflow > 1 ? "#a11" : "#0b7a3b" }}>
+            قياس 390: الهيرو {metrics.heroRatio}× الشاشة · الزرار عند {metrics.ctaTop}px من {metrics.fold} · مقاسه {metrics.ctaHeight}px
+            {metrics.overflow > 1 ? ` · سكرول أفقي ${metrics.overflow}px` : " · مفيش سكرول أفقي"}
+          </p>
+        )}
         {priceState?.storeUrl && (
           <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "#0b7a3b" }}>
             {priceState.priceStale
