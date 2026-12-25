@@ -24,6 +24,9 @@ export function toAsciiDigits(text: string): string {
 const FORBIDDEN: Array<{ rule: string; test: RegExp; why: string }> = [
   { rule: "نسبة_خصم", test: /%|٪|\d+\s*(في\s*المية|بالمية)|خصم\s*نسبة/, why: "نسبة مئوية — SAVE10 خصم ٥٠ جنيه مش نسبة، والنسبة مش من مصدرها" },
   { rule: "فصحى", test: /(يُعد|تعتبر|إنّ|يعتبر|يتميز بأنه)/, why: "فصحى — الكوبي لازم يكون عامية" },
+  // The corpus labels are instructions to the writer, not words for the reader: a hook that says
+  // «مش واعي |» is the prompt leaking onto the page.
+  { rule: "تسريب_تسمية", test: /(مش واعي|واعي بالمشكلة|واعي بالحل|واعي بالمنتج|الأكثر وعيًا|الفريمورك|الكونسبت|نوع الهوك|الشريحة):?/i, why: "اسم من أسماء المكتبة ظهر في الكوبي — دي تعليمات للكاتب مش كلام للعميل" },
 ];
 
 /** A coupon code the owner has not confirmed: SAVE10 exists, anything else is a promise nobody made. */

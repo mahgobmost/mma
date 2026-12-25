@@ -26,6 +26,11 @@ describe("guardCopy", () => {
     expect(guardCopy({ ...ok, body: "خصم ٥٠٪ لفترة محدودة" }).violations.join(" ")).toContain("نسبة_خصم");
   });
 
+  it("catches a corpus label that leaked into the copy", () => {
+    expect(guardCopy({ ...ok, hook: "مش واعي | فاكرة إن الساعات لازم تكون براندات؟" }).violations.join(" ")).toContain("تسريب_تسمية");
+    expect(guardCopy({ ...ok, body: "الفريمورك: PAS — المشكلة إن الساعة غالية" }).violations.join(" ")).toContain("تسريب_تسمية");
+  });
+
   it("catches فصحى", () => {
     expect(guardCopy({ ...ok, body: "تعتبر الساعة الأفضل" }).violations.join(" ")).toContain("فصحى");
   });
