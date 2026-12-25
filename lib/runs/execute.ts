@@ -18,6 +18,7 @@ import { crossStageViolations, type PriorOutput } from "./consistency";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
 import { normalizeOutputText, textQualityErrors } from "./text-quality";
+import { sourceQualityErrors } from "./source-quality";
 import { channelTagLine, journeyTagLine } from "../distribution";
 
 export { extractJson };
@@ -633,6 +634,7 @@ export async function executeStage(
       errors = [
         ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
         ...textQualityErrors(input.agentKey, parsed as AgentOutput),
+        ...sourceQualityErrors(parsed as AgentOutput),
       ];
   }
 
@@ -672,6 +674,7 @@ export async function executeStage(
           errors = [
             ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
             ...textQualityErrors(input.agentKey, parsed as AgentOutput),
+            ...sourceQualityErrors(parsed as AgentOutput),
           ];
       }
     } catch (err) {
