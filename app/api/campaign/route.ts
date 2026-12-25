@@ -7,7 +7,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
-import { ANGLES, OBJECTIONS, SEGMENTS } from "../../../lib/skills/library";
+import anglesData from "../../../lib/skills/data/angles.json";
+import objectionsData from "../../../lib/skills/data/objections.json";
+import segmentsData from "../../../lib/skills/data/segments.json";
+
+// Only the three name lists are read here: importing the whole library would parse the hooks and
+// the cliché blacklist on every request for nothing.
+const ANGLES = (anglesData as { items: Array<{ id: string; name_ar: string }> }).items;
+const OBJECTIONS = (objectionsData as { items: Array<{ id: string; objection_ar: string }> }).items;
+const SEGMENTS = (segmentsData as { items: Array<{ id: string; name_ar: string }> }).items;
 
 /** The ids stored with a copy are the library's, so the page can show the names a person reads. */
 const nameOf = (kind: "angle" | "objection" | "segment", id: string | null): string | null => {
