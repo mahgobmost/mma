@@ -138,6 +138,9 @@ export default function StudioPage() {
   const [templateFilter, setTemplateFilter] = useState("");
   const [openTemplate, setOpenTemplate] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [copied, setCopied] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteMs, setPaletteMs] = useState<number | null>(null);
   const [metrics, setMetrics] = useState<{ heroRatio: number; ctaTop: number; ctaHeight: number; fold: number; overflow: number } | null>(null);
@@ -586,14 +589,86 @@ export default function StudioPage() {
       </aside>
 
       <main>
-        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-          <button onClick={() => setWidth(390)} style={{ padding: "6px 14px", borderRadius: 8, border: "1px solid #cfd6e4", background: width === 390 ? "#00163A" : "#fff", color: width === 390 ? "#fff" : "#00163A", cursor: "pointer" }}>موبايل</button>
-          <button onClick={() => setWidth(1280)} style={{ padding: "6px 14px", borderRadius: 8, border: "1px solid #cfd6e4", background: width === 1280 ? "#00163A" : "#fff", color: width === 1280 ? "#fff" : "#00163A", cursor: "pointer" }}>ديسكتوب</button>
+        <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {[320, 390, 768, 1280].map((option) => (
+            <button
+              key={option}
+              onClick={() => setWidth(option)}
+              style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: width === option ? "#00163A" : "#fff", color: width === option ? "#fff" : "#00163A", cursor: "pointer", font: "inherit", fontSize: 13, direction: "ltr" }}
+            >
+              {option}
+            </button>
+          ))}
+          <span style={{ fontSize: 11, color: "#5a6472" }}>
+            {boxWidth ? `معروض ${Math.round(Math.min(1, (boxWidth - 24) / width) * 100)}%` : ""}
+          </span>
+          <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
           <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A" }}>افتح المعاينة في تاب</a>
         </div>
-        <div style={{ background: "#fff", borderRadius: 14, padding: 10, overflow: "auto" }}>
-          <iframe key={nonce} src={`/api/landing/preview?${query}`} title="معاينة" style={{ width, height: "84vh", border: "1px solid #e5e8ee", borderRadius: 10, background: "#fff", display: "block", margin: "0 auto" }} />
+        <div
+          ref={(node) => {
+            if (!node) return;
+            const measure = () => setBoxWidth(node.clientWidth);
+            measure();
+            const observer = new ResizeObserver(measure);
+            observer.observe(node);
+          }}
+          style={{ background: "#fff", borderRadius: 14, padding: 10, overflow: "hidden" }}
+        >
+          {(() => {
+            const frameHeight = 760;
+            const scale = boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
+            return (
+              <div style={{ width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid #e5e8ee", background: "#fff" }}>
+                <iframe
+                  key={nonce}
+                  src={`/api/landing/preview?${query}`}
+                  title="معاينة"
+                  style={{ width, height: frameHeight, border: 0, background: "#fff", display: "block", transform: `scale(${scale})`, transformOrigin: "top left" }}
+                />
+              </div>
+            );
+          })()}
         </div>
+        {qrOpen && (() => {
+          const target = result?.url ?? "";
+          const shareUrl = target || (typeof window !== "undefined" ? window.location.origin + `/api/landing/preview?${query}` : "");
+          return (
+            <div style={{ position: "fixed", inset: 0, background: "rgba(10,18,32,.4)", zIndex: 70, display: "flex", justifyContent: "center", alignItems: "center", padding: 16 }} onClick={() => setQrOpen(false)}>
+              <div style={{ background: "#fff", borderRadius: 16, padding: 18, width: 320, textAlign: "center" }} onClick={(event) => event.stopPropagation()}>
+                <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>افتحيها على تليفونك</h3>
+                <p style={{ margin: "0 0 12px", fontSize: 12, color: "#5a6472" }}>{target ? "امسحي الكود بكاميرا التليفون" : "لسه مفيش لينك منشور — الكود بيشاور على المعاينة"}</p>
+                {shareUrl ? (
+                  <img
+                    alt="QR"
+                    width={220}
+                    height={220}
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(shareUrl)}`}
+                    style={{ borderRadius: 8, border: "1px solid #eef1f6" }}
+                  />
+                ) : null}
+                <p style={{ fontSize: 10, color: "#5a6472", wordBreak: "break-all", direction: "ltr", margin: "8px 0" }}>{shareUrl}</p>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(shareUrl);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      } catch {
+                        setCopied(false);
+                      }
+                    }}
+                    style={{ flex: 1, padding: "8px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}
+                  >
+                    {copied ? "اتنسخ ✓" : "انسخي اللينك"}
+                  </button>
+                  <button onClick={() => setQrOpen(false)} style={{ flex: 1, padding: "8px 12px", borderRadius: 10, border: "none", background: "#00163A", color: "#fff", font: "inherit", cursor: "pointer" }}>قفلي</button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </main>
     </div>
   );
