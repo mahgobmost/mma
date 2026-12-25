@@ -65,3 +65,7 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0039 | `0039_copy_combination.sql` | `rollbacks/0039_copy_combination.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٧:١٥ | `copy_drafts` + ٥ أعمدة نص nullable (`segment` · `awareness` · `objection` · `platform` · `combination`) + إندكس `copy_drafts_combination_idx` · الأعمدة ١٦ → ٢١ · الفهرس موجود (١) · الجداول ٤٥ (زي الـsnapshot) · `copy_drafts` ١٧٦ · `chain_runs` ١٨ · `layer_runs` ٥ وقت التحقق · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0039.json` |
 
 > **التالي:** أول رقم حر بعد `0039` هو **`0040`**.
+
+| 0041 | `0041_hook_templates.sql` | `rollbacks/0041_hook_templates.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٨:١٢ | `hook_templates` + `vocab_values` موجودين · RLS مفعّل وسياسة لكل جدول · **١٦٤٢٠ قالب** في الجدول (اللي فيهم slots من ٥٧٦٠٠) · **٤٧٩ قيمة مفردات** في ٩ صناديق · التحميل من `public/library`/الملف عبر REST بدفعات ٤٠٠ · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0041.json` |
+
+> **التالي:** أول رقم حر بعد `0041` هو **`0042`**. (`0040` مكتوب وجاهز ومش مطبّق — `hook_library` للصفوف المرجعية.)
