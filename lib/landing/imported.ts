@@ -46,6 +46,8 @@ const MAPPINGS: Array<{ match: RegExp; field: string }> = [
 ];
 
 export function mappingFor(label: string): string {
+  // A store email's colours are not a landing setting: they are marked unsupported, not live.
+  if (/email/i.test(label)) return "";
   for (const rule of MAPPINGS) {
     if (rule.match.test(label)) return rule.field;
   }
