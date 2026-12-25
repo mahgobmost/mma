@@ -4,7 +4,7 @@
 // live, and publishing goes through the gates.
 import { useEffect, useMemo, useState } from "react";
 import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
-import { ACTIVITIES, applyActivity } from "@/lib/landing/activities";
+import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -138,8 +138,8 @@ export default function StudioPage() {
 
   const set = (key: string, value: string | number | boolean | string[]) => {
     if (key === "activity") {
-      // A preset lays its defaults down once; the merchant's own values win from then on.
-      setValues((v) => ({ ...applyActivity(String(value), v), activity: String(value) }));
+      // Picking a preset is the instruction: its defaults land on top, and every edit after that wins.
+      setValues((v) => ({ ...v, ...presetDefaults(String(value)), activity: String(value) }));
       return;
     }
     setValues((v) => ({ ...v, [key]: value }));

@@ -179,6 +179,12 @@ export const ACTIVITY_MAP: Record<string, Activity> = Object.fromEntries(ACTIVIT
  * The activity's defaults with the merchant's own choices laid on top. An unknown activity changes
  * nothing, so a bad key can never silently restyle a page.
  */
+/** The preset's own defaults, for the moment the merchant picks it: the pick is the instruction. */
+export function presetDefaults(activity: string | null | undefined): Record<string, unknown> {
+  const preset = activity ? ACTIVITY_MAP[activity] : undefined;
+  return preset ? { ...(preset.defaults as Record<string, unknown>) } : {};
+}
+
 export function applyActivity<T extends Record<string, unknown>>(activity: string | null | undefined, values: T): T & { activity?: string } {
   const preset = activity ? ACTIVITY_MAP[activity] : undefined;
   if (!preset) return { ...values };
