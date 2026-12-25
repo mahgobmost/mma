@@ -55,6 +55,8 @@ describe("فصحى in Egyptian copy", () => {
 
   it("passes Egyptian that only looks similar", () => {
     expect(msaMarkers("خدي شوف، بتدوري على هدية؟ اطلبيها دلوقتي")).toEqual([]);
+    // «عليك» is Egyptian as much as it is فصحى: refusing it would refuse half the copy.
+    expect(msaMarkers("الشحن علينا والدفع عليك عند الاستلام")).toEqual([]);
   });
 
   it("fails a copy stage and leaves a non-copy stage alone", () => {
