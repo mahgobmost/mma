@@ -126,6 +126,64 @@ export default function StudioPage() {
   const [result, setResult] = useState<{ ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
   const [nonce, setNonce] = useState(0);
   const [saved, setSaved] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<Array<{ id: string; name: string; activity: string | null; options: Values }>>([]);
+  const [tplName, setTplName] = useState("");
+  const [tplMsg, setTplMsg] = useState<string | null>(null);
+
+  const token = async (): Promise<string | null> => {
+    const { supabase } = await import("@/lib/supabase");
+    const { data } = await supabase().auth.getSession();
+    return data.session?.access_token ?? null;
+  };
+
+  const loadTemplates = async (id: string) => {
+    try {
+      const access = await token();
+      if (!access) return;
+      const res = await fetch(`/api/landing/templates?sourceId=${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${access}` },
+      });
+      const json = (await res.json()) as { ok?: boolean; templates?: Array<{ id: string; name: string; activity: string | null; options: Values }> };
+      if (json.ok) setTemplates(json.templates ?? []);
+    } catch {
+      /* a template list that cannot load never blocks the editor */
+    }
+  };
+
+  const saveTemplate = async () => {
+    const name = tplName.trim();
+    if (!name) {
+      setTplMsg("اكتب اسم للقالب الأول");
+      return;
+    }
+    try {
+      const access = await token();
+      if (!access) {
+        setTplMsg("محتاج تسجيل دخول");
+        return;
+      }
+      const res = await fetch("/api/landing/templates", {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${access}` },
+        body: JSON.stringify({ sourceId, name, activity: values.activity ?? "", options: values }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string };
+      if (json.ok) {
+        setTplMsg(`اتحفظ القالب «${name}»`);
+        setTplName("");
+        await loadTemplates(sourceId);
+      } else {
+        setTplMsg(`مش اتحفظ: ${json.message ?? "خطأ"}`);
+      }
+    } catch (error) {
+      setTplMsg(`مش اتحفظ: ${String(error)}`);
+    }
+  };
+
+  useEffect(() => {
+    void loadTemplates(sourceId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceId]);
 
   useEffect(() => {
     try {
@@ -235,6 +293,30 @@ export default function StudioPage() {
           <button onClick={() => { setValues(schemaDefaults()); setSaved(null); localStorage.removeItem(STORAGE_KEY); }} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}>افتراضي</button>
         </div>
         {saved && <p style={{ fontSize: 11, color: "#0b7a3b", margin: "6px 0 0" }}>اتحفظت في المتصفح {saved}</p>}
+
+        <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+          <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 6px" }}>القوالب</p>
+          <div style={{ display: "flex", gap: 6 }}>
+            <input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="اسم القالب" style={{ flex: 1, padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }} />
+            <button onClick={saveTemplate} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #00163A", background: "#fff", color: "#00163A", font: "inherit", fontWeight: 800, cursor: "pointer" }}>احفظ كقالب</button>
+          </div>
+          {tplMsg && <p style={{ fontSize: 11, color: tplMsg.startsWith("اتحفظ") ? "#0b7a3b" : "#a11", margin: "6px 0 0" }}>{tplMsg}</p>}
+          {templates.length > 0 && (
+            <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
+              {templates.map((t) => (
+                <li key={t.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 0", borderBottom: "1px solid #eef1f6" }}>
+                  <span style={{ flex: 1, fontSize: 12 }}>{t.name}{t.activity ? ` · ${t.activity}` : ""}</span>
+                  <button
+                    onClick={() => setValues((v) => ({ ...v, ...(t.options as Values) }))}
+                    style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 12, cursor: "pointer" }}
+                  >
+                    استخدمه
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         <button onClick={publish} disabled={publishing} style={{ width: "100%", marginTop: 12, padding: "12px 16px", borderRadius: 12, border: "none", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}>
           {publishing ? "بنشر…" : "انشر وطلّع لينك"}
