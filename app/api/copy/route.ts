@@ -16,8 +16,8 @@ import { pickFor, platformRules } from "../../../lib/skills/copy";
 export const dynamic = "force-dynamic";
 
 const BATCH = 10;
-/** How many batches one call will attempt before it reports the rest as remaining. */
-const MAX_BATCHES_PER_CALL = 12;
+/** The call keeps writing until it hits this wall clock, then reports what is left. */
+const TIME_BUDGET_MS = 22000;
 
 function parseCopies(text: string): Copy[] {
   const start = text.indexOf("{");
@@ -115,7 +115,10 @@ export async function POST(request: Request) {
   let failed = 0;
   let planned = 0;
 
-  while (all.length < requested && batches < MAX_BATCHES_PER_CALL) {
+  const startedAt = Date.now();
+  // The loop stops on the number asked for or on the clock, never on an arbitrary batch count:
+  // duplicates and rejected copies should not make a batch come back short for no reason.
+  while (all.length < requested && Date.now() - startedAt < TIME_BUDGET_MS) {
     const want = Math.min(BATCH, requested - all.length);
     // Each copy is written from a corner of the corpus: framework, hook, angle, segment, objection.
     const picks = Array.from({ length: want }, (_, i) => pickFor(existing.length + planned + i));

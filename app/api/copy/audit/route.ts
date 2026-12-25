@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { projectId?: string };
+  let body: { projectId?: string; purge?: boolean };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -45,7 +45,15 @@ export async function POST(request: Request) {
     return { id: row.id, guarded };
   });
 
+  let deleted = 0;
   for (const item of rechecked) {
+    if (body.purge && item.guarded.violations.length > 0) {
+      // A copy that still breaks a rule after the re-check is removed, not left on the page as a
+      // number the owner has to explain.
+      const removed = await sb.from("copy_drafts").delete().eq("id", item.id);
+      if (!removed.error) deleted += 1;
+      continue;
+    }
     await sb.from("copy_drafts").update({ violations: item.guarded.violations }).eq("id", item.id);
   }
 
@@ -57,5 +65,5 @@ export async function POST(request: Request) {
     counts[key] = (counts[key] ?? 0) + 1;
   }
 
-  return NextResponse.json({ ok: true, checked: copies.length, changed, core_promise: corePromise, consistency: stats, violations: counts, examples: copies.filter((c) => c.violations.length > 0).slice(0, 3) });
+  return NextResponse.json({ ok: true, checked: copies.length, changed, deleted, core_promise: corePromise, consistency: stats, violations: counts, examples: copies.filter((c) => c.violations.length > 0).slice(0, 3) });
 }
