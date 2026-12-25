@@ -193,12 +193,17 @@ export function createProvider(
   env: Record<string, string | undefined> = process.env,
   cloudflareAi?: CloudflareAiBinding,
 ): ModelProvider {
-  const groq = env.GROQ_API_KEY?.trim();
-  if (groq) {
-    return new OpenAICompatProvider(groq, {
-      key: "groq",
-      baseUrl: env.GROQ_BASE_URL?.trim() || "https://api.groq.com/openai/v1",
-      model: env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
+  // Any OpenAI-compatible provider works through the same three variables: Groq, OpenRouter,
+  // Gemini's compatibility endpoint, Cerebras, Mistral. The generic names are read first so a
+  // Gemini key does not have to be called GROQ_API_KEY to be used, and the older names keep
+  // working so an existing deployment does not go dark on a rename.
+  const compatKey = env.AI_API_KEY?.trim() || env.GROQ_API_KEY?.trim();
+  if (compatKey) {
+    const named = env.AI_API_KEY?.trim() ? "openai_compatible" : "groq";
+    return new OpenAICompatProvider(compatKey, {
+      key: named,
+      baseUrl: env.AI_BASE_URL?.trim() || env.GROQ_BASE_URL?.trim() || "https://api.groq.com/openai/v1",
+      model: env.AI_MODEL?.trim() || env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
     });
   }
   const key = env.ANTHROPIC_API_KEY?.trim();

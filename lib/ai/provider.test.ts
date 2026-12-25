@@ -101,3 +101,20 @@ describe("an added key is the whole switch", () => {
     await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toThrow(/no_model_key/);
   });
 });
+
+describe("any OpenAI-compatible provider, one variable", () => {
+  it("reads the generic names first, so a Gemini key is not called a Groq key", () => {
+    const provider = createProvider({ AI_API_KEY: "g-key", AI_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai", AI_MODEL: "gemini-flash" });
+    expect(provider.key).toBe("openai_compatible");
+  });
+
+  it("keeps the Groq names working, so a live deployment does not go dark", () => {
+    const provider = createProvider({ GROQ_API_KEY: "gsk-test" });
+    expect(provider.key).toBe("groq");
+  });
+
+  it("prefers the generic key when both are set", () => {
+    const provider = createProvider({ AI_API_KEY: "a", GROQ_API_KEY: "b" });
+    expect(provider.key).toBe("openai_compatible");
+  });
+});
