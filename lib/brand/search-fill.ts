@@ -27,7 +27,9 @@ export function competitorsFrom(outcomes: SearchOutcome[], brand: string): Array
       if (!host || seen.has(host)) continue;
       if (self && (host.includes(self.toLowerCase()) || result.title.toLowerCase().includes(self))) continue;
       // A marketplace listing or a blog post is not a competitor's own store.
-      if (/wikipedia|facebook|youtube|instagram|tiktok|medium\.com|blogspot|reddit|quora/.test(host)) continue;
+      // A review site, a blog or a social post is not a store competing for the same buyer.
+      if (/wikipedia|facebook|youtube|instagram|tiktok|medium\.com|blogspot|reddit|quora|review|blog|news/.test(host)) continue;
+      if (/مراجعة|رأي|تجربة|أفضل \d|blog|review/i.test(result.title)) continue;
       seen.add(host);
       rows.push({ name: result.title || host, url: result.url, messaging: result.snippet });
       if (rows.length >= 5) break;
