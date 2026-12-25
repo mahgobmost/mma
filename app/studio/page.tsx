@@ -141,6 +141,8 @@ export default function StudioPage() {
   const [qrOpen, setQrOpen] = useState(false);
   const [boxWidth, setBoxWidth] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [settingsQuery, setSettingsQuery] = useState("");
+  const [showAllSettings, setShowAllSettings] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteMs, setPaletteMs] = useState<number | null>(null);
   const [metrics, setMetrics] = useState<{ heroRatio: number; ctaTop: number; ctaHeight: number; fold: number; overflow: number } | null>(null);
@@ -476,8 +478,39 @@ export default function StudioPage() {
             {importedStats().settings} خيار في {importedStats().groups} مجموعة · مطبّق هنا: {importedStats().live} · غير مدعوم: {importedStats().unsupported}
             {importedStats().unconfirmed ? ` · ${importedStats().unconfirmed} افتراضي غير مؤكد` : ""}
           </p>
-          <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
-            {importedCatalogue().map((group) => (
+          <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 6px" }}>
+            <input
+              value={settingsQuery}
+              onChange={(event) => setSettingsQuery(event.target.value)}
+              placeholder="دوّري في الـ1010 خيار…"
+              style={{ flex: 1, padding: "6px 8px", borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
+            />
+            <label style={{ fontSize: 11, color: "#5a6472", display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
+              <input type="checkbox" checked={showAllSettings} onChange={(event) => setShowAllSettings(event.target.checked)} />
+              متقدم
+            </label>
+          </div>
+          {(() => {
+            const needle = settingsQuery.trim().toLowerCase();
+            const all = importedCatalogue();
+            const matched = all
+              .map((group) => ({
+                ...group,
+                settings: needle ? group.settings.filter((setting) => setting.label.toLowerCase().includes(needle) || group.label.toLowerCase().includes(needle)) : group.settings,
+              }))
+              .filter((group) => group.settings.length > 0)
+              .filter((group) => needle || showAllSettings || group.settings.some((setting) => setting.support === "live"));
+            const hits = matched.reduce((sum, group) => sum + group.settings.length, 0);
+            return (
+              <>
+                {needle || showAllSettings ? null : (
+                  <p style={{ fontSize: 10, color: "#5a6472", margin: "0 0 6px" }}>
+                    مخفي الزحمة: {all.length - matched.length} مجموعة مالهاش ولا خيار شغال · علّمي «متقدم» تشوفيها
+                  </p>
+                )}
+                {needle ? <p style={{ fontSize: 10, color: "#00163A", margin: "0 0 6px" }}>{hits} نتيجة في {matched.length} مجموعة</p> : null}
+                <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+            {matched.map((group) => (
               <div key={group.key} style={{ borderBottom: "1px solid #f4f6fa" }}>
                 <button
                   onClick={() => setOpenImported(openImported === group.key ? null : group.key)}
@@ -486,7 +519,7 @@ export default function StudioPage() {
                   <span>{group.label}</span>
                   <span style={{ color: "#5a6472" }}>{group.settings.length}</span>
                 </button>
-                {openImported === group.key && (
+                {(openImported === group.key || settingsQuery.trim().length > 0) && (
                   <ul style={{ listStyle: "none", margin: 0, padding: "0 8px 6px" }}>
                     {group.settings.map((setting, i) => (
                       <li key={`${group.key}-${i}`} style={{ display: "flex", gap: 6, alignItems: "center", padding: "2px 0", fontSize: 11 }}>
@@ -502,7 +535,10 @@ export default function StudioPage() {
                 )}
               </div>
             ))}
-          </div>
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
