@@ -37,7 +37,8 @@ describe("what a stage is handed", () => {
 
   it("gives the copy stage the angles, the offer, the guardrails and the messaging — nothing else", () => {
     const fed = stagesToFeed("agent_15", earlier).map((s) => s.agent_key);
-    expect(fed).toEqual(["agent_11", "agent_14", "agent_24", "agent_27"]);
+    // In execution order: brand limits (stage 11) runs before messaging (12).
+    expect(fed).toEqual(["agent_24", "agent_11", "agent_14", "agent_27"]);
   });
 
   it("gives the critic the whole run, because consistency is between stages", () => {
