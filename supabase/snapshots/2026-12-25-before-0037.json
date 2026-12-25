@@ -1,0 +1,13 @@
+{
+  "taken_at": "2026-12-25T15:54:00+02:00",
+  "project": "ngxfuixevxvzkibikhub",
+  "purpose": "before applying 0037_chain_runs (additive: chain_runs)",
+  "counts_before": {
+    "public_tables": 44,
+    "run_stages": 107,
+    "layer_runs": 5,
+    "landing_pages": 1,
+    "copy_drafts": 150,
+    "brand_brain_fields_project": 42
+  }
+}

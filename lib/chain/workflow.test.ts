@@ -1,26 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { STEPS, buildStepPrompt, missingPrerequisites } from "./steps";
+import { STAGES, critiquePrompt, hasRequiredSections, improvePrompt, parseCritique } from "./workflow";
 
-describe("the fourteen steps", () => {
-  it("holds all fourteen in the owner's order", () => {
-    expect(STEPS.map((s) => s.key)).toEqual([
-      "business", "market", "customer", "competitors", "brand", "positioning", "messaging",
-      "communication", "content", "creative", "distribution", "sales", "measurement", "optimization",
-    ]);
+describe("the nine stages", () => {
+  it("runs from research to deliver in the owner's order", () => {
+    expect([...STAGES]).toEqual(["research", "think", "analyze", "challenge", "compare", "generate", "evaluate", "improve", "deliver"]);
   });
+});
 
-  it("refuses a step whose predecessors are missing, by name", () => {
-    expect(missingPrerequisites("creative", ["business", "market"])).toEqual([
-      "customer", "competitors", "brand", "positioning", "messaging", "communication", "content",
-    ]);
-    expect(missingPrerequisites("business", [])).toEqual([]);
+describe("parseCritique", () => {
+  it("needs a weakness and at least one change", () => {
+    expect(parseCritique('{"critique":"ضعيف في الدليل","improvements":["أضف مصدر"]}')).toEqual({ critique: "ضعيف في الدليل", improvements: ["أضف مصدر"] });
+    expect(parseCritique('{"critique":"ضعيف"}')).toBeNull();
+    expect(parseCritique("مفيش JSON")).toBeNull();
   });
+});
 
-  it("carries the framework questions into the prompt", () => {
-    const step = STEPS.find((s) => s.key === "positioning")!;
-    const { prompt, system } = buildStepPrompt(step, [], [], "ساعة T Ultra");
-    expect(prompt).toContain("البدائل التنافسية");
-    expect(prompt).toContain("العميل المثالي");
-    expect(system).toContain("المخاطر");
+describe("prompts", () => {
+  it("asks for a critique, then a rewrite that answers it", () => {
+    const c = critiquePrompt("التموضع", "مسودة");
+    expect(c.system).toContain("JSON");
+    const i = improvePrompt("التموضع", "مسودة", { critique: "مفيش دليل", improvements: ["أضف مصدر", "احذف الرقم"] });
+    expect(i.prompt).toContain("أضف مصدر");
+    expect(i.system).toContain("النسخة التانية");
+  });
+});
+
+describe("hasRequiredSections", () => {
+  it("requires risks and missing information", () => {
+    expect(hasRequiredSections("... المخاطر: لا يوجد ... المعلومات الناقصة: حجم السوق")).toEqual({ risks: true, missing: true });
+    expect(hasRequiredSections("مخرج من غير أقسام")).toEqual({ risks: false, missing: false });
   });
 });
