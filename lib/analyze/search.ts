@@ -14,9 +14,15 @@ export type SearchResult = {
   snippet: string;
 };
 
+export type SearchProvider = "brave" | "duckduckgo" | "duckduckgo_lite" | "bing_rss";
+
 export type SearchOutcome = {
   query: string;
-  provider: "brave" | "duckduckgo";
+  provider: SearchProvider;
+  /** True when this answer came from a provider that needs no key. */
+  fallback?: boolean;
+  /** Every provider that was tried, in order, with why it did not answer. */
+  tried?: string[];
   results: SearchResult[];
   /** Set when the provider answered with an error or a block. The caller names it, not hides it. */
   error?: string;
@@ -88,18 +94,86 @@ async function duckduckgo(query: string, limit: number): Promise<SearchOutcome> 
   return { query, provider: "duckduckgo", results };
 }
 
+
+/** A page that asks to prove you are human is a block, not an empty result set. */
+const BLOCK_MARKERS = [/captcha/i, /are you a robot/i, /unusual traffic/i, /verify you are human/i];
+const looksBlocked = (html: string): boolean => BLOCK_MARKERS.some((m) => m.test(html));
+
+/** DuckDuckGo's lite page: one table row per result, and it answers when the html page does not. */
+async function duckduckgoLite(query: string, limit: number): Promise<SearchOutcome> {
+  const res = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
+    headers: { "user-agent": UA, accept: "text/html" },
+  });
+  const html = await res.text();
+  if (!res.ok) return { query, provider: "duckduckgo_lite", results: [], error: `ddg_lite_${res.status}` };
+  if (looksBlocked(html)) return { query, provider: "duckduckgo_lite", results: [], error: "blocked:ddg_lite:captcha" };
+
+  const results: SearchResult[] = [];
+  const rows = html.split(/<tr>/i).slice(1);
+  for (const row of rows) {
+    const link = row.match(/<a[^>]+class="result-link"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const snippetMatch = row.match(/class="result-snippet"[^>]*>([\s\S]*?)<\/td>/i);
+    const decoded = (() => {
+      const m = link[1].match(/uddg=([^&]+)/);
+      if (!m?.[1]) return link[1];
+      try {
+        return decodeURIComponent(m[1]);
+      } catch {
+        return link[1];
+      }
+    })();
+    if (!decoded.startsWith("http")) continue;
+    results.push({ title: stripTags(link[2] ?? ""), url: decoded, snippet: stripTags(snippetMatch?.[1] ?? "") });
+    if (results.length >= limit) break;
+  }
+  return { query, provider: "duckduckgo_lite", results };
+}
+
+/** Bing answers an RSS feed for a query, which is a page of results without a browser. */
+async function bingRss(query: string, limit: number): Promise<SearchOutcome> {
+  const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss&count=${limit}`, {
+    headers: { "user-agent": UA, accept: "application/rss+xml, application/xml, text/xml" },
+  });
+  const text = await res.text();
+  if (!res.ok) return { query, provider: "bing_rss", results: [], error: `bing_${res.status}` };
+  if (looksBlocked(text)) return { query, provider: "bing_rss", results: [], error: "blocked:bing:captcha" };
+  if (!/<rss|<channel/i.test(text)) return { query, provider: "bing_rss", results: [], error: "blocked:bing:no_feed" };
+
+  const items = text.split(/<item>/i).slice(1);
+  const results: SearchResult[] = [];
+  for (const item of items) {
+    const title = item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+    const link = item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] ?? "";
+    const desc = item.match(/<description>([\s\S]*?)<\/description>/i)?.[1] ?? "";
+    const url = stripTags(link);
+    if (!url.startsWith("http")) continue;
+    results.push({ title: stripTags(title.replace(/<!\[CDATA\[|\]\]>/g, "")), url, snippet: stripTags(desc.replace(/<!\[CDATA\[|\]\]>/g, "")) });
+    if (results.length >= limit) break;
+  }
+  return { query, provider: "bing_rss", results };
+}
+
 /** One query, best available provider. `key` is a parameter so tests never read the environment. */
 export async function searchWeb(query: string, opts: { limit?: number; key?: string | null } = {}): Promise<SearchOutcome> {
   const limit = Math.max(1, Math.min(10, opts.limit ?? 5));
   const key = (opts.key ?? process.env.BRAVE_API_KEY ?? "").trim();
+  const tried: string[] = [];
+
+  // A refused key is worth knowing about, but it must not take the feature down. The keyless
+  // providers are tried in order and the first one that answers is the one named.
   if (key) {
     const braveOutcome = await brave(query, limit, key);
     if (braveOutcome.results.length || !braveOutcome.error) return braveOutcome;
-    // A refused key is worth knowing about, but it must not take the feature down.
-    const fallback = await duckduckgo(query, limit);
-    return { ...fallback, error: braveOutcome.error };
+    tried.push(braveOutcome.error ?? "brave_empty");
   }
-  return duckduckgo(query, limit);
+
+  for (const provider of [duckduckgo, duckduckgoLite, bingRss]) {
+    const outcome = await provider(query, limit);
+    if (outcome.results.length) return { ...outcome, fallback: true, tried };
+    tried.push(outcome.error ?? `${outcome.provider}_empty`);
+  }
+  return { query, provider: "bing_rss", results: [], fallback: true, tried, error: `no_provider_answered: ${tried.join(" · ")}` };
 }
 
 /** The queries a brand brain needs answered, built from what the owner typed. */
