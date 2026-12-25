@@ -1,0 +1,12 @@
+{
+  "taken_at": "2026-12-25T13:31:00+02:00",
+  "project": "ngxfuixevxvzkibikhub",
+  "purpose": "before applying 0035_layer_runs_and_copies (additive: layer_runs, copy_drafts)",
+  "counts_before": {
+    "public_tables": 41,
+    "run_stages": 107,
+    "brand_brain_fields_project": 17,
+    "experiments": 0,
+    "plugins": 1
+  }
+}
