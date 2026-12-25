@@ -224,7 +224,7 @@ export function buildReport(input: ReportInput): BuiltReport {
 
   // Cover
   parts.push(`<section class="cover"><p class="kicker">براند مايند</p><h1>${escapeHtml(input.project?.name ?? "")}</h1><p class="sub">خطة تسويق كاملة — ${briefAll.length} أقسام بالترتيب، وكل جملة معلّمة</p>
-  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div></dl>
+  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div><div><dt>المراحل</dt><dd>${numbers.done + numbers.flagged} من ${numbers.stages}</dd></div></dl>
   <p class="rule">الوسوم: <span class="tag fact">FACT</span> بمصدره · <span class="tag inference">INFERENCE</span> استنتاج من الوقائع · <span class="tag assumption">ASSUMPTION</span> بثقته. أي جملة من غير وسم مذكورة في آخر الملف بالعدد، والحقول الناقصة مكتوبة كأسئلة مش متخمّنة.</p></section>`);
 
   // Flagged stages come first, by name and with the reason, because a reader who only reads
