@@ -3,7 +3,7 @@
 // decompresses the file and writes bounded batches — a 32 MB parse does not belong in a request.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 
 export const dynamic = "force-dynamic";
 
