@@ -66,49 +66,59 @@ export async function POST(request: Request) {
   }
 
   const provider = createProvider(process.env, cfAi);
-  const { system, prompt } = buildGenerationPrompt(missing, brain, String(projectRow.product_name ?? ""));
 
-  let text = "";
-  try {
-    const result = await provider.generate({ system, prompt, maxTokens: 1400 });
-    text = result.text;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
-    if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
-    return NextResponse.json({ ok: false, code: "model_error", message: message.slice(0, 300) }, { status: 502 });
-  }
-
-  const parsed = parseGeneration(text, missing);
-  if (parsed.error && parsed.fields.length === 0) {
-    return NextResponse.json({ ok: false, code: "bad_answer", message: parsed.error, raw: text.slice(0, 400) }, { status: 502 });
-  }
-
+  // One call for 48 fields truncates the answer and the JSON never closes. The fields are
+  // generated in small batches, so a batch that fails costs that batch and not the whole run.
+  const BATCH = 8;
   let written = 0;
-  for (const item of parsed.fields) {
-    const [section, ...rest] = item.field.split(".");
-    const { error } = await sb.rpc("bb_write", {
-      p_project: projectId,
-      p_section: section,
-      p_field: rest.join("."),
-      p_item: "default",
-      p_value: item.value,
-      p_tag: tagFor(item.confidence),
-      p_source: `توليد بالموديل (${provider.key}) من أدلة البرين`,
-      p_confidence: item.confidence >= 50 ? "medium" : "low",
-      p_reason: `ثقة ${item.confidence}% — الأساس: ${item.basis}`.slice(0, 500),
-      p_author: "ai",
-    });
-    if (!error) written += 1;
+  const fields: Array<{ field: string; confidence: number; tag: string; basis: string }> = [];
+  const warnings: string[] = [];
+
+  for (let i = 0; i < missing.length; i += BATCH) {
+    const batch = missing.slice(i, i + BATCH);
+    const { system, prompt } = buildGenerationPrompt(batch, brain, String(projectRow.product_name ?? ""));
+    let text = "";
+    try {
+      const result = await provider.generate({ system, prompt, maxTokens: 1200 });
+      text = result.text;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
+      if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
+      warnings.push(`batch ${i / BATCH + 1}: ${message.slice(0, 120)}`);
+      continue;
+    }
+
+    const parsed = parseGeneration(text, batch);
+    if (parsed.error) warnings.push(`batch ${i / BATCH + 1}: ${parsed.error}`);
+    for (const item of parsed.fields) {
+      const [section, ...rest] = item.field.split(".");
+      const { error } = await sb.rpc("bb_write", {
+        p_project: projectId,
+        p_section: section,
+        p_field: rest.join("."),
+        p_item: "default",
+        p_value: item.value,
+        p_tag: tagFor(item.confidence),
+        p_source: `توليد بالموديل (${provider.key}) من أدلة البرين`,
+        p_confidence: item.confidence >= 50 ? "medium" : "low",
+        p_reason: `ثقة ${item.confidence}% — الأساس: ${item.basis}`.slice(0, 500),
+        p_author: "ai",
+      });
+      if (!error) {
+        written += 1;
+        fields.push({ field: item.field, confidence: item.confidence, tag: tagFor(item.confidence), basis: item.basis.slice(0, 160) });
+      }
+    }
   }
 
   return NextResponse.json({
     ok: true,
     generated: written,
     asked: missing.length,
-    skipped: missing.length - parsed.fields.length,
-    warning: parsed.error,
+    skipped: missing.length - fields.length,
+    warning: warnings.length ? warnings.join(" · ") : undefined,
     model: provider.key,
-    fields: parsed.fields.map((f) => ({ field: f.field, confidence: f.confidence, tag: tagFor(f.confidence), basis: f.basis.slice(0, 160) })),
+    fields,
   });
 }
