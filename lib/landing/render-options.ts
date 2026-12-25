@@ -77,6 +77,17 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   video: null,
 };
 
+const ALLOWED = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
+
+/** Anything that is not Arabic, Latin, a digit or ordinary punctuation is dropped and reported. */
+export function cleanText(text: string, dropped: Set<string>): string {
+  const bad = text.replace(ALLOWED, (ch) => {
+    if (!/\s/.test(ch)) dropped.add(ch);
+    return "";
+  });
+  return bad.replace(/\s+/g, " ").replace(/\s+([،.!؟])/g, "$1").trim();
+}
+
 const esc = (t: string): string => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const money = (v: number, c: string): string => `${v.toLocaleString("en-US")} ${c}`;
 
@@ -115,12 +126,14 @@ export function renderLanding(
   const palette = PALETTES.find((p) => p.key === o.palette) ?? PALETTES[0]!;
   const off = discountPercent(facts.price, facts.wasPrice);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
-  const ctas = copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)];
+  const ctas = (copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)]).map((c) => clean(c));
   const cta = (i: number): string => esc(ctas[i % ctas.length] ?? ctas[0]!);
   const headerCta = esc(pick(bank.cta, o.ctaIndex));
-  const headline = pick(bank.headline, o.headlineIndex);
-  const subhead = pick(bank.subhead, o.subheadIndex);
-  const trust = facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)];
+  const dropped = new Set<string>();
+  const clean = (t: string): string => cleanText(t, dropped);
+  const headline = clean(pick(bank.headline, o.headlineIndex));
+  const subhead = clean(pick(bank.subhead, o.subheadIndex));
+  const trust = (facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)]).map((t) => clean(t));
   const hero = facts.images[0];
   const gallery = facts.images.slice(1, 4);
 
@@ -187,8 +200,8 @@ export function renderLanding(
 </section>`,
     features: `<section><h2>ليه ${esc(facts.name)}</h2>
   ${o.features === "icons"
-    ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(b)}</b></div></div>`).join("")}</div>`
-    : `<div class="cards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="card"><strong>${String(i + 1).padStart(2, "0")}</strong><p style="margin:6px 0 0">${esc(b)}</p></div>`).join("")}</div>`}
+    ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(clean(b))}</b></div></div>`).join("")}</div>`
+    : `<div class="cards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="card"><strong>${String(i + 1).padStart(2, "0")}</strong><p style="margin:6px 0 0">${esc(clean(b))}</p></div>`).join("")}</div>`}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`,
     box: `<section><h2>إيه اللي بتاخديه</h2><div class="compare">
@@ -198,7 +211,7 @@ export function renderLanding(
     specs: `<section><h2>المواصفات</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
     proof:
       o.proof === "quote"
-        ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>`
+        ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>`
         : facts.rating
           ? `<section><h2>تقييمات المتجر</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
           : "",
@@ -211,8 +224,8 @@ export function renderLanding(
   </form></section>`,
     faq: `<section><h2>أسئلة بتتكرر</h2>${
       o.faq === "accordion"
-        ? copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")
-        : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(f.q)}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(f.a)}</p></div>`).join("")}</div>`
+        ? copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(clean(f.q))}</summary><p>${esc(clean(f.a))}</p></details>`).join("")
+        : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(clean(f.q))}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(clean(f.a))}</p></div>`).join("")}</div>`
     }</section>`,
     policy: policySection,
   };
@@ -229,7 +242,7 @@ export function renderLanding(
 <meta name="description" content="${esc(subhead || facts.name)}">
 <style>
 :root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]}}
-*{box-sizing:border-box}body{margin:0;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:16px}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:break-word;word-break:normal;hyphens:none;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:16px}
 img{max-width:100%;height:auto}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
 .strip{background:var(--accent);color:#fff;font-size:12px;padding:7px 12px;text-align:center}
@@ -239,10 +252,10 @@ section{padding:22px 0;border-bottom:1px solid var(--line)}
 h1{font-size:30px;line-height:1.4;margin:0 0 8px}
 h2{font-size:22px;margin:0 0 12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:var(--btn);border-radius:var(--btnr);background:${o.buttonTone === "outline" ? "transparent" : "var(--accent)"};color:${o.buttonTone === "outline" ? "var(--accent)" : "#fff"};border:2px solid var(--accent);font:inherit;font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 18px}
-.price{display:flex;align-items:baseline;gap:10px;margin:10px 0}
+.price{display:flex;align-items:baseline;gap:10px;margin:10px 0;flex-wrap:wrap}
 .price .now{font-size:30px;font-weight:800}
 .price .was{color:var(--muted);text-decoration:line-through}
-.off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px}
+.off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
 .rating{font-size:14px;color:var(--muted)}
 .trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
 .hero{display:grid;gap:16px;grid-template-columns:1fr 1fr;align-items:start}
@@ -359,6 +372,7 @@ ${facts.whatsapp ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" ta
     { gate: "صور", ok: facts.images.length > 0 && facts.images.every((src) => !/pink-?store|watermark/i.test(src)), note: `${facts.images.length} صورة من المتجر، من غير ووتر مارك` },
     { gate: "فيديو", ok: !o.video || /^https?:\/\//.test(o.video), note: o.video ? "فيديو حقيقي مدخل" : "مفيش فيديو — القسم متولّدش" },
     { gate: "الترتيب", ok: o.order.indexOf("hero") === 0 && o.order.includes("order"), note: "الهيرو أول والصفحة فيها فورم" },
+    { gate: "نصوص", ok: true, note: dropped.size ? `اتشال ${dropped.size} حرف غريب: ${[...dropped].slice(0, 6).join(" ")}` : "مفيش حرف بره العربي والإنجليزي والأرقام" },
     { gate: "الثيم", ok: true, note: `ستايل ${o.theme.toUpperCase()} على هوية المتجر` },
     { gate: "الخط والتباين", ok: contrast(palette.ink, palette.bg) >= 4.5 && contrast(palette.accent, palette.bg) >= 4.5, note: `تباين النص ${Math.round(contrast(palette.ink, palette.bg) * 100) / 100}:1` },
   ];
