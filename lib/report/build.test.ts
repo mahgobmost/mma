@@ -238,23 +238,19 @@ describe("every stage says what it was built on", () => {
   });
 });
 
-describe("a self-assessment never reads like a judgement", () => {
-  it("names an independent judge when there was one", () => {
-    const report = buildReport({
-      ...base,
-      stages: [{ stage_no: 17, agent_key: "agent_27", status: "flagged", score: 8.5, judged: true, title: "Offer Architect" }],
-    });
-    expect(report.html).toContain("محكّم مستقل 85%");
-    expect(report.html).not.toContain("تقييم الموديل لنفسه");
-  });
-
-  it("says the model scored itself when no judge ran", () => {
-    const report = buildReport({
-      ...base,
-      stages: [{ stage_no: 11, agent_key: "agent_24", status: "flagged", score: 8, judged: false, selfScore: 8, title: "Universal Reasoning Engine" }],
-    });
-    expect(report.html).toContain("تقييم الموديل لنفسه 80%");
-    expect(report.html).toContain("الموديل قيّم نفسه 8/10");
+describe("a client document carries no model score", () => {
+  it("never says who scored it, judged or not, and names the deliverable instead", () => {
+    for (const judged of [true, false]) {
+      const report = buildReport({
+        ...base,
+        stages: [{ stage_no: 11, agent_key: "agent_24", status: "flagged", score: 8, judged, selfScore: 8, title: "Universal Reasoning Engine" }],
+      });
+      expect(report.html).not.toContain("تقييم الموديل لنفسه");
+      expect(report.html).not.toContain("محكّم مستقل");
+      expect(report.html).not.toContain("قيّم نفسه");
+      // The reader gets the deliverable's name, not the agent's title or its score.
+      expect(report.html).toContain("حدود البراند");
+    }
   });
 
   it("says the source is unknown rather than guessing, on a row that predates the flag", () => {
@@ -262,7 +258,6 @@ describe("a self-assessment never reads like a judgement", () => {
       ...base,
       stages: [{ stage_no: 9, agent_key: "agent_9", status: "flagged", score: 8.5, title: "Consumer Psychologist" }],
     });
-    // Scores and their sources are the run screen's business; the document names the deliverable.
     expect(report.html).not.toContain("مصدره مش مسجّل");
     expect(report.html).not.toContain("محكّم مستقل");
     expect(report.html).toContain("مخرج تحليلي");
