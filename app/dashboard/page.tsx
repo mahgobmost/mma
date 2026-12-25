@@ -1,187 +1,94 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+// The CEO dashboard: what the machine did, from the tables that recorded it.
+import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 
-type Client = { id: string; name: string; country: string | null; currency: string | null };
-type Project = { id: string; client_id: string; product_name: string; country: string; status: string; created_at: string };
+type Run = { id: string; status: string; created_at: string; finished_at: string | null };
+type Stage = { run_id: string; status: string; score: number | null; agent_key: string; stage_no: number };
+type Call = { model: string | null; prompt_tokens: number | null; completion_tokens: number | null; duration_ms: number | null; outcome: string };
 
-const STATUS: Record<string, { label: string; tone: string }> = {
-  draft: { label: "مسودة", tone: "" },
-  active: { label: "شغال", tone: "ok" },
-  archived: { label: "مؤرشف", tone: "" },
-};
+function pct(part: number, whole: number) {
+  return whole > 0 ? Math.round((part / whole) * 100) : 0;
+}
+
+function Card({ title, value, note }: { title: string; value: string; note?: string }) {
+  return (
+    <div className="border border-line p-3">
+      <p className="text-xs text-muted">{title}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      {note && <p className="mt-1 text-xs text-muted">{note}</p>}
+    </div>
+  );
+}
 
 function Dashboard() {
-  const [clients, setClients] = useState<Client[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [clientName, setClientName] = useState("");
-  const [country, setCountry] = useState("مصر");
-  const [currency, setCurrency] = useState("EGP");
-  const [productName, setProductName] = useState("");
-  const [clientId, setClientId] = useState("");
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [stages, setStages] = useState<Stage[]>([]);
+  const [calls, setCalls] = useState<Call[]>([]);
   const [error, setError] = useState<string | null>(null);
-  
+
   const load = useCallback(async () => {
     const sb = supabase();
-    const { data: cl, error: e1 } = await sb.from("clients").select("id,name,country,currency").is("deleted_at", null).order("created_at");
-    const { data: pr, error: e2 } = await sb.from("projects").select("id,client_id,product_name,country,status,created_at").is("deleted_at", null).order("created_at", { ascending: false });
-    if (e1 || e2) setError("مقدرناش نقرأ البيانات. تأكد إن الميجريشن متطبق.");
-    setClients((cl ?? []) as Client[]);
-    setProjects((pr ?? []) as Project[]);
+    const [r, s, c] = await Promise.all([
+      sb.from("runs").select("id,status,created_at,finished_at").order("created_at", { ascending: false }).limit(50),
+      sb.from("run_stages").select("run_id,status,score,agent_key,stage_no").limit(1000),
+      sb.from("stage_calls").select("model,prompt_tokens,completion_tokens,duration_ms,outcome").order("created_at", { ascending: false }).limit(1000),
+    ]);
+    const firstError = r.error ?? s.error ?? c.error;
+    if (firstError) setError(firstError.message);
+    setRuns((r.data ?? []) as Run[]);
+    setStages((s.data ?? []) as Stage[]);
+    setCalls((c.data ?? []) as Call[]);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
-  const clientNames = useMemo(() => {
-    const map = new Map<string, string>();
-    clients.forEach((c) => map.set(c.id, c.name));
-    return map;
-  }, [clients]);
-
-  async function addClient(e: React.FormEvent) {
-    e.preventDefault();
-    if (!clientName.trim()) return;
-    const { error } = await supabase().from("clients").insert({ name: clientName.trim(), country, currency });
-    if (error) setError(error.message); else { setClientName(""); load(); }
-  }
-
-  async function addProject(e: React.FormEvent) {
-    e.preventDefault();
-    if (!productName.trim() || !clientId) return;
-    const { error } = await supabase().from("projects").insert({ client_id: clientId, product_name: productName.trim(), country });
-    if (error) setError(error.message); else { setProductName(""); load(); }
-  }
+  const latest = runs[0];
+  const latestStages = latest ? stages.filter((s) => s.run_id === latest.id) : [];
+  const done = latestStages.filter((s) => s.status === "done").length;
+  const flagged = latestStages.filter((s) => s.status === "flagged").length;
+  const pending = latestStages.filter((s) => s.status === "pending").length;
+  const tokens = calls.reduce((sum, c) => sum + (c.prompt_tokens ?? 0) + (c.completion_tokens ?? 0), 0);
+  const okCalls = calls.filter((c) => c.outcome === "ok").length;
+  const avgMs = calls.length > 0 ? Math.round(calls.reduce((sum, c) => sum + (c.duration_ms ?? 0), 0) / calls.length) : 0;
+  const models = Array.from(new Set(calls.map((c) => c.model).filter(Boolean))) as string[];
+  const weakest = [...latestStages]
+    .filter((s) => s.score !== null)
+    .sort((a, b) => Number(a.score) - Number(b.score))
+    .slice(0, 5);
 
   return (
-    <Shell title="المشاريع">
-      {error && <p className="mb-6 border border-line px-3 py-2 text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
+    <Shell title="لوحة القيادة">
+      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
 
-      <div className="mb-10 grid grid-cols-2 gap-8 sm:grid-cols-4">
-        <div>
-          <div className="stat-label">العملاء</div>
-          <div className="stat-value mt-1">{clients.length}</div>
-        </div>
-        <div>
-          <div className="stat-label">المشاريع</div>
-          <div className="stat-value mt-1">{projects.length}</div>
-        </div>
-        <div>
-          <div className="stat-label">مسودات</div>
-          <div className="stat-value mt-1">{projects.filter((p) => p.status === "draft").length}</div>
-        </div>
-        <div>
-          <div className="stat-label">نشطة</div>
-          <div className="stat-value mt-1">{projects.filter((p) => p.status === "active").length}</div>
-        </div>
-      </div>
+      <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card title="تشغيلات" value={String(runs.length)} note={runs.length >= 50 ? "آخر ٥٠" : "كل اللي اتسجل"} />
+        <Card title="آخر تشغيلة" value={latest ? latest.status : "مفيش"} note={latest ? new Date(latest.created_at).toLocaleString("ar-EG") : undefined} />
+        <Card title="مراحل خلصت" value={`${done} / ${latestStages.length}`} note={`${pct(done, latestStages.length)}%`} />
+        <Card title="مراحل معلّمة" value={String(flagged)} note={pending > 0 ? `${pending} لسه مستنية` : "مفيش مستني"} />
+      </section>
 
-      <div className="mb-4 flex items-center justify-between">
-        <h2>قائمة المشاريع</h2>
-      </div>
+      <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card title="نداءات الموديل" value={String(calls.length)} note={`${okCalls} نجحت · ${calls.length - okCalls} فشلت`} />
+        <Card title="توكِنات" value={tokens.toLocaleString("ar-EG")} note="مجموع دخل + خرج" />
+        <Card title="متوسط النداء" value={`${(avgMs / 1000).toFixed(1)}ث`} note="من أول نداء لآخره" />
+        <Card title="موديلات" value={String(models.length)} note={models.join(" · ") || "مفيش"} />
+      </section>
 
-      {projects.length === 0 ? (
-        <div className="empty">
-          <p className="empty-title">مفيش مشاريع بعد</p>
-          <p className="empty-hint">ابدأ بعميل، وبعده مشروع منتج — كل مشروع له براند برين لوحده.</p>
-        </div>
-      ) : (
-        <div className="card overflow-hidden">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>المشروع</th>
-                <th>العميل</th>
-                <th className="hidden sm:table-cell">البلد</th>
-                <th>الحالة</th>
-                <th className="num hidden sm:table-cell">أُنشئ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p) => {
-                const st = STATUS[p.status] ?? { label: p.status, tone: "" };
-                return (
-                  <tr key={p.id}>
-                    <td>
-                      <Link href={`/project/?id=${p.id}`} className="font-medium underline-offset-4 hover:underline" style={{ color: "var(--ink)" }}>
-                        {p.product_name}
-                      </Link>
-                    </td>
-                    <td className="text-muted">{clientNames.get(p.client_id) ?? "—"}</td>
-                    <td className="hidden text-muted sm:table-cell">{p.country}</td>
-                    <td><span className="status" data-tone={st.tone}>{st.label}</span></td>
-                    <td className="num hidden text-muted sm:table-cell">{new Date(p.created_at).toLocaleDateString("ar-EG")}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <div className="mt-10 grid gap-6 md:grid-cols-2">
-          <section className="panel">
-            <h3 className="mb-4">عميل جديد</h3>
-            <form onSubmit={addClient} className="flex flex-col gap-4">
-              <div>
-                <label className="field-label" htmlFor="client-name">اسم العميل</label>
-                <input id="client-name" className="field-input" value={clientName} onChange={(e) => setClientName(e.target.value)} />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="field-label" htmlFor="client-country">البلد</label>
-                  <input id="client-country" className="field-input" value={country} onChange={(e) => setCountry(e.target.value)} />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="client-currency">العملة</label>
-                  <input id="client-currency" className="field-input" value={currency} onChange={(e) => setCurrency(e.target.value)} dir="ltr" />
-                </div>
-              </div>
-              <button className="btn btn-primary self-start">إضافة عميل</button>
-            </form>
-
-            {clients.length > 0 && (
-              <div className="mt-6 border-t border-line pt-4">
-                <div className="stat-label mb-2">العملاء المسجلين</div>
-                <ul className="text-sm">
-                  {clients.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between border-b border-line py-2 last:border-0">
-                      <span>{c.name}</span>
-                      <span className="text-xs text-muted">{c.country ?? "—"} · {c.currency ?? "—"}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-
-          <section className="panel">
-            <h3 className="mb-4">مشروع جديد</h3>
-            {clients.length === 0 ? (
-              <div className="empty">
-                <p className="empty-title">محتاج عميل الأول</p>
-                <p className="empty-hint">كل مشروع تابع لعميل — ضيف عميل من الفورم المجاور.</p>
-              </div>
-            ) : (
-              <form onSubmit={addProject} className="flex flex-col gap-4">
-                <div>
-                  <label className="field-label" htmlFor="product-name">اسم المنتج</label>
-                  <input id="product-name" className="field-input" value={productName} onChange={(e) => setProductName(e.target.value)} />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="project-client">العميل</label>
-                  <select id="project-client" className="field-input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
-                    <option value="">اختار العميل</option>
-                    {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-                <button className="btn btn-primary self-start">إنشاء المشروع</button>
-              </form>
-            )}
-          </section>
-        </div>
+      <section className="border border-line p-4">
+        <h2 className="mb-2 text-sm font-semibold">أضعف ٥ مراحل في آخر تشغيلة</h2>
+        {weakest.length === 0 && <p className="text-xs text-muted">مفيش درجات متسجلة لآخر تشغيلة.</p>}
+        <ul className="space-y-1 text-xs">
+          {weakest.map((s) => (
+            <li key={`${s.run_id}-${s.stage_no}`} className="flex items-baseline justify-between border-b border-line py-1">
+              <span>{s.stage_no}. {s.agent_key}</span>
+              <span className="tabular-nums">{s.score}/١٠ · {s.status}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </Shell>
   );
 }
