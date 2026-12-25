@@ -47,6 +47,8 @@ export type ReportInput = {
   run: { id: string; status: string; started_at?: string | null };
   stages: ReportStage[];
   brandBrain: BrandField[];
+  /** Where his own page and his own decision disagree. Printed, never resolved by the machine. */
+  conflicts?: Array<{ field: string; description: string; status?: string | null }>;
 };
 
 export type ReportSection = { key: string; title: string; stages: number[] };
@@ -91,6 +93,10 @@ export type ReportNumbers = {
   done: number;
   flagged: number;
   pending: number;
+  /** Stages whose output was produced but is now out of date: counted, never hidden. */
+  stale: number;
+  /** Stages that produced an output at all (done + flagged + stale). */
+  produced: number;
   sentences: number;
   tagged: number;
   untagged: number;
@@ -212,6 +218,8 @@ export function buildReport(input: ReportInput): BuiltReport {
     done: stages.filter((s) => s.status === "done").length,
     flagged: stages.filter((s) => s.status === "flagged").length,
     pending: stages.filter((s) => s.status === "pending").length,
+    stale: stages.filter((s) => s.status === "stale").length,
+    produced: stages.filter((s) => s.status === "done" || s.status === "flagged" || s.status === "stale").length,
     sentences,
     tagged,
     untagged: sentences - tagged,
@@ -230,7 +238,9 @@ export function buildReport(input: ReportInput): BuiltReport {
 
   // Cover
   parts.push(`<section class="cover"><p class="kicker">براند مايند</p><h1>${escapeHtml(input.project?.name ?? "")}</h1><p class="sub">خطة تسويق كاملة — ${briefAll.length} أقسام بالترتيب، وكل جملة معلّمة</p>
-  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div><div><dt>المراحل</dt><dd>${numbers.done + numbers.flagged} من ${numbers.stages}</dd></div></dl>
+  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div><div><dt>المراحل</dt><dd>${numbers.produced} من ${numbers.stages} طلّعت مخرج · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين للمراجعة${numbers.stale > 0 ? ` · ${numbers.stale} stale` : ""}</dd></div></dl>
+  <p class="rule">«معلّم» معناه إن مخرج المرحلة موجود ومحتاج مراجعة بشرية — مش فشل، ومش مخرج نهائي. «stale» معناه إن المخرج اتعمل قبل تغيير في المصدر فمحتاج إعادة.</p>
+  <p class="rule">مسودة أولى بفراغات مسمّاة: <strong>${numbers.untagged} من ${numbers.sentences}</strong> جملة بلا وسم · <strong>${numbers.brainMissing} من ${numbers.brainFilled + numbers.brainMissing}</strong> حقل في البرين لسه ناقص ومكتوب كسؤال.</p>
   <p class="rule">الوسوم: <span class="tag fact">FACT</span> بمصدره · <span class="tag inference">INFERENCE</span> استنتاج من الوقائع · <span class="tag assumption">ASSUMPTION</span> بثقته. أي جملة من غير وسم مذكورة في آخر الملف بالعدد، والحقول الناقصة مكتوبة كأسئلة مش متخمّنة.</p></section>`);
 
   // Flagged stages come first, by name and with the reason, because a reader who only reads
@@ -354,6 +364,15 @@ export function buildReport(input: ReportInput): BuiltReport {
       parts.push(`</article>`);
     }
     if (!printed) parts.push(`<p class="todo">مفيش مراحل مسجلة في القسم ده.</p>`);
+    parts.push(`</section>`);
+  }
+
+  // Conflicts come before the open questions: a contradiction between his page and his own
+  // decision is a decision for him, and printing the plan as if it were settled would be a lie.
+  const conflicts = input.conflicts ?? [];
+  if (conflicts.length > 0) {
+    parts.push(`<section class="chapter"><h2>محتاج من صاحبه — تعارضات مفتوحة</h2>`);
+    parts.push(`<ol class="questions">${conflicts.map((c) => `<li><strong>${escapeHtml(c.field)}</strong> — ${escapeHtml(c.description)}</li>`).join("")}</ol>`);
     parts.push(`</section>`);
   }
 

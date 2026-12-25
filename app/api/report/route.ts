@@ -85,9 +85,10 @@ export async function GET(request: Request) {
 
   // Every field the catalogue defines, not only the ones with a row: a field nobody filled
   // has no row at all, and its question is the whole point of listing it.
-  const [defs, values] = await Promise.all([
+  const [defs, values, conflictRows] = await Promise.all([
     sb.from("brand_brain_field_defs").select("section_key,field_key,missing_question,order_no").order("order_no"),
     sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,missing_question").eq("project_id", projectId).is("deleted_at", null),
+    sb.from("brand_brain_conflicts").select("field_a,description,status").eq("project_id", projectId).eq("status", "open").is("deleted_at", null),
   ]);
   if (defs.error) return fail(400, "catalogue_read_failed", defs.error.message);
   if (values.error) return fail(400, "brand_brain_read_failed", values.error.message);
@@ -137,6 +138,11 @@ export async function GET(request: Request) {
     },
     stages: reportStages,
     brandBrain,
+    conflicts: ((conflictRows.data ?? []) as Array<{ field_a: string; description: string; status: string }>).map((c) => ({
+      field: c.field_a,
+      description: c.description,
+      status: c.status,
+    })),
   };
 
   if (reportStages.length === 0) return fail(409, "no_stages", "مفيش مراحل على المشروع — ابدأ تشغيل الأول.");
