@@ -62,6 +62,11 @@ describe("the stage is sent back when its evidence is refused", () => {
     expect(errors).toEqual([]);
   });
 
+  it("reads confidence as a fraction or as a percentage", () => {
+    const asFraction = sourceQualityErrors(out([{ text: "سعر", tag: "FACT", source: "https://www.reuters.com/x", confidence: 0.9 }]), now);
+    expect(asFraction).toEqual([]);
+  });
+
   it("scores an unsourced claim at zero", () => {
     expect(claimScore({ text: "x", tag: "FACT", source: null }, now)).toBe(0);
   });

@@ -90,7 +90,9 @@ export function sourceQualityErrors(output: AgentOutput, now = new Date()): stri
     // Refused outright: anonymous, a forum, a content farm, a link shortener. A merely obscure
     // site is not a rejection — it is a weaker citation, and the judge is told to weigh it.
     if (verdict.tier === "rejected") errors.push(`source_rejected:facts[${index}]:${verdict.reasons[0] ?? "مصدر مرفوض"}`);
-    const confidence = Number(claim.confidence ?? 0);
+    // Confidence arrives as 0-100 in the contract and as 0-1 from some agents; both mean the same.
+    const raw = Number(claim.confidence ?? 0);
+    const confidence = Number.isFinite(raw) && raw > 0 && raw <= 1 ? raw * 100 : raw;
     if (Number.isFinite(confidence) && confidence > 0 && confidence < 50) {
       errors.push(`fact_low_confidence:facts[${index}]:${confidence}`);
     }
