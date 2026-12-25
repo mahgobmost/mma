@@ -249,9 +249,9 @@ export function buildReport(input: ReportInput): BuiltReport {
   // The brief obeys the same rule as the rest of the report: a line carrying the engagement rate
   // is not printed anywhere, including in the assembled view.
   const brief = briefRaw.map((section) => {
-    const kept = withoutEngagement(section.lines, (line) => line);
-    removed += kept.removed;
-    return { ...section, lines: kept.rows };
+    // Dropped, not counted twice: the stage's own block already counted this line, and the
+    // report's number is lines removed from the work, not occurrences across two views of it.
+    return { ...section, lines: withoutEngagement(section.lines, (line) => line).rows };
   });
   const gaps = briefGaps(brief);
   parts.push(`<section class="chapter"><h2>البريف المجمّع</h2>`);
