@@ -58,7 +58,7 @@ function BrandBrain() {
     const sb = supabase();
     const [pRes, propRes] = await Promise.all([
       sb.from("projects").select("id,product_name,website").eq("id", projectId).maybeSingle(),
-      sb.from("brand_brain_proposals").select("id,field,value,tag,source,rationale,status").eq("project_id", projectId).eq("status", "pending").order("created_at", { ascending: false }).limit(200),
+      sb.from("brand_brain_proposals").select("id,field,value,tag,source,rationale,status").eq("project_id", projectId).eq("status", "pending").order("proposed_at", { ascending: false }).limit(200),
     ]);
     if (pRes.error) setError(pRes.error.message);
     else {
