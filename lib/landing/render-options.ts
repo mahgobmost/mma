@@ -211,7 +211,8 @@ export function renderLanding(
 
   const galleryClass = `gallery g-${o.gallery}`;
   const rule = (selector: string, size?: number, weight?: string, color?: string): string => {
-    const parts = [size ? `font-size:${size}px` : "", weight ? `font-weight:${weight}` : "", color ? `color:${color}` : ""].filter(Boolean);
+    // The size the merchant picks is a ceiling, never a width: on a narrow phone it gives way.
+    const parts = [size ? `font-size:min(${size}px,9vw)` : "", weight ? `font-weight:${weight}` : "", color ? `color:${color}` : ""].filter(Boolean);
     return parts.length ? `${selector}{${parts.join(";")}}` : "";
   };
   const typeCss = [
@@ -337,6 +338,9 @@ footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
 ${skin.head}
 @media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
+/* text never runs past its container, whatever size the merchant picked */
+h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:none;white-space:normal}
+.btn{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
 </style></head><body>
