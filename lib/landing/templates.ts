@@ -114,6 +114,31 @@ export const TEMPLATES: Template[] = [
       evidence: "Dawn هو ثيم Shopify الافتراضي المجاني، بنيته عمود واحد وبسيط وفورم قصير — مناسب لعرض COD مباشر بدون زخرفة.",
     },
   },
+  {
+    id: "beauty-niacinamide-showcase",
+    name: "تجميل · استعراض المحرر (نياسيناميد)",
+    niche: "تجميل وعناية",
+    style: "استعراض قدرات المحرر",
+    palette: "navy-teal",
+    font: "tajawal",
+    options: {
+      theme: "c", palette: "navy-teal", font: "tajawal", hero: "split", gallery: "grid",
+      order: order("proofFirst"), checkout: "bundleTop", buttonSize: "lg", buttonRadius: "pill",
+      buttonTone: "solid", cta: "sticky", policy: "accordion", features: "icons", proof: "rating",
+      faq: "twocol", footer: "wide", fontSize: 17, radius: 18, showRating: true,
+      containerWidth: 1120, sectionPad: 30, featuresColumns: 3,
+      lineColor: "#dbe6e1", panelColor: "#ffffff", softColor: "#f1f6f3", linkColor: "#0f5f4a",
+      accentColor: "#0f5f4a", badgeColor: "#0f5f4a", inkColor: "#12211c", bgColor: "#fbfdfc",
+      h1LineHeight: 1.35, h1Spacing: 0, subLineHeight: 1.75, btnHoverColor: "#0b4636",
+    },
+    doc: {
+      reference: "Prestige — Maestrooo (بنية موثّقة) + Dawn لمسار COD",
+      referenceUrl: "https://support.maestrooo.com/article/769-prestige-demo-store-reference",
+      sections: ["هيرو نص وصورة", "عدّاد تنازلي بتاريخ محدد", "شارة خصم محسوبة من السعرين", "إثبات (تقييم المتجر أو حالته الفاضية)", "المكوّنات", "طريقة الاستخدام", "اللي تتوقعه", "الضمان والاستبدال", "الباندلات", "الأسئلة", "CTA نهائي"],
+      whySells: ["الهوك جنب الصورة يخلي أول شاشة تقرا المنتج والسعر", "العدّاد بتاريخ حقيقي يخلق سبب للتصرف", "المكوّنات قبل الوعود بتبني ثقة بلا ادعاء طبي", "الأسئلة في عمودين بتقصّر الصفحة وتقفل الاعتراضات"],
+      evidence: "البنية مأخوذة من توثيق Maestrooo لديمو Prestige (عدّاد تنازلي في الهيدر + أقسام محتوى متسلسلة) ومن مسار Dawn المباشر للفورم البدري؛ النصوص والصور من عندنا والمنتج معلَّم «نموذج توضيحي».",
+    },
+  },
 ];
 
 export const TEMPLATE_NICHES = [...new Set(TEMPLATES.map((t) => t.niche))];
