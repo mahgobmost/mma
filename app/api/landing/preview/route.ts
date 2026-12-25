@@ -71,6 +71,20 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
       }
       return out;
     })(),
+    // Wave one of the imported settings travels the same way, so the preview matches publish.
+    lineColor: params.get("lineColor") ?? undefined,
+    panelColor: params.get("panelColor") ?? undefined,
+    softColor: params.get("softColor") ?? undefined,
+    linkColor: params.get("linkColor") ?? undefined,
+    btnHoverColor: params.get("btnHoverColor") ?? undefined,
+    ...((): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const key of ["h1LineHeight", "h1Spacing", "subLineHeight", "subSpacing", "sectionPad"]) {
+        const value = num(key, NaN);
+        if (Number.isFinite(value)) out[key] = value;
+      }
+      return out;
+    })(),
   };
 }
 
