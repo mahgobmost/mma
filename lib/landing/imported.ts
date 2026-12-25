@@ -48,9 +48,7 @@ export function mappingFor(label: string): string {
   return "";
 }
 
-export const IMPORTED: ImportedGroup[] = (catalogue as ImportedGroup[]).filter(
-  (group) => !["header", "paragraph"].includes(String(group.settings[0]?.type ?? "")),
-);
+export const IMPORTED: ImportedGroup[] = catalogue as ImportedGroup[];
 
 export function importedStats(): { settings: number; groups: number; live: number; unsupported: number; unconfirmed: number; shopify: number; woocommerce: number } {
   let settings = 0;
