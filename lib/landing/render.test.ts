@@ -16,7 +16,16 @@ const full = {
   cta: "اطلب دلوقتي",
 };
 
-const facts = { brandName: "XT Stores", ctaHref: "https://xtstores.online/order", productName: "T Ultra" };
+const facts = {
+  brandName: "XT Stores",
+  ctaHref: "https://xtstores.online/order",
+  productName: "T Ultra",
+  imageUrl: "https://xtstores.online/ultra.jpg",
+  price: "٦٩٩ جنيه",
+  compareAt: "١٣٠٠ جنيه",
+  bundles: ["اتنين بـ١٢٩٩ جنيه", "تلاتة بـ١٩٤٩ جنيه"],
+  shippingNote: "شحن مجاني لكل المحافظات",
+};
 
 describe("the landing page is a template, not model HTML", () => {
   it("renders every section when the slots are filled", () => {
@@ -27,6 +36,10 @@ describe("the landing page is a template, not model HTML", () => {
     expect(page.html).toContain("<!doctype html>");
     expect(page.html).toContain("٦٩٩ جنيه");
     expect(page.html).toContain(facts.ctaHref);
+    expect(page.html).toContain("شحن مجاني لكل المحافظات");
+    expect(page.html).toContain("اتنين بـ١٢٩٩ جنيه");
+    expect(page.html).toContain(facts.imageUrl);
+    expect(page.html).toContain("<details>");
   });
 
   it("escapes anything that looks like markup instead of inserting it", () => {
