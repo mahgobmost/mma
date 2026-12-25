@@ -1,0 +1,18 @@
+{
+  "taken_at": "2026-12-25T05:21:00+02:00",
+  "why": "before applying 0030_jobs_schedules_notifications",
+  "how": "row counts read through the app's anon key and the owner's session, so RLS scopes them to the workspaces this session can see — not a whole-database dump",
+  "counts": {
+    "workspaces": 1,
+    "projects": 1,
+    "runs": 2,
+    "run_stages": 36,
+    "stage_outputs": 12,
+    "brand_brain_fields": 16,
+    "brand_brain_proposals": 1,
+    "agent_definitions": 20,
+    "approvals": 0,
+    "audit_log": 0
+  },
+  "next_migration": "0030"
+}
