@@ -1,0 +1,99 @@
+"use client";
+// The report as a page with its own address.
+//
+// The brief used to exist only inside the run screen: «طلّع التقرير» built it in the browser
+// and opened a blob: tab that dies after a minute, so there was nothing to send anyone. Here
+// the same document is served at a stable URL that opens on a phone and can be printed.
+//
+// The id in the link is the project. A run id is accepted too: the API always builds the
+// project's latest run, so a link copied from the run screen keeps working after a rerun.
+import { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { AuthGuard } from "@/components/auth-guard";
+import { supabase } from "@/lib/supabase";
+
+function ReportView() {
+  const params = useSearchParams();
+  const rawId = params.get("id") ?? params.get("project") ?? params.get("run") ?? "";
+  const [html, setHtml] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState(rawId);
+  const frame = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    if (!rawId) {
+      setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>.");
+      return;
+    }
+    let alive = true;
+    (async () => {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        if (alive) setError("لازم تسجل دخول الأول.");
+        return;
+      }
+      const load = async (id: string) =>
+        fetch(`/api/report?project=${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${token}` } });
+
+      let res = await load(rawId);
+      // A run id in the link: find the project it belongs to and build that project's report.
+      if (res.status === 404) {
+        const run = await sb.from("runs").select("project_id").eq("id", rawId).is("deleted_at", null).maybeSingle();
+        const found = (run.data as { project_id?: string } | null)?.project_id;
+        if (found) {
+          if (alive) setProjectId(found);
+          res = await load(found);
+        }
+      }
+      const text = await res.text();
+      if (!alive) return;
+      if (!res.ok) {
+        let message = "التقرير مطلعش.";
+        try {
+          const parsed = JSON.parse(text) as { message?: string };
+          if (parsed.message) message = parsed.message;
+        } catch {
+          /* the body was not our JSON; the generic line stands */
+        }
+        setError(message);
+        return;
+      }
+      setHtml(text);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [rawId]);
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
+        <div className="flex items-center gap-3">
+          <Link href={`/run/?id=${projectId}`} className="text-sm text-muted">رجوع للتشغيل</Link>
+          <Link href={`/project/?id=${projectId}`} className="text-sm text-muted">البراند برين</Link>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => frame.current?.contentWindow?.print()} disabled={!html} className="btn btn-quiet">طباعة / حفظ PDF</button>
+        </div>
+      </div>
+      {error && <p className="m-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {!error && !html && <p className="p-6 text-sm text-muted">بيتحمّل…</p>}
+      {html && (
+        <iframe
+          ref={frame}
+          title="تقرير المشروع"
+          srcDoc={html}
+          className="w-full flex-1"
+          style={{ minHeight: "calc(100vh - 48px)", border: "0" }}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function Page() {
+  return <AuthGuard><Suspense fallback={<p className="p-6 text-sm text-muted">بيتحمّل…</p>}><ReportView /></Suspense></AuthGuard>;
+}

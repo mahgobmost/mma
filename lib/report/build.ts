@@ -215,37 +215,39 @@ export function buildReport(input: ReportInput): BuiltReport {
     removed,
   };
 
+  // Built once, before the cover: the cover states how many sections the reader is holding,
+  // and a number typed into the template was wrong the day the brief grew to fourteen.
+  const briefAll = buildBrief(stages);
+
   const parts: string[] = [];
   parts.push(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(input.project?.name ?? "تقرير")} — خطة التسويق</title><style>${CSS}</style></head><body>`);
 
   // Cover
-  parts.push(`<section class="cover"><p class="kicker">براند مايند</p><h1>${escapeHtml(input.project?.name ?? "")}</h1><p class="sub">خطة تسويق كاملة — سبع أقسام بالترتيب، وكل جملة معلّمة</p>
+  parts.push(`<section class="cover"><p class="kicker">براند مايند</p><h1>${escapeHtml(input.project?.name ?? "")}</h1><p class="sub">خطة تسويق كاملة — ${briefAll.length} أقسام بالترتيب، وكل جملة معلّمة</p>
   <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div></dl>
   <p class="rule">الوسوم: <span class="tag fact">FACT</span> بمصدره · <span class="tag inference">INFERENCE</span> استنتاج من الوقائع · <span class="tag assumption">ASSUMPTION</span> بثقته. أي جملة من غير وسم مذكورة في آخر الملف بالعدد، والحقول الناقصة مكتوبة كأسئلة مش متخمّنة.</p></section>`);
 
   // Flagged stages come first, by name and with the reason, because a reader who only reads
   // the first page must still know which of these outputs is a draft and why. Burying them in
   // an appendix is how a flagged positioning reads like an approved one.
-  const flagged = stages.filter((s) => s.status === "flagged");
-  parts.push(`<section class="flagged-block"><h2>المراحل المعلّمة — اقرأها الأول</h2>`);
-  if (!flagged.length) {
-    parts.push(`<p class="todo">مفيش مرحلة معلّمة في التشغيل ده.</p>`);
+  // A reader holding a marketing plan has no use for stage numbers, agent keys or the model's
+  // score of itself: that is the machine's bookkeeping. What matters is which deliverable is a
+  // draft. The list is therefore the brief's own sections, by name, and nothing else.
+  const flaggedSections = briefAll.filter((s) => s.status === "flagged");
+  parts.push(`<section class="flagged-block"><h2>اللي محتاج مراجعة قبل النشر</h2>`);
+  if (!flaggedSections.length) {
+    parts.push(`<p class="todo">مفيش قسم معلّم للمراجعة في التشغيل ده.</p>`);
   } else {
     parts.push(
-      `<ul class="flagged-list">${flagged
-        .map(
-          (s) =>
-            `<li><span class="status flagged">مرحلة ${s.stage_no} · ${escapeHtml(scoreSource(s))}</span> <strong>${escapeHtml(
-              s.title ?? s.agent_key,
-            )}</strong>${s.reason ? `<span class="why"> — ${escapeHtml(s.reason)}</span>` : ""}</li>`,
-        )
+      `<ul class="flagged-list">${flaggedSections
+        .map((s) => `<li><span class="status flagged">مسودة</span> <strong>${escapeHtml(s.title)}</strong></li>`)
         .join("")}</ul>`,
     );
   }
   parts.push(`</section>`);
 
   // The assembled brief, before the stages: one campaign read in the order the work happens.
-  const briefRaw = buildBrief(stages);
+  const briefRaw = briefAll;
   // The brief obeys the same rule as the rest of the report: a line carrying the engagement rate
   // is not printed anywhere, including in the assembled view.
   const brief = briefRaw.map((section) => {
@@ -255,9 +257,9 @@ export function buildReport(input: ReportInput): BuiltReport {
   });
   const gaps = briefGaps(brief);
   parts.push(`<section class="chapter"><h2>البريف المجمّع</h2>`);
-  parts.push(`<p class="hint">كل سطر هنا مخرج مرحلة، ومكتوب جنبه رقمها. مفيش سطر مكتوب في التقرير نفسه.</p>`);
+  parts.push(`<p class="hint">كل سطر هنا مخرج مرحلة، ومكتوب جنبه اسم المخرج وحالته. مفيش سطر مكتوب في التقرير نفسه.</p>`);
   for (const section of brief) {
-    const origin = section.stage_no === null ? "مفيش مخرج" : `مرحلة ${section.stage_no}${section.status === "flagged" ? " (معلّمة)" : ""}`;
+    const origin = section.stage_no === null ? "مفيش مخرج" : section.status === "flagged" ? "مسودة" : "";
     parts.push(`<div class="brief-row"><h4>${escapeHtml(section.title)} <span class="origin">${escapeHtml(origin)}</span></h4>`);
     if (section.lines.length) {
       parts.push(`<ul>${section.lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`);
@@ -288,7 +290,7 @@ export function buildReport(input: ReportInput): BuiltReport {
       if (reads.length) {
         const line = reads
           .sort((a, b) => a.stage_no - b.stage_no)
-          .map((s) => `مرحلة ${s.stage_no}${s.status === "flagged" ? " (معلّمة)" : ""}`)
+          .map((s) => `${escapeHtml(s.title ?? "مخرج")}${s.status === "flagged" ? " (مسودة)" : ""}`)
           .join(" · ");
         parts.push(`<div class="deps"><h4>مبني على</h4><p>${escapeHtml(line)}</p></div>`);
       } else if (stage.stage_no > 8) {

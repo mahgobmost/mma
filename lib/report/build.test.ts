@@ -36,6 +36,8 @@ const base: ReportInput = {
   ],
 };
 
+const briefSectionCount = () => buildBrief([]).length;
+
 describe("the report keeps the owner's order and loses nothing", () => {
   it("places every stage exactly once, from 8 to 27", () => {
     const seen = SECTIONS.flatMap((s) => s.stages).sort((a, b) => a - b);
@@ -185,20 +187,28 @@ describe("flagged stages are on the first page, by name and reason", () => {
     ],
   };
 
-  it("lists the flagged stage with its name and its reason before the sections", () => {
+  it("names what needs review by deliverable, with no stage numbers or agent keys", () => {
     const report = buildReport(input);
-    const flaggedAt = report.html.indexOf("المراحل المعلّمة");
+    const flaggedAt = report.html.indexOf("اللي محتاج مراجعة");
     const firstSection = report.html.indexOf("بحث السوق");
     expect(flaggedAt).toBeGreaterThan(-1);
     expect(flaggedAt).toBeLessThan(firstSection);
-    expect(report.html).toContain("مرحلة 10");
-    expect(report.html).toContain("Chief Brand Strategist");
-    expect(report.html).toContain("تموضع عام");
+    // The deliverable's own name, not the machine's: this is a document for a client.
+    expect(report.html).toContain("التموضع");
+    expect(report.html).toContain("مسودة");
+    expect(report.html).not.toContain("agent_10");
+    expect(report.html).not.toContain("مرحلة 10");
+  });
+
+  it("counts its own sections on the cover instead of claiming a number", () => {
+    const report = buildReport(input);
+    expect(report.html).toContain(`${briefSectionCount()} أقسام بالترتيب`);
+    expect(report.html).not.toContain("سبع أقسام");
   });
 
   it("says so plainly when nothing is flagged", () => {
     const clean = buildReport({ ...base, stages: [{ stage_no: 8, agent_key: "agent_8", status: "done", body: "نص [FACT — مصدر]." }] });
-    expect(clean.html).toContain("مفيش مرحلة معلّمة");
+    expect(clean.html).toContain("مفيش قسم معلّم للمراجعة");
   });
 });
 
@@ -215,8 +225,8 @@ describe("every stage says what it was built on", () => {
     const html = report.html;
     // The copy stage reads brand limits (11) and messaging (12) — both printed, the flagged one named.
     expect(html).toContain("مبني على");
-    expect(html).toContain("مرحلة 11 (معلّمة)");
-    expect(html).toContain("مرحلة 12");
+    expect(html).toContain("حدود البراند (مسودة)");
+    expect(html).toContain("الرسالة الأساسية");
   });
 
   it("says the critic reads the whole run rather than inventing a link", () => {
