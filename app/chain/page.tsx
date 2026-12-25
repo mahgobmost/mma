@@ -11,6 +11,15 @@ import { supabase } from "@/lib/supabase";
 import { STEPS, type StepKey } from "@/lib/chain/steps";
 import { toArabicDigits } from "@/lib/text/digits";
 
+/** The model writes markdown; a card shows reading text, not asterisks and hashes. */
+function plain(text: string): string {
+  return text
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/^\s*[*-]\s+/gm, "• ")
+    .replace(/`/g, "");
+}
+
 type Row = {
   id: string;
   step: StepKey;
@@ -83,7 +92,7 @@ function Chain() {
                     <span className="text-xs" style={{ color: "var(--destructive)" }}>لسه ما اتشغلتش</span>
                   )}
                 </div>
-                {row ? <p className="mt-2 whitespace-pre-wrap text-xs">{toArabicDigits(row.body.slice(0, 700))}{row.body.length > 700 ? "…" : ""}</p> : <p className="mt-2 text-xs text-muted">{step.question}</p>}
+                {row ? <p className="mt-2 whitespace-pre-wrap text-xs">{toArabicDigits(plain(row.body).slice(0, 700))}{row.body.length > 700 ? "…" : ""}</p> : <p className="mt-2 text-xs text-muted">{step.question}</p>}
               </article>
             );
           })}
@@ -96,11 +105,11 @@ function Chain() {
             return (
               <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 14 }}>
                 <h3 className="text-sm font-semibold">{step.title}</h3>
-                <p className="mt-1 text-xs"><span className="text-muted">النقد: </span>{toArabicDigits(row.critique ?? "—")}</p>
+                <p className="mt-1 text-xs"><span className="text-muted">النقد: </span>{toArabicDigits(plain(row.critique ?? "—"))}</p>
                 <div className="mt-2 text-xs">
                   <span className="text-muted">التحسينات:</span>
                   <ul className="mt-1 list-disc pr-5">
-                    {(row.improvements ?? []).map((imp) => <li key={imp}>{toArabicDigits(imp)}</li>)}
+                    {(row.improvements ?? []).map((imp) => <li key={imp}>{toArabicDigits(plain(imp))}</li>)}
                   </ul>
                 </div>
               </article>
