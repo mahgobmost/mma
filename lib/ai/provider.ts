@@ -208,6 +208,8 @@ export class CloudflareAiProvider implements ModelProvider {
 export function createProvider(
   env: Record<string, string | undefined> = process.env,
   cloudflareAi?: CloudflareAiBinding,
+  /** Overrides the configured model for this one provider — the router's way in. */
+  model?: string,
 ): ModelProvider {
   // Any OpenAI-compatible provider works through the same three variables: Groq, OpenRouter,
   // Gemini's compatibility endpoint, Cerebras, Mistral. The generic names are read first so a
@@ -219,7 +221,7 @@ export function createProvider(
     return new OpenAICompatProvider(compatKey, {
       key: named,
       baseUrl: env.AI_BASE_URL?.trim() || env.GROQ_BASE_URL?.trim() || "https://api.groq.com/openai/v1",
-      model: env.AI_MODEL?.trim() || env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
+      model: model?.trim() || env.AI_MODEL?.trim() || env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
     });
   }
   const key = env.ANTHROPIC_API_KEY?.trim();

@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
+import { providerFor } from "../../../lib/ai/router";
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
@@ -359,6 +360,9 @@ export async function POST(request: Request) {
     cfAi = undefined;
   }
   const provider = createProvider(process.env, cfAi);
+  // The judge reads the finished work and decides whether it ships; it gets the deep model when
+  // one is configured, while the writer keeps the default.
+  const judgeProvider = providerFor("judge", process.env, cfAi);
 
   // What the company already decided works, and what it is trying to achieve. Read here, once,
   // and handed to the stage: a playbook nobody passes to the model is a document, not a rule.
@@ -382,7 +386,7 @@ export async function POST(request: Request) {
   try {
     result = await executeStage(
       { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks, ceoMemory },
-      { provider, judge: provider, limit },
+      { provider, judge: judgeProvider, limit },
     );
   } catch (err) {
     return releaseStage(err instanceof Error ? err.message : String(err));
