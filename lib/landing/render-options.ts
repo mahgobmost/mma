@@ -272,7 +272,7 @@ h2{font-size:22px;margin:0 0 12px}
 .total{display:flex;justify-content:space-between;font-weight:800;margin:12px 0;padding-top:10px;border-top:1px solid var(--line)}
 .faq{border-bottom:1px solid var(--line);padding:10px 0}
 .faq summary{cursor:pointer;font-weight:700}
-.wa{position:fixed;left:12px;bottom:76px;background:#25d366;color:#fff;border-radius:999px;padding:10px 16px;text-decoration:none;font-weight:800;z-index:60}
+.wa{position:fixed;left:12px;bottom:calc(var(--sticky-h, 0px) + 12px);background:#25d366;color:#fff;border-radius:999px;padding:0 14px;height:48px;display:inline-flex;align-items:center;text-decoration:none;font-weight:800;font-size:14px;z-index:40;box-shadow:0 4px 12px rgba(0,0,0,.18);transition:bottom .15s ease}
 .sticky{position:fixed;right:0;left:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 12px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:50;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
 .sticky.show{display:flex}
 .sticky .p{font-weight:800;font-size:15px}
@@ -310,7 +310,16 @@ ${facts.whatsapp ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" ta
   if (bundle) bundle.addEventListener("change", renderTotal);
   form.querySelectorAll('input[name="bundle"]').forEach(function (r) { r.addEventListener("change", renderTotal); });
   renderTotal();
-  window.addEventListener("scroll", function () { if (window.scrollY > 320) sticky.classList.add("show"); else sticky.classList.remove("show"); }, { passive: true });
+  function syncStickyHeight() {
+    var h = sticky && getComputedStyle(sticky).display !== "none" ? sticky.offsetHeight : 0;
+    document.documentElement.style.setProperty("--sticky-h", h + "px");
+  }
+  window.addEventListener("scroll", function () {
+    if (window.scrollY > 320) sticky.classList.add("show"); else sticky.classList.remove("show");
+    syncStickyHeight();
+  }, { passive: true });
+  window.addEventListener("resize", syncStickyHeight);
+  syncStickyHeight();
   var next = document.getElementById("next");
   if (next) next.addEventListener("click", function () {
     var s1 = document.getElementById("step1"), s2 = document.getElementById("step2");
