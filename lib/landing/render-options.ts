@@ -239,8 +239,22 @@ export function renderLanding(
   const sections: Record<SectionKey, string> = {
     hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
   <div class="hero-media">
-    ${hero ? `<img src="${esc(hero)}" alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">` : ""}
-    ${gallery.length ? `<div class="${galleryClass}">${gallery.map((src) => `<img src="${esc(src)}" alt="${esc(facts.name)}" width="160" height="160" loading="lazy">`).join("")}</div>` : ""}
+    ${(() => {
+      const shots = [hero, ...gallery].filter(Boolean).slice(0, 3) as string[];
+      if (shots.length === 0) return "";
+      if (shots.length === 1) return `<img src="${esc(shots[0])}" alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
+      const captions = [esc(pick(bank.offer, o.offerIndex)), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? "")];
+      const slides = shots
+        .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}" alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index]}</figcaption></figure>`)
+        .join("");
+      const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="سلايد ${index + 1}"></button>`).join("");
+      return `<div class="slider" id="heroSlider" data-auto="5000">
+      <div class="slides">${slides}</div>
+      <button type="button" class="snav prev" aria-label="السابق">‹</button>
+      <button type="button" class="snav next" aria-label="التالي">›</button>
+      <div class="dots">${dots}</div>
+    </div>`;
+    })()}
   </div>
   <div class="hero-copy">
     <h1>${esc(headline)}</h1>
@@ -313,6 +327,18 @@ h2{font-size:22px;margin:0 0 12px}
 .off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
 .rating{font-size:14px;color:var(--muted)}
 .trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
+.slider{position:relative;height:420px;border-radius:var(--radius);overflow:hidden;background:var(--soft)}
+.slider .slides{position:absolute;inset:0}
+.slider .slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .4s ease}
+.slider .slide.is-on{opacity:1}
+.slider .slide img{width:100%;height:100%;object-fit:cover;display:block}
+.slider figcaption{position:absolute;inset-inline:0;bottom:0;background:rgba(0,22,58,.72);color:#fff;font-size:13px;padding:8px 12px}
+.slider .snav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#00163A;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.slider .prev{inset-inline-start:8px}.slider .next{inset-inline-end:8px}
+.slider .dots{position:absolute;bottom:44px;inset-inline:0;display:flex;gap:8px;justify-content:center}
+.slider .dot{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.6);cursor:pointer;padding:0}
+.slider .dot.is-on{background:#fff}
+@media(prefers-reduced-motion:reduce){.slider .slide{transition:none}}
 .hero{display:grid;gap:16px;grid-template-columns:1fr 1fr;align-items:start}
 .hero img{width:100%;border-radius:var(--radius);display:block;background:var(--soft)}
 .hero-full{grid-template-columns:1fr}.hero-full img{max-height:420px;object-fit:cover}
@@ -353,7 +379,7 @@ body.sticky-on .wa{display:none}
 footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
 ${skin.head}
-@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:8px}h1{font-size:19px;margin:0 0 2px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:20vh;object-fit:cover}.hero-full img{max-height:20vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:4px 0}.hero .btn{margin:6px 0}.hero-trust{margin:0 0 8px;padding:0 16px}}
+@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:8px}h1{font-size:19px;margin:0 0 2px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:20vh;object-fit:cover}.slider{height:230px}.slider .snav{width:48px;height:48px;font-size:26px}.hero-full img{max-height:20vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:4px 0}.hero .btn{margin:6px 0}.hero-trust{margin:0 0 8px;padding:0 16px}}
 /* wave 1 of the imported settings: colours, type rhythm, spacing, button hover */
 ${o.lineColor || o.panelColor || o.softColor ? `:root{${o.lineColor ? `--line:${o.lineColor};` : ""}${o.panelColor ? `--panel:${o.panelColor};` : ""}${o.softColor ? `--soft:${o.softColor};` : ""}}` : ""}
 ${o.linkColor ? `a{color:${o.linkColor}}` : ""}
@@ -389,6 +415,35 @@ ${videoSection}
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
 <div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 <footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
+<script>
+(function () {
+  var root = document.getElementById("heroSlider");
+  if (!root) return;
+  var slides = [].slice.call(root.querySelectorAll(".slide"));
+  var dots = [].slice.call(root.querySelectorAll(".dot"));
+  if (slides.length < 2) return;
+  var i = 0;
+  var timer = null;
+  var auto = parseInt(root.getAttribute("data-auto") || "5000", 10);
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function show(n) {
+    i = (n + slides.length) % slides.length;
+    slides.forEach(function (slide, k) { slide.classList.toggle("is-on", k === i); });
+    dots.forEach(function (dot, k) { dot.classList.toggle("is-on", k === i); });
+  }
+  function start() { if (reduce || timer) return; timer = setInterval(function () { show(i + 1); }, auto); }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  root.addEventListener("pointerdown", stop, { passive: true });
+  root.addEventListener("touchstart", stop, { passive: true });
+  root.addEventListener("mouseenter", stop);
+  var next = root.querySelector(".next"), prev = root.querySelector(".prev");
+  if (next) next.addEventListener("click", function (e) { e.preventDefault(); stop(); show(i + 1); });
+  if (prev) prev.addEventListener("click", function (e) { e.preventDefault(); stop(); show(i - 1); });
+  dots.forEach(function (dot) { dot.addEventListener("click", function () { stop(); show(parseInt(dot.getAttribute("data-i"), 10)); }); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else start(); });
+  start();
+})();
+</script>
 <script>
 (function () {
   var form = document.getElementById("order-form");
