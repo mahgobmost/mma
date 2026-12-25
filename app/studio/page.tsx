@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
+import { TEMPLATES } from "@/lib/landing/templates";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -134,6 +135,8 @@ export default function StudioPage() {
   const [history, setHistory] = useState<Values[]>([]);
   const [future, setFuture] = useState<Values[]>([]);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [templateFilter, setTemplateFilter] = useState("");
+  const [openTemplate, setOpenTemplate] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteMs, setPaletteMs] = useState<number | null>(null);
@@ -438,6 +441,31 @@ export default function StudioPage() {
           <button onClick={() => { setValues(schemaDefaults()); setSaved(null); localStorage.removeItem(STORAGE_KEY); }} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}>افتراضي</button>
         </div>
         {saved && <p style={{ fontSize: 11, color: "#0b7a3b", margin: "6px 0 0" }}>اتحفظت في المتصفح {saved}</p>}
+
+        <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+          <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>مكتبة القوالب ({TEMPLATES.length})</p>
+          <input value={templateFilter} onChange={(e) => setTemplateFilter(e.target.value)} placeholder="فلتر: نيتش · نمط · اسم" style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11, marginBottom: 6 }} />
+          <div style={{ maxHeight: 240, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+            {TEMPLATES.filter((t) => `${t.name} ${t.niche} ${t.style} ${t.doc.reference}`.includes(templateFilter.trim())).map((t) => (
+              <div key={t.id} style={{ borderBottom: "1px solid #f4f6fa", padding: "6px 8px" }}>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span style={{ flex: 1, fontSize: 11, fontWeight: 700 }}>{t.name}</span>
+                  <button onClick={() => setValues((v) => ({ ...v, ...t.options }))} style={{ border: "1px solid #00163A", background: "#fff", color: "#00163A", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: "pointer" }}>استخدم</button>
+                  <button onClick={() => setOpenTemplate(openTemplate === t.id ? null : t.id)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 6px", font: "inherit", fontSize: 11, cursor: "pointer" }}>بطاقة</button>
+                </div>
+                {openTemplate === t.id && (
+                  <div style={{ fontSize: 10.5, color: "#5a6472", marginTop: 4, lineHeight: 1.7 }}>
+                    <div><b>المرجع:</b> <a href={t.doc.referenceUrl} target="_blank" rel="noopener" style={{ color: "#00163A" }}>{t.doc.reference}</a></div>
+                    <div><b>الأقسام:</b> {t.doc.sections.join(" → ")}</div>
+                    <div><b>ليه بيبيع:</b> {t.doc.whySells.join(" · ")}</div>
+                    <div><b>البالِت والخط:</b> {t.palette} · {t.font}</div>
+                    <div style={{ color: "#0b7a3b" }}><b>التوثيق:</b> {t.doc.evidence}</div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
 
         <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
           <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>إعدادات المنصتين (مستوردة)</p>
