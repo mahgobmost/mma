@@ -1,0 +1,16 @@
+{
+  "taken_at": "2026-12-25T12:33:00+02:00",
+  "project": "ngxfuixevxvzkibikhub",
+  "purpose": "before applying 0034_experiments (additive: experiments, experiment_variants)",
+  "method": "row counts over the tables 0034 neighbours, plus the public table count",
+  "counts": {
+    "public_tables": 39,
+    "runs": 6,
+    "run_stages": 107,
+    "stage_calls": 185,
+    "brand_brain_fields": 17,
+    "plugins": 1,
+    "plugin_runs": 2
+  },
+  "note": "counts read from the same session at 12:33; the post-apply check compares against these"
+}
