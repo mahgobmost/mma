@@ -16,6 +16,7 @@ import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provid
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
+import { runEndingFor } from "../../../lib/runs/state-machine";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
@@ -555,9 +556,14 @@ export async function POST(request: Request) {
   if (nextStatus === "done" && pending.agent_key === APPROVAL_GATE_AGENT) {
     runStatus = "paused_approval";
   } else if ((nextStatus === "done" || nextStatus === "flagged") && isLastStage) {
-    // The chain reached its end. A flagged last stage still ends the run: the asset is
-    // marked on screen, not hidden, and the run must not sit "running" forever.
-    runStatus = "done";
+    // The chain reached its end. A flagged last stage still ends the run — but a run whose own
+    // critic named a conflict does not end "done": it parks at the approval gate, so the owner
+    // reads the conflict instead of a finished stamp.
+    runStatus = runEndingFor({
+      isLastStage,
+      stageStatus: nextStatus,
+      criticText: [write.row?.body ?? "", ...(write.row?.recommendations ?? [])].join(" \n "),
+    }) ?? "done";
   }
   if (runStatus) {
     const runUpdate = await sb

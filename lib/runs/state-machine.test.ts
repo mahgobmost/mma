@@ -10,6 +10,7 @@ import {
   firstStageToRun,
   stagesToStale,
   stageStatusAfterQuota,
+  runEndingFor,
   type StageStatus,
 } from "./state-machine";
 
@@ -139,5 +140,19 @@ describe("a paused run resumes where it stopped", () => {
   it("puts a stage that got no answer back where it was", () => {
     expect(stageStatusAfterQuota("pending")).toBe("pending");
     expect(stageStatusAfterQuota("rejected")).toBe("rejected");
+  });
+});
+
+describe("how a run ends", () => {
+  it("ends done when the critic reports no conflict", () => {
+    expect(runEndingFor({ isLastStage: true, stageStatus: "done", criticText: "مفيش تعارض" })).toBe("done");
+  });
+
+  it("parks at the approval gate when the critic named a conflict", () => {
+    expect(runEndingFor({ isLastStage: true, stageStatus: "done", criticText: "تعارض: المرحلة ١١ ↔ المرحلة ١٥ — نص / نص" })).toBe("paused_approval");
+  });
+
+  it("says nothing about a stage that is not the last one", () => {
+    expect(runEndingFor({ isLastStage: false, stageStatus: "done", criticText: "تعارض: س" })).toBeNull();
   });
 });

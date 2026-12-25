@@ -100,3 +100,24 @@ export function qaPass(score: number, threshold: number): boolean {
 export function canRetryStage(rounds: number, maxRounds: number): boolean {
   return rounds < maxRounds;
 }
+
+/**
+ * How a run ends. The chain reaching its last stage is not the same as the work being sound: the
+ * consistency critic's whole job is to find conflicts between stages, and a run that ends "done"
+ * with its own critic reporting a conflict tells the owner the opposite of what the critic said.
+ * A named conflict parks the run at the approval gate instead — a person reads it, the conflict
+ * stays in the report, and nothing is presented as finished.
+ */
+export type RunEnding = "done" | "paused_approval";
+
+export function runEndingFor(input: {
+  isLastStage: boolean;
+  stageStatus: string;
+  criticText?: string | null;
+}): RunEnding | null {
+  if (!input.isLastStage) return null;
+  if (input.stageStatus !== "done" && input.stageStatus !== "flagged") return null;
+  const text = String(input.criticText ?? "");
+  const namesConflict = /تعارض:/.test(text) && !/مفيش تعارض/.test(text);
+  return namesConflict ? "paused_approval" : "done";
+}
