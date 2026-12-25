@@ -39,3 +39,6 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0032 | `0032_playground_and_benchmarks.sql` | `rollbacks/0032_playground_and_benchmarks.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | `prompt_runs` · `benchmark_cases` · `benchmark_runs` موجودين (٣ صفوف في `information_schema.tables`) · RLS مفعّل · snapshot: `supabase/snapshots/2026-12-25-before-0032.json` |
 
 > **التالي:** أول رقم حر بعد `0032` هو **`0033`**.
+| 0033 | `0033_plugins.sql` | `rollbacks/0033_plugins.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ٠٩:٣١ | `plugins` · `plugin_runs` موجودين (الجداول ٣٧ → ٣٩) · ٢ سياسة RLS (`plugins_all` · `plugin_runs_all`) · صفر صفوف في الجدولين · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0033.json` · مفيش صف قديم اتغيّر: `run_stages` ١٠٧ · `runs` ٦ · `stage_calls` ١٨٥ · `stage_outputs` ٦٠ · `notifications` ٣٥ · `playbooks` ١ (زي الـsnapshot بالحرف) |
+
+> **التالي:** أول رقم حر بعد `0033` هو **`0034`**.
