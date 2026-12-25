@@ -264,7 +264,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     specs: `<section><h2>المواصفات</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
     proof:
       o.proof === "quote"
-        ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>`
+        ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p>`}</section>`
         : facts.rating && showRating
           ? `<section><h2>تقييمات المتجر</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
           : "",
