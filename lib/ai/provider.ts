@@ -262,7 +262,7 @@ export function createProvider(
   const compatKey = env.AI_API_KEY?.trim();
   if (compatKey) {
     candidates.push(new OpenAICompatProvider(compatKey, {
-      key: "gemini_compat",
+      key: "openai_compatible",
       baseUrl: env.AI_BASE_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta/openai",
       model: model?.trim() || env.AI_MODEL?.trim() || "gemini-3.5-flash-lite",
     }));
