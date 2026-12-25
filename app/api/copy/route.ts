@@ -10,7 +10,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/conf
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
 import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib/copy/guard";
-import { isDuplicate, planSlice, type Plan } from "../../../lib/copy/variety";
+import { isDuplicate } from "../../../lib/copy/variety";
+import { pickFor, platformRules } from "../../../lib/skills/copy";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,8 @@ export async function POST(request: Request) {
   const existing: Copy[] = ((existingRead.data ?? []) as Array<{ hook: string; body: string }>).map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
 
   const all: Array<Copy & { violations: string[] }> = [];
+  /** Which corner of the corpus each stored copy was written from, in the same order as `all`. */
+  const provenance: Array<{ framework: string; angle: string; hook_type: string }> = [];
   const warnings: string[] = [];
   let batches = 0;
   let dropped = 0;
@@ -114,7 +117,8 @@ export async function POST(request: Request) {
 
   while (all.length < requested && batches < MAX_BATCHES_PER_CALL) {
     const want = Math.min(BATCH, requested - all.length);
-    const plans: Plan[] = planSlice(existing.length + planned, want);
+    // Each copy is written from a corner of the corpus: framework, hook, angle, segment, objection.
+    const picks = Array.from({ length: want }, (_, i) => pickFor(existing.length + planned + i));
     planned += want;
     batches += 1;
 
@@ -126,7 +130,8 @@ export async function POST(request: Request) {
       brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 5000),
       "",
       "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA:",
-      ...plans.map((p, i) => `${i + 1}. زاوية: ${p.angle} · الجمهور: ${p.segment} · نوع الهوك: ${p.hookType}`),
+      ...picks.map((p, i) => `${i + 1}. فريمورك: ${p.framework.title} (${p.framework.structure.join(" → ")}) · نوع الهوك: ${p.hook.title} · الزاوية: ${p.angle.title} · الجمهور: ${p.segment.title} (ألمه: ${p.segment.pain}) · الاعتراض اللي تقفله: ${p.objection.objection}`),
+      platformRules(channel).length ? `قواعد البلاتفورم (${channel}): ${platformRules(channel).join(" · ")}` : "",
       "",
       "ممنوع تكرار فكرة أو جملة من أي كوبي تانية. كل واحدة لازم تكون فكرة مستقلة.",
     ].join("\n");
@@ -151,8 +156,9 @@ export async function POST(request: Request) {
       continue;
     }
 
-    for (const copy of parsed) {
+    for (const [n, copy] of parsed.entries()) {
       if (all.length >= requested) break;
+      const pick = picks[n] ?? picks[picks.length - 1]!;
       const guarded = guardCopy(copy);
       if (isDuplicate(guarded, [...existing, ...all])) {
         dropped += 1;
@@ -165,6 +171,7 @@ export async function POST(request: Request) {
         continue;
       }
       all.push(guarded);
+      provenance.push({ framework: pick.framework.key, angle: pick.angle.key, hook_type: pick.hook.key });
     }
   }
 
@@ -180,6 +187,9 @@ export async function POST(request: Request) {
       batch: Math.floor(index / BATCH) + 1,
       channel,
       hook: copy.hook.slice(0, 400),
+      framework: provenance[index]?.framework ?? null,
+      angle: provenance[index]?.angle ?? null,
+      hook_type: provenance[index]?.hook_type ?? null,
       body: copy.body.slice(0, 2000),
       cta: copy.cta.slice(0, 200),
       core_promise: copy.core_promise ?? null,

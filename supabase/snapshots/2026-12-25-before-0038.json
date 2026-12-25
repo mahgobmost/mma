@@ -1,0 +1,13 @@
+{
+  "taken_at": "2026-12-25T16:18:00+02:00",
+  "project": "ngxfuixevxvzkibikhub",
+  "purpose": "before applying 0038_copy_provenance (additive: three nullable columns on copy_drafts)",
+  "counts_before": {
+    "public_tables": 45,
+    "copy_drafts": 150,
+    "chain_runs": 18,
+    "layer_runs": 5,
+    "landing_pages": 1,
+    "run_stages": 107
+  }
+}
