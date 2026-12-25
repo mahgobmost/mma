@@ -10,8 +10,8 @@
 | المجموعة | الإجمالي | منفّذ | جزئي | لسه | سؤال |
 |---|---|---|---|---|---|
 | الطويلة (≥٤٠٠ حرف) — `prompt-inventory.md` | ٧٤ | ٣٥ | ٢٤ | ١٤ | ١ |
-| القصيرة (١٢٠–٣٩٩ حرف) — الجدول تحت | ٣٠ | ٦ | ١٩ | ٥ | ٠ |
-| **الإجمالي** | **١٠٤** | **٤١** | **٤٣** | **١٩** | **١** |
+| القصيرة (١٢٠–٣٩٩ حرف) — الجدول تحت | ٣٠ | ٩ | ١٦ | ٢ | ٠ |
+| **الإجمالي** | **١٠٤** | **٤٤** | **٤٣** | **١٦** | **١** |
 
 ## الـ٣٠ وثيقة القصيرة — واحدة واحدة
 
@@ -40,9 +40,9 @@
 | S21 | Approvals (Positioning · Offer · Pricing · Publishing · Campaign Launch · Budget Increase · Brand Changes) | جزء | `approvals` + صفحة `/approvals` + `runEndingFor` بيوقف التشغيل على بوابة بعد `agent_10` (التموضع). ناقص: بوابات العرض · السعر · النشر · الإطلاق · زيادة الميزانية · تغيير البراند. |
 | S22 | Self-improvement (Learn · Store · Compare · Measure · Replace · Improve، وكل نسخة تتفوق، واختبارات انحدار) | جزء | `agent_versions` + CI بيمنع الانحدار في الكود. ناقص: قياس أداء النسخ على مخرجات حقيقية. |
 | S23 | UI components (Cards · Tables · Kanban · Charts · Editors · Rich Text · Prompt Editor · Workflow Builder · Mind Map · Graph Viewer · Timeline · Approval Panel · Agent Console · Execution Viewer · Logs) | جزء | فيه Shell · جداول · شريط تقدّم · لوحة اعتماد. ناقص: Kanban · Charts · Editors · Mind Map · Graph Viewer · Timeline · Agent Console. |
-| S24 | Agent builder (Name · Mission · Role · Inputs · Outputs · Frameworks · Prompt · Memory · Validation · Tests · Version، من غير كود) | ✗ | مفيش واجهة باني. الوكلاء بيتضافوا بميجريشن. |
-| S25 | Playground (Run Prompt · Compare Models · Compare Prompts · Compare Outputs · Compare Costs · Store Results) | ✗ | مفيش. |
-| S26 | Benchmarks (Datasets: Research · Copywriting · Media Buying · Brand · Positioning · Messaging · Offers · Analytics، وكل وكيل لازم يتفوق على نسخته) | ✗ | مفيش داتاسِتس تقييم ولا قياس بين النسخ. الاختبارات الحالية اختبارات كود مش بنشمارك مخرجات. |
+| S24 | Agent builder (Name · Mission · Role · Inputs · Outputs · Frameworks · Prompt · Memory · Validation · Tests · Version، من غير كود) | **تم** | `/builder` + `POST /api/agents`: اسم · دور · مهمة · مدخلات · معايير نجاح · برومت (أقل من ١٢٠ حرف مرفوض). بيعمل `agent_definitions` + `agent_versions` نسخة ١ نشطة، فالوكيل بيدخل السلسلة من أول تشغيلة؛ الحذف soft فالسلسلة ترجع زي ما كانت. باقي: Memory/Validation/Tests كحقول. |
+| S25 | Playground (Run Prompt · Compare Models · Compare Prompts · Compare Outputs · Compare Costs · Store Results) | **تم** | `/playground` + `/api/playground`: برومت + موديلين (سريع/عميق من `lib/ai/router.ts`) + تكلفة تقريبية ومدة، والنتايج بتتخزن. |
+| S26 | Benchmarks (Datasets: Research · Copywriting · Media Buying · Brand · Positioning · Messaging · Offers · Analytics، وكل وكيل لازم يتفوق على نسخته) | **تم** | `benchmark_cases`/`benchmark_runs` (0032) + `lib/bench/scoring.ts` (فحوص ميكانيكية: لازم يحتوي · وسم مصدر · بلا فصحى) + `/benchmarks` + `POST /api/benchmark/run` بيشغّل الحالة ويخزن الدرجة ويقارنها باللي قبلها. |
 | S27 | «الأوامر نفذها باحترافية… مش مجرد منظر… خبرة ٢٠ سنة… معتمدة على كل البرومت بالظبط» | **تم** | القاعدة الحاكمة للشغل: أمر كل وكيل = نص البرومت بالحرف + العقد (`stage-orders.ts` · `contractInstruction`). |
 | S28 | «نفّذ أوامر تدفق… وإلغي بحث الشغل والتقديمات خلاص… وكمّل بدون توقف» | **تم** | البحث والتقديمات اتفصلوا عن الشغل، والسلسلة بتكمل مرحلة ورا مرحلة. |
 | S29 | «كمّل البرومتات اللي بعتهالك… وضيف اللي يخرّج النتيجة» | **تم** | ٢٠/٢٠ مرحلة ليها أمر مكتوب مفعّل + فيكستشر لكل واحدة. |
