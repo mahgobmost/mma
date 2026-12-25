@@ -1,0 +1,17 @@
+{
+  "taken_at": "2026-12-25T09:31:00+02:00",
+  "project": "ngxfuixevxvzkibikhub",
+  "purpose": "before applying 0033_plugins (additive: plugins, plugin_runs)",
+  "method": "SQL editor row counts over the tables 0033 neighbours, plus the public table count",
+  "counts": {
+    "benchmark_cases": 0,
+    "jobs": 0,
+    "notifications": 35,
+    "playbooks": 1,
+    "run_stages": 107,
+    "runs": 6,
+    "stage_calls": 185,
+    "stage_outputs": 60,
+    "public_tables": 37
+  }
+}
