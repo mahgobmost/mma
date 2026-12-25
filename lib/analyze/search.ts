@@ -14,7 +14,7 @@ export type SearchResult = {
   snippet: string;
 };
 
-export type SearchProvider = "brave" | "duckduckgo" | "duckduckgo_lite" | "bing_rss";
+export type SearchProvider = "tavily" | "serper" | "brave" | "duckduckgo" | "duckduckgo_lite" | "bing_rss";
 
 export type SearchOutcome = {
   query: string;
@@ -110,6 +110,40 @@ async function brave(query: string, limit: number, key: string): Promise<SearchO
     .filter((r) => r.url)
     .slice(0, limit);
   return { query, provider: "brave", results };
+}
+
+/** Tavily answers JSON with a key and no card; it is the first choice when its key is set. */
+async function tavily(query: string, limit: number, key: string): Promise<SearchOutcome> {
+  const res = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({ query, max_results: limit, search_depth: "basic", include_answer: false }),
+    signal: timeoutSignal(TIMEOUT_MS),
+  });
+  if (!res.ok) return { query, provider: "tavily", results: [], error: `tavily_${res.status}` };
+  const data = (await res.json()) as { results?: Array<{ title?: string; url?: string; content?: string }> };
+  const results = (data.results ?? [])
+    .map((r) => ({ title: stripTags(r.title ?? ""), url: r.url ?? "", snippet: stripTags(r.content ?? "") }))
+    .filter((r) => r.url.startsWith("http"))
+    .slice(0, limit);
+  return { query, provider: "tavily", results };
+}
+
+/** Serper answers Google results as JSON. Kept ready for the day Tavily's free credits run out. */
+async function serper(query: string, limit: number, key: string): Promise<SearchOutcome> {
+  const res = await fetch("https://google.serper.dev/search", {
+    method: "POST",
+    headers: { "content-type": "application/json", "X-API-KEY": key },
+    body: JSON.stringify({ q: query, num: limit, gl: "eg", hl: "ar" }),
+    signal: timeoutSignal(TIMEOUT_MS),
+  });
+  if (!res.ok) return { query, provider: "serper", results: [], error: `serper_${res.status}` };
+  const data = (await res.json()) as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
+  const results = (data.organic ?? [])
+    .map((r) => ({ title: stripTags(r.title ?? ""), url: r.link ?? "", snippet: stripTags(r.snippet ?? "") }))
+    .filter((r) => r.url.startsWith("http"))
+    .slice(0, limit);
+  return { query, provider: "serper", results };
 }
 
 async function duckduckgo(query: string, limit: number): Promise<SearchOutcome> {
@@ -211,13 +245,31 @@ async function bingRss(query: string, limit: number): Promise<SearchOutcome> {
 }
 
 /** One query, best available provider. `key` is a parameter so tests never read the environment. */
-export async function searchWeb(query: string, opts: { limit?: number; key?: string | null } = {}): Promise<SearchOutcome> {
+export async function searchWeb(query: string, opts: { limit?: number; key?: string | null; tavilyKey?: string | null; serperKey?: string | null } = {}): Promise<SearchOutcome> {
   const limit = Math.max(1, Math.min(10, opts.limit ?? 5));
   const key = (opts.key ?? process.env.BRAVE_API_KEY ?? "").trim();
+  const tavilyKey = (opts.tavilyKey ?? process.env.TAVILY_API_KEY ?? "").trim();
+  const serperKey = (opts.serperKey ?? process.env.SERPER_API_KEY ?? "").trim();
+  const terms = coreTerms(query);
   const tried: string[] = [];
 
-  // A refused key is worth knowing about, but it must not take the feature down. The keyless
-  // providers are tried in order and the first one that answers is the one named.
+  // Tavily first when its key exists: it answers Arabic queries and needs no card. Then Serper,
+  // then Brave, then the keyless providers. The first one with enough relevant results is named.
+  for (const keyed of [
+    { name: "tavily", run: tavily, k: tavilyKey },
+    { name: "serper", run: serper, k: serperKey },
+  ]) {
+    if (!keyed.k) continue;
+    try {
+      const outcome = await keyed.run(query, limit, keyed.k);
+      const relevant = outcome.results.filter((r) => isRelevant(r, terms));
+      if (relevant.length >= MIN_RELEVANT) return { ...outcome, results: relevant, tried };
+      tried.push(`${keyed.name}_${relevant.length}_relevant_of_${outcome.results.length}${outcome.error ? `:${outcome.error}` : ""}`);
+    } catch (err) {
+      tried.push(`${keyed.name}_threw:${(err instanceof Error ? err.message : String(err)).slice(0, 60)}`);
+    }
+  }
+
   if (key) {
     try {
       const braveOutcome = await brave(query, limit, key);
@@ -230,7 +282,6 @@ export async function searchWeb(query: string, opts: { limit?: number; key?: str
 
   // Relevance gate: a page about the word is not evidence about the product. A provider that
   // returns nothing relevant has not answered, so the next one is tried.
-  const terms = coreTerms(query);
   for (const provider of [duckduckgo, duckduckgoLite, bingRss]) {
     let outcome: SearchOutcome;
     try {

@@ -108,6 +108,7 @@ export async function POST(request: Request) {
   const warnings: string[] = [];
   let batches = 0;
   let dropped = 0;
+  let rejected = 0;
   let failed = 0;
   let planned = 0;
 
@@ -157,6 +158,12 @@ export async function POST(request: Request) {
         dropped += 1;
         continue;
       }
+      // A copy that breaks a rule is not stored at all: the owner wants every batch clean, so it
+      // is thrown away and the batch keeps writing until the number asked for is reached.
+      if (guarded.violations.length) {
+        rejected += 1;
+        continue;
+      }
       all.push(guarded);
     }
   }
@@ -198,6 +205,7 @@ export async function POST(request: Request) {
     generated: all.length,
     failed,
     duplicates_dropped: dropped,
+    regenerated_clean: rejected,
     stored: all.length,
     total_stored: storedTotal.count ?? null,
     remaining: Math.max(0, requested - all.length),
