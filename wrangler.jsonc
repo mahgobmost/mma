@@ -6,6 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "ai": { "binding": "AI" },
-  "vars": { "CLOUDFLARE_AI_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct" },
+  // A 24B model burned 11.13k neurons in 24 hours of our own testing — more than the whole
+  // free daily allocation of 10k. The small model costs a fraction per call, which is what makes
+  // a free run of twenty stages possible at all. Quality is the trade: a 3B answer is weaker,
+  // and the contracts and fixtures are what hold it to the shape.
+  "vars": { "CLOUDFLARE_AI_MODEL": "@cf/meta/llama-3.2-3b-instruct" },
   "observability": { "enabled": true }
 }
