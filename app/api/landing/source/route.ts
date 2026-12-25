@@ -100,19 +100,19 @@ export async function POST(request: Request) {
     faqs,
   };
 
-  const insert = await sb
-    .from("landing_pages")
-    .insert({
-      workspace_id: template.data.workspace_id,
-      organization_id: template.data.organization_id,
-      project_id: template.data.project_id,
-      body: { facts, slots },
-    })
-    .select("id")
-    .maybeSingle();
+  // The id comes from here: asking the insert to return the row needs a select policy the member
+  // may not have, and the editor only needs the id to point at.
+  const id = crypto.randomUUID();
+  const insert = await sb.from("landing_pages").insert({
+    id,
+    workspace_id: template.data.workspace_id,
+    organization_id: template.data.organization_id,
+    project_id: template.data.project_id,
+    body: { facts, slots },
+  });
 
-  if (insert.error || !insert.data) {
-    return NextResponse.json({ ok: false, code: "insert_failed", message: insert.error?.message }, { status: 500 });
+  if (insert.error) {
+    return NextResponse.json({ ok: false, code: "insert_failed", message: insert.error.message }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, id: (insert.data as { id: string }).id });
+  return NextResponse.json({ ok: true, id });
 }

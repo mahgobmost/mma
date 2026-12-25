@@ -495,12 +495,12 @@ export default function StudioPage() {
                         }),
                       }),
                     });
-                    const json = (await response.json()) as { ok?: boolean; id?: string; code?: string };
+                    const json = (await response.json()) as { ok?: boolean; id?: string; code?: string; message?: string };
                     if (json.ok && json.id) {
                       setSourceId(json.id);
                       setNewMsg(`اتعمل المنتج — المعرّف ${json.id.slice(0, 8)}`);
                     } else {
-                      setNewMsg(`فشل: ${json.code ?? "خطأ"}`);
+                      setNewMsg(`فشل: ${json.code ?? "خطأ"}${json.message ? ` — ${json.message}` : ""}`);
                     }
                   } catch (error) {
                     setNewMsg(`فشل: ${String(error).slice(0, 80)}`);
