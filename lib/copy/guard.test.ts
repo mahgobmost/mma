@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLOWED_NUMBERS, consistency, guardCopy } from "./guard";
+import { ALLOWED_NUMBERS, consistency, guardCopy, toAsciiDigits } from "./guard";
 
 const ok = { hook: "ساعة T Ultra بـ٦٩٩ جنيه", body: "تصميم عصري واستبدال خلال ١٤ يوم", cta: "اطلب دلوقتي", core_promise: "ساعة أنيقة بسعر واضح" };
 
@@ -46,6 +46,13 @@ describe("consistency", () => {
 
   it("is zero when there is nothing to compare", () => {
     expect(consistency([], "x").percent).toBe(0);
+  });
+});
+
+describe("toAsciiDigits", () => {
+  it("reads Arabic-Indic digits as numbers", () => {
+    expect(toAsciiDigits("٦٩٩")).toBe("699");
+    expect(toAsciiDigits("خصم ٥٠٪")).toContain("50");
   });
 });
 

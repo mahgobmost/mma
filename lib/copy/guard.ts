@@ -8,7 +8,14 @@
 export type Copy = { hook: string; body: string; cta: string; core_promise?: string };
 export type Guarded = Copy & { violations: string[] };
 
-export const ALLOWED_NUMBERS = ["699", "1300", "14", "10,000", "10000", "١٠٠٠٠", "٦٩٩", "١٣٠٠", "١٤"];
+export const ALLOWED_NUMBERS = ["699", "1300", "14", "10000"];
+
+/** Arabic-Indic digits are digits: a copy that says ٦٩٩ is stating 699, and the guard reads it so. */
+export function toAsciiDigits(text: string): string {
+  return text
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
 
 const FORBIDDEN: Array<{ rule: string; test: RegExp; why: string }> = [
   { rule: "شحن_مجاني", test: /شحن\s*(مجاني|ببلاش|فري)/, why: "وعد بشحن مجاني — تعارض مفتوح بين الصفحة والـcheckout" },
@@ -24,7 +31,7 @@ export function guardCopy(copy: Copy): Guarded {
     if (rule.test.test(text)) violations.push(`${rule.rule}: ${rule.why}`);
   }
 
-  const numbers = text.match(/\d[\d,٫.]{0,6}/g) ?? [];
+  const numbers = toAsciiDigits(text).match(/\d[\d,٫.]{0,6}/g) ?? [];
   const unsupported = numbers.filter((n) => !ALLOWED_NUMBERS.includes(n.replace(/[.,]$/, "")));
   if (unsupported.length) violations.push(`رقم_مش_من_مصدره: ${Array.from(new Set(unsupported)).slice(0, 4).join(" · ")}`);
 
