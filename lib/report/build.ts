@@ -95,8 +95,10 @@ export type ReportNumbers = {
   pending: number;
   /** Stages whose output was produced but is now out of date: counted, never hidden. */
   stale: number;
-  /** Stages that produced an output at all (done + flagged + stale). */
+  /** Stages whose output is current: done plus flagged for review. */
   produced: number;
+  /** Stages the judge refused: their output is not usable, so they are counted apart. */
+  rejected: number;
   sentences: number;
   tagged: number;
   untagged: number;
@@ -219,7 +221,8 @@ export function buildReport(input: ReportInput): BuiltReport {
     flagged: stages.filter((s) => s.status === "flagged").length,
     pending: stages.filter((s) => s.status === "pending").length,
     stale: stages.filter((s) => s.status === "stale").length,
-    produced: stages.filter((s) => s.status === "done" || s.status === "flagged" || s.status === "stale").length,
+    produced: stages.filter((s) => s.status === "done" || s.status === "flagged").length,
+    rejected: stages.filter((s) => s.status === "rejected").length,
     sentences,
     tagged,
     untagged: sentences - tagged,
@@ -238,7 +241,7 @@ export function buildReport(input: ReportInput): BuiltReport {
 
   // Cover
   parts.push(`<section class="cover"><p class="kicker">براند مايند</p><h1>${escapeHtml(input.project?.name ?? "")}</h1><p class="sub">خطة تسويق كاملة — ${briefAll.length} أقسام بالترتيب، وكل جملة معلّمة</p>
-  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div><div><dt>المراحل</dt><dd>${numbers.produced} من ${numbers.stages} طلّعت مخرج · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين للمراجعة${numbers.stale > 0 ? ` · ${numbers.stale} stale` : ""}</dd></div></dl>
+  <dl class="meta"><div><dt>التشغيل</dt><dd>${escapeHtml(String(input.run?.id ?? "").slice(0, 8))}</dd></div><div><dt>الحالة</dt><dd>${escapeHtml(STATUS_LABEL[input.run?.status ?? ""] ?? String(input.run?.status ?? ""))}</dd></div><div><dt>البداية</dt><dd>${escapeHtml(String(input.run?.started_at ?? "").slice(0, 16).replace("T", " "))}</dd></div><div><dt>المراحل</dt><dd>${numbers.stages} مرحلة · ${numbers.produced} طلّعت مخرج حالي · ${numbers.done} خلصوا · ${numbers.flagged} معلّمين للمراجعة${numbers.stale > 0 ? ` · ${numbers.stale} stale` : ""}${numbers.rejected > 0 ? ` · ${numbers.rejected} مرفوض` : ""}</dd></div></dl>
   <p class="rule">«معلّم» معناه إن مخرج المرحلة موجود ومحتاج مراجعة بشرية — مش فشل، ومش مخرج نهائي. «stale» معناه إن المخرج اتعمل قبل تغيير في المصدر فمحتاج إعادة.</p>
   <p class="rule">مسودة أولى بفراغات مسمّاة: <strong>${numbers.untagged} من ${numbers.sentences}</strong> جملة بلا وسم · <strong>${numbers.brainMissing} من ${numbers.brainFilled + numbers.brainMissing}</strong> حقل في البرين لسه ناقص ومكتوب كسؤال.</p>
   <p class="rule">الوسوم: <span class="tag fact">FACT</span> بمصدره · <span class="tag inference">INFERENCE</span> استنتاج من الوقائع · <span class="tag assumption">ASSUMPTION</span> بثقته. أي جملة من غير وسم مذكورة في آخر الملف بالعدد، والحقول الناقصة مكتوبة كأسئلة مش متخمّنة.</p></section>`);
