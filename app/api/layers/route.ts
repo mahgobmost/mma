@@ -63,7 +63,12 @@ export async function POST(request: Request) {
   const brain = ((brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>)
     .map((row) => ({ field: `${row.section_key}.${row.field_key}`, value: typeof row.value === "string" ? row.value : JSON.stringify(row.value ?? "") }))
     .filter((row) => row.value.trim() && row.value !== "null");
-  const evidence = Array.from(latest.entries()).map(([key, value]) => ({ layer: key, text: value.text }));
+  // Only the layers before this one are evidence. A layer that reads the layer after it would be
+  // reading a conclusion it has not reached yet.
+  const position = LAYERS.findIndex((l) => l.key === layer);
+  const evidence = LAYERS.slice(0, position)
+    .filter((l) => latest.has(l.key))
+    .map((l) => ({ layer: l.key, text: latest.get(l.key)!.text }));
 
   let cfAi: CloudflareAiBinding | undefined;
   try {
