@@ -62,6 +62,8 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (project.error) return fail(400, "project_read_failed", project.error.message);
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
+  // Held in a local: the awaits below lose the narrowing on `project.data`.
+  const projectRow = project.data as { id: string; workspace_id: string; organization_id: string; product_name: string | null };
 
   // The page itself. A page that will not load is a fact to report, not a reason to invent.
   let html = "";
@@ -76,7 +78,7 @@ export async function POST(request: Request) {
 
   const facts = parseHtml(html, url);
   const audit = auditSite(facts);
-  const plan = fillPlanFromAudit(audit, body.productName?.trim() || String(project.data.product_name ?? ""));
+  const plan = fillPlanFromAudit(audit, body.productName?.trim() || String(projectRow.product_name ?? ""));
 
   const validFields = new Set(
     ((await sb.from("brand_brain_field_defs").select("section_key,field_key")).data ?? []).map(
@@ -87,8 +89,8 @@ export async function POST(request: Request) {
   const rows = plan.proposals
     .filter((p) => p.tag !== "MISSING" && validFields.has(p.field))
     .map((p) => ({
-      workspace_id: project.data.workspace_id as string,
-      organization_id: project.data.organization_id as string,
+      workspace_id: projectRow.workspace_id,
+      organization_id: projectRow.organization_id,
       project_id: projectId,
       run_id: null,
       run_stage_id: null,
