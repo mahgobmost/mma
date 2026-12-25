@@ -58,6 +58,8 @@ export async function POST(request: Request) {
     warranty?: string;
     name?: string;
     benefits?: string[];
+    rating?: { value: number; count: number };
+    whatsapp?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -114,6 +116,8 @@ export async function POST(request: Request) {
     cod: true,
     returnDays: 14,
     warranty: String(body.warranty ?? "ضمان سنة ضد عيوب الصناعة"),
+    rating: body.rating && body.rating.count > 0 ? { value: Number(body.rating.value), count: Number(body.rating.count) } : null,
+    whatsapp: body.whatsapp ? String(body.whatsapp).replace(/[^0-9]/g, "") : null,
     coupon: pick("offers.discount_rules").includes("SAVE10") ? { code: "SAVE10", value: 50 } : null,
   };
 

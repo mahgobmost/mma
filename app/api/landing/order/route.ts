@@ -20,6 +20,8 @@ export async function POST(request: Request) {
   const address = String(body.address ?? "").trim();
   const bundle = String(body.bundle ?? "").trim();
   const landingId = String(body.landingId ?? "").trim();
+  const orderId = String(body.orderId ?? "").trim();
+  const total = Number(body.total ?? 0);
   if (!name || !phone || !governorate || !address) {
     return NextResponse.json({ ok: false, code: "missing_fields", message: "الاسم والموبايل والمحافظة والعنوان مطلوبين." }, { status: 400 });
   }
@@ -30,7 +32,16 @@ export async function POST(request: Request) {
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   // No returning clause: reading the row back needs a select policy, and a visitor placing an order
   // has no business reading orders. The insert alone is the proof the order landed.
-  const written = await sb.from("landing_orders").insert({ landing_id: landingId || null, name, phone, governorate, address, bundle });
+  const written = await sb.from("landing_orders").insert({
+    ...(orderId ? { id: orderId } : {}),
+    landing_id: landingId || null,
+    name,
+    phone,
+    governorate,
+    address,
+    bundle,
+    total: Number.isFinite(total) ? Math.round(total) : null,
+  });
   if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, orderId: orderId || null });
 }
