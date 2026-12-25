@@ -271,7 +271,25 @@ export function stageViolations(
     };
     const bad = rows.filter((r) => columnsIn(r) < need + 1);
     if (!rows.length) out.push(`missing_table_rows: المرحلة دي لازم تطلع جدول في recommendations.`);
-    else if (bad.length) out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات — إما مفصولة بـ«←» أو JSON object بمفاتيح (${String(bad[0]).slice(0, 60)}).`);
+    else if (bad.length) {
+      // Name the missing keys, not just the count: a retry that is told «5 rows are wrong» guesses,
+      // and a retry that is told which key is missing writes it.
+      const expected = ["الهوك", "الجسم", "الدليل", "الطلب", "القناة", "الرحلة", "الشكل"];
+      const first = String(bad[0]).trim();
+      const open = first.indexOf("{");
+      const close = first.lastIndexOf("}");
+      let detail = "";
+      if (open >= 0 && close > open) {
+        try {
+          const parsed = JSON.parse(first.slice(open, close + 1)) as Record<string, unknown>;
+          const missingKeys = expected.filter((key) => !(key in parsed));
+          if (missingKeys.length) detail = ` — السطر الأول ناقص: ${missingKeys.join(" · ")}`;
+        } catch {
+          detail = "";
+        }
+      }
+      out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات — إما مفصولة بـ«←» أو JSON object بمفاتيح (${first.slice(0, 60)})${detail}.`);
+    }
   }
 
   // Stages 12 and 17: the banned words are the brand's, set by the stage before them.
