@@ -22,6 +22,22 @@ export interface ModelProvider {
   generate(req: ModelRequest): Promise<ModelResult>;
 }
 
+/**
+ * The provider's own words on a failure, trimmed for an error message.
+ *
+ * A status alone cost a debugging round: Google answered `404` and the reason — the model
+ * is closed to new users, and another one is named — was thrown away with the body. The
+ * body is what the model vendor says, so it belongs in the error the run records.
+ */
+async function shortBody(res: Response): Promise<string> {
+  try {
+    const text = (await res.text()).replace(/\s+/g, " ").trim();
+    return text.slice(0, 300);
+  } catch {
+    return "";
+  }
+}
+
 export class NoModelKeyError extends Error {
   readonly code = "no_model_key";
   constructor() {
@@ -77,7 +93,7 @@ class ClaudeProvider implements ModelProvider {
         messages: [{ role: "user", content: req.prompt }],
       }),
     });
-    if (!res.ok) throw new Error(`model_request_failed:${res.status}`);
+    if (!res.ok) throw new Error(`model_request_failed:${res.status}:${await shortBody(res)}`);
     const data = (await res.json()) as {
       content?: Array<{ type: string; text?: string }>;
       usage?: { input_tokens?: number; output_tokens?: number };
@@ -122,7 +138,7 @@ export class OpenAICompatProvider implements ModelProvider {
         ],
       }),
     });
-    if (!res.ok) throw new Error(`model_request_failed:${res.status}`);
+    if (!res.ok) throw new Error(`model_request_failed:${res.status}:${await shortBody(res)}`);
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -209,7 +225,7 @@ export function createProvider(
   const key = env.ANTHROPIC_API_KEY?.trim();
   if (key) return new ClaudeProvider(key);
   if (cloudflareAi) {
-    return new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.2-3b-instruct");
+    return new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
   }
   return new MissingKeyProvider();
 }

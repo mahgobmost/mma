@@ -33,7 +33,7 @@ describe("model boundary", () => {
     expect(provider.key).toBe("cloudflare_ai");
     const out = await provider.generate({ system: "s", prompt: "p" });
     expect(out).toMatchObject({ text: "ok", tokensIn: 5, tokensOut: 7, provider: "cloudflare_ai" });
-    expect(calls[0]?.model).toBe("@cf/meta/llama-3.2-3b-instruct");
+    expect(calls[0]?.model).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     expect(calls[0]?.inputs).toMatchObject({ messages: [{ role: "system" }, { role: "user" }] });
   });
 
