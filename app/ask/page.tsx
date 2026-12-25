@@ -1,42 +1,64 @@
 "use client";
-// The short form: only the fields that block work, each with why it is asked, what depends on
-// it, and a suggestion from his own pages he can accept with one press.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// The AI fills the brain. Nothing here asks him to type: a press generates the missing fields
+// with the model, and each one shows its confidence and the evidence it stood on, with an
+// «عدّل» control for the field he wants to change.
+import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { ESSENTIAL, missingEssential, suggestFor } from "@/lib/brain/ask";
 
-type Field = { section_key: string; field_key: string; value: unknown };
+type Row = { field: string; value: string; tag: string; source: string | null; reason: string | null };
 
-function Ask() {
-  const [brain, setBrain] = useState<Record<string, string>>({});
+function Generate() {
+  const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
     if (!projectId) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
     const sb = supabase();
-    const { data, error: readError } = await sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null);
+    const { data, error: readError } = await sb
+      .from("brand_brain_fields")
+      .select("section_key,field_key,value,tag,source,reason:missing_question")
+      .eq("project_id", projectId)
+      .in("tag", ["INFERENCE", "ASSUMPTION"])
+      .is("deleted_at", null)
+      .limit(200);
     if (readError) { setError(readError.message); return; }
-    const map: Record<string, string> = {};
-    for (const row of (data ?? []) as Field[]) {
-      const text = typeof row.value === "string" ? row.value : row.value === null ? "" : JSON.stringify(row.value);
-      map[`${row.section_key}.${row.field_key}`] = text;
-    }
-    setBrain(map);
+    setRows(((data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string; source: string | null }>).map((r) => ({
+      field: `${r.section_key}.${r.field_key}`,
+      value: typeof r.value === "string" ? r.value : r.value === null ? "" : JSON.stringify(r.value),
+      tag: r.tag,
+      source: r.source,
+      reason: null,
+    })));
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const missing = useMemo(() => missingEssential(brain), [brain]);
+  async function generate() {
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      const res = await fetch("/api/brain/generate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId }) });
+      const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; generated?: number; asked?: number; skipped?: number; warning?: string };
+      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "التوليد فشل."}`); return; }
+      setNote(`اتولّد ${body.generated} من ${body.asked} حقل${body.skipped ? ` · ${body.skipped} الموديل قال إنه مش قادر يستنتجه من الأدلة` : ""}${body.warning ? ` · ${body.warning}` : ""}.`);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  async function save(field: string, value: string, fromSuggestion: boolean) {
-    if (!value.trim()) { setError("اكتب قيمة الأول."); return; }
-    setBusy(field); setError(null); setNote(null);
+  async function save(field: string, value: string, row: Row) {
+    if (!value.trim()) return;
+    setBusy(true); setError(null);
     try {
       const sb = supabase();
       const [section, ...rest] = field.split(".");
@@ -46,64 +68,59 @@ function Ask() {
         p_field: rest.join("."),
         p_item: "default",
         p_value: value.trim(),
-        p_tag: "FACT",
-        p_source: fromSuggestion ? "اقتراح من صفحاته — أكّده المالك" : "بقرار المالك من الفورم",
+        p_tag: row.tag,
+        p_source: `${row.source ?? ""} — عدّله المالك`.trim(),
         p_confidence: "high",
-        p_reason: "قرار المالك — الحقل ده مفيش منه مفر",
+        p_reason: "المالك عدّل قيمة مولّدة",
         p_author: "owner",
       });
       if (writeError) { setError(writeError.message); return; }
-      setNote(`اتسجل ${field}.`);
-      setDrafts((d) => ({ ...d, [field]: "" }));
+      setNote(`اتعدّل ${field}.`);
+      setEdits((e) => ({ ...e, [field]: "" }));
       await load();
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
   return (
-    <Shell title="اللي محتاج منك">
+    <Shell title="توليد البرين">
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{note}</p>}
-      <p className="mb-4 text-xs text-muted">{missing.length} حقل من {ESSENTIAL.length} لسه محتاجك — الباقي اتعبأ من صفحاتك أو مش ضروري.</p>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <button onClick={generate} disabled={busy} className="btn btn-primary">{busy ? "بيولّد…" : "ولّد الحقول الناقصة بالـAI"}</button>
+        <span className="text-xs text-muted">الموديل بيستنتج من أدلة البرين المسجلة، وكل حقل بيطلع بثقته وأساسه. مفيش خانة مطلوب منك تملأها.</span>
+      </div>
 
-      <div className="space-y-3">
-        {missing.map((item) => {
-          const suggestion = suggestFor(item.field, brain);
-          return (
-            <article key={item.field} className="border border-line p-3">
+      <section className="border border-line p-4">
+        <h2 className="mb-2 text-sm font-semibold">حقول مولّدة ({rows.length})</h2>
+        {rows.length === 0 && <p className="text-xs text-muted">مفيش حقول مولّدة لسه. اضغط الزرار فوق.</p>}
+        <div className="space-y-2">
+          {rows.map((row) => (
+            <article key={row.field} className="border border-line px-3 py-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">{item.field}</h3>
-                <span className="text-xs text-muted">بيعتمد عليه: {item.unlocks}</span>
+                <h3 className="text-xs font-semibold">{row.field}</h3>
+                <span className="text-xs text-muted">{row.tag === "INFERENCE" ? "استنتاج" : "افتراض — عدّله لو غلط"}</span>
               </div>
-              <p className="mt-1 text-xs">{item.why}</p>
-              {suggestion ? (
-                <div className="mt-2 border border-line p-2">
-                  <p className="text-xs text-muted">اقتراح من صفحاتك — {suggestion.evidence}</p>
-                  <p className="mt-1 text-xs">{suggestion.value}</p>
-                  <button onClick={() => save(item.field, suggestion.value, true)} disabled={busy !== null} className="btn btn-primary mt-2">موافق، سجّله</button>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs text-muted">مفيش اقتراح من صفحاتك للحقل ده — محتاج منك انت.</p>
-              )}
+              <p className="mt-1 text-xs">{row.value}</p>
+              {row.source && <p className="mt-1 text-xs text-muted">المصدر: {row.source}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <input
-                  className="min-w-[240px] flex-1 border border-line px-2 py-1 text-xs"
-                  placeholder="أو اكتب القيمة بنفسك"
-                  value={drafts[item.field] ?? ""}
-                  onChange={(e) => setDrafts((d) => ({ ...d, [item.field]: e.target.value }))}
+                  className="min-w-[220px] flex-1 border border-line px-2 py-1 text-xs"
+                  placeholder="عدّل القيمة"
+                  value={edits[row.field] ?? ""}
+                  onChange={(e) => setEdits((x) => ({ ...x, [row.field]: e.target.value }))}
                 />
-                <button onClick={() => save(item.field, drafts[item.field] ?? "", false)} disabled={busy !== null} className="btn">سجّل</button>
+                <button onClick={() => save(row.field, edits[row.field] ?? "", row)} disabled={busy} className="btn">احفظ التعديل</button>
               </div>
             </article>
-          );
-        })}
-        {missing.length === 0 && <p className="text-sm">مفيش حقل من اللي مفيش منه مفر ناقص. تمام.</p>}
-      </div>
+          ))}
+        </div>
+      </section>
     </Shell>
   );
 }
 
 export default function Page() {
-  return <AuthGuard><Ask /></AuthGuard>;
+  return <AuthGuard><Generate /></AuthGuard>;
 }
