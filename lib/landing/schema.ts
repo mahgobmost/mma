@@ -66,6 +66,15 @@ const TYPE_RHYTHM: Field[] = [
   { key: "btnHoverColor", label: "لون الزر عند المرور", group: "buttons", type: "color", value: "#0b2b5e" },
 ];
 
+const LAYOUT_FIELDS: Field[] = [
+  { key: "containerWidth", label: "عرض الحاوية", group: "sections", type: "range", min: 720, max: 1280, step: 20, unit: "px", value: 1000 },
+  { key: "heroAlign", label: "محاذاة نص الهيرو", group: "hero", type: "select", options: [{ value: "right", label: "يمين" }, { value: "center", label: "وسط" }], value: "right" },
+  { key: "featuresColumns", label: "أعمدة المميزات", group: "blocks", type: "select", options: [{ value: "2", label: "عمودين" }, { value: "3", label: "٣ أعمدة" }], value: "2" },
+  { key: "showBadge", label: "إظهار شارة الخصم", group: "blocks", type: "toggle", value: true },
+  { key: "showWasPrice", label: "إظهار السعر المشطوب", group: "hero", type: "toggle", value: true },
+  { key: "showTrustLine", label: "إظهار سطر الثقة تحت الهيرو", group: "hero", type: "toggle", value: true },
+];
+
 const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"].map((w) => ({ value: w, label: w }));
 
 const typeFields: Field[] = TYPE_ELEMENTS.flatMap((element) => [
@@ -77,6 +86,7 @@ const typeFields: Field[] = TYPE_ELEMENTS.flatMap((element) => [
 export const FIELDS: Field[] = [
   ...typeFields,
   ...TYPE_RHYTHM,
+  ...LAYOUT_FIELDS,
 
   // بريست النشاط
   {

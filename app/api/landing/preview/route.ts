@@ -71,6 +71,12 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
       }
       return out;
     })(),
+    containerWidth: num("containerWidth", 1000),
+    heroAlign: (params.get("heroAlign") === "center" ? "center" : "right") as RenderOptions["heroAlign"],
+    featuresColumns: (params.get("featuresColumns") === "3" ? 3 : 2) as RenderOptions["featuresColumns"],
+    showBadge: bool("showBadge", true),
+    showWasPrice: bool("showWasPrice", true),
+    showTrustLine: bool("showTrustLine", true),
     // Wave one of the imported settings travels the same way, so the preview matches publish.
     lineColor: params.get("lineColor") ?? undefined,
     panelColor: params.get("panelColor") ?? undefined,

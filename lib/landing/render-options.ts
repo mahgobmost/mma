@@ -72,6 +72,9 @@ export type RenderOptions = {
   h1LineHeight?: number; h1Spacing?: number;
   subLineHeight?: number; subSpacing?: number;
   sectionPad?: number; btnHoverColor?: string;
+  /** Wave 2: layout and what the page shows. */
+  containerWidth?: number; heroAlign?: "right" | "center"; featuresColumns?: 2 | 3;
+  showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
@@ -238,12 +241,12 @@ export function renderLanding(
   <div class="hero-copy">
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
-    <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم ${off}%</span>` : ""}</div>
+    <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>
     ${facts.rating && showRating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
   </div>
 </section>
-<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`,
+${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`}`,
     features: `<section><h2>ليه ${esc(facts.name)}</h2>
   ${o.features === "icons"
     ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(clean(b))}</b></div></div>`).join("")}</div>`
@@ -352,6 +355,10 @@ ${o.h1LineHeight || o.h1Spacing !== undefined ? `h1{${o.h1LineHeight ? `line-hei
 ${o.subLineHeight || o.subSpacing !== undefined ? `.sub{${o.subLineHeight ? `line-height:${o.subLineHeight};` : ""}${o.subSpacing !== undefined ? `letter-spacing:${o.subSpacing}px;` : ""}}` : ""}
 ${o.sectionPad ? `section{padding:${o.sectionPad}px 0}` : ""}
 ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor};border-color:${o.btnHoverColor}}` : ""}
+/* wave 2 of the imported settings: container, alignment, columns */
+${o.containerWidth ? `.wrap{max-width:${o.containerWidth}px}` : ""}
+${o.heroAlign === "center" ? `.hero-copy{text-align:center}.hero-copy .price{justify-content:center}` : ""}
+${o.featuresColumns === 3 ? `.iconfeat,.cards{grid-template-columns:repeat(3,1fr)}` : ""}
 /* text never runs past its container, whatever size the merchant picked */
 h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:none;white-space:normal}
 .btn{max-width:100%;overflow-wrap:anywhere}
