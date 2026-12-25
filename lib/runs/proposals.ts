@@ -117,6 +117,12 @@ export function proposalsFromOutput(
       dropped.push({ field, reason: "inference_without_basis" });
       continue;
     }
+    // A source that is just another field's name is not evidence: it points at a place in
+    // the brain, not at the world. Real outputs arrived with `source: "audience.persona"`.
+    if (source && /^[a-z_]+\.[a-z_]+$/.test(source)) {
+      dropped.push({ field, reason: "source_is_a_field_name" });
+      continue;
+    }
     const proposedValue = update.value ?? null;
     const current = opts.currentValues?.get(field);
 

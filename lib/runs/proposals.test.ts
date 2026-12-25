@@ -142,3 +142,22 @@ describe("noise gate: a proposal must add information", () => {
     expect(plan.rows[0]?.tag).toBe("FACT");
   });
 });
+
+describe("a source has to point at evidence, not at another field", () => {
+  it("drops a proposal whose source is a field name", () => {
+    const plan = proposalsFromOutput(
+      { brand_brain_updates: [{ field: "audience.desires", value: "عايزة تشتري", tag: "FACT", source: "audience.persona" }] },
+      { agentKey: "agent_8", validFields: ["audience.desires", "audience.persona"] },
+    );
+    expect(plan.rows).toHaveLength(0);
+    expect(plan.dropped[0]?.reason).toBe("source_is_a_field_name");
+  });
+
+  it("keeps a proposal whose source is a page with a quote", () => {
+    const plan = proposalsFromOutput(
+      { brand_brain_updates: [{ field: "audience.desires", value: "عايزة تشتري", tag: "FACT", source: "https://xtstores.online — «الدفع عند الاستلام»" }] },
+      { agentKey: "agent_8", validFields: ["audience.desires"] },
+    );
+    expect(plan.rows).toHaveLength(1);
+  });
+});
