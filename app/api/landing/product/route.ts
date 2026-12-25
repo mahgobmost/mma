@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     benefits?: string[];
     rating?: { value: number; count: number };
     whatsapp?: string;
+    theme?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -208,7 +209,8 @@ export async function POST(request: Request) {
     }
   }
 
-  const html = renderProductLanding(facts, copy).replace(
+  const theme = (["a", "b", "c"] as const).includes((body.theme ?? "a") as "a") ? ((body.theme ?? "a") as "a" | "b" | "c") : "a";
+  const html = renderProductLanding(facts, copy, theme).replace(
     "<script>",
     `<script>window.__LANDING_ID__ = "__LANDING_ID__";</script><script>`,
   );
@@ -239,7 +241,8 @@ export async function POST(request: Request) {
     url: `/landing?id=${projectId}`,
     model,
     discount: discountPercent(facts.price, facts.wasPrice),
-    sections: ["hero", "benefits", "specs", "trust", "bundles", "order", "faq"],
+    theme,
+    sections: ["strip", "header", "hero", "benefits", "compare", "specs", "reviews", "trust", "order", "faq", "sticky", "footer"],
     facts: { name: facts.name, price: facts.price, wasPrice: facts.wasPrice, images: facts.images.length, specs: facts.specs.length, faqs: copy.faqs.length, benefits: copy.benefits.length },
   });
 }

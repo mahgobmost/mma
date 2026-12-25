@@ -28,6 +28,8 @@ export type ProductFacts = {
   coupon?: { code: string; value: number } | null;
 };
 
+export type Theme = "a" | "b" | "c";
+
 export type LandingCopy = {
   headline: string;
   subhead: string;
@@ -48,7 +50,26 @@ export function discountPercent(price: number, wasPrice: number): number {
   return Math.round(((wasPrice - price) / wasPrice) * 100);
 }
 
-export function renderProductLanding(facts: ProductFacts, copy: LandingCopy): string {
+const THEMES: Record<Theme, { name: string; vars: string; head: string }> = {
+  a: {
+    name: "نظيف كحلي",
+    vars: "--bg:#ffffff;--panel:#ffffff;--soft:#f6f7f9;--line:#e5e8ee;--ink:#0b1220;--muted:#5a6472;--accent:#00163A;--radius:16px;--btn:52px;--h1:30px;",
+    head: "body{background:var(--bg)}section{padding:40px 0}h1{font-weight:700;letter-spacing:-0.2px}h2{font-weight:700}",
+  },
+  b: {
+    name: "بلوكات جريئة",
+    vars: "--bg:#ffffff;--panel:#00163A;--soft:#eef1f6;--line:#d7dde8;--ink:#0b1220;--muted:#41506b;--accent:#00163A;--radius:10px;--btn:56px;--h1:36px;",
+    head: "body{background:var(--bg)}section{padding:34px 0}section:nth-of-type(even){background:var(--soft)}h1{font-weight:800;font-size:var(--h1)}h2{font-weight:800;font-size:26px}",
+  },
+  c: {
+    name: "ناعم فخم",
+    vars: "--bg:#faf8f5;--panel:#ffffff;--soft:#f3efe9;--line:#e7e1d8;--ink:#1a1a1a;--muted:#6b6459;--accent:#00163A;--radius:22px;--btn:52px;--h1:32px;",
+    head: "body{background:var(--bg)}section{padding:44px 0}h1{font-weight:600;letter-spacing:-0.3px}h2{font-weight:600}",
+  },
+};
+
+export function renderProductLanding(facts: ProductFacts, copy: LandingCopy, theme: Theme = "a"): string {
+  const skin = THEMES[theme] ?? THEMES.a;
   const off = discountPercent(facts.price, facts.wasPrice);
   const ctas = copy.ctas.length ? copy.ctas : ["اطلبيها دلوقتي"];
   const cta = (i: number): string => esc(ctas[i % ctas.length] ?? ctas[0]!);
@@ -63,10 +84,13 @@ export function renderProductLanding(facts: ProductFacts, copy: LandingCopy): st
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(facts.name)} — ${esc(priceLine)}</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="${esc(copy.subhead || facts.name)}">
 <style>
-:root{--ink:#0b1220;--muted:#5a6472;--line:#e5e8ee;--accent:#00163A;--soft:#f6f7f9;--ok:#0b7a3b}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:#fff;line-height:1.8}
+:root{${skin.vars}--ok:#0b7a3b}
+*{box-sizing:border-box}body{margin:0;font-family:"Cairo",system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:16px}
+img{max-width:100%;height:auto}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
 .strip{background:var(--accent);color:#fff;font-size:12px;padding:7px 12px;text-align:center}
 header.top{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -107,7 +131,23 @@ form.order input,form.order select,form.order textarea{padding:12px;border:1px s
 .sticky .btn{width:auto;padding:12px 18px}
 .faq dt{font-weight:700;margin-top:12px;font-size:15px}.faq dd{margin:2px 0 0;color:var(--muted);font-size:14px}
 footer{padding:22px 16px 90px;text-align:center;color:var(--muted);font-size:12px}
-@media(max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:22px}body{padding-bottom:64px}}
+${skin.head}
+.card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:16px}
+.iconfeat{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.iconfeat div{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--panel)}
+.iconfeat b{display:block;font-size:15px}
+.iconfeat span{font-size:14px;color:var(--muted)}
+.compare{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.compare ul{list-style:none;margin:0;padding:0}
+.compare li{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.reviews{display:flex;gap:12px;align-items:center}
+.reviews .score{font-size:34px;font-weight:800;line-height:1}
+details.faq{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;background:var(--panel)}
+details.faq summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
+.btn{min-height:var(--btn);display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:22px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}}
 </style></head><body>
 <div class="strip">${esc(facts.trust.slice(0, 3).join(" · "))}</div>
 <header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${cta(0)}</a></header>
@@ -130,8 +170,16 @@ footer{padding:22px 16px 90px;text-align:center;color:var(--muted);font-size:12p
 
 <section>
   <h2>ليه ${esc(facts.name)}</h2>
-  <ul class="benefits">${copy.benefits.slice(0, 6).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+  <div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(b)}</b></div></div>`).join("")}</div>
   <p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>
+</section>
+
+<section>
+  <h2>إيه اللي بتاخديه</h2>
+  <div class="compare">
+    <div class="card"><strong>في العلبة</strong><ul>${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
+    <div class="card"><strong>مع الطلب</strong><ul>${facts.trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+  </div>
 </section>
 
 <section>
@@ -141,6 +189,15 @@ footer{padding:22px 16px 90px;text-align:center;color:var(--muted);font-size:12p
   </tbody></table>
   ${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}
 </section>
+
+${facts.rating ? `<section>
+  <h2>تقييمات المتجر</h2>
+  <div class="card reviews">
+    <div class="score">${facts.rating.value}</div>
+    <div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div>
+    <div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div>
+  </div>
+</section>` : ""}
 
 <section>
   <h2>الضمان والثقة</h2>
@@ -171,7 +228,7 @@ footer{padding:22px 16px 90px;text-align:center;color:var(--muted);font-size:12p
 
 <section>
   <h2>أسئلة بتتكرر</h2>
-  <dl class="faq">${copy.faqs.slice(0, 6).map((f) => `<dt>${esc(f.q)}</dt><dd>${esc(f.a)}</dd>`).join("")}</dl>
+  ${copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}
 </section>
 </div>
 
