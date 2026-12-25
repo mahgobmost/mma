@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const plugin = read.data as PluginRow & { enabled: boolean };
     if (!plugin.enabled) return NextResponse.json({ ok: false, code: "disabled", message: "البلاگن مقفول — افتحه الأول." }, { status: 409 });
     const outcome = await runPlugin(sb, plugin);
-    return NextResponse.json({ ok: outcome.ok, ...outcome });
+    return NextResponse.json({ ...outcome });
   }
 
   const key = String(body.key ?? "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
