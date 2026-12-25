@@ -1,0 +1,78 @@
+// Running one benchmark case: the model answers, the code scores, the row is kept.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
+import { isQuotaError } from "../../../../lib/ai/limits";
+import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  let body: { caseId?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  if (!body.caseId) return NextResponse.json({ ok: false, code: "missing_case" }, { status: 400 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const benchCase = await sb
+    .from("benchmark_cases")
+    .select("id,workspace_id,organization_id,kind,name,input,expectations")
+    .eq("id", body.caseId)
+    .maybeSingle();
+  if (benchCase.error) return NextResponse.json({ ok: false, code: "case_read_failed", message: benchCase.error.message }, { status: 400 });
+  if (!benchCase.data) return NextResponse.json({ ok: false, code: "case_not_found" }, { status: 404 });
+
+  let cfAi: CloudflareAiBinding | undefined;
+  try {
+    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
+    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
+  } catch {
+    cfAi = undefined;
+  }
+
+  const provider = createProvider(process.env, cfAi);
+  let text = "";
+  try {
+    const result = await provider.generate({ system: String(benchCase.data.input), prompt: "", maxTokens: 700 });
+    text = result.text;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
+    if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
+    return NextResponse.json({ ok: false, code: "model_error", message: message.slice(0, 300) }, { status: 502 });
+  }
+
+  const score = scoreOutput(text, parseExpectations(benchCase.data.expectations));
+  const previous = await sb
+    .from("benchmark_runs")
+    .select("score")
+    .eq("case_id", body.caseId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const previousScore = previous.data ? Number(previous.data.score) : null;
+
+  await sb.from("benchmark_runs").insert({
+    workspace_id: benchCase.data.workspace_id as string,
+    organization_id: benchCase.data.organization_id as string,
+    case_id: body.caseId,
+    score: score.score,
+    passed: score.passed,
+    output_text: text.slice(0, 20000),
+  });
+
+  return NextResponse.json({ ok: true, score, previous: previousScore, text: text.slice(0, 4000), model: provider.key });
+}
