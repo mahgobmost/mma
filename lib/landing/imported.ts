@@ -39,6 +39,10 @@ const MAPPINGS: Array<{ match: RegExp; field: string }> = [
   { match: /(base )?font size/i, field: "fontSize" },
   { match: /button.*(size|height)/i, field: "buttonSize" },
   { match: /button.*(radius|corner)/i, field: "buttonRadius" },
+  { match: /^font$/i, field: "font" },
+  { match: /(scale|font size)/i, field: "fontSize" },
+  { match: /heading colou?r/i, field: "h1Color" },
+  { match: /(body )?text colou?r/i, field: "inkColor" },
 ];
 
 export function mappingFor(label: string): string {
