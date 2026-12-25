@@ -11,6 +11,7 @@ const NAV = [
   { href: "/company", label: "ذاكرة الشركة" },
   { href: "/playground", label: "الملعب" },
   { href: "/benchmarks", label: "البنشمارك" },
+  { href: "/builder", label: "بناء وكيل" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },

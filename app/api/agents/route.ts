@@ -1,0 +1,102 @@
+// The agent builder: a new agent is a definition plus one active prompt version,
+// which is exactly what the run route needs to put it in the chain.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+
+export const dynamic = "force-dynamic";
+
+type Body = {
+  action?: "create" | "delete";
+  name?: string;
+  mission?: string;
+  role?: string;
+  prompt?: string;
+  inputs?: string;
+  successCriteria?: string;
+  id?: string;
+};
+
+function lines(value: string | undefined): string[] {
+  return String(value ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  let body: Body;
+  try {
+    body = (await request.json()) as Body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const { data: project } = await sb.from("projects").select("workspace_id,organization_id").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!project) return NextResponse.json({ ok: false, code: "no_project" }, { status: 409 });
+  const workspaceId = (project as { workspace_id: string }).workspace_id;
+  const organizationId = (project as { organization_id: string }).organization_id;
+
+  if (body.action === "delete") {
+    if (!body.id) return NextResponse.json({ ok: false, code: "missing_id" }, { status: 400 });
+    const read = await sb.from("agent_definitions").select("is_builtin").eq("id", body.id).maybeSingle();
+    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+    if (!read.data) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
+    if ((read.data as { is_builtin: boolean }).is_builtin) {
+      return NextResponse.json({ ok: false, code: "builtin_readonly", message: "الوكلاء المدمجين مش بيتحذفوا من هنا." }, { status: 400 });
+    }
+    const del = await sb.from("agent_definitions").update({ deleted_at: new Date().toISOString() }).eq("id", body.id);
+    if (del.error) return NextResponse.json({ ok: false, code: "delete_failed", message: del.error.message }, { status: 400 });
+    return NextResponse.json({ ok: true, deleted: body.id });
+  }
+
+  const name = String(body.name ?? "").trim();
+  const prompt = String(body.prompt ?? "").trim();
+  if (!name) return NextResponse.json({ ok: false, code: "missing_name", message: "الوكيل محتاج اسم." }, { status: 400 });
+  if (prompt.length < 120) {
+    return NextResponse.json({ ok: false, code: "prompt_too_short", message: `البرومت ${prompt.length} حرف — أقل من ١٢٠، ومش هيعرف يشتغل بيه.` }, { status: 400 });
+  }
+
+  const roster = await sb.from("agent_definitions").select("key,order_no").is("deleted_at", null).order("order_no", { ascending: false }).limit(1);
+  if (roster.error) return NextResponse.json({ ok: false, code: "roster_read_failed", message: roster.error.message }, { status: 400 });
+  const top = (roster.data ?? [])[0] as { order_no: number } | undefined;
+  const orderNo = (top?.order_no ?? 0) + 10;
+  const key = `custom-${Date.now().toString(36)}`;
+
+  const def = await sb
+    .from("agent_definitions")
+    .insert({ workspace_id: workspaceId, organization_id: organizationId, key, name, order_no: orderNo, is_builtin: false })
+    .select("id")
+    .single();
+  if (def.error) return NextResponse.json({ ok: false, code: "definition_failed", message: def.error.message }, { status: 400 });
+
+  const version = await sb.from("agent_versions").insert({
+    workspace_id: workspaceId,
+    organization_id: organizationId,
+    agent_definition_id: def.data.id,
+    version: 1,
+    mission: String(body.mission ?? "").trim() || null,
+    role: String(body.role ?? "").trim() || null,
+    business_goal: String(body.mission ?? "").trim() || null,
+    inputs: lines(body.inputs),
+    success_criteria: lines(body.successCriteria),
+    source_text: prompt,
+    is_active: true,
+  });
+  if (version.error) {
+    await sb.from("agent_definitions").delete().eq("id", def.data.id);
+    return NextResponse.json({ ok: false, code: "version_failed", message: version.error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true, id: def.data.id, key, orderNo, promptChars: prompt.length });
+}
