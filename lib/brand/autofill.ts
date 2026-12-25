@@ -90,8 +90,9 @@ export function fillPlanFromAudit(audit: SiteAudit, productName?: string): FillR
   else missing("company.brand_name");
   // The page itself is the evidence for its own address: the quote is what the page calls itself.
   add("company.website", url, "FACT", facts.title ?? url);
-  if (facts.metaDescription) add("company.category", facts.metaDescription.slice(0, 120), "FACT", facts.metaDescription);
-  else missing("company.category", "الصفحة مفيهاش وصف (meta description) يقول المجال");
+  // A meta description is a sales line, not a category. Calling it one put a whole sentence into
+  // the field and then into every search query built from it.
+  missing("company.category", "الصفحة مفيهاش تصنيف صريح — الوصف التسويقي مش تصنيف");
 
   // Products: name and the price the page shows. Cost, SKU and return cost are never on a page.
   const firstPrice = facts.prices[0];
