@@ -46,24 +46,40 @@ function parseCopies(text: string): Copy[] {
   }
 }
 
+/**
+ * The idea pass has to survive a model that answers in prose or gets cut off mid-array: try the
+ * array first, then every complete object in the text. A pass that reads nothing is reported with
+ * what the model actually said, never swallowed.
+ */
 function parseIdeas(text: string): Idea[] {
+  const shape = (r: Record<string, unknown>): Idea => ({
+    concept: String(r.concept ?? "").trim(),
+    line: String(r.line ?? "").trim(),
+    whyFits: String(r.whyFits ?? "").trim(),
+    breaksObjection: String(r.breaksObjection ?? "").trim(),
+    expected: String(r.expected ?? "").trim(),
+  });
   const start = text.indexOf("[");
   const end = text.lastIndexOf("]");
-  if (start < 0 || end <= start) return [];
-  try {
-    const raw = JSON.parse(text.slice(start, end + 1)) as Array<Record<string, unknown>>;
-    return raw
-      .map((r) => ({
-        concept: String(r.concept ?? "").trim(),
-        line: String(r.line ?? "").trim(),
-        whyFits: String(r.whyFits ?? "").trim(),
-        breaksObjection: String(r.breaksObjection ?? "").trim(),
-        expected: String(r.expected ?? "").trim(),
-      }))
-      .filter((i) => i.line);
-  } catch {
-    return [];
+  if (start >= 0 && end > start) {
+    try {
+      const raw = JSON.parse(text.slice(start, end + 1)) as Array<Record<string, unknown>>;
+      const ideas = raw.map(shape).filter((i) => i.line);
+      if (ideas.length) return ideas;
+    } catch {
+      // fall through to the object scan below
+    }
   }
+  const ideas: Idea[] = [];
+  for (const match of text.matchAll(/\{[^{}]*\}/g)) {
+    try {
+      const idea = shape(JSON.parse(match[0]) as Record<string, unknown>);
+      if (idea.line) ideas.push(idea);
+    } catch {
+      // a half-written object is not an idea
+    }
+  }
+  return ideas;
 }
 
 /** Everything the writer is told about one combination, all of it retrieved from the library. */
@@ -204,9 +220,11 @@ export async function POST(request: Request) {
 
     let ideas: Idea[] = [];
     try {
-      ideas = parseIdeas(await call(ideaSystem, ideaPrompt, 900));
-    } catch {
-      ideas = [];
+      const raw = await call(ideaSystem, ideaPrompt, 1400);
+      ideas = parseIdeas(raw);
+      if (!ideas.length) warnings.push(`batch ${batches}: رد الأفكار مقروءش — «${raw.slice(0, 160)}»`);
+    } catch (err) {
+      warnings.push(`batch ${batches}: نداء الأفكار فشل — ${(err instanceof Error ? err.message : String(err)).slice(0, 120)}`);
     }
     const keptIdeas: Idea[] = [];
     const keptCombos: Combo[] = [];
