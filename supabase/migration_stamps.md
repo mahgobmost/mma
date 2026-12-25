@@ -57,3 +57,11 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0037 | `0037_chain_runs.sql` | `rollbacks/0037_chain_runs.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٥:٥٤ | `chain_runs` موجود (الجداول ٤٤ → ٤٥) · ١٣ عمود · سياسة RLS واحدة · `relrowsecurity = true` · ٠ صفوف وقت التحقق · `copy_drafts` ١٥٠ · `layer_runs` ٥ · `landing_pages` ١ · `run_stages` ١٠٧ (زي الـsnapshot) · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0037.json` |
 
 > **التالي:** أول رقم حر بعد `0037` هو **`0038`**.
+
+| 0038 | `0038_copy_provenance.sql` | `rollbacks/0038_copy_provenance.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٦:٤٠ | `copy_drafts` + ٣ أعمدة نص nullable (`framework` · `angle` · `hook_type`) · الأعمدة ١٣ → ١٦ · الجداول ٤٥ (زي الـsnapshot) · `copies` ١٥٠ · `chain_runs` ١٨ وقت التحقق · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0038.json` |
+
+> **التالي:** أول رقم حر بعد `0038` هو **`0039`**.
+
+| 0039 | `0039_copy_combination.sql` | `rollbacks/0039_copy_combination.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٧:١٥ | `copy_drafts` + ٥ أعمدة نص nullable (`segment` · `awareness` · `objection` · `platform` · `combination`) + إندكس `copy_drafts_combination_idx` · الأعمدة ١٦ → ٢١ · الفهرس موجود (١) · الجداول ٤٥ (زي الـsnapshot) · `copy_drafts` ١٧٦ · `chain_runs` ١٨ · `layer_runs` ٥ وقت التحقق · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0039.json` |
+
+> **التالي:** أول رقم حر بعد `0039` هو **`0040`**.
