@@ -4,7 +4,20 @@
 // that row sits under that section and field. A project with no rows gives an empty graph,
 // which is a true picture of an empty brain.
 
-export type BrainRow = { section_key: string; field_key: string; item_key: string | null; value: string | null; tag?: string | null };
+// `value` is jsonb in the database: a string arrives as a string, a list as an array, a
+// number as a number. The graph shows it as text and never assumes one shape.
+export type BrainRow = { section_key: string; field_key: string; item_key: string | null; value: unknown; tag?: string | null };
+
+export function valueText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "";
+  }
+}
 export type GraphNode = { id: string; label: string; depth: number; kind: "project" | "section" | "field" | "value"; tag?: string | null; value?: string | null };
 export type GraphEdge = { from: string; to: string };
 
@@ -30,7 +43,7 @@ export function buildBrainGraph(projectLabel: string, rows: BrainRow[]): { nodes
       nodes.set(fieldId, { id: fieldId, label: row.field_key, depth: 2, kind: "field" });
       link(sectionId, fieldId);
     }
-    const value = (row.value ?? "").trim();
+    const value = valueText(row.value);
     if (value) {
       const valueId = `v:${row.section_key}.${row.field_key}.${row.item_key ?? "default"}`;
       if (!nodes.has(valueId)) {
