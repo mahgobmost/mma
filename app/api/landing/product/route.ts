@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     wasPrice?: number;
     warranty?: string;
     name?: string;
+    benefits?: string[];
   };
   try {
     body = (await request.json()) as typeof body;
@@ -190,6 +191,10 @@ export async function POST(request: Request) {
 
   const safeCtas = copy.ctas.filter((cta) => !/[0-9٠-٩]/.test(cta) && cta.length <= 40);
   copy.ctas = [...safeCtas, "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك"].slice(0, 3);
+
+  // Benefits the owner wrote are used as they are: they are the selling lines, not a spec table.
+  const ownerBenefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean);
+  if (ownerBenefits.length) copy.benefits = ownerBenefits.slice(0, 6);
 
   if (copy.benefits.length < 6 && facts.specs.length) {
     for (const spec of facts.specs) {
