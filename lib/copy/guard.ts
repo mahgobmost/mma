@@ -32,7 +32,8 @@ export function guardCopy(copy: Copy): Guarded {
   }
 
   const numbers = toAsciiDigits(text).match(/\d[\d,٫.]{0,6}/g) ?? [];
-  const unsupported = numbers.filter((n) => !ALLOWED_NUMBERS.includes(n.replace(/[.,]$/, "")));
+  const allowed = new Set(ALLOWED_NUMBERS);
+  const unsupported = numbers.filter((n) => !allowed.has(n.replace(/[.,]$/, "").replace(/,/g, "")));
   if (unsupported.length) violations.push(`رقم_مش_من_مصدره: ${Array.from(new Set(unsupported)).slice(0, 4).join(" · ")}`);
 
   return { ...copy, violations };

@@ -62,3 +62,10 @@ describe("ALLOWED_NUMBERS", () => {
     expect(ALLOWED_NUMBERS).not.toContain("80");
   });
 });
+
+describe("thousands separators", () => {
+  it("reads 10,000 as the number 10000 the store states", () => {
+    const guarded = guardCopy({ hook: "أكتر من 10,000 عميل", body: "سعرها ٦٩٩ بدل ١٣٠٠", cta: "اطلبيها" });
+    expect(guarded.violations).toEqual([]);
+  });
+});
