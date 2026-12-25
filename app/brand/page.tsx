@@ -1,0 +1,212 @@
+"use client";
+// Filling the brain, and approving what was filled.
+//
+// Two halves on one page, in the order a person works: pull the page, then read what came
+// back. Every proposal shows its value, its tag and the sentence it came from — a value
+// nobody can trace is a value nobody can approve. Approving writes through `bb_write()`, the
+// one sanctioned path, so the brain keeps its versions and its permission checks.
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { AuthGuard } from "@/components/auth-guard";
+import { Shell } from "@/components/shell";
+import { supabase } from "@/lib/supabase";
+import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
+
+type Project = { id: string; product_name: string; website: string | null };
+type Proposal = {
+  id: string;
+  field: string;
+  value: unknown;
+  tag: "FACT" | "INFERENCE" | "ASSUMPTION";
+  source: string | null;
+  rationale: string | null;
+  status: string;
+};
+type FillReport = { percent: number; filled: number; missing: number; written: number; missingFields: Array<{ field: string; reason: string | null }> };
+
+const LABELS = new Map(BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => [`${s.key}.${f.key}`, `${s.label} · ${f.label}`])));
+
+const TAG_LABEL: Record<string, string> = { FACT: "حقيقة من الصفحة", INFERENCE: "استنتاج", ASSUMPTION: "افتراض" };
+
+function asText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.entries(record)
+      .map(([key, item]) => `${key}: ${String(item ?? "")}`)
+      .join(" · ");
+  }
+  return String(value);
+}
+
+function BrandBrain() {
+  const params = useSearchParams();
+  const projectId = params.get("id") ?? "";
+  const [project, setProject] = useState<Project | null>(null);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [url, setUrl] = useState("");
+  const [productName, setProductName] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<FillReport | null>(null);
+
+  const load = useCallback(async () => {
+    if (!projectId) return;
+    const sb = supabase();
+    const [pRes, propRes] = await Promise.all([
+      sb.from("projects").select("id,product_name,website").eq("id", projectId).maybeSingle(),
+      sb.from("brand_brain_proposals").select("id,field,value,tag,source,rationale,status").eq("project_id", projectId).eq("status", "pending").order("created_at", { ascending: false }).limit(200),
+    ]);
+    if (pRes.error) setError(pRes.error.message);
+    else {
+      setProject(pRes.data as Project);
+      setUrl((current) => current || (pRes.data?.website as string | null) || "");
+      setProductName((current) => current || String(pRes.data?.product_name ?? ""));
+    }
+    if (propRes.error) setError(propRes.error.message);
+    else setProposals((propRes.data ?? []) as Proposal[]);
+  }, [projectId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function pull() {
+    if (!projectId || !url) return;
+    setBusy("pull"); setError(null); setNotice(null); setReport(null);
+    try {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      const res = await fetch("/api/brand/autofill", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ projectId, url, productName }),
+      });
+      const body = (await res.json()) as FillReport & { ok?: boolean; message?: string };
+      if (!res.ok || !body.ok) { setError(body.message ?? "السحب من الموقع فشل."); return; }
+      setReport(body);
+      setNotice(`اتسحب من الصفحة ${body.written} مقترح. ${body.missing} حقل الصفحة مش بتقوله — مكتوبين تحت.`);
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function approve(proposal: Proposal) {
+    setBusy(proposal.id); setError(null);
+    try {
+      const sb = supabase();
+      const [section, ...rest] = proposal.field.split(".");
+      const field = rest.join(".");
+      const { error: writeError } = await sb.rpc("bb_write", {
+        p_project: projectId,
+        p_section: section,
+        p_field: field,
+        p_item: "default",
+        p_value: proposal.value,
+        p_tag: proposal.tag,
+        p_source: proposal.source ?? "",
+        p_confidence: "medium",
+        p_reason: proposal.rationale ?? "اعتماد مقترح من تحليل الصفحة",
+        p_author: "owner",
+      });
+      if (writeError) { setError(`مقدرناش نكتب الحقل: ${writeError.message}`); return; }
+      const { error: statusError } = await sb.from("brand_brain_proposals").update({ status: "approved" }).eq("id", proposal.id);
+      if (statusError) setError(statusError.message);
+      setProposals((current) => current.filter((p) => p.id !== proposal.id));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function approveAll() {
+    setBusy("all");
+    for (const proposal of proposals) {
+      // Sequential on purpose: bb_write versions each field, and a burst would race the versions.
+      // eslint-disable-next-line no-await-in-loop
+      await approve(proposal);
+    }
+    setBusy(null);
+    setNotice("اتعمد اللي كان في القايمة.");
+  }
+
+  async function reject(proposal: Proposal) {
+    setBusy(proposal.id);
+    const sb = supabase();
+    await sb.from("brand_brain_proposals").update({ status: "rejected" }).eq("id", proposal.id);
+    setProposals((current) => current.filter((p) => p.id !== proposal.id));
+    setBusy(null);
+  }
+
+  return (
+    <Shell
+      title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}
+      actions={<Link href={`/run/?id=${projectId}`} className="btn btn-quiet">افتح التشغيل</Link>}
+    >
+      {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
+      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {notice && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{notice}</p>}
+
+      <section className="mb-6 border border-line p-4">
+        <h2 className="mb-1 text-sm font-semibold">املا البرين من موقع البراند</h2>
+        <p className="mb-3 text-xs text-muted">اللينك والمنتج بس. كل قيمة بتتكتب بمصدرها ونص الجملة اللي قالته، واللي مش على الصفحة بيفضل فاضي.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex-1 text-xs">رابط الموقع
+            <input className="mt-1 w-full border border-line px-2 py-1" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://xtstores.online" />
+          </label>
+          <label className="flex-1 text-xs">اسم المنتج
+            <input className="mt-1 w-full border border-line px-2 py-1" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="ساعة T Ultra" />
+          </label>
+          <button onClick={pull} disabled={busy !== null || !url} className="btn btn-primary">{busy === "pull" ? "بيسحب…" : "اسحب من الموقع"}</button>
+        </div>
+        {report && (
+          <div className="mt-3 text-xs">
+            <div className="mb-1 flex flex-wrap gap-3">
+              <span>اكتمال البرين من الصفحة: <strong>{report.percent}%</strong></span>
+              <span>مقترحات مكتوبة: {report.written}</span>
+              <span>حقول الصفحة مش بتقولها: {report.missing}</span>
+            </div>
+            {report.missingFields.length > 0 && (
+              <ul className="text-muted">
+                {report.missingFields.map((f) => (
+                  <li key={f.field}>— {LABELS.get(f.field) ?? f.field}: {f.reason ?? "مش موجود في المصدر"}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="border border-line p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">مقترحات محتاجة اعتماد ({proposals.length})</h2>
+          <button onClick={approveAll} disabled={busy !== null || proposals.length === 0} className="btn">اعتمد الكل</button>
+        </div>
+        {proposals.length === 0 && <p className="text-xs text-muted">مفيش مقترحات مستنية. اسحب من الموقع الأول.</p>}
+        <div className="space-y-3">
+          {proposals.map((proposal) => (
+            <article key={proposal.id} className="border border-line p-3">
+              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-semibold">{LABELS.get(proposal.field) ?? proposal.field}</h3>
+                <span className="text-xs text-muted">{TAG_LABEL[proposal.tag] ?? proposal.tag}</span>
+              </div>
+              <p className="mb-1 text-sm">{asText(proposal.value)}</p>
+              {proposal.source && <p className="mb-2 text-xs text-muted">المصدر: {proposal.source}</p>}
+              <div className="flex gap-2">
+                <button onClick={() => approve(proposal)} disabled={busy !== null} className="btn btn-primary">اعتماد</button>
+                <button onClick={() => reject(proposal)} disabled={busy !== null} className="btn btn-quiet">رفض</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </Shell>
+  );
+}
+
+export default function Page() {
+  return <AuthGuard><Suspense fallback={<p className="p-6 text-sm text-muted">بيتحمّل…</p>}><BrandBrain /></Suspense></AuthGuard>;
+}
