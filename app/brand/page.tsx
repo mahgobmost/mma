@@ -97,7 +97,7 @@ function BrandBrain() {
     }
   }
 
-  async function approve(proposal: Proposal) {
+  async function approve(proposal: Proposal, mode: "auto" | "owner" = "owner") {
     setBusy(proposal.id); setError(null);
     try {
       const sb = supabase();
@@ -112,8 +112,10 @@ function BrandBrain() {
         p_tag: proposal.tag,
         p_source: proposal.source ?? "",
         p_confidence: "medium",
-        p_reason: proposal.rationale ?? "اعتماد مقترح من تحليل الصفحة",
-        p_author: "owner",
+        p_reason: mode === "auto"
+          ? "اعتماد تلقائي — مصدره صفحته (FACT + لينك)"
+          : `اعتماد بقرار المستخدم — ${proposal.rationale ?? "مصدره مش صفحة"}`,
+        p_author: mode === "auto" ? "auto" : "owner",
       });
       if (writeError) { setError(`مقدرناش نكتب الحقل: ${writeError.message}`); return; }
       const { error: statusError } = await sb.from("brand_brain_proposals").update({ status: "approved" }).eq("id", proposal.id);
@@ -128,15 +130,19 @@ function BrandBrain() {
     setBusy("all");
     // Only what the owner's rule covers: a FACT quoted from its own page. Anything whose
     // source is not that page (a review pass, an inference) stays for him to decide.
-    const { auto, waitForOwner } = splitFields(proposals.filter((p) => p.status === "pending"));
-    if (auto.length === 0) { setBusy(null); setNotice("مفيش مقترح مصدره صفحته — كله مستني قرارك."); return; }
-    for (const proposal of auto) {
+    // The button is the owner pressing it: it approves everything on the page, including the
+    // ones whose source is not their page. The line under the button says so, and each row
+    // records whether it went in by the automatic rule or by his own decision.
+    const pending = proposals.filter((p) => p.status === "pending");
+    if (pending.length === 0) { setBusy(null); setNotice("مفيش مقترحات مستنية."); return; }
+    const { auto } = splitFields(pending);
+    for (const proposal of pending) {
       // Sequential on purpose: bb_write versions each field, and a burst would race the versions.
       // eslint-disable-next-line no-await-in-loop
-      await approve(proposal);
+      await approve(proposal, auto.includes(proposal) ? "auto" : "owner");
     }
     setBusy(null);
-    setNotice(`اتعمد ${auto.length} مصدرهم صفحتهم${waitForOwner.length > 0 ? ` · ${waitForOwner.length} مستنيين قرارك (مصدرهم مش الصفحة)` : ""}.`);
+    setNotice(`اتعمد ${pending.length} مقترح: ${auto.length} بقاعدة «مصدره صفحته» و${pending.length - auto.length} بقرارك انت (مصدرهم مش الصفحة).`);
   }
 
   async function reject(proposal: Proposal) {
@@ -194,6 +200,7 @@ function BrandBrain() {
           <div className="flex gap-2">
             <button onClick={() => setShowAuto((v) => !v)} className="btn btn-quiet">{showAuto ? "اعرض المستني بس" : "اعرض المعتمد تلقائي"}</button>
             <button onClick={approveAll} disabled={busy !== null || proposals.filter((p) => p.status === "pending").length === 0} className="btn">اعتمد الكل</button>
+              <span className="text-xs text-muted">ده بيعتمد كل المعروض — حتى اللي مصدره مش صفحته (اسم وكيل أو مرحلة)، ويتسجل «بقرار المستخدم».</span>
           </div>
         </div>
         {proposals.length === 0 && <p className="text-xs text-muted">مفيش مقترحات مستنية. اسحب من الموقع الأول.</p>}
