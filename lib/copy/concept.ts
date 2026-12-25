@@ -5,6 +5,8 @@
 // reason — why it fits this segment at this awareness stage, which objection it breaks, and what is
 // expected to happen — and an idea that is weak, repeated or off-segment is dropped before the
 // writing, not after.
+import { clicheHits } from "../skills/library";
+
 export type Concept = { key: string; title: string; shape: string; when: string };
 
 export const CONCEPTS: Concept[] = [
@@ -101,7 +103,8 @@ export const DIVERSITY_MIN = 0.5;
 export const SHAPE_SHARE_MAX = 0.3;
 
 export function bannedPhrases(text: string): string[] {
-  return BANNED_PHRASES.filter((p) => text.includes(p));
+  const fromLibrary = clicheHits(text).map((c) => c.cliche_ar);
+  return Array.from(new Set([...fromLibrary, ...BANNED_PHRASES.filter((p) => text.includes(p))]));
 }
 
 export function clicheShare(copies: Array<{ hook: string; body: string; cta: string }>): { phrase: string; share: number }[] {

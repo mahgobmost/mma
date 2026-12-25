@@ -1,9 +1,12 @@
 // Generating copies, storing every one of them, and counting what they actually promise.
 //
 // No ceiling and no saved pattern. The owner asked for as many copies as he asks for, each one
-// written fresh: every batch gets its own angles, segments and hook types, a copy that repeats
-// one already written is dropped, and the answer says how many were asked for, written, dropped
-// and stored. A request larger than one call can finish comes back with what is left to do.
+// written fresh from the 807-item skill library: the request retrieves the items that fit this
+// product and channel, every copy is written from its own combination (segment × angle × awareness
+// × objection × framework × platform × hook), and the combination is stored with the copy so an
+// outcome can be traced back to it. A copy that repeats one already written is dropped, a copy with
+// a blacklisted cliché is not stored, and the answer says what was asked for, written, dropped and
+// stored — plus what was retrieved and how many distinct combinations the batch actually used.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
@@ -11,8 +14,8 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { isQuotaError } from "../../../lib/ai/limits";
 import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib/copy/guard";
 import { isDuplicate } from "../../../lib/copy/variety";
-import { pickFor, platformRules } from "../../../lib/skills/copy";
-import { clicheShare, conceptFor, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
+import { clicheShare, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
+import { LIBRARY, combine, platformGuidance, retrieve, type Combo } from "../../../lib/skills/library";
 
 export const dynamic = "force-dynamic";
 
@@ -63,13 +66,27 @@ function parseIdeas(text: string): Idea[] {
   }
 }
 
+/** Everything the writer is told about one combination, all of it retrieved from the library. */
+function briefFor(combo: Combo): string {
+  const lines = [
+    `- الشريحة: ${combo.segment.name_ar} · وجعها: ${combo.segment.pains.slice(0, 2).join(" / ")} · كلامها: ${combo.segment.language_they_use.slice(0, 2).join(" / ")}`,
+    `- الزاوية: ${combo.angle.name_ar} · ${combo.angle.mechanism}`,
+    `- مرحلة الوعي: ${combo.awareness} · نوع الهوك: ${combo.hook.category}`,
+    `- هوك مقترح (اقتبس فكرته، ومتنسخش لفظه): «${combo.hook.text_ar}» — ${combo.hook.when_to_use}`,
+    `- الاعتراض اللي لازم يتقفل: «${combo.objection.objection_ar}» · الرد: ${combo.objection.best_response_ar} · الدليل: ${combo.objection.proof_needed}`,
+    `- الفريمورك: ${combo.framework.name} (${combo.framework.structure_steps.join(" ← ")})`,
+  ];
+  if (combo.format) lines.push(`- البلاتفورم ${combo.platform?.platform_ar ?? ""} · ${combo.format.format}: ${combo.format.structure} · أول ٣ ثواني: ${combo.format.first_3_seconds}`);
+  return lines.join("\n");
+}
+
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { projectId?: string; count?: number; channel?: string };
+  let body: { projectId?: string; count?: number; channel?: string; audience?: string; awareness?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -102,6 +119,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "no_promise", message: "مفيش وعد أساسي في البرين — الكوبي من غيره هيبقى كلام." }, { status: 409 });
   }
 
+  // Retrieval is mandatory and comes before any writing: the pools below are what the batch is
+  // allowed to write from, and the answer reports them.
+  const audienceField = brain.find((b) => /audience|segment|شريحة|جمهور/i.test(b.field));
+  const pools = retrieve({
+    product: row.product_name ?? "",
+    audience: String(body.audience ?? audienceField?.value ?? ""),
+    channel,
+    awareness: body.awareness ? String(body.awareness) : undefined,
+    extra: brain.map((b) => b.value).join(" ").slice(0, 4000),
+  });
+  const guidance = platformGuidance(channel);
+
   let cfAi: CloudflareAiBinding | undefined;
   try {
     const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
@@ -119,7 +148,7 @@ export async function POST(request: Request) {
 
   const ideaSystem = [
     "أنت استراتيجي أفكار إعلانية. بتفكر قبل ما تكتب.",
-    "الفكرة لازم تكون محددة، ومختلفة عن أي فكرة تانية في الدفعة، ومناسبة للشريحة والمرحلة.",
+    "الفكرة لازم تكون محددة، ومختلفة عن أي فكرة تانية في الدفعة، ومناسبة للشريحة والمرحلة والاعتراض اللي اتقالك.",
     "ممنوع فكرة عامة زي «السعر أحسن» — لازم مشهد أو اعتراض أو مقارنة محددة.",
   ].join("\n");
 
@@ -128,6 +157,7 @@ export async function POST(request: Request) {
     "الشحن مجاني للعميل — تقدر تقولها. الكوبون المسموح SAVE10 بس (خصم ٥٠ جنيه).",
     "ممنوع أي نسبة خصم (٥٠٪ وأمثالها) · ممنوع كوبون غير SAVE10 · ممنوع أي رقم بره الأرقام المسموحة.",
     `الأرقام المسموحة بس: ${ALLOWED_NUMBERS.filter((n) => /^[0-9]/.test(n)).join(" · ")}.`,
+    "ممنوع أي عبارة مستهلكة من قائمة الاستبعاد (زي: أفضل جودة وأقل سعر · لفترة محدودة · لا تفوت الفرصة · الكمية محدودة · اطلب دلوقتي والدفع عند الاستلام كجملة بيع).",
     `الوعد الأساسي لازم يكون نفس الجملة دي بالحرف في core_promise: «${corePromise}»`,
     "كل كوبي: {\"hook\":\"...\",\"body\":\"...\",\"cta\":\"...\",\"core_promise\":\"...\"}.",
     "الرد JSON بس: {\"copies\":[...]}",
@@ -139,8 +169,8 @@ export async function POST(request: Request) {
   const existing: Copy[] = ((existingRead.data ?? []) as Array<{ hook: string; body: string }>).map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
 
   const all: Array<Copy & { violations: string[] }> = [];
-  /** Which corner of the corpus each stored copy was written from, in the same order as `all`. */
-  const provenance: Array<{ framework: string; angle: string; hook_type: string }> = [];
+  /** Which corner of the library each stored copy was written from, in the same order as `all`. */
+  const provenance: Array<Combo & { stored: boolean }> = [];
   const warnings: string[] = [];
   let batches = 0;
   let dropped = 0;
@@ -148,14 +178,16 @@ export async function POST(request: Request) {
   let ideasRejected = 0;
   let failed = 0;
   let planned = 0;
+  /** True until the combination columns exist in the database (migration 0039). */
+  let combinationStored = true;
 
   const startedAt = Date.now();
   // The loop stops on the number asked for or on the clock, never on an arbitrary batch count:
   // duplicates and rejected copies should not make a batch come back short for no reason.
   while (all.length < requested && Date.now() - startedAt < TIME_BUDGET_MS) {
     const want = Math.min(BATCH, requested - all.length);
-    // Each copy is written from a corner of the corpus: framework, hook, angle, segment, objection.
-    const picks = Array.from({ length: want }, (_, i) => pickFor(existing.length + planned + i));
+    // Each copy is written from its own combination, drawn from the retrieved pools.
+    const combos = Array.from({ length: want }, (_, i) => combine(pools, existing.length + planned + i));
     planned += want;
     batches += 1;
 
@@ -164,8 +196,8 @@ export async function POST(request: Request) {
       `المنتج: ${row.product_name ?? ""}`,
       `القناة: ${channel}`,
       "",
-      "لكل واحدة من الأفكار دي اكتب فكرة في سطر واحد + ليه تنفع للشريحة دي + أنهي اعتراض بتقفله + إيه المتوقع يحصل:",
-      ...picks.map((p, i) => `${i + 1}. الكونسبت: ${conceptFor(p.segment.key, undefined, i).title} · الشريحة: ${p.segment.title}`),
+      "لكل واحدة من التركيبات دي اكتب فكرة في سطر واحد + ليه تنفع للشريحة دي + أنهي اعتراض بتقفله + إيه المتوقع يحصل:",
+      ...combos.map((c, i) => `${i + 1}. الشريحة: ${c.segment.name_ar} · الزاوية: ${c.angle.name_ar} · الوعي: ${c.awareness} · الاعتراض: ${c.objection.objection_ar}`),
       "",
       "رجّع JSON array بس: [{\"concept\":\"\",\"line\":\"\",\"whyFits\":\"\",\"breaksObjection\":\"\",\"expected\":\"\"}]",
     ].join("\n");
@@ -177,10 +209,13 @@ export async function POST(request: Request) {
       ideas = [];
     }
     const keptIdeas: Idea[] = [];
-    for (const idea of ideas) {
+    const keptCombos: Combo[] = [];
+    for (const [i, idea] of ideas.entries()) {
       const verdict = judgeIdea(idea, keptIdeas);
-      if (verdict.ok) keptIdeas.push(idea);
-      else ideasRejected += 1;
+      if (verdict.ok) {
+        keptIdeas.push(idea);
+        keptCombos.push(combos[i] ?? combos[combos.length - 1]!);
+      } else ideasRejected += 1;
     }
     if (!keptIdeas.length) {
       failed += want;
@@ -193,18 +228,18 @@ export async function POST(request: Request) {
       `القناة: ${channel}`,
       "",
       "أدلة البرين:",
-      brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 5000),
+      brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 4000),
       "",
-      "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA:",
-      ...keptIdeas.map((idea, i) => `${i + 1}. الفكرة: ${idea.line} · الكونسبت: ${idea.concept} · ليه تنفع: ${idea.whyFits} · بتقفل: ${idea.breaksObjection} · المتوقع: ${idea.expected}`),
-      platformRules(channel).length ? `قواعد البلاتفورم (${channel}): ${platformRules(channel).join(" · ")}` : "",
+      "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA. كل سطر عنده تركيبته: لازم تكتب من التركيبة بتاعته مش من فكرة عامة:",
+      ...keptIdeas.map((idea, i) => `${i + 1}. الفكرة: ${idea.line} · بتقفل: ${idea.breaksObjection} · المتوقع: ${idea.expected}\n${briefFor(keptCombos[i]!)}`),
+      guidance.lines.length ? `قواعد البلاتفورم (${channel}): ${guidance.lines.join(" · ")}` : "",
       "",
       "ممنوع تكرار فكرة أو جملة من أي كوبي تانية. كل واحدة لازم تكون فكرة مستقلة.",
     ].join("\n");
 
     let text = "";
     try {
-      const result = await provider.generate({ system, prompt, maxTokens: 2200 });
+      const result = await provider.generate({ system, prompt, maxTokens: 2400 });
       text = result.text;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -223,10 +258,10 @@ export async function POST(request: Request) {
     }
 
     const accepted: Array<Copy & { violations: string[] }> = [];
-    const acceptedProvenance: Array<{ framework: string; angle: string; hook_type: string }> = [];
+    const acceptedCombos: Combo[] = [];
     for (const [n, copy] of parsed.entries()) {
       if (all.length + accepted.length >= requested) break;
-      const pick = picks[n] ?? picks[picks.length - 1]!;
+      const combo = keptCombos[n] ?? keptCombos[keptCombos.length - 1]!;
       const guarded = guardCopy(copy);
       if (isDuplicate(guarded, [...existing, ...all, ...accepted])) {
         dropped += 1;
@@ -237,34 +272,49 @@ export async function POST(request: Request) {
         continue;
       }
       accepted.push(guarded);
-      acceptedProvenance.push({ framework: pick.framework.key, angle: pick.angle.key, hook_type: pick.hook.key });
+      acceptedCombos.push(combo);
     }
 
     // Stored as soon as they exist: a batch that dies on the next call must not lose this one.
     if (accepted.length) {
-      const written = await sb.from("copy_drafts").insert(
-        accepted.map((copy, i) => ({
-          workspace_id: row.workspace_id,
-          organization_id: row.organization_id,
-          project_id: projectId,
-          batch: batches,
-          channel,
-          hook: copy.hook.slice(0, 400),
-          body: copy.body.slice(0, 2000),
-          cta: copy.cta.slice(0, 200),
-          core_promise: copy.core_promise ?? null,
-          violations: copy.violations,
-          framework: acceptedProvenance[i]?.framework ?? null,
-          angle: acceptedProvenance[i]?.angle ?? null,
-          hook_type: acceptedProvenance[i]?.hook_type ?? null,
-        })),
-      );
+      const base = accepted.map((copy, i) => ({
+        workspace_id: row.workspace_id,
+        organization_id: row.organization_id,
+        project_id: projectId,
+        batch: batches,
+        channel,
+        hook: copy.hook.slice(0, 400),
+        body: copy.body.slice(0, 2000),
+        cta: copy.cta.slice(0, 200),
+        core_promise: copy.core_promise ?? null,
+        violations: copy.violations,
+        framework: acceptedCombos[i]?.framework.id ?? null,
+        angle: acceptedCombos[i]?.angle.id ?? null,
+        hook_type: acceptedCombos[i]?.hook.id ?? null,
+      }));
+      // The full combination needs migration 0039; until it is applied the three columns above are
+      // stored and the loss is reported, never silent.
+      const full = base.map((r, i) => ({
+        ...r,
+        segment: acceptedCombos[i]?.segment.id ?? null,
+        awareness: acceptedCombos[i]?.awareness ?? null,
+        objection: acceptedCombos[i]?.objection.id ?? null,
+        platform: acceptedCombos[i]?.format?.format ?? null,
+        combination: acceptedCombos[i]?.key ?? null,
+      }));
+
+      let written = combinationStored ? await sb.from("copy_drafts").insert(full) : await sb.from("copy_drafts").insert(base);
+      if (written.error && combinationStored && /column .* does not exist|schema cache/i.test(written.error.message)) {
+        combinationStored = false;
+        warnings.push("combination_not_stored: الأعمدة الجديدة محتاجة ميجريشن 0039 — اتخزن framework/angle/hook بس");
+        written = await sb.from("copy_drafts").insert(base);
+      }
       if (written.error) {
         failed += accepted.length;
         warnings.push(`store_failed_batch_${batches}: ${written.error.message}`);
       } else {
         all.push(...accepted);
-        provenance.push(...acceptedProvenance);
+        provenance.push(...acceptedCombos.map((c) => ({ ...c, stored: combinationStored })));
       }
     }
   }
@@ -282,6 +332,19 @@ export async function POST(request: Request) {
     violationCounts[key] = (violationCounts[key] ?? 0) + 1;
   }
 
+  // How much of the library this batch actually touched, and how many different combinations.
+  const combinations = provenance.map((c) => c.key);
+  const distinctCombinations = new Set(combinations).size;
+  const retrievedIds = {
+    segments: new Set(provenance.map((c) => c.segment.id)).size,
+    angles: new Set(provenance.map((c) => c.angle.id)).size,
+    frameworks: new Set(provenance.map((c) => c.framework.id)).size,
+    objections: new Set(provenance.map((c) => c.objection.id)).size,
+    hooks: new Set(provenance.map((c) => c.hook.id)).size,
+    awareness: new Set(provenance.map((c) => c.awareness)).size,
+    platforms: new Set(provenance.map((c) => c.format?.format ?? "generic")).size,
+  };
+
   const storedTotal = await sb.from("copy_drafts").select("id", { count: "exact", head: true }).eq("project_id", projectId);
 
   return NextResponse.json({
@@ -292,6 +355,18 @@ export async function POST(request: Request) {
     duplicates_dropped: dropped,
     regenerated_clean: rejected,
     ideas_rejected: ideasRejected,
+    library: LIBRARY,
+    retrieved: {
+      pools: pools.why,
+      used: retrievedIds,
+    },
+    combinations: {
+      used: combinations.length,
+      distinct: distinctCombinations,
+      share: combinations.length ? Math.round((distinctCombinations / combinations.length) * 1000) / 10 : 0,
+      sample: combinations.slice(0, 5),
+      stored_in_db: provenance.every((c) => c.stored),
+    },
     style_diversity: diversity,
     cliche_share: cliches.slice(0, 3),
     stored: all.length,

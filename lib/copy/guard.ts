@@ -6,6 +6,8 @@
 // 50 pounds, not 50%. A number still has to come from a source. A copy that breaks a rule is
 // kept and marked, never silently dropped — the owner sees the count and the reason.
 
+import { clicheHits } from "../skills/library";
+
 export type Copy = { hook: string; body: string; cta: string; core_promise?: string };
 export type Guarded = Copy & { violations: string[] };
 
@@ -45,6 +47,12 @@ export function guardCopy(copy: Copy): Guarded {
 
   for (const rule of FORBIDDEN) {
     if (rule.test.test(text)) violations.push(`${rule.rule}: ${rule.why}`);
+  }
+
+  // The 200-phrase blacklist is the guard now, not a suggestion: any hit is a violation and the
+  // copy is not stored. Spelling is normalised first, because Arabic is written several ways.
+  for (const hit of clicheHits(text)) {
+    violations.push(`كليشيه: «${hit.cliche_ar}» — ${hit.why_tired}. البديل: ${hit.alternative_ar}`);
   }
 
   const coupon = unknownCoupon(text);

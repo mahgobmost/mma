@@ -50,6 +50,7 @@ export type Retrieved = {
 
 export function retrieve(request: Request, weights?: Weights, take = 3): Retrieved {
   const haystack = [request.product, request.audience, request.awareness].filter(Boolean).join(" ");
+  const channel = request.channel ? request.channel.toLowerCase() : "";
   const allowedHooks = request.awareness ? HOOKS_BY_AWARENESS[request.awareness] ?? [] : [];
 
   const score = <T extends { key: string }>(items: T[], text: (i: T) => string): Scored<T>[] =>
@@ -70,7 +71,7 @@ export function retrieve(request: Request, weights?: Weights, take = 3): Retriev
     angles: score(ANGLES, (a) => `${a.title} ${a.driver}`).map((s) => ({ item: { key: s.item.key, title: s.item.title }, score: s.score, why: s.why })),
     segments: score(SEGMENTS, (s) => `${s.title} ${s.pain} ${s.desire}`).map((s) => ({ item: { key: s.item.key, title: s.item.title }, score: s.score, why: s.why })),
     objections: score(OBJECTIONS, (o) => `${o.objection} ${o.answer}`).map((s) => ({ item: { key: s.item.key, objection: s.item.objection }, score: s.score, why: s.why })),
-    platform: request.channel ? (PLATFORM_RULES.find((p) => p.key === request.channel.toLowerCase())?.rules ?? []) : [],
+    platform: channel ? (PLATFORM_RULES.find((p) => p.key === channel)?.rules ?? []) : [],
     against: request,
   };
 }
