@@ -13,14 +13,16 @@ export async function POST(request: Request) {
   if (!auth.toLowerCase().startsWith("bearer ")) {
     return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
   }
-  let body: { prompt?: string; maxTokens?: number };
+  let body: { prompt?: string; maxTokens?: number; only?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
 
-  const provider = createProvider(process.env);
+  // `only: "groq"` proves the fallback provider on its own, without the primary answering first.
+  const env = body.only === "groq" ? { ...process.env, AI_API_KEY: "" } : process.env;
+  const provider = createProvider(env);
   const started = Date.now();
   try {
     const result = await provider.generate({
