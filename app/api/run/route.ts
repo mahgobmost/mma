@@ -18,6 +18,7 @@ import { executeStage } from "../../../lib/runs/execute";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
 import { runEndingFor } from "../../../lib/runs/state-machine";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
+import { eventForStage, notify, titleFor } from "../../../lib/notify/notify";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
 import { tagOutput } from "../../../lib/runs/tagging";
@@ -216,7 +217,7 @@ export async function POST(request: Request) {
   // next
   const runRow = await sb
     .from("runs")
-    .select("id,status,project_id")
+    .select("id,status,project_id,workspace_id,organization_id")
     .eq("project_id", projectId)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
@@ -459,6 +460,22 @@ export async function POST(request: Request) {
       row,
       reason: `untagged_sentences: ${coverage.untagged.length} من ${coverage.sentences} جملة بلا وسم — «${(coverage.untagged[0] ?? "").slice(0, 70)}»`,
     };
+  }
+
+  // A person is told when a stage fails or waits for them. Written before the row is stored so a
+  // crash between the two leaves a notification rather than silence; a failed write is ignored,
+  // because losing the run over a notice is the worse outcome.
+  const notifyEvent = eventForStage(write.stageStatus, pending.stage_no, pending.agent_key);
+  if (notifyEvent) {
+    await notify(sb as unknown as Parameters<typeof notify>[0], {
+      workspaceId: runRow.data.workspace_id,
+      organizationId: runRow.data.organization_id,
+      projectId,
+      userId: null,
+      event: notifyEvent,
+      title: titleFor(notifyEvent, pending.stage_no, pending.agent_key),
+      body: "reason" in write ? write.reason : null,
+    });
   }
 
   // The stage is marked running before the result is applied: the database only lets a
