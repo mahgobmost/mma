@@ -1,98 +1,137 @@
 "use client";
-// The CEO dashboard: what the machine did, from the tables that recorded it.
-import { useCallback, useEffect, useState } from "react";
-import { AuthGuard } from "@/components/auth-guard";
-import { Shell } from "@/components/shell";
-import { supabase } from "@/lib/supabase";
+// The dashboard reads the orders that actually landed. A number that does not exist yet shows a dash,
+// never a zero dressed up as data.
+import { useEffect, useMemo, useState } from "react";
 
-type Run = { id: string; status: string; created_at: string; finished_at: string | null };
-type Stage = { run_id: string; status: string; score: number | null; agent_key: string; stage_no: number };
-type Call = { model: string | null; prompt_tokens: number | null; completion_tokens: number | null; duration_ms: number | null; outcome: string };
+type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
 
-function pct(part: number, whole: number) {
-  return whole > 0 ? Math.round((part / whole) * 100) : 0;
-}
+const DASH = "—";
 
-function Card({ title, value, note }: { title: string; value: string; note?: string }) {
-  return (
-    <div className="border border-line p-3">
-      <p className="text-xs text-muted">{title}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted">{note}</p>}
+export default function DashboardPage() {
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [days, setDays] = useState(7);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { supabase } = await import("@/lib/supabase");
+        const client = supabase();
+        const { data: session } = await client.auth.getSession();
+        if (!session.session) {
+          if (alive) setError("محتاج تسجيل دخول");
+          return;
+        }
+        const since = new Date(Date.now() - days * 86400000).toISOString();
+        const { data, error: readError } = await client
+          .from("landing_orders")
+          .select("id,landing_id,name,phone,governorate,bundle,status,created_at,total")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(500);
+        if (!alive) return;
+        if (readError) setError(readError.message);
+        else setOrders((data ?? []) as Order[]);
+      } catch (caught) {
+        if (alive) setError(String(caught));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [days]);
+
+  const stats = useMemo(() => {
+    if (!orders || orders.length === 0) return null;
+    const revenue = orders.reduce((sum, order) => sum + (typeof order.total === "number" ? order.total : 0), 0);
+    const withTotal = orders.filter((order) => typeof order.total === "number").length;
+    const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
+    const byLanding = new Map<string, { count: number; revenue: number }>();
+    for (const order of orders) {
+      const key = order.landing_id ?? "—";
+      const row = byLanding.get(key) ?? { count: 0, revenue: 0 };
+      row.count += 1;
+      row.revenue += typeof order.total === "number" ? order.total : 0;
+      byLanding.set(key, row);
+    }
+    return { count: orders.length, revenue, withTotal, today, byLanding: [...byLanding.entries()] };
+  }, [orders]);
+
+  const exportCsv = () => {
+    if (!orders?.length) return;
+    const header = ["التاريخ", "الاسم", "الموبايل", "المحافظة", "الباقة", "الإجمالي", "الحالة", "اللاندنج"];
+    const rows = orders.map((order) => [new Date(order.created_at).toISOString(), order.name, order.phone, order.governorate, order.bundle ?? "", order.total ?? "", order.status, order.landing_id ?? ""]);
+    const csv = [header, ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `landing-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const card = (label: string, value: string, note?: string) => (
+    <div style={{ background: "#fff", borderRadius: 14, padding: 14, border: "1px solid #e5e8ee", minWidth: 150 }}>
+      <div style={{ fontSize: 12, color: "#5a6472" }}>{label}</div>
+      <div style={{ fontSize: 24, fontWeight: 800, margin: "4px 0" }}>{value}</div>
+      {note && <div style={{ fontSize: 11, color: "#5a6472" }}>{note}</div>}
     </div>
   );
-}
-
-function Dashboard() {
-  const [runs, setRuns] = useState<Run[]>([]);
-  const [stages, setStages] = useState<Stage[]>([]);
-  const [calls, setCalls] = useState<Call[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const sb = supabase();
-    const [r, s, c] = await Promise.all([
-      sb.from("runs").select("id,status,created_at,finished_at").order("created_at", { ascending: false }).limit(50),
-      sb.from("run_stages").select("run_id,status,score,agent_key,stage_no").limit(1000),
-      sb.from("stage_calls").select("model,prompt_tokens,completion_tokens,duration_ms,outcome").order("created_at", { ascending: false }).limit(1000),
-    ]);
-    const firstError = r.error ?? s.error ?? c.error;
-    if (firstError) setError(firstError.message);
-    setRuns((r.data ?? []) as Run[]);
-    setStages((s.data ?? []) as Stage[]);
-    setCalls((c.data ?? []) as Call[]);
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const latest = runs[0];
-  const latestStages = latest ? stages.filter((s) => s.run_id === latest.id) : [];
-  const done = latestStages.filter((s) => s.status === "done").length;
-  const flagged = latestStages.filter((s) => s.status === "flagged").length;
-  const pending = latestStages.filter((s) => s.status === "pending").length;
-  const tokens = calls.reduce((sum, c) => sum + (c.prompt_tokens ?? 0) + (c.completion_tokens ?? 0), 0);
-  const okCalls = calls.filter((c) => c.outcome === "ok").length;
-  const avgMs = calls.length > 0 ? Math.round(calls.reduce((sum, c) => sum + (c.duration_ms ?? 0), 0) / calls.length) : 0;
-  const models = Array.from(new Set(calls.map((c) => c.model).filter(Boolean))) as string[];
-  const weakest = [...latestStages]
-    .filter((s) => s.score !== null)
-    .sort((a, b) => Number(a.score) - Number(b.score))
-    .slice(0, 5);
 
   return (
-    <Shell title="لوحة القيادة">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+    <div style={{ direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", padding: 16, background: "#f4f6fa", minHeight: "100vh" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+        <h1 style={{ fontSize: 20, margin: 0 }}>داشبورد الأوردرات</h1>
+        {[7, 30].map((option) => (
+          <button key={option} onClick={() => setDays(option)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: days === option ? "#00163A" : "#fff", color: days === option ? "#fff" : "#00163A", font: "inherit", cursor: "pointer" }}>
+            آخر {option} يوم
+          </button>
+        ))}
+        <button onClick={exportCsv} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "1px solid #00163A", background: "#fff", color: "#00163A", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
+          تصدير CSV
+        </button>
+      </div>
 
-      <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="تشغيلات" value={String(runs.length)} note={runs.length >= 50 ? "آخر ٥٠" : "كل اللي اتسجل"} />
-        <Card title="آخر تشغيلة" value={latest ? latest.status : "مفيش"} note={latest ? new Date(latest.created_at).toLocaleString("ar-EG") : undefined} />
-        <Card title="مراحل خلصت" value={`${done} / ${latestStages.length}`} note={`${pct(done, latestStages.length)}%`} />
-        <Card title="مراحل معلّمة" value={String(flagged)} note={pending > 0 ? `${pending} لسه مستنية` : "مفيش مستني"} />
-      </section>
+      {error && <p style={{ color: "#a11" }}>{error}</p>}
+      {orders === null && !error && <p style={{ color: "#5a6472" }}>بيقرا الأوردرات…</p>}
 
-      <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="نداءات الموديل" value={String(calls.length)} note={`${okCalls} نجحت · ${calls.length - okCalls} فشلت`} />
-        <Card title="توكِنات" value={tokens.toLocaleString("ar-EG")} note="مجموع دخل + خرج" />
-        <Card title="متوسط النداء" value={`${(avgMs / 1000).toFixed(1)}ث`} note="من أول نداء لآخره" />
-        <Card title="موديلات" value={String(models.length)} note={models.join(" · ") || "مفيش"} />
-      </section>
+      {orders && (
+        <>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+            {card("أوردرات الفترة", stats ? String(stats.count) : DASH, stats ? `النهاردة: ${stats.today}` : "مفيش أوردرات في الفترة")}
+            {card("الإيراد", stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH, stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : "من عمود الإجمالي")}
+            {card("متوسط الأوردر", stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH, "بيتحسب من الأوردرات اللي لها إجمالي")}
+            {card("اللاندنجات اللي جابت أوردرات", stats ? String(stats.byLanding.length) : DASH)}
+          </div>
 
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">أضعف ٥ مراحل في آخر تشغيلة</h2>
-        {weakest.length === 0 && <p className="text-xs text-muted">مفيش درجات متسجلة لآخر تشغيلة.</p>}
-        <ul className="space-y-1 text-xs">
-          {weakest.map((s) => (
-            <li key={`${s.run_id}-${s.stage_no}`} className="flex items-baseline justify-between border-b border-line py-1">
-              <span>{s.stage_no}. {s.agent_key}</span>
-              <span className="tabular-nums">{s.score}/١٠ · {s.status}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </Shell>
+          {stats ? (
+            <div style={{ background: "#fff", borderRadius: 14, padding: 12, border: "1px solid #e5e8ee", overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr style={{ color: "#5a6472", textAlign: "right" }}>
+                    <th style={{ padding: 8 }}>اللاندنج</th>
+                    <th style={{ padding: 8 }}>أوردرات</th>
+                    <th style={{ padding: 8 }}>إيراد</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.byLanding.map(([landing, row]) => (
+                    <tr key={landing} style={{ borderTop: "1px solid #eef1f6" }}>
+                      <td style={{ padding: 8, direction: "ltr", textAlign: "right", fontSize: 11 }}>{landing.slice(0, 8)}</td>
+                      <td style={{ padding: 8 }}>{row.count}</td>
+                      <td style={{ padding: 8 }}>{row.revenue ? `${row.revenue.toLocaleString("en-US")} ج.م` : DASH}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p style={{ color: "#5a6472" }}>مفيش أوردرات في الفترة دي — الأرقام هتظهر أول ما يوصل أول أوردر حقيقي.</p>
+          )}
+        </>
+      )}
+    </div>
   );
-}
-
-export default function Page() {
-  return <AuthGuard><Dashboard /></AuthGuard>;
 }
