@@ -9,6 +9,7 @@
 //   · the engagement rate never appears — any line carrying it is removed and counted;
 //   · a sentence with no tag is named, not hidden, so the reader knows what is measured.
 import { STAGE_READS } from "../runs/dependencies";
+import { briefGaps, buildBrief } from "./brief";
 
 export type Claim = { text: string; tag: string; source?: string | null; confidence?: number | null };
 
@@ -241,6 +242,24 @@ export function buildReport(input: ReportInput): BuiltReport {
         .join("")}</ul>`,
     );
   }
+  parts.push(`</section>`);
+
+  // The assembled brief, before the stages: one campaign read in the order the work happens.
+  const brief = buildBrief(stages);
+  const gaps = briefGaps(brief);
+  parts.push(`<section class="chapter"><h2>البريف المجمّع</h2>`);
+  parts.push(`<p class="hint">كل سطر هنا مخرج مرحلة، ومكتوب جنبه رقمها. مفيش سطر مكتوب في التقرير نفسه.</p>`);
+  for (const section of brief) {
+    const origin = section.stage_no === null ? "مفيش مخرج" : `مرحلة ${section.stage_no}${section.status === "flagged" ? " (معلّمة)" : ""}`;
+    parts.push(`<div class="brief-row"><h4>${escapeHtml(section.title)} <span class="origin">${escapeHtml(origin)}</span></h4>`);
+    if (section.lines.length) {
+      parts.push(`<ul>${section.lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`);
+    } else {
+      parts.push(`<p class="muted">لسه مفيش مخرج للمرحلة دي — مش مكتوب هنا بالنيابة عنها.</p>`);
+    }
+    parts.push(`</div>`);
+  }
+  if (gaps.length) parts.push(`<p class="muted">ناقص في البريف: ${escapeHtml(gaps.join(" · "))}</p>`);
   parts.push(`</section>`);
 
   // Which stages each one was built on. The chain is a chain: a reader who cannot see the link
