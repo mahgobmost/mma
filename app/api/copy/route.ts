@@ -163,7 +163,7 @@ export async function POST(request: Request) {
         .select("id,template,slots,shape,n_hooks,example")
         .eq("shape", shape)
         .order("n_hooks", { ascending: false })
-        .limit(40);
+        .limit(200);
       if (read.error) templateErrors.push(`${shape}: ${read.error.message}`);
       for (const row of (read.data ?? []) as TemplateRow[]) templateRows.push(row);
     }),
@@ -210,6 +210,8 @@ export async function POST(request: Request) {
   const existing: Copy[] = existingRows.map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
   /** A combination already used for this product is not written again: the key is the judge. */
   const usedCombinations = new Set<string>(existingRows.map((r) => String(r.combination ?? "")).filter(Boolean));
+  /** Templates this product has already been written from, read back out of the stored keys. */
+  const usedTemplates = new Set<string>(Array.from(usedCombinations).map((k) => k.split("×").pop() ?? "").filter((t) => t.startsWith("tpl-") || t.startsWith("sh-")));
   /** Near-identical wording is only a duplicate inside the same template. */
   const byTemplate = new Map<string, Copy[]>();
   let combinationRepeats = 0;
@@ -249,7 +251,7 @@ export async function POST(request: Request) {
     // Each copy is written from its own combination, drawn from the retrieved pools.
     const combos = Array.from({ length: want }, (_, i) => combine(pools, existing.length + planned + i));
     const shapes = Array.from({ length: want }, (_, i) => shapeFor(existing.length + planned + i));
-    const templates = shapes.map((shape, i) => pickTemplate(templateRows, shape, gender, existing.length + planned + i));
+    const templates = shapes.map((shape, i) => pickTemplate(templateRows, shape, gender, existing.length + planned + i, usedTemplates));
     for (const tpl of templates) if (tpl) usedTemplateIds.add(tpl.id);
     planned += want;
     batches += 1;
@@ -346,7 +348,8 @@ export async function POST(request: Request) {
       if (all.length + accepted.length >= requested) break;
       const combo = keptCombos[n] ?? keptCombos[keptCombos.length - 1]!;
       // 1. The combination is the judge: a key already used for this product is not written again.
-      if (usedCombinations.has(combo.key)) {
+      const keyWithTemplate = `${combo.key}×${templates[n]?.id ?? "none"}`;
+      if (usedCombinations.has(keyWithTemplate)) {
         combinationRepeats += 1;
         bump("تركيبة_مستخدمة");
         continue;
@@ -394,7 +397,8 @@ export async function POST(request: Request) {
       }
       shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
       lastShapes.push(shape);
-      usedCombinations.add(combo.key);
+      usedCombinations.add(keyWithTemplate);
+      if (templates[n]?.id) usedTemplates.add(templates[n]!.id);
       byTemplate.set(tplId, [...(byTemplate.get(tplId) ?? []), candidate]);
       accepted.push(guarded);
       acceptedCombos.push(combo);

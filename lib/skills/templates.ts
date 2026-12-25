@@ -52,11 +52,24 @@ export function fitsGender(template: string, gender: Gender): boolean {
  * The template for this shape: the one that produced the most library hooks is the most proven
  * structure, and rotation keeps a batch from leaning on the same one.
  */
-export function pickTemplate(rows: TemplateRow[], shape: Shape, gender: Gender, index: number): TemplateRow | null {
-  const pool = rows.filter((r) => r.shape === shape && fitsGender(r.template, gender));
-  const usable = pool.length ? pool : rows.filter((r) => r.shape === shape);
-  if (!usable.length) return null;
-  return usable[index % usable.length]!;
+export function pickTemplate(rows: TemplateRow[], shape: Shape, gender: Gender, index: number, used?: Set<string>): TemplateRow | null {
+  const byShape = rows.filter((r) => r.shape === shape);
+  const byGender = byShape.filter((r) => fitsGender(r.template, gender));
+  const notUsed = (pool: TemplateRow[]): TemplateRow[] => (used ? pool.filter((r) => !used.has(r.id)) : pool);
+  // A template already used for this product is not written from again; the pool widens to the
+  // other gender, then to what is left, rather than falling back to a repeat.
+  const candidates = [notUsed(byGender), notUsed(byShape), byGender, byShape].find((pool) => pool.length) ?? [];
+  if (!candidates.length) return null;
+  // Weighted by how many library hooks the template produced, so proven structures come up more
+  // often — but as a sample, not the same first-N slice on every call.
+  const weights = candidates.map((r) => Math.max(1, Math.min(20, r.n_hooks ?? 1)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let ticket = ((index * 2654435761) % 1000) / 1000 * total;
+  for (let i = 0; i < candidates.length; i += 1) {
+    ticket -= weights[i]!;
+    if (ticket <= 0) return candidates[i]!;
+  }
+  return candidates[0]!;
 }
 
 /**
