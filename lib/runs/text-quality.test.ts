@@ -50,13 +50,15 @@ describe("فصحى in Egyptian copy", () => {
   it("catches the words that are فصحى anywhere", () => {
     expect(msaMarkers("اكتشفي ساعة T Ultra")).toEqual(["اكتشفي"]);
     expect(msaMarkers("خلي إطلالتك مميزة وأناقتك تكمل")).toEqual(["أناقتك", "خلي إطلالتك"]);
-    expect(msaMarkers("اطلبيها فورًا")).toEqual(["فورًا"]);
+    expect(msaMarkers("استمتعي بالتجربة")).toEqual(["استمتعي"]);
   });
 
   it("passes Egyptian that only looks similar", () => {
     expect(msaMarkers("خدي شوف، بتدوري على هدية؟ اطلبيها دلوقتي")).toEqual([]);
     // «عليك» is Egyptian as much as it is فصحى: refusing it would refuse half the copy.
     expect(msaMarkers("الشحن علينا والدفع عليك عند الاستلام")).toEqual([]);
+    // «فورا» is written in Egyptian ads every day; it is not a dialect tell.
+    expect(msaMarkers("اطلبيها فورا والدفع عند الاستلام")).toEqual([]);
   });
 
   it("fails a copy stage and leaves a non-copy stage alone", () => {
