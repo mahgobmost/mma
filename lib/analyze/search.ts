@@ -28,6 +28,45 @@ export type SearchOutcome = {
   error?: string;
 };
 
+
+/** Sites that answer about the word, not about the product: time, definitions, encyclopedias. */
+const OFF_TOPIC_DOMAINS = [
+  "time.is", "analogueclock.com", "timeanddate.com", "vclock.com", "clocktab.com",
+  "wikipedia.org", "wiktionary.org", "dictionary.cambridge.org", "almaany.com", "mo3jam.com",
+  "youtube.com", "facebook.com", "pinterest.com", "quora.com",
+];
+
+/** The words that must appear somewhere in a result for it to be about the query at all. */
+export function coreTerms(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length > 2 && !["سعر", "افضل", "أفضل", "مصر", "buy", "best", "price", "egypt"].includes(w));
+}
+
+/**
+ * A result counts as relevant when a core term of the query appears in its title, snippet or URL.
+ * A result about the word rather than the thing is not relevant, however well it matches.
+ */
+export function isRelevant(result: SearchResult, terms: string[]): boolean {
+  if (!terms.length) return true;
+  const domain = (() => {
+    try {
+      return new URL(result.url).hostname.replace(/^www\./, "");
+    } catch {
+      return "";
+    }
+  })();
+  if (OFF_TOPIC_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`))) return false;
+  const haystack = `${result.title} ${result.snippet} ${result.url}`.toLowerCase();
+  return terms.some((t) => haystack.includes(t));
+}
+
+/** Fewer than this many relevant results is not evidence, it is noise with a source attached. */
+export const MIN_RELEVANT = 3;
+
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
@@ -43,9 +82,11 @@ const stripTags = (html: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+const TIMEOUT_MS = 6000;
+
 async function brave(query: string, limit: number, key: string): Promise<SearchOutcome> {
   const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${limit}`;
-  const res = await fetch(url, { headers: { accept: "application/json", "x-subscription-token": key } });
+  const res = await fetch(url, { headers: { accept: "application/json", "x-subscription-token": key }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) {
     // A refused key is named, not turned into an empty result set: an empty market read as a
     // real one is worse than a search that says it never ran.
@@ -63,6 +104,7 @@ async function brave(query: string, limit: number, key: string): Promise<SearchO
 async function duckduckgo(query: string, limit: number): Promise<SearchOutcome> {
   const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
     headers: { "user-agent": UA, accept: "text/html" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) return { query, provider: "duckduckgo", results: [], error: `ddg_${res.status}` };
   const html = await res.text();
@@ -103,6 +145,7 @@ const looksBlocked = (html: string): boolean => BLOCK_MARKERS.some((m) => m.test
 async function duckduckgoLite(query: string, limit: number): Promise<SearchOutcome> {
   const res = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
     headers: { "user-agent": UA, accept: "text/html" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const html = await res.text();
   if (!res.ok) return { query, provider: "duckduckgo_lite", results: [], error: `ddg_lite_${res.status}` };
@@ -135,6 +178,7 @@ async function duckduckgoLite(query: string, limit: number): Promise<SearchOutco
 async function bingRss(query: string, limit: number): Promise<SearchOutcome> {
   const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss&count=${limit}`, {
     headers: { "user-agent": UA, accept: "application/rss+xml, application/xml, text/xml" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const text = await res.text();
   if (!res.ok) return { query, provider: "bing_rss", results: [], error: `bing_${res.status}` };
@@ -169,12 +213,16 @@ export async function searchWeb(query: string, opts: { limit?: number; key?: str
     tried.push(braveOutcome.error ?? "brave_empty");
   }
 
+  // Relevance gate: a page about the word is not evidence about the product. A provider that
+  // returns nothing relevant has not answered, so the next one is tried.
+  const terms = coreTerms(query);
   for (const provider of [duckduckgo, duckduckgoLite, bingRss]) {
     const outcome = await provider(query, limit);
-    if (outcome.results.length) return { ...outcome, fallback: true, tried };
-    tried.push(outcome.error ?? `${outcome.provider}_empty`);
+    const relevant = outcome.results.filter((r) => isRelevant(r, terms));
+    if (relevant.length >= MIN_RELEVANT) return { ...outcome, results: relevant, fallback: true, tried };
+    tried.push(`${outcome.provider}_${relevant.length}_relevant_of_${outcome.results.length}`);
   }
-  return { query, provider: "bing_rss", results: [], fallback: true, tried, error: `no_provider_answered: ${tried.join(" · ")}` };
+  return { query, provider: "bing_rss", results: [], fallback: true, tried, error: `no_relevant_results: ${tried.join(" · ")}` };
 }
 
 /** The queries a brand brain needs answered, built from what the owner typed. */
