@@ -276,9 +276,18 @@ export async function POST(request: Request) {
     const keptIdeas: Idea[] = [];
     const keptCombos: Combo[] = [];
     for (const [i, idea] of ideas.entries()) {
-      const verdict = judgeIdea(idea, keptIdeas);
+      // A thin idea is filled from the combination it was drawn from, not thrown away: the
+      // objection, the angle's mechanism and the expected outcome are already known here.
+      const comboForIdea = combos[i] ?? combos[combos.length - 1]!;
+      const filledIdea: Idea = {
+        ...idea,
+        whyFits: idea.whyFits || `${comboForIdea.angle.mechanism} · ${comboForIdea.segment.name_ar}`,
+        breaksObjection: idea.breaksObjection || comboForIdea.objection.objection_ar,
+        expected: idea.expected || "تفاعل أعلى مع الشكل والزاوية",
+      };
+      const verdict = judgeIdea(filledIdea, keptIdeas);
       if (verdict.ok) {
-        keptIdeas.push(idea);
+        keptIdeas.push(filledIdea);
         keptCombos.push(combos[i] ?? combos[combos.length - 1]!);
       } else {
         ideasRejected += 1;
