@@ -13,6 +13,7 @@ const NAV = [
   { href: "/benchmarks", label: "البنشمارك" },
   { href: "/builder", label: "بناء وكيل" },
   { href: "/dashboard", label: "لوحة القيادة" },
+  { href: "/plugins", label: "البلاگنز" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },
