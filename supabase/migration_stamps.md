@@ -30,3 +30,6 @@ found the migration's own object. A row with no probe says so instead of assumin
 6. إثبات الكتابة: صف اتعدّل بـ`reasoning` و`recommendations` جوه ترانزاكشن، واتقرأ صح، وبعدين `rollback`
    (مفيش بيانات تجربة سايبة في القاعدة).
 | 0029 | `0029_stage_outputs_project.sql` | `rollbacks/0029_stage_outputs_project.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | `stage_outputs.project_id` (uuid, NOT NULL) موجود · ٣٠ مخرج على ٢ مشروع · صفر صف بلا مشروع |
+| 0030 | `0030_jobs_schedules_notifications.sql` | `rollbacks/0030_jobs_schedules_notifications.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | `jobs` · `schedules` · `notifications` موجودين (٣ صفوف في `information_schema.tables`) · RLS مفعّل · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0030.json` |
+
+> **التالي:** أول رقم حر بعد `0030` هو **`0031`**.
