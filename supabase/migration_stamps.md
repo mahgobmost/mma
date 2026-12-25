@@ -29,4 +29,4 @@ found the migration's own object. A row with no probe says so instead of assumin
 5. تحقق بعد التطبيق: العمودين موجودين بأنواعهم و`is_nullable=YES`، والكومنتات زي الملف.
 6. إثبات الكتابة: صف اتعدّل بـ`reasoning` و`recommendations` جوه ترانزاكشن، واتقرأ صح، وبعدين `rollback`
    (مفيش بيانات تجربة سايبة في القاعدة).
-| 0029 | `0029_stage_outputs_project.sql` | `rollbacks/0029_stage_outputs_project.sql` | مكتوب · مستني التطبيق | — |
+| 0029 | `0029_stage_outputs_project.sql` | `rollbacks/0029_stage_outputs_project.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | `stage_outputs.project_id` (uuid, NOT NULL) موجود · ٣٠ مخرج على ٢ مشروع · صفر صف بلا مشروع |
