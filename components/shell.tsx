@@ -15,6 +15,7 @@ const WORK = [
   { href: "/dashboard", label: "المشاريع" },
   { href: "/brand", label: "البراند برين" },
   { href: "/ask", label: "توليد البرين" },
+  { href: "/chain", label: "السلسلة الـ١٤" },
   { href: "/copy", label: "الكوبي" },
   { href: "/landing", label: "اللاندينج" },
   { href: "/outputs", label: "المخارج" },
