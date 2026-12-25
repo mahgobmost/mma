@@ -77,7 +77,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   video: null,
 };
 
-const ALLOWED = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
+const ALLOWED = /[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
 
 /** Anything that is not Arabic, Latin, a digit or ordinary punctuation is dropped and reported. */
 export function cleanText(text: string, dropped: Set<string>): string {
