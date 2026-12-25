@@ -202,6 +202,32 @@ describe("flagged stages are on the first page, by name and reason", () => {
   });
 });
 
+describe("every stage says what it was built on", () => {
+  it("names the stages it read, in order, and marks a flagged one", () => {
+    const report = buildReport({
+      ...base,
+      stages: [
+        { stage_no: 11, agent_key: "agent_24", status: "flagged", body: "حدود البراند [INFERENCE]." },
+        { stage_no: 12, agent_key: "agent_11", status: "done", body: "الرسالة الأساسية [INFERENCE]." },
+        { stage_no: 18, agent_key: "agent_15", status: "done", body: "الكوبي [INFERENCE]." },
+      ],
+    });
+    const html = report.html;
+    // The copy stage reads brand limits (11) and messaging (12) — both printed, the flagged one named.
+    expect(html).toContain("مبني على");
+    expect(html).toContain("مرحلة 11 (معلّمة)");
+    expect(html).toContain("مرحلة 12");
+  });
+
+  it("says the critic reads the whole run rather than inventing a link", () => {
+    const report = buildReport({
+      ...base,
+      stages: [{ stage_no: 27, agent_key: "agent_26", status: "done", body: "مفيش تعارض [INFERENCE]." }],
+    });
+    expect(report.html).toContain("كل المراحل اللي قبله في نفس التشغيل");
+  });
+});
+
 describe("a self-assessment never reads like a judgement", () => {
   it("names an independent judge when there was one", () => {
     const report = buildReport({

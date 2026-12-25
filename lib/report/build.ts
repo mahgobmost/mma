@@ -8,6 +8,7 @@
 // Two rules are enforced here rather than trusted to the writer:
 //   · the engagement rate never appears — any line carrying it is removed and counted;
 //   · a sentence with no tag is named, not hidden, so the reader knows what is measured.
+import { STAGE_READS } from "../runs/dependencies";
 
 export type Claim = { text: string; tag: string; source?: string | null; confidence?: number | null };
 
@@ -242,6 +243,10 @@ export function buildReport(input: ReportInput): BuiltReport {
   }
   parts.push(`</section>`);
 
+  // Which stages each one was built on. The chain is a chain: a reader who cannot see the link
+  // cannot tell a stage that reasoned from its inputs from one that wrote from nothing.
+  const byAgent = new Map(stages.map((s) => [s.agent_key, s]));
+
   // The seven sections, then the appendices
   for (const section of SECTIONS) {
     parts.push(`<section class="chapter"><h2>${escapeHtml(section.title)}</h2>`);
@@ -252,6 +257,18 @@ export function buildReport(input: ReportInput): BuiltReport {
       printed += 1;
       const status = STATUS_LABEL[stage.status] ?? stage.status;
       parts.push(`<article class="stage"><header><h3>مرحلة ${stage.stage_no}${stage.title ? ` — ${escapeHtml(stage.title)}` : ""}</h3><span class="status ${escapeHtml(stage.status)}">${escapeHtml(status)} · ${escapeHtml(scoreSource(stage))}</span></header>`);
+
+      const reads = (STAGE_READS[stage.agent_key] ?? []).map((key) => byAgent.get(key)).filter((s): s is ReportStage => Boolean(s));
+      if (reads.length) {
+        const line = reads
+          .sort((a, b) => a.stage_no - b.stage_no)
+          .map((s) => `مرحلة ${s.stage_no}${s.status === "flagged" ? " (معلّمة)" : ""}`)
+          .join(" · ");
+        parts.push(`<div class="deps"><h4>مبني على</h4><p>${escapeHtml(line)}</p></div>`);
+      } else if (stage.stage_no > 8) {
+        // The critic and the QA officer read the run, not one stage.
+        parts.push(`<div class="deps"><h4>مبني على</h4><p>كل المراحل اللي قبله في نفس التشغيل</p></div>`);
+      }
 
       const body = cleanProse(stage.body ?? "");
       removed += body.removed;
