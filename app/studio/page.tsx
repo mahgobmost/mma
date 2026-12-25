@@ -4,6 +4,7 @@
 // live, and publishing goes through the gates.
 import { useEffect, useMemo, useState } from "react";
 import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
+import { ACTIVITIES, applyActivity } from "@/lib/landing/activities";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -13,6 +14,9 @@ function label(text: string) {
 }
 
 function Control({ field, value, onChange }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void }) {
+  // Drag state lives at the top of the control so the hook order never depends on the field type.
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
   if (field.type === "select") {
     return (
       <select value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }}>
@@ -53,16 +57,60 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
       [next[i], next[t]] = [next[t]!, next[i]!];
       onChange(next);
     };
+    const dragTo = (from: number, to: number) => {
+      if (from === to || from < 0 || to < 0) return;
+      const next = [...list];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item!);
+      onChange(next);
+    };
     const labels: Record<string, string> = { hero: "الهيرو", features: "المميزات", box: "إيه في العلبة", specs: "المواصفات", proof: "التقييمات", trust: "الثقة", order: "الفورم", faq: "الأسئلة", policy: "السياسات" };
     return (
       <div>
         {list.map((key, i) => (
-          <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 0", borderBottom: "1px solid #eef1f6" }}>
+          <div
+            key={key}
+            draggable
+            onDragStart={(e) => {
+              setDragging(i);
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(i));
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(i);
+            }}
+            onDragLeave={() => setOver((v) => (v === i ? null : v))}
+            onDrop={(e) => {
+              e.preventDefault();
+              const from = dragging ?? Number(e.dataTransfer.getData("text/plain"));
+              dragTo(from, i);
+              setDragging(null);
+              setOver(null);
+            }}
+            onDragEnd={() => {
+              setDragging(null);
+              setOver(null);
+            }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "5px 6px",
+              borderBottom: "1px solid #eef1f6",
+              borderRadius: 8,
+              background: over === i && dragging !== null ? "#eaf1ff" : "#fff",
+              opacity: dragging === i ? 0.45 : 1,
+              cursor: "grab",
+            }}
+          >
+            <span style={{ color: "#8b95a6", fontSize: 14, lineHeight: 1 }} title="اسحبي من هنا">⋮⋮</span>
             <button onClick={() => move(i, -1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↑</button>
             <button onClick={() => move(i, 1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↓</button>
             <span style={{ fontSize: 13 }}>{labels[key] ?? key}</span>
           </div>
         ))}
+        <small style={{ color: "#5a6472" }}>اسحبي أي سطر وارميه فوق التاني — الترتيب بيتحفظ مع الإعدادات</small>
       </div>
     );
   }
@@ -88,7 +136,14 @@ export default function StudioPage() {
     }
   }, []);
 
-  const set = (key: string, value: string | number | boolean | string[]) => setValues((v) => ({ ...v, [key]: value }));
+  const set = (key: string, value: string | number | boolean | string[]) => {
+    if (key === "activity") {
+      // A preset lays its defaults down once; the merchant's own values win from then on.
+      setValues((v) => ({ ...applyActivity(String(value), v), activity: String(value) }));
+      return;
+    }
+    setValues((v) => ({ ...v, [key]: value }));
+  };
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -154,6 +209,14 @@ export default function StudioPage() {
               {isOpen && (
                 <div style={{ paddingBottom: 10 }}>
                   {group.note && <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 8px" }}>{group.note}</p>}
+                  {group.key === "preset" && values.activity ? (
+                    <p style={{ fontSize: 11, color: "#00163A", background: "#f2f6ff", borderRadius: 8, padding: 8, margin: "0 0 8px" }}>
+                      {(() => {
+                        const a = ACTIVITIES.find((x) => x.key === values.activity);
+                        return a ? `الزاوية: ${a.angle} · بتجاوب على: ${a.objections.join(" · ")}` : "";
+                      })()}
+                    </p>
+                  ) : null}
                   {fields.map((field) => (
                     <label key={field.key} style={{ display: "block", margin: "8px 0", fontSize: 13, fontWeight: 700 }}>
                       {label(field.label)}

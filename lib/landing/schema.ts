@@ -2,6 +2,7 @@
 // default live here. The panel renders from this list, the page reads the values, and a new option
 // is one entry — nothing else changes.
 import { CHECKOUTS, FONTS, GALLERIES, HEROES, ORDER_PRESETS, PALETTES, POLICIES, SECTION_KEYS } from "./options";
+import { ACTIVITIES } from "./activities";
 
 export type FieldType = "select" | "range" | "color" | "toggle" | "text" | "order";
 
@@ -20,6 +21,7 @@ export type Field = {
 };
 
 export const GROUPS: Array<{ key: string; label: string; note?: string }> = [
+  { key: "preset", label: "بريست النشاط", note: "اختاري نشاطك يظبط الألوان والخط والترتيب والكوبي مرة واحدة — وبعدها أي تعديل بيدك بيكسب" },
   { key: "identity", label: "الهوية والستايل", note: "الثيم والخط والألوان" },
   { key: "colors", label: "الألوان", note: "باليت جاهز أو اختيار حر — أي تباين أقل من 4.5:1 يترفض" },
   { key: "hero", label: "الهيرو والصور", note: "شكل أول شاشة وشكل الجاليري" },
@@ -46,6 +48,16 @@ const policyOptions = POLICIES.map((p) => ({ value: p, label: { accordion: "أك
 const orderOptions = Object.entries(ORDER_PRESETS).map(([key, preset]) => ({ value: key, label: preset.label }));
 
 export const FIELDS: Field[] = [
+  // بريست النشاط
+  {
+    key: "activity",
+    label: "نشاط المتجر",
+    group: "preset",
+    type: "select",
+    options: [{ value: "", label: "من غير بريست — الإعدادات اللي أنا ظابطاها" }, ...ACTIVITIES.map((a) => ({ value: a.key, label: `${a.label} · ${a.examples}` }))],
+    value: "",
+    help: "البريست بيملا الإعدادات الافتراضية بس، وأي حاجة تعدّليها بعده بتفضل زي ما هي",
+  },
   // الهوية
   { key: "theme", label: "ستايل الثيم", group: "identity", type: "select", options: themeOptions, value: "b" },
   { key: "font", label: "الخط", group: "identity", type: "select", options: fontOptions, value: "cairo" },

@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
+import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { bankFromSlots } from "../preview/route";
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { sourceId?: string; options?: Partial<RenderOptions> };
+  let body: { sourceId?: string; activity?: string; options?: Partial<RenderOptions> };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -43,7 +44,8 @@ export async function POST(request: Request) {
   const facts = row.body?.facts;
   if (!slots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
 
-  const options: Partial<RenderOptions> = { ...body.options };
+  // The activity preset supplies defaults; anything the merchant set herself wins over it.
+  const options: Partial<RenderOptions> = applyActivity(body.activity ?? (body.options as Record<string, unknown> | undefined)?.activity as string | undefined, { ...(body.options ?? {}) }) as Partial<RenderOptions>;
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
   const failed = gates.filter((g) => !g.ok);
