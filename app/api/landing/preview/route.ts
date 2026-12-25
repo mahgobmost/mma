@@ -10,30 +10,52 @@ import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product"
 export const dynamic = "force-dynamic";
 
 export function optionsFromParams(params: URLSearchParams): Partial<RenderOptions> {
+  const str = (key: string, fallback: string): string => params.get(key) ?? fallback;
+  const num = (key: string, fallback: number): number => {
+    const raw = params.get(key);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const bool = (key: string, fallback: boolean): boolean => {
+    const raw = params.get(key);
+    if (raw === null) return fallback;
+    return raw !== "false";
+  };
   const order = params.get("order");
   return {
-    theme: (params.get("theme") as RenderOptions["theme"]) || "b",
-    font: (params.get("font") as RenderOptions["font"]) || "cairo",
-    hero: (params.get("hero") as RenderOptions["hero"]) || "full",
-    gallery: (params.get("gallery") as RenderOptions["gallery"]) || "thumbs",
-    features: (params.get("features") as RenderOptions["features"]) || "cards",
-    proof: (params.get("proof") as RenderOptions["proof"]) || "rating",
-    faq: (params.get("faq") as RenderOptions["faq"]) || "accordion",
-    cta: (params.get("cta") as RenderOptions["cta"]) || "sticky",
-    footer: (params.get("footer") as RenderOptions["footer"]) || "wide",
-    checkout: (params.get("checkout") as RenderOptions["checkout"]) || "one",
-    buttonSize: (params.get("buttonSize") as RenderOptions["buttonSize"]) || "lg",
-    buttonRadius: (params.get("buttonRadius") as RenderOptions["buttonRadius"]) || "soft",
-    buttonTone: (params.get("buttonTone") as RenderOptions["buttonTone"]) || "solid",
-    policy: (params.get("policy") as RenderOptions["policy"]) || "accordion",
-    palette: params.get("palette") || "navy",
+    theme: str("theme", "b") as RenderOptions["theme"],
+    font: str("font", "cairo") as RenderOptions["font"],
+    hero: str("hero", "full") as RenderOptions["hero"],
+    gallery: str("gallery", "thumbs") as RenderOptions["gallery"],
+    features: str("features", "cards") as RenderOptions["features"],
+    proof: str("proof", "rating") as RenderOptions["proof"],
+    faq: str("faq", "accordion") as RenderOptions["faq"],
+    cta: str("cta", "sticky") as RenderOptions["cta"],
+    footer: str("footer", "wide") as RenderOptions["footer"],
+    checkout: str("checkout", "one") as RenderOptions["checkout"],
+    buttonSize: str("buttonSize", "lg") as RenderOptions["buttonSize"],
+    buttonRadius: str("buttonRadius", "soft") as RenderOptions["buttonRadius"],
+    buttonTone: str("buttonTone", "solid") as RenderOptions["buttonTone"],
+    policy: str("policy", "accordion") as RenderOptions["policy"],
+    palette: str("palette", "navy"),
     order: order ? (order.split(",").filter(Boolean) as SectionKey[]) : ORDER_PRESETS.classic!.order,
-    headlineIndex: Number(params.get("headlineIndex") ?? 0),
-    subheadIndex: Number(params.get("subheadIndex") ?? 0),
-    offerIndex: Number(params.get("offerIndex") ?? 0),
-    ctaIndex: Number(params.get("ctaIndex") ?? 0),
-    trustIndex: Number(params.get("trustIndex") ?? 0),
-    closingIndex: Number(params.get("closingIndex") ?? 0),
+    headlineIndex: num("headlineIndex", 0),
+    subheadIndex: num("subheadIndex", 0),
+    offerIndex: num("offerIndex", 0),
+    ctaIndex: num("ctaIndex", 0),
+    trustIndex: num("trustIndex", 0),
+    closingIndex: num("closingIndex", 0),
+    fontSize: num("fontSize", 16),
+    radius: num("radius", 12),
+    heroImage: num("heroImage", 0),
+    bgColor: params.get("bgColor") ?? undefined,
+    accentColor: params.get("accentColor") ?? undefined,
+    inkColor: params.get("inkColor") ?? undefined,
+    badgeColor: params.get("badgeColor") ?? undefined,
+    showRating: bool("showRating", true),
+    showWhatsapp: bool("showWhatsapp", true),
+    showSticky: bool("showSticky", true),
+    askAddress: bool("askAddress", true),
     video: params.get("video") || null,
   };
 }

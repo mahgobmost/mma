@@ -49,6 +49,17 @@ export type RenderOptions = {
   trustIndex: number;
   closingIndex: number;
   video?: string | null;
+  fontSize?: number;
+  radius?: number;
+  bgColor?: string;
+  accentColor?: string;
+  inkColor?: string;
+  badgeColor?: string;
+  heroImage?: number;
+  showRating?: boolean;
+  showWhatsapp?: boolean;
+  showSticky?: boolean;
+  askAddress?: boolean;
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
@@ -122,8 +133,15 @@ export function renderLanding(
 ): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }> } {
   const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder((options.order ?? DEFAULT_OPTIONS.order) as SectionKey[]) };
   const skin = THEME_CSS[o.theme] ?? THEME_CSS.a!;
+  const base = PALETTES.find((p) => p.key === o.palette) ?? PALETTES[0]!;
+  const palette = {
+    ...base,
+    bg: o.bgColor || base.bg,
+    accent: o.accentColor || base.accent,
+    ink: o.inkColor || base.ink,
+    badge: o.badgeColor || base.badge,
+  };
   const font = FONTS.find((f) => f.key === o.font) ?? FONTS[0]!;
-  const palette = PALETTES.find((p) => p.key === o.palette) ?? PALETTES[0]!;
   const off = discountPercent(facts.price, facts.wasPrice);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
   const dropped = new Set<string>();
@@ -134,8 +152,10 @@ export function renderLanding(
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
   const trust = (facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)]).map((t) => clean(t));
-  const hero = facts.images[0];
-  const gallery = facts.images.slice(1, 4);
+  const heroIndex = Math.max(0, Math.min((o.heroImage ?? 0), Math.max(facts.images.length - 1, 0)));
+  const hero = facts.images[heroIndex];
+  const gallery = facts.images.filter((_, i) => i !== heroIndex).slice(0, 3);
+  const showRating = o.showRating !== false;
 
   const bundleOptions = facts.bundles
     .map((b, i) => `<option value="${esc(String(b.price))}" ${i === 0 ? "selected" : ""}>${esc(b.label)} — ${esc(money(b.price, facts.currency))}</option>`)
@@ -151,7 +171,7 @@ export function renderLanding(
     name: `<label>الاسم<input name="name" required autocomplete="name"></label>`,
     phone: `<label>الموبايل<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
     gov: `<label>المحافظة<select name="governorate" required><option value="">اختاري</option>${facts.governorates.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></label>`,
-    address: `<label>العنوان بالتفصيل<textarea name="address" rows="2" required></textarea></label>`,
+    address: o.askAddress === false ? "" : `<label>العنوان بالتفصيل<textarea name="address" rows="2" required></textarea></label>`,
   };
   const couponField = `<label>كود خصم (اختياري)<input name="coupon" placeholder="لو معاكي كود"></label>`;
   const totalRow = `<div class="total"><span>الإجمالي</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
@@ -193,7 +213,7 @@ export function renderLanding(
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
     <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم ${off}%</span>` : ""}</div>
-    ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
+    ${facts.rating && showRating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
     <p class="trustline">${esc(trust.slice(0, 3).join(" · "))}</p>
   </div>
@@ -212,7 +232,7 @@ export function renderLanding(
     proof:
       o.proof === "quote"
         ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>`
-        : facts.rating
+        : facts.rating && showRating
           ? `<section><h2>تقييمات المتجر</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
           : "",
     trust: `<section><h2>الضمان والثقة</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p></section>`,
@@ -241,8 +261,8 @@ export function renderLanding(
 <link href="https://fonts.googleapis.com/css2?${font.href}&display=swap" rel="stylesheet">
 <meta name="description" content="${esc(subhead || facts.name)}">
 <style>
-:root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]}}
-*{box-sizing:border-box}body{margin:0;overflow-wrap:break-word;word-break:normal;hyphens:none;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:16px}
+:root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]};--radius:${o.radius ?? 12}px}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:break-word;word-break:normal;hyphens:none;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:${o.fontSize ?? 16}px}
 img{max-width:100%;height:auto}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
 .strip{background:var(--accent);color:#fff;font-size:12px;padding:7px 12px;text-align:center}
@@ -302,8 +322,8 @@ ${skin.head}
 ${o.order.map((key) => sections[key]).join("\n")}
 ${videoSection}
 </div>
-${facts.whatsapp ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
-<div class="sticky" id="sticky"><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
+${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
+<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 <footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
 (function () {

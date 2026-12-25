@@ -1,0 +1,119 @@
+// One settings schema for the whole editor: every group, every option, its type, its values and its
+// default live here. The panel renders from this list, the page reads the values, and a new option
+// is one entry — nothing else changes.
+import { CHECKOUTS, FONTS, GALLERIES, HEROES, ORDER_PRESETS, PALETTES, POLICIES, SECTION_KEYS } from "./options";
+
+export type FieldType = "select" | "range" | "color" | "toggle" | "text" | "order";
+
+export type Field = {
+  key: string;
+  label: string;
+  group: string;
+  type: FieldType;
+  options?: Array<{ value: string; label: string }>;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  value: string | number | boolean | string[];
+  help?: string;
+};
+
+export const GROUPS: Array<{ key: string; label: string; note?: string }> = [
+  { key: "identity", label: "الهوية والستايل", note: "الثيم والخط والألوان" },
+  { key: "colors", label: "الألوان", note: "باليت جاهز أو اختيار حر — أي تباين أقل من 4.5:1 يترفض" },
+  { key: "hero", label: "الهيرو والصور", note: "شكل أول شاشة وشكل الجاليري" },
+  { key: "content", label: "الكوبي", note: "٦ نسخ لكل مكان، كلها من حقائق المنتج" },
+  { key: "sections", label: "الأقسام والترتيب", note: "٨ ترتيبات جاهزة + ترتيب حر" },
+  { key: "blocks", label: "أشكال الأقسام", note: "المميزات · الدليل · الأسئلة · CTA · الفوتر" },
+  { key: "checkout", label: "الفورم والدفع", note: "٤ أشكال، ٤ حقول كحد أقصى، دفع عند الاستلام" },
+  { key: "buttons", label: "الأزرار", note: "المقاس والحواف واللون والنص" },
+  { key: "policy", label: "السياسات", note: "المحتوى من حقائق مؤكدة بس" },
+];
+
+const themeOptions = [
+  { value: "a", label: "A · نظيف كحلي" },
+  { value: "b", label: "B · بلوكات جريئة" },
+  { value: "c", label: "C · ناعم فخم" },
+];
+
+const fontOptions = FONTS.map((f) => ({ value: f.key, label: f.label }));
+const paletteOptions = PALETTES.map((p) => ({ value: p.key, label: p.label }));
+const heroOptions = HEROES.map((h) => ({ value: h, label: { full: "صورة كاملة العرض", split: "صورة ونص جنب بعض", stacked: "فوق بعض" }[h] }));
+const galleryOptions = GALLERIES.map((g) => ({ value: g, label: { large: "صورة كبيرة", grid: "شبكة", thumbs: "مصغّرات" }[g] }));
+const checkoutOptions = CHECKOUTS.map((c) => ({ value: c, label: { one: "خطوة واحدة", bundleTop: "الباقة فوق الفورم", two: "خطوتين", coupon: "مع كود خصم" }[c] }));
+const policyOptions = POLICIES.map((p) => ({ value: p, label: { accordion: "أكورديون", aside: "سطور قصيرة", footer: "روابط في الفوتر" }[p] }));
+const orderOptions = Object.entries(ORDER_PRESETS).map(([key, preset]) => ({ value: key, label: preset.label }));
+
+export const FIELDS: Field[] = [
+  // الهوية
+  { key: "theme", label: "ستايل الثيم", group: "identity", type: "select", options: themeOptions, value: "b" },
+  { key: "font", label: "الخط", group: "identity", type: "select", options: fontOptions, value: "cairo" },
+  { key: "fontSize", label: "حجم النص الأساسي", group: "identity", type: "range", min: 14, max: 19, step: 1, unit: "px", value: 16 },
+  { key: "radius", label: "حواف الكروت", group: "identity", type: "range", min: 0, max: 24, step: 2, unit: "px", value: 12 },
+
+  // الألوان
+  { key: "palette", label: "باليت جاهز", group: "colors", type: "select", options: paletteOptions, value: "navy" },
+  { key: "bgColor", label: "لون الخلفية", group: "colors", type: "color", value: "#ffffff" },
+  { key: "accentColor", label: "اللون الأساسي (أزرار وعناوين)", group: "colors", type: "color", value: "#00163A" },
+  { key: "inkColor", label: "لون النص", group: "colors", type: "color", value: "#0b1220" },
+  { key: "badgeColor", label: "لون الشارات والأسعار", group: "colors", type: "color", value: "#0b7a3b" },
+
+  // الهيرو والصور
+  { key: "hero", label: "شكل الهيرو", group: "hero", type: "select", options: heroOptions, value: "full" },
+  { key: "gallery", label: "شكل الصور", group: "hero", type: "select", options: galleryOptions, value: "thumbs" },
+  { key: "heroImage", label: "الصورة اللي تبدأ بيها", group: "hero", type: "range", min: 0, max: 4, step: 1, unit: "صورة", value: 0, help: "١ = أول صورة من صور المنتج" },
+  { key: "showRating", label: "إظهار التقييم", group: "hero", type: "toggle", value: true },
+
+  // الكوبي
+  { key: "headlineIndex", label: "الهيدلاين", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
+  { key: "subheadIndex", label: "السطر الفرعي", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
+  { key: "offerIndex", label: "وصف العرض", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
+  { key: "ctaIndex", label: "نص الزرار", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
+  { key: "trustIndex", label: "سطر الثقة", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
+  { key: "closingIndex", label: "سطر الإغلاق", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
+
+  // الأقسام والترتيب
+  { key: "orderPreset", label: "ترتيب جاهز", group: "sections", type: "select", options: orderOptions, value: "classic" },
+  { key: "order", label: "الترتيب الحر", group: "sections", type: "order", value: [...SECTION_KEYS] },
+  { key: "showWhatsapp", label: "زر واتساب", group: "sections", type: "toggle", value: true },
+  { key: "showSticky", label: "الشريط الثابت تحت", group: "sections", type: "toggle", value: true },
+
+  // أشكال الأقسام
+  { key: "features", label: "المميزات", group: "blocks", type: "select", options: [{ value: "icons", label: "أيقونات" }, { value: "cards", label: "كروت" }], value: "cards" },
+  { key: "proof", label: "الدليل الاجتماعي", group: "blocks", type: "select", options: [{ value: "rating", label: "كارت تقييم" }, { value: "quote", label: "اقتباس" }], value: "rating" },
+  { key: "faq", label: "الأسئلة", group: "blocks", type: "select", options: [{ value: "accordion", label: "أكورديون" }, { value: "twocol", label: "عمودين" }], value: "accordion" },
+  { key: "cta", label: "الـCTA", group: "blocks", type: "select", options: [{ value: "sticky", label: "شريط سفلي" }, { value: "repeated", label: "متكرر في الأقسام" }], value: "sticky" },
+  { key: "footer", label: "الفوتر", group: "blocks", type: "select", options: [{ value: "wide", label: "واسع" }, { value: "simple", label: "بسيط" }], value: "wide" },
+
+  // الفورم
+  { key: "checkout", label: "شكل التشيك أوت", group: "checkout", type: "select", options: checkoutOptions, value: "one" },
+  { key: "askAddress", label: "اطلب العنوان", group: "checkout", type: "toggle", value: true, help: "الفورم ٤ حقول كحد أقصى — لو قفلت العنوان يبقى ٣" },
+
+  // الأزرار
+  { key: "buttonSize", label: "مقاس الزرار", group: "buttons", type: "select", options: [{ value: "md", label: "متوسط" }, { value: "lg", label: "كبير" }, { value: "xl", label: "أكبر" }], value: "lg" },
+  { key: "buttonRadius", label: "حواف الزرار", group: "buttons", type: "select", options: [{ value: "sharp", label: "حاد" }, { value: "soft", label: "ناعم" }, { value: "pill", label: "دائري" }], value: "soft" },
+  { key: "buttonTone", label: "لون الزرار", group: "buttons", type: "select", options: [{ value: "solid", label: "مملي" }, { value: "outline", label: "إطار" }], value: "solid" },
+
+  // السياسات
+  { key: "policy", label: "شكل السياسات", group: "policy", type: "select", options: policyOptions, value: "accordion" },
+];
+
+export function schemaDefaults(): Record<string, string | number | boolean | string[]> {
+  const out: Record<string, string | number | boolean | string[]> = {};
+  for (const field of FIELDS) out[field.key] = Array.isArray(field.value) ? [...field.value] : field.value;
+  return out;
+}
+
+/** The option count this schema can produce, counted from the fields themselves. */
+export function schemaCount(): number {
+  let total = 1;
+  for (const field of FIELDS) {
+    if (field.type === "select") total *= field.options?.length ?? 1;
+    else if (field.type === "range") total *= ((field.max ?? 0) - (field.min ?? 0)) / (field.step ?? 1) + 1;
+    else if (field.type === "toggle") total *= 2;
+    else if (field.type === "color") total *= 1; // colours are gated by contrast, not enumerated
+    else if (field.type === "order") total *= 8;
+  }
+  return Math.round(total);
+}
