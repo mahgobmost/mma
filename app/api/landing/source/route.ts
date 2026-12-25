@@ -1,0 +1,118 @@
+// Creating a product's landing source from the editor: the merchant types the product's own facts,
+// the route stores them as a landing source row, and the editor then edits and publishes it.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+
+export const dynamic = "force-dynamic";
+
+const TEMPLATE = "d14b6f96-738b-4dbe-969e-9fb017851bad";
+
+type Body = {
+  name?: string;
+  price?: number;
+  wasPrice?: number;
+  headline?: string;
+  subhead?: string;
+  benefits?: string[];
+  faqs?: Array<{ q: string; a: string }>;
+  images?: string[];
+  specs?: Array<{ label: string; value: string }>;
+  cod?: boolean;
+  returnDays?: number;
+  freeShipping?: boolean;
+  governorates?: string[];
+};
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  let body: Body;
+  try {
+    body = (await request.json()) as Body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  const name = String(body.name ?? "").trim();
+  const price = Number(body.price ?? 0);
+  if (!name || !(price > 0)) return NextResponse.json({ ok: false, code: "missing_name_or_price" }, { status: 400 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const template = await sb.from("landing_pages").select("workspace_id,organization_id,project_id").eq("id", TEMPLATE).maybeSingle();
+  if (template.error || !template.data) return NextResponse.json({ ok: false, code: "template_missing" }, { status: 404 });
+
+  const wasPrice = Number(body.wasPrice ?? 0) || Math.round(price * 1.25);
+  const benefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean).slice(0, 6);
+  const faqs = (body.faqs ?? []).filter((item) => item && item.q && item.a).slice(0, 6);
+  const images = (body.images ?? []).map((src) => String(src).trim()).filter(Boolean);
+
+  const facts = {
+    name,
+    brand: "",
+    price,
+    wasPrice,
+    currency: "ج.م",
+    images,
+    bundles: [
+      { qty: 1, price, label: "عبوة واحدة" },
+      { qty: 2, price: Math.round(price * 1.9), label: "عبوتين" },
+      { qty: 3, price: Math.round(price * 2.7), label: "٣ عبوات" },
+    ],
+    trust: [
+      body.cod === false ? "الدفع أونلاين" : "الدفع عند الاستلام",
+      `استبدال خلال ${body.returnDays ?? 14} يوم`,
+      body.freeShipping ? "شحن مجاني" : "شحن لكل المحافظات",
+    ],
+    specs: (body.specs ?? []).filter((s) => s && s.label).map((s) => ({ label: String(s.label), value: String(s.value) })),
+    inBox: [name],
+    governorates: body.governorates ?? ["القاهرة", "الجيزة", "الإسكندرية", "المنصورة", "أسيوط"],
+    freeShipping: body.freeShipping ?? false,
+    cod: body.cod !== false,
+    returnDays: body.returnDays ?? 14,
+    warranty: "",
+    rating: null,
+    whatsapp: null,
+    coupon: null,
+    stock: null,
+  };
+
+  const slots = {
+    headline: body.headline?.trim() || name,
+    subhead: body.subhead?.trim() || "",
+    benefit_1: benefits[0] ?? "",
+    benefit_2: benefits[1] ?? "",
+    benefit_3: benefits[2] ?? "",
+    proof: "",
+    offer: "",
+    price: "",
+    guarantee: facts.trust[1] ?? "",
+    faq_1: faqs[0]?.q ?? "",
+    faq_2: faqs[1]?.q ?? "",
+    cta: "اطلبيه دلوقتي",
+    benefits,
+    faqs,
+  };
+
+  const insert = await sb
+    .from("landing_pages")
+    .insert({
+      workspace_id: template.data.workspace_id,
+      organization_id: template.data.organization_id,
+      project_id: template.data.project_id,
+      body: { facts, slots },
+    })
+    .select("id")
+    .maybeSingle();
+
+  if (insert.error || !insert.data) {
+    return NextResponse.json({ ok: false, code: "insert_failed", message: insert.error?.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true, id: (insert.data as { id: string }).id });
+}

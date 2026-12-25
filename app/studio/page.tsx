@@ -142,6 +142,9 @@ export default function StudioPage() {
   const [boxWidth, setBoxWidth] = useState(0);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const [newMsg, setNewMsg] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ name: "", price: "", wasPrice: "", headline: "", subhead: "", benefits: "", faqs: "", images: "", specs: "" });
   // Measure the preview column once per resize. A ref callback that sets state re-runs on every
   // render, which is an infinite loop (React #185) as soon as the scaled width feeds back.
   useEffect(() => {
@@ -420,6 +423,97 @@ export default function StudioPage() {
           </p>
         )}
         <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", fontSize: 11, marginBottom: 10 }} />
+
+        <div style={{ border: "1px solid #eef1f6", borderRadius: 10, padding: 8, marginBottom: 10, background: "#fbfcfe" }}>
+          <button onClick={() => setNewOpen(!newOpen)} style={{ width: "100%", display: "flex", justifyContent: "space-between", background: "none", border: "none", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", padding: 0 }}>
+            <span>منتج جديد</span>
+            <span style={{ color: "#5a6472" }}>{newOpen ? "−" : "+"}</span>
+          </button>
+          {newOpen && (
+            <div style={{ marginTop: 8 }}>
+              {([
+                ["name", "اسم المنتج *", "بروتين واي — ٢ كجم"],
+                ["price", "السعر *", "1290"],
+                ["wasPrice", "قبل الخصم", "1590"],
+                ["headline", "العنوان الرئيسي", "اتركه فاضي يستخدم اسم المنتج"],
+                ["subhead", "السطر الفرعي", ""],
+                ["benefits", "مميزات (سطر لكل ميزة)", ""],
+                ["faqs", "أسئلة (سؤال | جواب في كل سطر)", ""],
+                ["images", "روابط الصور (سطر لكل صورة)", "/demo/gym-p1.jpg"],
+                ["specs", "مواصفات (الاسم | القيمة في كل سطر)", ""],
+              ] as Array<[keyof typeof draft, string, string]>).map(([key, label, hint]) => (
+                <label key={key} style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 6 }}>
+                  {label}
+                  {key === "benefits" || key === "faqs" || key === "images" || key === "specs" ? (
+                    <textarea
+                      value={draft[key]}
+                      onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+                      placeholder={hint}
+                      rows={2}
+                      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
+                    />
+                  ) : (
+                    <input
+                      value={draft[key]}
+                      onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+                      placeholder={hint}
+                      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
+                    />
+                  )}
+                </label>
+              ))}
+              <button
+                onClick={async () => {
+                  setNewMsg("بننشئ…");
+                  try {
+                    const { supabase } = await import("@/lib/supabase");
+                    const { data } = await supabase().auth.getSession();
+                    const token = data.session?.access_token;
+                    if (!token) {
+                      setNewMsg("محتاج تسجيل دخول");
+                      return;
+                    }
+                    const lines = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
+                    const response = await fetch("/api/landing/source", {
+                      method: "POST",
+                      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        name: draft.name,
+                        price: Number(draft.price),
+                        wasPrice: Number(draft.wasPrice) || undefined,
+                        headline: draft.headline,
+                        subhead: draft.subhead,
+                        benefits: lines(draft.benefits),
+                        images: lines(draft.images),
+                        faqs: lines(draft.faqs).map((line) => {
+                          const [q, a] = line.split("|");
+                          return { q: (q ?? "").trim(), a: (a ?? "").trim() };
+                        }),
+                        specs: lines(draft.specs).map((line) => {
+                          const [label, value] = line.split("|");
+                          return { label: (label ?? "").trim(), value: (value ?? "").trim() };
+                        }),
+                      }),
+                    });
+                    const json = (await response.json()) as { ok?: boolean; id?: string; code?: string };
+                    if (json.ok && json.id) {
+                      setSourceId(json.id);
+                      setNewMsg(`اتعمل المنتج — المعرّف ${json.id.slice(0, 8)}`);
+                    } else {
+                      setNewMsg(`فشل: ${json.code ?? "خطأ"}`);
+                    }
+                  } catch (error) {
+                    setNewMsg(`فشل: ${String(error).slice(0, 80)}`);
+                  }
+                }}
+                style={{ width: "100%", padding: "8px 12px", borderRadius: 10, border: "none", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}
+              >
+                أنشئ المنتج واستخدمه
+              </button>
+              {newMsg && <p style={{ fontSize: 11, margin: "6px 0 0", color: newMsg.startsWith("اتعمل") ? "#0b7a3b" : "#a11" }}>{newMsg}</p>}
+            </div>
+          )}
+        </div>
 
         {GROUPS.map((group) => {
           const fields = FIELDS.filter((f) => f.group === group.key);
