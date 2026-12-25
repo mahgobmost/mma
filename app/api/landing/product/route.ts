@@ -61,6 +61,8 @@ export async function POST(request: Request) {
     rating?: { value: number; count: number };
     whatsapp?: string;
     theme?: string;
+    headline?: string;
+    subhead?: string;
     variants?: Record<string, string>;
   };
   try {
@@ -194,6 +196,11 @@ export async function POST(request: Request) {
     if (!copy.faqs.some((f) => f.q === trust)) copy.faqs.push({ q: trust, a: "متاح ومؤكد على الطلب." });
     else break;
   }
+
+  // A headline the caller writes is used as it is: five pages of the same product must not open
+  // with the same sentence, and the writer repeats itself across calls.
+  if (String(body.headline ?? "").trim()) copy.headline = String(body.headline).trim().slice(0, 300);
+  if (String(body.subhead ?? "").trim()) copy.subhead = String(body.subhead).trim().slice(0, 400);
 
   const safeCtas = copy.ctas.filter((cta) => !/[0-9٠-٩]/.test(cta) && cta.length <= 40);
   copy.ctas = [...safeCtas, "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك"].slice(0, 3);
