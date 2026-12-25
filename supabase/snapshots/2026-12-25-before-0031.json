@@ -1,0 +1,19 @@
+{
+  "taken_at": "2026-12-25T09:11:00+02:00",
+  "why": "before applying 0031_playbooks_and_ceo_memory",
+  "how": "row counts read through the app session before the migration; RLS scopes them to the owner's workspaces",
+  "counts": {
+    "workspaces": 1,
+    "projects": 1,
+    "runs": 3,
+    "run_stages": 96,
+    "stage_outputs": 40,
+    "brand_brain_fields": 16,
+    "brand_brain_proposals": 10,
+    "agent_definitions": 20,
+    "jobs": 0,
+    "schedules": 0,
+    "notifications": 1
+  },
+  "next_migration": "0031"
+}
