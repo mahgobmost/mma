@@ -31,6 +31,7 @@ export const GROUPS: Array<{ key: string; label: string; note?: string }> = [
   { key: "checkout", label: "الفورم والدفع", note: "٤ أشكال، ٤ حقول كحد أقصى، دفع عند الاستلام" },
   { key: "buttons", label: "الأزرار", note: "المقاس والحواف واللون والنص" },
   { key: "policy", label: "السياسات", note: "المحتوى من حقائق مؤكدة بس" },
+  { key: "type", label: "الخط لكل عنصر", note: "حجم ووزن ولون لكل عنصر على حدة — مش للمتجر كله" },
 ];
 
 const themeOptions = [
@@ -47,7 +48,26 @@ const checkoutOptions = CHECKOUTS.map((c) => ({ value: c, label: { one: "خطو�
 const policyOptions = POLICIES.map((p) => ({ value: p, label: { accordion: "أكورديون", aside: "سطور قصيرة", footer: "روابط في الفوتر" }[p] }));
 const orderOptions = Object.entries(ORDER_PRESETS).map(([key, preset]) => ({ value: key, label: preset.label }));
 
+const TYPE_ELEMENTS = [
+  { key: "h1", label: "العنوان الرئيسي", size: 30, weight: "800", color: "#0b1220" },
+  { key: "sub", label: "السطر الفرعي", size: 16, weight: "400", color: "#4a5568" },
+  { key: "price", label: "السعر الحالي", size: 30, weight: "800", color: "#00163A" },
+  { key: "badge", label: "شارة الخصم", size: 13, weight: "700", color: "#ffffff" },
+  { key: "btn", label: "الزر", size: 16, weight: "800", color: "#ffffff" },
+  { key: "trust", label: "سطر الثقة", size: 13, weight: "400", color: "#4a5568" },
+];
+
+const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"].map((w) => ({ value: w, label: w }));
+
+const typeFields: Field[] = TYPE_ELEMENTS.flatMap((element) => [
+  { key: `${element.key}Size`, label: `${element.label} — الحجم`, group: "type", type: "range" as const, min: 10, max: 64, step: 1, unit: "px", value: element.size },
+  { key: `${element.key}Weight`, label: `${element.label} — الوزن`, group: "type", type: "select" as const, options: WEIGHTS, value: element.weight },
+  { key: `${element.key}${element.key === "badge" ? "Color2" : "Color"}`, label: `${element.label} — اللون`, group: "type", type: "color" as const, value: element.color },
+]);
+
 export const FIELDS: Field[] = [
+  ...typeFields,
+
   // بريست النشاط
   {
     key: "activity",

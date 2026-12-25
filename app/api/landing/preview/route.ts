@@ -57,6 +57,20 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showSticky: bool("showSticky", true),
     askAddress: bool("askAddress", true),
     video: params.get("video") || null,
+    // Per-element typography travels as its own keys, so the preview shows exactly what publish would.
+    ...((): Record<string, string | number> => {
+      const out: Record<string, string | number> = {};
+      for (const element of ["h1", "sub", "price", "badge", "btn", "trust"]) {
+        const size = num(`${element}Size`, NaN);
+        if (Number.isFinite(size)) out[`${element}Size`] = size;
+        const weight = params.get(`${element}Weight`);
+        if (weight) out[`${element}Weight`] = weight;
+        const colorKey = element === "badge" ? "badgeColor2" : `${element}Color`;
+        const color = params.get(colorKey);
+        if (color) out[colorKey] = color;
+      }
+      return out;
+    })(),
   };
 }
 

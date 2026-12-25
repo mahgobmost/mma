@@ -60,6 +60,13 @@ export type RenderOptions = {
   showWhatsapp?: boolean;
   showSticky?: boolean;
   askAddress?: boolean;
+  /** Per-element typography: size, weight and colour for the six elements the merchant edits most. */
+  h1Size?: number; h1Weight?: string; h1Color?: string;
+  subSize?: number; subWeight?: string; subColor?: string;
+  priceSize?: number; priceWeight?: string; priceColor?: string;
+  badgeSize?: number; badgeWeight?: string; badgeColor2?: string;
+  btnSize?: number; btnWeight?: string; btnColor?: string;
+  trustSize?: number; trustWeight?: string; trustColor?: string;
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
@@ -203,6 +210,19 @@ export function renderLanding(
         : "";
 
   const galleryClass = `gallery g-${o.gallery}`;
+  const rule = (selector: string, size?: number, weight?: string, color?: string): string => {
+    const parts = [size ? `font-size:${size}px` : "", weight ? `font-weight:${weight}` : "", color ? `color:${color}` : ""].filter(Boolean);
+    return parts.length ? `${selector}{${parts.join(";")}}` : "";
+  };
+  const typeCss = [
+    rule("h1", o.h1Size, o.h1Weight, o.h1Color),
+    rule(".sub", o.subSize, o.subWeight, o.subColor),
+    rule(".price .now", o.priceSize, o.priceWeight, o.priceColor),
+    rule(".off", o.badgeSize, o.badgeWeight, o.badgeColor2),
+    rule(".btn", o.btnSize, o.btnWeight, o.btnColor),
+    rule(".trustline", o.trustSize, o.trustWeight, o.trustColor),
+  ].filter(Boolean).join("\n");
+
   const sections: Record<SectionKey, string> = {
     hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
   <div class="hero-media">
@@ -315,6 +335,7 @@ h2{font-size:22px;margin:0 0 12px}
 .sticky .btn{width:auto;padding:12px 18px}
 footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
+${typeCss}
 ${skin.head}
 @media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
 </style></head><body>
