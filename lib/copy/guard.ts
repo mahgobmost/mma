@@ -6,7 +6,7 @@
 // 50 pounds, not 50%. A number still has to come from a source. A copy that breaks a rule is
 // kept and marked, never silently dropped — the owner sees the count and the reason.
 
-import { CLICHES, clicheHits } from "../skills/library";
+import { CLICHES, clicheHits, normalizeArabic } from "../skills/library";
 
 export type Copy = { hook: string; body: string; cta: string; core_promise?: string };
 export type Guarded = Copy & { violations: string[] };
@@ -49,9 +49,13 @@ export function guardCopy(copy: Copy, allowedNumbers?: string[]): Guarded {
     if (rule.test.test(text)) violations.push(`${rule.rule}: ${rule.why}`);
   }
 
-  // The 200-phrase blacklist is the guard now, not a suggestion: any hit is a violation and the
-  // copy is not stored. Spelling is normalised first, because Arabic is written several ways.
+  // The blacklist is the guard, not a suggestion: a hit is a violation and the copy is repaired or
+  // not stored. Spelling is normalised first, because Arabic is written several ways. A phrase that
+  // states a service fact the product actually offers is not a cliché, even if the list has it: the
+  // owner settled that free shipping, cash on delivery, delivery coverage, the warranty and the
+  // return window are things the customer is promised.
   for (const hit of clicheHits(text)) {
+    if (isServiceFact(hit.cliche_ar)) continue;
     violations.push(`كليشيه: «${hit.cliche_ar}» — ${hit.why_tired}. البديل: ${hit.alternative_ar}`);
   }
 
@@ -111,4 +115,24 @@ export function repairCliches(copy: Copy): { copy: Copy; repaired: string[]; unr
 /** The alternatives the blacklist offers, for reporting what a repair would swap in. */
 export function alternativeFor(phrase: string): string | null {
   return CLICHES.find((c) => c.cliche_ar === phrase)?.alternative_ar ?? null;
+}
+
+/** Promises the product actually keeps. Saying them is not a cliché. */
+export const SERVICE_FACTS = [
+  "شحن مجاني",
+  "الشحن مجاني",
+  "الدفع عند الاستلام",
+  "توصيل لكل المحافظات",
+  "ضمان",
+  "استبدال",
+  "استرجاع",
+  "الشحن والتوصيل",
+];
+
+export function isServiceFact(phrase: string): boolean {
+  const norm = normalizeArabic(phrase);
+  return SERVICE_FACTS.some((fact) => {
+    const f = normalizeArabic(fact);
+    return norm.includes(f) || f.includes(norm);
+  });
 }
