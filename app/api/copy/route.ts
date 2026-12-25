@@ -12,6 +12,7 @@ import { isQuotaError } from "../../../lib/ai/limits";
 import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib/copy/guard";
 import { isDuplicate } from "../../../lib/copy/variety";
 import { pickFor, platformRules } from "../../../lib/skills/copy";
+import { clicheShare, conceptFor, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,26 @@ function parseCopies(text: string): Copy[] {
         };
       })
       .filter((c) => c.hook && c.body && c.cta);
+  } catch {
+    return [];
+  }
+}
+
+function parseIdeas(text: string): Idea[] {
+  const start = text.indexOf("[");
+  const end = text.lastIndexOf("]");
+  if (start < 0 || end <= start) return [];
+  try {
+    const raw = JSON.parse(text.slice(start, end + 1)) as Array<Record<string, unknown>>;
+    return raw
+      .map((r) => ({
+        concept: String(r.concept ?? "").trim(),
+        line: String(r.line ?? "").trim(),
+        whyFits: String(r.whyFits ?? "").trim(),
+        breaksObjection: String(r.breaksObjection ?? "").trim(),
+        expected: String(r.expected ?? "").trim(),
+      }))
+      .filter((i) => i.line);
   } catch {
     return [];
   }
@@ -90,6 +111,18 @@ export async function POST(request: Request) {
   }
   const provider = createProvider(process.env, cfAi);
 
+  /** One model call, trimmed: the idea pass and the copy pass both go through here. */
+  const call = async (systemText: string, promptText: string, maxTokens: number): Promise<string> => {
+    const result = await provider.generate({ system: systemText, prompt: promptText, maxTokens });
+    return result.text.trim();
+  };
+
+  const ideaSystem = [
+    "أنت استراتيجي أفكار إعلانية. بتفكر قبل ما تكتب.",
+    "الفكرة لازم تكون محددة، ومختلفة عن أي فكرة تانية في الدفعة، ومناسبة للشريحة والمرحلة.",
+    "ممنوع فكرة عامة زي «السعر أحسن» — لازم مشهد أو اعتراض أو مقارنة محددة.",
+  ].join("\n");
+
   const system = [
     "انت كوبي رايتر مصري شاطر. بتكتب إعلانات بالعامية المصرية، من غير فصحى.",
     "الشحن مجاني للعميل — تقدر تقولها. الكوبون المسموح SAVE10 بس (خصم ٥٠ جنيه).",
@@ -112,6 +145,7 @@ export async function POST(request: Request) {
   let batches = 0;
   let dropped = 0;
   let rejected = 0;
+  let ideasRejected = 0;
   let failed = 0;
   let planned = 0;
 
@@ -125,6 +159,35 @@ export async function POST(request: Request) {
     planned += want;
     batches += 1;
 
+    // The idea comes first, and a weak idea is dropped before a line of copy is written.
+    const ideaPrompt = [
+      `المنتج: ${row.product_name ?? ""}`,
+      `القناة: ${channel}`,
+      "",
+      "لكل واحدة من الأفكار دي اكتب فكرة في سطر واحد + ليه تنفع للشريحة دي + أنهي اعتراض بتقفله + إيه المتوقع يحصل:",
+      ...picks.map((p, i) => `${i + 1}. الكونسبت: ${conceptFor(p.segment.key, undefined, i).title} · الشريحة: ${p.segment.title}`),
+      "",
+      "رجّع JSON array بس: [{\"concept\":\"\",\"line\":\"\",\"whyFits\":\"\",\"breaksObjection\":\"\",\"expected\":\"\"}]",
+    ].join("\n");
+
+    let ideas: Idea[] = [];
+    try {
+      ideas = parseIdeas(await call(ideaSystem, ideaPrompt, 900));
+    } catch {
+      ideas = [];
+    }
+    const keptIdeas: Idea[] = [];
+    for (const idea of ideas) {
+      const verdict = judgeIdea(idea, keptIdeas);
+      if (verdict.ok) keptIdeas.push(idea);
+      else ideasRejected += 1;
+    }
+    if (!keptIdeas.length) {
+      failed += want;
+      warnings.push(`batch ${batches}: مفيش فكرة عدّت الحكم`);
+      continue;
+    }
+
     const prompt = [
       `المنتج: ${row.product_name ?? ""}`,
       `القناة: ${channel}`,
@@ -133,7 +196,7 @@ export async function POST(request: Request) {
       brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 5000),
       "",
       "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA:",
-      ...picks.map((p, i) => `${i + 1}. فريمورك: ${p.framework.title} (${p.framework.structure.join(" → ")}) · نوع الهوك: ${p.hook.title} · الزاوية: ${p.angle.title} · الجمهور: ${p.segment.title} (ألمه: ${p.segment.pain}) · الاعتراض اللي تقفله: ${p.objection.objection}`),
+      ...keptIdeas.map((idea, i) => `${i + 1}. الفكرة: ${idea.line} · الكونسبت: ${idea.concept} · ليه تنفع: ${idea.whyFits} · بتقفل: ${idea.breaksObjection} · المتوقع: ${idea.expected}`),
       platformRules(channel).length ? `قواعد البلاتفورم (${channel}): ${platformRules(channel).join(" · ")}` : "",
       "",
       "ممنوع تكرار فكرة أو جملة من أي كوبي تانية. كل واحدة لازم تكون فكرة مستقلة.",
@@ -211,6 +274,8 @@ export async function POST(request: Request) {
   }
 
   const stats = consistency(all, corePromise);
+  const diversity = styleDiversity(all);
+  const cliches = clicheShare(all);
   const violationCounts: Record<string, number> = {};
   for (const copy of all) for (const v of copy.violations) {
     const key = v.split(":")[0]!.trim();
@@ -226,6 +291,9 @@ export async function POST(request: Request) {
     failed,
     duplicates_dropped: dropped,
     regenerated_clean: rejected,
+    ideas_rejected: ideasRejected,
+    style_diversity: diversity,
+    cliche_share: cliches.slice(0, 3),
     stored: all.length,
     total_stored: storedTotal.count ?? null,
     remaining: Math.max(0, requested - all.length),
