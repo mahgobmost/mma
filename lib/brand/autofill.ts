@@ -88,7 +88,8 @@ export function fillPlanFromAudit(audit: SiteAudit, productName?: string): FillR
   const brand = brandNameFrom(facts.title, url);
   if (brand) add("company.brand_name", brand, "FACT", facts.title ?? null);
   else missing("company.brand_name");
-  add("company.website", url, "FACT", null);
+  // The page itself is the evidence for its own address: the quote is what the page calls itself.
+  add("company.website", url, "FACT", facts.title ?? url);
   if (facts.metaDescription) add("company.category", facts.metaDescription.slice(0, 120), "FACT", facts.metaDescription);
   else missing("company.category", "الصفحة مفيهاش وصف (meta description) يقول المجال");
 
@@ -178,7 +179,8 @@ export function toneFrom(lines: string[]): string {
   if (!words.length) return "";
   const average = words.length / Math.max(1, lines.length);
   const exclamations = (text.match(/[!١!]/g) ?? []).length;
-  const imperatives = (text.match(/\b(اطلب|خدي|اشتر|احصل|اطلبي|جرب|كلمنا|تواصل)/g) ?? []).length;
+  // Arabic has no \b: a word boundary there matches nothing, so the words are counted as they are.
+  const imperatives = (text.match(/(اطلب|خدي|اشتر|احصل|اطلبي|جرب|كلمنا|تواصل)/g) ?? []).length;
   const parts: string[] = [];
   parts.push(average <= 12 ? "جمل قصيرة ومباشرة" : "جمل طويلة ووصفية");
   if (imperatives >= 2) parts.push("فيه نداء مباشر للشراء");
