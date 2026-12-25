@@ -131,6 +131,9 @@ export default function StudioPage() {
   const [tplName, setTplName] = useState("");
   const [tplMsg, setTplMsg] = useState<string | null>(null);
   const [openImported, setOpenImported] = useState<string | null>(null);
+  const [history, setHistory] = useState<Values[]>([]);
+  const [future, setFuture] = useState<Values[]>([]);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteMs, setPaletteMs] = useState<number | null>(null);
@@ -152,6 +155,11 @@ export default function StudioPage() {
         requestAnimationFrame(() => setPaletteMs(Math.round(performance.now() - started)));
       }
       if (event.key === "Escape") setPaletteOpen(false);
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -214,6 +222,20 @@ export default function StudioPage() {
   };
 
   useEffect(() => {
+    // Autosave: the editor keeps what she typed, and says so.
+    setSaveState("saving");
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+        setSaveState("saved");
+      } catch {
+        setSaveState("idle");
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [values]);
+
+  useEffect(() => {
     void loadTemplates(sourceId);
     void loadPriceState(sourceId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,13 +250,39 @@ export default function StudioPage() {
     }
   }, []);
 
+  const commit = (next: Values) => {
+    setHistory((h) => [...h.slice(-49), values]);
+    setFuture([]);
+    setValues(next);
+  };
+
+  const undo = () => {
+    setHistory((h) => {
+      if (!h.length) return h;
+      const previous = h[h.length - 1]!;
+      setFuture((f) => [values, ...f].slice(0, 50));
+      setValues(previous);
+      return h.slice(0, -1);
+    });
+  };
+
+  const redo = () => {
+    setFuture((f) => {
+      if (!f.length) return f;
+      const [next, ...rest] = f;
+      setHistory((h) => [...h.slice(-49), values]);
+      setValues(next!);
+      return rest;
+    });
+  };
+
   const set = (key: string, value: string | number | boolean | string[]) => {
     if (key === "activity") {
       // Picking a preset is the instruction: its defaults land on top, and every edit after that wins.
-      setValues((v) => ({ ...v, ...presetDefaults(String(value)), activity: String(value) }));
+      commit({ ...values, ...presetDefaults(String(value)), activity: String(value) });
       return;
     }
-    setValues((v) => ({ ...v, [key]: value }));
+    commit({ ...values, [key]: value });
   };
 
   const query = useMemo(() => {
@@ -328,6 +376,11 @@ export default function StudioPage() {
           {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
         </p>
 
+        <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 8px", fontSize: 11, color: "#5a6472" }}>
+          <span style={{ color: saveState === "saved" ? "#0b7a3b" : "#8a5a00" }}>{saveState === "saving" ? "بيحفظ…" : saveState === "saved" ? "اتحفظ" : "—"}</span>
+          <button onClick={undo} disabled={!history.length} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: history.length ? "pointer" : "default", opacity: history.length ? 1 : .5 }}>تراجع</button>
+          <button onClick={redo} disabled={!future.length} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: future.length ? "pointer" : "default", opacity: future.length ? 1 : .5 }}>إعادة</button>
+        </div>
         {metrics && (
           <p style={{ fontSize: 11, margin: "0 0 8px", color: metrics.overflow > 1 ? "#a11" : "#0b7a3b" }}>
             قياس 390: الهيرو {metrics.heroRatio}× الشاشة · الزرار عند {metrics.ctaTop}px من {metrics.fold} · مقاسه {metrics.ctaHeight}px
