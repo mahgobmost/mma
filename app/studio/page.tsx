@@ -129,6 +129,7 @@ export default function StudioPage() {
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; activity: string | null; options: Values }>>([]);
   const [tplName, setTplName] = useState("");
   const [tplMsg, setTplMsg] = useState<string | null>(null);
+  const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null } | null>(null);
 
   const token = async (): Promise<string | null> => {
     const { supabase } = await import("@/lib/supabase");
@@ -180,8 +181,21 @@ export default function StudioPage() {
     }
   };
 
+  const loadPriceState = async (id: string) => {
+    try {
+      const access = await token();
+      if (!access) return;
+      const res = await fetch(`/api/products/sync?sourceId=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${access}` } });
+      const json = (await res.json()) as { ok?: boolean; price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null };
+      if (json.ok) setPriceState(json);
+    } catch {
+      /* the price line is information, never a blocker */
+    }
+  };
+
   useEffect(() => {
     void loadTemplates(sourceId);
+    void loadPriceState(sourceId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
 
@@ -253,6 +267,14 @@ export default function StudioPage() {
           {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
         </p>
 
+        {priceState?.storeUrl && (
+          <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "#0b7a3b" }}>
+            {priceState.priceStale
+              ? "السعر غير محدّث — آخر محاولة قراءة من المتجر فشلت"
+              : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
+            {priceState.priceCheckedAt ? ` · آخر فحص ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG")}` : ""}
+          </p>
+        )}
         <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", fontSize: 11, marginBottom: 10 }} />
 
         {GROUPS.map((group) => {
