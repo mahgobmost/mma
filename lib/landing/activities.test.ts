@@ -26,7 +26,9 @@ describe("activity presets", () => {
   });
 
   it("keeps the merchant's own choice over the preset", () => {
-    const merged = applyActivity("beauty", { theme: "a", accentColor: "#123456" });
+    // The settings bag is loosely typed on purpose: the panel holds whatever the schema holds.
+    const chosen: Record<string, unknown> = { theme: "a", accentColor: "#123456" };
+    const merged = applyActivity("beauty", chosen);
     expect(merged.theme).toBe("a");
     expect(merged.accentColor).toBe("#123456");
     expect(merged.palette).toBe("navy-rose");
