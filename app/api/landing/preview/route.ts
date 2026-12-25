@@ -80,6 +80,9 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showCountdown: bool("showCountdown", true),
     showStock: bool("showStock", true),
     offerEndsAt: params.get("offerEndsAt") ?? "",
+    metaPixelId: params.get("metaPixelId") ?? "",
+    tiktokPixelId: params.get("tiktokPixelId") ?? "",
+    ga4Id: params.get("ga4Id") ?? "",
     // Wave one of the imported settings travels the same way, so the preview matches publish.
     lineColor: params.get("lineColor") ?? undefined,
     panelColor: params.get("panelColor") ?? undefined,

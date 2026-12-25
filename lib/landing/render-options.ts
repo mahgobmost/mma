@@ -77,6 +77,8 @@ export type RenderOptions = {
   showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
   /** Counters: the offer's own end time, set by the merchant; nothing is counted from thin air. */
   offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
+  /** Measurement: the merchant's own pixels, fired only when she set them. */
+  metaPixelId?: string; tiktokPixelId?: string; ga4Id?: string;
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
@@ -373,7 +375,11 @@ h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:any
 .btn{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
-</style></head><body>
+</style>
+${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}
+${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
+${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
+</head><body>
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
 <header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
 <div class="wrap">
@@ -449,6 +455,12 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
       var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, total: currentBundle(), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address, coupon: data.coupon || null }) });
       var json = await res.json();
       if (json.ok) {
+        try {
+          var value = currentBundle(), currency = "EGP";
+          if (window.fbq) { fbq('track', 'Lead'); fbq('track', 'Purchase', { value: value, currency: currency }); }
+          if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
+          if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }
+        } catch (e) { /* a pixel that cannot fire never blocks the order */ }
         form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">وصلنا طلبك ✅</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام.</p></div>';
         sticky.classList.remove("show");
       } else { msg.className = "msg err"; msg.textContent = json.message || "مقدرناش نسجّل الطلب — جرّبي تاني."; }
