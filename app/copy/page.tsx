@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { toArabicDigits } from "@/lib/text/digits";
 import { supabase } from "@/lib/supabase";
 
 type Row = { id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[]; channel: string; created_at: string };
@@ -40,10 +41,10 @@ function Copies() {
               <h3 className="text-sm font-semibold">#{rows.length - i} · {row.channel}</h3>
               <span className="text-xs text-muted">{(row.violations ?? []).length === 0 ? "نضيف" : row.violations.join(" · ")}</span>
             </div>
-            <p className="mt-1 text-sm font-semibold">{row.hook}</p>
-            <p className="mt-1 text-xs">{row.body}</p>
-            <p className="mt-1 text-xs font-semibold">{row.cta}</p>
-            {row.core_promise && <p className="mt-1 text-xs text-muted">الوعد: {row.core_promise}</p>}
+            <p className="mt-1 text-sm font-semibold">{toArabicDigits(row.hook)}</p>
+            <p className="mt-1 text-xs">{toArabicDigits(row.body)}</p>
+            <p className="mt-1 text-xs font-semibold">{toArabicDigits(row.cta)}</p>
+            {row.core_promise && <p className="mt-1 text-xs text-muted">الوعد: {toArabicDigits(row.core_promise)}</p>}
           </article>
         ))}
         {rows.length === 0 && <p className="text-xs text-muted">مفيش كوبيز متخزنة للمشروع ده.</p>}
