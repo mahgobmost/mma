@@ -41,6 +41,12 @@ export type StageInput = {
   priorOutputs?: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }>;
   /** Stages earlier in this run that are flagged: this output is built on them. */
   builtOnFlagged?: string[];
+  /**
+   * What the company already decided works, and what it is trying to achieve. Both are read by
+   * every stage: a rule the agents never see is a rule nobody follows.
+   */
+  playbooks?: Array<{ kind: string; title: string; body: string }>;
+  ceoMemory?: Array<{ kind: string; statement: string; metric?: string | null; target?: number | null }>;
 };
 
 /**
@@ -579,6 +585,22 @@ export function buildUserPrompt(input: StageInput): string {
     "سياق البراند برين (المصدر الوحيد للحقيقة):",
     brain,
   ];
+
+  if (input.ceoMemory && input.ceoMemory.length) {
+    parts.push(
+      "",
+      "ذاكرة الإدارة (كل قرار لازم يتوافق معاها، وأي تعارض تقوله صريح):",
+      ...input.ceoMemory.map((m) => `- ${m.kind}: ${m.statement}${m.metric ? ` · ${m.metric}${m.target !== null && m.target !== undefined ? ` = ${m.target}` : ""}` : ""}`),
+    );
+  }
+
+  if (input.playbooks && input.playbooks.length) {
+    parts.push(
+      "",
+      "قواعد الشركة المجرّبة (اتبعها زي ما هي، ومتناقضهاش من غير ما تقول السبب):",
+      ...input.playbooks.map((b) => `- [${b.kind}] ${b.title}: ${b.body.slice(0, 400)}`),
+    );
+  }
 
   if (input.priorOutputs && input.priorOutputs.length) {
     const lines = input.priorOutputs.map((o) => {

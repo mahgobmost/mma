@@ -490,3 +490,23 @@ describe("the three defects that shipped in a real output are now refused", () =
     expect(text).toMatch(/الفصحى[\s\S]*أقصى 5/);
   });
 });
+
+describe("the company's own rules reach the stage", () => {
+  it("puts CEO memory and playbooks into the prompt", () => {
+    const prompt = buildUserPrompt({
+      ...input,
+      ceoMemory: [{ kind: "quarterly_goal", statement: "نضاعف الطلبات", metric: "orders", target: 500 }],
+      playbooks: [{ kind: "media_buying_playbook", title: "ابدأ بالميتا", body: "اختبر ٣ كرياتيف قبل التوسع" }],
+    });
+    expect(prompt).toContain("ذاكرة الإدارة");
+    expect(prompt).toContain("نضاعف الطلبات");
+    expect(prompt).toContain("قواعد الشركة");
+    expect(prompt).toContain("اختبر ٣ كرياتيف قبل التوسع");
+  });
+
+  it("says nothing when there is nothing to say", () => {
+    const prompt = buildUserPrompt(input);
+    expect(prompt).not.toContain("ذاكرة الإدارة");
+    expect(prompt).not.toContain("قواعد الشركة");
+  });
+});

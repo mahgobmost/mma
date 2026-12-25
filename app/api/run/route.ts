@@ -359,6 +359,15 @@ export async function POST(request: Request) {
     cfAi = undefined;
   }
   const provider = createProvider(process.env, cfAi);
+
+  // What the company already decided works, and what it is trying to achieve. Read here, once,
+  // and handed to the stage: a playbook nobody passes to the model is a document, not a rule.
+  const [playbookRows, ceoRows] = await Promise.all([
+    sb.from("playbooks").select("kind,title,body").eq("workspace_id", runRow.data.workspace_id).eq("status", "active").limit(20),
+    sb.from("ceo_memory").select("kind,statement,metric,target").eq("workspace_id", runRow.data.workspace_id).eq("status", "active").limit(20),
+  ]);
+  const playbooks = (playbookRows.data ?? []) as Array<{ kind: string; title: string; body: string }>;
+  const ceoMemory = (ceoRows.data ?? []) as Array<{ kind: string; statement: string; metric: string | null; target: number | null }>;
   const releaseStage = async (reason: string) => {
     // Any path out of this handler that is not a recorded result leaves the stage
     // retryable instead of stuck in `running` forever.
@@ -372,7 +381,7 @@ export async function POST(request: Request) {
   let result: Awaited<ReturnType<typeof executeStage>>;
   try {
     result = await executeStage(
-      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs },
+      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks, ceoMemory },
       { provider, judge: provider, limit },
     );
   } catch (err) {
