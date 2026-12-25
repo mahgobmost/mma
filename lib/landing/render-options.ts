@@ -236,9 +236,9 @@ export function renderLanding(
     <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم ${off}%</span>` : ""}</div>
     ${facts.rating && showRating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
-    <p class="trustline">${esc(trust.slice(0, 3).join(" · "))}</p>
   </div>
-</section>`,
+</section>
+<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`,
     features: `<section><h2>ليه ${esc(facts.name)}</h2>
   ${o.features === "icons"
     ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(clean(b))}</b></div></div>`).join("")}</div>`
@@ -339,7 +339,7 @@ body.sticky-on .wa{display:none}
 footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
 ${skin.head}
-@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:8px}h1{font-size:19px;margin:0 0 2px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:21vh;object-fit:cover}.hero-full img{max-height:21vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
+@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:8px}h1{font-size:19px;margin:0 0 2px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:20vh;object-fit:cover}.hero-full img{max-height:20vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:4px 0}.hero .btn{margin:6px 0}.hero-trust{margin:0 0 8px;padding:0 16px}}
 /* text never runs past its container, whatever size the merchant picked */
 h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:none;white-space:normal}
 .btn{max-width:100%;overflow-wrap:anywhere}
