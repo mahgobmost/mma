@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
+import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -129,6 +130,7 @@ export default function StudioPage() {
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; activity: string | null; options: Values }>>([]);
   const [tplName, setTplName] = useState("");
   const [tplMsg, setTplMsg] = useState<string | null>(null);
+  const [openImported, setOpenImported] = useState<string | null>(null);
   const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null } | null>(null);
 
   const token = async (): Promise<string | null> => {
@@ -318,6 +320,41 @@ export default function StudioPage() {
           <button onClick={() => { setValues(schemaDefaults()); setSaved(null); localStorage.removeItem(STORAGE_KEY); }} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}>افتراضي</button>
         </div>
         {saved && <p style={{ fontSize: 11, color: "#0b7a3b", margin: "6px 0 0" }}>اتحفظت في المتصفح {saved}</p>}
+
+        <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+          <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>إعدادات المنصتين (مستوردة)</p>
+          <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 6px" }}>
+            {importedStats().settings} خيار في {importedStats().groups} مجموعة · مطبّق هنا: {importedStats().live} · غير مدعوم: {importedStats().unsupported}
+            {importedStats().unconfirmed ? ` · ${importedStats().unconfirmed} افتراضي غير مؤكد` : ""}
+          </p>
+          <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+            {importedCatalogue().map((group) => (
+              <div key={group.key} style={{ borderBottom: "1px solid #f4f6fa" }}>
+                <button
+                  onClick={() => setOpenImported(openImported === group.key ? null : group.key)}
+                  style={{ width: "100%", display: "flex", justifyContent: "space-between", gap: 6, background: "none", border: "none", padding: "6px 8px", font: "inherit", fontSize: 11, cursor: "pointer", textAlign: "right" }}
+                >
+                  <span>{group.label}</span>
+                  <span style={{ color: "#5a6472" }}>{group.settings.length}</span>
+                </button>
+                {openImported === group.key && (
+                  <ul style={{ listStyle: "none", margin: 0, padding: "0 8px 6px" }}>
+                    {group.settings.map((setting, i) => (
+                      <li key={`${group.key}-${i}`} style={{ display: "flex", gap: 6, alignItems: "center", padding: "2px 0", fontSize: 11 }}>
+                        <span style={{ flex: 1, direction: "ltr", textAlign: "right" }}>{setting.label}</span>
+                        <span style={{ color: "#5a6472" }}>{setting.type}</span>
+                        <span style={{ borderRadius: 6, padding: "0 6px", background: setting.support === "live" ? "#e7f6ec" : "#f1f2f4", color: setting.support === "live" ? "#0b7a3b" : "#8b95a6" }}>
+                          {setting.support === "live" ? `مطبّق: ${setting.field}` : "غير مدعوم"}
+                        </span>
+                        {setting.unconfirmed && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 6, padding: "0 6px" }}>افتراضي غير مؤكد</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
 
         <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
           <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 6px" }}>القوالب</p>
