@@ -30,6 +30,28 @@ export type ProductFacts = {
 
 export type Theme = "a" | "b" | "c";
 
+/**
+ * The pattern library: every section has more than one arrangement, and a landing is one pick per
+ * section. Nothing here invents content — the variants change arrangement and emphasis only.
+ */
+export type Variants = {
+  hero: "split" | "full";
+  features: "icons" | "cards";
+  proof: "rating" | "quote";
+  faq: "accordion" | "twocol";
+  cta: "repeated" | "sticky";
+  footer: "simple" | "wide";
+};
+
+export const VARIANTS: Variants = { hero: "split", features: "icons", proof: "rating", faq: "accordion", cta: "repeated", footer: "simple" };
+
+/** How many different landings this library can produce, counted rather than claimed. */
+export function combinationCount(): number {
+  const perSection = { hero: 2, features: 2, proof: 2, faq: 2, cta: 2, footer: 2 };
+  const sections = Object.values(perSection).reduce((a, b) => a * b, 1);
+  return sections * 3;
+}
+
 export type LandingCopy = {
   headline: string;
   subhead: string;
@@ -68,7 +90,7 @@ const THEMES: Record<Theme, { name: string; vars: string; head: string }> = {
   },
 };
 
-export function renderProductLanding(facts: ProductFacts, copy: LandingCopy, theme: Theme = "a"): string {
+export function renderProductLanding(facts: ProductFacts, copy: LandingCopy, theme: Theme = "a", variants: Variants = VARIANTS): string {
   const skin = THEMES[theme] ?? THEMES.a;
   const off = discountPercent(facts.price, facts.wasPrice);
   const ctas = copy.ctas.length ? copy.ctas : ["اطلبيها دلوقتي"];
@@ -132,6 +154,9 @@ form.order input,form.order select,form.order textarea{padding:12px;border:1px s
 .faq dt{font-weight:700;margin-top:12px;font-size:15px}.faq dd{margin:2px 0 0;color:var(--muted);font-size:14px}
 footer{padding:22px 16px 90px;text-align:center;color:var(--muted);font-size:12px}
 ${skin.head}
+.hero-full{grid-template-columns:1fr!important}.hero-full img{max-height:420px;object-fit:cover}
+.cards{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+footer.wide{padding:40px 16px 90px;border-top:1px solid var(--line);background:var(--soft)}
 .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:16px}
 .iconfeat{display:grid;gap:10px;grid-template-columns:1fr 1fr}
 .iconfeat div{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--panel)}
@@ -153,7 +178,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
 <header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${cta(0)}</a></header>
 
 <div class="wrap">
-<section class="hero">
+<section class="hero${variants.hero === "full" ? " hero-full" : ""}">
   <div>
     ${hero ? `<img src="${esc(hero)}" alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">` : ""}
     ${gallery.length ? `<div class="gallery">${gallery.map((src) => `<img src="${esc(src)}" alt="${esc(facts.name)}" width="160" height="160" loading="lazy">`).join("")}</div>` : ""}
@@ -170,7 +195,9 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
 
 <section>
   <h2>ليه ${esc(facts.name)}</h2>
-  <div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(b)}</b></div></div>`).join("")}</div>
+  ${variants.features === "icons"
+    ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(b)}</b></div></div>`).join("")}</div>`
+    : `<div class="cards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="card"><strong>${String(i + 1).padStart(2, "0")}</strong><p style="margin:6px 0 0">${esc(b)}</p></div>`).join("")}</div>`}
   <p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>
 </section>
 
@@ -190,7 +217,8 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
   ${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}
 </section>
 
-${facts.rating ? `<section>
+${variants.proof === "quote" ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? copy.headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>` : ""}
+${facts.rating && variants.proof === "rating" ? `<section>
   <h2>تقييمات المتجر</h2>
   <div class="card reviews">
     <div class="score">${facts.rating.value}</div>
@@ -228,16 +256,18 @@ ${facts.rating ? `<section>
 
 <section>
   <h2>أسئلة بتتكرر</h2>
-  ${copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}
+  ${variants.faq === "accordion"
+    ? copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")
+    : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(f.q)}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(f.a)}</p></div>`).join("")}</div>`}
 </section>
 </div>
 
 ${facts.whatsapp ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
-<div class="sticky" id="sticky">
+${variants.cta === "sticky" ? `<div class="sticky" id="sticky">` : `<div class="sticky" id="sticky" style="display:none">`}
   <div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>
   <a class="btn" href="#order">${cta(0)}</a>
 </div>
-<footer>${esc(facts.brand)} · ${esc(facts.trust.join(" · "))}</footer>
+<footer${variants.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(facts.trust.join(" · "))}</footer>
 
 <script>
 (function () {

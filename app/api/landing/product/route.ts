@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
-import { discountPercent, renderProductLanding, type LandingCopy, type ProductFacts } from "../../../../lib/landing/product";
+import { VARIANTS, combinationCount, discountPercent, renderProductLanding, type LandingCopy, type ProductFacts, type Variants } from "../../../../lib/landing/product";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +61,7 @@ export async function POST(request: Request) {
     rating?: { value: number; count: number };
     whatsapp?: string;
     theme?: string;
+    variants?: Record<string, string>;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -210,7 +211,21 @@ export async function POST(request: Request) {
   }
 
   const theme = (["a", "b", "c"] as const).includes((body.theme ?? "a") as "a") ? ((body.theme ?? "a") as "a" | "b" | "c") : "a";
-  const html = renderProductLanding(facts, copy, theme).replace(
+  // One pick per section, validated against what the library actually has.
+  const wanted = body.variants ?? {};
+  const pick = <K extends keyof Variants>(key: K, allowed: Array<Variants[K]>): Variants[K] => {
+    const value = wanted[key] as Variants[K] | undefined;
+    return value && allowed.includes(value) ? value : VARIANTS[key];
+  };
+  const variants: Variants = {
+    hero: pick("hero", ["split", "full"]),
+    features: pick("features", ["icons", "cards"]),
+    proof: pick("proof", ["rating", "quote"]),
+    faq: pick("faq", ["accordion", "twocol"]),
+    cta: pick("cta", ["repeated", "sticky"]),
+    footer: pick("footer", ["simple", "wide"]),
+  };
+  const html = renderProductLanding(facts, copy, theme, variants).replace(
     "<script>",
     `<script>window.__LANDING_ID__ = "__LANDING_ID__";</script><script>`,
   );
@@ -242,6 +257,8 @@ export async function POST(request: Request) {
     model,
     discount: discountPercent(facts.price, facts.wasPrice),
     theme,
+    variants,
+    combinations: combinationCount(),
     sections: ["strip", "header", "hero", "benefits", "compare", "specs", "reviews", "trust", "order", "faq", "sticky", "footer"],
     facts: { name: facts.name, price: facts.price, wasPrice: facts.wasPrice, images: facts.images.length, specs: facts.specs.length, faqs: copy.faqs.length, benefits: copy.benefits.length },
   });
