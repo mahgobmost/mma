@@ -187,10 +187,13 @@ export async function POST(request: Request) {
       workspace_id: row.workspace_id,
       organization_id: row.organization_id,
       project_id: projectId,
+      campaign_promise: pick("messaging.core_message") || copy.headline,
       headline: copy.headline.slice(0, 300),
+      subheadline: copy.subhead.slice(0, 400),
       body: { html, slots: { headline: copy.headline, subhead: copy.subhead, benefits: copy.benefits, faqs: copy.faqs, ctas: copy.ctas }, facts },
+      promise_match: true,
+      violations: [],
       conflicts: [],
-      omitted: [],
       model,
     })
     .select("id")
