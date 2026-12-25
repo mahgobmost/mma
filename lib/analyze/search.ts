@@ -84,9 +84,18 @@ const stripTags = (html: string): string =>
 
 const TIMEOUT_MS = 6000;
 
+/** A timeout that some runtimes do not have must not take the whole call down. */
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  try {
+    return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function brave(query: string, limit: number, key: string): Promise<SearchOutcome> {
   const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${limit}`;
-  const res = await fetch(url, { headers: { accept: "application/json", "x-subscription-token": key }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await fetch(url, { headers: { accept: "application/json", "x-subscription-token": key }, signal: timeoutSignal(TIMEOUT_MS) });
   if (!res.ok) {
     // A refused key is named, not turned into an empty result set: an empty market read as a
     // real one is worse than a search that says it never ran.
@@ -104,7 +113,7 @@ async function brave(query: string, limit: number, key: string): Promise<SearchO
 async function duckduckgo(query: string, limit: number): Promise<SearchOutcome> {
   const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
     headers: { "user-agent": UA, accept: "text/html" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: timeoutSignal(TIMEOUT_MS),
   });
   if (!res.ok) return { query, provider: "duckduckgo", results: [], error: `ddg_${res.status}` };
   const html = await res.text();
@@ -145,7 +154,7 @@ const looksBlocked = (html: string): boolean => BLOCK_MARKERS.some((m) => m.test
 async function duckduckgoLite(query: string, limit: number): Promise<SearchOutcome> {
   const res = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
     headers: { "user-agent": UA, accept: "text/html" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: timeoutSignal(TIMEOUT_MS),
   });
   const html = await res.text();
   if (!res.ok) return { query, provider: "duckduckgo_lite", results: [], error: `ddg_lite_${res.status}` };
@@ -178,7 +187,7 @@ async function duckduckgoLite(query: string, limit: number): Promise<SearchOutco
 async function bingRss(query: string, limit: number): Promise<SearchOutcome> {
   const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss&count=${limit}`, {
     headers: { "user-agent": UA, accept: "application/rss+xml, application/xml, text/xml" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: timeoutSignal(TIMEOUT_MS),
   });
   const text = await res.text();
   if (!res.ok) return { query, provider: "bing_rss", results: [], error: `bing_${res.status}` };
@@ -208,16 +217,27 @@ export async function searchWeb(query: string, opts: { limit?: number; key?: str
   // A refused key is worth knowing about, but it must not take the feature down. The keyless
   // providers are tried in order and the first one that answers is the one named.
   if (key) {
-    const braveOutcome = await brave(query, limit, key);
-    if (braveOutcome.results.length || !braveOutcome.error) return braveOutcome;
-    tried.push(braveOutcome.error ?? "brave_empty");
+    try {
+      const braveOutcome = await brave(query, limit, key);
+      if (braveOutcome.results.length || !braveOutcome.error) return braveOutcome;
+      tried.push(braveOutcome.error ?? "brave_empty");
+    } catch (err) {
+      tried.push(`brave_threw:${(err instanceof Error ? err.message : String(err)).slice(0, 60)}`);
+    }
   }
 
   // Relevance gate: a page about the word is not evidence about the product. A provider that
   // returns nothing relevant has not answered, so the next one is tried.
   const terms = coreTerms(query);
   for (const provider of [duckduckgo, duckduckgoLite, bingRss]) {
-    const outcome = await provider(query, limit);
+    let outcome: SearchOutcome;
+    try {
+      outcome = await provider(query, limit);
+    } catch (err) {
+      // A provider that throws is a provider that did not answer; the next one still gets its turn.
+      tried.push(`${provider.name}_threw:${(err instanceof Error ? err.message : String(err)).slice(0, 60)}`);
+      continue;
+    }
     const relevant = outcome.results.filter((r) => isRelevant(r, terms));
     if (relevant.length >= MIN_RELEVANT) return { ...outcome, results: relevant, fallback: true, tried };
     tried.push(`${outcome.provider}_${relevant.length}_relevant_of_${outcome.results.length}`);
