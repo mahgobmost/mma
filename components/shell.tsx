@@ -14,6 +14,7 @@ const NAV = [
   { href: "/builder", label: "بناء وكيل" },
   { href: "/dashboard", label: "لوحة القيادة" },
   { href: "/plugins", label: "البلاگنز" },
+  { href: "/graph", label: "خريطة البرين" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },
