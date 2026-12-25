@@ -173,8 +173,10 @@ export async function POST(request: Request) {
   // A benefit that talks about tracking a child belongs to another product: the writer drifts to
   // the category, so anything that is not this watch is dropped and replaced from its own specs.
   const offProduct = /(طفلك|أطفال|اطفال|تتبع|مدرسه|مدرسة|الطفل)/;
-  copy.benefits = copy.benefits.filter((line) => !offProduct.test(line));
-  copy.faqs = copy.faqs.filter((item) => !offProduct.test(item.q + " " + item.a));
+  // «مقاومة للمياه برقم ٤٩» reads like a serial number; the figure stands on its own.
+  const tidy = (line: string): string => line.replace(/\s*برقم\s*/g, " ").replace(/\s+رقم\s+(?=[0-9٠-٩])/g, " ").replace(/\s+/g, " ").trim();
+  copy.benefits = copy.benefits.filter((line) => !offProduct.test(line)).map(tidy);
+  copy.faqs = copy.faqs.filter((item) => !offProduct.test(item.q + " " + item.a)).map((item) => ({ q: tidy(item.q), a: tidy(item.a) }));
   for (const spec of facts.specs) {
     if (copy.benefits.length >= 6) break;
     const line = `${spec.label}: ${spec.value}`;
