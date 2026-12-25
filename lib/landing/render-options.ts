@@ -339,7 +339,7 @@ body.sticky-on .wa{display:none}
 footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
 ${skin.head}
-@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
+@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:8px}h1{font-size:19px;margin:0 0 2px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:24vh;object-fit:cover}.hero-full img{max-height:24vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
 /* text never runs past its container, whatever size the merchant picked */
 h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:none;white-space:normal}
 .btn{max-width:100%;overflow-wrap:anywhere}
