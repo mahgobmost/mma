@@ -19,8 +19,12 @@ export type PriorOutput = {
   missing: string[];
 };
 
-/** Stages whose job is to quote other stages' words back at them. */
-const QUOTING_STAGES = new Set(["agent_26", "agent_21"]);
+/**
+ * Stages whose job is to write the offending word down: the critic and the QA officer quote it to
+ * name it, and the brand-limits stage is the one that decides which words are banned in the first
+ * place. Enforcing the list on the stage that writes it would refuse its whole job.
+ */
+const QUOTING_STAGES = new Set(["agent_26", "agent_21", "agent_24"]);
 
 function normalize(text: string): string {
   return String(text ?? "")
