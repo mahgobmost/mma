@@ -174,7 +174,7 @@ export function renderLanding(
   const trust = (facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)]).map((t) => clean(t));
   const heroIndex = Math.max(0, Math.min((o.heroImage ?? 0), Math.max(facts.images.length - 1, 0)));
   const hero = facts.images[heroIndex];
-  const gallery = facts.images.filter((_, i) => i !== heroIndex).slice(0, 3);
+  const gallery = facts.images.filter((_, i) => i !== heroIndex).slice(0, 4);
   // Demo photography ships at three widths; anything else keeps a single source.
   const srcSet = (src: string): string => {
     const match = src.match(/^(\/demo\/[a-z0-9-]+)\.jpg$/i);
@@ -248,7 +248,7 @@ export function renderLanding(
     hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
   <div class="hero-media">
     ${(() => {
-      const shots = [hero, ...gallery].filter(Boolean).slice(0, 3) as string[];
+      const shots = [hero, ...gallery].filter(Boolean).slice(0, 4) as string[];
       if (shots.length === 0) return "";
       if (shots.length === 1) return `<img src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
       const captions = [esc(pick(bank.offer, o.offerIndex) ?? ""), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? "")];
