@@ -182,5 +182,5 @@ export const ACTIVITY_MAP: Record<string, Activity> = Object.fromEntries(ACTIVIT
 export function applyActivity<T extends Record<string, unknown>>(activity: string | null | undefined, values: T): T & { activity?: string } {
   const preset = activity ? ACTIVITY_MAP[activity] : undefined;
   if (!preset) return { ...values };
-  return { ...(preset.defaults as Record<string, unknown>), ...values } as T & { activity?: string };
+  return { ...(preset.defaults as Record<string, unknown>), ...values } as unknown as T & { activity?: string };
 }
