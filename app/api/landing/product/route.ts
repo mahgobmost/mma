@@ -213,17 +213,17 @@ export async function POST(request: Request) {
   const theme = (["a", "b", "c"] as const).includes((body.theme ?? "a") as "a") ? ((body.theme ?? "a") as "a" | "b" | "c") : "a";
   // One pick per section, validated against what the library actually has.
   const wanted = body.variants ?? {};
-  const pick = <K extends keyof Variants>(key: K, allowed: Array<Variants[K]>): Variants[K] => {
+  const pickVariant = <K extends keyof Variants>(key: K, allowed: Array<Variants[K]>): Variants[K] => {
     const value = wanted[key] as Variants[K] | undefined;
     return value && allowed.includes(value) ? value : VARIANTS[key];
   };
   const variants: Variants = {
-    hero: pick("hero", ["split", "full"]),
-    features: pick("features", ["icons", "cards"]),
-    proof: pick("proof", ["rating", "quote"]),
-    faq: pick("faq", ["accordion", "twocol"]),
-    cta: pick("cta", ["repeated", "sticky"]),
-    footer: pick("footer", ["simple", "wide"]),
+    hero: pickVariant("hero", ["split", "full"]),
+    features: pickVariant("features", ["icons", "cards"]),
+    proof: pickVariant("proof", ["rating", "quote"]),
+    faq: pickVariant("faq", ["accordion", "twocol"]),
+    cta: pickVariant("cta", ["repeated", "sticky"]),
+    footer: pickVariant("footer", ["simple", "wide"]),
   };
   const html = renderProductLanding(facts, copy, theme, variants).replace(
     "<script>",
