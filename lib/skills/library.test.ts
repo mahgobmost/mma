@@ -4,15 +4,15 @@ import { describe, expect, it } from "vitest";
 import { CLICHES, LIBRARY, combine, clicheHits, normalizeArabic, platformGuidance, retrieve } from "./library";
 
 describe("skill library", () => {
-  it("counts every file from itself, 1227 items in all", () => {
+  it("counts every file from itself, 1547 items in all", () => {
     expect(LIBRARY.hooks).toBe(400);
     expect(LIBRARY.angles).toBe(180);
     expect(LIBRARY.frameworks).toBe(60);
-    expect(LIBRARY.segments).toBe(100);
-    expect(LIBRARY.objections).toBe(180);
+    expect(LIBRARY.segments).toBe(200);
+    expect(LIBRARY.objections).toBe(400);
     expect(LIBRARY.platforms).toBe(7);
     expect(LIBRARY.cliches).toBe(300);
-    expect(LIBRARY.total).toBe(1227);
+    expect(LIBRARY.total).toBe(1547);
   });
 
   it("retrieves pools that fit the request, never the whole library", () => {
