@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { sourceId?: string; activity?: string; options?: Partial<RenderOptions> };
+  let body: { sourceId?: string; activity?: string; options?: Partial<RenderOptions> & { activity?: string } };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   if (!slots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
 
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
-  const asked = body.activity ?? (body.options as { activity?: string } | undefined)?.activity ?? "";
+  const asked = body.activity ?? body.options?.activity ?? "";
   const options = applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Partial<RenderOptions>;
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
