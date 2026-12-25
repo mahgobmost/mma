@@ -35,8 +35,8 @@ describe("buildBrainGraph", () => {
     ]);
     const values = g.nodes.filter((n) => n.kind === "value");
     expect(values).toHaveLength(2);
-    expect(values[0].label).toBe("699");
-    expect(values[1].label).toContain("1300");
+    expect(values[0]?.label).toBe("699");
+    expect(values[1]?.label).toContain("1300");
   });
 
   it("keeps a node per row instead of duplicating edges", () => {
