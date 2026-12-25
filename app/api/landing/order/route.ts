@@ -28,11 +28,9 @@ export async function POST(request: Request) {
   }
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const written = await sb
-    .from("landing_orders")
-    .insert({ landing_id: landingId || null, name, phone, governorate, address, bundle })
-    .select("id")
-    .maybeSingle();
+  // No returning clause: reading the row back needs a select policy, and a visitor placing an order
+  // has no business reading orders. The insert alone is the proof the order landed.
+  const written = await sb.from("landing_orders").insert({ landing_id: landingId || null, name, phone, governorate, address, bundle });
   if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
-  return NextResponse.json({ ok: true, id: (written.data as { id: string }).id });
+  return NextResponse.json({ ok: true });
 }
