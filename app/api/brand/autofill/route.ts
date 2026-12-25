@@ -12,7 +12,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { auditSite, parseHtml } from "../../../../lib/analyze/site";
-import { fillPlanFromAudit } from "../../../../lib/brand/autofill";
+import { fillPlanFromAudit, type BrandProposal } from "../../../../lib/brand/autofill";
+import { fillPlanFromSearch } from "../../../../lib/brand/search-fill";
+import { brainQueries, searchWeb, type SearchOutcome } from "../../../../lib/analyze/search";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +32,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
-  let body: { projectId?: string; url?: string; productName?: string };
+  let body: { projectId?: string; url?: string; productName?: string; withSearch?: boolean };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -78,7 +80,41 @@ export async function POST(request: Request) {
 
   const facts = parseHtml(html, url);
   const audit = auditSite(facts);
-  const plan = fillPlanFromAudit(audit, body.productName?.trim() || String(projectRow.product_name ?? ""));
+  const pagePlan = fillPlanFromAudit(audit, body.productName?.trim() || String(projectRow.product_name ?? ""));
+  const brand = pagePlan.proposals.find((p) => p.field === "company.brand_name")?.value ?? String(projectRow.product_name ?? "");
+
+  // The search pass answers what a page cannot: who competes for the same query, what people
+  // search for, and what a market complains about — each with the snippet it came from.
+  const outcomes: SearchOutcome[] = [];
+  if (body.withSearch !== false) {
+    const queries = brainQueries({
+      brand,
+      category: pagePlan.proposals.find((p) => p.field === "company.category")?.value ?? null,
+      country: "مصر",
+      product: body.productName?.trim() || String(projectRow.product_name ?? brand),
+    });
+    for (const query of queries.slice(0, 3)) {
+      // Sequential: a search provider's free tier counts calls, and a burst is how accounts get
+      // throttled. Three queries is what the brain needs; the rest is not worth a block.
+      // eslint-disable-next-line no-await-in-loop
+      outcomes.push(await searchWeb(query, { limit: 5 }));
+    }
+  }
+  const searchPlan = fillPlanFromSearch(outcomes, { brand, product: body.productName?.trim() || null });
+
+  // Page evidence wins over search evidence for the same field: the page is the brand's own word.
+  const merged = new Map<string, BrandProposal>();
+  for (const proposal of [...searchPlan, ...pagePlan.proposals]) {
+    const current = merged.get(proposal.field);
+    if (!current || (current.tag === "MISSING" && proposal.tag !== "MISSING")) merged.set(proposal.field, proposal);
+  }
+  const plan = {
+    proposals: [...merged.values()],
+    filled: [...merged.values()].filter((p) => p.tag !== "MISSING").length,
+    missing: [...merged.values()].filter((p) => p.tag === "MISSING").length,
+    percent: 0,
+  };
+  plan.percent = plan.proposals.length ? Math.round((plan.filled / plan.proposals.length) * 100) : 0;
 
   const validFields = new Set(
     ((await sb.from("brand_brain_field_defs").select("section_key,field_key")).data ?? []).map(
@@ -159,6 +195,7 @@ export async function POST(request: Request) {
     missing: plan.missing,
     percent: plan.percent,
     missingFields,
+    search: outcomes.map((o) => ({ query: o.query, provider: o.provider, results: o.results.length, error: o.error ?? null })),
     audit: {
       title: facts.title,
       wordCount: facts.wordCount,
