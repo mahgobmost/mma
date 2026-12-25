@@ -128,7 +128,7 @@ export function styleDiversity(copies: Array<{ hook: string; body: string; cta: 
 }
 
 export const DIVERSITY_MIN = 0.5;
-export const SHAPE_SHARE_MAX = 0.3;
+export const SHAPE_SHARE_MAX = 0.25;
 
 export function bannedPhrases(text: string): string[] {
   const fromLibrary = clicheHits(text).map((c) => c.cliche_ar);

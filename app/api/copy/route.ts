@@ -195,9 +195,15 @@ export async function POST(request: Request) {
   let failed = 0;
   let planned = 0;
   let shapeBlocked = 0;
-  /** How many copies one shape may hold: the owner sees variety, so one shape cannot fill a batch. */
+  /** The owner's rule: no shape above 25% of the batch, and no two copies of the same shape in a row. */
   const shapeCap = Math.max(2, Math.ceil(requested * SHAPE_SHARE_MAX));
   const shapeCounts = new Map<string, number>();
+  /** Why a copy was not kept, counted by reason: fixing by feel is fixing blind. */
+  const rejectionReasons: Record<string, number> = {};
+  const bump = (reason: string): void => {
+    rejectionReasons[reason] = (rejectionReasons[reason] ?? 0) + 1;
+  };
+  const lastShapes: string[] = [];
   /** True until the combination columns exist in the database (migration 0039). */
   let combinationStored = true;
 
@@ -237,7 +243,10 @@ export async function POST(request: Request) {
       if (verdict.ok) {
         keptIdeas.push(idea);
         keptCombos.push(combos[i] ?? combos[combos.length - 1]!);
-      } else ideasRejected += 1;
+      } else {
+        ideasRejected += 1;
+        bump("فكرة_مرفوضة");
+      }
     }
     if (!keptIdeas.length) {
       failed += want;
@@ -288,20 +297,29 @@ export async function POST(request: Request) {
       const guarded = guardCopy(copy);
       if (isDuplicate(guarded, [...existing, ...all, ...accepted])) {
         dropped += 1;
+        bump("تكرار_مع_المخزون");
         continue;
       }
       if (guarded.violations.length) {
         rejected += 1;
+        for (const v of guarded.violations) bump(v.split(":")[0]!.trim());
         continue;
       }
       // Variety is enforced while writing, not just measured afterwards: a shape that already holds
       // its share of the batch does not get another copy.
       const shape = fingerprint(guarded);
+      if (lastShapes[lastShapes.length - 1] === shape) {
+        shapeBlocked += 1;
+        bump("شكل_متجاور");
+        continue;
+      }
       if ((shapeCounts.get(shape) ?? 0) >= shapeCap) {
         shapeBlocked += 1;
+        bump("سقف_الشكل");
         continue;
       }
       shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
+      lastShapes.push(shape);
       accepted.push(guarded);
       acceptedCombos.push(combo);
     }
@@ -354,6 +372,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "no_copies", message: warnings.join(" · ") || "مفيش كوبي اتولّد.", warnings }, { status: 502 });
   }
 
+  // The owner's floor: six different shapes in every ten copies.
+  if (all.length >= 10 && shapeCounts.size < Math.ceil((all.length / 10) * 6)) {
+    warnings.push(`shapes_below_floor: ${shapeCounts.size} شكل في ${all.length} كوبي — المطلوب ٦ لكل ١٠`);
+  }
+
   const stats = consistency(all, corePromise);
   const diversity = styleDiversity(all);
   const cliches = clicheShare(all);
@@ -385,6 +408,7 @@ export async function POST(request: Request) {
     failed,
     duplicates_dropped: dropped,
     shape_balance: { blocked: shapeBlocked, cap_per_shape: shapeCap, shapes_used: shapeCounts.size },
+    rejection_reasons: rejectionReasons,
     regenerated_clean: rejected,
     ideas_rejected: ideasRejected,
     library: LIBRARY,
