@@ -14,7 +14,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const body = (read.data as { body?: { html?: string } } | null)?.body;
   const html = body?.html;
   if (!html) return new Response("not found", { status: 404 });
-  return new Response(html.replace("__LANDING_ID__", id), {
+  // The id goes into the page twice: the assignment the page reads, and the quoted placeholder the
+  // product generator leaves behind. Replacing the bare token would corrupt the identifier itself.
+  let page = html;
+  if (!page.includes("window.__LANDING_ID__ =")) page = page.replace("<script>", `<script>window.__LANDING_ID__ = "__LANDING_ID__";</script><script>`);
+  page = page.split('"__LANDING_ID__"').join(JSON.stringify(id));
+  return new Response(page, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
   });
 }
