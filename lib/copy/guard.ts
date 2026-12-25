@@ -6,7 +6,7 @@
 // 50 pounds, not 50%. A number still has to come from a source. A copy that breaks a rule is
 // kept and marked, never silently dropped — the owner sees the count and the reason.
 
-import { clicheHits } from "../skills/library";
+import { CLICHES, clicheHits } from "../skills/library";
 
 export type Copy = { hook: string; body: string; cta: string; core_promise?: string };
 export type Guarded = Copy & { violations: string[] };
@@ -79,4 +79,34 @@ export function consistency(copies: Array<Copy & { violations: string[] }>, core
     percent: total ? Math.round((same / total) * 1000) / 10 : 0,
     clean: copies.filter((c) => c.violations.length === 0).length,
   };
+}
+
+/**
+ * Repairing a cliché instead of throwing the copy away. The blacklist carries an alternative for
+ * every phrase, so the phrase is swapped for the alternative and the copy is checked once more. A
+ * phrase that cannot be located verbatim (the copy spelled it differently) is not repaired here.
+ */
+export function repairCliches(copy: Copy): { copy: Copy; repaired: string[]; unrepairable: string[] } {
+  let hook = copy.hook;
+  let body = copy.body;
+  let cta = copy.cta;
+  const repaired: string[] = [];
+  const unrepairable: string[] = [];
+  for (const hit of clicheHits(`${hook} ${body} ${cta}`)) {
+    const phrase = hit.cliche_ar;
+    const alternative = hit.alternative_ar;
+    const swap = (text: string): string => (text.includes(phrase) ? text.split(phrase).join(alternative) : text);
+    const before = `${hook}|${body}|${cta}`;
+    hook = swap(hook);
+    body = swap(body);
+    cta = swap(cta);
+    if (`${hook}|${body}|${cta}` !== before) repaired.push(phrase);
+    else unrepairable.push(phrase);
+  }
+  return { copy: { ...copy, hook, body, cta }, repaired, unrepairable };
+}
+
+/** The alternatives the blacklist offers, for reporting what a repair would swap in. */
+export function alternativeFor(phrase: string): string | null {
+  return CLICHES.find((c) => c.cliche_ar === phrase)?.alternative_ar ?? null;
 }

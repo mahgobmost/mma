@@ -12,8 +12,8 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
-import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib/copy/guard";
-import { isDuplicate } from "../../../lib/copy/variety";
+import { ALLOWED_NUMBERS, consistency, guardCopy, repairCliches, type Copy } from "../../../lib/copy/guard";
+import { similarity } from "../../../lib/copy/variety";
 import { SHAPE_SHARE_MAX, clicheShare, fingerprint, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
 import { LIBRARY, combine, platformGuidance, retrieve, type Combo } from "../../../lib/skills/library";
 import { SHAPES, SHAPE_LABEL, fillTemplate, pickTemplate, shapeFor, type Gender, type TemplateRow } from "../../../lib/skills/templates";
@@ -204,9 +204,17 @@ export async function POST(request: Request) {
   ].join("\n");
 
   // What is already written, so a new batch does not repeat it.
-  const existingRead = await sb.from("copy_drafts").select("hook,body").eq("project_id", projectId).limit(2000);
+  const existingRead = await sb.from("copy_drafts").select("hook,body,combination").eq("project_id", projectId).limit(2000);
   if (existingRead.error) return NextResponse.json({ ok: false, code: "existing_read_failed", message: existingRead.error.message }, { status: 400 });
-  const existing: Copy[] = ((existingRead.data ?? []) as Array<{ hook: string; body: string }>).map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
+  const existingRows = (existingRead.data ?? []) as Array<{ hook: string; body: string; combination: string | null }>;
+  const existing: Copy[] = existingRows.map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
+  /** A combination already used for this product is not written again: the key is the judge. */
+  const usedCombinations = new Set<string>(existingRows.map((r) => String(r.combination ?? "")).filter(Boolean));
+  /** Near-identical wording is only a duplicate inside the same template. */
+  const byTemplate = new Map<string, Copy[]>();
+  let combinationRepeats = 0;
+  let repairedCount = 0;
+  let repairedRejected = 0;
 
   const all: Array<Copy & { violations: string[] }> = [];
   /** Which corner of the library each stored copy was written from, in the same order as `all`. */
@@ -328,15 +336,38 @@ export async function POST(request: Request) {
     for (const [n, copy] of parsed.entries()) {
       if (all.length + accepted.length >= requested) break;
       const combo = keptCombos[n] ?? keptCombos[keptCombos.length - 1]!;
-      const guarded = guardCopy(copy);
-      if (isDuplicate(guarded, [...existing, ...all, ...accepted])) {
-        dropped += 1;
-        bump("تكرار_مع_المخزون");
+      // 1. The combination is the judge: a key already used for this product is not written again.
+      if (usedCombinations.has(combo.key)) {
+        combinationRepeats += 1;
+        bump("تركيبة_مستخدمة");
         continue;
+      }
+      // 2. Wording: a cliché is repaired in place, and only a phrase that cannot be swapped rejects.
+      let candidate = copy;
+      let guarded = guardCopy(candidate);
+      const clicheOnly = guarded.violations.length > 0 && guarded.violations.every((v) => v.startsWith("كليشيه"));
+      if (clicheOnly) {
+        const repair = repairCliches(candidate);
+        if (repair.repaired.length) {
+          candidate = repair.copy;
+          guarded = guardCopy(candidate);
+          repairedCount += 1;
+        }
+        if (guarded.violations.length) {
+          repairedRejected += 1;
+        }
       }
       if (guarded.violations.length) {
         rejected += 1;
         for (const v of guarded.violations) bump(v.split(":")[0]!.trim());
+        continue;
+      }
+      // 3. The same wording twice from the same template is the only text similarity that counts.
+      const tplId = templates[n]?.id ?? "none";
+      const sameTemplate = byTemplate.get(tplId) ?? [];
+      if (sameTemplate.some((other) => similarity(candidate.hook, other.hook) >= 0.9 || similarity(candidate.body, other.body) >= 0.9)) {
+        dropped += 1;
+        bump("تكرار_نفس_القالب");
         continue;
       }
       // Variety is enforced while writing, not just measured afterwards: a shape that already holds
@@ -354,6 +385,8 @@ export async function POST(request: Request) {
       }
       shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
       lastShapes.push(shape);
+      usedCombinations.add(combo.key);
+      byTemplate.set(tplId, [...(byTemplate.get(tplId) ?? []), candidate]);
       accepted.push(guarded);
       acceptedCombos.push(combo);
     }
@@ -443,6 +476,7 @@ export async function POST(request: Request) {
     duplicates_dropped: dropped,
     shape_balance: { blocked: shapeBlocked, cap_per_shape: shapeCap, shapes_used: shapeCounts.size },
     rejection_reasons: rejectionReasons,
+    repair: { cliches_repaired: repairedCount, still_rejected: repairedRejected, combination_repeats: combinationRepeats },
     templates: {
       in_db_pool: templateRows.length,
       by_shape: templateRows.reduce<Record<string, number>>((acc, r) => { const k = r.shape ?? "unknown"; acc[k] = (acc[k] ?? 0) + 1; return acc; }, {}),
