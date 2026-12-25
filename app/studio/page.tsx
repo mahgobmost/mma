@@ -2,7 +2,7 @@
 // The theme editor. Every control comes from the settings schema, so a new option is one entry in
 // lib/landing/schema.ts and nothing here changes. Settings are kept in the browser, the preview is
 // live, and publishing goes through the gates.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
@@ -140,7 +140,23 @@ export default function StudioPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [boxWidth, setBoxWidth] = useState(0);
+  const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
+  // Measure the preview column once per resize. A ref callback that sets state re-runs on every
+  // render, which is an infinite loop (React #185) as soon as the scaled width feeds back.
+  useEffect(() => {
+    const node = previewRef.current;
+    if (!node) return;
+    const update = () => {
+      const next = node.clientWidth;
+      setBoxWidth((prev) => (Math.abs(next - prev) > 1 ? next : prev));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   const [settingsQuery, setSettingsQuery] = useState("");
   const [showAllSettings, setShowAllSettings] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -376,8 +392,8 @@ export default function StudioPage() {
   };
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "340px 1fr", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
-      <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
+      <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
         <h1 style={{ fontSize: 18, margin: "0 0 4px" }}>إعدادات اللاندنج</h1>
         <p style={{ fontSize: 12, color: "#5a6472", margin: "0 0 10px" }}>
           {FIELDS.length} إعداد في {GROUPS.length} مجموعات ·{" "}
@@ -624,7 +640,7 @@ export default function StudioPage() {
         )}
       </aside>
 
-      <main>
+      <main style={{ flex: "999 1 420px", minWidth: 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {[320, 390, 768, 1280].map((option) => (
             <button
@@ -642,13 +658,7 @@ export default function StudioPage() {
           <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A" }}>افتح المعاينة في تاب</a>
         </div>
         <div
-          ref={(node) => {
-            if (!node) return;
-            const measure = () => setBoxWidth(node.clientWidth);
-            measure();
-            const observer = new ResizeObserver(measure);
-            observer.observe(node);
-          }}
+          ref={previewRef}
           style={{ background: "#fff", borderRadius: 14, padding: 10, overflow: "hidden" }}
         >
           {(() => {
