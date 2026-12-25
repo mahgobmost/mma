@@ -199,6 +199,7 @@ export async function POST(request: Request) {
     const note = await sb.from("stage_outputs").upsert({
       workspace_id: proj.workspace_id,
       organization_id: proj.organization_id,
+      project_id: projectId,
       run_stage_id: stageId,
       claims: [],
       missing: [],
@@ -468,6 +469,7 @@ export async function POST(request: Request) {
     const stored = await sb.from("stage_outputs").upsert({
       workspace_id: proj.workspace_id,
       organization_id: proj.organization_id,
+      project_id: projectId,
       run_stage_id: pending.id,
       claims: write.row.claims,
       missing: write.row.missing,
