@@ -67,8 +67,8 @@ function CampaignView() {
 
   return (
     <Shell title={data?.product ? `الحملة — ${data.product}` : "الحملة"}>
-      {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
-      {!data && !error && <p className="text-sm text-white/60">بقرا الحملة…</p>}
+      {error && <p className="rounded-xl border border-line px-3 py-2 text-sm" style={{ background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {!data && !error && <p className="text-sm text-muted">بقرا الحملة…</p>}
 
       {data && (
         <div className="space-y-8">
@@ -80,68 +80,68 @@ function CampaignView() {
           </section>
 
           <section>
-            <h2 className="mb-3 text-lg font-semibold text-white">٢٠ كوبي — كل واحدة بسببها</h2>
+            <h2 className="mb-3 text-lg font-semibold">٢٠ كوبي — كل واحدة بسببها</h2>
             <div className="grid gap-3 md:grid-cols-2">
               {data.copies.map((copy, i) => (
-                <article key={i} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                  <p className="text-sm font-semibold text-white">{copy.hook}</p>
-                  <p className="mt-2 text-sm leading-6 text-white/80">{copy.body}</p>
-                  <p className="mt-2 text-sm text-emerald-300">{copy.cta}</p>
-                  <p className="mt-3 border-t border-white/10 pt-2 text-xs leading-5 text-white/50">{copy.why}</p>
+                <article key={i} className="rounded-2xl border border-line bg-white p-4">
+                  <p className="text-sm font-semibold">{copy.hook}</p>
+                  <p className="mt-2 text-sm leading-6 ">{copy.body}</p>
+                  <p className="mt-2 text-sm">{copy.cta}</p>
+                  <p className="mt-3 border-t border-line pt-2 text-xs leading-5 text-muted">{copy.why}</p>
                 </article>
               ))}
             </div>
           </section>
 
           <section>
-            <h2 className="mb-3 text-lg font-semibold text-white">١٠ هوكات — ١٠ أشكال</h2>
+            <h2 className="mb-3 text-lg font-semibold">١٠ هوكات — ١٠ أشكال</h2>
             <ul className="space-y-2">
               {data.hooks.map((hook, i) => (
-                <li key={i} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                  <span className="text-xs text-white/40">{hook.shape}</span>
-                  <p className="text-sm text-white/90">{hook.hook}</p>
+                <li key={i} className="rounded-xl border border border-line bg-white p-3">
+                  <span className="text-xs text-muted">{hook.shape}</span>
+                  <p className="text-sm ">{hook.hook}</p>
                 </li>
               ))}
             </ul>
           </section>
 
           <section>
-            <h2 className="mb-3 text-lg font-semibold text-white">٣ زوايا إعلانية</h2>
+            <h2 className="mb-3 text-lg font-semibold">٣ زوايا إعلانية</h2>
             <div className="grid gap-3 md:grid-cols-3">
               {data.angles.map((angle, i) => (
-                <article key={i} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                  <p className="text-sm font-semibold text-white">{angle.angle}</p>
-                  <p className="mt-1 text-xs text-white/60">الشريحة: {angle.segment}</p>
-                  <p className="text-xs text-white/60">بتقفل: {angle.objection}</p>
-                  <p className="mt-2 text-xs text-white/50">{angle.count} كوبي اتكتبوا منها</p>
-                  <p className="mt-2 text-sm text-white/80">«{angle.example}»</p>
+                <article key={i} className="rounded-2xl border border-line bg-white p-4">
+                  <p className="text-sm font-semibold">{angle.angle}</p>
+                  <p className="mt-1 text-xs text-muted">الشريحة: {angle.segment}</p>
+                  <p className="text-xs text-muted">بتقفل: {angle.objection}</p>
+                  <p className="mt-2 text-xs text-muted">{angle.count} كوبي اتكتبوا منها</p>
+                  <p className="mt-2 text-sm">«{angle.example}»</p>
                 </article>
               ))}
             </div>
           </section>
 
           <section>
-            <h2 className="mb-3 text-lg font-semibold text-white">نسخة اللاندنج</h2>
+            <h2 className="mb-3 text-lg font-semibold">نسخة اللاندنج</h2>
             {landing ? (
-              <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                <p className="text-lg font-semibold text-white">{landing.headline ?? "—"}</p>
-                {landing.subheadline && <p className="mt-1 text-sm text-white/70">{landing.subheadline}</p>}
-                <ul className="mt-3 space-y-1 text-sm text-white/80">
+              <article className="rounded-2xl border border-line bg-white p-4">
+                <p className="text-lg font-semibold ">{landing.headline ?? "—"}</p>
+                {landing.subheadline && <p className="mt-1 text-sm text-muted">{landing.subheadline}</p>}
+                <ul className="mt-3 space-y-1 text-sm ">
                   {(landing.features ?? []).map((f, i) => (
                     <li key={i}>• {f}</li>
                   ))}
                 </ul>
                 <div className="mt-3 space-y-2">
                   {(landing.faq ?? []).map((item, i) => (
-                    <p key={i} className="text-xs text-white/60">
-                      <span className="text-white/80">{item.q}</span> — {item.a}
+                    <p key={i} className="text-xs text-muted">
+                      <span className="">{item.q}</span> — {item.a}
                     </p>
                   ))}
                 </div>
-                {landing.cta && <p className="mt-3 text-sm text-emerald-300">{landing.cta}</p>}
+                {landing.cta && <p className="mt-3 text-sm">{landing.cta}</p>}
               </article>
             ) : (
-              <p className="text-sm text-white/50">مفيش لاندنج مخزّن للمشروع ده لسه.</p>
+              <p className="text-sm text-muted">مفيش لاندنج مخزّن للمشروع ده لسه.</p>
             )}
           </section>
         </div>
@@ -152,9 +152,9 @@ function CampaignView() {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-      <p className="text-xs text-white/50">{label}</p>
-      <p className="text-xl font-semibold text-white">{value}</p>
+    <div className="rounded-xl border border border-line bg-white p-3">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="text-xl font-semibold ">{value}</p>
     </div>
   );
 }
