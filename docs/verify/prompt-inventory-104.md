@@ -10,8 +10,8 @@
 | المجموعة | الإجمالي | منفّذ | جزئي | لسه | سؤال |
 |---|---|---|---|---|---|
 | الطويلة (≥٤٠٠ حرف) — `prompt-inventory.md` | ٧٤ | ٣٥ | ٢٤ | ١٤ | ١ |
-| القصيرة (١٢٠–٣٩٩ حرف) — الجدول تحت | ٣٠ | ٤ | ١٦ | ١٠ | ٠ |
-| **الإجمالي** | **١٠٤** | **٣٩** | **٤٠** | **٢٤** | **١** |
+| القصيرة (١٢٠–٣٩٩ حرف) — الجدول تحت | ٣٠ | ٥ | ١٦ | ٩ | ٠ |
+| **الإجمالي** | **١٠٤** | **٤٠** | **٤٠** | **٢٣** | **١** |
 
 ## الـ٣٠ وثيقة القصيرة — واحدة واحدة
 
@@ -20,7 +20,7 @@
 | S1 | AGENT CONTRACT — قايمة حقول العقد (Name · Mission · Role · Inputs · Reads/Writes · Frameworks · Thinking · Validation · Retry · Approval · Output Schema · Confidence · Escalation · Success/Failure · Dependencies · Logging · Version · Owner) | جزء | العقد موجود كود: `lib/runs/execute.ts` (`contractInstruction`) + `lib/runs/output-contract.ts` + `stage-orders.ts`. ناقص: Validation/Retry/Approval/Escalation كحقول مسجّلة لكل وكيل في القاعدة، وLogging/Owner. |
 | S2 | Chief Messaging Strategist — المخرجات (Core Message · Supporting · Brand Story · One Liner · Elevator · Tagline · Voice · Vocabulary · Forbidden · Hooks · Trust · CTA Library · FAQ · Objection) | جزء | `agent_11` (الرسالة الأساسية) + `agent_12` (مصفوفة التواصل) + `agent_13` (أعمدة المحتوى) + `messaging.banned_words`. ناقص: Tagline · Elevator Pitch · CTA Library · FAQ Messaging · Objection Responses كمخرجات مسمّاة. |
 | S3 | الـJSON schema للمخرج (summary … sources) | **تم** | `lib/runs/output-contract.ts` — نفس الحقول بالحرف، والفحص يرفض أي حقل ناقص. |
-| S4 | Fact validation (Score · Authority · Freshness · Bias · Consistency · Primary Source · Reject anonymous/clickbait) | ✗ | مفيش تقييم جودة للمصدر: الفحص الحالي بيطلب `source` غير فاضي بس (`validateOutput`). مفيش authority/freshness/bias/clickbait. |
+| S4 | Fact validation (Score · Authority · Freshness · Bias · Consistency · Primary Source · Reject anonymous/clickbait) | **تم** | `lib/runs/source-quality.ts` + `sourceQualityErrors` في `executeStage`: تصنيف المصدر (رسمي/معروف/متخصص/مجهول الموقع) ودرجة 0-100، رفض المجهول والمنتدى ومزرعة المحتوى والمختصرات، خصم على المصدر القديم (أكتر من ٣ سنين)، ورفض FACT بثقة أقل من ٥٠٪. الموقع غير المعروف مبيترفضش — بيتحسب «دليل ضعيف» للمحكّم. ١١ تست. |
 | S5 | Organizations (Brand Brain · Knowledge · Users · Roles · Projects · Clients · AI Settings · API Keys · Budgets · Templates · استقلال المنظمات) | جزء | جداول `organizations` · `org_members` · `clients` + RLS. ناقص: AI Settings · API Keys · Budgets · Templates لكل منظمة، ومفيش شاشة إدارة. |
 | S6 | Workspace (Brand · Products · Research · Offers · Campaigns · Files · Assets · Analytics · Memory · كل حاجة بنسخ) | جزء | `workspaces` + `brand_brain_versions` + `project_files`. ناقص: Assets · Analytics · Memory كوحدات، والنسخ للأصول مش موجود. |
 | S7 | Queue (Research · Strategy · Assets · Optimization · Reports · Exports · Retries · Priority · Timeout · Cancellation) | ✗ | التنفيذ متزامن جوه الطلب (`/api/run`). مفيش طابور ولا أولويات ولا إلغاء. |
@@ -52,7 +52,8 @@
 
 **من الطويلة (١٤):** ٣٧ AI Planning Engine · ٤١ Knowledge Graph · ٤٣ A/B Testing Engine · ٤٤ KPI Intelligence · ٤٥ CEO Dashboard widgets · ٤٦ AI Model Router · ٥٠ Tool Layer · ٦٠ Thinking Graph · ٦١ Marketing Knowledge Graph · ٦٧ Visual Workflow Builder · ٦٩ Marketing DSL · ٧٠ Prompt Definition Language · ٧١ Execution Compiler · ٧٢ Marketing Entity Graph.
 
-**من القصيرة (١٠):** S4 Fact validation · S7 Queue · S8 Scheduler · S9 Notifications · S13 Plugins · S17 CEO Memory · S18 Playbooks · S24 Agent Builder · S25 Playground · S26 Benchmarks.
+**من القصيرة (٩):** S7 Queue · S8 Scheduler · S9 Notifications · S13 Plugins · S17 CEO Memory · S18 Playbooks · S24 Agent Builder · S25 Playground · S26 Benchmarks.
+(S4 Fact validation اتنفّذ في `1acfa9f` + `0b81775`.)
 
 ## ملاحظة منهجية
 
