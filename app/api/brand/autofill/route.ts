@@ -86,9 +86,50 @@ export async function POST(request: Request) {
     ),
   );
 
-  const rows = plan.proposals
-    .filter((p) => p.tag !== "MISSING" && validFields.has(p.field))
-    .map((p) => ({
+  // A FACT whose source is a literal sentence from the owner's own page needs no review: the
+  // page says it, the quote proves it. Those are written straight through bb_write() and land
+  // as approved. An INFERENCE — a tone read off the copy — is a judgement, and it waits for him.
+  const autoApprove = (p: (typeof plan.proposals)[number]) => p.tag === "FACT" && Boolean(p.quote);
+  const proposals = plan.proposals.filter((p) => p.tag !== "MISSING" && validFields.has(p.field));
+
+  // The automatic batch replaces itself: a second pull must not stack copies. Approved rows
+  // stay, because they are now part of the brain's history.
+  await sb
+    .from("brand_brain_proposals")
+    .delete()
+    .eq("project_id", projectId)
+    .eq("proposed_by", "autofill:site")
+    .eq("status", "pending");
+
+  let written = 0;
+  let autoApproved = 0;
+  const writeErrors: Array<{ field: string; error: string }> = [];
+
+  for (const p of proposals) {
+    const [section, ...rest] = p.field.split(".");
+    const fieldKey = rest.join(".");
+    let status: "approved" | "pending" = "pending";
+    if (autoApprove(p)) {
+      const { error } = await sb.rpc("bb_write", {
+        p_project: projectId,
+        p_section: section,
+        p_field: fieldKey,
+        p_item: "default",
+        p_value: p.value,
+        p_tag: p.tag,
+        p_source: `${p.sourceUrl} — «${(p.quote ?? "").slice(0, 300)}»`,
+        p_confidence: "high",
+        p_reason: "اقتباس حرفي من صفحة البراند — اعتماد تلقائي",
+        p_author: "autofill:site",
+      });
+      if (error) {
+        writeErrors.push({ field: p.field, error: error.message });
+      } else {
+        status = "approved";
+        autoApproved += 1;
+      }
+    }
+    const inserted = await sb.from("brand_brain_proposals").insert({
       workspace_id: projectRow.workspace_id,
       organization_id: projectRow.organization_id,
       project_id: projectId,
@@ -100,19 +141,9 @@ export async function POST(request: Request) {
       source: p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null,
       rationale: p.tag === "INFERENCE" ? `استنتاج من كوبي الصفحة: «${(p.quote ?? "").slice(0, 160)}»` : null,
       proposed_by: "autofill:site",
-    }));
-
-  if (rows.length) {
-    // Pulling the same page twice must not stack a second copy of every proposal: the previous
-    // automatic batch is replaced, and anything a person already approved is untouched.
-    await sb
-      .from("brand_brain_proposals")
-      .delete()
-      .eq("project_id", projectId)
-      .eq("proposed_by", "autofill:site")
-      .eq("status", "pending");
-    const inserted = await sb.from("brand_brain_proposals").insert(rows).select("id");
-    if (inserted.error) return fail(400, "proposal_write_failed", inserted.error.message);
+      status,
+    });
+    if (!inserted.error) written += 1;
   }
 
   const missingFields = plan.proposals.filter((p) => p.tag === "MISSING").map((p) => ({ field: p.field, reason: p.missingReason }));
@@ -120,7 +151,10 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     url,
-    written: rows.length,
+    written,
+    autoApproved,
+    pendingReview: proposals.length - autoApproved,
+    writeErrors,
     filled: plan.filled,
     missing: plan.missing,
     percent: plan.percent,

@@ -23,7 +23,7 @@ type Proposal = {
   rationale: string | null;
   status: string;
 };
-type FillReport = { percent: number; filled: number; missing: number; written: number; missingFields: Array<{ field: string; reason: string | null }> };
+type FillReport = { percent: number; filled: number; missing: number; written: number; autoApproved?: number; pendingReview?: number; missingFields: Array<{ field: string; reason: string | null }> };
 
 const LABELS = new Map(BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => [`${s.key}.${f.key}`, `${s.label} · ${f.label}`])));
 
@@ -52,13 +52,14 @@ function BrandBrain() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FillReport | null>(null);
+  const [showAuto, setShowAuto] = useState(false);
 
   const load = useCallback(async () => {
     if (!projectId) return;
     const sb = supabase();
     const [pRes, propRes] = await Promise.all([
       sb.from("projects").select("id,product_name,website").eq("id", projectId).maybeSingle(),
-      sb.from("brand_brain_proposals").select("id,field,value,tag,source,rationale,status").eq("project_id", projectId).eq("status", "pending").order("proposed_at", { ascending: false }).limit(200),
+      sb.from("brand_brain_proposals").select("id,field,value,tag,source,rationale,status").eq("project_id", projectId).in("status", showAuto ? ["pending", "approved"] : ["pending"]).order("proposed_at", { ascending: false }).limit(200),
     ]);
     if (pRes.error) setError(pRes.error.message);
     else {
@@ -68,7 +69,7 @@ function BrandBrain() {
     }
     if (propRes.error) setError(propRes.error.message);
     else setProposals((propRes.data ?? []) as Proposal[]);
-  }, [projectId]);
+  }, [projectId, showAuto]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -167,6 +168,8 @@ function BrandBrain() {
             <div className="mb-1 flex flex-wrap gap-3">
               <span>اكتمال البرين من الصفحة: <strong>{report.percent}%</strong></span>
               <span>مقترحات مكتوبة: {report.written}</span>
+              <span>اتعمد تلقائيًا (اقتباس حرفي): {report.autoApproved ?? 0}</span>
+              <span>مستني مراجعتك: {report.pendingReview ?? 0}</span>
               <span>حقول الصفحة مش بتقولها: {report.missing}</span>
             </div>
             {report.missingFields.length > 0 && (
@@ -182,8 +185,11 @@ function BrandBrain() {
 
       <section className="border border-line p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">مقترحات محتاجة اعتماد ({proposals.length})</h2>
-          <button onClick={approveAll} disabled={busy !== null || proposals.length === 0} className="btn">اعتمد الكل</button>
+          <h2 className="text-sm font-semibold">{showAuto ? "المقترحات (مع المعتمد تلقائي)" : "مقترحات محتاجة اعتماد"} ({proposals.length})</h2>
+          <div className="flex gap-2">
+            <button onClick={() => setShowAuto((v) => !v)} className="btn btn-quiet">{showAuto ? "اعرض المستني بس" : "اعرض المعتمد تلقائي"}</button>
+            <button onClick={approveAll} disabled={busy !== null || proposals.filter((p) => p.status === "pending").length === 0} className="btn">اعتمد الكل</button>
+          </div>
         </div>
         {proposals.length === 0 && <p className="text-xs text-muted">مفيش مقترحات مستنية. اسحب من الموقع الأول.</p>}
         <div className="space-y-3">
@@ -195,9 +201,15 @@ function BrandBrain() {
               </div>
               <p className="mb-1 text-sm">{asText(proposal.value)}</p>
               {proposal.source && <p className="mb-2 text-xs text-muted">المصدر: {proposal.source}</p>}
-              <div className="flex gap-2">
-                <button onClick={() => approve(proposal)} disabled={busy !== null} className="btn btn-primary">اعتماد</button>
-                <button onClick={() => reject(proposal)} disabled={busy !== null} className="btn btn-quiet">رفض</button>
+              <div className="flex items-center gap-2">
+                {proposal.status === "approved" ? (
+                  <span className="text-xs text-muted">معتمد تلقائي — مصدره اقتباس حرفي من الصفحة</span>
+                ) : (
+                  <>
+                    <button onClick={() => approve(proposal)} disabled={busy !== null} className="btn btn-primary">اعتماد</button>
+                    <button onClick={() => reject(proposal)} disabled={busy !== null} className="btn btn-quiet">رفض</button>
+                  </>
+                )}
               </div>
             </article>
           ))}
