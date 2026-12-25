@@ -175,6 +175,13 @@ export function renderLanding(
   const heroIndex = Math.max(0, Math.min((o.heroImage ?? 0), Math.max(facts.images.length - 1, 0)));
   const hero = facts.images[heroIndex];
   const gallery = facts.images.filter((_, i) => i !== heroIndex).slice(0, 3);
+  // Demo photography ships at three widths; anything else keeps a single source.
+  const srcSet = (src: string): string => {
+    const match = src.match(/^(\/demo\/[a-z0-9-]+)\.jpg$/i);
+    if (!match) return "";
+    const base = match[1] ?? "";
+    return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w" sizes="(max-width:760px) 92vw, 480px"`;
+  };
   const showRating = o.showRating !== false;
 
   const bundleOptions = facts.bundles
@@ -243,10 +250,10 @@ export function renderLanding(
     ${(() => {
       const shots = [hero, ...gallery].filter(Boolean).slice(0, 3) as string[];
       if (shots.length === 0) return "";
-      if (shots.length === 1) return `<img src="${esc(shots[0] ?? "")}" alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
+      if (shots.length === 1) return `<img src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
       const captions = [esc(pick(bank.offer, o.offerIndex) ?? ""), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? "")];
       const slides = shots
-        .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}" alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index]}</figcaption></figure>`)
+        .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index]}</figcaption></figure>`)
         .join("");
       const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="سلايد ${index + 1}"></button>`).join("");
       return `<div class="slider" id="heroSlider" data-auto="5000">
@@ -328,7 +335,7 @@ h2{font-size:22px;margin:0 0 12px}
 .off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
 .rating{font-size:14px;color:var(--muted)}
 .trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
-.slider{position:relative;height:420px;border-radius:var(--radius);overflow:hidden;background:var(--soft)}
+.slider{position:relative;height:420px;border-radius:var(--radius);overflow:hidden;background:#f6f1e9}
 .slider .slides{position:absolute;inset:0}
 .slider .slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .4s ease}
 .slider .slide.is-on{opacity:1}
