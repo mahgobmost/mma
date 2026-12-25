@@ -16,6 +16,7 @@ import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib
 import { isDuplicate } from "../../../lib/copy/variety";
 import { SHAPE_SHARE_MAX, clicheShare, fingerprint, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
 import { LIBRARY, combine, platformGuidance, retrieve, type Combo } from "../../../lib/skills/library";
+import { SHAPES, SHAPE_LABEL, fillTemplate, pickTemplate, shapeFor, type Gender, type TemplateRow } from "../../../lib/skills/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,7 @@ function parseIdeas(text: string): Idea[] {
 }
 
 /** Everything the writer is told about one combination, all of it retrieved from the library. */
-function briefFor(combo: Combo): string {
+function briefFor(combo: Combo, extra?: { shape?: string; template?: TemplateRow | null; filled?: string }): string {
   const lines = [
     `- الشريحة: ${combo.segment.name_ar} · وجعها: ${combo.segment.pains.slice(0, 2).join(" / ")} · كلامها: ${combo.segment.language_they_use.slice(0, 2).join(" / ")}`,
     `- الزاوية: ${combo.angle.name_ar} · ${combo.angle.mechanism}`,
@@ -93,6 +94,10 @@ function briefFor(combo: Combo): string {
     `- الفريمورك: ${combo.framework.name} (${combo.framework.structure_steps.join(" ← ")})`,
   ];
   if (combo.format) lines.push(`- البلاتفورم ${combo.platform?.platform_ar ?? ""} · ${combo.format.format}: ${combo.format.structure} · أول ٣ ثواني: ${combo.format.first_3_seconds}`);
+  if (extra?.shape) lines.push(`- الشكل المطلوب للهوك: ${SHAPE_LABEL[extra.shape] ?? extra.shape}`);
+  if (extra?.template) {
+    lines.push(`- القالب اللي تكتب منه (مرجع للزاوية والتركيب، ممنوع تنسخه حرفيًا): «${extra.template.template}»${extra.filled ? ` — بعد ما تتحط مفردات المنتج: «${extra.filled}»` : ""}`);
+  }
   return lines.join("\n");
 }
 
@@ -147,6 +152,25 @@ export async function POST(request: Request) {
   });
   const guidance = platformGuidance(channel);
 
+  // The generation source: templates that carry a slot, read per shape so one shape cannot fill the
+  // pool. The product's gender decides between the «ده» and «دي» versions.
+  const templateRows: TemplateRow[] = [];
+  const templateErrors: string[] = [];
+  await Promise.all(
+    SHAPES.map(async (shape) => {
+      const read = await sb
+        .from("hook_templates")
+        .select("id,template,slots,shape,n_hooks,example")
+        .eq("shape", shape)
+        .order("n_hooks", { ascending: false })
+        .limit(40);
+      if (read.error) templateErrors.push(`${shape}: ${read.error.message}`);
+      for (const row of (read.data ?? []) as TemplateRow[]) templateRows.push(row);
+    }),
+  );
+  const productWords = (row.product_name ?? "").match(/[\u0600-\u06FF]+/g) ?? [];
+  const gender: Gender = /(ة|ه)$/.test(productWords[0] ?? "") ? "f" : "m";
+
   let cfAi: CloudflareAiBinding | undefined;
   try {
     const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
@@ -198,6 +222,8 @@ export async function POST(request: Request) {
   /** The owner's rule: no shape above 25% of the batch, and no two copies of the same shape in a row. */
   const shapeCap = Math.max(2, Math.ceil(requested * SHAPE_SHARE_MAX));
   const shapeCounts = new Map<string, number>();
+  /** Which templates this run actually wrote from, across every batch. */
+  const usedTemplateIds = new Set<string>();
   /** Why a copy was not kept, counted by reason: fixing by feel is fixing blind. */
   const rejectionReasons: Record<string, number> = {};
   const bump = (reason: string): void => {
@@ -214,6 +240,9 @@ export async function POST(request: Request) {
     const want = Math.min(BATCH, requested - all.length);
     // Each copy is written from its own combination, drawn from the retrieved pools.
     const combos = Array.from({ length: want }, (_, i) => combine(pools, existing.length + planned + i));
+    const shapes = Array.from({ length: want }, (_, i) => shapeFor(existing.length + planned + i));
+    const templates = shapes.map((shape, i) => pickTemplate(templateRows, shape, gender, existing.length + planned + i));
+    for (const tpl of templates) if (tpl) usedTemplateIds.add(tpl.id);
     planned += want;
     batches += 1;
 
@@ -223,7 +252,7 @@ export async function POST(request: Request) {
       `القناة: ${channel}`,
       "",
       "لكل واحدة من التركيبات دي اكتب فكرة في سطر واحد + ليه تنفع للشريحة دي + أنهي اعتراض بتقفله + إيه المتوقع يحصل:",
-      ...combos.map((c, i) => `${i + 1}. الشريحة: ${c.segment.name_ar} · الزاوية: ${c.angle.name_ar} · الوعي: ${c.awareness} · الاعتراض: ${c.objection.objection_ar}`),
+      ...combos.map((c, i) => `${i + 1}. الشريحة: ${c.segment.name_ar} · الزاوية: ${c.angle.name_ar} · الوعي: ${c.awareness} · الاعتراض: ${c.objection.objection_ar} · الشكل: ${SHAPE_LABEL[shapes[i] ?? ""] ?? shapes[i]}`),
       "",
       "رجّع JSON array بس: [{\"concept\":\"\",\"line\":\"\",\"whyFits\":\"\",\"breaksObjection\":\"\",\"expected\":\"\"}]",
     ].join("\n");
@@ -262,7 +291,12 @@ export async function POST(request: Request) {
       brain.map((b) => `- ${b.field}: ${b.value.slice(0, 200)}`).join("\n").slice(0, 4000),
       "",
       "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA. كل سطر عنده تركيبته: لازم تكتب من التركيبة بتاعته مش من فكرة عامة:",
-      ...keptIdeas.map((idea, i) => `${i + 1}. الفكرة: ${idea.line} · بتقفل: ${idea.breaksObjection} · المتوقع: ${idea.expected}\n${briefFor(keptCombos[i]!)}`),
+      ...keptIdeas.map((idea, i) => {
+        const shape = shapes[i] ?? shapeFor(i);
+        const tpl = templates[i] ?? null;
+        const filled = tpl ? fillTemplate(tpl.template, { product: row.product_name ?? undefined, benefit: keptCombos[i]?.angle.name_ar, audience: keptCombos[i]?.segment.name_ar }) : "";
+        return `${i + 1}. الفكرة: ${idea.line} · بتقفل: ${idea.breaksObjection} · المتوقع: ${idea.expected}\n${briefFor(keptCombos[i]!, { shape, template: tpl, filled })}`;
+      }),
       guidance.lines.length ? `قواعد البلاتفورم (${channel}): ${guidance.lines.join(" · ")}` : "",
       shapeCounts.size ? `الأشكال المستخدمة لحد دلوقتي: ${Array.from(shapeCounts.entries()).map(([k, v]) => `${k} (${v})`).join(" · ")} — نوّع: افتتاحية مختلفة وCTA من نوع مختلف عن دول.` : "",
       "",
@@ -409,6 +443,13 @@ export async function POST(request: Request) {
     duplicates_dropped: dropped,
     shape_balance: { blocked: shapeBlocked, cap_per_shape: shapeCap, shapes_used: shapeCounts.size },
     rejection_reasons: rejectionReasons,
+    templates: {
+      in_db_pool: templateRows.length,
+      by_shape: templateRows.reduce<Record<string, number>>((acc, r) => { const k = r.shape ?? "unknown"; acc[k] = (acc[k] ?? 0) + 1; return acc; }, {}),
+      used: usedTemplateIds.size,
+      gender,
+      errors: templateErrors.slice(0, 2),
+    },
     regenerated_clean: rejected,
     ideas_rejected: ideasRejected,
     library: LIBRARY,
