@@ -10,6 +10,7 @@ const NAV = [
   { href: "/brand", label: "البراند برين" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
+  { href: "/notifications", label: "الإشعارات" },
   { href: "/audit", label: "السجل" },
   { href: "/settings", label: "الإعدادات" },
 ];
