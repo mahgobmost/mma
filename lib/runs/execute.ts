@@ -14,6 +14,7 @@ import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./out
 import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
 import { STAGE_ORDERS, orderLines } from "./stage-orders";
+import { crossStageViolations, type PriorOutput } from "./consistency";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
 import { channelTagLine, journeyTagLine } from "../distribution";
@@ -426,6 +427,19 @@ export function stageViolations(
 }
 
 /**
+ * Everything a stage's answer has to satisfy: its own contract, and the rules that only hold
+ * across the chain (the brand's banned words everywhere, no line reused across two stages).
+ */
+export function allViolations(
+  agentKey: string | undefined,
+  output: AgentOutput,
+  brandBrain: Array<{ field: string; value: unknown }> = [],
+  prior: PriorOutput[] = [],
+): string[] {
+  return [...stageViolations(agentKey, output, brandBrain), ...crossStageViolations(agentKey, output, prior, brandBrain)];
+}
+
+/**
  * One model call, recorded as it happens. A token count the provider did not return is
  * null, never 0: "we were not told" and "it cost nothing" are different facts.
  */
@@ -491,6 +505,10 @@ export function contractInstruction(agentKey?: string): string {
     "- جملة مش متأكد منها تنتهي بـ [ASSUMPTION: <الثقة %>].",
     "- اللي مش معروف يتكتب «مش معروف» وينضاف في missing_information. ممنوع رقم أو جمهور أو عرض من عندك.",
     "جملة واحدة بلا وسم = مخرج ناقص، مش أسلوب.",
+    "",
+    "قاعدتين على السلسلة كلها، مش على مرحلة واحدة:",
+    "- ممنوع تستخدم أي كلمة من messaging.banned_words في أي نص بتكتبه — القاعدة على كل مرحلة. (المحكّم والـQA بس هما اللي بيقتبسوا النص المخالف عشان يسمّوه.)",
+    "- ممنوع تكرار سطر من مرحلة سابقة حرفيًا: نفس الرسالة على قناة تانية أو مرحلة رحلة تانية مرفوضة — كل مرحلة تقولها بطريقتها.",
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
 }
@@ -593,7 +611,7 @@ export async function executeStage(
     const validation = validateOutput(parsed);
     const test = selfTest(parsed);
     if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
-    else errors = stageViolations(input.agentKey, parsed as AgentOutput, input.brandBrain);
+    else errors = allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
   }
 
   // One corrective retry, quoting the exact validation errors back to the model. The
@@ -622,7 +640,7 @@ export async function executeStage(
         const v2 = validateOutput(parsed);
         const t2 = selfTest(parsed);
         if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
-        else errors = stageViolations(input.agentKey, parsed as AgentOutput, input.brandBrain);
+        else errors = allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
