@@ -32,7 +32,7 @@ function Copies() {
   return (
     <Shell title="الكوبيز">
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      <p className="mb-4 text-xs text-muted">{rows.length} كوبي · {clean} عدّوا كل الفحوص · {rows.length - clean} فيهم مخالفة · {promises.size} وعد مختلف</p>
+      <p className="mb-4 text-xs text-muted">{rows.length} كوبي · {clean} عدّوا كل الفحوص · {rows.length - clean} فيهم مخالفة · {promises.size === 1 ? "الـ" + rows.length + " على وعد واحد" : promises.size + " وعود مختلفة"}</p>
       <div className="space-y-2">
         {rows.map((row, i) => (
           <article key={row.id} className="border border-line px-3 py-2">
