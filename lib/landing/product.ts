@@ -26,6 +26,8 @@ export type ProductFacts = {
   rating?: { value: number; count: number } | null;
   whatsapp?: string | null;
   coupon?: { code: string; value: number } | null;
+  /** Real stock the store states. Absent means the page says nothing about stock. */
+  stock?: number | null;
 };
 
 export type Theme = "a" | "b" | "c";

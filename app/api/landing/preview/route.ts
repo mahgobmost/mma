@@ -77,6 +77,9 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showBadge: bool("showBadge", true),
     showWasPrice: bool("showWasPrice", true),
     showTrustLine: bool("showTrustLine", true),
+    showCountdown: bool("showCountdown", true),
+    showStock: bool("showStock", true),
+    offerEndsAt: params.get("offerEndsAt") ?? "",
     // Wave one of the imported settings travels the same way, so the preview matches publish.
     lineColor: params.get("lineColor") ?? undefined,
     panelColor: params.get("panelColor") ?? undefined,

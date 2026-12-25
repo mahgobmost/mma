@@ -73,6 +73,9 @@ const LAYOUT_FIELDS: Field[] = [
   { key: "showBadge", label: "إظهار شارة الخصم", group: "blocks", type: "toggle", value: true },
   { key: "showWasPrice", label: "إظهار السعر المشطوب", group: "hero", type: "toggle", value: true },
   { key: "showTrustLine", label: "إظهار سطر الثقة تحت الهيرو", group: "hero", type: "toggle", value: true },
+  { key: "showCountdown", label: "إظهار العدّاد التنازلي", group: "hero", type: "toggle", value: true },
+  { key: "offerEndsAt", label: "العرض بينتهي في (تاريخ ووقت)", group: "hero", type: "text", value: "", help: "اكتبي التاريخ بصيغة 2026-12-31T23:59 — لو فاضي أو عدّى، العدّاد مش بيتولد" },
+  { key: "showStock", label: "إظهار عدّاد المخزون (لو المتجر باعت رقم)", group: "hero", type: "toggle", value: true },
 ];
 
 const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"].map((w) => ({ value: w, label: w }));

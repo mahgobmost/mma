@@ -75,6 +75,8 @@ export type RenderOptions = {
   /** Wave 2: layout and what the page shows. */
   containerWidth?: number; heroAlign?: "right" | "center"; featuresColumns?: 2 | 3;
   showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
+  /** Counters: the offer's own end time, set by the merchant; nothing is counted from thin air. */
+  offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
@@ -243,6 +245,8 @@ export function renderLanding(
     <p class="sub">${esc(subhead)}</p>
     <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>
     ${facts.rating && showRating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
+    ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">فاضل ${facts.stock} قطعة</div>` : ""}
+    ${o.showCountdown !== false && o.offerEndsAt && new Date(o.offerEndsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(o.offerEndsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
   </div>
 </section>
@@ -355,6 +359,11 @@ ${o.h1LineHeight || o.h1Spacing !== undefined ? `h1{${o.h1LineHeight ? `line-hei
 ${o.subLineHeight || o.subSpacing !== undefined ? `.sub{${o.subLineHeight ? `line-height:${o.subLineHeight};` : ""}${o.subSpacing !== undefined ? `letter-spacing:${o.subSpacing}px;` : ""}}` : ""}
 ${o.sectionPad ? `section{padding:${o.sectionPad}px 0}` : ""}
 ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor};border-color:${o.btnHoverColor}}` : ""}
+.countdown{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.countdown div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:64px;text-align:center}
+.countdown b{display:block;font-size:22px;line-height:1.2}
+.countdown span{font-size:11px;color:var(--muted)}
+.stock{display:inline-block;background:#fff4e5;color:#8a5a00;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;margin:6px 0}
 /* wave 2 of the imported settings: container, alignment, columns */
 ${o.containerWidth ? `.wrap{max-width:${o.containerWidth}px}` : ""}
 ${o.heroAlign === "center" ? `.hero-copy{text-align:center}.hero-copy .price{justify-content:center}` : ""}
@@ -387,6 +396,20 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     var radio = form.querySelector('input[name="bundle"]:checked');
     if (radio) return Number(radio.value);
     return bundle ? Number(bundle.value || 0) : ${facts.price};
+  }
+  var cd = document.getElementById("cd");
+  if (cd) {
+    var end = new Date(cd.getAttribute("data-end")).getTime();
+    var cells = cd.querySelectorAll("b");
+    var tick = function () {
+      var left = end - Date.now();
+      if (left <= 0) { cd.remove(); return; }
+      var s = Math.floor(left / 1000);
+      var parts = [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60];
+      for (var i = 0; i < cells.length; i += 1) cells[i].textContent = String(parts[i]).padStart(2, "0");
+    };
+    tick();
+    setInterval(tick, 1000);
   }
   function renderTotal() { if (total) total.textContent = currentBundle().toLocaleString("en-US") + " " + currency; }
   if (bundle) bundle.addEventListener("change", renderTotal);
