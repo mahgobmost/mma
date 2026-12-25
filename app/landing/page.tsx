@@ -94,11 +94,14 @@ function Landing() {
           <article className="border border-line p-4">
             <h2 className="text-sm font-semibold">{toArabicDigits(row.headline)}</h2>
             {row.subheadline && <p className="mt-1 text-xs text-muted">{toArabicDigits(row.subheadline)}</p>}
-            <div className="mt-3 space-y-1 text-xs">
-              {Object.entries(row.body?.slots ?? {}).filter(([k]) => !["headline", "subhead"].includes(k)).map(([k, v]) => (
-                <p key={k}><span className="text-muted">{SLOT_LABEL.get(k) ?? k}: </span>{toArabicDigits(String(v))}</p>
-              ))}
-            </div>
+            {row.body?.html && (
+              <iframe
+                title="معاينة الصفحة"
+                srcDoc={row.body.html}
+                className="mt-3 w-full border border-line"
+                style={{ height: 620 }}
+              />
+            )}
             {(row.body?.omitted ?? []).length > 0 && <p className="mt-2 text-xs text-muted">أقسام اتشالت: {(row.body?.omitted ?? []).join(" · ")}</p>}
           </article>
         </section>

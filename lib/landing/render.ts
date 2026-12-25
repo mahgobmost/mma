@@ -89,6 +89,12 @@ export type LandingFacts = {
   /** The store's own order link. Never a link the model produced. */
   ctaHref: string;
   productName?: string;
+  /** A real image from the product's own pages. Never generated, never invented. */
+  imageUrl?: string;
+  price?: string;
+  compareAt?: string;
+  bundles?: string[];
+  shippingNote?: string;
 };
 
 export type RenderedLanding = {
@@ -98,12 +104,29 @@ export type RenderedLanding = {
   questions: string[];
 };
 
-const section = (body: string) => `<section class="block">${body}</section>`;
+/** Slot labels and keys must never be readable on the page: a page is not a form. */
+export function visibleSlotLabels(html: string): string[] {
+  const text = html.replace(/<[^>]*>/g, " ");
+  const hits: string[] = [];
+  for (const slot of SLOTS) {
+    if (text.includes(slot.label) || new RegExp(`\\b${slot.key}\\b`).test(text)) hits.push(slot.key);
+  }
+  return hits;
+}
+
+/** A FAQ slot is one string; the accordion needs the question and the answer apart. */
+function splitFaq(value: string): { q: string; a: string } {
+  const at = value.indexOf("؟");
+  if (at < 0 || at === value.length - 1) return { q: value, a: "" };
+  return { q: value.slice(0, at + 1).trim(), a: value.slice(at + 1).trim() };
+}
+
+const section = (cls: string, body: string) => `<section class="${cls}">${body}</section>`;
 
 /**
- * The page, from the template and the checked slots. Every value is escaped here; nothing
- * the model wrote is inserted as markup. A section whose slots are all missing is left out
- * and named, so the page is never broken and never pretends to have content it lacks.
+ * The page, from the template and the checked slots. Every value is escaped here; nothing the
+ * model wrote is inserted as markup. A section whose slots are all missing is left out entirely
+ * rather than printed as an empty heading, and the page never shows a slot's name.
  */
 export function renderLanding(slots: Record<string, string>, facts: LandingFacts, missing: SlotCheck["missing"] = []): RenderedLanding {
   const omitted: string[] = [];
@@ -119,26 +142,52 @@ export function renderLanding(slots: Record<string, string>, facts: LandingFacts
   const offer = need("offer", ["offer", "price"]);
   const guarantee = need("guarantee", ["guarantee"]);
   const faq = need("faq", ["faq_1", "faq_2"]);
-  const cta = need("cta", ["cta"]);
+  const ctaSlot = need("cta", ["cta"]);
 
   const brand = escapeHtml(facts.brandName);
   const ctaText = slots.cta ? escapeHtml(slots.cta) : "اطلب دلوقتي";
   const href = escapeHtml(facts.ctaHref);
+  const button = (wide = false) => `<a class="btn${wide ? " wide" : ""}" href="${href}" rel="nofollow">${ctaText}</a>`;
 
   const parts: string[] = [];
   parts.push(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(slots.headline || facts.productName || facts.brandName)}</title><style>${CSS}</style></head><body>`);
-  parts.push(`<header class="top"><span class="brand">${brand}</span></header>`);
+  parts.push(`<header class="top"><span class="brand">${brand}</span>${facts.shippingNote ? `<span class="ship-top">${escapeHtml(facts.shippingNote)}</span>` : ""}</header>`);
+
   if (hero.length) {
-    parts.push(section(`<h1>${escapeHtml(slots.headline || "")}</h1>${slots.subhead ? `<p class="sub">${escapeHtml(slots.subhead)}</p>` : ""}<a class="btn" href="${href}">${ctaText}</a>`));
+    parts.push(section("hero", [
+      facts.imageUrl ? `<img class="shot" src="${escapeHtml(facts.imageUrl)}" alt="${escapeHtml(facts.productName || facts.brandName)}" loading="eager">` : "",
+      `<h1>${escapeHtml(slots.headline ?? "")}</h1>`,
+      slots.subhead ? `<p class="sub">${escapeHtml(slots.subhead)}</p>` : "",
+      button(),
+      `<ul class="badges"><li>الدفع عند الاستلام</li><li>ضمان سنة</li><li>استرجاع ١٤ يوم</li></ul>`,
+    ].join("")));
   }
-  if (benefits.length) parts.push(section(`<ul class="benefits">${benefits.map((k) => `<li>${escapeHtml(slots[k] ?? "")}</li>`).join("")}</ul>`));
-  if (proof.length) parts.push(section(`<p class="proof">${escapeHtml(slots.proof ?? "")}</p>`));
-  if (offer.length) {
-    parts.push(section(`<div class="offer"><p>${escapeHtml(slots.offer ?? "")}</p><p class="price">${escapeHtml(slots.price ?? "")}</p></div><a class="btn" href="${href}">${ctaText}</a>`));
+
+  const priceBits: string[] = [];
+  if (facts.price) priceBits.push(`<p class="now">${escapeHtml(facts.price)}</p>`);
+  if (facts.compareAt) priceBits.push(`<p class="was">بدل ${escapeHtml(facts.compareAt)}</p>`);
+  if (facts.shippingNote) priceBits.push(`<p class="ship">${escapeHtml(facts.shippingNote)}</p>`);
+  if (offer.length || priceBits.length) {
+    parts.push(section("priceblock", [
+      priceBits.join(""),
+      slots.offer ? `<p class="offer">${escapeHtml(slots.offer)}</p>` : "",
+      (facts.bundles ?? []).length ? `<ul class="bundles">${(facts.bundles ?? []).map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>` : "",
+      button(),
+    ].join("")));
   }
-  if (guarantee.length) parts.push(section(`<p class="guarantee">${escapeHtml(slots.guarantee ?? "")}</p>`));
-  if (faq.length) parts.push(section(`<dl class="faq">${faq.map((k) => `<dt>${escapeHtml(slots[k] ?? "")}</dt>`).join("")}</dl>`));
-  parts.push(`<footer class="foot"><a class="btn wide" href="${href}">${ctaText}</a><p class="small">الدفع عند الاستلام · ${brand}</p></footer>`);
+
+  if (benefits.length) {
+    parts.push(section("benefits", `<h2>ليه الساعة دي؟</h2><div class="cards">${benefits.map((k, i) => `<article class="card"><span class="num">${i + 1}</span><p>${escapeHtml(slots[k] ?? "")}</p></article>`).join("")}</div>${button()}`));
+  }
+
+  if (proof.length) parts.push(section("proof", `<p>${escapeHtml(slots.proof ?? "")}</p>${button()}`));
+  if (faq.length) {
+    const items = faq.map((k) => splitFaq(slots[k] ?? "")).filter((f) => f.q);
+    parts.push(section("faq", `<h2>أسئلة بتتسأل كتير</h2>${items.map((f) => `<details><summary>${escapeHtml(f.q)}</summary>${f.a ? `<p>${escapeHtml(f.a)}</p>` : ""}</details>`).join("")}`));
+  }
+  if (guarantee.length) parts.push(section("guarantee", `<p>${escapeHtml(slots.guarantee ?? "")}</p>${button()}`));
+
+  parts.push(`<footer class="foot">${ctaSlot.length ? button(true) : ""}<p class="small">${brand} · الدفع عند الاستلام · استرجاع خلال ١٤ يوم</p></footer>`);
   parts.push("</body></html>");
 
   const questions = missing.filter((m) => m.required || m.key.startsWith("benefit") || m.key.startsWith("faq")).map((m) => `${m.label}: ${m.question}`);
@@ -146,16 +195,47 @@ export function renderLanding(slots: Record<string, string>, facts: LandingFacts
 }
 
 const CSS = `
-:root{--ink:#12161c;--muted:#5a6472;--line:#e5e8ee;--accent:#12161c}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:#fff;line-height:1.7}
-.top{padding:16px 20px;border-bottom:1px solid var(--line)}.brand{font-weight:700}
-.block{padding:24px 20px;border-bottom:1px solid var(--line)}
-h1{font-size:28px;margin:0 0 8px}.sub{color:var(--muted);margin:0 0 16px}
-.benefits{list-style:none;padding:0;margin:0;display:grid;gap:10px}
-.benefits li{padding:12px;border:1px solid var(--line);border-radius:12px}
-.proof{background:#f7f8fa;border-radius:12px;padding:14px}
-.offer{display:flex;justify-content:space-between;align-items:center;gap:12px}.price{font-weight:700;font-size:20px}
-.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:700;margin-top:14px}
-.btn.wide{display:block;text-align:center}
-.faq dt{font-weight:600;margin-top:12px}.foot{padding:24px 20px}.small{color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
+:root{--ink:#11151b;--muted:#5b6472;--line:#e6e9ef;--soft:#f6f7f9;--accent:#0f766e;--danger:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:"Cairo","Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.8;font-size:16px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:5}
+.brand{font-weight:800;letter-spacing:.2px}
+.ship-top{font-size:12px;color:var(--accent);font-weight:700}
+section{padding:20px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:26px;line-height:1.45;margin:0 0 8px}
+h2{font-size:18px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 16px}
+.shot{width:100%;max-width:520px;border-radius:16px;display:block;margin:0 auto 16px;background:var(--soft)}
+.btn{display:block;text-align:center;background:var(--accent);color:#fff;text-decoration:none;padding:15px 22px;border-radius:14px;font-weight:800;font-size:17px;margin-top:16px}
+.btn.wide{margin-top:0}
+.badges{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:14px 0 0;font-size:12px;color:var(--muted)}
+.badges li{border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--soft)}
+.priceblock .now{font-size:34px;font-weight:900;margin:0;color:var(--accent)}
+.priceblock .was{margin:0;color:var(--muted);text-decoration:line-through}
+.priceblock .ship{margin:6px 0 0;font-weight:700;color:var(--accent)}
+.offer{margin:10px 0 0;color:var(--muted)}
+.bundles{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.bundles li{border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;font-weight:700}
+.cards{display:grid;gap:10px}
+.card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--soft)}
+.card .num{flex:0 0 26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.card p{margin:0}
+.proof p{background:var(--soft);border-radius:14px;padding:14px;margin:0}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+details summary{cursor:pointer;font-weight:700}
+details p{margin:8px 0 0;color:var(--muted)}
+.guarantee p{background:var(--soft);border-radius:14px;padding:14px;margin:0}
+.foot{padding:20px 16px 28px}
+.small{color:var(--muted);font-size:12px;text-align:center;margin:12px 0 0}
+@media (min-width:760px){
+  body{font-size:17px}
+  section{padding:32px 24px;max-width:900px;margin:0 auto}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+  .hero img{margin:0}
+  .hero .btn,.hero .badges{grid-column:1 / -1}
+  .cards{grid-template-columns:repeat(3,1fr)}
+  .bundles{grid-template-columns:repeat(2,1fr)}
+  .top{padding:14px 24px}
+  .foot{max-width:900px;margin:0 auto}
+}
 `;

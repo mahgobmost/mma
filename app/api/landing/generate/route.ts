@@ -10,7 +10,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
 import { buildLandingPrompt, checkCampaignAgreement, parseSlots, type Campaign } from "../../../../lib/landing/build";
-import { renderLanding } from "../../../../lib/landing/render";
+import { renderLanding, visibleSlotLabels } from "../../../../lib/landing/render";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { projectId?: string; ctaHref?: string };
+  let body: { projectId?: string; ctaHref?: string; imageUrl?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -86,7 +86,23 @@ export async function POST(request: Request) {
 
   const ctaHref = String(body.ctaHref ?? "").trim() || "https://xtstores.online";
   const check = checkCampaignAgreement(slots, campaign);
-  const page = renderLanding(slots, { brandName: "XTStores", ctaHref, productName: String(row.product_name ?? "") });
+
+  // The numbers on the price block are the owner's confirmed ones (25 December): 699 against
+  // 1300, the two bundles, and free shipping for the customer. Nothing here is guessed.
+  const page = renderLanding(slots, {
+    brandName: "XTStores",
+    ctaHref,
+    productName: String(row.product_name ?? ""),
+    imageUrl: typeof body.imageUrl === "string" && /^https?:\/\//.test(body.imageUrl) ? body.imageUrl : undefined,
+    price: "٦٩٩ جنيه",
+    compareAt: "١٣٠٠ جنيه",
+    bundles: ["اتنين بـ١٢٩٩ جنيه", "تلاتة بـ١٩٤٩ جنيه"],
+    shippingNote: "شحن مجاني لكل المحافظات",
+  });
+
+  // A page that prints a slot's name is a form, not a page: that fails the build.
+  const leaked = visibleSlotLabels(page.html);
+  if (leaked.length) check.violations.push(`اسم_خانة_ظاهر: ${leaked.join(" · ")}`);
 
   const stored = await sb.from("landing_pages").insert({
     workspace_id: row.workspace_id,
