@@ -28,13 +28,14 @@ export async function POST(request: Request) {
     headers: { Accept: "application/json", "X-Subscription-Token": key },
   });
   const text = await res.text();
-  let parsed: { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } } | null = null;
+  type BraveBody = { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } };
+  let parsed: BraveBody = {};
   try {
-    parsed = JSON.parse(text) as typeof parsed;
+    parsed = JSON.parse(text) as BraveBody;
   } catch {
-    parsed = null;
+    parsed = {};
   }
-  const results = parsed?.web?.results ?? [];
+  const results = parsed.web?.results ?? [];
 
   return NextResponse.json({
     ok: res.ok,
