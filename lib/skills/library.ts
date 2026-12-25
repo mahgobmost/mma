@@ -99,9 +99,14 @@ export type PlatformItem = {
   platform_ar: string;
   source: string;
   formats: PlatformFormat[];
-  writing_style?: string;
-  cta_allowed?: string | string[];
-  prohibited?: string | string[];
+  writing_style?: string[];
+  cta_allowed?: string[];
+  prohibited?: string[];
+  success_patterns?: string[];
+  when_it_wins?: string;
+  when_it_backfires?: string;
+  policy_note?: string;
+  market?: string;
   [key: string]: unknown;
 };
 
@@ -119,7 +124,7 @@ export const ANGLES = (anglesData as { items: AngleItem[] }).items;
 export const FRAMEWORKS = (frameworksData as { items: FrameworkItem[] }).items;
 export const SEGMENTS = (segmentsData as { items: SegmentItem[] }).items;
 export const OBJECTIONS = (objectionsData as { items: ObjectionItem[] }).items;
-export const PLATFORMS = (platformData as { platforms: PlatformItem[] }).platforms;
+export const PLATFORMS = (platformData as unknown as { platforms: PlatformItem[] }).platforms;
 export const CLICHES = (clicheData as { items: ClicheItem[] }).items;
 
 /** Counted from the files themselves, so a claim about the library is always the real number. */
@@ -292,8 +297,13 @@ export function platformGuidance(channel: string | undefined, overridesJson?: st
   if (format) {
     lines.push(`صيغة ${format.format}: الطول ${format.optimal_length} · أول ٣ ثواني: ${format.first_3_seconds} · البنية: ${format.structure}`);
   }
-  if (merged.writing_style) lines.push(`أسلوب الكتابة: ${typeof merged.writing_style === "string" ? merged.writing_style : JSON.stringify(merged.writing_style)}`);
-  if (merged.prohibited) lines.push(`ممنوع: ${Array.isArray(merged.prohibited) ? merged.prohibited.join(" · ") : String(merged.prohibited)}`);
+  const asText = (v: unknown): string => (Array.isArray(v) ? v.join(" · ") : typeof v === "string" ? v : "");
+  const style = asText(merged.writing_style);
+  if (style) lines.push(`أسلوب الكتابة: ${style}`);
+  const banned = asText(merged.prohibited);
+  if (banned) lines.push(`ممنوع: ${banned}`);
+  const cta = asText(merged.cta_allowed);
+  if (cta) lines.push(`الـCTA المسموح: ${cta}`);
   return { platform: merged, lines };
 }
 
