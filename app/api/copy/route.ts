@@ -14,7 +14,7 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { isQuotaError } from "../../../lib/ai/limits";
 import { ALLOWED_NUMBERS, consistency, guardCopy, type Copy } from "../../../lib/copy/guard";
 import { isDuplicate } from "../../../lib/copy/variety";
-import { clicheShare, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
+import { SHAPE_SHARE_MAX, clicheShare, fingerprint, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
 import { LIBRARY, combine, platformGuidance, retrieve, type Combo } from "../../../lib/skills/library";
 
 export const dynamic = "force-dynamic";
@@ -194,6 +194,10 @@ export async function POST(request: Request) {
   let ideasRejected = 0;
   let failed = 0;
   let planned = 0;
+  let shapeBlocked = 0;
+  /** How many copies one shape may hold: the owner sees variety, so one shape cannot fill a batch. */
+  const shapeCap = Math.max(2, Math.ceil(requested * SHAPE_SHARE_MAX));
+  const shapeCounts = new Map<string, number>();
   /** True until the combination columns exist in the database (migration 0039). */
   let combinationStored = true;
 
@@ -251,6 +255,7 @@ export async function POST(request: Request) {
       "اكتب كوبي واحدة لكل سطر من الخطة دي، بنفس الترتيب، وكل واحدة بهوك وبودي وCTA. كل سطر عنده تركيبته: لازم تكتب من التركيبة بتاعته مش من فكرة عامة:",
       ...keptIdeas.map((idea, i) => `${i + 1}. الفكرة: ${idea.line} · بتقفل: ${idea.breaksObjection} · المتوقع: ${idea.expected}\n${briefFor(keptCombos[i]!)}`),
       guidance.lines.length ? `قواعد البلاتفورم (${channel}): ${guidance.lines.join(" · ")}` : "",
+      shapeCounts.size ? `الأشكال المستخدمة لحد دلوقتي: ${Array.from(shapeCounts.entries()).map(([k, v]) => `${k} (${v})`).join(" · ")} — نوّع: افتتاحية مختلفة وCTA من نوع مختلف عن دول.` : "",
       "",
       "ممنوع تكرار فكرة أو جملة من أي كوبي تانية. كل واحدة لازم تكون فكرة مستقلة.",
     ].join("\n");
@@ -289,6 +294,14 @@ export async function POST(request: Request) {
         rejected += 1;
         continue;
       }
+      // Variety is enforced while writing, not just measured afterwards: a shape that already holds
+      // its share of the batch does not get another copy.
+      const shape = fingerprint(guarded);
+      if ((shapeCounts.get(shape) ?? 0) >= shapeCap) {
+        shapeBlocked += 1;
+        continue;
+      }
+      shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
       accepted.push(guarded);
       acceptedCombos.push(combo);
     }
@@ -371,6 +384,7 @@ export async function POST(request: Request) {
     generated: all.length,
     failed,
     duplicates_dropped: dropped,
+    shape_balance: { blocked: shapeBlocked, cap_per_shape: shapeCap, shapes_used: shapeCounts.size },
     regenerated_clean: rejected,
     ideas_rejected: ideasRejected,
     library: LIBRARY,

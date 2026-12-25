@@ -74,13 +74,41 @@ export function judgeIdea(idea: Idea, used: Idea[]): { ok: boolean; reason?: str
 
 export type StyleShape = { length: "short" | "mid" | "long"; opening: string; closing: string };
 
+/**
+ * The shape of a copy, read from the words themselves. The first version only saw punctuation, so
+ * every copy came back "تصريح" with a CTA that ended without a full stop — one shape for the whole
+ * batch. This reads the opening form and the kind of action the CTA asks for, which is what a
+ * reader actually feels as variety.
+ */
 export function styleShape(copy: { hook: string; body: string; cta: string }): StyleShape {
   const chars = copy.hook.length + copy.body.length + copy.cta.length;
   const length = chars < 160 ? "short" : chars < 320 ? "mid" : "long";
   const hook = copy.hook.trim();
-  const opening = hook.endsWith("؟") ? "سؤال" : hook.endsWith("!") ? "تعجب" : /^(ليه|إزاي|امتى|مين|فين|هل)/.test(hook) ? "سؤال" : /^(ممنوع|بلاش|مات)/.test(hook) ? "نهي" : "تصريح";
+  const opening = hook.endsWith("؟")
+    ? "سؤال"
+    : /^(ليه|إزاي|امتى|مين|فين|هل|كام|ايه|إيه)/.test(hook)
+      ? "سؤال"
+      : /^(لو|عندك|بتفكر|بتدور|بتقول|عايز|عاوز|تخيل|فكر)/.test(hook)
+        ? "افتراض"
+        : /^(بلاش|مات|متشتريش|خد بالك|احترس|الحذر)/.test(hook)
+          ? "تحذير"
+          : /(أرخص|ارخص|أغلى|اغلى|بدل ما|مقابل|أحسن من|احسن من)/.test(hook)
+            ? "مقارنة"
+            : /^(بعتت|اشتريت|جربت|رجع|حكت|قالت|واحد|واحدة|حد)/.test(hook)
+              ? "قصة"
+              : hook.endsWith("!")
+                ? "تعجب"
+                : "تصريح";
   const cta = copy.cta.trim();
-  const closing = cta.endsWith("؟") ? "سؤال" : cta.endsWith("!") ? "أمر" : cta.endsWith(".") ? "جملة" : "ناقصة";
+  const closing = /(اطلب|اشتري|احجز|خد|اطلبي|اشتريها)/.test(cta)
+    ? "طلب"
+    : /(اكتب|رد|ابعت|قول|سيب|شارك|كومنت)/.test(cta)
+      ? "تفاعل"
+      : /(اضغط|اللينك|الرابط|لينك|البايو|دوس)/.test(cta)
+        ? "لينك"
+        : /(شوف|اعرف|اتفرج|اسأل|كلم)/.test(cta)
+          ? "استكشاف"
+          : "ناقصة";
   return { length, opening, closing };
 }
 
