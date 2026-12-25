@@ -41,7 +41,7 @@ function unknownCoupon(text: string): string | null {
   return null;
 }
 
-export function guardCopy(copy: Copy): Guarded {
+export function guardCopy(copy: Copy, allowedNumbers?: string[]): Guarded {
   const text = `${copy.hook} ${copy.body} ${copy.cta}`;
   const violations: string[] = [];
 
@@ -62,7 +62,9 @@ export function guardCopy(copy: Copy): Guarded {
   let numberText = toAsciiDigits(text);
   for (const code of ALLOWED_COUPONS) numberText = numberText.replace(new RegExp(code, "gi"), " ");
   const numbers = numberText.match(/\d[\d,٫.]{0,6}/g) ?? [];
-  const allowed = new Set(ALLOWED_NUMBERS);
+  // The numbers a copy may state come from the product itself when the caller knows them; the
+  // built-in list is only the fallback.
+  const allowed = new Set(allowedNumbers && allowedNumbers.length ? allowedNumbers : ALLOWED_NUMBERS);
   const unsupported = numbers.filter((n) => !allowed.has(n.replace(/[.,]$/, "").replace(/,/g, "")));
   if (unsupported.length) violations.push(`رقم_مش_من_مصدره: ${Array.from(new Set(unsupported)).slice(0, 4).join(" · ")}`);
 

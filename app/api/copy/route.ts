@@ -168,6 +168,18 @@ export async function POST(request: Request) {
       for (const row of (read.data ?? []) as TemplateRow[]) templateRows.push(row);
     }),
   );
+  // Every number the product actually carries, so a price the brain states is allowed and an
+  // invented one is not.
+  const brainNumbers = Array.from(
+    new Set(
+      brain
+        .flatMap((b) => b.value.match(/\d[\d,٫.]{0,6}/g) ?? [])
+        .map((n) => n.replace(/[.,]$/, "").replace(/,/g, ""))
+        .filter((n) => n.length > 0 && n.length <= 7),
+    ),
+  );
+  const allowedNumbers = Array.from(new Set([...ALLOWED_NUMBERS, ...brainNumbers]));
+
   const productWords = (row.product_name ?? "").match(/[\u0600-\u06FF]+/g) ?? [];
   const gender: Gender = /(ة|ه)$/.test(productWords[0] ?? "") ? "f" : "m";
 
@@ -196,7 +208,7 @@ export async function POST(request: Request) {
     "انت كوبي رايتر مصري شاطر. بتكتب إعلانات بالعامية المصرية، من غير فصحى.",
     "الشحن مجاني للعميل — تقدر تقولها. الكوبون المسموح SAVE10 بس (خصم ٥٠ جنيه).",
     "ممنوع أي نسبة خصم (٥٠٪ وأمثالها) · ممنوع كوبون غير SAVE10 · ممنوع أي رقم بره الأرقام المسموحة.",
-    `الأرقام المسموحة بس: ${ALLOWED_NUMBERS.filter((n) => /^[0-9]/.test(n)).join(" · ")}.`,
+    `الأرقام المسموحة بس: ${allowedNumbers.filter((n) => /^[0-9]/.test(n)).join(" · ")}. أي رقم غيرهم ممنوع منعًا باتًا، وممنوع أي نسبة خصم.`,
     "ممنوع أي عبارة مستهلكة من قائمة الاستبعاد (زي: أفضل جودة وأقل سعر · لفترة محدودة · لا تفوت الفرصة · الكمية محدودة · اطلب دلوقتي والدفع عند الاستلام كجملة بيع).",
     `الوعد الأساسي لازم يكون نفس الجملة دي بالحرف في core_promise: «${corePromise}»`,
     "كل كوبي: {\"hook\":\"...\",\"body\":\"...\",\"cta\":\"...\",\"core_promise\":\"...\"}.",
@@ -356,13 +368,13 @@ export async function POST(request: Request) {
       }
       // 2. Wording: a cliché is repaired in place, and only a phrase that cannot be swapped rejects.
       let candidate = copy;
-      let guarded = guardCopy(candidate);
+      let guarded = guardCopy(candidate, allowedNumbers);
       const clicheOnly = guarded.violations.length > 0 && guarded.violations.every((v) => v.startsWith("كليشيه"));
       if (clicheOnly) {
         const repair = repairCliches(candidate);
         if (repair.repaired.length) {
           candidate = repair.copy;
-          guarded = guardCopy(candidate);
+          guarded = guardCopy(candidate, allowedNumbers);
           repairedCount += 1;
         }
         if (guarded.violations.length) {
