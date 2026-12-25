@@ -103,6 +103,14 @@ export async function POST(request: Request) {
     }));
 
   if (rows.length) {
+    // Pulling the same page twice must not stack a second copy of every proposal: the previous
+    // automatic batch is replaced, and anything a person already approved is untouched.
+    await sb
+      .from("brand_brain_proposals")
+      .delete()
+      .eq("project_id", projectId)
+      .eq("proposed_by", "autofill:site")
+      .eq("status", "pending");
     const inserted = await sb.from("brand_brain_proposals").insert(rows).select("id");
     if (inserted.error) return fail(400, "proposal_write_failed", inserted.error.message);
   }
