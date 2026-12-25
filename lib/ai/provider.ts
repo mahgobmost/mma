@@ -205,6 +205,48 @@ export class CloudflareAiProvider implements ModelProvider {
  * binding is always present there, so the key was never reached. Adding a key is meant to be
  * one variable, so the order is part of the contract and is tested.
  */
+
+/** A quota or a rate limit is a reason to try the next provider, not a reason to fail the item. */
+export function isRetryableModelError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /\b(429|409|500|502|503)\b|quota|rate.?limit|overloaded|capacity/i.test(message);
+}
+
+/**
+ * Several providers behind one call: Gemini, then Groq, then Workers AI.
+ *
+ * The free quotas run out daily, and a batch that dies on a 429 loses the work already written.
+ * So each provider gets a short retry with backoff, and when it is still exhausted the next one
+ * answers. The provider that actually answered is named in the result.
+ */
+export class ChainProvider implements ModelProvider {
+  readonly key: string;
+  constructor(private readonly providers: ModelProvider[], private readonly waits: number[] = [1200, 4000]) {
+    this.key = providers[0]?.key ?? "none";
+  }
+
+  async generate(req: ModelRequest): Promise<ModelResult> {
+    const failures: string[] = [];
+    for (const provider of this.providers) {
+      for (let attempt = 0; attempt <= this.waits.length; attempt += 1) {
+        try {
+          const result = await provider.generate(req);
+          if (result.text.trim()) return { ...result, provider: provider.key };
+          failures.push(`${provider.key}:empty`);
+          break;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          if (err instanceof NoModelKeyError) { failures.push(`${provider.key}:no_key`); break; }
+          if (!isRetryableModelError(err)) throw err;
+          failures.push(`${provider.key}:${message.slice(0, 80)}`);
+          if (attempt < this.waits.length) await new Promise((r) => setTimeout(r, this.waits[attempt]!));
+        }
+      }
+    }
+    throw new Error(`all_providers_exhausted: ${failures.slice(-4).join(" · ")}`);
+  }
+}
+
 export function createProvider(
   env: Record<string, string | undefined> = process.env,
   cloudflareAi?: CloudflareAiBinding,
@@ -215,19 +257,34 @@ export function createProvider(
   // Gemini's compatibility endpoint, Cerebras, Mistral. The generic names are read first so a
   // Gemini key does not have to be called GROQ_API_KEY to be used, and the older names keep
   // working so an existing deployment does not go dark on a rename.
-  const compatKey = env.AI_API_KEY?.trim() || env.GROQ_API_KEY?.trim();
+  const candidates: ModelProvider[] = [];
+
+  const compatKey = env.AI_API_KEY?.trim();
   if (compatKey) {
-    const named = env.AI_API_KEY?.trim() ? "openai_compatible" : "groq";
-    return new OpenAICompatProvider(compatKey, {
-      key: named,
-      baseUrl: env.AI_BASE_URL?.trim() || env.GROQ_BASE_URL?.trim() || "https://api.groq.com/openai/v1",
-      model: model?.trim() || env.AI_MODEL?.trim() || env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
-    });
+    candidates.push(new OpenAICompatProvider(compatKey, {
+      key: "gemini_compat",
+      baseUrl: env.AI_BASE_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta/openai",
+      model: model?.trim() || env.AI_MODEL?.trim() || "gemini-3.5-flash-lite",
+    }));
   }
-  const key = env.ANTHROPIC_API_KEY?.trim();
-  if (key) return new ClaudeProvider(key);
+
+  const groqKey = env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    candidates.push(new OpenAICompatProvider(groqKey, {
+      key: "groq",
+      baseUrl: env.GROQ_BASE_URL?.trim() || "https://api.groq.com/openai/v1",
+      model: model?.trim() || env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
+    }));
+  }
+
+  const anthropic = env.ANTHROPIC_API_KEY?.trim();
+  if (anthropic) candidates.push(new ClaudeProvider(anthropic));
+
   if (cloudflareAi) {
-    return new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+    candidates.push(new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast"));
   }
-  return new MissingKeyProvider();
+
+  if (candidates.length === 0) return new MissingKeyProvider();
+  if (candidates.length === 1) return candidates[0]!;
+  return new ChainProvider(candidates);
 }
