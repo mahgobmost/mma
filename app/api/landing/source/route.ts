@@ -108,6 +108,13 @@ export async function POST(request: Request) {
     workspace_id: template.data.workspace_id,
     organization_id: template.data.organization_id,
     project_id: template.data.project_id,
+    campaign_promise: slots.headline,
+    headline: slots.headline,
+    subheadline: slots.subhead,
+    promise_match: true,
+    violations: [],
+    conflicts: [],
+    model: "editor",
     body: { facts, slots },
   });
 
