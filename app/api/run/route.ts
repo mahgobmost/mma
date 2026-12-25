@@ -15,6 +15,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/conf
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
+import { stagesToFeed } from "../../../lib/runs/dependencies";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
@@ -316,26 +317,24 @@ export async function POST(request: Request) {
     (f) => ({ field: `${f.section_key}.${f.field_key}`, value: f.value, tag: f.tag, confidence: f.confidence, source: f.source }),
   );
 
-  // The consistency critic reads what the earlier stages in THIS run produced, and
-  // nothing else: another run's outputs belong to another piece of work.
+  // Every stage is handed what its own order says it reads — not the whole run, and not nothing.
+  // Before this, only the critic received earlier outputs: every other stage wrote as if it had
+  // seen the positioning, the angles and the offer, and invented what it had not been given.
   let priorOutputs: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }> | undefined;
-  if (pending.agent_key === CRITIC_AGENT) {
-    const earlier = ordered.filter((s) => s.stage_no < pending.stage_no);
-    const ids = earlier.map((s) => s.id);
-    const outputs = ids.length
-      ? await sb.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids)
-      : { data: [], error: null as null };
+  const fed = stagesToFeed(pending.agent_key, ordered.filter((s) => s.stage_no < pending.stage_no));
+  if (fed.length) {
+    const ids = fed.map((s) => s.id);
+    const outputs = await sb.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids);
     if (outputs.error) return fail(400, "stage_outputs_read_failed", outputs.error.message);
     const byStage = new Map<string, { body: string | null; missing: string[] }>();
     for (const row of (outputs.data ?? []) as Array<{ run_stage_id: string; body: string | null; missing: string[] }>) {
       byStage.set(row.run_stage_id, { body: row.body, missing: Array.isArray(row.missing) ? row.missing : [] });
     }
-    priorOutputs = earlier.map((s) => {
+    priorOutputs = fed.map((s) => {
       const row = byStage.get(s.id);
       return { stageNo: s.stage_no, agentKey: s.agent_key, status: s.status, body: row?.body ?? null, missing: row?.missing ?? [] };
     });
   }
-
 
   // Requests already spent today, from the audit trail of this workspace.
   const spent = await sb

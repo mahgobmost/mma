@@ -58,3 +58,22 @@ export function orderViolations(order: readonly string[] = STAGE_ORDER): string[
   }
   return out;
 }
+
+/**
+ * Which earlier stages a stage is actually handed. The prompt says "اللي جالك من اللي قبلك", and
+ * until this existed the route only fed the critic: every other stage ran on the brand brain
+ * alone and wrote as if it had seen the positioning, the angles and the offer. A stage that reads
+ * by number gets exactly the stages in its row, and nothing else — feeding it everything spends
+ * tokens and invites it to build on work that is not its input.
+ */
+export function stagesToFeed<T extends { agent_key: string; stage_no: number }>(
+  agentKey: string,
+  earlier: T[],
+  criticKey = "agent_26",
+): T[] {
+  const ordered = [...earlier].sort((a, b) => a.stage_no - b.stage_no);
+  // The critic reads the whole run: its job is consistency between stages, not one input.
+  if (agentKey === criticKey) return ordered;
+  const reads = new Set(STAGE_READS[agentKey] ?? []);
+  return ordered.filter((stage) => reads.has(stage.agent_key));
+}
