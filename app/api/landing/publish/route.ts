@@ -45,7 +45,8 @@ export async function POST(request: Request) {
   if (!slots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
 
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
-  const options: Partial<RenderOptions> = applyActivity(body.activity ?? (body.options as Record<string, unknown> | undefined)?.activity as string | undefined, { ...(body.options ?? {}) }) as Partial<RenderOptions>;
+  const asked = body.activity ?? (body.options as { activity?: string } | undefined)?.activity ?? "";
+  const options = applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Partial<RenderOptions>;
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
   const failed = gates.filter((g) => !g.ok);
