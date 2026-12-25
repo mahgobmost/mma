@@ -36,3 +36,6 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0031 | `0031_playbooks_and_ceo_memory.sql` | `rollbacks/0031_playbooks_and_ceo_memory.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | `playbooks` · `ceo_memory` موجودين (٢ صفوف في `information_schema.tables`) · RLS مفعّل · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0031.json` |
 
 > **التالي:** أول رقم حر بعد `0031` هو **`0032`**.
+| 0032 | `0032_playground_and_benchmarks.sql` | `rollbacks/0032_playground_and_benchmarks.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | `prompt_runs` · `benchmark_cases` · `benchmark_runs` موجودين (٣ صفوف في `information_schema.tables`) · RLS مفعّل · snapshot: `supabase/snapshots/2026-12-25-before-0032.json` |
+
+> **التالي:** أول رقم حر بعد `0032` هو **`0033`**.
