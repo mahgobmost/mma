@@ -18,6 +18,7 @@ const NAV = [
   { href: "/kpi", label: "مؤشرات الأداء" },
   { href: "/ab", label: "اختبارات A/B" },
   { href: "/ask", label: "توليد البرين" },
+  { href: "/copy", label: "الكوبيز" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },
