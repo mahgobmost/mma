@@ -1,8 +1,9 @@
 // Running one layer of the six, with the layers above it as its context.
 //
-// A layer's output is stored in the brain as an inference under `strategy.layer_<key>`, so the
-// next layer can read it and a reader can see what each layer stood on. Asking for a layer
-// before its predecessors exist is refused by name.
+// A layer's output is a row in `layer_runs`, and the next layer reads those rows: the chain is
+// the table, not a brain field. The brain write is kept as a best-effort copy for readers that
+// look there, but a refused brain write no longer decides whether the layer counted. Asking for
+// a layer before its predecessors exist is still refused by name.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
@@ -36,20 +37,24 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const project = await sb.from("projects").select("id,product_name").eq("id", projectId).is("deleted_at", null).maybeSingle();
+  const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
   if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
   if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found" }, { status: 404 });
 
   const [brainRead, layerRead] = await Promise.all([
     sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null),
-    sb.from("brand_brain_fields").select("field_key,value").eq("project_id", projectId).eq("section_key", "strategy").like("field_key", "layer_%").is("deleted_at", null),
+    sb.from("layer_runs").select("layer,body,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).limit(60),
   ]);
   if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: brainRead.error.message }, { status: 400 });
   if (layerRead.error) return NextResponse.json({ ok: false, code: "layers_read_failed", message: layerRead.error.message }, { status: 400 });
 
-  const done = ((layerRead.data ?? []) as Array<{ field_key: string; value: unknown }>)
-    .filter((row) => String(row.value ?? "").trim())
-    .map((row) => row.field_key.replace("layer_", "") as LayerKey);
+  // The newest row per layer is that layer's current output: a layer can be re-run, and the
+  // chain should read the latest thinking, not the first attempt.
+  const latest = new Map<LayerKey, { text: string; at: string }>();
+  for (const row of (layerRead.data ?? []) as Array<{ layer: LayerKey; body: string; created_at: string }>) {
+    if (!latest.has(row.layer) && String(row.body ?? "").trim()) latest.set(row.layer, { text: row.body, at: row.created_at });
+  }
+  const done = Array.from(latest.keys());
   const missing = missingPrerequisites(layer, done);
   if (missing.length) {
     return NextResponse.json({ ok: false, code: "missing_prerequisites", missing, message: `الطبقة دي بتقرا اللي قبلها — ناقص: ${missing.join(" · ")}` }, { status: 409 });
@@ -58,10 +63,7 @@ export async function POST(request: Request) {
   const brain = ((brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>)
     .map((row) => ({ field: `${row.section_key}.${row.field_key}`, value: typeof row.value === "string" ? row.value : JSON.stringify(row.value ?? "") }))
     .filter((row) => row.value.trim() && row.value !== "null");
-  const evidence = ((layerRead.data ?? []) as Array<{ field_key: string; value: unknown }>).map((row) => ({
-    layer: row.field_key.replace("layer_", "") as LayerKey,
-    text: typeof row.value === "string" ? row.value : JSON.stringify(row.value ?? ""),
-  }));
+  const evidence = Array.from(latest.entries()).map(([key, value]) => ({ layer: key, text: value.text }));
 
   let cfAi: CloudflareAiBinding | undefined;
   try {
@@ -86,6 +88,17 @@ export async function POST(request: Request) {
   }
   if (!text) return NextResponse.json({ ok: false, code: "empty_answer", message: "الموديل رجّع رد فاضي." }, { status: 502 });
 
+  const stored = await sb.from("layer_runs").insert({
+    workspace_id: (project.data as { workspace_id: string }).workspace_id,
+    organization_id: (project.data as { organization_id: string }).organization_id,
+    project_id: projectId,
+    layer,
+    body: text.slice(0, 12000),
+    read_layers: evidence.length,
+    evidence_count: brain.length,
+    model: provider.key,
+  });
+
   const { error: writeError } = await sb.rpc("bb_write", {
     p_project: projectId,
     p_section: "strategy",
@@ -100,6 +113,18 @@ export async function POST(request: Request) {
   });
   // The output is returned either way. A brain write that the catalogue refuses is reported as
   // a warning, not as a failed layer: the work was done, and hiding it would lose the text.
+  if (stored.error) {
+    // A generated output that cannot be stored is not a delivered layer: it is reported as a
+    // failure that carries the text, so nobody reads it as saved.
+    return NextResponse.json({
+      ok: false,
+      code: "store_failed",
+      message: `المخرج اتولّد بس ماتخزنش في layer_runs: ${stored.error.message}`,
+      layer,
+      text: text.slice(0, 6000),
+    }, { status: 502 });
+  }
+
   return NextResponse.json({
     ok: true,
     layer,
@@ -107,7 +132,8 @@ export async function POST(request: Request) {
     read_layers: evidence.length,
     evidence: brain.length,
     model: provider.key,
-    stored: !writeError,
-    warning: writeError ? `المخرج اترجع بس ماتخزنش في البرين: ${writeError.message}` : undefined,
+    stored: true,
+    brain_copy: !writeError,
+    warning: writeError ? `النسخة في البرين ماتكتبتش (الطبقة متخزنة في layer_runs): ${writeError.message}` : undefined,
   });
 }
