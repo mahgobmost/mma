@@ -1,83 +1,109 @@
 "use client";
+// The frame: a vertical rail on the right, a dark page header, content on cards.
+//
+// The owner asked for a sidebar like the flow tool he already uses, and for the rail to hold
+// only what he works in: seven working screens plus the performance numbers. The other screens
+// still exist and still open by their links — they are just not in the rail.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const NAV = [
+const WORK = [
   { href: "/dashboard", label: "المشاريع" },
   { href: "/brand", label: "البراند برين" },
-  { href: "/company", label: "ذاكرة الشركة" },
-  { href: "/playground", label: "الملعب" },
-  { href: "/benchmarks", label: "البنشمارك" },
-  { href: "/builder", label: "بناء وكيل" },
-  { href: "/dashboard", label: "لوحة القيادة" },
-  { href: "/plugins", label: "البلاگنز" },
-  { href: "/graph", label: "خريطة البرين" },
-  { href: "/kpi", label: "مؤشرات الأداء" },
-  { href: "/ab", label: "اختبارات A/B" },
   { href: "/ask", label: "توليد البرين" },
   { href: "/copy", label: "الكوبي" },
   { href: "/landing", label: "اللاندينج" },
-  { href: "/outputs", label: "المخرجات" },
-  { href: "/approvals", label: "الموافقات" },
-  { href: "/notifications", label: "الإشعارات" },
-  { href: "/audit", label: "السجل" },
-  { href: "/settings", label: "الإعدادات" },
+  { href: "/outputs", label: "المخارج" },
+  { href: "/ab", label: "الاختبارات" },
 ];
+
+const NUMBERS = [{ href: "/kpi", label: "مؤشرات الأداء" }];
+
+function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
+  return (
+    <Link
+      href={`${item.href}/`}
+      onClick={onClick}
+      className="block rounded-xl px-3 py-2 text-sm transition-colors"
+      style={active ? { background: "var(--soft, #f3f4f6)", fontWeight: 700 } : undefined}
+    >
+      {item.label}
+    </Link>
+  );
+}
 
 export function Shell({ children, title, actions }: { children: React.ReactNode; title: string; actions?: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+
   async function signOut() {
     await supabase().auth.signOut();
     router.replace("/login/");
   }
-  return (
-    <div className="app-frame">
-      <div className="app-workspace">
-      <header className="app-header">
-        <div className="container-page flex items-center justify-between gap-6">
-          <div className="flex items-center gap-8">
-            <Link href="/dashboard/" className="wordmark py-3">{PRODUCT_NAME}</Link>
-            <nav className="hidden items-center gap-6 sm:flex" aria-label="التنقل الرئيسي">
-              {NAV.map((item) => (
-                <Link
-                  key={item.href}
-                  href={`${item.href}/`}
-                  className="nav-link"
-                  data-active={pathname.startsWith(item.href) ? "true" : "false"}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3">
-            {actions}
-            <ThemeToggle variant="inline" />
-            <button onClick={signOut} className="btn btn-quiet">خروج</button>
-          </div>
-        </div>
-        <div className="container-page flex gap-5 overflow-x-auto border-t border-line sm:hidden">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={`${item.href}/`}
-              className="nav-link"
-              data-active={pathname.startsWith(item.href) ? "true" : "false"}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      </header>
-      <main className="container-page pb-24 pt-8">
-        <h1 className="rise mb-6">{title}</h1>
-        {children}
-      </main>
+
+  const rail = (onNavigate?: () => void) => (
+    <div className="flex h-full flex-col gap-6 p-4">
+      <Link href="/dashboard/" className="px-3 text-base font-extrabold tracking-tight">{PRODUCT_NAME}</Link>
+      <nav aria-label="التنقل الرئيسي" className="flex flex-col gap-1">
+        {WORK.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
+      </nav>
+      <div className="mt-2 border-t border-line pt-4">
+        <p className="mb-2 px-3 text-[11px] font-semibold text-muted">الأرقام</p>
+        <nav className="flex flex-col gap-1" aria-label="مؤشرات الأداء">
+          {NUMBERS.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
+        </nav>
       </div>
+      <div className="mt-auto flex items-center justify-between gap-2 px-3">
+        <ThemeToggle variant="inline" />
+        <button onClick={signOut} className="btn btn-quiet">خروج</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen" style={{ background: "var(--page, #f7f8fa)" }}>
+      <div className="mx-auto flex w-full max-w-[1400px]">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-l border-line bg-white lg:block" style={{ borderLeftWidth: 1 }}>
+          {rail()}
+        </aside>
+
+        <div className="min-w-0 flex-1">
+          <header className="sticky top-0 z-20 px-4 py-3 sm:px-6" style={{ background: "#111827", color: "#fff" }}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  className="rounded-lg border px-2 py-1 text-sm lg:hidden"
+                  style={{ borderColor: "rgba(255,255,255,.28)" }}
+                  aria-label="افتح القائمة"
+                  onClick={() => setOpen(true)}
+                >
+                  ☰
+                </button>
+                <h1 className="truncate text-lg font-bold">{title}</h1>
+              </div>
+              <div className="flex items-center gap-2">{actions}</div>
+            </div>
+          </header>
+
+          <main className="px-4 pb-24 pt-5 sm:px-6">{children}</main>
+        </div>
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0" style={{ background: "rgba(0,0,0,.45)" }} onClick={() => setOpen(false)} />
+          <aside className="absolute right-0 top-0 h-full w-72 bg-white shadow-xl">
+            {rail(() => setOpen(false))}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
