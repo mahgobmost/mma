@@ -9,7 +9,7 @@
 //   · the engagement rate never appears — any line carrying it is removed and counted;
 //   · a sentence with no tag is named, not hidden, so the reader knows what is measured.
 import { STAGE_READS } from "../runs/dependencies";
-import { briefGaps, buildBrief } from "./brief";
+import { BRIEF_ORDER, briefGaps, buildBrief } from "./brief";
 
 export type Claim = { text: string; tag: string; source?: string | null; confidence?: number | null };
 
@@ -172,6 +172,12 @@ function withoutEngagement<T>(rows: T[], textOf: (row: T) => string): { rows: T[
   return { rows: kept, removed: rows.length - kept.length };
 }
 
+/** The deliverable a stage produces, in the reader's words — never the agent's key. */
+const NAME_BY_AGENT = new Map(BRIEF_ORDER.map((s) => [s.agent_key, s.title]));
+function nameFor(stage: ReportStage): string {
+  return stage.title?.trim() || NAME_BY_AGENT.get(stage.agent_key) || "مخرج تحليلي";
+}
+
 export function buildReport(input: ReportInput): BuiltReport {
   const stages = [...(input.stages ?? [])].sort((a, b) => a.stage_no - b.stage_no);
   const byNo = new Map(stages.map((s) => [s.stage_no, s]));
@@ -284,13 +290,15 @@ export function buildReport(input: ReportInput): BuiltReport {
       if (!stage) continue;
       printed += 1;
       const status = STATUS_LABEL[stage.status] ?? stage.status;
-      parts.push(`<article class="stage"><header><h3>مرحلة ${stage.stage_no}${stage.title ? ` — ${escapeHtml(stage.title)}` : ""}</h3><span class="status ${escapeHtml(stage.status)}">${escapeHtml(status)} · ${escapeHtml(scoreSource(stage))}</span></header>`);
+      // The client's copy of the work: the deliverable and its state. Stage numbers, agent keys
+      // and the model's score of itself belong to the run screen, not to this document.
+      parts.push(`<article class="stage"><header><h3>${escapeHtml(nameFor(stage))}</h3><span class="status ${escapeHtml(stage.status)}">${escapeHtml(status)}</span></header>`);
 
       const reads = (STAGE_READS[stage.agent_key] ?? []).map((key) => byAgent.get(key)).filter((s): s is ReportStage => Boolean(s));
       if (reads.length) {
         const line = reads
           .sort((a, b) => a.stage_no - b.stage_no)
-          .map((s) => `${escapeHtml(s.title ?? "مخرج")}${s.status === "flagged" ? " (مسودة)" : ""}`)
+          .map((s) => `${escapeHtml(nameFor(s))}${s.status === "flagged" ? " (مسودة)" : ""}`)
           .join(" · ");
         parts.push(`<div class="deps"><h4>مبني على</h4><p>${escapeHtml(line)}</p></div>`);
       } else if (stage.stage_no > 8) {

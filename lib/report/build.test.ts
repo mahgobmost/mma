@@ -262,8 +262,10 @@ describe("a self-assessment never reads like a judgement", () => {
       ...base,
       stages: [{ stage_no: 9, agent_key: "agent_9", status: "flagged", score: 8.5, title: "Consumer Psychologist" }],
     });
-    expect(report.html).toContain("مصدره مش مسجّل");
+    // Scores and their sources are the run screen's business; the document names the deliverable.
+    expect(report.html).not.toContain("مصدره مش مسجّل");
     expect(report.html).not.toContain("محكّم مستقل");
+    expect(report.html).toContain("مخرج تحليلي");
   });
 
   it("uses the same wording on the first page and inside the section", () => {
@@ -272,6 +274,8 @@ describe("a self-assessment never reads like a judgement", () => {
       stages: [{ stage_no: 10, agent_key: "agent_10", status: "flagged", score: 8, judged: false, selfScore: 8, title: "Chief Brand Strategist", reason: "مراجعة بشرية" }],
     });
     const firstPage = report.html.slice(0, report.html.indexOf("بحث السوق"));
-    expect(firstPage).toContain("تقييم الموديل لنفسه");
+    // A client document carries no model score of itself, on the first page or anywhere else.
+    expect(firstPage).not.toContain("تقييم الموديل لنفسه");
+    expect(report.html).not.toContain("تقييم الموديل لنفسه");
   });
 });

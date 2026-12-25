@@ -26,7 +26,7 @@ export type BriefSection = {
 };
 
 /** The order a campaign is read in, by agent. The brief follows the work, not the stage numbers. */
-const BRIEF_ORDER: Array<{ title: string; agent_key: string }> = [
+export const BRIEF_ORDER: Array<{ title: string; agent_key: string }> = [
   { title: "العرض", agent_key: "agent_27" },
   { title: "التموضع", agent_key: "agent_10" },
   { title: "حدود البراند", agent_key: "agent_24" },
