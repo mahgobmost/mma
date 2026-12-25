@@ -15,6 +15,7 @@ const NAV = [
   { href: "/dashboard", label: "لوحة القيادة" },
   { href: "/plugins", label: "البلاگنز" },
   { href: "/graph", label: "خريطة البرين" },
+  { href: "/kpi", label: "مؤشرات الأداء" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },
