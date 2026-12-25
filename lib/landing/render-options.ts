@@ -281,7 +281,7 @@ h2{font-size:22px;margin:0 0 12px}
 footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
 ${skin.head}
-@media(max-width:760px){.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
+@media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex}.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
 </style></head><body>
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
 <header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
@@ -290,7 +290,7 @@ ${o.order.map((key) => sections[key]).join("\n")}
 ${videoSection}
 </div>
 ${facts.whatsapp ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
-<div class="sticky" id="sticky"><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div><a class="btn" href="#order">${cta(0)}</a></div>
+<div class="sticky" id="sticky"><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 <footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
 (function () {
