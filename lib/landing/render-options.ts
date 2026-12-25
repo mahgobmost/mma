@@ -166,7 +166,8 @@ export function renderLanding(
   const dropped = new Set<string>();
   const clean = (t: string): string => cleanText(t, dropped);
   const ctas = (copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)]).map((c) => clean(c));
-  const cta = (i: number): string => esc(ctas[i % ctas.length] ?? ctas[0]!);
+  // One primary action, one wording: the same button repeated is what a shopper learns to press.
+  const cta = (_i: number): string => esc(ctas[0]!);
   const headerCta = esc(pick(bank.cta, o.ctaIndex));
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
