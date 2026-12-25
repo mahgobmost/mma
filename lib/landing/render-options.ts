@@ -269,7 +269,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
         ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p>`}</section>`
         : facts.rating && showRating
           ? `<section><h2>تقييمات المتجر</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
-          : "",
+          : `<section><h2>تقييمات المتجر</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
     trust: `<section><h2>الضمان والثقة</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p></section>`,
     order: `<section id="order"><h2>اطلبي ${esc(facts.name)}</h2>
   <form class="order" id="order-form" novalidate data-checkout="${o.checkout}">
