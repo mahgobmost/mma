@@ -209,6 +209,10 @@ export function buildReport(input: ReportInput): BuiltReport {
 
   const brain = input.brandBrain ?? [];
   const brainFilled = brain.filter((f) => f.value !== null && f.value !== undefined && String(f.value).trim() !== "").length;
+  // A field with an open conflict is printed with the conflict, not as a settled fact: his page
+  // and his own settings disagree, and that is his call to make, not the report's.
+  const conflictFields = new Set((input.conflicts ?? []).map((c) => c.field));
+
   const openQuestions = brain
     .filter((f) => f.value === null || f.value === undefined || String(f.value).trim() === "")
     .map((f) => (f.missing_question ? `${f.field}: ${f.missing_question}` : f.field));
@@ -268,6 +272,12 @@ export function buildReport(input: ReportInput): BuiltReport {
         .map((s) => `<li><span class="status flagged">مسودة</span> <strong>${escapeHtml(s.title)}</strong></li>`)
         .join("")}</ul>`,
     );
+  }
+  const conflictedFields = brain.filter((field) => conflictFields.has(field.field));
+  if (conflictedFields.length) {
+    parts.push(`<h3>حقول فيها تعارض مفتوح — مفيش رقم نهائي فيها</h3><ul class="flagged-list">${conflictedFields
+      .map((field) => `<li><span class="status flagged">تعارض مفتوح</span> <strong>${escapeHtml(field.field)}</strong> — ${escapeHtml(String(field.value ?? "").slice(0, 160))}</li>`)
+      .join("")}</ul>`);
   }
   if (ownerApproved.length) {
     parts.push(`<h3>قيم معتمدة من المالك مش من الصفحة</h3><ul class="flagged-list">${ownerApproved.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`);
