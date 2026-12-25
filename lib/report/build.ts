@@ -245,7 +245,14 @@ export function buildReport(input: ReportInput): BuiltReport {
   parts.push(`</section>`);
 
   // The assembled brief, before the stages: one campaign read in the order the work happens.
-  const brief = buildBrief(stages);
+  const briefRaw = buildBrief(stages);
+  // The brief obeys the same rule as the rest of the report: a line carrying the engagement rate
+  // is not printed anywhere, including in the assembled view.
+  const brief = briefRaw.map((section) => {
+    const kept = withoutEngagement(section.lines, (line) => line);
+    removed += kept.removed;
+    return { ...section, lines: kept.rows };
+  });
   const gaps = briefGaps(brief);
   parts.push(`<section class="chapter"><h2>البريف المجمّع</h2>`);
   parts.push(`<p class="hint">كل سطر هنا مخرج مرحلة، ومكتوب جنبه رقمها. مفيش سطر مكتوب في التقرير نفسه.</p>`);
