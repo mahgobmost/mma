@@ -47,7 +47,10 @@ export function guardCopy(copy: Copy): Guarded {
   const coupon = unknownCoupon(text);
   if (coupon) violations.push(`كوبون: «${coupon}» مش من الكوبونات المؤكدة (${ALLOWED_COUPONS.join(" · ")})`);
 
-  const numbers = toAsciiDigits(text).match(/\d[\d,٫.]{0,6}/g) ?? [];
+  // SAVE10 carries digits, and those digits are the coupon's name, not a price claim.
+  let numberText = toAsciiDigits(text);
+  for (const code of ALLOWED_COUPONS) numberText = numberText.replace(new RegExp(code, "gi"), " ");
+  const numbers = numberText.match(/\d[\d,٫.]{0,6}/g) ?? [];
   const allowed = new Set(ALLOWED_NUMBERS);
   const unsupported = numbers.filter((n) => !allowed.has(n.replace(/[.,]$/, "").replace(/,/g, "")));
   if (unsupported.length) violations.push(`رقم_مش_من_مصدره: ${Array.from(new Set(unsupported)).slice(0, 4).join(" · ")}`);

@@ -54,10 +54,10 @@ describe("checkCampaignAgreement", () => {
     expect(result.violations.join(" ")).toContain("وعد_الكامبين_مش_على_الصفحة");
   });
 
-  it("flags an unsourced number and a shipping claim", () => {
+  it("flags a percentage discount, and leaves free shipping alone because the owner settled it", () => {
     const result = checkCampaignAgreement({ ...slots, benefit_2: "شحن مجاني لكل المحافظات", benefit_3: "خصم ٥٠٪" }, campaign);
-    expect(result.violations.join(" ")).toContain("رقم_مش_من_مصدره");
-    expect(result.violations.join(" ")).toContain("شحن_مجاني");
-    expect(result.conflicts).toHaveLength(1);
+    expect(result.violations.join(" ")).toContain("نسبة_خصم");
+    expect(result.violations.join(" ")).not.toContain("شحن");
+    expect(result.conflicts).toEqual([]);
   });
 });

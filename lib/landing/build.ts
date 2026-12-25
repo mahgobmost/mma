@@ -72,6 +72,8 @@ export function checkCampaignAgreement(slots: Record<string, string>, campaign: 
   const violations = [...guarded.violations];
   if (!promiseMatch) violations.push(`وعد_الكامبين_مش_على_الصفحة: «${campaign.promise.slice(0, 60)}»`);
 
-  const conflicts = /شحن/.test(pageText) ? ["الشحن: الصفحة بتتكلم عن الشحن وفيه تعارض مفتوح بين «شحن مجاني» على الصفحة و٨٠ ج في إعدادات التدفق"] : [];
+  // Shipping is settled: the customer is promised free shipping and the 80 is an internal cost,
+  // so a page that says it is telling the truth. Nothing to flag here any more.
+  const conflicts: string[] = [];
   return { promiseMatch, violations, conflicts };
 }
