@@ -9,6 +9,9 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
+import { SLOTS } from "@/lib/landing/render";
+
+const SLOT_LABEL = new Map(SLOTS.map((s) => [s.key, s.label]));
 
 type Row = {
   id: string;
@@ -93,7 +96,7 @@ function Landing() {
             {row.subheadline && <p className="mt-1 text-xs text-muted">{toArabicDigits(row.subheadline)}</p>}
             <div className="mt-3 space-y-1 text-xs">
               {Object.entries(row.body?.slots ?? {}).filter(([k]) => !["headline", "subhead"].includes(k)).map(([k, v]) => (
-                <p key={k}><span className="text-muted">{k}: </span>{toArabicDigits(String(v))}</p>
+                <p key={k}><span className="text-muted">{SLOT_LABEL.get(k) ?? k}: </span>{toArabicDigits(String(v))}</p>
               ))}
             </div>
             {(row.body?.omitted ?? []).length > 0 && <p className="mt-2 text-xs text-muted">أقسام اتشالت: {(row.body?.omitted ?? []).join(" · ")}</p>}

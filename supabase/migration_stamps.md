@@ -49,3 +49,7 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0035 | `0035_layer_runs_and_copies.sql` | `rollbacks/0035_layer_runs_and_copies.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٣:١٢ | `layer_runs` · `copy_drafts` موجودين (الجداول ٤١ → ٤٣) · ٢ سياسة RLS · الجدولين صفر صفوف وقت التطبيق · `run_stages` ١٠٧ · صفوف البريند ٤١ (زي الـsnapshot) · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0035.json` |
 
 > **التالي:** أول رقم حر بعد `0035` هو **`0036`**.
+
+| 0036 | `0036_landing_pages.sql` | `rollbacks/0036_landing_pages.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٥:١٤ | `landing_pages` موجود (الجداول ٤٣ → ٤٤) · ١٤ عمود · سياسة RLS واحدة · `relrowsecurity = true` · الجدول ٠ صفوف وقت التحقق · `run_stages` ١٠٧ · `copy_drafts` ١٠٠ · `layer_runs` ٥ (زي الـsnapshot) · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0036.json` |
+
+> **التالي:** أول رقم حر بعد `0036` هو **`0037`**.
