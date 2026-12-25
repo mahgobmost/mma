@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900" role="img" aria-label="سيروم فيتامين سي · ٣٠ مل">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fdf3f1"/>
+      <stop offset="1" stop-color="#f3e2e6"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="900" fill="url(#g1)"/>
+  <rect x="330" y="250" width="240" height="400" rx="42" fill="#ffffff" stroke="#e2c9cf" stroke-width="4"/>
+  <rect x="392" y="196" width="116" height="70" rx="18" fill="#9c2b4a"/>
+  <rect x="360" y="420" width="180" height="10" rx="5" fill="#eadfe2"/>
+  <rect x="360" y="456" width="120" height="10" rx="5" fill="#eadfe2"/>
+  <text x="450" y="740" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="34" fill="#9c2b4a">نموذج توضيحي</text>
+  <text x="450" y="790" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="28" fill="#6b5560">سيروم فيتامين سي · ٣٠ مل</text>
+</svg>

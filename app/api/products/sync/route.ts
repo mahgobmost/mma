@@ -1,0 +1,76 @@
+// Keeping a product's money facts true: the store page is read again, and every landing built from
+// that product is re-rendered with the same words and the same options. A page whose store cannot be
+// read is marked stale, never quietly left showing an old price.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
+import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
+import { parseStorePage } from "../../../../lib/store/price";
+import { bankFromSlots } from "../../landing/preview/route";
+
+export const dynamic = "force-dynamic";
+
+type Body = { facts?: ProductFacts & { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean }; slots?: LandingCopy; options?: Partial<RenderOptions> };
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const list = await sb.from("landing_pages").select("id,body").order("created_at", { ascending: false }).limit(100);
+  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message }, { status: 400 });
+
+  const report: Array<{ id: string; status: string; from?: number; to?: number }> = [];
+  for (const row of (list.data ?? []) as Array<{ id: string; body: Body }>) {
+    const body = row.body ?? {};
+    const storeUrl = body.facts?.storeUrl;
+    if (!storeUrl || !body.facts || !body.slots) continue;
+    let html = "";
+    try {
+      const res = await fetch(storeUrl, { headers: { "cache-control": "no-cache" } });
+      if (!res.ok) throw new Error(`store ${res.status}`);
+      html = await res.text();
+    } catch {
+      await sb
+        .from("landing_pages")
+        .update({ body: { ...body, facts: { ...body.facts, priceStale: true, priceCheckedAt: new Date().toISOString() } } })
+        .eq("id", row.id);
+      report.push({ id: row.id, status: "stale" });
+      continue;
+    }
+
+    const live = parseStorePage(html);
+    const facts = body.facts;
+    const changed = live.price !== undefined && live.price !== facts.price;
+    const nextFacts: ProductFacts & { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean } = {
+      ...facts,
+      price: live.price ?? facts.price,
+      wasPrice: live.wasPrice ?? facts.wasPrice,
+      rating: live.rating === undefined ? facts.rating ?? null : live.rating,
+      priceCheckedAt: new Date().toISOString(),
+      priceStale: false,
+    };
+
+    if (!changed) {
+      await sb.from("landing_pages").update({ body: { ...body, facts: nextFacts } }).eq("id", row.id);
+      report.push({ id: row.id, status: "unchanged", to: nextFacts.price });
+      continue;
+    }
+
+    const { html: page } = renderLanding(nextFacts, body.slots, bankFromSlots(body.slots, nextFacts), body.options ?? {});
+    const patch = await sb
+      .from("landing_pages")
+      .update({ body: { ...body, facts: nextFacts, html: page }, headline: (body.slots.headline || "").slice(0, 300) })
+      .eq("id", row.id);
+    report.push({ id: row.id, status: patch.error ? "write_failed" : "updated", from: facts.price, to: nextFacts.price });
+  }
+
+  return NextResponse.json({ ok: true, checked: report.length, report });
+}
