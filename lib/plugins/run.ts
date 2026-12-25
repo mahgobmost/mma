@@ -12,7 +12,7 @@ export async function runPlugin(sb: SupabaseClient, plugin: PluginRow): Promise<
 
   try {
     if (plugin.kind === "source") {
-      const project = await sb.from("projects").select("id,name").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const project = await sb.from("projects").select("id,product_name").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (project.error) throw new Error(project.error.message);
       if (!project.data) throw new Error("مفيش مشروع — المصدر مش لاقي حاجة يقراها.");
       const projectId = (project.data as { id: string }).id;
