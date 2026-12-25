@@ -100,7 +100,7 @@ export async function POST(request: Request) {
   ].join("\n");
 
   // What is already written, so a new batch does not repeat it.
-  const existingRead = await sb.from("copy_drafts").select("hook,body").eq("project_id", projectId).is("deleted_at", null).limit(2000);
+  const existingRead = await sb.from("copy_drafts").select("hook,body").eq("project_id", projectId).limit(2000);
   if (existingRead.error) return NextResponse.json({ ok: false, code: "existing_read_failed", message: existingRead.error.message }, { status: 400 });
   const existing: Copy[] = ((existingRead.data ?? []) as Array<{ hook: string; body: string }>).map((r) => ({ hook: r.hook, body: r.body, cta: "" }));
 
@@ -190,7 +190,7 @@ export async function POST(request: Request) {
     violationCounts[key] = (violationCounts[key] ?? 0) + 1;
   }
 
-  const storedTotal = await sb.from("copy_drafts").select("id", { count: "exact", head: true }).eq("project_id", projectId).is("deleted_at", null);
+  const storedTotal = await sb.from("copy_drafts").select("id", { count: "exact", head: true }).eq("project_id", projectId);
 
   return NextResponse.json({
     ok: true,
