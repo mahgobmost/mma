@@ -16,6 +16,7 @@ const NAV = [
   { href: "/plugins", label: "البلاگنز" },
   { href: "/graph", label: "خريطة البرين" },
   { href: "/kpi", label: "مؤشرات الأداء" },
+  { href: "/ab", label: "اختبارات A/B" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },
