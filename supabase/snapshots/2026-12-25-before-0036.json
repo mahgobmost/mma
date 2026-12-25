@@ -1,0 +1,12 @@
+{
+  "taken_at": "2026-12-25T15:12:00+02:00",
+  "project": "ngxfuixevxvzkibikhub",
+  "purpose": "before applying 0036_landing_pages (additive: landing_pages)",
+  "counts_before": {
+    "public_tables": 43,
+    "run_stages": 107,
+    "layer_runs": 5,
+    "copy_drafts": 100,
+    "brand_brain_fields_project": 41
+  }
+}

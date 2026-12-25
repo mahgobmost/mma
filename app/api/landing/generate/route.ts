@@ -1,0 +1,122 @@
+// The landing page built from the campaign, not from a form.
+//
+// The owner's rule is that the default path asks him for nothing: the promise comes from the
+// brain, the hooks come from the copies already written, and the model fills the template's
+// slots. The page is stored with the promise it was built from, whether it matched, and the
+// violations found — a page that cannot be stored is a failure carrying its text, not a success.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
+import { isQuotaError } from "../../../../lib/ai/limits";
+import { buildLandingPrompt, checkCampaignAgreement, parseSlots, type Campaign } from "../../../../lib/landing/build";
+import { renderLanding } from "../../../../lib/landing/render";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  let body: { projectId?: string; ctaHref?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  const projectId = String(body.projectId ?? "").trim();
+  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
+  if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
+  if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found" }, { status: 404 });
+  const row = project.data as { product_name: string | null; workspace_id: string; organization_id: string };
+
+  const [brainRead, copiesRead, conflictsRead] = await Promise.all([
+    sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null),
+    sb.from("copy_drafts").select("hook,core_promise").eq("project_id", projectId).order("created_at", { ascending: false }).limit(24),
+    sb.from("brand_brain_conflicts").select("field,status,detail").eq("project_id", projectId).eq("status", "open").limit(20),
+  ]);
+  if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: brainRead.error.message }, { status: 400 });
+
+  const brain = (brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>;
+  const asText = (v: unknown) => (typeof v === "string" ? v : v === null ? "" : JSON.stringify(v));
+  const promiseRow = brain.find((b) => `${b.section_key}.${b.field_key}` === "messaging.core_message") ?? brain.find((b) => `${b.section_key}.${b.field_key}` === "offers.offers");
+  const promise = asText(promiseRow?.value).trim();
+  if (!promise) {
+    return NextResponse.json({ ok: false, code: "no_promise", message: "مفيش وعد كامبين في البرين — الصفحة لازم تقول نفس الوعد، فمفيش حاجة أبنيه عليها." }, { status: 409 });
+  }
+
+  const hooks = ((copiesRead.data ?? []) as Array<{ hook: string }>).map((c) => c.hook).filter(Boolean).slice(0, 8);
+  const conflicts = ((conflictsRead.data ?? []) as Array<{ field: string; detail: string | null }>).map((c) => `${c.field}: ${c.detail ?? ""}`.trim());
+  const campaign: Campaign = { promise, hooks, offerTerms: [], openConflicts: conflicts.length ? conflicts : ["الشحن"] };
+
+  let cfAi: CloudflareAiBinding | undefined;
+  try {
+    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
+    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
+  } catch {
+    cfAi = undefined;
+  }
+  const provider = createProvider(process.env, cfAi);
+  const { system, prompt } = buildLandingPrompt(campaign, String(row.product_name ?? ""));
+
+  let text = "";
+  try {
+    const result = await provider.generate({ system, prompt, maxTokens: 1200 });
+    text = result.text.trim();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
+    if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
+    return NextResponse.json({ ok: false, code: "model_error", message: message.slice(0, 300) }, { status: 502 });
+  }
+
+  const slots = parseSlots(text);
+  if (!slots) {
+    return NextResponse.json({ ok: false, code: "unusable_answer", message: "الموديل مرجّعش JSON بالحقول المطلوبة.", raw: text.slice(0, 800) }, { status: 502 });
+  }
+
+  const ctaHref = String(body.ctaHref ?? "").trim() || "https://xtstores.online";
+  const check = checkCampaignAgreement(slots, campaign);
+  const page = renderLanding(slots, { brandName: "XTStores", ctaHref, productName: String(row.product_name ?? "") });
+
+  const stored = await sb.from("landing_pages").insert({
+    workspace_id: row.workspace_id,
+    organization_id: row.organization_id,
+    project_id: projectId,
+    campaign_promise: promise,
+    headline: slots.headline ?? "",
+    subheadline: slots.subhead ?? "",
+    body: { slots, html: page.html, omitted: page.omitted, questions: page.questions },
+    promise_match: check.promiseMatch,
+    violations: check.violations,
+    conflicts: check.conflicts,
+    model: provider.key,
+  });
+
+  if (stored.error) {
+    return NextResponse.json({ ok: false, code: "store_failed", message: `الصفحة اتولدت بس ماتخزنتش: ${stored.error.message}`, slots }, { status: 502 });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    promise,
+    promise_match: check.promiseMatch,
+    violations: check.violations,
+    conflicts: check.conflicts,
+    filled: Object.keys(slots).length,
+    slots_total: 12,
+    omitted: page.omitted,
+    questions: page.questions,
+    model: provider.key,
+    headline: slots.headline ?? "",
+  });
+}

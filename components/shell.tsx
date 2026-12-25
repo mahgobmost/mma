@@ -19,6 +19,7 @@ const NAV = [
   { href: "/ab", label: "اختبارات A/B" },
   { href: "/ask", label: "توليد البرين" },
   { href: "/copy", label: "الكوبي" },
+  { href: "/landing", label: "اللاندينج" },
   { href: "/outputs", label: "المخرجات" },
   { href: "/approvals", label: "الموافقات" },
   { href: "/notifications", label: "الإشعارات" },
