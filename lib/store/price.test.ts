@@ -16,6 +16,11 @@ describe("store page facts", () => {
     expect(facts.wasPrice).toBeUndefined();
   });
 
+  it("takes the rendered offer price over the raw text the store rewrites", () => {
+    const html = '<div>1300 ج.م 649 ج.م</div><script type="application/ld+json">{"offers":[{"price":699,"priceCurrency":"EGP"}]}</script>';
+    expect(parseStorePage(html).price).toBe(699);
+  });
+
   it("returns no rating when the page states none", () => {
     expect(parseStorePage("<div>349 ج.م</div>").rating).toBeNull();
   });

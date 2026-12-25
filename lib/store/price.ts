@@ -21,11 +21,22 @@ export function parseStorePage(html: string): StoreFacts {
   const text = textOf(html);
   const out: StoreFacts = {};
 
+  // What the page ends up showing: the store's own script rewrites the displayed number after load,
+  // and the structured data it publishes carries that same number. So the offers block is the
+  // rendered truth; the raw text is only a fallback.
+  const offer = html.match(/"price"\s*:\s*"?([\d.]+)"?/);
+  const high = html.match(/"priceSpecification"[^}]*"price"\s*:\s*"?([\d.]+)"?/) || html.match(/"compareAtPrice"\s*:\s*"?([\d.]+)"?/);
+  const ratingValue = html.match(/"ratingValue"\s*:\s*"?([\d.]+)"?/);
+  const reviewCount = html.match(/"reviewCount"\s*:\s*"?([\d]+)"?/);
+  if (offer) out.price = Number(offer[1]);
+  if (high) out.wasPrice = Number(high[1]);
+  if (ratingValue) out.rating = { value: Number(ratingValue[1]), count: reviewCount ? Number(reviewCount[1]) : 0 };
+
   const heading = text.match(/#?\s*([A-Za-z][A-Za-z0-9 \-]{2,60})\s+(\d\.\d)\s*\((\d+)\)/);
-  if (heading) {
+  if (heading && !out.rating) {
     out.name = heading[1]!.trim();
     out.rating = { value: Number(heading[2]), count: Number(heading[3]) };
-  } else {
+  } else if (!out.rating) {
     const rating = text.match(/(\d\.\d)\s*\(\s*(\d+)\s*\)/);
     out.rating = rating ? { value: Number(rating[1]), count: Number(rating[2]) } : null;
   }
@@ -35,9 +46,9 @@ export function parseStorePage(html: string): StoreFacts {
     .map((m) => Number(m[1]!.replace(/,/g, "")))
     .filter((n) => Number.isFinite(n) && n > 0);
   if (prices.length >= 2) {
-    out.wasPrice = Math.max(prices[0]!, prices[1]!);
-    out.price = Math.min(prices[0]!, prices[1]!);
-  } else if (prices.length === 1) {
+    if (out.wasPrice === undefined) out.wasPrice = Math.max(prices[0]!, prices[1]!);
+    if (out.price === undefined) out.price = Math.min(prices[0]!, prices[1]!);
+  } else if (prices.length === 1 && out.price === undefined) {
     out.price = prices[0];
   }
 

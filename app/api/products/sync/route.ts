@@ -74,3 +74,27 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ ok: true, checked: report.length, report });
 }
+
+export async function GET(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const read = await sb.from("landing_pages").select("body").eq("id", sourceId).maybeSingle();
+  const facts = (read.data as { body?: Body } | null)?.body?.facts;
+  if (!facts) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
+  return NextResponse.json({
+    ok: true,
+    price: facts.price,
+    wasPrice: facts.wasPrice,
+    rating: facts.rating ?? null,
+    storeUrl: facts.storeUrl ?? null,
+    priceCheckedAt: facts.priceCheckedAt ?? null,
+    priceStale: facts.priceStale === true,
+  });
+}
