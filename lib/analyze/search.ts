@@ -112,19 +112,20 @@ async function duckduckgoLite(query: string, limit: number): Promise<SearchOutco
   const rows = html.split(/<tr>/i).slice(1);
   for (const row of rows) {
     const link = row.match(/<a[^>]+class="result-link"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
-    if (!link) continue;
+    const rawHref = link?.[1] ?? "";
+    if (!rawHref) continue;
     const snippetMatch = row.match(/class="result-snippet"[^>]*>([\s\S]*?)<\/td>/i);
-    const decoded = (() => {
-      const m = link[1].match(/uddg=([^&]+)/);
-      if (!m?.[1]) return link[1];
+    const wrapped = rawHref.match(/uddg=([^&]+)/)?.[1];
+    let decoded = rawHref;
+    if (wrapped) {
       try {
-        return decodeURIComponent(m[1]);
+        decoded = decodeURIComponent(wrapped);
       } catch {
-        return link[1];
+        decoded = rawHref;
       }
-    })();
+    }
     if (!decoded.startsWith("http")) continue;
-    results.push({ title: stripTags(link[2] ?? ""), url: decoded, snippet: stripTags(snippetMatch?.[1] ?? "") });
+    results.push({ title: stripTags(link?.[2] ?? ""), url: decoded, snippet: stripTags(snippetMatch?.[1] ?? "") });
     if (results.length >= limit) break;
   }
   return { query, provider: "duckduckgo_lite", results };
