@@ -36,8 +36,6 @@ const base: ReportInput = {
   ],
 };
 
-const briefSectionCount = () => buildBrief([]).length;
-
 describe("the report keeps the owner's order and loses nothing", () => {
   it("places every stage exactly once, from 8 to 27", () => {
     const seen = SECTIONS.flatMap((s) => s.stages).sort((a, b) => a - b);
@@ -202,7 +200,7 @@ describe("flagged stages are on the first page, by name and reason", () => {
 
   it("counts its own sections on the cover instead of claiming a number", () => {
     const report = buildReport(input);
-    expect(report.html).toContain(`${briefSectionCount()} أقسام بالترتيب`);
+    expect(report.html).toContain(`${buildBrief([]).length} أقسام بالترتيب`);
     expect(report.html).not.toContain("سبع أقسام");
   });
 
@@ -256,11 +254,11 @@ describe("a client document carries no model score", () => {
   it("says the source is unknown rather than guessing, on a row that predates the flag", () => {
     const report = buildReport({
       ...base,
-      stages: [{ stage_no: 9, agent_key: "agent_9", status: "flagged", score: 8.5, title: "Consumer Psychologist" }],
+      stages: [{ stage_no: 9, agent_key: "agent_9", status: "flagged", score: 8.5, title: "تحليل الجمهور" }],
     });
     expect(report.html).not.toContain("مصدره مش مسجّل");
     expect(report.html).not.toContain("محكّم مستقل");
-    expect(report.html).toContain("مخرج تحليلي");
+    expect(report.html).toContain("تحليل الجمهور");
   });
 
   it("uses the same wording on the first page and inside the section", () => {
