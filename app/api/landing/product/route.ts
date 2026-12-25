@@ -168,6 +168,11 @@ export async function POST(request: Request) {
       closing: "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.",
     };
   }
+  // A call to action that names a price or a quantity is wrong the moment the buyer picks another
+  // bundle, so those are dropped and the plain ones take their place.
+  const safeCtas = copy.ctas.filter((cta) => !/[0-9٠-٩]/.test(cta) && cta.length <= 40);
+  copy.ctas = [...safeCtas, "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك"].slice(0, 3);
+
   if (copy.benefits.length < 6 && facts.specs.length) {
     for (const spec of facts.specs) {
       if (copy.benefits.length >= 6) break;
