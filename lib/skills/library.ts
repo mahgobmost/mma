@@ -364,12 +364,50 @@ export function normalizeArabic(text: string): string {
 
 const NORMALIZED_CLICHES = CLICHES.map((c) => ({ item: c, norm: normalizeArabic(c.cliche_ar) })).filter((c) => c.norm.length >= 5);
 
-/** Every blacklisted phrase in this text. One hit is a violation, and the copy is not stored. */
+/** Levenshtein distance, bounded: once it passes `max` the answer is only "more than max". */
+function within(a: string, b: string, max: number): boolean {
+  if (Math.abs(a.length - b.length) > max) return false;
+  const prev = new Array<number>(b.length + 1);
+  const cur = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    cur[0] = i;
+    let rowMin = cur[0]!;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + cost);
+      if (cur[j]! < rowMin) rowMin = cur[j]!;
+    }
+    if (rowMin > max) return false;
+    for (let j = 0; j <= b.length; j += 1) prev[j] = cur[j]!;
+  }
+  return prev[b.length]! <= max;
+}
+
+/**
+ * Every blacklisted phrase in this text, matched on the normalised form and with a two-letter
+ * tolerance, because a cliché spelled with a different hamza or a missing letter is the same
+ * cliché. One hit is a violation, and the copy is repaired or not stored.
+ */
 export function clicheHits(text: string): ClicheItem[] {
   const norm = ` ${normalizeArabic(text)} `;
+  const words = norm.trim().split(" ").filter(Boolean);
   const hits: ClicheItem[] = [];
   for (const { item, norm: phrase } of NORMALIZED_CLICHES) {
-    if (norm.includes(` ${phrase} `) || norm.includes(phrase)) hits.push(item);
+    if (norm.includes(phrase)) {
+      hits.push(item);
+      continue;
+    }
+    const parts = phrase.split(" ").filter(Boolean);
+    if (!parts.length) continue;
+    const width = parts.length;
+    for (let i = 0; i + width <= words.length; i += 1) {
+      const window = words.slice(i, i + width).join(" ");
+      if (within(window, phrase, 2)) {
+        hits.push(item);
+        break;
+      }
+    }
   }
   return hits;
 }
