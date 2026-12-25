@@ -375,6 +375,33 @@ function Runs() {
             </div>
           </div>
 
+          {(() => {
+            const total = stages.length;
+            const done = stages.filter((s) => s.status === "done").length;
+            const flagged = stages.filter((s) => s.status === "flagged").length;
+            const rejected = stages.filter((s) => s.status === "rejected").length;
+            const waiting = total - done - flagged - rejected;
+            const cleared = done + flagged;
+            const pct = total ? Math.round((cleared / total) * 100) : 0;
+            return (
+              <div className="mb-4 border border-line px-4 py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="text-sm font-semibold">{cleared} من {total} مرحلة عدّت</div>
+                  <div className="text-xs text-muted tabular">{pct}%</div>
+                </div>
+                <div className="mt-2 h-2 w-full" style={{ background: "var(--warning-soft)" }}>
+                  <div style={{ width: `${pct}%`, height: "100%", background: "var(--success)" }} />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  <span>خلص {done}</span>
+                  <span>معلّم للمراجعة {flagged}</span>
+                  <span>لسه {waiting}</span>
+                  {rejected > 0 && <span>مرفوض {rejected}</span>}
+                </div>
+              </div>
+            );
+          })()}
+
           {awaitingGate && (
             <div className="mb-4 flex flex-wrap items-center gap-3 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)", color: "var(--foreground)" }}>
               <span>التموضع خلص. مفيش مرحلة بعده هتشتغل قبل موافقتك.</span>
