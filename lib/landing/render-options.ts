@@ -243,7 +243,7 @@ export function renderLanding(
       const shots = [hero, ...gallery].filter(Boolean).slice(0, 3) as string[];
       if (shots.length === 0) return "";
       if (shots.length === 1) return `<img src="${esc(shots[0])}" alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
-      const captions = [esc(pick(bank.offer, o.offerIndex)), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? "")];
+      const captions = [esc(pick(bank.offer, o.offerIndex) ?? ""), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? "")];
       const slides = shots
         .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}" alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index]}</figcaption></figure>`)
         .join("");
