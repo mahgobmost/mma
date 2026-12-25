@@ -42,3 +42,10 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0033 | `0033_plugins.sql` | `rollbacks/0033_plugins.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ٠٩:٣١ | `plugins` · `plugin_runs` موجودين (الجداول ٣٧ → ٣٩) · ٢ سياسة RLS (`plugins_all` · `plugin_runs_all`) · صفر صفوف في الجدولين · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0033.json` · مفيش صف قديم اتغيّر: `run_stages` ١٠٧ · `runs` ٦ · `stage_calls` ١٨٥ · `stage_outputs` ٦٠ · `notifications` ٣٥ · `playbooks` ١ (زي الـsnapshot بالحرف) |
 
 > **التالي:** أول رقم حر بعد `0033` هو **`0034`**.
+
+| 0034 | `0034_experiments.sql` | `rollbacks/0034_experiments.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ | جداول التجارب موجودة وقابلة للقراءة بحساب المالك · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0034.json` |
+
+> **التالي:** أول رقم حر بعد `0034` هو **`0035`**.
+| 0035 | `0035_layer_runs_and_copies.sql` | `rollbacks/0035_layer_runs_and_copies.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٣:١٢ | `layer_runs` · `copy_drafts` موجودين (الجداول ٤١ → ٤٣) · ٢ سياسة RLS · الجدولين صفر صفوف وقت التطبيق · `run_stages` ١٠٧ · صفوف البريند ٤١ (زي الـsnapshot) · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0035.json` |
+
+> **التالي:** أول رقم حر بعد `0035` هو **`0036`**.
