@@ -894,7 +894,7 @@ ${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + (o.o
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>
-<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}>${o.showBarQty === false ? "" : `<div class="qbar" id="qbar" role="group" aria-label="${esc(T("form.qty"))}"><button type="button" class="qbtn" data-q="-1" aria-label="أقل">−</button><output class="qv" id="qbar-v">1</output><button type="button" class="qbtn" data-q="1" aria-label="أكثر">+</button></div>`}${facts.price ? `<div class="p">${esc(money(facts.price, facts.currency))} ${facts.wasPrice ? `<small>${esc(money(facts.wasPrice, facts.currency))}</small>` : ""}</div>` : ""}${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
+<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}>${o.showBarQty === false ? "" : `<div class="qbar" id="qbar" role="group" aria-label="${esc(T("form.qty"))}"><button type="button" class="qbtn" data-q="-1" aria-label="أقل">−</button><output class="qv" id="qbar-v">1</output><button type="button" class="qbtn" data-q="1" aria-label="أكثر">+</button></div>`}${facts.price ? `<div class="p"><span id="bar-now">${esc(money(facts.price, facts.currency))}</span> ${facts.wasPrice ? `<small id="bar-was">${esc(money(facts.wasPrice, facts.currency))}</small>` : ""}</div>` : ""}${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 ${pick(bank.closing, o.closingIndex).trim() ? `<p class="closing">${esc(pick(bank.closing, o.closingIndex).trim())}</p>` : ""}
 ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<footer data-block="footer"${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
@@ -1016,9 +1016,22 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
   // The bar's stepper is a shortcut for the form's quantity field, never a second source of truth:
   // it writes the field and lets the form's own total be the one that is computed.
   var qbar = document.getElementById("qbar");
+  var WAS = ${Number.isFinite(facts.wasPrice) && facts.wasPrice > (facts.price ?? 0) ? facts.wasPrice : 0};
+  function moneyFmt(n) { return n.toLocaleString("en-US") + (currency ? " " + currency : ""); }
+  // The bar's big number is what the shopper would pay for that many, so it agrees with the form's
+  // total whenever delivery has not been picked yet. The struck price moves with it, or it would
+  // claim a discount the total does not show.
+  function syncBar() {
+    var q = qtyValue() || 1;
+    var now = document.getElementById("bar-now");
+    var was = document.getElementById("bar-was");
+    if (now) now.textContent = moneyFmt(currentBundle() * q);
+    if (was && WAS > 0) was.textContent = moneyFmt(WAS * q);
+  }
   function syncQty() {
     var out = document.getElementById("qbar-v");
     if (out) out.textContent = String(qtyValue() || 1);
+    syncBar();
   }
   if (qbar) {
     qbar.addEventListener("click", function (e) {
@@ -1038,7 +1051,7 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
     if (qtyField) qtyField.addEventListener("input", syncQty);
     syncQty();
   }
-  if (bundle) bundle.addEventListener("change", renderTotal);
+  if (bundle) bundle.addEventListener("change", function () { renderTotal(); syncQty(); });
   form.querySelectorAll('input[name="bundle"]').forEach(function (r) { r.addEventListener("change", renderTotal); });
   ["qty", "governorate"].forEach(function (n) {
     var el = form.querySelector('[name="' + n + '"]');
