@@ -339,18 +339,25 @@ export async function POST(request: Request) {
     return fail(409, "stage_blocked", `المرحلة ${firstUnfinished.stage_no} حالتها ${firstUnfinished.status} ومحتاجة تدخل منك.`);
   }
   if (firstUnfinished.status === "rejected" && !canRetryStage(firstUnfinished.rounds ?? 0, maxRounds)) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "stage_attempts_exhausted",
-        action: "next",
-        stage: firstUnfinished.stage_no,
-        agent: firstUnfinished.agent_key,
-        message: `المرحلة ${firstUnfinished.stage_no} اتجربت ${firstUnfinished.rounds} مرات ولسه مرفوضة — محتاجة تدخل منك بدل ما نحرق رصيد الموديل عليها.`,
-        reason: null,
-      },
-      { status: 409 },
-    );
+    // Two failed attempts is the cap on model spend, not a reason to stop the run: the stage is
+    // parked as `needs_user`, the chain moves to the next one, and the answer says which stage is
+    // waiting. A stage nobody can pass must not freeze fourteen stages that nobody has tried.
+    const parked = await sb
+      .from("run_stages")
+      .update({ status: "needs_user", finished_at: new Date().toISOString() })
+      .eq("id", firstUnfinished.id)
+      .eq("status", "rejected")
+      .select("id,stage_no,last_error");
+    const parkedRow = (parked.data ?? [])[0] as { stage_no?: number; last_error?: string | null } | undefined;
+    return NextResponse.json({
+      ok: true,
+      action: "next",
+      parked: true,
+      stage: firstUnfinished.stage_no,
+      agent: firstUnfinished.agent_key,
+      message: `المرحلة ${firstUnfinished.stage_no} اتجربت ${firstUnfinished.rounds} مرات ولسه مرفوضة — اتعلّمت «محتاجة تدخل منك» والسلسلة كمّلت.`,
+      reason: parkedRow?.last_error ?? null,
+    });
   }
   const pending = firstUnfinished;
   // Only the stages that ran BEFORE this one: an output cannot be built on a stage that
@@ -476,7 +483,12 @@ export async function POST(request: Request) {
   };
 
   // pending/rejected -> running happens before the call, so the guard sees a legal path.
-  const started = await sb.from("run_stages").update({ status: "running" }).eq("id", pending.id);
+  // The clock starts here, on the row, so the screen can say how long a stage took without joining
+  // the call log. A retry keeps the first start time: the stage began when it first ran.
+  const started = await sb
+    .from("run_stages")
+    .update({ status: "running", started_at: pending.started_at ?? new Date().toISOString() })
+    .eq("id", pending.id);
   if (started.error) return fail(400, "stage_start_failed", started.error.message);
   let result: Awaited<ReturnType<typeof executeStage>>;
   try {
@@ -657,7 +669,7 @@ export async function POST(request: Request) {
   // It is written as the call it was — same stage, same round, the reasons and the raw answer.
   if (nextStatus === "rejected" && result.status === "needs_retry") {
     const raw = String(result.raw ?? "");
-    const reasons = Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
+    const reasons = "errors" in result && Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
     const logged = await insertCalls(sb, [{
       workspace_id: proj.workspace_id,
       organization_id: proj.organization_id,
@@ -696,9 +708,23 @@ export async function POST(request: Request) {
   // A rejection counts as a spent attempt; a stored stage resets the count. Without this the
   // cap never fires: `rounds` stayed at zero however many times the stage was tried.
   const roundUpdate = nextStatus === "rejected" ? { rounds: (pending.rounds ?? 0) + 1 } : { rounds: 0 };
+  // What the stage cost and why it failed, on the stage itself. Reading either of these out of
+  // `stage_calls` is a join the screen should not have to make, and a rejection with no reason on
+  // its own row is a failure nobody can explain later.
+  const measurement: Record<string, unknown> = {
+    finished_at: new Date().toISOString(),
+    tokens_in: typeof result.tokensIn === "number" ? result.tokensIn : null,
+    tokens_out: typeof result.tokensOut === "number" ? result.tokensOut : null,
+  };
+  if (nextStatus === "rejected") {
+    const reasons = "errors" in result && Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
+    measurement.last_error = reasons.slice(0, 1000) || "مرفوضة من غير سبب مسجّل";
+  }
   const updated = await sb
     .from("run_stages")
-    .update(judgeScore === null ? { status: nextStatus, ...roundUpdate } : { status: nextStatus, score: judgeScore, ...roundUpdate })
+    .update(judgeScore === null
+      ? { status: nextStatus, ...roundUpdate, ...measurement }
+      : { status: nextStatus, score: judgeScore, ...roundUpdate, ...measurement })
     .eq("id", pending.id);
   if (updated.error) return releaseStage(`stage_update_failed: ${updated.error.message}`);
 

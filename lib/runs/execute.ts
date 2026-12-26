@@ -695,6 +695,33 @@ export function qualityGate(output: AgentOutput & { self_score?: unknown }, thre
   return output.quality_score * 10 >= thresholdPercent;
 }
 
+/**
+ * The rows the contract refused, quoted back to the model verbatim.
+ *
+ * A rejection like «matrix_not_tagged: 4 سطر من 4» tells the model how many rows failed and nothing
+ * about which ones or what they looked like. The retry then re-reads its own answer and guesses —
+ * and guessed wrong twice in a real run. So the failed rows are copied into the retry prompt, in
+ * order, with the exact shape each one must come back in.
+ */
+export function rowRepairNote(parsed: unknown, errors: string[]): string {
+  const rowChecks = ["matrix_not_tagged", "distribution_not_tagged", "row_incomplete", "script_row_incomplete", "matrix_empty", "script_missing"];
+  if (!errors.some((error) => rowChecks.some((code) => error.startsWith(code)))) return "";
+  const record = parsed as { recommendations?: unknown } | null;
+  const rows = Array.isArray(record?.recommendations) ? record.recommendations.map((row) => String(row)) : [];
+  if (rows.length === 0) return "";
+  const shape = "[قناة: …] [رحلة: …] نص الرسالة";
+  return [
+    "",
+    "---",
+    "الأسطر اللي رُفضت، بالحرف وبالترتيب زي ما رجّعتها:",
+    ...rows.map((row, index) => `${index + 1}) ${row}`),
+    "",
+    "الشكل المطلوب لكل سطر بالحرف:",
+    shape,
+    "رجّع نفس الأسطر دي بالظبط، وحط قدام كل سطر [قناة: …] و[رحلة: …] من البراند برين. ممنوع تشيل سطر، وممنوع تغيّر ترتيبهم.",
+  ].join("\n");
+}
+
 export async function executeStage(
   input: StageInput,
   deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState; judgeStages?: Set<string> },
@@ -748,6 +775,7 @@ export async function executeStage(
       ];
   }
 
+
   // One corrective retry, quoting the exact validation errors back to the model. The
   // second answer is the one judged; a third attempt belongs to the orchestrator, not here.
   if (errors.length > 0) {
@@ -762,7 +790,7 @@ export async function executeStage(
     const wordingNote = errors.some((e) => e.startsWith("raw_json") || e.startsWith("msa_wording"))
       ? "\nقواعد النص: كل حقل نصي لازم يكون نص عادي جاهز للقراءة — ممنوع تحط كائن JSON جوه أي حقل. والكوبي بالعامية المصرية: ممنوع «اكتشفي/استمتعي/أناقتك/فورًا/يمكنك/خلي إطلالتك»، واستخدم «خدي/اطلبي/بتدوري/دلوقتي»."
       : "";
-    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}${wordingNote}\nReturn the corrected JSON object only.`;
+    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}${wordingNote}${rowRepairNote(parsed, errors)}\nReturn the corrected JSON object only.`;
     const repairStart = Date.now();
     try {
       const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input) });

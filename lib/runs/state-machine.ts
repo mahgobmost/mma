@@ -58,7 +58,10 @@ export type StageLike = { stage_no: number; status: StageStatus };
  * every earlier stage done, so the same call returns the same stage it stopped on — never
  * the first one, and never a later one out of order.
  */
-export const CLEARED_STAGE_STATUSES = ["done", "flagged"] as const;
+// `needs_user` is a stage a person has to look at: it is cleared for the purpose of moving on,
+// because one stage failing its contract is not a reason to freeze the fourteen behind it. Its
+// output stays absent and the run reports it as unfinished work, not as done.
+export const CLEARED_STAGE_STATUSES = ["done", "flagged", "needs_user"] as const;
 
 export function firstStageToRun<T extends { stage_no: number; status: string }>(stages: T[]): T | undefined {
   const cleared: readonly string[] = CLEARED_STAGE_STATUSES;
