@@ -257,7 +257,7 @@ export function renderLanding(
       const shots = [hero, ...gallery].filter(Boolean).slice(0, 4) as string[];
       if (shots.length === 0) return "";
       if (shots.length === 1) return `<img src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
-      const captions = [esc(pick(bank.offer, o.offerIndex) ?? ""), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? ""), esc(trust[2] ?? trust[1] ?? "")];
+      const captions = [esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? ""), esc(trust[2] ?? trust[1] ?? ""), esc(trust[0] ?? "")];
       const slides = shots
         .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index] ?? ""}</figcaption></figure>`)
         .join("");
@@ -341,7 +341,7 @@ h2{font-size:22px;margin:0 0 12px}
 .off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
 .rating{font-size:14px;color:var(--muted)}
 .trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
-.slider{position:relative;height:420px;border-radius:var(--radius);overflow:hidden;background:#f6f1e9}
+.slider{position:relative;height:clamp(230px,58vw,420px);border-radius:var(--radius);overflow:hidden;background:#f6f1e9}
 .slider .slides{position:absolute;inset:0}
 .slider .slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .4s ease}
 .slider .slide.is-on{opacity:1}
@@ -350,6 +350,7 @@ h2{font-size:22px;margin:0 0 12px}
 .slider .snav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#00163A;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .slider .prev{inset-inline-start:8px}.slider .next{inset-inline-end:8px}
 .slider .dots{position:absolute;bottom:44px;inset-inline:0;display:flex;gap:8px;justify-content:center}
+@media (min-width:900px){.slider{height:340px}}
 .slider .dot{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.6);cursor:pointer;padding:0}
 .slider .dot.is-on{background:#fff}
 @media(prefers-reduced-motion:reduce){.slider .slide{transition:none}}
