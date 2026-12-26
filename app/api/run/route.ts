@@ -608,7 +608,8 @@ export async function POST(request: Request) {
   // "next" after the reset continues from this same stage.
   // A Worker that ran out of CPU or a provider that answered 503 is a defect in how we run, not a
   // daily allowance: telling the merchant "wait until tomorrow" would hide a bug behind a clock.
-  const resourceFailure = result.status === "failed" && /1102|exceeded resource|\b503\b|worker limit|too many subrequests/i.test(result.error ?? "");
+  const failureDetail = result.status === "failed" ? result.error : null;
+  const resourceFailure = failureDetail !== null && /1102|exceeded resource|\b503\b|worker limit|too many subrequests/i.test(failureDetail);
   if (resourceFailure) {
     const backTo = stageStatusAfterQuota(pending.status);
     await sb.from("run_stages").update({ status: backTo }).eq("id", pending.id).eq("status", "running");
@@ -620,7 +621,7 @@ export async function POST(request: Request) {
       stage: pending.stage_no,
       agent: pending.agent_key,
       message: `المرحلة ${pending.stage_no} وقفت لأن السيرفر استهلك حدّه (مش كوتة موديل). جرّب تاني؛ لو اتكررت يبقى فيه عيب في تنفيذ المرحلة دي.`,
-      detail: result.error,
+      detail: failureDetail,
       calls: { recorded: calls.length, error: callsError },
     }, { status: 409 });
   }

@@ -110,10 +110,15 @@ export async function GET(request: Request) {
     };
   });
 
+  // One numbering everywhere: the stored stage numbers continue across runs (8..27 on a second
+  // run), so the report counts the stages of this run 1..N — the same numbers the screen shows.
+  const displayNo = new Map<number, number>();
+  [...stageRows].sort((a, b) => a.stage_no - b.stage_no).forEach((stage, index) => displayNo.set(stage.stage_no, index + 1));
+
   const reportStages: ReportStage[] = stageRows.map((stage) => {
     const out = latest.get(stage.id);
     return {
-      stage_no: stage.stage_no,
+      stage_no: displayNo.get(stage.stage_no) ?? stage.stage_no,
       agent_key: stage.agent_key,
       status: stage.status,
       score: stage.score,

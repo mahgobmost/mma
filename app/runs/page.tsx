@@ -36,6 +36,8 @@ const RUN_STATUS: Record<string, string> = {
 
 function Runs() {
   const [rows, setRows] = useState<Total[]>([]);
+  // Which project each run belongs to, so a stopped run can offer the way back to it.
+  const [projects, setProjects] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -56,6 +58,11 @@ function Runs() {
       .limit(50);
     if (readError) setError(readError.message);
     setRows((data ?? []) as Total[]);
+    const ids = (data ?? []).map((row) => (row as Total).run_id);
+    if (ids.length) {
+      const { data: owners } = await sb.from("runs").select("id,project_id").in("id", ids);
+      setProjects(Object.fromEntries(((owners ?? []) as Array<{ id: string; project_id: string | null }>).map((row) => [row.id, row.project_id ?? ""])));
+    }
     setLoading(false);
   }, []);
 
@@ -80,6 +87,14 @@ function Runs() {
                     {run.started_at ? new Date(run.started_at).toLocaleString("ar-EG") : "مفيش وقت بداية"}
                   </span>
                 </div>
+                {run.stages_pending > 0 && run.status !== "done" && (
+                  <div className="text-xs" style={{ color: "var(--warning, #8a5a00)" }}>
+                    {`الرن واقف وفاضل ${run.stages_pending} مرحلة — كمّلي من المرحلة ${run.stages_total - run.stages_pending + 1} من ${run.stages_total}.`}
+                    {projects[run.run_id] ? (
+                      <Link href={`/run?project=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline" }}>كمّلي من هنا</Link>
+                    ) : null}
+                  </div>
+                )}
                 <div className="text-xs text-muted" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <span>مراحل: {run.stages_total}</span>
                   <span>خلصت: {run.stages_done}</span>
