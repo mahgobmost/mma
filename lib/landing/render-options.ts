@@ -726,7 +726,7 @@ img{max-width:100%;height:auto}
 .strip-slider .strip-line:nth-child(2){animation-delay:4s}
 .strip-slider .strip-line:nth-child(3){animation-delay:8s}
 .strip-slider .strip-line:only-child{opacity:1;animation:none}
-@keyframes stripfade{0%{opacity:0;transform:translateY(4px)}3%,30%{opacity:1;transform:none}33%,100%{opacity:0}}
+@keyframes stripfade{0%{opacity:0;transform:translateY(4px)}2%,32%{opacity:1;transform:none}36%,100%{opacity:0}}
 .strip-marquee{overflow:hidden;white-space:nowrap;text-align:start}
 .strip-marquee .strip-still{display:none}
 .strip-marquee .strip-track{display:inline-flex;width:max-content;animation:striprun 20s linear infinite}
