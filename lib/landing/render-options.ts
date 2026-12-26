@@ -403,6 +403,16 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   <div class="card"><strong>${esc(T("features.in_box"))}</strong><ul>${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
   <div class="card"><strong>${esc(T("features.with_order"))}</strong><ul>${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
 </div></section>`,
+    // The price, the strike-through and the clock in one block, right under the hero: a shopper who
+    // came from an ad decides here. Every number is the store's own; the clock only exists when the
+    // merchant set an end, and the stock line only when the store states a count.
+    offer: `<section id="offer"><div class="pricebox">
+    <div class="now">${esc(money(facts.price, facts.currency))}</div>
+    ${facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off">${off}%-</span>` : ""}</div>` : ""}
+    ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
+    ${o.showCountdown !== false && o.offerEndsAt && new Date(o.offerEndsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(o.offerEndsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
+    <a class="cta" href="#order">${cta(0)}</a>
+  </div></section>`,
     specs: `<section><h2>${esc(T("features.specs_title"))}</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
     proof:
       o.proof === "quote"
@@ -627,6 +637,11 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
 .countdown b{display:block;font-size:22px;line-height:1.2}
 .countdown span{font-size:11px;color:var(--muted)}
 .stock{display:inline-block;background:#fff4e5;color:#8a5a00;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;margin:6px 0}
+.pricebox{background:var(--panel);border:1px solid var(--cardBorder);border-radius:var(--radius);padding:18px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pricebox .now{font-size:34px;font-weight:800;color:var(--priceNow);line-height:1.2}
+.pricebox .was{color:var(--priceWas);text-decoration:line-through;font-size:16px}
+.pricebox .off{background:var(--offBg);color:var(--offInk);border-radius:999px;padding:2px 8px;font-size:13px;font-weight:800;text-decoration:none;display:inline-block;margin-inline-start:6px}
+.pricebox .cta{margin-top:8px;width:100%;max-width:420px}
 /* wave 2 of the imported settings: container, alignment, columns */
 ${o.containerWidth ? `.wrap{max-width:${o.containerWidth}px}` : ""}
 ${o.heroAlign === "center" ? `.hero-copy{text-align:center}.hero-copy .price{justify-content:center}` : ""}

@@ -87,18 +87,18 @@ export function paletteGate(p: Palette): { ok: boolean; ratio: number; accentRat
 }
 
 /** Section order presets: eight ready arrangements, and a free order is any permutation of these keys. */
-export const SECTION_KEYS = ["hero", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] as const;
+export const SECTION_KEYS = ["hero", "offer", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
 export const ORDER_PRESETS: Record<string, { label: string; order: SectionKey[] }> = {
-  classic: { label: "كلاسيك: صورة ← مميزات ← مواصفات ← ضمان ← فورم ← أسئلة", order: ["hero", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] },
-  orderFirst: { label: "الفورم بدري: صورة ← فورم ← مميزات ← ضمان ← أسئلة", order: ["hero", "order", "features", "box", "specs", "proof", "trust", "faq", "policy"] },
-  proofFirst: { label: "الدليل بدري: صورة ← تقييمات ← مميزات ← مواصفات ← فورم ← أسئلة", order: ["hero", "proof", "features", "box", "specs", "trust", "order", "faq", "policy"] },
-  specsFirst: { label: "المواصفات بدري: صورة ← مواصفات ← مميزات ← ضمان ← فورم ← أسئلة", order: ["hero", "specs", "features", "box", "proof", "trust", "order", "faq", "policy"] },
-  faqFirst: { label: "الأسئلة بدري: صورة ← أسئلة ← مميزات ← ضمان ← فورم", order: ["hero", "faq", "features", "box", "specs", "proof", "trust", "order", "policy"] },
-  boxFirst: { label: "العلبة بدري: صورة ← إيه اللي في العلبة ← مميزات ← فورم ← أسئلة", order: ["hero", "box", "features", "specs", "proof", "trust", "order", "faq", "policy"] },
-  trustFirst: { label: "الثقة بدري: صورة ← ضمان وثقة ← مميزات ← فورم ← أسئلة", order: ["hero", "trust", "features", "box", "specs", "proof", "order", "faq", "policy"] },
-  shortPath: { label: "أقصر طريق: صورة ← مميزات ← فورم ← أسئلة ← ضمان", order: ["hero", "features", "order", "faq", "trust", "box", "specs", "proof", "policy"] },
+  classic: { label: "كلاسيك: صورة ← مميزات ← مواصفات ← ضمان ← فورم ← أسئلة", order: ["hero", "offer", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] },
+  orderFirst: { label: "الفورم بدري: صورة ← فورم ← مميزات ← ضمان ← أسئلة", order: ["hero", "offer", "order", "features", "box", "specs", "proof", "trust", "faq", "policy"] },
+  proofFirst: { label: "الدليل بدري: صورة ← تقييمات ← مميزات ← مواصفات ← فورم ← أسئلة", order: ["hero", "offer", "proof", "features", "box", "specs", "trust", "order", "faq", "policy"] },
+  specsFirst: { label: "المواصفات بدري: صورة ← مواصفات ← مميزات ← ضمان ← فورم ← أسئلة", order: ["hero", "offer", "specs", "features", "box", "proof", "trust", "order", "faq", "policy"] },
+  faqFirst: { label: "الأسئلة بدري: صورة ← أسئلة ← مميزات ← ضمان ← فورم", order: ["hero", "offer", "faq", "features", "box", "specs", "proof", "trust", "order", "policy"] },
+  boxFirst: { label: "العلبة بدري: صورة ← إيه اللي في العلبة ← مميزات ← فورم ← أسئلة", order: ["hero", "offer", "box", "features", "specs", "proof", "trust", "order", "faq", "policy"] },
+  trustFirst: { label: "الثقة بدري: صورة ← ضمان وثقة ← مميزات ← فورم ← أسئلة", order: ["hero", "offer", "trust", "features", "box", "specs", "proof", "order", "faq", "policy"] },
+  shortPath: { label: "أقصر طريق: صورة ← مميزات ← فورم ← أسئلة ← ضمان", order: ["hero", "offer", "features", "order", "faq", "trust", "box", "specs", "proof", "policy"] },
 };
 
 /**

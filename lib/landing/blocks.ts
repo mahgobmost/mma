@@ -48,6 +48,19 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "offer",
+    label: "العرض والسعر",
+    // The date field is a text box: typing anything but a real end date draws nothing, so it stays
+    // behind «متقدم». The three on the first screen are the ones that move a real page every time.
+    controls: ["showWasPrice", "showStock", "offerIndex"],
+    advanced: ["offerEndsAt", "showCountdown"],
+    suggestions: [
+      { label: "السعر القديم مش باين", set: { showWasPrice: false } },
+      { label: "اقفل سطر الستوك", set: { showStock: false } },
+      { label: "رجّع السعر القديم", reset: true, set: { showWasPrice: true } },
+    ],
+  },
+  {
     key: "features",
     label: "المميزات",
     controls: ["t_b1", "t_b2", "t_b3"],
