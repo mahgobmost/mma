@@ -155,6 +155,10 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "form.order_no", group: "form", label: "نص رقم الطلب", value: "رقم الطلب:" },  { key: "form.failed", group: "form", label: "رسالة: الطلب فشل", value: "مقدرناش نسجّل الطلب — جرّبي تاني." },
   { key: "form.offline", group: "form", label: "رسالة: النت واقع", value: "النت واقع عندك — جرّبي تاني بعد شوية." },
   { key: "form.bundle_default", group: "form", label: "لابل الباقة الافتراضي", value: "باقة" },
+  // The one word on the form the merchant could not reach: the submit button took its label from
+  // the CTA bank, so «نص زر الطلب» had no field. Empty means «keep the CTA bank's label», so every
+  // page published before this keeps the words it has.
+  { key: "form.submit", group: "form", label: "نص زر الطلب", value: "" },
 ];
 
 export const pageTextDefaults: Record<string, string> = Object.fromEntries(PAGE_TEXTS.map((item) => [item.key, item.value]));

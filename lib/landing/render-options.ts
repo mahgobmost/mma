@@ -185,7 +185,7 @@ export function renderLanding(
   const ctas = (copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)]).map((c) => clean(c));
   // One primary action, one wording: the same button repeated is what a shopper learns to press.
   const cta = (_i: number): string => esc(ctas[0]!);
-  const headerCta = esc(pick(bank.cta, o.ctaIndex));
+  const headerCta = esc(submitLabel);
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
   const trust = (facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)]).map((t) => clean(t));
@@ -219,6 +219,8 @@ export function renderLanding(
     notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
     address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
   };
+  // The submit label: the merchant's own words when she wrote any, the CTA bank's otherwise.
+  const submitLabel = (T("form.submit") || "").trim() || pick(bank.cta, o.ctaIndex);
   const couponField = `<label>${esc(T("form.coupon"))}<input name="coupon" placeholder="${esc(T("form.coupon_placeholder"))}"></label>`;
   const totalRow = `<div class="ship"><span>${esc(T("form.shipping"))}</span><span id="ship">${esc(T("form.ship_unknown"))}</span></div><div class="total"><span>${esc(T("form.total"))}</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
 
@@ -226,14 +228,14 @@ export function renderLanding(
   if (o.checkout === "bundleTop") {
     // The bundle-first shape puts the choices on top, but the form still needs the one control that
     // sends it: a form whose button lives only in another variant is a form nobody can submit.
-    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<button class="btn wide" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<button class="btn wide" type="submit">${esc(submitLabel)}</button>`;
   } else if (o.checkout === "two") {
     formBody = `<fieldset class="step" id="step1"><legend>${esc(T("form.step1"))}</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">${esc(T("form.next"))}</button></fieldset>
-      <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button></fieldset>`;
+      <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(submitLabel)}</button></fieldset>`;
   } else if (o.checkout === "coupon") {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(submitLabel)}</button>`;
   } else {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(submitLabel)}</button>`;
   }
 
   const policyLines = [
