@@ -28,10 +28,17 @@ export async function POST(request: Request) {
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message }, { status: 400 });
 
   const report: Array<{ id: string; status: string; from?: number; to?: number }> = [];
+  const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, manual: 0, write_failed: 0 };
   for (const row of (list.data ?? []) as Array<{ id: string; body: Body }>) {
     const body = row.body ?? {};
     const storeUrl = body.facts?.storeUrl;
-    if (!storeUrl || !body.facts || !body.slots) continue;
+    if (!body.facts || !body.slots) continue;
+    // A page with no store URL is not a failure and not "checked": its price is the merchant's own
+    // typed number. It is reported as manual so it is never silently skipped.
+    if (!storeUrl) {
+      report.push({ id: row.id, status: "manual", to: body.facts.price });
+      continue;
+    }
     let html = "";
     try {
       const res = await fetch(storeUrl, { headers: { "cache-control": "no-cache" } });
@@ -72,7 +79,8 @@ export async function POST(request: Request) {
     report.push({ id: row.id, status: patch.error ? "write_failed" : "updated", from: facts.price, to: nextFacts.price });
   }
 
-  return NextResponse.json({ ok: true, checked: report.length, report });
+  for (const item of report) counts[item.status] = (counts[item.status] ?? 0) + 1;
+  return NextResponse.json({ ok: true, checked: report.length, counts, report });
 }
 
 export async function GET(request: Request) {
