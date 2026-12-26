@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
-import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
+import { ORDER_PRESETS } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { presetDefaults } from "../../../../lib/landing/activities";
 import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
@@ -51,7 +51,20 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     buttonTone: str("buttonTone", "solid") as RenderOptions["buttonTone"],
     policy: str("policy", "accordion") as RenderOptions["policy"],
     palette: str("palette", "navy"),
-    order: order ? (order.split(",").filter(Boolean) as SectionKey[]) : ORDER_PRESETS.classic!.order,
+    // A copy of a section (`offer#2`) is only a section if its settings arrive with it: the editor
+    // sends them as JSON in one parameter, and a malformed one is ignored rather than crashing a
+    // preview — the page then renders the copy with the page's settings, which is what it looks like.
+    order: order ? order.split(",").filter(Boolean) : ORDER_PRESETS.classic!.order,
+    instances: (() => {
+      const raw = params.get("instances");
+      if (!raw) return undefined;
+      try {
+        const parsed = JSON.parse(raw) as unknown;
+        return parsed && typeof parsed === "object" ? (parsed as RenderOptions["instances"]) : undefined;
+      } catch {
+        return undefined;
+      }
+    })(),
     headlineIndex: num("headlineIndex", 0),
     subheadIndex: num("subheadIndex", 0),
     offerIndex: num("offerIndex", 0),
