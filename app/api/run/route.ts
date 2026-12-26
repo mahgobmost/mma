@@ -19,6 +19,7 @@ import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../li
 import { executeStage } from "../../../lib/runs/execute";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
 import { JUDGE_SETTING_KEY, independentJudgeOn, judgeStagesFor } from "../../../lib/runs/judge-policy";
+import { pickRetryTarget } from "../../../lib/runs/retry-target";
 import { runEndingFor } from "../../../lib/runs/state-machine";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { eventForStage, notify, titleFor } from "../../../lib/notify/notify";
@@ -225,7 +226,9 @@ export async function POST(request: Request) {
     // flagged one does not, so retrying the earliest flagged stage first would re-run a
     // stage that was already carried forward and leave the real blocker untouched.
     const rows = (candidates.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string }>;
-    const target = { data: rows.find((r) => r.status === "rejected") ?? rows[0] };
+    // One decision, from one function: a named retry never reaches a stage that was not named.
+    const picked = pickRetryTarget(rows as Array<{ stage_no: number; status: string; id: string }>, body.stageNo);
+    const target = { data: picked };
     if (!target.data) {
       return action === "retry"
         ? fail(409, "no_retryable_stage", "مفيش مرحلة محتاجة إعادة تشغيل.")
