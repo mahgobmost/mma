@@ -183,7 +183,7 @@ export default function StudioPage() {
     setUploading(true);
     setUploadNote("");
     try {
-      const { data } = await supabase.auth.getSession();
+      const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token ?? "";
       const body = new FormData();
       body.append("file", file);
