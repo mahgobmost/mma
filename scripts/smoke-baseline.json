@@ -2,331 +2,331 @@
   "routes": {
     "GET /": {
       "status": 200,
-      "ms": 85
+      "ms": 695
     },
     "GET /studio": {
       "status": 200,
-      "ms": 86
+      "ms": 689
     },
     "GET /dashboard": {
       "status": 200,
-      "ms": 42
+      "ms": 64
     },
     "GET /ceo": {
       "status": 200,
-      "ms": 32
+      "ms": 62
     },
     "GET /plan": {
       "status": 200,
-      "ms": 38
+      "ms": 45
     },
     "GET /queue": {
       "status": 200,
-      "ms": 17
+      "ms": 26
     },
     "GET /obs": {
       "status": 200,
-      "ms": 43
+      "ms": 38
     },
     "GET /flags": {
       "status": 200,
-      "ms": 15
+      "ms": 29
     },
     "GET /agents": {
       "status": 200,
-      "ms": 28
+      "ms": 57
     },
     "GET /assets": {
       "status": 200,
-      "ms": 16
+      "ms": 65
     },
     "GET /schedules": {
       "status": 200,
-      "ms": 21
+      "ms": 57
     },
     "GET /org": {
       "status": 200,
-      "ms": 32
+      "ms": 39
     },
     "GET /ui": {
       "status": 200,
-      "ms": 26
+      "ms": 27
     },
     "GET /reasoning": {
       "status": 200,
-      "ms": 15
+      "ms": 20
     },
     "GET /workflow": {
       "status": 200,
-      "ms": 41
+      "ms": 57
     },
     "GET /dsl": {
       "status": 200,
-      "ms": 34
+      "ms": 40
     },
     "GET /clients": {
       "status": 200,
-      "ms": 36
+      "ms": 97
     },
     "GET /team": {
       "status": 200,
-      "ms": 15
+      "ms": 47
     },
     "GET /onboarding": {
       "status": 200,
-      "ms": 18
+      "ms": 32
     },
     "GET /peers": {
       "status": 200,
-      "ms": 14
+      "ms": 31
     },
     "GET /ab": {
       "status": 200,
-      "ms": 27
+      "ms": 55
     },
     "GET /plugins": {
       "status": 200,
-      "ms": 22
+      "ms": 39
     },
     "GET /api/version": {
       "status": 200,
-      "ms": 16
+      "ms": 100
     },
     "POST /api/run": {
       "status": 401,
-      "ms": 29
+      "ms": 66
     },
     "POST /api/jobs/tick": {
       "status": 401,
-      "ms": 15
+      "ms": 51
     },
     "POST /api/schedules/tick": {
       "status": 401,
-      "ms": 12
+      "ms": 31
     },
     "POST /api/landing/preview": {
       "status": 405,
-      "ms": 32
+      "ms": 25
     },
     "POST /api/landing/publish": {
       "status": 401,
-      "ms": 12
+      "ms": 36
     },
     "POST /api/landing/order": {
       "status": 400,
-      "ms": 34
+      "ms": 23
     },
     "GET /api/landing/templates": {
       "status": 401,
-      "ms": 12
+      "ms": 28
     },
     "GET /approvals": {
       "status": 200,
-      "ms": 19
+      "ms": 49
     },
     "GET /ask": {
       "status": 200,
-      "ms": 17
+      "ms": 40
     },
     "GET /audit": {
       "status": 200,
-      "ms": 39
+      "ms": 44
     },
     "GET /benchmarks": {
       "status": 200,
-      "ms": 21
+      "ms": 32
     },
     "GET /bi": {
       "status": 200,
-      "ms": 30
+      "ms": 27
     },
     "GET /brand": {
       "status": 200,
-      "ms": 16
+      "ms": 25
     },
     "GET /builder": {
       "status": 200,
-      "ms": 41
+      "ms": 44
     },
     "GET /campaign": {
       "status": 200,
-      "ms": 17
+      "ms": 34
     },
     "GET /chain": {
       "status": 200,
-      "ms": 23
+      "ms": 28
     },
     "GET /cod": {
       "status": 200,
-      "ms": 19
+      "ms": 21
     },
     "GET /company": {
       "status": 200,
-      "ms": 20
+      "ms": 49
     },
     "GET /copy": {
       "status": 200,
-      "ms": 16
+      "ms": 23
     },
     "GET /decisions": {
       "status": 200,
-      "ms": 21
+      "ms": 38
     },
     "GET /experiments": {
       "status": 200,
-      "ms": 20
+      "ms": 36
     },
     "GET /graph": {
       "status": 200,
-      "ms": 23
+      "ms": 47
     },
     "GET /kpi": {
       "status": 200,
-      "ms": 14
+      "ms": 26
     },
     "GET /landing": {
       "status": 200,
-      "ms": 20
+      "ms": 30
     },
     "GET /learning": {
       "status": 200,
-      "ms": 15
+      "ms": 27
     },
     "GET /login": {
       "status": 200,
-      "ms": 19
+      "ms": 30
     },
     "GET /notifications": {
       "status": 200,
-      "ms": 17
+      "ms": 27
     },
     "GET /orders": {
       "status": 200,
-      "ms": 20
+      "ms": 28
     },
     "GET /orders/new": {
       "status": 200,
-      "ms": 38
+      "ms": 29
     },
     "GET /outputs": {
       "status": 200,
-      "ms": 34
+      "ms": 30
     },
     "GET /playground": {
       "status": 200,
-      "ms": 17
+      "ms": 30
     },
     "GET /project": {
       "status": 200,
-      "ms": 39
+      "ms": 26
     },
     "GET /projects": {
       "status": 200,
-      "ms": 68
+      "ms": 22
     },
     "GET /projects/new": {
       "status": 200,
-      "ms": 31
+      "ms": 24
     },
     "GET /report": {
       "status": 200,
-      "ms": 33
+      "ms": 21
     },
     "GET /run": {
       "status": 200,
-      "ms": 22
+      "ms": 45
     },
     "GET /security": {
       "status": 200,
-      "ms": 16
+      "ms": 18
     },
     "GET /settings": {
       "status": 200,
-      "ms": 26
+      "ms": 25
     },
     "GET /signup": {
       "status": 200,
-      "ms": 17
+      "ms": 44
     },
     "GET /api/agents": {
       "status": 405,
-      "ms": 14
+      "ms": 40
     },
     "POST /api/analyze": {
       "status": 401,
-      "ms": 12
+      "ms": 25
     },
     "GET /api/benchmark/run": {
       "status": 405,
-      "ms": 14
+      "ms": 19
     },
     "POST /api/brain/generate": {
       "status": 401,
-      "ms": 12
+      "ms": 20
     },
     "POST /api/brand/autofill": {
       "status": 401,
-      "ms": 20
+      "ms": 21
     },
     "GET /api/campaign": {
       "status": 401,
-      "ms": 12
+      "ms": 17
     },
     "POST /api/chain": {
       "status": 401,
-      "ms": 17
+      "ms": 27
     },
     "POST /api/competitors": {
       "status": 401,
-      "ms": 13
+      "ms": 17
     },
     "POST /api/copy": {
       "status": 401,
-      "ms": 14
+      "ms": 40
     },
     "GET /api/copy/audit": {
       "status": 405,
-      "ms": 11
+      "ms": 18
     },
     "GET /api/landing": {
       "status": 200,
-      "ms": 21
+      "ms": 19
     },
     "GET /api/landing/generate": {
       "status": 405,
-      "ms": 16
+      "ms": 22
     },
     "GET /api/landing/media": {
       "status": 405,
-      "ms": 15
+      "ms": 19
     },
     "GET /api/landing/product": {
       "status": 405,
-      "ms": 11
+      "ms": 18
     },
     "GET /api/landing/source": {
       "status": 405,
-      "ms": 15
+      "ms": 19
     },
     "POST /api/layers": {
       "status": 401,
-      "ms": 12
+      "ms": 33
     },
     "GET /api/library/load": {
       "status": 401,
-      "ms": 12
+      "ms": 19
     },
     "POST /api/model/probe": {
       "status": 401,
-      "ms": 13
+      "ms": 21
     },
     "POST /api/orders/status": {
       "status": 401,
-      "ms": 25
+      "ms": 26
     },
     "GET /api/orders/waybill": {
       "status": 405,
-      "ms": 50
+      "ms": 17
     },
     "POST /api/playground": {
       "status": 401,
@@ -334,26 +334,30 @@
     },
     "GET /api/plugins": {
       "status": 405,
-      "ms": 15
+      "ms": 17
     },
     "GET /api/products/sync": {
       "status": 401,
-      "ms": 14
+      "ms": 20
     },
     "GET /api/report": {
       "status": 401,
-      "ms": 11
+      "ms": 20
     },
     "POST /api/search/probe": {
       "status": 401,
-      "ms": 236
+      "ms": 20
     },
     "GET /api/social": {
       "status": 200,
-      "ms": 17
+      "ms": 16
     }
   },
   "skipped": [
+    {
+      "path": "/join/[token]",
+      "reason": "مسار متغيّر — محتاج id، فمش بيتقاس من غير واحد"
+    },
     {
       "path": "/l/[id]",
       "reason": "مسار متغيّر — محتاج id، فمش بيتقاس من غير واحد"
