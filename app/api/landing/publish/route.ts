@@ -7,9 +7,8 @@ import { renderLanding, type RenderOptions } from "../../../../lib/landing/rende
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
-import { applyCopyOverrides } from "../../../../lib/landing/copy";
+import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
-import { bankFromSlots } from "../preview/route";
 
 export const dynamic = "force-dynamic";
 

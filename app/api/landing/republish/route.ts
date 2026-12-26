@@ -19,7 +19,7 @@ const REPUBLISH_CODE = "republish-3";
 const REPUBLISH_BATCH = 3;
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
-import { bankFromSlots } from "../preview/route";
+import { bankFromSlots } from "../../../../lib/landing/copy";
 
 export const dynamic = "force-dynamic";
 

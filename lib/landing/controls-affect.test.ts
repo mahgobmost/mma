@@ -90,12 +90,14 @@ function render(values: Values, factsFor = facts): string {
 const noRating: ProductFacts = { ...facts, rating: undefined };
 
 function alternative(field: Field, current: string | number | boolean | string[]): string | number | boolean | string[] {
-  if (VALUE_ALTERNATIVE[field.key]) return VALUE_ALTERNATIVE[field.key];
+  const fixed = VALUE_ALTERNATIVE[field.key];
+  if (fixed !== undefined) return fixed;
   switch (field.type) {
     case "select": {
       const options = (field.options ?? []).map((option) => option.value);
       const at = options.indexOf(String(current));
-      return options[(at + 1) % options.length] ?? current;
+      const next = options[(at + 1) % options.length];
+      return next ?? current;
     }
     case "range":
       return current === field.max ? (field.min ?? 0) : (field.max ?? current);
@@ -103,8 +105,12 @@ function alternative(field: Field, current: string | number | boolean | string[]
       return !current;
     case "color":
       return "#123456";
-    case "order":
-      return Array.isArray(current) && current.length > 1 ? [current[1], current[0], ...current.slice(2)] : current;
+    case "order": {
+      const list = Array.isArray(current) ? current : [];
+      const first = list[0];
+      const second = list[1];
+      return first !== undefined && second !== undefined ? [second, first, ...list.slice(2)] : current;
+    }
     default:
       return `${String(current)} زيادة`;
   }

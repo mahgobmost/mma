@@ -8,7 +8,7 @@ import { renderLanding, type RenderOptions } from "../../../../lib/landing/rende
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { nextPriceAttempt, parseStorePage, readStorePage } from "../../../../lib/store/price";
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
-import { bankFromSlots } from "../../landing/preview/route";
+import { bankFromSlots } from "../../../../lib/landing/copy";
 
 export const dynamic = "force-dynamic";
 
