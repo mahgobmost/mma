@@ -192,3 +192,39 @@ describe("every configured provider, listed on its own", () => {
     expect(providerCandidates({ AI_API_KEY: "   ", GROQ_API_KEY: "q" }).map((p) => p.key)).toEqual(["groq"]);
   });
 });
+
+// The judge has to answer the same work the same way twice, so the request carries temperature 0.
+// The writer's request carries none, and a provider that is given none must not send one.
+describe("temperature travels only where it is asked for", () => {
+  const seen: Array<Record<string, unknown>> = [];
+  const realFetch = globalThis.fetch;
+  const capture = () => {
+    globalThis.fetch = (async (_url: string, init?: { body?: string }) => {
+      seen.push(JSON.parse(init?.body ?? "{}") as Record<string, unknown>);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "تم" } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+  };
+
+  it("sends temperature 0 when the call asks for it", async () => {
+    capture();
+    try {
+      const provider = createProvider({ GROQ_API_KEY: "k" });
+      await provider.generate({ system: "s", prompt: "p", temperature: 0 });
+      expect(seen[0]?.temperature).toBe(0);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("sends no temperature when the call does not ask for one", async () => {
+    seen.length = 0;
+    capture();
+    try {
+      const provider = createProvider({ GROQ_API_KEY: "k" });
+      await provider.generate({ system: "s", prompt: "p" });
+      expect("temperature" in (seen[0] ?? {})).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

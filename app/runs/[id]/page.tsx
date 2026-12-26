@@ -11,6 +11,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { rejectionReason, stageStatusLabel } from "@/lib/runs/stage-labels";
+import { spread, type Spread } from "@/lib/runs/spread";
 
 type Verdict = { rubric?: string; percent?: number; average?: number; dimensions?: Record<string, number>; notes?: string[]; judged?: boolean };
 
@@ -43,6 +44,10 @@ function RunDetail() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // The last three runs of the same project, by stage: one run is a sample, and a stage that scored
+  // 40 and then 100 has to say so on the screen instead of showing one number as the truth.
+  const [recent, setRecent] = useState<Record<number, Spread>>({});
+  const [runSpread, setRunSpread] = useState<Spread | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -69,6 +74,37 @@ function RunDetail() {
       const map: Record<string, Output> = {};
       for (const row of (outputRead.data ?? []) as Output[]) map[row.run_stage_id] = row;
       setOutputs(map);
+    }
+
+    // The last three finished runs of this project, so each stage's score can be read as a median
+    // with its range instead of a single sample.
+    const projectId = (runRead.data as RunRow | null)?.project_id;
+    if (projectId) {
+      const runsRead = await sb
+        .from("runs")
+        .select("id,started_at")
+        .eq("project_id", projectId)
+        .order("started_at", { ascending: false })
+        .limit(3);
+      const runIds = ((runsRead.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+      if (runIds.length) {
+        const spreadRead = await sb.from("run_stages").select("stage_no,score").in("run_id", runIds);
+        const byStage: Record<number, number[]> = {};
+        for (const row of (spreadRead.data ?? []) as Array<{ stage_no: number; score: number | null }>) {
+          if (typeof row.score !== "number") continue;
+          (byStage[row.stage_no] ??= []).push(row.score);
+        }
+        const next: Record<number, Spread> = {};
+        for (const [stageNo, scores] of Object.entries(byStage)) {
+          const s = spread(scores);
+          if (s) next[Number(stageNo)] = s;
+        }
+        setRecent(next);
+        // The run's own reading is the median of its stages' medians, which is the same number
+        // whether the stages are read one by one or together.
+        const perStage = Object.values(next).map((s) => s.median);
+        setRunSpread(spread(perStage));
+      }
     }
   }, [id]);
 
@@ -112,6 +148,11 @@ function RunDetail() {
                 <span className="text-muted">بدأ: {run.started_at ? new Date(run.started_at).toLocaleString("ar-EG") : "مش مسجّل"}</span>
                 <span className="text-muted">خلص: {run.finished_at ? new Date(run.finished_at).toLocaleString("ar-EG") : "لسه"}</span>
               </div>
+              {runSpread && runSpread.runs > 1 && (
+                <p className="text-xs text-muted" style={{ marginTop: 6 }}>
+                  قراءة الرن على {runSpread.runs} رنّات: وسيط {runSpread.median}٪ (المدى {runSpread.min}–{runSpread.max}٪) — رقم واحد من غير مدى بيكدب.
+                </p>
+              )}
             </div>
 
             {stages.map((stage) => {
@@ -144,6 +185,14 @@ function RunDetail() {
 
                   {(stage.status === "rejected" || stage.status === "needs_user") && (
                     <p className="text-xs" style={{ marginTop: 6, color: "var(--destructive)" }}>{rejectionReason(stage.last_error)}</p>
+                  )}
+
+                  {recent[stage.stage_no] && recent[stage.stage_no]!.runs > 1 && (
+                    <p className="text-xs text-muted" style={{ marginTop: 4 }}>
+                      وسيط آخر {recent[stage.stage_no]!.runs} رنّات: {recent[stage.stage_no]!.median}٪
+                      {" "}({recent[stage.stage_no]!.min}–{recent[stage.stage_no]!.max}٪)
+                      {recent[stage.stage_no]!.max - recent[stage.stage_no]!.min > 20 ? " · الدرجة بتتحرك بين الرنّات — متقراهاش كرقم نهائي" : ""}
+                    </p>
                   )}
 
                   {Array.isArray(stage.judge?.notes) && stage.judge.notes.length > 0 && (

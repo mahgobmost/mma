@@ -176,8 +176,11 @@ export async function judgeOutput(
   const system = judgeInstruction(profile);
   const prompt = judgeUserPrompt(args.output, args.brandBrain);
 
+  // Zero temperature on the judge only. The writer needs room to write; the judge needs to give
+  // the same score to the same work twice, and a verdict that swings sixty points between runs is
+  // not a measure of anything.
   const attempt = async (sys: string) => {
-    const res = await deps.provider.generate({ system: sys, prompt });
+    const res = await deps.provider.generate({ system: sys, prompt, temperature: 0 });
     tokensIn += res.tokensIn;
     tokensOut += res.tokensOut;
     return parseVerdict(extractJson(res.text), profile);

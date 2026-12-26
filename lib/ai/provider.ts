@@ -8,6 +8,11 @@ export type ModelRequest = {
   system: string;
   prompt: string;
   maxTokens?: number;
+  /**
+   * How much the answer is allowed to vary. The writer wants room; the judge does not: a score
+   * that moves sixty points on the same work between two runs is not a measure of the work.
+   */
+  temperature?: number;
 };
 
 export type ModelResult = {
@@ -89,6 +94,7 @@ class ClaudeProvider implements ModelProvider {
       body: JSON.stringify({
         model: "claude-sonnet-4-5",
         max_tokens: req.maxTokens ?? 2048,
+        ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
         system: req.system,
         messages: [{ role: "user", content: req.prompt }],
       }),
@@ -132,6 +138,7 @@ export class OpenAICompatProvider implements ModelProvider {
       body: JSON.stringify({
         model: this.model,
         max_tokens: req.maxTokens ?? 2048,
+        ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
         messages: [
           { role: "system", content: req.system },
           { role: "user", content: req.prompt },
@@ -172,6 +179,7 @@ export class CloudflareAiProvider implements ModelProvider {
         { role: "user", content: req.prompt },
       ],
       max_tokens: req.maxTokens ?? 2048,
+      ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
     })) as {
       response?: string;
       choices?: Array<{ message?: { content?: string } }>;
