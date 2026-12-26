@@ -347,13 +347,24 @@ export async function POST(request: Request) {
     // Two failed attempts is the cap on model spend, not a reason to stop the run: the stage is
     // parked as `needs_user`, the chain moves to the next one, and the answer says which stage is
     // waiting. A stage nobody can pass must not freeze fourteen stages that nobody has tried.
+    // `rounds` goes back to zero with the parking, so a person who retries this stage gets the same
+    // two attempts the run had — otherwise the cap would refuse the retry forever.
     const parked = await sb
       .from("run_stages")
-      .update({ status: "needs_user", finished_at: new Date().toISOString() })
+      .update({ status: "needs_user", finished_at: new Date().toISOString(), rounds: 0 })
       .eq("id", firstUnfinished.id)
       .eq("status", "rejected")
       .select("id,stage_no,last_error");
     const parkedRow = (parked.data ?? [])[0] as { stage_no?: number; last_error?: string | null } | undefined;
+    // A parking that did not land must not be reported as if it had: the run would call the same
+    // stage again forever and the answer would keep saying «كمّلت».
+    if (parked.error || !parkedRow) {
+      return fail(
+        409,
+        "stage_park_failed",
+        `المرحلة ${firstUnfinished.stage_no} مرفوضة ومقدرناش نعلّمها «محتاجة تدخل منك»: ${parked.error?.message ?? "الصف ما اتغيّرش"}`,
+      );
+    }
     return NextResponse.json({
       ok: true,
       action: "next",
