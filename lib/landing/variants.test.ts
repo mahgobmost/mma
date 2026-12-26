@@ -51,7 +51,7 @@ const known = new Set(FIELDS.map((field) => field.key));
 
 describe("the ready-made pages", () => {
   it("names each one and says what it is for", () => {
-    expect(PAGE_VARIANTS.length).toBeGreaterThanOrEqual(6);
+    expect(PAGE_VARIANTS.length).toBeGreaterThanOrEqual(12);
     expect(new Set(PAGE_VARIANTS.map((variant) => variant.key)).size).toBe(PAGE_VARIANTS.length);
     for (const variant of PAGE_VARIANTS) {
       expect(variant.label.trim().length, variant.key).toBeGreaterThan(2);
