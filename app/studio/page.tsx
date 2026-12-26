@@ -797,7 +797,7 @@ export default function StudioPage() {
                         <span style={{ flex: 1, direction: "ltr", textAlign: "right" }}>{setting.label}</span>
                         <span style={{ color: "#5a6472" }}>{setting.type}</span>
                         <span style={{ borderRadius: 6, padding: "0 6px", background: setting.support === "live" ? "#e7f6ec" : setting.support === "closed" ? "#fff5e5" : "#f1f2f4", color: setting.support === "live" ? "#0b7a3b" : setting.support === "closed" ? "#8a5a00" : "#8b95a6" }}>
-                          {setting.support === "live" ? `مطبّق: ${setting.field}` : setting.support === "closed" ? "مقفول — ليه سبب" : "لسه من غير قرار"}
+                          {setting.support === "live" ? `مطبّق: ${setting.field.startsWith("text:") ? `نص ${setting.field.slice(5)}` : setting.field}` : setting.support === "closed" ? "مقفول — ليه سبب" : "لسه من غير قرار"}
                         </span>
                         {setting.unconfirmed && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 6, padding: "0 6px" }}>افتراضي غير مؤكد</span>}
                         {setting.reason ? <span style={{ flexBasis: "100%", color: "#8a5a00", fontSize: 10 }}>{setting.reason}</span> : null}

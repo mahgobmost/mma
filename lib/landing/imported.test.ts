@@ -67,8 +67,11 @@ describe("imported platform catalogue", () => {
       }
     }
     expect(decided).toBe(460);
+    // The numbers are the truth, not a target: after all three waves nothing is undecided, and the
+    // settings that really land on the page are 52 — 12 theme, 29 section, 7 storefront, 4 form labels.
     const stats = importedStats();
-    expect(stats.live).toBeGreaterThanOrEqual(90);
-    expect(stats.pending).toBeLessThan(300);
+    expect(stats.pending).toBe(0);
+    expect(stats.live).toBe(52);
+    expect(stats.live + stats.closed).toBe(stats.settings);
   });
 });

@@ -102,6 +102,86 @@ function sectionFate(group: string, label: string): Fate {
   return { support: "closed", reason: sectionReason(label, group) };
 }
 
+/**
+ * Wave 3, everything else: the store's own administration — checkout, shipping, taxes, payments,
+ * markets, emails, customer accounts, the catalogue. A landing page is one page with one COD form,
+ * so almost all of it is closed; what survives is the handful of words and colours that land on the
+ * page itself. Nothing is left pending: an administrative setting gets its family's reason.
+ */
+const CHECKOUT_LABELS: Record<string, string> = {
+  "First name": "text:form.name",
+  "Phone": "text:form.phone",
+  "Street address": "text:form.address",
+  "Order notes": "text:form.notes",
+};
+
+const STOREFRONT_LIVE: Record<string, string> = {
+  "heading color": "h1Color",
+  "hero heading color": "h1Color",
+  "text color": "inkColor",
+  "hero text color": "subColor",
+  "accent color": "accentColor",
+  "button background color": "accentColor",
+  "button text color": "btnColor",
+};
+
+const STORE_CLOSED: Array<{ match: RegExp; reason: string }> = [
+  { match: /email|notification/i, reason: "إيميلات المتجر وإشعاراته — مش جزء من صفحة لاندنج" },
+  { match: /checkout/i, reason: "إعدادات تشيكاوت المتجر — صفحتنا بتجمع طلب COD بنموذجها الخاص" },
+  { match: /(shipping|carrier|duties)/i, reason: "شحن المتجر — صفحتنا بتقرأ جدول شحن المحافظات" },
+  { match: /tax/i, reason: "ضرايب المتجر — صفحتنا مش بتحسب ضرايب" },
+  { match: /(payment|paypal|stripe|bacs|cheque|gateway)/i, reason: "بوابات دفع المتجر — صفحتنا دفع عند الاستلام" },
+  { match: /(domain|language|market|currency|country)/i, reason: "أسواق ولغات وعملة المتجر — صفحتنا بتاخد عملة المنتج" },
+  { match: /(account|customer|login)/i, reason: "حسابات العملاء في المتجر" },
+  { match: /(discount|coupon)/i, reason: "كود خصم المتجر — صفحتنا بتستقبل الكود في الفورم" },
+  { match: /(polic|refund|privacy|terms)/i, reason: "نصوص سياسات المتجر — صفحتنا بتعرض سطور السياسة من حقائق المنتج" },
+  { match: /(product|catalog|inventory|stock|dimension|weight)/i, reason: "كتالوج المنتجات والمخزون — صفحتنا بتقرا منتج واحد" },
+  { match: /(logo|brand|image|favicon)/i, reason: "شعار وصور المتجر — صفحتنا بتاخد اسم البراند وصور المنتج" },
+  { match: /^(header|footer) /i, reason: "ألوان الهيدر والفوتر — صفحتنا بلوحة ألوان واحدة في «الألوان»" },
+  { match: /^button alt /i, reason: "زرار بديل في المتجر — صفحتنا فيها زرار واحد" },
+  { match: /^layout$/i, reason: "تخطيط واجهة المتجر — عندنا «أشكال الأقسام» بدله" },
+];
+
+/**
+ * The store's own administration, by group. A checkout page's colours are not our page's colours,
+ * and an email template's background is not a background we paint, so the family is decided before
+ * any label rule can claim it.
+ */
+const GROUP_CLOSED: Array<{ match: RegExp; reason: string }> = [
+  { match: /^admin_checkout/, reason: "إعدادات تشيكاوت المتجر — صفحتنا بتجمع طلب COD بنموذجها الخاص" },
+  { match: /^admin_payments/, reason: "بوابات دفع المتجر — صفحتنا دفع عند الاستلام" },
+  { match: /^admin_shipping/, reason: "شحن المتجر — صفحتنا بتقرأ جدول شحن المحافظات" },
+  { match: /^admin_taxes/, reason: "ضرايب المتجر — صفحتنا مش بتحسب ضرايب" },
+  { match: /^admin_(markets|languages|domains)/, reason: "أسواق ولغات ودومينات المتجر — صفحتنا بتاخد عملة المنتج" },
+  { match: /^admin_notifications/, reason: "إشعارات المتجر — مش جزء من صفحة لاندنج" },
+  { match: /^admin_customer_accounts/, reason: "حسابات العملاء في المتجر" },
+  { match: /^admin_discounts/, reason: "كود خصم المتجر — صفحتنا بتستقبل الكود في الفورم" },
+  { match: /^admin_(preferences|store_details|metafields)/, reason: "بيانات المتجر وإدارته — مش من إعدادات صفحة لاندنج" },
+  { match: /^admin_policies/, reason: "نصوص سياسات المتجر — صفحتنا بتعرض سطور السياسة من حقائق المنتج" },
+  { match: /^emails?$|^email_/, reason: "إيميلات المتجر وإشعاراته — مش جزء من صفحة لاندنج" },
+  { match: /^payment_/, reason: "بوابات دفع المتجر — صفحتنا دفع عند الاستلام" },
+  { match: /^shipping/, reason: "شحن المتجر — صفحتنا بتقرأ جدول شحن المحافظات" },
+  { match: /^tax/, reason: "ضرايب المتجر — صفحتنا مش بتحسب ضرايب" },
+  { match: /^products$/, reason: "كتالوج المنتجات — صفحتنا بتقرا منتج واحد" },
+  { match: /^accounts$/, reason: "حسابات العملاء في المتجر" },
+  { match: /^pos$/, reason: "نقاط البيع في المتجر" },
+  { match: /^advanced$/, reason: "إعدادات المتجر المتقدمة (مسارات وأكواد) — مش من إعدادات صفحة لاندنج" },
+];
+
+function storeFate(group: string, label: string): Fate {
+  if (group === "checkout_fields" && CHECKOUT_LABELS[label]) return { support: "live", field: CHECKOUT_LABELS[label] };
+  if (group === "storefront_customizer" && STOREFRONT_LIVE[label]) return { support: "live", field: STOREFRONT_LIVE[label] };
+  const family = GROUP_CLOSED.find((rule) => rule.match.test(group));
+  if (family) return { support: "closed", reason: family.reason };
+  // The label families come before the colour rules: an email background and a header background are
+  // colours, but they are not the colour we paint, and a label rule would happily claim them.
+  const familyLabel = STORE_CLOSED.find((rule) => rule.match.test(label)) ?? CLOSED.find((rule) => rule.match.test(label));
+  if (familyLabel) return { support: "closed", reason: familyLabel.reason };
+  const field = mappingFor(label);
+  if (field) return { support: "live", field };
+  return { support: "closed", reason: `إعداد إداري في المتجر (${group}) — مش من إعدادات صفحة لاندنج` };
+}
+
 /** The parts of a storefront our page has no version of: cards, inputs, dropdowns, a cart. */
 const NO_EQUIVALENT = /^(product_cards|collection_cards|blog_cards|media|variant_pills|inputs|dropdowns_and_pop_ups|cart|search|menu)$/;
 
@@ -193,10 +273,7 @@ export function reasonFor(label: string): string {
 export function fateFor(group: { platform: string; group: string; subgroup: string | null }, label: string): Fate | null {
   if (group.platform === "shopify" && group.group === "theme") return themeFate(group.subgroup, label);
   if (group.platform === "shopify" && group.group.startsWith("section_")) return sectionFate(group.group, label);
-  const field = mappingFor(label);
-  if (field) return { support: "live", field };
-  const reason = reasonFor(label);
-  if (reason) return { support: "closed", reason };
+  return storeFate(group.group, label);
   return null;
 }
 

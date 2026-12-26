@@ -173,6 +173,8 @@ describe("every field the imported catalogue calls live changes the page", () =>
     showSticky: false,
     video: "https://example.invalid/clip.mp4",
     videoPoster: "https://example.invalid/poster.jpg",
+    subColor: "#444444",
+    btnColor: "#555555",
   };
   const fields = new Set(
     importedCatalogue()
@@ -184,6 +186,13 @@ describe("every field the imported catalogue calls live changes the page", () =>
   for (const field of fields) {
     it(`${field} changes the html`, () => {
       const base = renderLanding(facts, copy, bank, {}).html;
+      if (field.startsWith("text:")) {
+        // A form label is a page text, not a render option: it is changed where the merchant changes it.
+        const key = field.slice(5);
+        const changed = renderLanding(facts, { ...copy, texts: { [key]: "نص مختلف خالص" } }, bank, {}).html;
+        expect(changed, field).not.toBe(base);
+        return;
+      }
       expect(samples[field], `no sample value for ${field}`).toBeDefined();
       // A poster only exists inside a video: the field is the cover of the clip, so the clip comes too.
       const change = field === "videoPoster" ? { video: samples.video, videoPoster: samples.videoPoster } : { [field]: samples[field] };
