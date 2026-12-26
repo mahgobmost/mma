@@ -415,7 +415,9 @@ h2{font-size:22px;margin:0 0 12px}
 .hero-full .hero-copy{order:1}
 @media (min-width:900px){
   .hero-full{display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:24px}
-  .hero-full .hero-media{order:1;aspect-ratio:4/5}
+  /* A 4/5 picture is taller than a laptop screen, and it pushed the price and the button below the
+     fold. The picture keeps its shape but its height is capped, so the offer stays on screen. */
+  .hero-full .hero-media{order:1;aspect-ratio:auto;height:min(62vh,520px)}
   .hero-full .hero-copy{order:2}
 }
 .hero-full .hero-media::after{content:none}
@@ -533,7 +535,7 @@ ${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=
 ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
 </head><body>
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
-<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
+<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${headerCta}</a></header>
 <div class="wrap">
 ${o.order.map((key) => (key === "hero" ? sections.hero + videoSection : sections[key])).join("\n")}
 </div>

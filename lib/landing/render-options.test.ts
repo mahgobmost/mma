@@ -83,3 +83,16 @@ describe("a narrow screen", () => {
     expect(html).toContain("html,body{overflow-x:hidden}");
   });
 });
+
+describe("the header button and the desktop picture", () => {
+  it("does not carry an inline nowrap that would clip the sentence", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).not.toContain("white-space:nowrap");
+    expect(html).toContain('style="width:auto;padding:10px 16px"');
+  });
+
+  it("caps the desktop picture so the offer stays on screen", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain("height:min(62vh,520px)");
+  });
+});
