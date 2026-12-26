@@ -377,7 +377,17 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
 img{max-width:100%;height:auto}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
 .strip{background:var(--accent);color:#fff;font-size:12px;padding:7px 12px;text-align:center}
-header.top{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+/* A header button with a long sentence in it pushed the page wider than the phone and sat on top of
+   the brand. On a narrow screen the brand keeps its line and the button takes what is left, and the
+   sentence wraps instead of running off the edge. */
+header.top .btn{min-width:0;max-width:70%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+@media (max-width:520px){
+  header.top{flex-wrap:nowrap;padding:8px 12px}
+  header.top .brand{flex:0 0 auto;max-width:35%;overflow-wrap:anywhere}
+  header.top .btn{flex:1 1 auto;font-size:13px;padding:8px 10px;line-height:1.35}
+}
+html,body{overflow-x:hidden}
 .brand{font-weight:800}
 section{padding:22px 0;border-bottom:1px solid var(--line)}
 h1{font-size:30px;line-height:1.4;margin:0 0 8px}

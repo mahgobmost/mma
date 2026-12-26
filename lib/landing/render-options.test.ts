@@ -72,3 +72,14 @@ describe("the hero in the full shape", () => {
     expect(html.indexOf("<footer")).toBeGreaterThan(badge);
   });
 });
+
+// A long sentence in the header button used to make the page wider than the phone, which pushed the
+// brand under it and let the whole layout scroll sideways. The page must never scroll sideways.
+describe("a narrow screen", () => {
+  it("keeps the header from widening the page", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain("header.top .btn{min-width:0;max-width:70%;white-space:normal");
+    expect(html).toContain("@media (max-width:520px)");
+    expect(html).toContain("html,body{overflow-x:hidden}");
+  });
+});
