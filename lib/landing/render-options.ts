@@ -511,8 +511,12 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     offer: (() => {
       // One price, three shapes: the number on its own, the number inside a card that carries the
       // discount as a badge, and the number beside what she saves. Same facts, three first screens.
+      // The percentage is printed once per shape. In the card the badge carries it, so the struck
+      // price behind it stays a plain price — the same "-46%" twice in one card reads like a page
+      // that does not know what it already said.
       const saved = facts.wasPrice && facts.price && facts.wasPrice > facts.price ? facts.wasPrice - facts.price : 0;
       const now = `<div class="now">${esc(money(facts.price, facts.currency))}</div>`;
+      const struck = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}</div>` : "";
       const was = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off" dir="ltr">-${off}%</span>` : ""}</div>` : "";
       const stock = o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : "";
       const clock =
@@ -522,7 +526,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       const button = `<a class="cta" href="#order">${cta(0)}</a>`;
       if (o.offerLayout === "card") {
         return `<section id="offer"><div class="pricecard">${off > 0 ? `<span class="offbadge">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}
-    <div class="pcmain">${now}${was}</div>
+    <div class="pcmain">${now}${off > 0 ? struck : was}</div>
     <div class="pcside">${saved > 0 ? `<div class="savechip">توفير ${esc(money(saved, facts.currency))}</div>` : ""}${stock}${clock}${button}</div>
   </div></section>`;
       }

@@ -51,6 +51,18 @@ describe("the offer block", () => {
     expect(html).toContain('dir="ltr">-46%');
   });
 
+  it("prints the discount once per shape, never twice inside the same card", () => {
+    const section = (layout: string): string => render({ offerLayout: layout as never }).split('id="offer"')[1] ?? "";
+    const card = section("card");
+    expect(card.match(/46%/g)?.length).toBe(1);
+    expect(card).toContain("offbadge");
+    expect(card).not.toContain('class="off"');
+    const save = section("save");
+    expect(save.match(/46%/g)?.length).toBe(1);
+    expect(save).toContain('class="off"');
+    expect(save).not.toContain("offbadge");
+  });
+
   it("keeps the clock out until the merchant sets an end, and out again once it has passed", () => {
     expect(render()).not.toContain('class="countdown"');
     const soon = new Date(Date.now() + 86400000).toISOString();
