@@ -46,6 +46,16 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
   const [dropAt, setDropAt] = useState<number | null>(null);
   const dragBox = useRef<HTMLDivElement | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  // What the control shows while she is still typing or dragging. The page is not asked to render on
+  // every keystroke: a text field fires once she stops for 300ms, a slider when she lets go.
+  const [draft, setDraft] = useState<string | null>(null);
+  const pending = useRef<number | null>(null);
+  useEffect(() => {
+    setDraft(null);
+    return () => {
+      if (pending.current) window.clearTimeout(pending.current);
+    };
+  }, [value]);
   if (field.type === "select") {
     return (
       <select value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }}>
@@ -56,10 +66,14 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
     );
   }
   if (field.type === "range") {
+    const shown = draft ?? String(value);
+    const commit = () => {
+      if (draft !== null && draft !== String(value)) onChange(Number(draft));
+    };
     return (
       <div>
-        <input type="range" min={field.min} max={field.max} step={field.step ?? 1} value={Number(value)} onChange={(e) => onChange(Number(e.target.value))} style={{ width: "100%" }} />
-        <small style={{ color: "#5a6472" }}>{String(value)} {field.unit ?? ""}</small>
+        <input type="range" min={field.min} max={field.max} step={field.step ?? 1} value={Number(shown)} onChange={(e) => setDraft(e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} style={{ width: "100%" }} />
+        <small style={{ color: "#5a6472" }}>{shown} {field.unit ?? ""}</small>
       </div>
     );
   }
@@ -75,7 +89,22 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
     );
   }
   if (field.type === "text") {
-    return <input value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }} />;
+    const shown = draft ?? String(value);
+    const type = (next: string) => {
+      setDraft(next);
+      if (pending.current) window.clearTimeout(pending.current);
+      pending.current = window.setTimeout(() => onChange(next), 300);
+    };
+    // Leaving the field sends what she typed straight away, so a chip pressed right after it cannot
+    // swallow the last word.
+    const flush = () => {
+      if (pending.current) {
+        window.clearTimeout(pending.current);
+        pending.current = null;
+      }
+      if (draft !== null && draft !== String(value)) onChange(draft);
+    };
+    return <input value={shown} onChange={(e) => type(e.target.value)} onBlur={flush} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }} />;
   }
   if (field.type === "order") {
     const list = Array.isArray(value) ? value : [];
@@ -1327,6 +1356,7 @@ export default function StudioPage() {
                     onLoad={() => {
                       setShownSrc(target);
                       setTargetReady(true);
+                      setHoverBlock(null);
                       setFrameTick((tick) => tick + 1);
                     }}
                     style={{ ...frame, opacity: targetReady ? 1 : 0, transition: "opacity .18s ease" }}
@@ -1340,7 +1370,7 @@ export default function StudioPage() {
                   const bar = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, font: "inherit", fontSize: 12, fontWeight: 700, padding: "6px 9px", cursor: "pointer", minHeight: 32 } as const;
                   return (
                     <div
-                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale + 4), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 4, zIndex: 20, direction: "rtl", background: "rgba(255,255,255,.96)", border: "1px solid #e5e8ee", borderRadius: 10, padding: 4, boxShadow: "0 6px 18px rgba(0,0,0,.10)" }}
+                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale - 36), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 4, zIndex: 20, direction: "rtl", background: "rgba(255,255,255,.96)", border: "1px solid #e5e8ee", borderRadius: 10, padding: 4, boxShadow: "0 6px 18px rgba(0,0,0,.10)" }}
                       onMouseLeave={() => setHoverBlock(null)}
                     >
                       <span style={{ fontSize: 11, fontWeight: 800, color: "#00163A", padding: "0 4px" }}>{block?.label ?? hoverBlock.key}</span>
@@ -1363,7 +1393,7 @@ export default function StudioPage() {
           const fieldOf = (key: string) => FIELDS.find((field) => field.key === key);
           const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 12, padding: "7px 11px", cursor: "pointer", minHeight: 34 } as const;
           return (
-            <aside style={{ position: "fixed", insetInlineStart: 0, top: 0, bottom: 0, width: 340, maxWidth: "92vw", background: "#fff", borderInlineEnd: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
+            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: 340, maxWidth: "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
                 <strong style={{ fontSize: 15 }}>{block.label}</strong>
                 <button type="button" onClick={() => setDrawerBlock(null)} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
