@@ -731,6 +731,7 @@ export default function StudioPage() {
                 {openTemplate === t.id && (
                   <div style={{ fontSize: 10.5, color: "#5a6472", marginTop: 4, lineHeight: 1.7 }}>
                     <div><b>المرجع:</b> <a href={t.doc.referenceUrl} target="_blank" rel="noopener" style={{ color: "#00163A" }}>{t.doc.reference}</a></div>
+                    <div style={{ color: "#00163A" }}><b>الاختيار:</b> الترتيب والألوان والنصوص اختيارنا للنيتش — المرجع بيتوثّق البنية بس.</div>
                     <div><b>الأقسام:</b> {t.doc.sections.join(" → ")}</div>
                     <div><b>ليه بيبيع:</b> {t.doc.whySells.join(" · ")}</div>
                     <div><b>البالِت والخط:</b> {t.palette} · {t.font}</div>
