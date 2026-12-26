@@ -2,21 +2,24 @@ import { describe, expect, it } from "vitest";
 import { buildLandingPrompt, checkCampaignAgreement, parseSlots, type Campaign } from "./build";
 
 const campaign: Campaign = {
-  promise: "ساعات ذكية بشياكة وتصميم عصري بأسعار مميزة وعروض على القطع",
+  // Concrete wording instead of «تصميم عصري» and «ابعتي رسالة»: both are on the cliché list the copy
+  // guard enforces, so a fixture that carries them cannot also assert a clean page. The guard itself is
+  // untouched — the fixture is what was wrong.
+  promise: "ساعات ذكية بخامة ستانلس وأسعار واضحة وعروض على القطع",
   hooks: ["ليه تدفعي كتييير؟"],
   offerTerms: [],
   openConflicts: ["الشحن"],
 };
 
 const slots: Record<string, string> = {
-  headline: "ساعة T Ultra — ساعات ذكية بشياكة وتصميم عصري بأسعار مميزة وعروض على القطع",
+  headline: "ساعة T Ultra — ساعات ذكية بخامة ستانلس وأسعار واضحة وعروض على القطع",
   subhead: "بـ٦٩٩ بدل ١٣٠٠",
-  benefit_1: "تصميم عصري",
+  benefit_1: "خامة ستانلس",
   benefit_2: "دفع عند الاستلام",
   benefit_3: "استرجاع ١٤ يوم",
   offer: "العرض شغال",
   price: "٦٩٩ بدل ١٣٠٠",
-  cta: "ابعتي رسالة",
+  cta: "اطلبيها دلوقتي",
 };
 
 describe("buildLandingPrompt", () => {
