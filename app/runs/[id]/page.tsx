@@ -88,22 +88,30 @@ function RunDetail() {
         .limit(3);
       const runIds = ((runsRead.data ?? []) as Array<{ id: string }>).map((row) => row.id);
       if (runIds.length) {
-        const spreadRead = await sb.from("run_stages").select("stage_no,score").in("run_id", runIds);
+        const spreadRead = await sb.from("run_stages").select("run_id,stage_no,judge").in("run_id", runIds);
         const byStage: Record<number, number[]> = {};
-        for (const row of (spreadRead.data ?? []) as Array<{ stage_no: number; score: number | null }>) {
-          if (typeof row.score !== "number") continue;
-          (byStage[row.stage_no] ??= []).push(row.score);
+        const byRun: Record<string, number[]> = {};
+        for (const row of (spreadRead.data ?? []) as Array<{ run_id: string; stage_no: number; judge: Verdict | null }>) {
+          const percent = typeof row.judge?.percent === "number" ? row.judge.percent : null;
+          if (percent === null) continue;
+          (byStage[row.stage_no] ??= []).push(percent);
+          (byRun[row.run_id] ??= []).push(percent);
         }
         const next: Record<number, Spread> = {};
-        for (const [stageNo, scores] of Object.entries(byStage)) {
-          const s = spread(scores);
+        for (const [stageNo, percents] of Object.entries(byStage)) {
+          const s = spread(percents);
           if (s) next[Number(stageNo)] = s;
         }
         setRecent(next);
-        // The run's own reading is the median of its stages' medians, which is the same number
-        // whether the stages are read one by one or together.
-        const perStage = Object.values(next).map((s) => s.median);
-        setRunSpread(spread(perStage));
+        // The run's own reading: the average of each run, then the median of those averages. It is
+        // the same question the stage line answers, asked once for the whole run.
+        const runAverages: number[] = [];
+        for (const id of runIds) {
+          const percents = byRun[id] ?? [];
+          if (!percents.length) continue;
+          runAverages.push(Math.round(percents.reduce((a, b) => a + b, 0) / percents.length));
+        }
+        setRunSpread(spread(runAverages));
       }
     }
   }, [id]);
