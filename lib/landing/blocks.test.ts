@@ -6,6 +6,7 @@ import { renderLanding, type RenderOptions } from "./render-options";
 import { applyCopyOverrides, bankFromSlots } from "./copy";
 import { BLOCKS } from "./blocks";
 import { FIELDS, schemaDefaults } from "./schema";
+import { alternativeFor, describeProbe, type Value } from "./probe";
 import type { LandingCopy, ProductFacts } from "./product";
 
 const facts: ProductFacts = {
@@ -56,11 +57,9 @@ describe("the drawer's three controls", () => {
         const field = fieldByKey.get(key);
         expect(field, `${block.key}: ${key} ليس إعدادًا على الشاشة`).toBeDefined();
         if (!field) continue;
-        const current = defaults[key] ?? field.value;
-        // A colour has to become a colour, a number a number: the probe must not fake a change.
-        const changed: string | number | boolean | string[] =
-          field.type === "color" ? "#123456" : field.type === "range" ? (current === field.max ? (field.min ?? 0) : (field.max ?? current)) : field.type === "toggle" ? !current : `${String(current)} زيادة`;
-        if (render(defaults) === render({ ...defaults, [key]: changed })) dead.push(`${block.key}:${key}`);
+        const current: Value = defaults[key] ?? field.value;
+        const tried = alternativeFor(field, current);
+        if (render(defaults) === render({ ...defaults, [key]: tried })) dead.push(`${block.key} → ${describeProbe(field, current, tried)}`);
       }
     }
     console.log(`[blocks] ${BLOCKS.length} بلوك · ${BLOCKS.reduce((n, b) => n + b.controls.length, 0)} كنترول في الدرج · ${dead.length} ميت`);

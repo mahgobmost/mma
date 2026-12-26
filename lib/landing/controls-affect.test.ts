@@ -7,6 +7,7 @@ import { renderLanding, type RenderOptions } from "./render-options";
 import { applyCopyOverrides, bankFromSlots } from "./copy";
 import { FIELDS, schemaDefaults, type Field } from "./schema";
 import type { LandingCopy, ProductFacts } from "./product";
+import { alternativeFor, describeProbe, type Value } from "./probe";
 
 const facts: ProductFacts = {
   name: "سيروم فيتامين سي",
@@ -89,33 +90,6 @@ function render(values: Values, factsFor = facts): string {
 
 const noRating: ProductFacts = { ...facts, rating: undefined };
 
-function alternative(field: Field, current: string | number | boolean | string[]): string | number | boolean | string[] {
-  const fixed = VALUE_ALTERNATIVE[field.key];
-  if (fixed !== undefined) return fixed;
-  switch (field.type) {
-    case "select": {
-      const options = (field.options ?? []).map((option) => option.value);
-      const at = options.indexOf(String(current));
-      const next = options[(at + 1) % options.length];
-      return next ?? current;
-    }
-    case "range":
-      return current === field.max ? (field.min ?? 0) : (field.max ?? current);
-    case "toggle":
-      return !current;
-    case "color":
-      return "#123456";
-    case "order": {
-      const list = Array.isArray(current) ? current : [];
-      const first = list[0];
-      const second = list[1];
-      return first !== undefined && second !== undefined ? [second, first, ...list.slice(2)] : current;
-    }
-    default:
-      return `${String(current)} زيادة`;
-  }
-}
-
 describe("every control on the screen moves the page", () => {
   it("changes the output, or is a named exception", () => {
     const defaults = schemaDefaults();
@@ -126,10 +100,11 @@ describe("every control on the screen moves the page", () => {
       if (ALLOWED[field.key]) continue;
       const base = { ...defaults, ...(PRECONDITION[field.key] ?? {}) };
       const factsFor = WITHOUT[field.key] ? noRating : facts;
+      const current: Value = base[field.key] ?? field.value;
+      const tried = VALUE_ALTERNATIVE[field.key] ?? alternativeFor(field, current);
       const before = render(base, factsFor);
-      const changed = { ...base, [field.key]: alternative(field, base[field.key] ?? field.value) };
-      const after = render(changed, factsFor);
-      if (before === after) dead.push(field.key);
+      const after = render({ ...base, [field.key]: tried }, factsFor);
+      if (before === after) dead.push(describeProbe(field, current, tried));
       else measured.push(field.key);
     }
 
