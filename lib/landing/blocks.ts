@@ -4,7 +4,8 @@
 // that one value changed, and only a control that moved the page is allowed in this list. The rest of
 // a block's controls stay behind «متقدم» - the drawer opens small on purpose.
 //
-// `strip` is not here: it prints the store's own trust lines and has no control of its own.
+// `strip` is not a block here: it prints the store's own trust lines, and its one control (the shape
+// of the bar) sits in the drawer's flat list rather than opening a section of its own.
 
 export type BlockSuggestion = {
   label: string;

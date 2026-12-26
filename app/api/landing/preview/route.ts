@@ -79,6 +79,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     videoLayout: (params.get("videoLayout") === "split" ? "split" : "cinema") as RenderOptions["videoLayout"],
     specsLayout: (params.get("specsLayout") === "cards" ? "cards" : "table") as RenderOptions["specsLayout"],
     trustLayout: (params.get("trustLayout") === "grid" ? "grid" : "strip") as RenderOptions["trustLayout"],
+    stripShape: (["slider", "marquee"].includes(params.get("stripShape") ?? "") ? params.get("stripShape") : "static") as RenderOptions["stripShape"],
     boxLayout: (params.get("boxLayout") === "checklist" ? "checklist" : "columns") as RenderOptions["boxLayout"],
     compareColumn: (params.get("compareColumn") === "discount" ? "discount" : "unit") as RenderOptions["compareColumn"],
     showSinglePiece: bool("showSinglePiece", true),

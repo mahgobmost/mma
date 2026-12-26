@@ -215,6 +215,10 @@ export const FIELDS: Field[] = [
   // الأقسام والترتيب
   { key: "orderPreset", label: "ترتيب جاهز", group: "sections", type: "select", options: orderOptions, value: "classic" },
   { key: "order", label: "الترتيب الحر", group: "sections", type: "order", value: [...SECTION_KEYS] },
+  // The bar above the header, in the three shapes a store's announcement bar comes in: one line, a
+  // line that rotates between the lines, and a line that runs. All three print the store's own trust
+  // lines; the two that move stop dead when the phone asks for less motion.
+  { key: "stripShape", label: "شكل الشريط العلوي", group: "blocks", type: "select", options: [{ value: "static", label: "سطر ثابت" }, { value: "slider", label: "سطر بيتقلّب" }, { value: "marquee", label: "سطر ماشي" }], value: "static" },
   { key: "showWhatsapp", label: "زر واتساب", group: "sections", type: "toggle", value: true },
   { key: "showSticky", label: "الشريط الثابت تحت", group: "sections", type: "toggle", value: true },
   { key: "galleryVideo", label: "الفيديو في المعرض", group: "hero", type: "select", options: [{ value: "after", label: "بعد أول صورة" }, { value: "first", label: "أول حاجة" }, { value: "off", label: "من غير فيديو" }], value: "after", help: "بيستخدم نفس كليب قسم الفيديو، فالشاري يشوف المنتج بيتحرك قبل ما ينزل" },

@@ -144,6 +144,8 @@ export type RenderOptions = {
   /** The sections below the hero: same facts, a different arrangement. */
   specsLayout?: "table" | "cards";
   trustLayout?: "strip" | "grid";
+  /** The bar above the header: one line, a line that rotates, or a line that runs. */
+  stripShape?: "static" | "slider" | "marquee";
   boxLayout?: "columns" | "checklist";
   /** The clip on its own, or beside the words that introduce it. */
   videoLayout?: "cinema" | "split";
@@ -210,6 +212,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   offerLayout: "wide",
   specsLayout: "table",
   trustLayout: "strip",
+  stripShape: "static",
   boxLayout: "columns",
   videoLayout: "cinema",
 };
@@ -628,6 +631,30 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
 img{max-width:100%;height:auto}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
 .strip{background:var(--stripBg);color:var(--stripInk);font-size:12px;padding:7px 12px;text-align:center}
+/* The announcement bar in three shapes. The moving two carry the same lines the still one carries;
+   under prefers-reduced-motion both stop and read as the plain line, because a bar that runs is a
+   decoration and a shopper who asked her phone to stop moving things still needs the words. */
+/* One cell, three lines stacked on it: the bar keeps the height of the longest line, so the text is
+   never cut, and the box stays as tall as the still bar it replaces. */
+.strip-slider{display:grid}
+.strip-slider .strip-line{grid-area:1/1;opacity:0;animation:stripfade 12s infinite}
+.strip-slider .strip-line:nth-child(2){animation-delay:4s}
+.strip-slider .strip-line:nth-child(3){animation-delay:8s}
+.strip-slider .strip-line:only-child{opacity:1;animation:none}
+@keyframes stripfade{0%{opacity:0;transform:translateY(4px)}3%,30%{opacity:1;transform:none}33%,100%{opacity:0}}
+.strip-marquee{overflow:hidden;white-space:nowrap;text-align:start}
+.strip-marquee .strip-still{display:none}
+.strip-marquee .strip-track{display:inline-flex;width:max-content;animation:striprun 20s linear infinite}
+.strip-marquee .strip-set{display:inline-flex}
+.strip-marquee .strip-run{white-space:nowrap;padding-inline-end:48px}
+@keyframes striprun{from{transform:translateX(0)}to{transform:translateX(50%)}}
+@media(prefers-reduced-motion:reduce){
+  .strip-marquee{white-space:normal;text-align:center}
+  .strip-marquee .strip-still{display:inline}
+  .strip-marquee .strip-track{display:none}
+  .strip-slider .strip-line{animation:none;opacity:1;display:none}
+  .strip-slider .strip-line:first-child{display:block}
+}
 header.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--headerBg);color:var(--headerInk)}
 /* A header button with a long sentence in it pushed the page wider than the phone and sat on top of
    the brand. On a narrow screen the brand keeps its line and the button takes what is left, and the
@@ -909,7 +936,21 @@ ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=func
 ${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
 ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
 </head><body>
-<div class="strip" data-block="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
+${(() => {
+  const lines = trust.slice(0, 3);
+  const one = esc(lines.join(" · "));
+  if (o.stripShape === "marquee") {
+    // Four runs to a set, two identical sets: the second enters exactly as the first leaves, so the
+    // run never jumps, and four runs are wider than the bar on a desktop. The still line is the words
+    // a screen reader reads and what a phone that asked for less motion gets instead of the run.
+    const runs = Array.from({ length: 4 }, () => `<span class="strip-run">${one}</span>`).join("");
+    return `<div class="strip strip-marquee" data-block="strip"><span class="strip-still">${one}</span><span class="strip-track" aria-hidden="true"><span class="strip-set">${runs}</span><span class="strip-set">${runs}</span></span></div>`;
+  }
+  if (o.stripShape === "slider") {
+    return `<div class="strip strip-slider" data-block="strip">${lines.map((line) => `<span class="strip-line">${esc(line)}</span>`).join("")}</div>`;
+  }
+  return `<div class="strip" data-block="strip">${one}</div>`;
+})()}
 <header class="top" data-block="header"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${headerCta}</a></header>
 <div class="wrap">
 ${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + (o.order.includes("video") ? "" : withBlock("video", videoSection)) : withBlock(key, sections[key]))).join("\n")}
