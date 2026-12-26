@@ -308,7 +308,7 @@ ${variants.cta === "sticky" ? `<div class="sticky" id="sticky">` : `<div class="
       var res = await fetch("/api/landing/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, total: Number(bundle.value || 0), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address }),
+        body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, quantity: 1, bundlePrice: Number(bundle.value || 0), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address }),
       });
       var json = await res.json();
       if (json.ok) {

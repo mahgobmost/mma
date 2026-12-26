@@ -6,6 +6,7 @@ import {
   isArrived,
   isCodStatus,
   isOpen,
+  nextStatuses,
   normalizeStatus,
   stampField,
   transitionProblem,
@@ -91,5 +92,13 @@ describe("the stamp a move writes", () => {
     expect(isOpen("cancelled")).toBe(false);
     expect(isArrived("delivered")).toBe(true);
     expect(isArrived("shipped")).toBe(false);
+  });
+
+  it("offers only the moves the machine allows from here", () => {
+    expect(nextStatuses("new")).toEqual(["confirmed", "cancelled"]);
+    expect(nextStatuses("shipped")).toEqual(["delivered", "returned"]);
+    expect(nextStatuses("delivered")).toEqual(["returned"]);
+    expect(nextStatuses("canceled")).toEqual([]);
+    expect(nextStatuses("مفيش")).toEqual([]);
   });
 });

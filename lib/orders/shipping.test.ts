@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GOVERNORATES } from "./governorates";
-import { orderTotal, rateMap, rateValue, shippingRows } from "./shipping";
+import { orderTotal, rateMap, rateValue, recordedRate, shippingRows } from "./shipping";
 
 describe("shipping", () => {
   it("keeps a real rate and refuses a negative or unreadable one", () => {
@@ -32,5 +32,12 @@ describe("shipping", () => {
     expect(orderTotal(699, 2, 45)).toBe(1443);
     expect(orderTotal(699, 1, 0)).toBe(699);
     expect(orderTotal(699, 0, 45)).toBe(744);
+  });
+
+  it("tells a rate nobody set apart from a rate set to zero", () => {
+    expect(recordedRate({ القاهرة: 40 }, "القاهرة")).toEqual({ price: 40, recorded: true });
+    expect(recordedRate({ القاهرة: 0 }, "القاهرة")).toEqual({ price: 0, recorded: true });
+    expect(recordedRate({}, "أسوان")).toEqual({ price: 0, recorded: false });
+    expect(recordedRate(null, "أسوان")).toEqual({ price: 0, recorded: false });
   });
 });

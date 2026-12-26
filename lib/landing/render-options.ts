@@ -694,7 +694,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     msg.hidden = false; msg.className = "msg"; msg.textContent = MSG.sending;
     var orderId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
     try {
-      var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, quantity: clean.qty, shipping: shipValue(), total: currentBundle() * clean.qty + (shipValue() || 0), name: clean.name, phone: clean.phone, governorate: clean.gov, address: clean.addr, notes: data.notes || null, coupon: data.coupon || null }) });
+      var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, quantity: clean.qty, bundlePrice: currentBundle(), name: clean.name, phone: clean.phone, governorate: clean.gov, address: clean.addr, notes: data.notes || null, coupon: data.coupon || null }) });
       var json = await res.json();
       if (json.ok) {
         try {

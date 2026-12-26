@@ -7,11 +7,16 @@ export const STATUSES: StatusDef[] = [
   { key: "shipped", label: "اتشحن", tone: "#b45309" },
   { key: "delivered", label: "اتسلّم", tone: "#0a7a3d" },
   { key: "returned", label: "رجع", tone: "#b91c1c" },
-  { key: "canceled", label: "ملغي", tone: "#4b5563" },
+  { key: "cancelled", label: "ملغي", tone: "#4b5563" },
 ];
 
+/** Rows written before the vocabulary was settled say `canceled`; they are the same state. */
+export function normalizeKey(key: string): string {
+  return key === "canceled" ? "cancelled" : key;
+}
+
 export function statusOf(key: string): { label: string; tone: string } {
-  const found = STATUSES.find((s) => s.key === key);
+  const found = STATUSES.find((s) => s.key === normalizeKey(key));
   return found ? { label: found.label, tone: found.tone } : { label: key || "—", tone: "#4b5563" };
 }
 

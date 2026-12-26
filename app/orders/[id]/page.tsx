@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { STATUSES, money, statusOf } from "@/lib/orders/status";
+import { nextStatuses } from "@/lib/cod/lifecycle";
 
 type Order = {
   id: string;
@@ -49,25 +50,38 @@ function OrderPage() {
     void load();
   }, [load]);
 
+  // The move is made by the route, not written onto the row from here: the route is where the state
+  // machine lives, and it is what stamps `confirmed_at` / `shipped_at` and counts shipping attempts.
   async function setStatus(next: string) {
     if (!order) return;
     setBusy(true);
     setNote("");
     try {
       const { supabase } = await import("@/lib/supabase");
-      const { error: writeError } = await supabase().from("landing_orders").update({ status: next }).eq("id", order.id);
-      if (writeError) {
-        setNote(writeError.message);
+      const { data: session } = await supabase().auth.getSession();
+      const token = session.session?.access_token ?? "";
+      const res = await fetch("/api/orders/status", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ orderId: order.id, status: next }),
+      });
+      const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string };
+      if (!json.ok) {
+        setNote(json.message ?? json.code ?? "الحالة متغيّرتش.");
         return;
       }
-      setOrder({ ...order, status: next });
+      setOrder({ ...order, status: json.to ?? next });
       setNote("اتغيّرت الحالة");
+    } catch (caught) {
+      setNote(String(caught));
     } finally {
       setBusy(false);
     }
   }
 
   const badge = order ? statusOf(order.status) : null;
+  // Only the moves the machine allows: a terminal order offers no button at all.
+  const moves = order ? nextStatuses(order.status) : [];
 
   return (
     <AuthGuard>
@@ -109,21 +123,15 @@ function OrderPage() {
             <div className="card" style={{ padding: 14, border: "1px solid var(--border)", borderRadius: 12 }}>
               <strong style={{ fontSize: 13, display: "block", marginBottom: 8 }}>غيّر الحالة</strong>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {STATUSES.map((item) => (
-                  <button
-                    key={item.key}
-                    className="chip"
-                    disabled={busy || order.status === item.key}
-                    onClick={() => void setStatus(item.key)}
-                    style={{
-                      fontWeight: order.status === item.key ? 800 : 500,
-                      borderColor: order.status === item.key ? item.tone : undefined,
-                      color: order.status === item.key ? item.tone : undefined,
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {moves.map((key) => {
+                  const item = STATUSES.find((entry) => entry.key === key);
+                  return (
+                    <button key={key} className="chip" disabled={busy} onClick={() => void setStatus(key)} style={{ fontWeight: 600 }}>
+                      {item?.label ?? key}
+                    </button>
+                  );
+                })}
+                {moves.length === 0 && <span className="text-xs text-muted">الحالة نهائية — مفيش خطوة بعدها.</span>}
               </div>
               {note && <p className="text-xs" style={{ marginTop: 8, color: "var(--muted-foreground, #5b6470)" }}>{note}</p>}
             </div>

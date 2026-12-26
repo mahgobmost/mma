@@ -1,10 +1,17 @@
 // The order form's endpoint. A form that looks like it works and stores nothing is worse than no
 // form, so this writes the order and says plainly when it could not.
+//
+// The money is not the browser's to decide. `total` is computed here, from the price the published
+// page itself lists and the delivery rate the merchant set for that governorate. A number the server
+// cannot derive is refused with a reason — an order is never stored with an invented total.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { rateMap, recordedRate, type ShippingRow } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
+
+type PageFacts = { price?: number; bundles?: Array<{ price?: number }> };
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -21,59 +28,90 @@ export async function POST(request: Request) {
   const bundle = String(body.bundle ?? "").trim();
   const landingId = String(body.landingId ?? "").trim();
   const orderId = String(body.orderId ?? "").trim();
-  const total = Number(body.total ?? 0);
-  // The customer's own note, and the delivery amount that was added into `total`. Both are optional;
-  // an order that did not carry them keeps null rather than a zero that would read as "free".
+  // The customer's own note; optional, and kept only as text.
   const notes = String(body.notes ?? "").trim().slice(0, 500);
-  const shippingRaw = Number(body.shipping);
-  const shipping = body.shipping != null && Number.isFinite(shippingRaw) && shippingRaw >= 0 ? Math.round(shippingRaw) : null;
+  const quantityRaw = Number(body.quantity ?? 1);
+  const quantity = Number.isFinite(quantityRaw) && quantityRaw >= 1 && quantityRaw <= 99 ? Math.floor(quantityRaw) : 1;
+  // What the page showed as the unit price. Not trusted: it has to be one of the page's own prices.
+  const postedUnit = Number(body.bundlePrice ?? (body.quantity == null ? body.total : NaN));
+
   if (!name || !phone || !governorate || !address) {
     return NextResponse.json({ ok: false, code: "missing_fields", message: "الاسم والموبايل والمحافظة والعنوان مطلوبين." }, { status: 400 });
   }
   if (!/^0?1[0-9]{9}$/.test(phone.replace(/\s|-/g, ""))) {
     return NextResponse.json({ ok: false, code: "bad_phone", message: "رقم الموبايل مش مظبوط." }, { status: 400 });
   }
+  if (!landingId) {
+    return NextResponse.json(
+      { ok: false, code: "price_unknown", message: "الأوردر مش جاي من صفحة منشورة، فمفيش سعر أقدر أحسب منه الإجمالي." },
+      { status: 422 },
+    );
+  }
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // Whose order is this? The page it came from owns it, and the page's own workspace is the answer —
-  // read here, server-side, because the browser could say anything. Without it the row would be
-  // stored with no owner and the scoped read policy (0061) would hide it from everyone, so the
-  // response says `unscoped: true` instead of pretending the order landed in someone's list.
-  let workspaceId: string | null = null;
-  if (landingId) {
-    const page = await sb.from("landing_pages").select("workspace_id").eq("id", landingId).maybeSingle();
-    if (page.error) {
-      // The order still gets stored: losing a real customer's order over a failed lookup is worse than
-      // an unattributed row that can be attributed later.
-      return await store(null, page.error.message);
+  // Whose order is this, and what does this page charge? Both answers come from the page's own row,
+  // read here, server-side, because the browser could say anything.
+  const page = await sb.from("landing_pages").select("workspace_id,body").eq("id", landingId).maybeSingle();
+  if (page.error) return NextResponse.json({ ok: false, code: "page_read_failed", message: page.error.message }, { status: 400 });
+  const row = page.data as { workspace_id?: string; body?: { facts?: PageFacts } } | null;
+  const workspaceId = row?.workspace_id ?? null;
+  const facts = row?.body?.facts ?? null;
+  if (!facts) {
+    return NextResponse.json(
+      { ok: false, code: "price_unknown", message: "الصفحة اللي جاي منها الأوردر مفيهاش أسعار، فمش هسجّل رقم من عندي." },
+      { status: 422 },
+    );
+  }
+
+  const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const unit = Number.isFinite(postedUnit) ? listed.find((price) => Math.round(price) === Math.round(postedUnit)) : undefined;
+  if (unit === undefined) {
+    return NextResponse.json(
+      { ok: false, code: "price_not_listed", message: "السعر المرسل مش من أسعار الصفحة، فمش هسجّل أوردر بإجمالي مخترع." },
+      { status: 422 },
+    );
+  }
+
+  // Delivery comes from the merchant's table, never from the browser. A governorate she never priced
+  // is charged zero — the order still lands — and the row keeps `null` so a report reads "not
+  // recorded" instead of a zero that looks like free shipping.
+  let rate = { price: 0, recorded: false };
+  if (workspaceId) {
+    const rateRead = await sb
+      .from("shipping_rates")
+      .select("governorate,price")
+      .eq("workspace_id", workspaceId)
+      .eq("governorate", governorate)
+      .maybeSingle();
+    if (!rateRead.error && rateRead.data) {
+      rate = recordedRate(rateMap([rateRead.data as ShippingRow]), governorate);
     }
-    workspaceId = (page.data as { workspace_id?: string } | null)?.workspace_id ?? null;
   }
+  const total = Math.round(unit * quantity + rate.price);
 
-  async function store(owner: string | null, warning?: string) {
-    // No returning clause: reading the row back needs a select policy, and a visitor placing an order
-    // has no business reading orders. The insert alone is the proof the order landed.
-    const written = await sb.from("landing_orders").insert({
-      ...(orderId ? { id: orderId } : {}),
-      landing_id: landingId || null,
-      workspace_id: owner,
-      name,
-      phone,
-      governorate,
-      address,
-      bundle,
-      total: Number.isFinite(total) ? Math.round(total) : null,
-      ...(notes ? { notes } : {}),
-      ...(shipping === null ? {} : { shipping }),
-    });
-    if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
-    return NextResponse.json({
-      ok: true,
-      orderId: orderId || null,
-      ...(owner ? {} : { unscoped: true, message: warning ?? "الأوردر اتسجل من غير لينك لاندنج معروف، فمش هيظهر في قايمة حد لحد ما يتربط بمشروع." }),
-    });
-  }
-
-  return await store(workspaceId);
+  // No returning clause: reading the row back needs a select policy, and a visitor placing an order
+  // has no business reading orders. The insert alone is the proof the order landed.
+  const written = await sb.from("landing_orders").insert({
+    ...(orderId ? { id: orderId } : {}),
+    landing_id: landingId,
+    workspace_id: workspaceId,
+    name,
+    phone,
+    governorate,
+    address,
+    bundle,
+    total,
+    ...(notes ? { notes } : {}),
+    ...(rate.recorded ? { shipping: Math.round(rate.price) } : {}),
+  });
+  if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+  return NextResponse.json({
+    ok: true,
+    orderId: orderId || null,
+    total,
+    shipping: rate.recorded ? Math.round(rate.price) : null,
+    ...(workspaceId ? {} : { unscoped: true, message: "الأوردر اتسجل من غير لينك لاندنج معروف، فمش هيظهر في قايمة حد لحد ما يتربط بمشروع." }),
+  });
 }

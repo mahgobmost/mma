@@ -22,6 +22,17 @@ export function rateMap(rows: ShippingRow[] | null | undefined): Record<string, 
   return out;
 }
 
+/**
+ * The rate for one governorate, and whether the merchant ever set one. The customer is charged zero
+ * either way — an order is not stopped over an unset delivery price — but the order row keeps `null`
+ * for "not recorded", so a report never reads an unset rate as free shipping.
+ */
+export function recordedRate(rates: Record<string, number> | null | undefined, governorate: string): { price: number; recorded: boolean } {
+  const raw = rates?.[governorate];
+  if (raw === undefined || raw === null) return { price: 0, recorded: false };
+  return { price: rateValue(raw), recorded: true };
+}
+
 /** The 27 governorates in page order with their rate, so the form and the settings screen agree. */
 export function shippingRows(rates?: Record<string, number> | null): Array<[string, number]> {
   return GOVERNORATES.map((g) => [g, rateValue(rates?.[g])] as [string, number]);

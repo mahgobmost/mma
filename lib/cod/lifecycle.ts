@@ -97,6 +97,13 @@ export function transitionProblem(fromRaw: string, toRaw: string): Problem | nul
   return null;
 }
 
+/** The moves a screen may offer from where the order stands. A terminal state offers none. */
+export function nextStatuses(fromRaw: string): CodStatus[] {
+  const from = normalizeStatus(fromRaw);
+  if (!from) return [];
+  return [...ALLOWED[from]];
+}
+
 export function stampField(to: CodStatus): string | null {
   return STAMP_FIELD[to];
 }
