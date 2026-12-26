@@ -43,3 +43,32 @@ describe("the order form's submit button", () => {
     });
   }
 });
+
+// A landing page for cash on delivery is read on a phone, and the offer, the price and the button
+// are what it exists for. So the hero copy comes before the picture in the markup order the phone
+// gets, and the demo marker sits below the page rather than above the offer.
+describe("the hero in the full shape", () => {
+  it("puts the words and the price before the picture on a phone", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain(".hero-full .hero-copy{order:1}");
+    expect(html).toContain(".hero-full .hero-media{position:relative;width:100%;background:transparent");
+    // The markup keeps the picture first; the phone's order is decided by these two rules, and the
+    // desktop media query is what puts them back side by side.
+    expect(html).toContain(".hero-full .hero-media{position:relative;width:100%;background:transparent;border:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;order:2}");
+    expect(html).toContain("@media (min-width:900px){");
+  });
+
+  it("fills the picture instead of framing it on a card", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain(".hero-full .slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover");
+    expect(html).not.toContain("object-fit:contain;object-position:center;display:block;padding:10px");
+  });
+
+  it("keeps the demo marker below the page, not above the offer", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    const badge = html.indexOf('class="demobadge"');
+    const hero = html.indexOf('class="hero');
+    expect(badge).toBeGreaterThan(hero);
+    expect(html.indexOf("<footer")).toBeGreaterThan(badge);
+  });
+});

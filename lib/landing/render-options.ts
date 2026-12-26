@@ -389,22 +389,28 @@ h2{font-size:22px;margin:0 0 12px}
 .off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
 .rating{font-size:14px;color:var(--muted)}
 .trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
-.slider{position:relative;max-width:1000px;margin-inline:auto;height:clamp(230px,58vw,420px);border-radius:var(--radius);overflow:hidden;background:#f6f1e9}
+.slider{position:relative;max-width:1000px;margin-inline:auto;height:clamp(230px,58vw,420px);border-radius:var(--radius);overflow:hidden;background:transparent}
 .slider .slides{position:absolute;inset:0}
 .slider .slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .4s ease}
 .slider .slide.is-on{opacity:1}
-.slider .slide img{width:100%;height:100%;object-fit:contain;object-position:center;display:block;padding:10px}
+.slider .slide img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;padding:0}
 .slider figcaption{position:absolute;inset-inline:0;bottom:0;background:rgba(0,22,58,.72);color:#fff;font-size:13px;padding:8px 12px}
 .slider .snav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#00163A;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .slider .prev{inset-inline-start:8px}.slider .next{inset-inline-end:8px}
 .slider .dots{position:absolute;bottom:44px;inset-inline:0;display:flex;gap:8px;justify-content:center}
 @media (min-width:900px){.slider{height:340px}}
 /* Hero: the product photo is the hero, inside a full-width light panel, the words below it. */
-.hero-full{position:relative;display:block;padding:0}
-.hero-full .hero-media{position:relative;width:100%;background:#f7f3ec;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:4/5}
+.hero-full{position:relative;display:flex;flex-direction:column;padding:0}
+.hero-full .hero-media{position:relative;width:100%;background:transparent;border:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;order:2}
+.hero-full .hero-copy{order:1}
+@media (min-width:900px){
+  .hero-full{display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:24px}
+  .hero-full .hero-media{order:1;aspect-ratio:4/5}
+  .hero-full .hero-copy{order:2}
+}
 .hero-full .hero-media::after{content:none}
 .hero-full .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:transparent}
-.hero-full .slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;padding:0;max-height:none}
+.hero-full .slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;padding:0;max-height:none}
 .hero-full .slider figcaption{display:none}
 .hero-full .hero-copy{position:relative;z-index:1;max-width:1000px;margin-inline:auto;padding:20px 16px 6px;color:inherit;text-align:center}
 .hero-full .hero-copy .sub{color:var(--muted)}
@@ -510,21 +516,21 @@ h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:any
 .btn{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
-.demobadge{position:relative;z-index:3;background:#111;color:#fff;font-size:12px;font-weight:800;text-align:center;padding:7px 10px;letter-spacing:.2px}
+.demobadge{position:relative;z-index:3;background:transparent;color:var(--muted);font-size:11px;font-weight:600;text-align:center;padding:6px 10px;letter-spacing:.2px}
 </style>
 ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}
 ${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
 ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
 </head><body>
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
-${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
+<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
 <div class="wrap">
 ${o.order.map((key) => (key === "hero" ? sections.hero + videoSection : sections[key])).join("\n")}
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>
 <div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
-<footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
+${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
 (function () {
   var root = document.getElementById("heroSlider");
