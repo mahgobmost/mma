@@ -150,16 +150,16 @@ export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
   return out;
 }
 
-// Every governorate with the shipping the store charges to it. These rates are placeholders for the
-// demo storefront: the merchant replaces them from the store settings before a real campaign runs.
-const SHIPPING: Array<[string, number]> = [
-  ["القاهرة", 45], ["الجيزة", 45], ["القليوبية", 50], ["الإسكندرية", 55], ["الدقهلية", 55],
-  ["الشرقية", 55], ["الغربية", 55], ["المنوفية", 55], ["كفر الشيخ", 60], ["البحيرة", 60],
-  ["دمياط", 60], ["بورسعيد", 60], ["الإسماعيلية", 60], ["السويس", 60], ["بني سويف", 65],
-  ["الفيوم", 65], ["المنيا", 70], ["أسيوط", 70], ["سوهاج", 75], ["قنا", 80],
-  ["الأقصر", 80], ["أسوان", 85], ["البحر الأحمر", 85], ["مطروح", 85], ["شمال سيناء", 90],
-  ["جنوب سيناء", 90], ["الوادي الجديد", 90],
+// The 27 governorates, and what the store charges to each. The storefront says "free shipping to
+// every governorate", so every rate is zero until the merchant's real shipping table arrives; the
+// form reads this table rather than inventing a number.
+const GOVERNORATES: string[] = [
+  "القاهرة", "الجيزة", "القليوبية", "الإسكندرية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
+  "كفر الشيخ", "البحيرة", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "بني سويف", "الفيوم",
+  "المنيا", "أسيوط", "سوهاج", "قنا", "الأقصر", "أسوان", "البحر الأحمر", "مطروح",
+  "شمال سيناء", "جنوب سيناء", "الوادي الجديد",
 ];
+const SHIPPING: Array<[string, number]> = GOVERNORATES.map((g) => [g, 0]);
 const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
 
 export function renderLanding(
@@ -217,7 +217,7 @@ export function renderLanding(
   const fields = {
     name: `<label>${esc(T("form.name"))}<input name="name" required autocomplete="name" aria-describedby="err-name"><small class="err" id="err-name" data-err="name" hidden></small></label>`,
     phone: `<label>${esc(T("form.phone"))}<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx" aria-describedby="err-phone"><small class="err" id="err-phone" data-err="phone" hidden></small></label>`,
-    gov: `<label>${esc(T("form.gov"))}<select name="governorate" required aria-describedby="err-gov"><option value="">${esc(T("form.gov_placeholder"))}</option>${SHIPPING.map(([g]) => `<option value="${esc(g)}">${esc(g)} — شحن ${esc(money(SHIP_MAP[g] ?? 0, facts.currency))}</option>`).join("")}</select><small class="err" id="err-gov" data-err="gov" hidden></small></label>`,
+    gov: `<label>${esc(T("form.gov"))}<select name="governorate" required aria-describedby="err-gov"><option value="">${esc(T("form.gov_placeholder"))}</option>${SHIPPING.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select><small class="err" id="err-gov" data-err="gov" hidden></small></label>`,
     qty: `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric" required aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty" hidden></small></label>`,
     notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
     address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
@@ -557,6 +557,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     err_address: pageText(copy, "form.err_address"),
     err_qty: pageText(copy, "form.err_qty"),
     ship_unknown: pageText(copy, "form.ship_unknown"),
+    ship_free: pageText(copy, "form.ship_free"),
   })};
   var SHIP = ${JSON.stringify(SHIP_MAP)};
   function currentBundle() {
@@ -591,7 +592,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
   function renderTotal() {
     var ship = shipValue(), qty = qtyValue() || 1;
     var shipEl = document.getElementById("ship");
-    if (shipEl) shipEl.textContent = ship == null ? MSG.ship_unknown : ship.toLocaleString("en-US") + " " + currency;
+    if (shipEl) shipEl.textContent = ship == null ? MSG.ship_unknown : (ship === 0 ? MSG.ship_free : ship.toLocaleString("en-US") + " " + currency);
     if (total) total.textContent = (currentBundle() * qty + (ship || 0)).toLocaleString("en-US") + " " + currency;
   }
   function setErr(key, text) {

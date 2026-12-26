@@ -122,6 +122,7 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "form.notes", group: "form", label: "لابل الملاحظات", value: "ملاحظات (اختياري)" },
   { key: "form.shipping", group: "form", label: "لابل سطر الشحن", value: "الشحن" },
   { key: "form.ship_unknown", group: "form", label: "الشحن لما المحافظة مش متحددة", value: "بيتحسب بعد اختيار المحافظة" },
+  { key: "form.ship_free", group: "form", label: "الشحن لما يكون مجاني", value: "مجاني" },
   { key: "form.err_name", group: "form", label: "خطأ الاسم", value: "اكتبي اسمك." },
   { key: "form.err_phone", group: "form", label: "خطأ الموبايل", value: "رقم الموبايل لازم ١١ رقم ويبدأ بـ010 أو 011 أو 012 أو 015." },
   { key: "form.err_gov", group: "form", label: "خطأ المحافظة", value: "اختاري المحافظة." },
