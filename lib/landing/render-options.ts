@@ -276,6 +276,10 @@ export function renderLanding(
         ? `<section><h2>${esc(T("shipping.policy_title_alt"))}</h2><ul class="trust">${policyLines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></section>`
         : "";
 
+  // Every block carries its own name into the page, so the editor can say which block the pointer is
+  // on and hand that block only the controls that move it. The name is the section key the order
+  // list already uses, so a section added to the page cannot arrive here without one.
+  const withBlock = (key: string, html: string): string => html.replace("<section", `<section data-block="${key}"`);
   const galleryClass = `gallery g-${o.gallery}`;
   const rule = (selector: string, size?: number, weight?: string, color?: string): string => {
     // The size the merchant picks is a ceiling, never a width: on a narrow phone it gives way.
@@ -307,6 +311,14 @@ export function renderLanding(
         .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index] ?? ""}</figcaption></figure>`)
         .join("");
       const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="${esc(T("hero.slide", { n: index + 1 }))}"></button>`).join("");
+      // The gallery shape the merchant picked: the slider is the default, a grid and one big image
+      // are the two shapes the same control names. Nothing is invented — same images, three shapes.
+      if (o.gallery === "grid") {
+        return `<div class="${galleryClass}">${shots.map((src) => `<img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" loading="lazy" decoding="async">`).join("")}</div>`;
+      }
+      if (o.gallery === "large") {
+        return `<img class="hero-big" src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high"><div class="${galleryClass}">${shots.slice(1).map((src) => `<img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" loading="lazy" decoding="async">`).join("")}</div>`;
+      }
       return `<div class="slider" id="heroSlider" data-auto="5000">
       <div class="slides">${slides}</div>
       <button type="button" class="snav prev" aria-label="${esc(T("hero.prev"))}">‹</button>
@@ -328,7 +340,7 @@ export function renderLanding(
 ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`}`,
     features: `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
   <div class="dblock"><h3>${esc(T("details.what_title"))}</h3>
-    <div class="dcards">${copy.benefits.slice(0, 4).map((b, i) => `<div class="dcard"><span class="dnum">${String(i + 1).padStart(2, "0")}</span><p>${esc(clean(b))}</p></div>`).join("")}</div>
+    <div class="dcards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="dcard"><span class="dnum">${String(i + 1).padStart(2, "0")}</span><p>${esc(clean(b))}</p></div>`).join("")}</div>
   </div>
   ${howto.length ? `<div class="dblock"><h3>${esc(T("details.how_title"))}</h3><ol class="dsteps">${howto.map((line) => `<li>${esc(line)}</li>`).join("")}</ol></div>` : ""}
   <div class="dblock"><h3>${esc(T("details.box_title"))}</h3><ul class="dlist">${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
@@ -486,8 +498,13 @@ h2{font-size:22px;margin:0 0 12px}
    back into one. The picture fills its frame instead of being letterboxed inside it. */
 .hero-full>.hero-media>img{max-height:none;height:100%;object-fit:cover}
 .hero-stacked{grid-template-columns:1fr}
+.closing{margin:20px auto;max-width:640px;text-align:center;color:var(--muted);font-size:15px;line-height:1.8}
 .gallery{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%;min-width:0}
 .gallery img{width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.gallery.g-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.gallery.g-grid img{width:100%;height:auto;aspect-ratio:1}
+.gallery.g-large img{width:120px;height:120px}
+.hero-big{width:100%;height:auto;border-radius:12px}
 .g-large{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));min-width:0}
 .g-large img{width:100%;max-width:100%;height:auto;border-radius:var(--radius)}
 .gallery img{max-width:100%}
@@ -559,7 +576,7 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
 /* wave 2 of the imported settings: container, alignment, columns */
 ${o.containerWidth ? `.wrap{max-width:${o.containerWidth}px}` : ""}
 ${o.heroAlign === "center" ? `.hero-copy{text-align:center}.hero-copy .price{justify-content:center}` : ""}
-${o.featuresColumns === 3 ? `.iconfeat,.cards{grid-template-columns:repeat(3,1fr)}` : ""}
+${String(o.featuresColumns) === "3" ? `.iconfeat,.cards{grid-template-columns:repeat(3,1fr)}` : ""}
 /* text never runs past its container, whatever size the merchant picked */
 h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:none;white-space:normal}
 .btn{max-width:100%;overflow-wrap:anywhere}
@@ -571,15 +588,16 @@ ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=func
 ${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
 ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
 </head><body>
-<div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
-<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${headerCta}</a></header>
+<div class="strip" data-block="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
+<header class="top" data-block="header"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${headerCta}</a></header>
 <div class="wrap">
-${o.order.map((key) => (key === "hero" ? sections.hero + videoSection : sections[key])).join("\n")}
+${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + withBlock("video", videoSection) : withBlock(key, sections[key]))).join("\n")}
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>
 <div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}>${facts.price ? `<div class="p">${esc(money(facts.price, facts.currency))} ${facts.wasPrice ? `<small>${esc(money(facts.wasPrice, facts.currency))}</small>` : ""}</div>` : ""}${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
-${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
+${pick(bank.closing, o.closingIndex).trim() ? `<p class="closing">${esc(pick(bank.closing, o.closingIndex).trim())}</p>` : ""}
+${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<footer data-block="footer"${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
 (function () {
   var root = document.getElementById("heroSlider");

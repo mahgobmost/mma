@@ -5,7 +5,7 @@ import { isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
-import { applyCopyOverrides } from "../../../../lib/landing/copy";
+import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
 import { TYPE_ELEMENTS } from "../../../../lib/landing/schema";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
@@ -135,48 +135,4 @@ export async function GET(request: Request) {
       "x-gates-failed": failed.map((g) => g.gate).join(","),
     },
   });
-}
-
-/** The stored copy is the bank's first entry; the rest of the variants come from the same facts. */
-export function bankFromSlots(slots: LandingCopy, facts: ProductFacts): Record<"headline" | "subhead" | "offer" | "cta" | "trust" | "closing", string[]> {
-  // A price the store has not confirmed is not a number to build sentences from: a headline that
-  // says «بـ بدل» is worse than one that talks about the product. The warranty is optional for the
-  // same reason — a page whose product has none used to carry a null in a string[].
-  const known = Number.isFinite(facts.price) && facts.price > 0;
-  const knownWas = Number.isFinite(facts.wasPrice) && facts.wasPrice > facts.price;
-  const off = known && knownWas ? Math.round(((facts.wasPrice - facts.price) / facts.wasPrice) * 100) : 0;
-  const price = known ? `${facts.price} ${facts.currency}` : "";
-  const was = knownWas ? `${facts.wasPrice} ${facts.currency}` : "";
-  const inBox = facts.inBox.join(" · ");
-  const warranty = facts.warranty ? [facts.warranty] : [];
-  const priced = (withPrice: string, withoutPrice: string): string => (known ? withPrice : withoutPrice);
-  return {
-    headline: [
-      slots.headline,
-      priced(`${facts.name} بـ${price} بدل ${was} — والشحن لحد باب البيت`, `${facts.name} — والشحن لحد باب البيت`),
-      priced(`${facts.name} بـ${price} جنيه بدل ${was} — الخصم ${off}%`, `${facts.name}: تصميم عصري وبطارية يوم كامل`),
-      priced(`${facts.name}: تصميم عصري وبطارية يوم كامل وبـ${price} جنيه`, `${facts.name} بتصميم عصري وبطارية تكفي يومك`),
-      priced(`اطلبي ${facts.name} النهاردة بـ${price} بدل ${was} واستلميها في بيتك`, `اطلبي ${facts.name} واستلميها في بيتك`),
-      priced(`${facts.name} — ${price} جنيه بدل ${was}، والدفع عند الاستلام`, `${facts.name} — والدفع عند الاستلام`),
-    ],
-    subhead: [
-      slots.subhead,
-      "شحن مجاني لكل المحافظات · الدفع عند الاستلام · استبدال خلال ١٤ يوم",
-      "بتشوفيها قبل ما تدفعي — الدفع عند الاستلام لكل المحافظات",
-      ...warranty,
-      inBox ? `في العلبة: ${inBox}` : "التوصيل في ٢–٥ أيام عمل",
-      priced(`خصم ${off}% — السعر ${price} جنيه بدل ${was}`, "الدفع عند الاستلام لكل المحافظات"),
-    ],
-    offer: [
-      priced(`قطعة واحدة ${price} · قطعتين أوفر · ٣ قطع أوفر — والدفع عند الاستلام`, "قطعتين أوفر · ٣ قطع أوفر — والدفع عند الاستلام"),
-      priced(`السعر ${price} بدل ${was} — خصم ${off}% محسوب من سعر المتجر`, "السعر بيتأكد من المتجر قبل الطلب"),
-      "شحن مجاني لكل المحافظات مع أي باقة",
-      "استبدال واسترجاع ١٤ يوم من الاستلام لو مش عاجبتك",
-      ...warranty,
-      "التوصيل في ٢–٥ أيام عمل",
-    ],
-    cta: [slots.ctas[0] ?? "اطلبيها دلوقتي", "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك", "اطلبي ساعتك", "خلّيها لكي"],
-    trust: facts.trust,
-    closing: [slots.closing || "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.", "اطلبي وادفعي لما توصلك.", "شحن مجاني لكل المحافظات والدفع عند الاستلام.", "استبدال خلال ١٤ يوم لو مش عاجبتك.", ...warranty, "هنكلمك لتأكيد العنوان قبل الشحن."],
-  };
 }

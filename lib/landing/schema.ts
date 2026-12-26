@@ -134,10 +134,10 @@ export const FIELDS: Field[] = [
 
   // الألوان
   { key: "palette", label: "باليت جاهز", group: "colors", type: "select", options: paletteOptions, value: "navy" },
-  { key: "bgColor", label: "لون الخلفية", group: "colors", type: "color", value: "#ffffff" },
-  { key: "accentColor", label: "اللون الأساسي (أزرار وعناوين)", group: "colors", type: "color", value: "#00163A" },
-  { key: "inkColor", label: "لون النص", group: "colors", type: "color", value: "#0b1220" },
-  { key: "badgeColor", label: "لون الشارات والأسعار", group: "colors", type: "color", value: "#0b7a3b" },
+  { key: "bgColor", label: "لون الخلفية", group: "colors", type: "color", value: "" },
+  { key: "accentColor", label: "اللون الأساسي (أزرار وعناوين)", group: "colors", type: "color", value: "" },
+  { key: "inkColor", label: "لون النص", group: "colors", type: "color", value: "" },
+  { key: "badgeColor", label: "لون الشارات والأسعار", group: "colors", type: "color", value: "" },
   { key: "lineColor", label: "لون الحدود والفواصل", group: "colors", type: "color", value: "#e5e8ee" },
   { key: "panelColor", label: "خلفية الكروت", group: "colors", type: "color", value: "#ffffff" },
   { key: "softColor", label: "خلفية ثانوية (أقسام متبادلة)", group: "colors", type: "color", value: "#eef1f6" },
@@ -173,7 +173,6 @@ export const FIELDS: Field[] = [
   { key: "subheadIndex", label: "السطر الفرعي", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
   { key: "offerIndex", label: "وصف العرض", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
   { key: "ctaIndex", label: "نص الزرار", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
-  { key: "trustIndex", label: "سطر الثقة", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
   { key: "closingIndex", label: "سطر الإغلاق", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
 
   // الأقسام والترتيب
@@ -183,7 +182,6 @@ export const FIELDS: Field[] = [
   { key: "showSticky", label: "الشريط الثابت تحت", group: "sections", type: "toggle", value: true },
 
   // أشكال الأقسام
-  { key: "features", label: "المميزات", group: "blocks", type: "select", options: [{ value: "icons", label: "أيقونات" }, { value: "cards", label: "كروت" }], value: "cards" },
   { key: "proof", label: "الدليل الاجتماعي", group: "blocks", type: "select", options: [{ value: "rating", label: "كارت تقييم" }, { value: "quote", label: "اقتباس" }], value: "rating" },
   { key: "faq", label: "الأسئلة", group: "blocks", type: "select", options: [{ value: "accordion", label: "أكورديون" }, { value: "twocol", label: "عمودين" }], value: "accordion" },
   { key: "cta", label: "الـCTA", group: "blocks", type: "select", options: [{ value: "sticky", label: "شريط سفلي" }, { value: "repeated", label: "متكرر في الأقسام" }], value: "sticky" },
