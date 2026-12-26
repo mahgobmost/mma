@@ -266,6 +266,9 @@ export function renderLanding(
     rule(".trustline", o.trustSize, o.trustWeight, o.trustColor),
   ].filter(Boolean).join("\n");
 
+  // "How to use it" is the merchant's text, one step per line. Empty means the block does not ship:
+  // no invented steps, no invented numbers.
+  const howto = String(T("details.howto") ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 6);
   const sections: Record<SectionKey, string> = {
     hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
   <div class="hero-media">
@@ -297,10 +300,13 @@ export function renderLanding(
   </div>
 </section>
 ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`}`,
-    features: `<section><h2>${esc(T("features.title", { name: facts.name }))}</h2>
-  ${o.features === "icons"
-    ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(clean(b))}</b></div></div>`).join("")}</div>`
-    : `<div class="cards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="card"><strong>${String(i + 1).padStart(2, "0")}</strong><p style="margin:6px 0 0">${esc(clean(b))}</p></div>`).join("")}</div>`}
+    features: `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
+  <div class="dblock"><h3>${esc(T("details.what_title"))}</h3>
+    <div class="dcards">${copy.benefits.slice(0, 4).map((b, i) => `<div class="dcard"><span class="dnum">${String(i + 1).padStart(2, "0")}</span><p>${esc(clean(b))}</p></div>`).join("")}</div>
+  </div>
+  ${howto.length ? `<div class="dblock"><h3>${esc(T("details.how_title"))}</h3><ol class="dsteps">${howto.map((line) => `<li>${esc(line)}</li>`).join("")}</ol></div>` : ""}
+  <div class="dblock"><h3>${esc(T("details.box_title"))}</h3><ul class="dlist">${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
+  <div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3><p style="margin:0 0 6px">${esc(facts.warranty)}</p><ul class="dlist">${[T("header.return_line"), T("header.cod_line")].map((line) => `<li>${esc(line)}</li>`).join("")}</ul></div>
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`,
     box: `<section><h2>${esc(T("features.box_title"))}</h2><div class="compare">
@@ -452,6 +458,14 @@ h2{font-size:22px;margin:0 0 12px}
 .total span{text-decoration:none}
 .ship{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin:8px 0 0}
 .err{display:block;color:#ff6b6b;font-size:12.5px;font-weight:700;margin-top:4px}
+.details .dblock{margin:18px 0}
+.details h3{font-size:17px;margin:0 0 8px}
+.dcards{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.dcard{display:flex;gap:10px;align-items:flex-start;background:var(--soft,#f7f3ec);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.dnum{font-weight:800;color:var(--accent);font-size:13px;opacity:.75;line-height:1.9}
+.dcard p{margin:0;font-size:14.5px;line-height:1.85}
+.dsteps,.dlist{margin:0;padding-inline-start:20px;line-height:1.95}
+@media(max-width:760px){.dcards{grid-template-columns:1fr}}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .total #total{text-decoration:none;line-height:1.6;white-space:nowrap}
 .faq{border-bottom:1px solid var(--line);padding:10px 0}
