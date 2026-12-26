@@ -426,7 +426,7 @@ export default function StudioPage() {
         headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sourceId, options: values }),
       });
-      const json = (await res.json()) as { ok?: boolean };
+      const json = (await res.json()) as { ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
       if (json.ok) {
         // What is live is the settings that were published, not the ones on screen now.
         const sig = JSON.stringify(values);
