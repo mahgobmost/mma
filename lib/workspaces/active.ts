@@ -8,7 +8,15 @@ export type WorkspaceRow = { id?: string | null; created_at?: string | null };
 export function pickActive(rows: WorkspaceRow[] | null | undefined): string | null {
   const list = (rows ?? []).filter((row): row is { id: string; created_at?: string | null } => typeof row?.id === "string" && row.id.length > 0);
   if (!list.length) return null;
-  const sorted = [...list].sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
+  // A row with no created_at is not "oldest": it is a row whose age nobody recorded, so it sorts
+  // after every row that has a timestamp. Putting it first made an unknown age win over a known one.
+  const sorted = [...list].sort((a, b) => {
+    const ax = typeof a.created_at === "string" && a.created_at.length > 0;
+    const bx = typeof b.created_at === "string" && b.created_at.length > 0;
+    if (ax !== bx) return ax ? -1 : 1;
+    if (!ax && !bx) return 0;
+    return String(a.created_at).localeCompare(String(b.created_at));
+  });
   return sorted[0]?.id ?? null;
 }
 
