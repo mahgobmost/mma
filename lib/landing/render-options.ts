@@ -434,7 +434,9 @@ h2{font-size:22px;margin:0 0 12px}
 .bundlecard{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer}
 .bundlecard input{width:auto;margin:0 0 4px}
 .bundlecard em{display:block;font-style:normal;font-weight:800;color:var(--accent)}
-.total{display:flex;justify-content:space-between;font-weight:800;margin:12px 0;padding-top:10px;border-top:1px solid var(--line)}
+.total{display:flex;justify-content:space-between;font-weight:800;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+.total span{text-decoration:none}
+.total #total{text-decoration:none;line-height:1.6;white-space:nowrap}
 .faq{border-bottom:1px solid var(--line);padding:10px 0}
 .faq summary{cursor:pointer;font-weight:700}
 .wa{position:fixed;left:12px;bottom:calc(var(--sticky-h, 0px) + 16px);background:#25d366;color:#fff;border-radius:999px;padding:0 14px;height:48px;display:inline-flex;align-items:center;text-decoration:none;font-weight:800;font-size:14px;z-index:40;box-shadow:0 4px 12px rgba(0,0,0,.18);transition:bottom .15s ease}
@@ -442,6 +444,7 @@ h2{font-size:22px;margin:0 0 12px}
 .sticky.show{display:flex}
 /* the sticky bar carries the same actions, so the floating button steps aside instead of stacking on it */
 body.sticky-on .wa{display:none}
+body.form-in-view .sticky{display:none!important}
 .sticky .p{font-weight:800;font-size:15px}
 .sticky .p small{display:block;color:var(--muted);font-weight:400;font-size:11px}
 .sticky .btn{width:auto;padding:12px 18px}
@@ -566,6 +569,17 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
   }, { passive: true });
   window.addEventListener("resize", syncStickyHeight);
   syncStickyHeight();
+  // The bar must never sit on the form's own button: while the form is on screen it steps aside.
+  var orderSec = document.getElementById("order");
+  if (orderSec && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        document.body.classList.toggle("form-in-view", e.isIntersecting);
+        if (e.isIntersecting) { sticky.classList.remove("show"); }
+        syncStickyHeight();
+      });
+    }, { threshold: 0.12 }).observe(orderSec);
+  }
   var next = document.getElementById("next");
   if (next) next.addEventListener("click", function () {
     var s1 = document.getElementById("step1"), s2 = document.getElementById("step2");
