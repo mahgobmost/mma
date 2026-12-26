@@ -22,6 +22,7 @@ type Body = {
   returnDays?: number;
   freeShipping?: boolean;
   governorates?: string[];
+  storeUrl?: string;
 };
 
 export async function POST(request: Request) {
@@ -37,6 +38,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   const name = String(body.name ?? "").trim();
+  const storeUrl = String(body.storeUrl ?? "").trim();
+  if (storeUrl && !/^https?:\/\/[^\s]+$/i.test(storeUrl)) {
+    return NextResponse.json({ ok: false, code: "bad_store_url", message: "لينك المتجر لازم يبدأ بـhttp" }, { status: 400 });
+  }
   const price = Number(body.price ?? 0);
   if (!name || !(price > 0)) return NextResponse.json({ ok: false, code: "missing_name_or_price" }, { status: 400 });
 
@@ -81,6 +86,7 @@ export async function POST(request: Request) {
     whatsapp: null,
     coupon: null,
     stock: null,
+    ...(storeUrl ? { storeUrl } : {}),
   };
 
   const slots = {

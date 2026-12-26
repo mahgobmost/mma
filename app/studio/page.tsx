@@ -150,7 +150,7 @@ export default function StudioPage() {
   };
   const [newOpen, setNewOpen] = useState(false);
   const [newMsg, setNewMsg] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ name: "", price: "", wasPrice: "", headline: "", subhead: "", benefits: "", faqs: "", images: "", specs: "" });
+  const [draft, setDraft] = useState({ name: "", price: "", wasPrice: "", storeUrl: "", headline: "", subhead: "", benefits: "", faqs: "", images: "", specs: "" });
   // Measure the preview column once per resize. A ref callback that sets state re-runs on every
   // render, which is an infinite loop (React #185) as soon as the scaled width feeds back.
   useEffect(() => {
@@ -462,6 +462,11 @@ export default function StudioPage() {
             {metrics.overflow > 1 ? ` · سكرول أفقي ${metrics.overflow}px` : " · مفيش سكرول أفقي"}
           </p>
         )}
+        {priceState && !priceState.storeUrl && (
+          <p style={{ fontSize: 11, margin: "0 0 10px", color: "#8a5a00" }}>
+            السعر مكتوب يدوي — مفيش لينك صفحة متجر للمزامنة، فالسعر مش بيتفحص لوحده.
+          </p>
+        )}
         {priceState?.storeUrl && (
           <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "#0b7a3b" }}>
             {priceState.priceStale
@@ -483,6 +488,7 @@ export default function StudioPage() {
                 ["name", "اسم المنتج *", "بروتين واي — ٢ كجم"],
                 ["price", "السعر *", "1290"],
                 ["wasPrice", "قبل الخصم", "1590"],
+                ["storeUrl", "لينك صفحة المتجر (لمزامنة السعر)", "https://store.example.com/product"],
                 ["headline", "العنوان الرئيسي", "اتركه فاضي يستخدم اسم المنتج"],
                 ["subhead", "السطر الفرعي", ""],
                 ["benefits", "مميزات (سطر لكل ميزة)", ""],
@@ -529,6 +535,7 @@ export default function StudioPage() {
                         name: draft.name,
                         price: Number(draft.price),
                         wasPrice: Number(draft.wasPrice) || undefined,
+                        storeUrl: draft.storeUrl.trim() || undefined,
                         headline: draft.headline,
                         subhead: draft.subhead,
                         benefits: lines(draft.benefits),
