@@ -10,6 +10,10 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
+import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
+
+/** Says which code answered, so a stale deploy cannot pass for a fix. */
+const REPUBLISH_CODE = "republish-2";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { bankFromSlots } from "../preview/route";
@@ -45,7 +49,7 @@ export async function POST(request: Request) {
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  const asked = (await request.json().catch(() => ({}))) as { ids?: string[]; preview?: boolean; restore?: boolean };
+  const asked = (await request.json().catch(() => ({}))) as { ids?: string[]; preview?: boolean; restore?: boolean; offset?: number; limit?: number };
   const only = Array.isArray(asked.ids) ? asked.ids.filter((id) => typeof id === "string" && id) : [];
   // A preview answers the same questions and writes nothing, so the owner can see the list before
   // thirty live pages move.
@@ -64,7 +68,12 @@ export async function POST(request: Request) {
     : await sb.from("landing_pages").select("id,workspace_id,body").order("created_at", { ascending: true }).limit(500);
   if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: pages.error.message }, { status: 400 });
 
-  const rows = (pages.data ?? []) as Array<{ id: string; workspace_id: string; body: StoredBody | null }>;
+  const allRows = (pages.data ?? []) as Array<{ id: string; workspace_id: string; body: StoredBody | null }>;
+  // A whole-catalogue republish is one write per page: at 500 rows the free Worker dies partway and
+  // the pages after the cut keep their old HTML while the route still answers "ok". A call is a
+  // window; the caller walks it.
+  const window = batchWindow(allRows.length, asked.offset ?? 0, asked.limit ?? 0);
+  const rows = allRows.slice(window.offset, window.offset + window.count);
   const ratesByWorkspace = new Map<string, Record<string, number>>();
   const skipped: Skipped[] = [];
   const updated: string[] = [];
@@ -133,7 +142,14 @@ export async function POST(request: Request) {
     const stale = previews.filter((page) => !page.has_current_form);
     return NextResponse.json({
       ok: true,
+      code: REPUBLISH_CODE,
       preview: true,
+      offset: window.offset,
+      limit: window.limit,
+      done: window.done,
+      nextOffset: window.nextOffset,
+      budget: { subrequests: worstCaseSubrequests(window.count) },
+      catalogue: allRows.length,
       total: rows.length,
       stale: stale.length,
       form_only_change: stale.filter((page) => page.content_same).length,
@@ -144,5 +160,18 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json({ ok: true, total: rows.length, updated: updated.length, updated_ids: updated, skipped });
+  return NextResponse.json({
+    ok: true,
+    code: REPUBLISH_CODE,
+    offset: window.offset,
+    limit: window.limit,
+    done: window.done,
+    nextOffset: window.nextOffset,
+    budget: { subrequests: worstCaseSubrequests(window.count) },
+    catalogue: allRows.length,
+    total: rows.length,
+    updated: updated.length,
+    updated_ids: updated,
+    skipped,
+  });
 }
