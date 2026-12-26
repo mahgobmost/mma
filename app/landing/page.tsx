@@ -5,6 +5,7 @@
 // the template. The promise match, the violations and the open conflicts are shown with the page,
 // because a page that quietly disagrees with its ads is the failure this screen exists to catch.
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -30,6 +31,9 @@ function Landing() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The build can refuse because the brain is missing the price or the name; then the way forward is
+  // the brand brain itself, not a retry.
+  const [needsBrain, setNeedsBrain] = useState(false);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
@@ -47,14 +51,14 @@ function Landing() {
   useEffect(() => { void load(); }, [load]);
 
   async function build() {
-    setBusy(true); setError(null); setNote(null);
+    setBusy(true); setError(null); setNote(null); setNeedsBrain(false);
     try {
       const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token;
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
       const res = await fetch("/api/landing/generate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId }) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; filled?: number; slots_total?: number; promise_match?: boolean; violations?: string[]; conflicts?: string[]; omitted?: string[] };
-      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "البناء فشل."}`); return; }
+      if (!res.ok || !body.ok) { setError(body.message ?? "البناء فشل — السبب مش واضح."); setNeedsBrain(body.code === "brain_incomplete"); return; }
       setNote(`اتبنى ${body.filled} من ${body.slots_total} خانة · وعد الكامبين ${body.promise_match ? "موجود على الصفحة" : "مش موجود"} · ${(body.violations ?? []).length} مخالفة · ${(body.conflicts ?? []).length} تعارض`);
       await load();
     } finally {
@@ -64,7 +68,14 @@ function Landing() {
 
   return (
     <Shell title="اللاندينج">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      {error && (
+        <div className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>
+          <p style={{ margin: 0 }}>{error}</p>
+          {needsBrain && (
+            <Link href={`/brand/?id=${projectId}`} className="btn btn-quiet" style={{ marginTop: 8, fontSize: 12 }}>افتح البراند برين</Link>
+          )}
+        </div>
+      )}
       {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{note}</p>}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <button onClick={build} disabled={busy} className="btn btn-primary">{busy ? "بيبني…" : "ابني اللاندينج من الكامبين"}</button>

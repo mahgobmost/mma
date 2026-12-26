@@ -5,6 +5,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { toArabicDigits } from "@/lib/text/digits";
 import { supabase } from "@/lib/supabase";
+import { sentence } from "@/lib/ui/messages";
 
 type Row = { id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[]; channel: string; created_at: string; framework?: string | null; angle?: string | null; hook_type?: string | null };
 
@@ -39,7 +40,7 @@ function Copies() {
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
       const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: want }) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
-      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "التوليد فشل."}`); return; }
+      if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       const parts = [
         `طلبت ${body.requested}`,
         `اتولد ${body.generated}`,

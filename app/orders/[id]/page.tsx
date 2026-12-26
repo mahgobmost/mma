@@ -8,6 +8,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { STATUSES, money, statusOf } from "@/lib/orders/status";
 import { nextStatuses } from "@/lib/cod/lifecycle";
+import { sentence } from "@/lib/ui/messages";
 
 type Order = {
   id: string;
@@ -67,7 +68,7 @@ function OrderPage() {
       });
       const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string };
       if (!json.ok) {
-        setNote(json.message ?? json.code ?? "الحالة متغيّرتش.");
+        setNote(sentence(json.code, json.message));
         return;
       }
       setOrder({ ...order, status: json.to ?? next });

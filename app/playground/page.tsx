@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { sentence } from "@/lib/ui/messages";
 
 type Run = { id: string; prompt_text: string; model: string; output_text: string | null; tokens_out: number | null; duration_ms: number | null; created_at: string };
 
@@ -45,7 +46,7 @@ function Playground() {
         body: JSON.stringify({ prompt, projectId: projectId || undefined, agentKey: agentKey || undefined }),
       });
       const body = (await res.json()) as { ok?: boolean; text?: string; message?: string; code?: string };
-      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "النداء فشل."}`); return; }
+      if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       setAnswer(body.text ?? "");
       await load();
     } finally {

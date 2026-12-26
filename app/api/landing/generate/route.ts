@@ -95,20 +95,45 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "unusable_answer", message: "الموديل مرجّعش JSON بالحقول المطلوبة.", raw: text.slice(0, 800) }, { status: 502 });
   }
 
-  const ctaHref = String(body.ctaHref ?? "").trim() || "https://xtstores.online";
-  const check = checkCampaignAgreement(slots, campaign);
+  // Every number on the page comes from this project's own brand brain. Nothing is written into the
+  // code: the brand, the product name and the price are the merchant's, and when they are not there
+  // the page is not built at all — a page with another shop's name on it is worse than no page.
+  const findField = (key: string) => brain.find((b) => `${b.section_key}.${b.field_key}` === key)?.value;
+  const brandName = asText(findField("company.brand_name")).trim();
+  const productList = findField("products.products");
+  const firstProduct = Array.isArray(productList) ? (productList[0] as Record<string, unknown> | undefined) : undefined;
+  const productName = String(firstProduct?.name ?? row.product_name ?? "").trim();
+  const digits = (value: unknown) => Number(String(value ?? "").replace(/[^\d.]/g, ""));
+  const price = digits(firstProduct?.price);
+  const wasPrice = digits(firstProduct?.was_price ?? firstProduct?.compare_at);
 
-  // The numbers on the price block are the owner's confirmed ones (25 December): 699 against
-  // 1300, the two bundles, and free shipping for the customer. Nothing here is guessed.
+  const missing: string[] = [];
+  if (!productName) missing.push("اسم المنتج");
+  if (!Number.isFinite(price) || price <= 0) missing.push("السعر");
+  if (!brandName) missing.push("اسم البراند");
+  if (missing.length) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "brain_incomplete",
+        projectId,
+        message: `البراند برين ناقص: ${missing.join(" · ")} — لازم يتكتبوا قبل بناء اللاندنج.`,
+      },
+      { status: 409 },
+    );
+  }
+
+  const ctaHref = String(body.ctaHref ?? "").trim();
+  const check = checkCampaignAgreement(slots, campaign);
   const page = renderLanding(slots, {
-    brandName: "XTStores",
+    brandName,
     ctaHref,
-    productName: String(row.product_name ?? ""),
+    productName,
     imageUrl: typeof body.imageUrl === "string" && /^https?:\/\//.test(body.imageUrl) ? body.imageUrl : undefined,
-    price: "٦٩٩ جنيه",
-    compareAt: "١٣٠٠ جنيه",
-    bundles: ["اتنين بـ١٢٩٩ جنيه", "تلاتة بـ١٩٤٩ جنيه"],
-    shippingNote: "شحن مجاني لكل المحافظات",
+    price: `${price.toLocaleString("en-US")} جنيه`,
+    compareAt: Number.isFinite(wasPrice) && wasPrice > price ? `${wasPrice.toLocaleString("en-US")} جنيه` : "",
+    bundles: [],
+    shippingNote: "",
   });
 
   // A page that prints a slot's name is a form, not a page: that fails the build.

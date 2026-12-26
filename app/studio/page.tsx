@@ -7,6 +7,7 @@ import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/l
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
+import { sentence } from "@/lib/ui/messages";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -643,10 +644,10 @@ export default function StudioPage() {
                       setSourceId(json.id);
                       setNewMsg(`اتعمل المنتج — المعرّف ${json.id.slice(0, 8)}`);
                     } else {
-                      setNewMsg(`فشل: ${json.code ?? "خطأ"}${json.message ? ` — ${json.message}` : ""}`);
+                      setNewMsg(`فشل: ${sentence(json.code, json.message)}`);
                     }
                   } catch (error) {
-                    setNewMsg(`فشل: ${String(error).slice(0, 80)}`);
+                    setNewMsg(`فشل: ${sentence(null, String(error).slice(0, 120))}`);
                   }
                 }}
                 style={{ width: "100%", padding: "8px 12px", borderRadius: 10, border: "none", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}

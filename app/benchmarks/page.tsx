@@ -5,6 +5,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { sentence } from "@/lib/ui/messages";
 
 type Case = { id: string; kind: string; name: string; input: string; expectations: unknown };
 type Run = { case_id: string; score: number | null; passed: boolean | null; created_at: string };
@@ -68,7 +69,7 @@ function Benchmarks() {
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
       const res = await fetch("/api/benchmark/run", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ caseId: id }) });
       const body = (await res.json()) as { ok?: boolean; score?: { score: number; passed: boolean; checks: Array<{ expectation: string; ok: boolean; detail: string }> }; previous?: number | null; message?: string; code?: string };
-      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "النداء فشل."}`); return; }
+      if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       const s = body.score!;
       setResult(`الدرجة ${s.score}% · ${s.passed ? "عدّى" : "وقع"} · قبل كده: ${body.previous ?? "أول مرة"} · ${s.checks.map((c) => `${c.ok ? "✓" : "✗"} ${c.expectation}`).join(" · ")}`);
       await load();

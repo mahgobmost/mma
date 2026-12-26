@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { sentence } from "@/lib/ui/messages";
 
 type Copy = {
   hook: string;
@@ -51,7 +52,7 @@ function CampaignView() {
     const res = await fetch(`/api/campaign?projectId=${projectId}`, { headers: { authorization: `Bearer ${token}` } });
     const json = (await res.json()) as Campaign;
     if (!json.ok) {
-      setError(json.message ?? json.code ?? "مقدرتش أقرا الحملة.");
+      setError(sentence(json.code, json.message));
       return;
     }
     setData(json);

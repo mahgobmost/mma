@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { fieldLabel } from "@/lib/brand-brain/labels";
 import { toArabicDigits } from "@/lib/text/digits";
+import { sentence } from "@/lib/ui/messages";
 
 type Row = { field: string; value: string; tag: string; source: string | null; reason: string | null };
 
@@ -50,7 +51,7 @@ function Generate() {
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
       const res = await fetch("/api/brain/generate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId }) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; generated?: number; asked?: number; skipped?: number; warning?: string };
-      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "التوليد فشل."}`); return; }
+      if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       setNote(`اتولّد ${body.generated} من ${body.asked} حقل${body.skipped ? ` · ${body.skipped} الموديل قال إنه مش قادر يستنتجه من الأدلة` : ""}${body.warning ? ` · ${body.warning}` : ""}.`);
       await load();
     } finally {

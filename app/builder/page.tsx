@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { sentence } from "@/lib/ui/messages";
 
 type Agent = { id: string; name: string; key: string; order_no: number; is_builtin: boolean };
 
@@ -33,7 +34,7 @@ function Builder() {
       if (!token) { setError("لازم تسجل دخول الأول."); return null; }
       const res = await fetch("/api/agents", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; orderNo?: number };
-      if (!res.ok || !body.ok) { setError(`${body.code ?? "error"}: ${body.message ?? "فشل."}`); return null; }
+      if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return null; }
       await load();
       return body;
     } finally {
