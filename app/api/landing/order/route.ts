@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
+import { orderAlertBody, orderAlertTitle } from "../../../../lib/orders/alert";
 
 export const dynamic = "force-dynamic";
 
@@ -113,11 +114,40 @@ export async function POST(request: Request) {
     ...(rate.recorded ? { shipping: Math.round(rate.price) } : {}),
   });
   if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+
+  // The order is the one event a merchant must hear about. The row is written with the service key
+  // because the person placing the order is a visitor, and the notification feed belongs to the
+  // workspace, not to them. A failed notification never fails the order: the sale is what matters,
+  // and the response says the alert did not land.
+  let notified = false;
+  if (workspaceId) {
+    const organization = await publicReader()
+      .from("workspaces")
+      .select("organization_id")
+      .eq("id", workspaceId)
+      .maybeSingle();
+    const organizationId = (organization.data as { organization_id?: string } | null)?.organization_id ?? null;
+    if (organizationId) {
+      const alert = await publicReader().from("notifications").insert({
+        workspace_id: workspaceId,
+        organization_id: organizationId,
+        project_id: null,
+        user_id: null,
+        channel: "in_app",
+        event: "new_order",
+        title: orderAlertTitle({ name, governorate, total, bundle }),
+        body: orderAlertBody({ name, governorate, total, bundle }),
+        status: "pending",
+      });
+      notified = !alert.error;
+    }
+  }
   return NextResponse.json({
     ok: true,
     orderId: orderId || null,
     total,
     shipping: rate.recorded ? Math.round(rate.price) : null,
+    notified,
     ...(workspaceId ? {} : { unscoped: true, message: "الأوردر اتسجل من غير لينك لاندنج معروف، فمش هيظهر في قايمة حد لحد ما يتربط بمشروع." }),
   });
 }
