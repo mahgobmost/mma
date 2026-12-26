@@ -87,7 +87,7 @@ function OrderPage() {
               </div>
               <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", fontSize: 13, margin: 0 }}>
                 <dt className="text-muted">التليفون</dt>
-                <dd style={{ margin: 0 }} dir="ltr"><a href={`tel:${order.phone}`}>{order.phone}</a></dd>
+                <dd style={{ margin: 0, textAlign: "start" }}><a href={`tel:${order.phone}`} dir="ltr" style={{ display: "inline-block" }}>{order.phone}</a></dd>
                 <dt className="text-muted">المحافظة</dt>
                 <dd style={{ margin: 0 }}>{order.governorate}</dd>
                 <dt className="text-muted">العنوان</dt>
