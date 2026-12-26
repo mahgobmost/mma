@@ -40,6 +40,80 @@ function label(text: string) {
   return <span style={{ display: "block", marginBottom: 4 }}>{text}</span>;
 }
 
+
+// The face picker: search by name, every row drawn in its own face, and a row downloads its face only
+// when it scrolls into view. Opening the list must not download the catalogue.
+function FontPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const loaded = useRef<Set<string>>(new Set());
+  const current = FONTS.find((font) => font.key === value) ?? FONTS[0];
+
+  const load = (href: string) => {
+    if (!href || loaded.current.has(href)) return;
+    loaded.current.add(href);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?${href}&display=swap`;
+    document.head.appendChild(link);
+  };
+
+  const matches = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const found = needle ? FONTS.filter((font) => font.label.toLowerCase().includes(needle)) : FONTS;
+    return found.slice(0, 60);
+  }, [query]);
+
+  useEffect(() => {
+    if (current) load(current.href);
+  }, [current]);
+
+  useEffect(() => {
+    const box = listRef.current;
+    if (!open || !box) return;
+    const watcher = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        load(entry.target.getAttribute("data-href") ?? "");
+      }
+    }, { root: box, rootMargin: "60px" });
+    box.querySelectorAll("[data-href]").forEach((row) => watcher.observe(row));
+    return () => watcher.disconnect();
+  }, [open, matches]);
+
+  const total = FONTS.length;
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((was) => !was)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer", minHeight: 40 }}>
+        <span style={{ flex: 1, textAlign: "start", fontFamily: current ? `${current.family}, sans-serif` : undefined, fontSize: 16 }}>{current ? current.label : value}</span>
+        <span style={{ fontSize: 11, color: "#5a6472" }}>{open ? "▲" : "▼"}</span>
+      </button>
+      {open ? (
+        <div style={{ marginTop: 6, border: "1px solid #e5e8ee", borderRadius: 8, background: "#fff" }}>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`ابحثي في ${total} خط…`} style={{ width: "100%", padding: 8, border: "none", borderBottom: "1px solid #eef1f6", font: "inherit", boxSizing: "border-box" }} />
+          <div ref={listRef} style={{ maxHeight: 260, overflow: "auto" }}>
+            {matches.map((font) => (
+              <button
+                key={font.key}
+                type="button"
+                data-href={font.href}
+                onClick={() => { onChange(font.key); setOpen(false); }}
+                style={{ display: "block", width: "100%", textAlign: "start", padding: "7px 10px", border: "none", borderBottom: "1px solid #f4f6fa", background: font.key === value ? "#eef4ff" : "#fff", cursor: "pointer", font: "inherit", minHeight: 36 }}
+              >
+                <span style={{ fontFamily: `${font.family}, sans-serif`, fontSize: 16 }}>{font.label}</span>
+                <span style={{ fontSize: 10, color: "#8892a4", marginInlineStart: 6, direction: "ltr", display: "inline-block" }}>{font.script === "la" ? "la" : "ع"}</span>
+              </button>
+            ))}
+            {matches.length === 0 ? <p style={{ padding: 10, fontSize: 12, color: "#5a6472" }}>مفيش خط بالاسم ده.</p> : null}
+          </div>
+          <p style={{ margin: 0, padding: "6px 10px", fontSize: 11, color: "#5a6472", borderTop: "1px solid #eef1f6" }}>{total} خط · العربي الأول · اللي يبان على الشاشة بس هو اللي بيتحمّل</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Control({ field, value, onChange }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
@@ -56,6 +130,9 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
       if (pending.current) window.clearTimeout(pending.current);
     };
   }, [value]);
+  if (field.key === "font") {
+    return <FontPicker value={String(value)} onChange={onChange} />;
+  }
   if (field.type === "select") {
     return (
       <select value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }}>
@@ -671,8 +748,8 @@ export default function StudioPage() {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
       <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
-        {/* The font list is drawn in its own faces, so the sheet is loaded once for the panel. */}
-        <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?${FONTS.map((font) => font.href).join("&")}&display=swap`} />
+        {/* Every face is drawn in itself, but only the ones that reach the screen are downloaded:
+            one request per visible row, not one request for the whole catalogue. */}
         {/* The editor fills the screen and draws no rail, so it needs its own way back. */}
         <a href="/pages/" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, marginBottom: 8, fontSize: 13, color: "#00163A", textDecoration: "none", fontWeight: 700 }}>← الصفحات</a>
         <button
