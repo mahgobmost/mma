@@ -9,6 +9,14 @@ export type PushSubscriptionRow = { id?: string; endpoint: string; p256dh: strin
 
 const te = new TextEncoder();
 
+/**
+ * The bytes as an ArrayBuffer of their own. WebCrypto and `fetch` ask for an ArrayBuffer, while a
+ * Uint8Array carries the wider ArrayBufferLike — the same bytes, a type that does not match. One
+ * place makes the copy so every call site stays readable.
+ */
+export const asBuffer = (bytes: Uint8Array): ArrayBuffer =>
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+
 const b64u = (bytes: Uint8Array): string => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -35,8 +43,8 @@ const concat = (...parts: Uint8Array[]): Uint8Array => {
 };
 
 async function hmac(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
+  const key = await crypto.subtle.importKey("raw", asBuffer(keyBytes), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, asBuffer(data)));
 }
 
 type Encrypted = { body: Uint8Array };
@@ -53,7 +61,7 @@ export async function encryptPayload(
   const ephemeral = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", ephemeral.publicKey));
 
-  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const uaKey = await crypto.subtle.importKey("raw", asBuffer(uaPublic), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, ephemeral.privateKey, 256));
 
   const prkKey = await hmac(authSecret, ecdh);
@@ -65,7 +73,7 @@ export async function encryptPayload(
 
   const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
   const padded = concat(payload, new Uint8Array([2]));
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, padded));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: asBuffer(nonce) }, aesKey, asBuffer(padded)));
 
   const header = concat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([asPublic.length]), asPublic);
   return { body: concat(header, ciphertext) };
@@ -84,7 +92,7 @@ export async function vapidToken(endpoint: string, privateJwk: JsonWebKey, subje
       }),
     ),
   );
-  const signature = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te.encode(`${header}.${claims}`)));
+  const signature = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, asBuffer(te.encode(`${header}.${claims}`))));
   return `${header}.${claims}.${b64u(signature)}`;
 }
 
@@ -110,7 +118,7 @@ export async function sendPush(
         ttl: "86400",
         authorization: `vapid t=${token}, k=${config.publicKey}`,
       },
-      body,
+      body: asBuffer(body.body),
     });
     if (res.status === 404 || res.status === 410) return { ok: false, status: res.status, gone: true, reason: "subscription_gone" };
     if (!res.ok) return { ok: false, status: res.status, reason: `push_${res.status}` };

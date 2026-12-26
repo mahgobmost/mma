@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encryptPayload } from "./webpush";
+import { asBuffer, encryptPayload } from "./webpush";
 
 // The receiving half of RFC 8291, written here only so the sender can be checked by something that
 // is not itself. It takes the bytes a browser would get and returns the text the browser would see.
@@ -17,8 +17,8 @@ const concat = (...parts: Uint8Array[]): Uint8Array => {
   return out;
 };
 async function hmac(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
+  const key = await crypto.subtle.importKey("raw", asBuffer(keyBytes), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, asBuffer(data)));
 }
 
 async function decryptAsBrowser(body: Uint8Array, uaPrivate: CryptoKey, uaPublic: Uint8Array, auth: Uint8Array): Promise<string> {
@@ -27,7 +27,7 @@ async function decryptAsBrowser(body: Uint8Array, uaPrivate: CryptoKey, uaPublic
   const asPublic = body.slice(21, 21 + idLength);
   const ciphertext = body.slice(21 + idLength);
 
-  const asKey = await crypto.subtle.importKey("raw", asPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const asKey = await crypto.subtle.importKey("raw", asBuffer(asPublic), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: asKey }, uaPrivate, 256));
   const prkKey = await hmac(auth, ecdh);
   const ikm = await hmac(prkKey, concat(te.encode("WebPush: info"), new Uint8Array([0]), uaPublic, asPublic, new Uint8Array([1])));
@@ -36,7 +36,7 @@ async function decryptAsBrowser(body: Uint8Array, uaPrivate: CryptoKey, uaPublic
   const nonce = (await hmac(prk, concat(te.encode("Content-Encoding: nonce"), new Uint8Array([0]), new Uint8Array([1])))).slice(0, 12);
 
   const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["decrypt"]);
-  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, aesKey, ciphertext));
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: asBuffer(nonce) }, aesKey, asBuffer(ciphertext)));
   expect(plain[plain.length - 1]).toBe(2);
   return new TextDecoder().decode(plain.slice(0, plain.length - 1));
 }

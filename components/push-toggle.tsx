@@ -9,6 +9,12 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type State = "unknown" | "unsupported" | "off" | "on" | "denied";
 
+/** The key as an ArrayBuffer, which is what `applicationServerKey` accepts. */
+const keyBuffer = (text: string): ArrayBuffer => {
+  const bytes = fromB64u(text);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+};
+
 const fromB64u = (text: string): Uint8Array => {
   const padded = text.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
@@ -59,7 +65,7 @@ export function PushToggle() {
       const keyResponse = await fetch("/api/push/subscribe", { headers: { authorization: `Bearer ${token}` } });
       const keyBody = (await keyResponse.json()) as { publicKey?: string };
       if (!keyBody.publicKey) { setNote("مفتاح الإشعارات مش متضبط على السيرفر."); return; }
-      const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(keyBody.publicKey) });
+      const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBuffer(keyBody.publicKey) });
       const { id: workspaceId } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
       if (!workspaceId) { setNote("مفيش مساحة عمل مرتبطة بحسابك."); return; }
       const saved = await fetch("/api/push/subscribe", {
