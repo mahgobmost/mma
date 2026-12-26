@@ -852,7 +852,7 @@ export default function StudioPage() {
             {boxWidth ? `معروض ${Math.round(Math.min(1, (boxWidth - 24) / width) * 100)}%` : ""}
           </span>
           <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
-          <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A" }}>افتح المعاينة في تاب</a>
+          <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A", display: "inline-flex", alignItems: "center", minHeight: 44, paddingInline: 8 }}>افتح المعاينة في تاب</a>
         </div>
         <div
           ref={previewRef}
