@@ -7,7 +7,7 @@ import { SECTION_META_KEYS } from "./section-meta";
 
 export type FontKey = string;
 export type GalleryKey = "large" | "grid" | "thumbs";
-export type HeroKey = "split" | "full" | "stacked";
+export type HeroKey = "split" | "full" | "stacked" | "overlay" | "none";
 export type CheckoutKey = "one" | "bundleTop" | "two" | "coupon";
 export type PolicyKey = "accordion" | "aside" | "footer";
 export type ButtonSize = "md" | "lg" | "xl";

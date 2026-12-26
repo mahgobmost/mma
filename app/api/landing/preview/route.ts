@@ -74,6 +74,9 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     upsellPrice: params.get("upsellPrice") ?? "",
     upsellHref: params.get("upsellHref") ?? "",
     offerLayout: (["card", "save"].includes(params.get("offerLayout") ?? "") ? params.get("offerLayout") : "wide") as RenderOptions["offerLayout"],
+    specsLayout: (params.get("specsLayout") === "cards" ? "cards" : "table") as RenderOptions["specsLayout"],
+    trustLayout: (params.get("trustLayout") === "grid" ? "grid" : "strip") as RenderOptions["trustLayout"],
+    boxLayout: (params.get("boxLayout") === "checklist" ? "checklist" : "columns") as RenderOptions["boxLayout"],
     compareColumn: (params.get("compareColumn") === "discount" ? "discount" : "unit") as RenderOptions["compareColumn"],
     showSinglePiece: bool("showSinglePiece", true),
     // Per-element typography travels as its own keys, so the preview shows exactly what publish

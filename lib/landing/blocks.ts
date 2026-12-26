@@ -88,7 +88,7 @@ export const BLOCKS: Block[] = [
     key: "box",
     label: "اللي في العلبة",
     controls: ["x_features_box_title", "x_features_in_box", "x_features_with_order"],
-    advanced: [],
+    advanced: ["boxLayout"],
     suggestions: [
       { label: "عنوان «اللي في العلبة»", set: { x_features_box_title: "اللي في العلبة" } },
       { label: "عنوان «هتستلمي إيه»", set: { x_features_box_title: "هتستلمي إيه" } },
@@ -98,7 +98,7 @@ export const BLOCKS: Block[] = [
     key: "specs",
     label: "المواصفات",
     controls: ["x_features_specs_title", "h2Size", "h2Color"],
-    advanced: [],
+    advanced: ["specsLayout"],
     suggestions: [
       { label: "عنوان «كل التفاصيل»", set: { x_features_specs_title: "كل التفاصيل" } },
       { label: "عنوان «التفاصيل»", set: { x_features_specs_title: "التفاصيل" } },
@@ -119,7 +119,7 @@ export const BLOCKS: Block[] = [
     key: "trust",
     label: "سطور الثقة",
     controls: ["x_proof_trust_title", "offerIndex", "h2Size"],
-    advanced: [],
+    advanced: ["trustLayout"],
     suggestions: [
       { label: "عنوان «اطمني»", set: { x_proof_trust_title: "اطمني" } },
       { label: "عنوان «قبل ما تطلبي»", set: { x_proof_trust_title: "قبل ما تطلبي" } },

@@ -225,6 +225,9 @@ export const FIELDS: Field[] = [
   { key: "footer", label: "الفوتر", group: "blocks", type: "select", options: [{ value: "wide", label: "واسع" }, { value: "simple", label: "بسيط" }], value: "wide" },
   // The comparison is the shop's own packages against each other — no competitor's name, no number
   // that is not the store's. The column that differs is the one the shopper pays by.
+  { key: "specsLayout", label: "شكل المواصفات", group: "blocks", type: "select", options: [{ value: "table", label: "جدول" }, { value: "cards", label: "كروت" }], value: "table", help: "نفس الصفوف، تتقرأ بالنزول أو بالعرض" },
+  { key: "trustLayout", label: "شكل الثقة والضمان", group: "blocks", type: "select", options: [{ value: "strip", label: "سطر واحد" }, { value: "grid", label: "شبكة بعلامات" }], value: "strip" },
+  { key: "boxLayout", label: "شكل «إيه في العلبة»", group: "blocks", type: "select", options: [{ value: "columns", label: "كارتين جنب بعض" }, { value: "checklist", label: "قائمة بعلامات" }], value: "columns" },
   { key: "offerLayout", label: "شكل العرض والسعر", group: "blocks", type: "select", options: [{ value: "wide", label: "سعر عريض لوحده" }, { value: "card", label: "كارت بشارة خصم" }, { value: "save", label: "سطر «وفّر كذا»" }], value: "wide", help: "الشكل اللي العين بتقع عليه بعد الهيرو" },
   { key: "compareColumn", label: "عمود المقارنة", group: "blocks", type: "select", options: [{ value: "unit", label: "سعر القطعة" }, { value: "discount", label: "الخصم مقابل القطعة" }], value: "unit", help: "سعر القطعة هو اللي بيبيع — الخصم بديل لو الباقات قريبة" },
   { key: "showSinglePiece", label: "ضم القطعة الواحدة للمقارنة", group: "blocks", type: "toggle", value: true, help: "لو قفلتها المقارنة بتبقى بين الباقات بس" },

@@ -137,6 +137,10 @@ export type RenderOptions = {
   compareColumn?: "unit" | "discount"; showSinglePiece?: boolean;
   /** The shape of the price block under the hero: the number alone, a card, or the saving in words. */
   offerLayout?: "wide" | "card" | "save";
+  /** The sections below the hero: same facts, a different arrangement. */
+  specsLayout?: "table" | "cards";
+  trustLayout?: "strip" | "grid";
+  boxLayout?: "columns" | "checklist";
   /** The upsell: a second product the merchant names, prices and links herself. */
   upsellName?: string; upsellPrice?: string; upsellHref?: string;
   /** The demo marker: shown unless the merchant turned it off. */
@@ -198,6 +202,9 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   video: null,
   videoPoster: null,
   offerLayout: "wide",
+  specsLayout: "table",
+  trustLayout: "strip",
+  boxLayout: "columns",
 };
 
 const ALLOWED = /[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
@@ -477,7 +484,10 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   <div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3><p style="margin:0 0 6px">${esc(facts.warranty)}</p><ul class="dlist">${[T("header.return_line"), T("header.cod_line")].map((line) => `<li>${esc(line)}</li>`).join("")}</ul></div>
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`,
-    box: `<section><h2>${esc(T("features.box_title"))}</h2><div class="compare">
+    box:
+      o.boxLayout === "checklist"
+        ? `<section><h2>${esc(T("features.box_title"))}</h2><ul class="boxlist">${facts.inBox.map((i) => `<li><span aria-hidden="true">✓</span>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul>${trust.length ? `<p class="trustline">${esc(trust.join(" · "))}</p>` : ""}</section>`
+        : `<section><h2>${esc(T("features.box_title"))}</h2><div class="compare">
   <div class="card"><strong>${esc(T("features.in_box"))}</strong><ul>${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
   <div class="card"><strong>${esc(T("features.with_order"))}</strong><ul>${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
 </div></section>`,
@@ -516,7 +526,13 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     ${button}
   </div></section>`;
     })(),
-    specs: `<section><h2>${esc(T("features.specs_title"))}</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
+    specs: (() => {
+      const inBox = facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : "";
+      const table = `<table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>`;
+      // The same rows, two arrangements: a table to read down, or cards to scan across.
+      const cards = `<div class="speccards">${facts.specs.map((s) => `<div class="speccard"><span>${esc(s.label)}</span><strong>${esc(s.value)}</strong></div>`).join("")}</div>`;
+      return `<section><h2>${esc(T("features.specs_title"))}</h2>${o.specsLayout === "cards" ? cards : table}${inBox}</section>`;
+    })(),
     proof:
       o.proof === "quote"
         ? `<section><h2>${esc(T("proof.quote_title"))}</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">${esc(T("proof.empty"))}</p>`}</section>`
@@ -525,7 +541,11 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
           : `<section><h2>${esc(T("proof.reviews_title"))}</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
     // The offer line carries a price. On a page whose price is not confirmed there is no offer line
     // to print, so the section shows the trust lines and stops there.
-    trust: `<section><h2>${esc(T("proof.trust_title"))}</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>${facts.price ? `<p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p>` : ""}</section>`,
+    trust: `<section><h2>${esc(T("proof.trust_title"))}</h2>${
+      o.trustLayout === "grid"
+        ? `<ul class="trustgrid">${trust.map((t) => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join("")}</ul>`
+        : `<ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`
+    }${facts.price ? `<p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p>` : ""}</section>`,
     order: `<section id="order"><h2>${esc(T("form.order_title", { name: facts.name }))}</h2>
   <form class="order" id="order-form" novalidate data-checkout="${o.checkout}">
     ${formBody}
@@ -722,6 +742,22 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
 .pricebox .was{color:var(--priceWas);text-decoration:line-through;font-size:16px}
 .pricebox .off{background:var(--offBg);color:var(--offInk);border-radius:999px;padding:2px 8px;font-size:13px;font-weight:800;text-decoration:none;display:inline-block;margin-inline-start:6px}
 .pricebox .cta{margin-top:8px;width:100%;max-width:420px}
+/* The specs as cards: the same rows, read across instead of down. */
+.speccards{display:grid;gap:8px;grid-template-columns:1fr}
+.speccard{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:calc(var(--radius) - 6px);padding:10px 12px}
+.speccard span{color:var(--muted);font-size:14px}
+.speccard strong{font-weight:800}
+@media(min-width:640px){.speccards{grid-template-columns:1fr 1fr}}
+/* The trust lines as a grid of ticks instead of one inline strip. */
+.trustgrid{list-style:none;padding:0;margin:0;display:grid;gap:8px;grid-template-columns:1fr}
+.trustgrid li{display:flex;gap:8px;align-items:flex-start;background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:calc(var(--radius) - 6px);padding:10px 12px;color:var(--trustInk)}
+.trustgrid li span{color:#0b7a3b;font-weight:800;line-height:1.4}
+@media(min-width:640px){.trustgrid{grid-template-columns:1fr 1fr}}
+/* What is in the box, as one checked list. */
+.boxlist{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.boxlist li{display:flex;gap:8px;align-items:flex-start}
+.boxlist li span{color:#0b7a3b;font-weight:800;line-height:1.4}
+
 /* The offer's card: the discount rides the card's edge, the price and the button sit on opposite sides
    of a wide screen, and everything is one bordered block instead of loose lines. */
 .pricecard{position:relative;background:var(--cardBg);border:2px solid var(--accent);border-radius:var(--radius);padding:22px 16px 18px;display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
