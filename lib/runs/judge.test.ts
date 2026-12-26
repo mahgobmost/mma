@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelProvider } from "../ai/provider";
-import { judgeInstruction, judgeOutput, parseVerdict, weakestDimensions } from "./judge";
+import { judgeInstruction, judgeOutput, judgeOutputText, parseVerdict, weakestDimensions } from "./judge";
 import { JUDGED_STAGES } from "./execute";
 import { RUBRIC_PROFILES, STAGE_PROFILE, profileWeightsSum, rubricForAgent } from "./rubrics";
 
@@ -112,5 +112,41 @@ describe("calling the judge", () => {
       { provider: judge(["لا", "ولا"]) },
     );
     expect(result.ok).toBe(false);
+  });
+});
+
+// The judge used to be handed JSON.stringify(output), so it saw the envelope we require and
+// counted it as «raw JSON in a text field» — the rule that caps every dimension at 4. It gets the
+// words a reader sees now, with each fact's tag and source beside it.
+describe("what the judge is shown", () => {
+  const output = {
+    summary: "ملخص الشغل",
+    business_goal: "هدف",
+    reasoning: "سبب",
+    facts: [{ text: "السعر ٦٩٩", tag: "FACT", source: "products.products", confidence: 90 }],
+    assumptions: [],
+    recommendations: ["سطر أول", { text: "سطر تاني", tag: "INFERENCE" }],
+    missing_information: ["حجم السوق"],
+    quality_score: 9,
+    next_agent: "agent_9",
+  };
+
+  it("writes the output as readable lines, not as JSON", () => {
+    const text = judgeOutputText(output);
+    expect(text).toContain("ملخص الشغل");
+    expect(text).toContain("السعر ٦٩٩ [FACT · products.products · 90]");
+    expect(text).toContain("- سطر أول");
+    expect(text).toContain("- سطر تاني [INFERENCE]");
+    expect(text).toContain("حجم السوق");
+  });
+
+  it("leaves no brace in what the judge reads", () => {
+    const text = judgeOutputText(output);
+    expect(text).not.toContain("{");
+    expect(text).not.toContain('"');
+  });
+
+  it("keeps the writer's own score visible and labelled as the writer's", () => {
+    expect(judgeOutputText(output)).toContain("درجة الكاتب لنفسه: 9");
   });
 });

@@ -558,10 +558,10 @@ const COPY_VOICE_RULES = [
   "- استخدم: خدي · اطلبي · بتدوري · دلوقتي · شوف · جرب · تعالى · معاك · ليك.",
   "- كل حقل نصي نص عادي جاهز للقراءة: ممنوع تحط كائن JSON جوه recommendations أو body.",
   "- الإعلان يتكتب سطر تحت سطر (هوك / جسم / دليل / طلب)، مش كائن مفاتيح.",
-  // The model holds a JSON row far more reliably than seven «←» segments, and the checker accepts
-  // both. The tags stay outside the object because the distribution check reads them as text.
-  "- كل توصية سطر واحد: كائن JSON بمفاتيح (الهوك، الجسم، الدليل، الطلب، القناة، الرحلة، الشكل)، وبعده الوسوم [قناة: …] [رحلة: …].",
-  "- مثال سطر كامل: {\"الهوك\":\"بتدوري على هدية؟\",\"الجسم\":\"ساعة T Ultra بـ٦٩٩ بدل ١٣٠٠\",\"الدليل\":\"ضمان سنة واستبدال ١٤ يوم\",\"الطلب\":\"اطلبيها دلوقتي\",\"القناة\":\"ميتا\",\"الرحلة\":\"واعي بالحل\",\"الشكل\":\"إعلان قصير\"} [قناة: ميتا] [رحلة: واعي بالحل]",
+  // One shape, said once. This line used to ask for a JSON object per row while the shared table
+  // rule asked for cells separated by «|», so the stage obeyed one and failed the other run by run.
+  "- كل توصية سطر واحد: سبع خانات مفصولة بـ«|» بالترتيب (الهوك | الجسم | الدليل | الطلب | القناة | الرحلة | الشكل)، وبعده الوسوم [قناة: …] [رحلة: …].",
+  "- مثال سطر كامل: بتدوري على هدية؟ | ساعة T Ultra بـ٦٩٩ بدل ١٣٠٠ | ضمان سنة واستبدال ١٤ يوم | اطلبيها دلوقتي | ميتا | واعي بالحل | إعلان قصير [قناة: ميتا] [رحلة: واعي بالحل]",
 ];
 
 export function contractInstruction(agentKey?: string): string {

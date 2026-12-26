@@ -57,6 +57,14 @@ describe("a copy table written to the letter passes stage 18", () => {
 });
 
 describe("every rule that can fail a stage is in the contract the model reads", () => {
+  it("asks for pipe rows and never for a JSON row", async () => {
+    const { contractInstruction } = await import("./execute");
+    const text = contractInstruction("agent_15");
+    expect(text).toContain("|");
+    expect(text).toContain("[قناة:");
+    expect(text).not.toMatch(/كائن JSON بمفاتيح/);
+  });
+
   it("tells the copywriter the banned words are off limits", async () => {
     const { contractInstruction } = await import("./execute");
     expect(contractInstruction("agent_15")).toContain("messaging.banned_words");

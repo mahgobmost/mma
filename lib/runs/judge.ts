@@ -66,6 +66,54 @@ export function judgeInstruction(profile: RubricProfile): string {
   ].join("\n");
 }
 
+/**
+ * The output as a person reads it, for the judge.
+ *
+ * It used to be JSON.stringify(output), so the judge was shown the envelope we require — facts as
+ * an array of objects, claims as an array of objects — and it counted that shape as «raw JSON in a
+ * text field», the rule that caps every dimension at 4. The rule is about the words a reader sees,
+ * so the judge is given the words: the summary, the reasoning, one line per recommendation, and one
+ * line per fact or claim with its tag and source beside it.
+ */
+export function judgeOutputText(output: unknown): string {
+  if (typeof output !== "object" || output === null) return String(output);
+  const o = output as Record<string, unknown>;
+  const lines: string[] = [];
+  const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+  const tagged = (list: unknown, label: string): void => {
+    if (!Array.isArray(list) || list.length === 0) return;
+    lines.push("", `${label}:`);
+    for (const item of list) {
+      if (typeof item === "string") {
+        lines.push(`- ${item}`);
+        continue;
+      }
+      if (typeof item !== "object" || item === null) continue;
+      const row = item as Record<string, unknown>;
+      const body = text(row.text) || text(row.statement) || text(row.value);
+      if (!body) continue;
+      const marks = [text(row.tag), text(row.source), row.confidence === undefined || row.confidence === null ? "" : String(row.confidence)]
+        .filter((part) => part.length > 0)
+        .join(" · ");
+      lines.push(marks ? `- ${body} [${marks}]` : `- ${body}`);
+    }
+  };
+  if (text(o.summary)) lines.push("الملخص:", text(o.summary), "");
+  if (text(o.business_goal)) lines.push("الهدف:", text(o.business_goal), "");
+  if (text(o.reasoning)) lines.push("المنطق:", text(o.reasoning), "");
+  tagged(o.facts, "الحقائق");
+  tagged(o.claims, "الادعاءات");
+  tagged(o.assumptions, "الافتراضات");
+  tagged(o.recommendations, "التوصيات");
+  tagged(o.missing_information, "المعلومات الناقصة");
+  tagged(o.sources, "المصادر");
+  const score = o.quality_score;
+  if (typeof score === "number") lines.push("", `درجة الكاتب لنفسه: ${score}`);
+  const next = text(o.next_agent);
+  if (next) lines.push(`المرحلة التالية: ${next}`);
+  return lines.join("\n").trim();
+}
+
 export function judgeUserPrompt(output: unknown, brandBrain: Array<{ field: string; value: unknown; tag: string }>): string {
   const brain = brandBrain.length
     ? brandBrain.map((f) => brainLine(f.field, f.tag, f.value)).join("\n")
@@ -74,8 +122,8 @@ export function judgeUserPrompt(output: unknown, brandBrain: Array<{ field: stri
     "البراند برين (المرجع الوحيد للحقيقة):",
     brain,
     "",
-    "المخرج المطلوب حكمه:",
-    JSON.stringify(output),
+    "المخرج المطلوب حكمه (نص زي ما القارئ هيشوفه):",
+    judgeOutputText(output),
   ].join("\n");
 }
 
