@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
+import { TeamInvites } from "@/components/team-invites";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -136,6 +137,8 @@ function Settings() {
           </section>
 
           <button onClick={save} className="btn btn-primary self-start">حفظ الإعدادات</button>
+
+          {workspaceId && <TeamInvites workspaceId={workspaceId} />}
         </div>
       )}
     </Shell>

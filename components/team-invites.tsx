@@ -1,0 +1,141 @@
+"use client";
+// The desk is not one person.
+//
+// Two roles, named the way a COD merchant names them: مدير runs the account, أوبريدر moves orders
+// and answers customers. An invitation is a link that only works for the address it was sent to —
+// the acceptance function checks that, so a forwarded link is not an invitation.
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
+type Member = { user_id: string; email: string; role: string; team_role: string | null; joined_at: string };
+type Invite = { id: string; email: string; team_role: string; status: string; token: string; expires_at: string };
+
+const TEAM_ROLES = [
+  { key: "manager", label: "مدير", hint: "كل حاجة: البراند برين، الصفحات، الإعدادات، الأوردرات" },
+  { key: "updater", label: "أوبريدر", hint: "يحدّث الأوردرات وبس — مش بيمسح ولا بيغيّر إعدادات" },
+];
+
+const ROLE_LABEL = new Map(TEAM_ROLES.map((role) => [role.key, role.label]));
+
+export function TeamInvites({ workspaceId }: { workspaceId: string }) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [email, setEmail] = useState("");
+  const [teamRole, setTeamRole] = useState("updater");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!workspaceId) return;
+    const sb = supabase();
+    const [memberRows, inviteRows] = await Promise.all([
+      sb.rpc("workspace_members", { p_workspace: workspaceId }),
+      sb.from("workspace_invites").select("id,email,team_role,status,token,expires_at").eq("workspace_id", workspaceId).eq("status", "pending").order("created_at", { ascending: false }),
+    ]);
+    if (memberRows.error) setError(memberRows.error.message);
+    setMembers((memberRows.data ?? []) as Member[]);
+    setInvites((inviteRows.data ?? []) as Invite[]);
+  }, [workspaceId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function invite() {
+    if (!workspaceId || !email.trim()) return;
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      const { data: session } = await supabase().auth.getSession();
+      const { error: insertError } = await supabase().from("workspace_invites").insert({
+        workspace_id: workspaceId,
+        email: email.trim().toLowerCase(),
+        team_role: teamRole,
+        role: teamRole === "manager" ? "editor" : "viewer",
+        invited_by: session.session?.user.id ?? null,
+      });
+      if (insertError) {
+        const duplicate = /duplicate key|unique/i.test(insertError.message);
+        setError(duplicate ? "فيه دعوة مفتوحة لنفس الإيميل — استعملي اللينك اللي تحت أو الغيها الأول." : insertError.message);
+        return;
+      }
+      setNote(`اتعملت دعوة لـ ${email.trim()}`);
+      setEmail("");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revoke(id: string) {
+    setBusy(true);
+    const { error: revokeError } = await supabase().from("workspace_invites").update({ status: "revoked" }).eq("id", id);
+    if (revokeError) setError(revokeError.message);
+    else await load();
+    setBusy(false);
+  }
+
+  async function copy(token: string) {
+    const link = `${window.location.origin}/join/${token}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setNote(`اتنسخ: ${link}`);
+    } catch {
+      setNote(link);
+    }
+  }
+
+  return (
+    <section className="panel">
+      <h2 className="mb-1">الفريق</h2>
+      <p className="mb-3 text-xs text-muted">
+        دورين بس: <strong>مدير</strong> بيدير الحساب كله، و<strong>أوبريدر</strong> بيحدّث الأوردرات.
+        الدعوة بتشتغل بس للإيميل اللي اتبعتت له.
+      </p>
+      {error && <p className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
+      {note && <p className="mb-2 text-xs text-muted">{note}</p>}
+
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(200px, 2fr) minmax(140px, 1fr) auto", alignItems: "end" }}>
+        <label className="text-xs">إيميل العضو
+          <input className="field-input mt-1" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
+        </label>
+        <label className="text-xs">الدور
+          <select className="field-input mt-1" value={teamRole} onChange={(e) => setTeamRole(e.target.value)}>
+            {TEAM_ROLES.map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
+          </select>
+        </label>
+        <button className="btn btn-primary" disabled={busy || !email.trim()} onClick={() => void invite()}>اعملي دعوة</button>
+      </div>
+      <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
+
+      <h3 className="mt-4 mb-2 text-xs font-semibold">دعوات مفتوحة ({invites.length})</h3>
+      {invites.length === 0 ? (
+        <p className="text-xs text-muted">مفيش دعوات مفتوحة.</p>
+      ) : (
+        <ul style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 0, listStyle: "none" }}>
+          {invites.map((inviteRow) => (
+            <li key={inviteRow.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }} className="text-xs">
+              <span dir="ltr">{inviteRow.email}</span>
+              <span className="text-muted">· {ROLE_LABEL.get(inviteRow.team_role) ?? inviteRow.team_role}</span>
+              <span className="text-muted">· لحد {new Date(inviteRow.expires_at).toLocaleDateString("ar-EG")}</span>
+              <button className="btn btn-quiet" style={{ fontSize: 12 }} onClick={() => void copy(inviteRow.token)}>انسخي اللينك</button>
+              <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy} onClick={() => void revoke(inviteRow.id)}>الغي</button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="mt-4 mb-2 text-xs font-semibold">الأعضاء ({members.length})</h3>
+      <ul style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 0, listStyle: "none" }}>
+        {members.map((member) => (
+          <li key={member.user_id} className="text-xs" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <span dir="ltr">{member.email}</span>
+            <span className="text-muted">· {member.team_role ? ROLE_LABEL.get(member.team_role) ?? member.team_role : member.role === "owner" ? "صاحبة الحساب" : member.role}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
