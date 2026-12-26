@@ -365,7 +365,11 @@ function Runs() {
   // database says it, not a constant. Nothing here knows if the roster has 12 or 23.
   // A closed tab leaves the run standing. The page says so the moment it opens, with the number to
   // continue from and the button beside it — nobody should have to remember that a chain was open.
-  const pendingStages = stages.filter((s) => s.status === "pending" || s.status === "rejected");
+  // A stage left `running` by an interrupted call is released to `rejected` by the route on the next
+  // call, so it is the next stage to run — counting only pending/rejected would point one stage late.
+  const STALE_MS = 120_000;
+  const isStaleRunning = (s: Stage) => s.status === "running" && s.started_at !== null && Date.now() - new Date(s.started_at).getTime() > STALE_MS;
+  const pendingStages = stages.filter((s) => s.status === "pending" || s.status === "rejected" || isStaleRunning(s));
   const lastTouch = stages.reduce<string | null>((acc, s) => {
     const stamp = s.finished_at ?? s.started_at;
     return stamp && (!acc || stamp > acc) ? stamp : acc;
@@ -538,7 +542,11 @@ function Runs() {
                   {stages.map((s) => {
                     const out = outputs.find((o) => o.run_stage_id === s.id);
                     const skipped = s.status === "done" && (out?.next_action ?? "").includes("اتخطّت");
-                    const st = skipped ? { label: "متخطّية (بقرار المستخدم)", tone: "warn" } : (STAGE_STATUS[s.status] ?? { label: s.status, tone: "" });
+                    const st = skipped
+                      ? { label: "متخطّية (بقرار المستخدم)", tone: "warn" }
+                      : isStaleRunning(s)
+                        ? { label: "واقفة — هتتعاد في أول استكمال", tone: "warn" }
+                        : (STAGE_STATUS[s.status] ?? { label: s.status, tone: "" });
                     return (
                       <tr key={s.id}>
                         <td className="text-muted tabular">{stageOrder[s.stage_no] ?? s.stage_no}</td>

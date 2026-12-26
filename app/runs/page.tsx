@@ -86,7 +86,7 @@ function Runs() {
               <p key={run.run_id} className="text-xs" style={{ margin: "6px 0 0" }}>
                 {`فاضل ${run.stages_pending} مرحلة من ${run.stages_total} — ابدأ من المرحلة ${run.stages_total - run.stages_pending + 1}`}
                 {projects[run.run_id] ? (
-                  <Link href={`/run?project=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline", fontWeight: 700 }}>كمّلي من هنا</Link>
+                  <Link href={`/run?id=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline", fontWeight: 700 }}>كمّلي من هنا</Link>
                 ) : null}
               </p>
             ))}
@@ -107,7 +107,7 @@ function Runs() {
                   <div className="text-xs" style={{ color: "var(--warning, #8a5a00)" }}>
                     {`الرن واقف وفاضل ${run.stages_pending} مرحلة — كمّلي من المرحلة ${run.stages_total - run.stages_pending + 1} من ${run.stages_total}.`}
                     {projects[run.run_id] ? (
-                      <Link href={`/run?project=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline" }}>كمّلي من هنا</Link>
+                      <Link href={`/run?id=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline" }}>كمّلي من هنا</Link>
                     ) : null}
                   </div>
                 )}
