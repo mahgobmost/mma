@@ -31,7 +31,7 @@ describe("activity presets", () => {
     const merged = applyActivity("beauty", chosen);
     expect(merged.theme).toBe("a");
     expect(merged.accentColor).toBe("#123456");
-    expect(merged.palette).toBe("navy-rose");
+    expect(merged.palette).toBe("wine");
   });
 
   it("ignores an unknown activity instead of restyling", () => {

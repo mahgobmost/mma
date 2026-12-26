@@ -38,7 +38,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "النتيجة والمكوّنات وطريقة الاستخدام، وصور قريبة",
     objections: ["ينفع للبشرة الحساسة؟", "بيبان بعد قد إيه؟", "أصلي ولا تقليد؟"],
     defaults: {
-      theme: "c", font: "tajawal", palette: "navy-rose", hero: "full", gallery: "large",
+      theme: "c", font: "tajawal", palette: "wine", hero: "full", gallery: "large",
       order: order("proofFirst"), checkout: "bundleTop", buttonSize: "lg", buttonRadius: "pill",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "icons", proof: "quote",
       faq: "accordion", footer: "wide", fontSize: 17, radius: 18, showRating: true,
@@ -52,7 +52,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "المقاس والخامة وطريقة اللبس، والصورة الكبيرة الأول",
     objections: ["المقاس مضبوط؟", "اللون زي الصورة؟", "الاستبدال إزاي؟"],
     defaults: {
-      theme: "c", font: "cairo", palette: "navy-soft", hero: "full", gallery: "grid",
+      theme: "c", font: "cairo", palette: "sand", hero: "full", gallery: "grid",
       order: order("proofFirst"), checkout: "two", buttonSize: "lg", buttonRadius: "soft",
       buttonTone: "solid", cta: "sticky", policy: "aside", features: "icons", proof: "rating",
       faq: "accordion", footer: "simple", fontSize: 16, radius: 14, showRating: true,
@@ -80,7 +80,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "المواصفات والاستخدام اليومي والضمان",
     objections: ["بيشتغل مع إيه؟", "الضمان", "الشحن والاستبدال"],
     defaults: {
-      theme: "b", font: "plex", palette: "navy-grey", hero: "split", gallery: "grid",
+      theme: "b", font: "plex", palette: "charcoal", hero: "split", gallery: "grid",
       order: order("specsFirst"), checkout: "one", buttonSize: "lg", buttonRadius: "sharp",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "cards", proof: "rating",
       faq: "twocol", footer: "wide", fontSize: 16, radius: 8, showRating: true,
@@ -94,7 +94,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "الأمان وسن الطفل والقيمة التعليمية",
     objections: ["آمن للسن ده؟", "الخامة إيه؟", "بيتكسر بسرعة؟"],
     defaults: {
-      theme: "b", font: "almarai", palette: "navy-teal", hero: "full", gallery: "grid",
+      theme: "b", font: "almarai", palette: "teal", hero: "full", gallery: "grid",
       order: order("faqFirst"), checkout: "two", buttonSize: "lg", buttonRadius: "pill",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "cards", proof: "quote",
       faq: "accordion", footer: "wide", fontSize: 17, radius: 18, showRating: true,
@@ -108,7 +108,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "الخامة والمقاس والاستخدام اليومي",
     objections: ["المقاس؟", "بيتبهدل بسرعة؟", "الشحن للدور؟"],
     defaults: {
-      theme: "a", font: "almarai", palette: "navy-soft", hero: "split", gallery: "grid",
+      theme: "a", font: "almarai", palette: "sand", hero: "split", gallery: "grid",
       order: order("boxFirst"), checkout: "one", buttonSize: "lg", buttonRadius: "soft",
       buttonTone: "solid", cta: "repeated", policy: "aside", features: "cards", proof: "rating",
       faq: "accordion", footer: "simple", fontSize: 16, radius: 10, showRating: true,
@@ -122,7 +122,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "الثبات والفوحان وحجم الزجاجة",
     objections: ["بيقعد كام ساعة؟", "ريحته تقيلة؟", "أصلي؟"],
     defaults: {
-      theme: "c", font: "kufi", palette: "navy-gold", hero: "full", gallery: "large",
+      theme: "c", font: "kufi", palette: "honey", hero: "full", gallery: "large",
       order: order("proofFirst"), checkout: "bundleTop", buttonSize: "lg", buttonRadius: "soft",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "icons", proof: "quote",
       faq: "accordion", footer: "wide", fontSize: 17, radius: 16, showRating: true,
@@ -136,7 +136,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "المكوّن والجرعة والمصدر، بلا أي وعد علاجي",
     objections: ["آمن؟", "الجرعة إيه؟", "مصدره إيه؟"],
     defaults: {
-      theme: "a", font: "plex", palette: "navy-grey", hero: "split", gallery: "grid",
+      theme: "a", font: "plex", palette: "charcoal", hero: "split", gallery: "grid",
       order: order("trustFirst"), checkout: "one", buttonSize: "lg", buttonRadius: "soft",
       buttonTone: "solid", cta: "repeated", policy: "accordion", features: "icons", proof: "quote",
       faq: "twocol", footer: "wide", fontSize: 16, radius: 12, showRating: false,
@@ -164,7 +164,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "البوكس إيه اللي جواه ولمين ينفع",
     objections: ["جواه إيه بالظبط؟", "التغليف؟", "ينفع هدية؟"],
     defaults: {
-      theme: "c", font: "tajawal", palette: "navy-gold", hero: "full", gallery: "grid",
+      theme: "c", font: "tajawal", palette: "honey", hero: "full", gallery: "grid",
       order: order("boxFirst"), checkout: "bundleTop", buttonSize: "lg", buttonRadius: "pill",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "icons", proof: "quote",
       faq: "accordion", footer: "wide", fontSize: 17, radius: 16, showRating: true,

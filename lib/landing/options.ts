@@ -5,7 +5,8 @@
 export type FontKey =
   | "cairo" | "tajawal" | "almarai" | "plex" | "kufi" | "rubik" | "readex" | "naskh"
   | "amiri" | "messiri" | "changa" | "baloo" | "alexandria" | "notosansar"
-  | "inter" | "manrope" | "poppins" | "dmsans" | "grotesk" | "playfair" | "lora" | "montserrat";
+  | "inter" | "manrope" | "poppins" | "dmsans" | "grotesk" | "playfair" | "lora" | "montserrat"
+  | "kufam" | "reemkufi" | "arefruqaa" | "mada" | "rakkas" | "lalezar" | "sora" | "outfit";
 export type GalleryKey = "large" | "grid" | "thumbs";
 export type HeroKey = "split" | "full" | "stacked";
 export type CheckoutKey = "one" | "bundleTop" | "two" | "coupon";
@@ -41,6 +42,14 @@ export const FONTS: Array<{ key: FontKey; label: string; href: string; family: s
   { key: "playfair", label: "Playfair Display", href: "family=Playfair+Display:wght@400;600;700", family: '"Playfair Display"', script: "la" },
   { key: "lora", label: "Lora", href: "family=Lora:wght@400;600;700", family: '"Lora"', script: "la" },
   { key: "montserrat", label: "Montserrat", href: "family=Montserrat:wght@400;600;700;800", family: '"Montserrat"', script: "la" },
+  { key: "kufam", label: "Kufam", href: "family=Kufam:wght@400;600;700", family: '"Kufam"', script: "ar" },
+  { key: "reemkufi", label: "Reem Kufi", href: "family=Reem+Kufi:wght@400;600;700", family: '"Reem Kufi"', script: "ar" },
+  { key: "arefruqaa", label: "Aref Ruqaa", href: "family=Aref+Ruqaa:wght@400;700", family: '"Aref Ruqaa"', script: "ar" },
+  { key: "mada", label: "Mada", href: "family=Mada:wght@400;600;700", family: '"Mada"', script: "ar" },
+  { key: "rakkas", label: "Rakkas", href: "family=Rakkas", family: '"Rakkas"', script: "ar" },
+  { key: "lalezar", label: "Lalezar", href: "family=Lalezar", family: '"Lalezar"', script: "ar" },
+  { key: "sora", label: "Sora", href: "family=Sora:wght@400;600;700", family: '"Sora"', script: "la" },
+  { key: "outfit", label: "Outfit", href: "family=Outfit:wght@400;600;700;800", family: '"Outfit"', script: "la" },
 ];
 
 /** The faces that can draw Arabic, which is what the page is written in. */
@@ -61,11 +70,17 @@ export type Palette = { key: string; label: string; bg: string; accent: string; 
 
 export const PALETTES: Palette[] = [
   { key: "navy", label: "كحلي المتجر", bg: "#ffffff", accent: "#00163A", ink: "#0b1220", badge: "#0b7a3b" },
-  { key: "navy-soft", label: "كحلي على كريمي", bg: "#faf8f5", accent: "#00163A", ink: "#1a1a1a", badge: "#8a5a00" },
-  { key: "navy-grey", label: "كحلي على رمادي فاتح", bg: "#f4f6fa", accent: "#00163A", ink: "#101828", badge: "#0b7a3b" },
-  { key: "navy-gold", label: "كحلي بلمسة دهبي", bg: "#ffffff", accent: "#00163A", ink: "#0b1220", badge: "#8a6a1f" },
-  { key: "navy-rose", label: "كحلي بلمسة وردي", bg: "#fffafb", accent: "#00163A", ink: "#241318", badge: "#9c2b4a" },
-  { key: "navy-teal", label: "كحلي بلمسة تركواز", bg: "#ffffff", accent: "#00163A", ink: "#0b1220", badge: "#0b5f6b" },
+  { key: "wine", label: "عنابي", bg: "#fffafa", accent: "#7a1f2b", ink: "#1f1214", badge: "#7a5a00" },
+  { key: "forest", label: "أخضر غامق", bg: "#f7fbf8", accent: "#14532d", ink: "#10231a", badge: "#8a6a1f" },
+  { key: "teal", label: "تيل", bg: "#f5fbfb", accent: "#0b5f6b", ink: "#0e2a2e", badge: "#a05a00" },
+  { key: "olive", label: "زيتوني", bg: "#fafbf5", accent: "#4a5a1f", ink: "#1c2410", badge: "#8a5a00" },
+  { key: "plum", label: "بنفسجي", bg: "#fbf8ff", accent: "#4b1f7a", ink: "#1d1230", badge: "#8a6a1f" },
+  { key: "charcoal", label: "فحمي", bg: "#f2f3f5", accent: "#1f2328", ink: "#101418", badge: "#4b5563" },
+  { key: "sand", label: "رملي", bg: "#faf6ef", accent: "#6b4a1f", ink: "#241a10", badge: "#7a1f2b" },
+  { key: "sky", label: "سماوي", bg: "#f4faff", accent: "#0b4a7a", ink: "#0d1b26", badge: "#a05a00" },
+  { key: "terracotta", label: "تراكوتا", bg: "#fff8f4", accent: "#8a3b1f", ink: "#241009", badge: "#4a5a1f" },
+  { key: "honey", label: "عسلي", bg: "#fffdf5", accent: "#6b4a00", ink: "#241a00", badge: "#7a1f2b" },
+  { key: "mono", label: "أسود وأبيض", bg: "#ffffff", accent: "#111111", ink: "#1a1a1a", badge: "#555555" },
 ];
 
 function channel(value: number): number {

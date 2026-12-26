@@ -155,7 +155,7 @@ describe("the submit button label", () => {
 // worse than a setting that is not there: the merchant edits it and waits for a change that never comes.
 describe("every field the imported catalogue calls live changes the page", () => {
   const samples: Record<string, unknown> = {
-    palette: "navy-gold",
+    palette: "honey",
     font: "kufi",
     fontSize: 19,
     containerWidth: 900,

@@ -410,6 +410,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(facts.name)}${facts.price ? ` — ${esc(money(facts.price, facts.currency))}` : ""}${facts.price && facts.wasPrice ? ` بدل ${esc(money(facts.wasPrice, facts.currency))}` : ""}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?${font.href}&display=swap">
 <link href="https://fonts.googleapis.com/css2?${font.href}&display=swap" rel="stylesheet">
 <meta name="description" content="${esc(subhead || facts.name)}">
 <style>
