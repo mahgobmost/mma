@@ -1,7 +1,7 @@
 "use client";
 // The dashboard reads the orders that actually landed. A number that does not exist yet shows a dash,
 // never a zero dressed up as data.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
 
@@ -11,6 +11,10 @@ export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState(7);
+  const [sheetNote, setSheetNote] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const known = useRef<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -40,7 +44,7 @@ export default function DashboardPage() {
     return () => {
       alive = false;
     };
-  }, [days]);
+  }, [days, tick]);
 
   const stats = useMemo(() => {
     if (!orders || orders.length === 0) return null;
@@ -58,6 +62,47 @@ export default function DashboardPage() {
     return { count: orders.length, revenue, withTotal, today, byLanding: [...byLanding.entries()] };
   }, [orders]);
 
+  // A new COD order is money arriving: the board says so out loud instead of waiting for a refresh.
+  useEffect(() => {
+    if (!orders) return;
+    const newest = orders[0];
+    if (known.current === null) {
+      known.current = newest?.id ?? "";
+      return;
+    }
+    if (newest && newest.id !== known.current) {
+      known.current = newest.id;
+      setToast(`أوردر جديد — ${newest.name} · ${newest.governorate} · ${newest.phone}`);
+      setTick((value) => value + 1);
+    }
+  }, [orders]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const { supabase } = await import("@/lib/supabase");
+          const { data } = await supabase().from("landing_orders").select("id,name,governorate,phone,created_at").order("created_at", { ascending: false }).limit(1);
+          const latest = data?.[0];
+          if (latest && known.current !== null && latest.id !== known.current) {
+            known.current = latest.id;
+            setToast(`أوردر جديد — ${latest.name} · ${latest.governorate} · ${latest.phone}`);
+            setTick((value) => value + 1);
+          }
+        } catch {
+          // A quiet poll: the board keeps its last numbers rather than showing a scary error.
+        }
+      })();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   const exportCsv = () => {
     if (!orders?.length) return;
     const header = ["التاريخ", "الاسم", "الموبايل", "المحافظة", "الباقة", "الإجمالي", "الحالة", "اللاندنج"];
@@ -70,6 +115,25 @@ export default function DashboardPage() {
     link.download = `landing-orders-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  // Sheets takes a pasted table, not a file: the rows go to the clipboard as TSV and a blank sheet
+  // opens in the same click. When the browser refuses the clipboard, the CSV download is the fallback
+  // and the note says which one happened.
+  const exportSheet = async () => {
+    if (!orders?.length) return;
+    const header = ["التاريخ", "الاسم", "الموبايل", "المحافظة", "الباقة", "الإجمالي", "الحالة", "اللاندنج"];
+    const rows = orders.map((order) => [new Date(order.created_at).toISOString(), order.name, order.phone, order.governorate, order.bundle ?? "", order.total ?? "", order.status, order.landing_id ?? ""]);
+    const tsv = [header, ...rows].map((row) => row.map((cell) => String(cell).replace(/\t/g, " ")).join("\t")).join("\n");
+    const tab = window.open("https://sheets.new", "_blank");
+    try {
+      await navigator.clipboard.writeText(tsv);
+      setSheetNote(`اتنسخ ${orders.length} أوردر — الصقيه في الشيت اللي اتفتح (Ctrl+V) وكل عمود بيروح مكانه.`);
+    } catch {
+      setSheetNote("المتصفح رفض النسخ للكليبورد — نزّلي CSV وارفعيه في Sheets (File → Import).");
+      exportCsv();
+    }
+    if (!tab) setSheetNote((prev) => `${prev ?? ""} الشيت مقدرش يفتح لوحده — افتحي sheets.new يدوي.`.trim());
   };
 
   const card = (label: string, value: string, note?: string) => (
@@ -89,11 +153,20 @@ export default function DashboardPage() {
             آخر {option} يوم
           </button>
         ))}
+        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "none", background: "#0b7a3b", color: "#fff", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
+          تصدير Sheets
+        </button>
         <button onClick={exportCsv} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "1px solid #00163A", background: "#fff", color: "#00163A", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير CSV
         </button>
       </div>
+      {sheetNote && <p style={{ fontSize: 12, margin: "0 0 10px", color: "#0b7a3b" }}>{sheetNote}</p>}
 
+      {toast && (
+        <div style={{ position: "fixed", insetInlineEnd: 14, bottom: 14, zIndex: 40, background: "#0b7a3b", color: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 13, fontWeight: 700, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
+          {toast}
+        </div>
+      )}
       {error && <p style={{ color: "#a11" }}>{error}</p>}
       {orders === null && !error && <p style={{ color: "#5a6472" }}>بيقرا الأوردرات…</p>}
 
