@@ -7,6 +7,10 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { consistency, guardCopy } from "../../../../lib/copy/guard";
+import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
+
+/** Says which code answered, so a stale deploy cannot pass for a fix. */
+const AUDIT_CODE = "audit-2";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +20,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { projectId?: string; purge?: boolean };
+  let body: { projectId?: string; purge?: boolean; offset?: number; limit?: number };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -35,11 +39,16 @@ export async function POST(request: Request) {
   const rows = (read.data ?? []) as Array<{ id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[] }>;
   if (rows.length === 0) return NextResponse.json({ ok: false, code: "no_copies", message: "مفيش كوبيز متخزنة." }, { status: 409 });
 
+  // 274 stored copies, up to two writes each: the free Worker dies at 50 subrequests and the rest of
+  // the catalogue is never re-checked while the route still answers "ok". So a call is a window.
+  const window = batchWindow(rows.length, body.offset ?? 0, body.limit ?? 0);
+  const slice = rows.slice(window.offset, window.offset + window.count);
+
   const promiseRead = await sb.from("brand_brain_fields").select("value").eq("project_id", projectId).eq("section_key", "messaging").eq("field_key", "core_message").maybeSingle();
   const corePromise = typeof promiseRead.data?.value === "string" ? promiseRead.data.value : "";
 
   let changed = 0;
-  const rechecked = rows.map((row) => {
+  const rechecked = slice.map((row) => {
     const guarded = guardCopy({ hook: row.hook, body: row.body, cta: row.cta, core_promise: row.core_promise ?? "" });
     if (JSON.stringify(guarded.violations) !== JSON.stringify(row.violations ?? [])) changed += 1;
     return { id: row.id, guarded };
@@ -65,5 +74,23 @@ export async function POST(request: Request) {
     counts[key] = (counts[key] ?? 0) + 1;
   }
 
-  return NextResponse.json({ ok: true, checked: copies.length, changed, deleted, core_promise: corePromise, consistency: stats, violations: counts, examples: copies.filter((c) => c.violations.length > 0).slice(0, 3) });
+  return NextResponse.json({
+    ok: true,
+    code: AUDIT_CODE,
+    offset: window.offset,
+    limit: window.limit,
+    total: rows.length,
+    checked: copies.length,
+    done: window.done,
+    nextOffset: window.nextOffset,
+    budget: { subrequests: worstCaseSubrequests(window.count) },
+    changed,
+    deleted,
+    core_promise: corePromise,
+    // These numbers describe this window, and `total` says how big the catalogue is, so a partial run
+    // can never be read as a full one.
+    consistency: stats,
+    violations: counts,
+    examples: copies.filter((c) => c.violations.length > 0).slice(0, 3),
+  });
 }

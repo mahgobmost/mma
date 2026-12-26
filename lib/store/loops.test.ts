@@ -36,7 +36,6 @@ const KNOWN: string[] = [
   "app/api/campaign/route.ts",
   "app/api/chain/route.ts",
   "app/api/competitors/route.ts",
-  "app/api/copy/audit/route.ts",
   "app/api/copy/route.ts",
   "app/api/jobs/tick/route.ts",
   "app/api/landing/preview/route.ts",
