@@ -50,6 +50,7 @@ export type RenderOptions = {
   trustIndex: number;
   closingIndex: number;
   video?: string | null;
+  videoPoster?: string | null;
   fontSize?: number;
   radius?: number;
   bgColor?: string;
@@ -109,6 +110,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   trustIndex: 0,
   closingIndex: 0,
   video: null,
+  videoPoster: null,
 };
 
 const ALLOWED = /[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
@@ -313,8 +315,35 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     policy: policySection,
   };
 
+  // A real clip, loaded only when it is on screen: muted, inline, looping, with a still poster as the
+  // floor. Reduced motion keeps the poster; a browser that refuses autoplay also keeps the poster.
   const videoSection = o.video
-    ? `<section><h2>شوفيها شغالة</h2><video src="${esc(o.video)}" controls playsinline preload="none" style="width:100%;border-radius:var(--radius)"></video></section>`
+    ? `<section class="clip"><h2>${esc(T("video.title"))}</h2>
+  <p class="sub">${esc(T("video.line"))}</p>
+  <div class="clipbox" id="clipbox">
+    <img class="clipposter" src="${esc(o.videoPoster ?? o.video)}" alt="${esc(facts.name)}" loading="lazy" decoding="async">
+    <video class="clipvideo" id="clipvideo" data-src="${esc(o.video)}" poster="${esc(o.videoPoster ?? "")}" muted loop playsinline preload="none" aria-label="${esc(T("video.title"))}"></video>
+    <span class="clipbadge">${esc(T("video.badge"))}</span>
+  </div>
+</section>
+<script>
+(function(){
+  var box=document.getElementById("clipbox"), vid=document.getElementById("clipvideo");
+  if(!box||!vid) return;
+  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce){ vid.remove(); return; }
+  var started=false;
+  function start(){
+    if(started) return; started=true;
+    vid.src=vid.getAttribute("data-src");
+    vid.play().then(function(){ vid.classList.add("is-on"); }).catch(function(){ vid.remove(); });
+  }
+  if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(entries){ entries.forEach(function(e){ if(e.isIntersecting){ start(); io.disconnect(); } }); },{rootMargin:"200px"});
+    io.observe(box);
+  } else { start(); }
+})();
+</script>`
     : "";
 
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
@@ -356,7 +385,7 @@ h2{font-size:22px;margin:0 0 12px}
 .hero-full .hero-media{position:relative;width:100%;background:#f7f3ec;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:4/5}
 .hero-full .hero-media::after{content:none}
 .hero-full .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:transparent}
-.hero-full .slide img{object-fit:contain;object-position:center;padding:16px}
+.hero-full .slide img{width:100%;height:100%;object-fit:contain;object-position:center;padding:16px}
 .hero-full .slider figcaption{display:none}
 .hero-full .hero-copy{position:relative;z-index:1;max-width:1000px;margin-inline:auto;padding:20px 16px 6px;color:inherit;text-align:center}
 .hero-full .hero-copy .sub{color:var(--muted)}
@@ -368,6 +397,14 @@ h2{font-size:22px;margin:0 0 12px}
 .hero-full .slider .dot.is-on{background:#00163A}
 @media(min-width:900px){.hero-full .hero-media{aspect-ratio:16/9}.hero-full .hero-copy{padding:24px 24px 8px}}
 @media(max-width:760px){.hero-full .hero-copy{padding:16px 14px 4px}}
+.clip{max-width:1000px;margin-inline:auto}
+.clip .sub{color:var(--muted);margin:0 0 14px}
+.clipbox{position:relative;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);aspect-ratio:4/5;background:#0b0f14}
+@media(min-width:900px){.clipbox{aspect-ratio:21/9}}
+.clipbox img,.clipbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.clipvideo{opacity:0;transition:opacity .35s ease}
+.clipvideo.is-on{opacity:1}
+.clipbadge{position:absolute;inset-inline-start:12px;top:12px;z-index:2;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px}
 .slider .dot{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.6);cursor:pointer;padding:0}
 .slider .dot.is-on{background:#fff}
 @media(prefers-reduced-motion:reduce){.slider .slide{transition:none}}
@@ -573,7 +610,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
   const gates = [
     { gate: "كوبي", ok: !/آلاف|أكثر من|١٠٠٠٠|10,?000/.test(words) && !/[0-9٠-٩]{5,}/.test(words), note: "صفر كليشيه وصفر رقم بلا مصدر" },
     { gate: "صور", ok: facts.images.length > 0 && facts.images.every((src) => !/pink-?store|watermark/i.test(src)), note: `${facts.images.length} صورة من المتجر، من غير ووتر مارك` },
-    { gate: "فيديو", ok: !o.video || /^https?:\/\//.test(o.video), note: o.video ? "فيديو حقيقي مدخل" : "مفيش فيديو — القسم متولّدش" },
+    { gate: "فيديو", ok: !o.video || /^(https?:\/\/|\/)/.test(o.video), note: o.video ? "فيديو حقيقي مدخل" : "مفيش فيديو — القسم متولّدش" },
     { gate: "الترتيب", ok: o.order.indexOf("hero") === 0 && o.order.includes("order"), note: "الهيرو أول والصفحة فيها فورم" },
     { gate: "نصوص", ok: true, note: dropped.size ? `اتشال ${dropped.size} حرف غريب: ${[...dropped].slice(0, 6).join(" ")}` : "مفيش حرف بره العربي والإنجليزي والأرقام" },
     { gate: "الثيم", ok: true, note: `ستايل ${o.theme.toUpperCase()} على هوية المتجر` },
