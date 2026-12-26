@@ -9,7 +9,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
 import { orderAlertBody, orderAlertTitle } from "../../../../lib/orders/alert";
-import { dispatchPending } from "../../../../lib/push/dispatch";
+import { pushNote } from "../../../../lib/push/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +122,7 @@ export async function POST(request: Request) {
   // and the response says the alert did not land.
   let notified = false;
   let pushedState = "none";
+  let pushedCounts: { considered: number; sent: number } | null = null;
   if (workspaceId) {
     const organization = await publicReader()
       .from("workspaces")
@@ -146,8 +147,12 @@ export async function POST(request: Request) {
       // never fail the order that caused it, so the outcome is reported, not thrown.
       if (notified) {
         try {
-          const pushed = await dispatchPending(workspaceId);
+          // The row was just written, so it is handed straight to the sender instead of being read
+          // back: a read straight after a write can land on a replica that has not seen it yet, and
+          // the alert would look delivered while nothing was attempted.
+          const pushed = await pushNote(workspaceId, { title: orderAlertTitle({ name, governorate, total, bundle }), body: orderAlertBody({ name, governorate, total, bundle }), event: "new_order" });
           pushedState = pushed.sent > 0 ? "sent" : pushed.skipped ?? "none";
+          pushedCounts = { considered: pushed.considered, sent: pushed.sent };
         } catch (error) {
           pushedState = error instanceof Error ? error.message : "push_failed";
         }
@@ -161,6 +166,7 @@ export async function POST(request: Request) {
     shipping: rate.recorded ? Math.round(rate.price) : null,
     notified,
     pushed: pushedState,
+    push_counts: pushedCounts,
     ...(workspaceId ? {} : { unscoped: true, message: "الأوردر اتسجل من غير لينك لاندنج معروف، فمش هيظهر في قايمة حد لحد ما يتربط بمشروع." }),
   });
 }

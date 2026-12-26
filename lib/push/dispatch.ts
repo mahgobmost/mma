@@ -1,25 +1,67 @@
-// Taking the pending alerts to the browser.
+// Taking the alerts to the browser.
 //
 // A row in `notifications` is what the feed reads; a push is the same row arriving on the phone
 // without the page being open. Sending is separate from writing on purpose: a push service that is
 // slow or angry must never fail the thing that caused the alert.
-import { publicReader } from "../landing/public-reader";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_URL } from "../config";
+import { serviceKey } from "../exports/store";
 import { sendPush, type PushSubscriptionRow } from "./webpush";
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT, vapidPrivateJwk } from "./vapid";
 
 export type DispatchResult = { sent: number; dropped: number; considered: number; skipped: string | null };
 
+type Note = { title: string; body: string | null; event: string };
+
+/** The service client. A push speaks for the workspace, so the public key is the wrong key here. */
+function writer(): { ok: true; sb: SupabaseClient } | { ok: false; reason: string } {
+  const key = serviceKey();
+  if (!key.ok) return { ok: false, reason: key.reason };
+  return { ok: true, sb: createClient(SUPABASE_URL, key.key, { auth: { persistSession: false, autoRefreshToken: false } }) };
+}
+
 /**
- * Send the workspace's pending alerts to every browser subscribed to it, then stamp `sent_at` on
- * the rows that reached at least one. A subscription the push service reports as gone is deleted.
+ * One alert to every browser subscribed to the workspace. Returns how many browsers took it and how
+ * many subscriptions turned out to be dead. The alert is the caller's to write; this only delivers.
+ */
+export async function pushNote(workspaceId: string, note: Note): Promise<DispatchResult> {
+  const privateJwk = vapidPrivateJwk();
+  if (!privateJwk) return { sent: 0, dropped: 0, considered: 1, skipped: "vapid_key_missing" };
+  const made = writer();
+  if (!made.ok) return { sent: 0, dropped: 0, considered: 1, skipped: made.reason };
+
+  const subs = await made.sb.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("workspace_id", workspaceId).limit(50);
+  if (subs.error) return { sent: 0, dropped: 0, considered: 1, skipped: subs.error.message };
+  const subscriptions = (subs.data ?? []) as Array<PushSubscriptionRow & { id: string }>;
+  if (!subscriptions.length) return { sent: 0, dropped: 0, considered: 1, skipped: "no_subscription" };
+
+  let sent = 0;
+  let dropped = 0;
+  for (const subscription of subscriptions) {
+    const result = await sendPush(
+      subscription,
+      { title: note.title, body: note.body ?? "", url: "/notifications", event: note.event },
+      { publicKey: VAPID_PUBLIC_KEY, privateJwk, subject: VAPID_SUBJECT },
+    );
+    if (result.ok) sent += 1;
+    if (result.gone) {
+      await made.sb.from("push_subscriptions").delete().eq("id", subscription.id);
+      dropped += 1;
+    }
+  }
+  return { sent, dropped, considered: 1, skipped: sent ? null : "push_refused" };
+}
+
+/**
+ * The workspace's waiting alerts, for the catch-up tick: anything that never reached a phone — a
+ * push service that refused earlier, an alert written while the secret was missing — is tried again.
  */
 export async function dispatchPending(workspaceId: string, limit = 5): Promise<DispatchResult> {
-  const privateJwk = vapidPrivateJwk();
-  if (!privateJwk) return { sent: 0, dropped: 0, considered: 0, skipped: "vapid_key_missing" };
-  if (!workspaceId) return { sent: 0, dropped: 0, considered: 0, skipped: "no_workspace" };
+  if (!vapidPrivateJwk()) return { sent: 0, dropped: 0, considered: 0, skipped: "vapid_key_missing" };
+  const made = writer();
+  if (!made.ok) return { sent: 0, dropped: 0, considered: 0, skipped: made.reason };
 
-  const sb = publicReader();
-  const notes = await sb
+  const notes = await made.sb
     .from("notifications")
     .select("id,title,body,event")
     .eq("workspace_id", workspaceId)
@@ -28,34 +70,17 @@ export async function dispatchPending(workspaceId: string, limit = 5): Promise<D
     .order("created_at", { ascending: true })
     .limit(limit);
   if (notes.error) return { sent: 0, dropped: 0, considered: 0, skipped: notes.error.message };
-  const rows = (notes.data ?? []) as Array<{ id: string; title: string; body: string | null; event: string }>;
-  if (!rows.length) return { sent: 0, dropped: 0, considered: 0, skipped: null };
-
-  const subs = await sb.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("workspace_id", workspaceId).limit(50);
-  if (subs.error) return { sent: 0, dropped: 0, considered: rows.length, skipped: subs.error.message };
-  const subscriptions = (subs.data ?? []) as Array<PushSubscriptionRow & { id: string }>;
-  if (!subscriptions.length) return { sent: 0, dropped: 0, considered: rows.length, skipped: "no_subscription" };
+  const rows = (notes.data ?? []) as Array<{ id: string } & Note>;
+  // Nothing waiting is a real answer, and it says so: `nothing_pending`, not an empty success.
+  if (!rows.length) return { sent: 0, dropped: 0, considered: 0, skipped: "nothing_pending" };
 
   let sent = 0;
   let dropped = 0;
   for (const note of rows) {
-    let delivered = false;
-    for (const subscription of subscriptions) {
-      const result = await sendPush(
-        subscription,
-        { title: note.title, body: note.body ?? "", url: "/notifications", event: note.event },
-        { publicKey: VAPID_PUBLIC_KEY, privateJwk, subject: VAPID_SUBJECT },
-      );
-      if (result.ok) delivered = true;
-      if (result.gone) {
-        await sb.from("push_subscriptions").delete().eq("id", subscription.id);
-        dropped += 1;
-      }
-    }
-    if (delivered) {
-      await sb.from("notifications").update({ sent_at: new Date().toISOString() }).eq("id", note.id);
-      sent += 1;
-    }
+    const result = await pushNote(workspaceId, note);
+    sent += result.sent;
+    dropped += result.dropped;
+    if (result.sent > 0) await made.sb.from("notifications").update({ sent_at: new Date().toISOString() }).eq("id", note.id);
   }
-  return { sent, dropped, considered: rows.length, skipped: null };
+  return { sent, dropped, considered: rows.length, skipped: sent ? null : "push_refused" };
 }
