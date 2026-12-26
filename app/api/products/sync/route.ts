@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const list = await sb.from("landing_pages").select("id,body").order("created_at", { ascending: false }).limit(100);
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message }, { status: 400 });
 
-  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number }> = [];
+  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string }> = [];
   const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0 };
   for (const row of (list.data ?? []) as Array<{ id: string; body: Body }>) {
     const body = row.body ?? {};
@@ -43,10 +43,17 @@ export async function POST(request: Request) {
     if (html === null) {
       // One bad run is not a stale price; three in a row is, and then the merchant is told.
       const state = nextPriceAttempt(body.facts, false, new Date().toISOString());
-      await sb
+      // A write that fails silently is how a merchant ends up trusting an old price: the run says
+      // "stale" and the row never changes. The result is read, and the message is carried out.
+      const write = await sb
         .from("landing_pages")
         .update({ body: { ...body, facts: { ...body.facts, ...state } } })
-        .eq("id", row.id);
+        .eq("id", row.id)
+        .select("id");
+      if (write.error || (write.data ?? []).length === 0) {
+        report.push({ id: row.id, status: "write_failed", message: write.error?.message ?? "no row updated" });
+        continue;
+      }
       report.push({ id: row.id, status: state.priceStale ? "stale" : "unreadable", failures: state.priceFailures });
       continue;
     }
@@ -63,8 +70,12 @@ export async function POST(request: Request) {
     };
 
     if (!changed) {
-      await sb.from("landing_pages").update({ body: { ...body, facts: nextFacts } }).eq("id", row.id);
-      report.push({ id: row.id, status: "unchanged", to: nextFacts.price });
+      const write = await sb.from("landing_pages").update({ body: { ...body, facts: nextFacts } }).eq("id", row.id).select("id");
+      report.push(
+        write.error || (write.data ?? []).length === 0
+          ? { id: row.id, status: "write_failed", message: write.error?.message ?? "no row updated" }
+          : { id: row.id, status: "unchanged", to: nextFacts.price },
+      );
       continue;
     }
 
@@ -72,8 +83,13 @@ export async function POST(request: Request) {
     const patch = await sb
       .from("landing_pages")
       .update({ body: { ...body, facts: nextFacts, html: page }, headline: (body.slots.headline || "").slice(0, 300) })
-      .eq("id", row.id);
-    report.push({ id: row.id, status: patch.error ? "write_failed" : "updated", from: facts.price, to: nextFacts.price });
+      .eq("id", row.id)
+      .select("id");
+    report.push(
+      patch.error || (patch.data ?? []).length === 0
+        ? { id: row.id, status: "write_failed", message: patch.error?.message ?? "no row updated" }
+        : { id: row.id, status: "updated", from: facts.price, to: nextFacts.price },
+    );
   }
 
   for (const item of report) counts[item.status] = (counts[item.status] ?? 0) + 1;
