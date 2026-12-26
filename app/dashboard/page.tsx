@@ -3,6 +3,7 @@
 // never a zero dressed up as data.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { STATUSES, money } from "@/lib/orders/status";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
 type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
 
@@ -154,6 +155,7 @@ export default function DashboardPage() {
             آخر {option} يوم
           </button>
         ))}
+        <WorkspaceSwitcher />
         <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "none", background: "#0b7a3b", color: "#fff", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير Sheets
         </button>

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Playbook = { id: string; kind: string; title: string; body: string; status: string };
 type Goal = { id: string; kind: string; statement: string; metric: string | null; target: number | null; status: string };
@@ -168,8 +169,8 @@ function Company() {
 
 /** The workspace and organization a new row belongs to: the owner's first, which RLS checks anyway. */
 async function workspaceId(sb: ReturnType<typeof supabase>): Promise<string> {
-  const { data } = await sb.from("workspaces").select("id").limit(1).maybeSingle();
-  return String((data as { id?: string } | null)?.id ?? "");
+  const { id } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  return id ?? "";
 }
 
 async function organizationId(sb: ReturnType<typeof supabase>): Promise<string> {

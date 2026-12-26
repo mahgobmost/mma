@@ -5,6 +5,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { rateValue, type ShippingRow } from "@/lib/orders/shipping";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -28,11 +29,12 @@ function Settings() {
   const load = useCallback(async () => {
     setLoading(true);
     const sb = supabase();
-    const { data: ws, error: wsErr } = await sb.from("workspaces").select("id,name").limit(1).maybeSingle();
-    if (wsErr || !ws) { setError(wsErr?.message ?? "مفيش مساحة عمل مرتبطة بحسابك."); setLoading(false); return; }
-    setWorkspaceId(ws.id);
-    setWorkspaceName(ws.name);
-    const { data: rows, error: setErr } = await sb.from("settings").select("key,value").eq("workspace_id", ws.id);
+    const { rows: workspaces, error: wsErr } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    const activeId = pickActive(workspaces, chosenWorkspace());
+    if (wsErr || !activeId) { setError(wsErr ?? "مفيش مساحة عمل مرتبطة بحسابك."); setLoading(false); return; }
+    setWorkspaceId(activeId);
+    setWorkspaceName(workspaces.find((row) => row.id === activeId)?.name ?? "");
+    const { data: rows, error: setErr } = await sb.from("settings").select("key,value").eq("workspace_id", activeId);
     if (setErr) setError(setErr.message);
     const map: Record<string, string> = {};
     for (const r of (rows ?? []) as SettingRow[]) {
@@ -40,7 +42,7 @@ function Settings() {
     }
     setValues(map);
 
-    const { data: rates, error: rateErr } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", ws.id);
+    const { data: rates, error: rateErr } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", activeId);
     if (rateErr) setError(rateErr.message);
     const shipMap: Record<string, string> = {};
     for (const row of (rates ?? []) as ShippingRow[]) {

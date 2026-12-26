@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Card, DataTable } from "@/components/ui";
 
 type Client = { id: string; name: string; country: string | null; currency: string | null; notes: string | null; created_at: string };
@@ -35,14 +36,14 @@ function ClientsPage() {
     setBusy(true);
     setError(null);
     const sb = supabase();
-    const ws = await sb.from("workspaces").select("id").limit(1).maybeSingle();
-    if (ws.error || !ws.data) {
+    const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (wsError || !workspaceId) {
       setBusy(false);
-      setError(ws.error?.message ?? "مفيش مساحة عمل.");
+      setError(wsError ?? "مفيش مساحة عمل.");
       return;
     }
     const write = await sb.from("clients").insert({
-      workspace_id: (ws.data as { id: string }).id,
+      workspace_id: workspaceId,
       name: draft.name.trim(),
       country: draft.country.trim() || null,
       currency: draft.currency.trim() || null,

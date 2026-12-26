@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
 const WORK = [
   { href: "/dashboard", label: "المشاريع" },
@@ -99,7 +100,10 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                 </button>
                 <h1 className="truncate text-lg font-bold">{title}</h1>
               </div>
-              <div className="flex items-center gap-2">{actions}</div>
+              <div className="flex items-center gap-2">
+                <WorkspaceSwitcher />
+                {actions}
+              </div>
             </div>
           </header>
 

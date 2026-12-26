@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Case = { id: string; kind: string; name: string; input: string; expectations: unknown };
 type Run = { case_id: string; score: number | null; passed: boolean | null; created_at: string };
@@ -38,14 +39,14 @@ function Benchmarks() {
     setBusy("add"); setError(null);
     const sb = supabase();
     const { data: session } = await sb.auth.getSession();
-    const ws = await sb.from("workspaces").select("id").limit(1).maybeSingle();
+    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     const org = await sb.from("organizations").select("id").limit(1).maybeSingle();
     const expectations: Array<Record<string, unknown>> = [];
     if (draft.contains.trim()) expectations.push({ kind: "contains", value: draft.contains.trim() });
     if (draft.tagged) expectations.push({ kind: "tagged" });
     if (draft.noMsa) expectations.push({ kind: "no_msa" });
     const { error: writeError } = await sb.from("benchmark_cases").insert({
-      workspace_id: (ws.data as { id?: string } | null)?.id ?? "",
+      workspace_id: workspaceId ?? "",
       organization_id: (org.data as { id?: string } | null)?.id ?? "",
       kind: draft.kind,
       name: draft.name.trim(),

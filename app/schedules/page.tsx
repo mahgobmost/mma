@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { advance, type Cadence } from "@/lib/jobs/schedule";
 import { Card, DataTable } from "@/components/ui";
 
@@ -56,13 +57,14 @@ function SchedulesPage() {
     const session = await sb.auth.getSession();
     const userId = session.data.session?.user.id ?? null;
     // The schedule belongs to the caller's workspace; the project is optional and left empty here.
-    const workspace = await sb.from("workspaces").select("id,organization_id").limit(1).maybeSingle();
-    if (workspace.error || !workspace.data) {
+    const { rows: workspaces, error: wsError } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    const workspaceId = pickActive(workspaces, chosenWorkspace());
+    if (wsError || !workspaceId) {
       setBusy(false);
-      setError(workspace.error?.message ?? "مفيش مساحة عمل.");
+      setError(wsError ?? "مفيش مساحة عمل.");
       return;
     }
-    const ws = workspace.data as { id: string; organization_id: string };
+    const ws = { id: workspaceId, organization_id: workspaces.find((row) => row.id === workspaceId)?.organization_id ?? "" };
     const write = await sb.from("schedules").insert({
       workspace_id: ws.id,
       organization_id: ws.organization_id,

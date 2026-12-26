@@ -18,4 +18,19 @@ describe("pickActive", () => {
     expect(pickActive([])).toBeNull();
     expect(pickActive(null)).toBeNull();
   });
+
+  it("keeps the person's own choice when it is really one of their workspaces", () => {
+    const rows = [
+      { id: "old", created_at: "2025-12-01T00:00:00Z" },
+      { id: "new", created_at: "2026-02-01T00:00:00Z" },
+    ];
+    expect(pickActive(rows, "new")).toBe("new");
+    expect(pickActive(rows, "old")).toBe("old");
+  });
+
+  it("ignores a choice the caller is not a member of — the cookie is the browser's to edit", () => {
+    const rows = [{ id: "mine", created_at: "2026-02-01T00:00:00Z" }];
+    expect(pickActive(rows, "someone-elses")).toBe("mine");
+    expect(pickActive(rows, "")).toBe("mine");
+  });
 });
