@@ -108,7 +108,7 @@ function FlagsPage() {
                   const resolution = rows.find((r) => r.key === row.key);
                   const current = resolution?.enabled ?? false;
                   return (
-                    <button className="btn btn-quiet" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => void setFlag(String(row.key), !current)}>
+                    <button className="btn btn-quiet" style={{ fontSize: 11, padding: "2px 8px", whiteSpace: "nowrap" }} onClick={() => void setFlag(String(row.key), !current)}>
                       {current ? "اقفله للمنظمة" : "افتحه للمنظمة"}
                     </button>
                   );
