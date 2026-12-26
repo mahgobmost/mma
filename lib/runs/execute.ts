@@ -55,7 +55,41 @@ export type StageInput = {
    * it. A grant that is not here cannot be inferred from anything the model writes.
    */
   toolGrants?: Grant[];
+  /**
+   * The rest of the agent's own contract, when the builder recorded it. Absent means the stage reads
+   * exactly the order it read before — the fields add lines, they never replace any.
+   */
+  agentContract?: AgentContract | null;
 };
+
+export type AgentContract = {
+  validation?: string[] | null;
+  retry?: string[] | null;
+  approval?: string[] | null;
+  escalation?: string[] | null;
+};
+
+/**
+ * The contract lines a stage reads, from the fields the builder stores. Empty when nothing was
+ * recorded, so an agent created before these fields existed is unaffected.
+ */
+export function agentContractLines(contract: AgentContract | null | undefined): string[] {
+  if (!contract) return [];
+  const blocks: Array<[string, string[] | null | undefined]> = [
+    ["التحقق (إيه اللي يخلي مخرجك مقبول):", contract.validation],
+    ["الإعادة (لما مخرجك يترفض):", contract.retry],
+    ["الاعتماد (إيه اللي ميتعملش من غير إنسان):", contract.approval],
+    ["التصعيد (إمتى تسأل بدل ما تخمّن):", contract.escalation],
+  ];
+  const lines: string[] = [];
+  for (const [title, items] of blocks) {
+    const list = (items ?? []).filter((item) => typeof item === "string" && item.trim() !== "");
+    if (!list.length) continue;
+    if (!lines.length) lines.push("", "عقدك أنت — مسجّل على الوكيل نفسه:");
+    lines.push(title, ...list.map((item) => `- ${item.trim()}`));
+  }
+  return lines;
+}
 
 /**
  * Extra contract lines for stages whose output is easy to write vaguely. The agent's own
@@ -587,7 +621,8 @@ export function buildSystemPrompt(input: StageInput): string {
       ].join("\n")
     : "";
   const tools = toolInstruction(toolsFor(input.toolGrants ?? []));
-  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + tools + flagged].join("\n");
+  const own = agentContractLines(input.agentContract).join("\n");
+  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + tools + own + flagged].join("\n");
 }
 
 export function buildUserPrompt(input: StageInput): string {

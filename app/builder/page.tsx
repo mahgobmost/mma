@@ -12,7 +12,7 @@ function Builder() {
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ name: "", mission: "", role: "", inputs: "", successCriteria: "", prompt: "" });
+  const [form, setForm] = useState({ name: "", mission: "", role: "", inputs: "", successCriteria: "", memory: "", validation: "", tests: "", retry: "", approval: "", escalation: "", prompt: "" });
 
   const load = useCallback(async () => {
     const { data, error: readError } = await supabase()
@@ -45,7 +45,7 @@ function Builder() {
     const body = await send({ action: "create", ...form });
     if (body) {
       setOk(`الوكيل اتضاف بترتيب ${body.orderNo} — بقى في السلسلة من أول تشغيلة جاية.`);
-      setForm({ name: "", mission: "", role: "", inputs: "", successCriteria: "", prompt: "" });
+      setForm({ name: "", mission: "", role: "", inputs: "", successCriteria: "", memory: "", validation: "", tests: "", retry: "", approval: "", escalation: "", prompt: "" });
     }
   }
 
@@ -76,6 +76,28 @@ function Builder() {
           </label>
           <label className="min-w-[200px] flex-1 text-xs">معايير النجاح
             <textarea className="mt-1 h-20 w-full border border-line px-2 py-1" value={form.successCriteria} onChange={(e) => setForm({ ...form, successCriteria: e.target.value })} placeholder="كل رقم مصدره مذكور&#10;مفيش فصحى" />
+          </label>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <label className="min-w-[200px] flex-1 text-xs">الذاكرة (سطر لكل واحد)
+            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.memory} onChange={(e) => setForm({ ...form, memory: e.target.value })} placeholder="فريموركات المرحلة السابقة&#10;اعتراضات الجمهور المسجّلة" />
+          </label>
+          <label className="min-w-[200px] flex-1 text-xs">التحقق (إيه اللي يخلي المخرج مقبول)
+            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.validation} onChange={(e) => setForm({ ...form, validation: e.target.value })} placeholder="كل رقم مصدره مذكور&#10;مفيش ادعاء طبي" />
+          </label>
+          <label className="min-w-[200px] flex-1 text-xs">الاختبارات (إزاي نتأكد إنه لسه شغال)
+            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.tests} onChange={(e) => setForm({ ...form, tests: e.target.value })} placeholder="مخرج فيه مصدر وهمي يترفض&#10;مخرج بلا CTA يترفض" />
+          </label>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <label className="min-w-[200px] flex-1 text-xs">الإعادة (لما المخرج يترفض)
+            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.retry} onChange={(e) => setForm({ ...form, retry: e.target.value })} placeholder="محاولة تصحيح واحدة بالأخطاء نفسها&#10;بعدها يتعلّم للمراجعة" />
+          </label>
+          <label className="min-w-[200px] flex-1 text-xs">الاعتماد (إيه اللي ميتعملش من غير إنسان)
+            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.approval} onChange={(e) => setForm({ ...form, approval: e.target.value })} placeholder="مفيش نشر&#10;مفيش صرف" />
+          </label>
+          <label className="min-w-[200px] flex-1 text-xs">التصعيد (إمتى يسأل بدل ما يخمّن)
+            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.escalation} onChange={(e) => setForm({ ...form, escalation: e.target.value })} placeholder="لو لغة الجمهور مش مسجّلة&#10;لو الرقم مش موجود في البرين" />
           </label>
         </div>
         <label className="mt-2 block text-xs">البرومت ({promptChars} حرف — أقل من ١٢٠ مرفوض)

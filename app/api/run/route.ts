@@ -357,13 +357,20 @@ export async function POST(request: Request) {
   // The prompt text comes from the agent's active version, verbatim.
   const version = await sb
     .from("agent_versions")
-    .select("id,source_text,is_active")
+    .select("id,source_text,is_active,validation,retry,approval,escalation")
     .eq("agent_definition_id", roster.find((a) => a.key === pending.agent_key)?.id ?? "")
     .eq("is_active", true)
     .maybeSingle();
   if (version.error) return fail(400, "agent_version_read_failed", version.error.message);
   // The version id is recorded with every call, so a later reader can tell which prompt produced it.
   const agentVersionId = (version.data as { id?: string } | null)?.id ?? null;
+  // The agent's own contract, when the builder recorded it. Null keeps the stage order unchanged.
+  const versionRow = version.data as
+    | { validation?: string[] | null; retry?: string[] | null; approval?: string[] | null; escalation?: string[] | null }
+    | null;
+  const agentContract = versionRow
+    ? { validation: versionRow.validation ?? null, retry: versionRow.retry ?? null, approval: versionRow.approval ?? null, escalation: versionRow.escalation ?? null }
+    : null;
   const promptText = (version.data?.source_text ?? "").trim();
   if (!promptText) return fail(409, "missing_prompt_text", `الوكيل ${pending.agent_key} مفيش له نص برومت مفعّل.`);
 
@@ -442,7 +449,7 @@ export async function POST(request: Request) {
   try {
     result = await executeStage(
       // Scoped per stage only when PLAYBOOK_SCOPING=on; with it off this is the same array as before.
-      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory },
+      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory, agentContract },
       { provider, judge: judgeProvider, limit },
     );
   } catch (err) {

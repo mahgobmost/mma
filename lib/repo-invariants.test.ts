@@ -1,0 +1,157 @@
+// Invariants about the repo itself, so drift shows up as a failing test instead of as a surprise later.
+//
+// These read files, not the network: they answer questions nobody remembers to check by hand — is a
+// migration number missing, does the smoke list point at a screen that no longer exists, is a stage in
+// the chain without an order, did anything outside the studio folder start importing studio code.
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { STAGE_ORDER } from "./runs/dependencies";
+import { STAGE_CONTRACT } from "./runs/execute";
+
+const root = process.cwd();
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (["node_modules", ".next", ".open-next", ".git"].includes(entry.name)) continue;
+      walk(path, out);
+    } else if (/\.(ts|tsx|mjs)$/.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
+describe("migrations are numbered without a gap", () => {
+  it("runs from 0001 to the highest number with nothing missing", () => {
+    const numbers = readdirSync(join(root, "supabase/migrations"))
+      .filter((name) => /^\d{4}_.*\.sql$/.test(name))
+      .map((name) => Number(name.slice(0, 4)))
+      .sort((a, b) => a - b);
+    expect(numbers.length).toBeGreaterThan(0);
+    const highest = numbers[numbers.length - 1]!;
+    for (let n = 1; n <= highest; n += 1) expect(numbers).toContain(n);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it("gives every migration a non-empty body", () => {
+    for (const name of readdirSync(join(root, "supabase/migrations")).filter((entry) => entry.endsWith(".sql"))) {
+      const sql = readFileSync(join(root, "supabase/migrations", name), "utf8");
+      expect(sql.trim().length, name).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the smoke list points at things that exist", () => {
+  it("every GET path has a page, and every API path has a route", () => {
+    const script = readFileSync(join(root, "scripts/smoke-routes.mjs"), "utf8");
+    const pairs = [...script.matchAll(/\["(GET|POST)", "([^"]+)"\]/g)].map((match) => ({ method: match[1]!, path: match[2]! }));
+    expect(pairs.length).toBeGreaterThan(10);
+    for (const { method, path } of pairs) {
+      if (method === "GET" && !path.startsWith("/api/")) {
+        const file = join(root, "app", path === "/" ? "" : path.slice(1), "page.tsx");
+        expect(existsSync(file), `no page for ${path}`).toBe(true);
+      } else {
+        const base = path.replace(/^\/api\//, "");
+        const file = join(root, "app/api", base, "route.ts");
+        expect(existsSync(file), `no route for ${path}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("the chain is whole", () => {
+  it("every stage in the order has a written order of its own", () => {
+    for (const stage of STAGE_ORDER) {
+      expect(Object.keys(STAGE_CONTRACT), `no contract for ${stage}`).toContain(stage);
+    }
+  });
+
+  it("has no duplicate stage in the order", () => {
+    expect(new Set(STAGE_ORDER).size).toBe(STAGE_ORDER.length);
+  });
+});
+
+describe("the protected folders stay protected", () => {
+  // The three folders another agent owns. Nothing outside them may import studio internals, and the
+  // landing library is only for the landing screens and routes — a new feature that reaches into them
+  // is how two agents end up editing the same file.
+  const landingAllowed = (file: string) => /^(app\/landing|app\/api\/landing|app\/l)\//.test(file) || /^(lib|components)\/landing\//.test(file) || file.startsWith("app/studio/");
+
+  it("nothing outside the studio folder imports studio code", () => {
+    const offenders: string[] = [];
+    for (const file of walk("app").concat(walk("lib"), walk("components"))) {
+      if (file.startsWith("app/studio/")) continue;
+      // This file names the path on purpose; it is the guard, not a caller.
+      if (file.endsWith(".test.ts")) continue;
+      if (readFileSync(join(root, file), "utf8").includes("@/app/studio")) offenders.push(file);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("the landing library is imported only by the landing screens", () => {
+    const offenders: string[] = [];
+    for (const file of walk("app").concat(walk("lib"), walk("components"))) {
+      if (landingAllowed(file)) continue;
+      if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) continue;
+      const source = readFileSync(join(root, file), "utf8");
+      if (source.includes("@/lib/landing") || source.includes("@/components/landing")) offenders.push(file);
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("every table the code touches exists in a migration", () => {
+  // A query against a table nobody created fails at runtime, in production, on the one screen that
+  // matters. The migration folder is the list of tables; the code is the list of tables used.
+  const allowed = new Set(["auth.users"]);
+
+  function tablesCreated(): Set<string> {
+    const created = new Set<string>();
+    for (const name of readdirSync(join(root, "supabase/migrations")).filter((entry) => entry.endsWith(".sql"))) {
+      const sql = readFileSync(join(root, "supabase/migrations", name), "utf8");
+      for (const match of sql.matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
+        created.add(match[1]!.toLowerCase());
+      }
+    }
+    return created;
+  }
+
+  it("names a real table in every .from() call", () => {
+    const created = tablesCreated();
+    const missing = new Map<string, string>();
+    for (const file of walk("app").concat(walk("lib"))) {
+      if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) continue;
+      const source = readFileSync(join(root, file), "utf8");
+      for (const match of source.matchAll(/\.from\("([a-z_][a-z0-9_]*)"\)/g)) {
+        const table = match[1]!.toLowerCase();
+        if (allowed.has(table)) continue;
+        if (!created.has(table)) missing.set(table, file);
+      }
+    }
+    expect([...missing.entries()].map(([table, file]) => `${table} (${file})`)).toEqual([]);
+  });
+
+  it("finds tables in the migrations, so the check is not vacuous", () => {
+    expect(tablesCreated().size).toBeGreaterThan(20);
+  });
+});
+
+describe("every screen file is a screen", () => {
+  it("a page.tsx has a default export", () => {
+    const pages = walk("app").filter((file) => file.endsWith("page.tsx"));
+    expect(pages.length).toBeGreaterThan(10);
+    for (const page of pages) {
+      const source = readFileSync(join(root, page), "utf8");
+      expect(/export\s+default\s/.test(source), `no default export in ${page}`).toBe(true);
+    }
+  });
+
+  it("a route.ts exports at least one method", () => {
+    const routes = walk("app").filter((file) => file.endsWith("route.ts"));
+    for (const route of routes) {
+      const source = readFileSync(join(root, route), "utf8");
+      expect(/export\s+(async\s+)?function\s+(GET|POST|PATCH|PUT|DELETE)/.test(source), `no method in ${route}`).toBe(true);
+    }
+  });
+});

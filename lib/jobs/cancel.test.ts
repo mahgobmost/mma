@@ -30,6 +30,7 @@ describe("cancelling a job", () => {
   it("says which kinds have a handler and which will fail", () => {
     expect(kindProblem("report")).toBeNull();
     expect(kindProblem("export")).toContain("مفيش هاندلر");
+    expect(kindProblem("optimization")).toContain("QUEUE_HANDLERS=on");
     expect(kindProblem("ghost")).toContain("مش معروف");
     expect(JOB_KINDS.filter((k) => k.handled).length).toBeGreaterThan(0);
   });

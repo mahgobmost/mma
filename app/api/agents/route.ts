@@ -15,6 +15,12 @@ type Body = {
   prompt?: string;
   inputs?: string;
   successCriteria?: string;
+  memory?: string;
+  validation?: string;
+  tests?: string;
+  retry?: string;
+  approval?: string;
+  escalation?: string;
   id?: string;
 };
 
@@ -94,6 +100,14 @@ export async function POST(request: Request) {
     business_goal: String(body.mission ?? "").trim() || null,
     inputs: lines(body.inputs),
     success_criteria: lines(body.successCriteria),
+    // The three fields the spec lists beside the prompt. Empty means "not stated", not "none" — the
+    // difference matters when someone later asks what an agent was supposed to remember.
+    memory: lines(body.memory).length ? lines(body.memory) : null,
+    validation: lines(body.validation).length ? lines(body.validation) : null,
+    tests: lines(body.tests).length ? lines(body.tests) : null,
+    retry: lines(body.retry).length ? lines(body.retry) : null,
+    approval: lines(body.approval).length ? lines(body.approval) : null,
+    escalation: lines(body.escalation).length ? lines(body.escalation) : null,
     source_text: prompt,
     is_active: true,
   });

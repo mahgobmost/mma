@@ -562,3 +562,36 @@ describe("a tool call the stage was not granted", () => {
     });
   });
 });
+
+// The builder's contract fields reach the stage as lines, and an agent without them reads exactly the
+// order it read before. That second half is the point: the fields are an addition, never a rewrite.
+describe("the agent's own contract fields", () => {
+  it("adds nothing when the agent has none", () => {
+    const before = buildSystemPrompt(input);
+    expect(before).not.toContain("عقدك أنت");
+    expect(buildSystemPrompt({ ...input, agentContract: null })).toBe(before);
+    expect(buildSystemPrompt({ ...input, agentContract: {} })).toBe(before);
+  });
+
+  it("adds a block naming each field that was recorded", () => {
+    const system = buildSystemPrompt({
+      ...input,
+      agentContract: { validation: ["كل رقم مصدره مذكور"], retry: ["محاولة تصحيح واحدة"], approval: ["مفيش نشر"], escalation: ["لو الرقم مش موجود"] },
+    });
+    expect(system).toContain("عقدك أنت");
+    expect(system).toContain("كل رقم مصدره مذكور");
+    expect(system).toContain("محاولة تصحيح واحدة");
+    expect(system).toContain("مفيش نشر");
+    expect(system).toContain("لو الرقم مش موجود");
+  });
+
+  it("ignores blank lines instead of printing empty bullets", () => {
+    const system = buildSystemPrompt({ ...input, agentContract: { validation: ["  ", ""], retry: null } });
+    expect(system).not.toContain("عقدك أنت");
+  });
+
+  it("keeps the agent's prompt verbatim at the top", () => {
+    const system = buildSystemPrompt({ ...input, agentContract: { validation: ["س"] } });
+    expect(system.startsWith(input.promptText.trim())).toBe(true);
+  });
+});
