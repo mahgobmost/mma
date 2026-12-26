@@ -7,6 +7,8 @@ import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
 import { TYPE_ELEMENTS } from "./schema";
+import { audit, describe, resolveColours } from "./a11y";
+import type { Issue } from "./a11y";
 import { FONT_CATALOG, fontByKey, fontHref } from "./fonts";
 import {
   CHECKOUTS,
@@ -199,7 +201,7 @@ const esc = (t: string | null | undefined): string => String(t ?? "").replace(/&
 // published, and a landing that says «null ج.م» is worse than one that says nothing.
 const money = (v: number | null | undefined, c: string): string => (v === null || v === undefined || !Number.isFinite(v) ? "" : `${v.toLocaleString("en-US")} ${c}`);
 
-const THEME_CSS: Record<string, { vars: string; head: string }> = {
+export const THEME_CSS: Record<string, { vars: string; head: string }> = {
   a: { vars: "--radius:16px;--panel:#ffffff;--soft:#f6f7f9;--line:#e5e8ee;--muted:#5a6472;", head: "section{padding:40px 0}h1{font-weight:700;letter-spacing:-0.2px}h2{font-weight:700}" },
   b: { vars: "--radius:10px;--panel:#ffffff;--soft:#eef1f6;--line:#d7dde8;--muted:#41506b;", head: "section{padding:34px 0}section:nth-of-type(even){background:var(--soft)}h1{font-weight:800}h2{font-weight:800;font-size:26px}" },
   c: { vars: "--radius:22px;--panel:#ffffff;--soft:#f3efe9;--line:#e7e1d8;--muted:#6b6459;", head: "section{padding:44px 0}h1{font-weight:600;letter-spacing:-0.3px}h2{font-weight:600}" },
@@ -231,7 +233,7 @@ export function renderLanding(
   copy: LandingCopy,
   bank: Record<"headline" | "subhead" | "offer" | "cta" | "trust" | "closing", string[]>,
   options: Partial<RenderOptions> = {},
-): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }> } {
+): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }>; contrastWarnings: Issue[] } {
   const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder((options.order ?? DEFAULT_OPTIONS.order) as SectionKey[]) };
   const SHIPPING = shippingRows(o.shipping);
   const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
@@ -854,6 +856,25 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
 </script>
 </body></html>`;
 
+  // Every pair of text and surface the page actually draws, checked before it can be published.
+  // A pair below AA stops publishing; a border or a backdrop that cannot be measured only warns.
+  const colourReport = audit({
+    colours: resolveColours(o as unknown as Record<string, string | undefined>, { bg: palette.bg, accent: palette.accent, ink: palette.ink, badge: palette.badge }, skin.vars),
+    numbers: {
+      h1Size: o.h1Size, h1Weight: o.h1Weight,
+      subSize: o.subSize, subWeight: o.subWeight,
+      priceSize: o.priceSize, priceWeight: o.priceWeight,
+      btnSize: o.btnSize, btnWeight: o.btnWeight,
+      badgeSize: o.badgeSize, badgeWeight: o.badgeWeight,
+      cardTextSize: o.cardTextSize, cardTextWeight: o.cardTextWeight,
+      questionSize: o.questionSize, questionWeight: o.questionWeight,
+      footerSize: o.footerSize, footerWeight: o.footerWeight,
+      trustSize: o.trustSize, trustWeight: o.trustWeight,
+      formLabelSize: o.formLabelSize, formLabelWeight: o.formLabelWeight,
+    },
+    sections: { order: o.order.includes("order"), faq: o.order.includes("faq"), rating: o.showRating !== false },
+  });
+
   // The six gates that stand between a generated page and publishing.
   const words = `${headline} ${subhead}`;
   const gates = [
@@ -863,10 +884,19 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
     { gate: "الترتيب", ok: o.order.indexOf("hero") === 0 && o.order.includes("order"), note: "الهيرو أول والصفحة فيها فورم" },
     { gate: "نصوص", ok: true, note: dropped.size ? `اتشال ${dropped.size} حرف غريب: ${[...dropped].slice(0, 6).join(" ")}` : "مفيش حرف بره العربي والإنجليزي والأرقام" },
     { gate: "الثيم", ok: true, note: `ستايل ${o.theme.toUpperCase()} على هوية المتجر` },
-    { gate: "الخط والتباين", ok: contrast(palette.ink, palette.bg) >= 4.5 && contrast(palette.accent, palette.bg) >= 4.5, note: `تباين النص ${Math.round(contrast(palette.ink, palette.bg) * 100) / 100}:1` },
+    // The palette's own pair, kept as a note: the real check is the text gate below, which reads
+    // every pair the page draws instead of the one the palette was built around.
+    { gate: "الخط", ok: true, note: `${picked.family} · تباين الباليت ${Math.round(contrast(palette.ink, palette.bg) * 100) / 100}:1` },
+    {
+      gate: "تباين النص",
+      ok: colourReport.blocking.length === 0,
+      note: colourReport.blocking.length
+        ? colourReport.blocking.map(describe).join(" · ")
+        : `${colourReport.checked} زوج نصي عدّى AA${colourReport.warnings.length ? ` · ${colourReport.warnings.length} تحذير مش مانع` : ""}`,
+    },
   ];
   // Every number on the page in one shape, applied once at the end so no section can forget it.
-  return { html: toLatinDigits(html), gates };
+  return { html: toLatinDigits(html), gates, contrastWarnings: colourReport.warnings };
 }
 
 export const OPTION_KEYS = { HEROES, GALLERIES, CHECKOUTS, POLICIES };
