@@ -12,32 +12,37 @@ import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
-const WORK = [
-  { href: "/projects", label: "المشاريع" },
-  { href: "/onboarding", label: "البداية" },
-  { href: "/dashboard", label: "نظرة عامة" },
-  { href: "/brand", label: "البراند برين" },
-  { href: "/ask", label: "توليد البرين" },
-  { href: "/chain", label: "السلسلة الـ١٤" },
-  { href: "/plan", label: "الخطة" },
-  { href: "/copy", label: "الكوبي" },
-  { href: "/landing", label: "اللاندينج" },
-  { href: "/pages", label: "الصفحات" },
-  { href: "/studio", label: "الإديتور" },
-  { href: "/outputs", label: "المخارج" },
-  { href: "/ab", label: "الاختبارات" },
-  { href: "/learning", label: "التعلّم" },
-  { href: "/decisions", label: "القرارات" },
-  { href: "/orders", label: "الأوردرات" },
+// One flow, six stages. Everything else is a tab inside its stage, a section of settings, or an
+// internal tool that opens by its link and is not a merchant's job.
+const STAGES: Array<{ href: string; label: string; hint: string }> = [
+  { href: "/projects", label: "المشروع", hint: "اختاري المشروع وابدئي" },
+  { href: "/brand", label: "البراند برين", hint: "الحقائق اللي كل حاجة بتتبني عليها" },
+  { href: "/run", label: "المحتوى", hint: "السلسلة والكوبي" },
+  { href: "/landing", label: "اللاندنج", hint: "الصفحة والإديتور" },
+  { href: "/orders", label: "الأوردرات", hint: "الطلبات والدفع عند الاستلام" },
+  { href: "/bi", label: "القياس", hint: "الأرقام والتعلّم" },
 ];
 
-const NUMBERS = [
-  { href: "/ceo", label: "نظرة المدير" },
-  { href: "/cod", label: "الدفع عند الاستلام" },
-  { href: "/bi", label: "المقاييس" },
-  { href: "/kpi", label: "مؤشرات الأداء" },
+const SETTINGS: Array<{ href: string; label: string }> = [
+  { href: "/settings", label: "إعدادات" },
+  { href: "/team", label: "الفريق" },
   { href: "/security", label: "الأمان" },
 ];
+
+// Which screens belong to which stage. A page keeps its link; it just lights up its stage.
+const STAGE_PAGES: Record<string, string[]> = {
+  "/projects": ["/projects", "/project", "/onboarding", "/dashboard", "/plan", "/decisions"],
+  "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
+  "/run": ["/run", "/runs", "/chain", "/copy", "/campaign", "/outputs", "/queue", "/peers"],
+  "/landing": ["/landing", "/pages", "/studio"],
+  "/orders": ["/orders", "/cod"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/learning", "/experiments", "/ab", "/report"],
+};
+
+function isStage(pathname: string, stage: string): boolean {
+  const pages = STAGE_PAGES[stage] ?? [stage];
+  return pages.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+}
 
 function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
   return (
@@ -68,12 +73,12 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
     <div className="flex h-full flex-col gap-6 p-4">
       <Link href="/dashboard/" className="px-3 text-base font-extrabold tracking-tight">{PRODUCT_NAME}</Link>
       <nav aria-label="التنقل الرئيسي" className="flex flex-col gap-1">
-        {WORK.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
+        {STAGES.map((item) => <RailLink key={item.href} item={item} active={isStage(pathname, item.href)} onClick={onNavigate} />)}
       </nav>
       <div className="mt-2 border-t border-line pt-4">
-        <p className="mb-2 px-3 text-[11px] font-semibold text-muted">الأرقام</p>
-        <nav className="flex flex-col gap-1" aria-label="مؤشرات الأداء">
-          {NUMBERS.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
+        <p className="mb-2 px-3 text-[11px] font-semibold text-muted">إعدادات</p>
+        <nav className="flex flex-col gap-1" aria-label="الإعدادات">
+          {SETTINGS.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
         </nav>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 px-3">

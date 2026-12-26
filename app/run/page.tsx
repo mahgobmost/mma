@@ -397,6 +397,7 @@ function Runs() {
             <button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0} className="btn btn-primary">{chain?.done ? "كمّلي السلسلة" : "شغّلي السلسلة"}</button>
           )}
           <button onClick={openReport} disabled={reportBusy || !run} className="btn btn-quiet">{reportBusy ? "بيطلع…" : "طلّع التقرير"}</button>
+          {run?.status === "done" && <Link href="/landing/" className="btn">اعملي اللاندنج</Link>}
         </>
       }
     >

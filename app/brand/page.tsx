@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { REQUIRED_FIELD_COUNT } from "@/lib/brand/required-fields";
 import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
 import { BrainEditor } from "@/components/brain-editor";
@@ -45,6 +46,9 @@ function asText(value: unknown): string {
 
 function BrandBrain() {
   const params = useSearchParams();
+  // The link to the next stage appears when the brain can actually run, not before: a button that
+  // opens a screen saying "nothing here yet" is worse than no button.
+  const [brainCount, setBrainCount] = useState<number | null>(null);
   const projectId = params.get("id") ?? "";
   const [project, setProject] = useState<Project | null>(null);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -73,6 +77,18 @@ function BrandBrain() {
     if (propRes.error) setError(propRes.error.message);
     else setProposals((propRes.data ?? []) as Proposal[]);
   }, [projectId, showAuto]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    let live = true;
+    void supabase()
+      .from("brand_brain_fields")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", projectId)
+      .is("deleted_at", null)
+      .then(({ count }) => { if (live) setBrainCount(count ?? 0); });
+    return () => { live = false; };
+  }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -162,7 +178,13 @@ function BrandBrain() {
   return (
     <Shell
       title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}
-      actions={<Link href={`/run/?id=${projectId}`} className="btn btn-quiet">افتح التشغيل</Link>}
+      actions={
+        brainCount !== null && brainCount >= REQUIRED_FIELD_COUNT ? (
+          <Link href={`/run/?id=${projectId}`} className="btn btn-quiet">اعملي المحتوى</Link>
+        ) : brainCount !== null ? (
+          <span className="text-xs text-muted">{`لسه ${Math.max(0, REQUIRED_FIELD_COUNT - brainCount)} حقل قبل ما التشغيل ينفع`}</span>
+        ) : null
+      }
     >
       {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
