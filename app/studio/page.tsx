@@ -279,8 +279,8 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
               }}
             >
               <span style={{ color: "#8b95a6", fontSize: 14, lineHeight: 1, touchAction: "none" }} title="اسحبي من هنا">⋮⋮</span>
-              <button onClick={() => move(i, -1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↑</button>
-              <button onClick={() => move(i, 1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↓</button>
+              <button onClick={() => move(i, -1)} aria-label="تحريك لأعلى" style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, width: 44, height: 44, cursor: "pointer" }}>↑</button>
+              <button onClick={() => move(i, 1)} aria-label="تحريك لأسفل" style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, width: 44, height: 44, cursor: "pointer" }}>↓</button>
               <span style={{ fontSize: 13 }}>{labels[key] ?? key}</span>
             </div>
           </div>
@@ -334,6 +334,10 @@ export default function StudioPage() {
   // canvas must not shrink with it: shrinking is what turns 14px text into something she cannot read
   // while she is editing it.
   const [frozenScale, setFrozenScale] = useState<number | null>(null);
+  // A phone is an editor too. Below this width the settings become a sheet at the bottom of the
+  // screen and the canvas keeps the top: the preview must never be a full scroll away.
+  const [narrow, setNarrow] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(true);
   const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -609,6 +613,14 @@ export default function StudioPage() {
   const contrast = auditFor(values as unknown as Record<string, unknown>);
 
   // The page order is a list of block names; the toolbar moves and removes them in that list.
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 860px)");
+    const apply = () => setNarrow(query.matches);
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
+  }, []);
+
   const orderList = (): string[] => {
     const raw = values.order;
     if (Array.isArray(raw)) return raw.map(String);
@@ -647,10 +659,25 @@ export default function StudioPage() {
       setHoverBlock({ key: block.getAttribute("data-block") ?? "", top: rect.top, left: rect.left });
     };
     const clear = () => setHoverBlock(null);
+    // A tap on a section opens it, the same as pressing «تعديل». On a phone there is no hover bar to
+    // press, so without this the canvas is a picture.
+    const onClick = (event: Event) => {
+      const target = event.target as Element | null;
+      // Typing in the form and pressing its button stay the page's own: the canvas is a page first.
+      if (target?.closest?.("input,textarea,select,a,button")) return;
+      const block = target?.closest?.("[data-block]");
+      const key = block?.getAttribute("data-block") ?? "";
+      if (!key || key === "strip") return;
+      event.preventDefault();
+      setFrozenScale(null);
+      setDrawerBlock(key);
+    };
+    doc.addEventListener("click", onClick);
     doc.addEventListener("mousemove", onMove);
     doc.addEventListener("mouseleave", clear);
     doc.addEventListener("scroll", clear, true);
     return () => {
+      doc.removeEventListener("click", onClick);
       doc.removeEventListener("mousemove", onMove);
       doc.removeEventListener("mouseleave", clear);
       doc.removeEventListener("scroll", clear, true);
@@ -770,7 +797,12 @@ export default function StudioPage() {
 
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
-      <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
+      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
+        {narrow ? (
+          <button type="button" onClick={() => setSheetOpen((was) => !was)} style={{ width: "100%", minHeight: 44, marginBottom: 8, border: "1px solid #cfd6e4", background: "#f4f6fa", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}>
+            {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
+          </button>
+        ) : null}
         {/* Every face is drawn in itself, but only the ones that reach the screen are downloaded:
             one request per visible row, not one request for the whole catalogue. */}
         {/* The editor fills the screen and draws no rail, so it needs its own way back. */}
@@ -1361,6 +1393,9 @@ export default function StudioPage() {
             </ul>
           </div>
         ) : null}
+        {contrast.blocking.length ? (
+          <button type="button" onClick={() => { setValues(schemaDefaults()); localStorage.removeItem(STORAGE_KEY); }} style={{ width: "100%", marginTop: 6, minHeight: 44, border: "1px solid #cfd6e4", background: "#fff", borderRadius: 10, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>ابدأ من الإعدادات الافتراضية</button>
+        ) : null}
         {contrast.warnings.length ? (
           <p style={{ marginTop: 10, fontSize: 11, color: "#5a6472" }}>تحذير مش مانع: {contrast.warnings.map((w) => w.pair).join(" · ")}</p>
         ) : null}
@@ -1424,9 +1459,9 @@ export default function StudioPage() {
         </div>
       </aside>
 
-      <main style={{ flex: "999 1 420px", minWidth: 0, marginLeft: drawerBlock ? "min(340px, 40vw)" : 0 }}>
+      <main style={{ flex: "999 1 420px", minWidth: 0, marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
-          {[320, 390, 768, 1280].map((option) => (
+          {(narrow ? [320, 390] : [320, 390, 768, 1280]).map((option) => (
             <button
               key={option}
               onClick={() => setWidth(option)}
@@ -1443,11 +1478,13 @@ export default function StudioPage() {
         </div>
         <div
           ref={previewRef}
-          style={{ background: "#fff", borderRadius: 14, padding: 10, overflowX: frozenScale ? "auto" : "hidden", overflowY: "hidden" }}
+          style={{ background: "#fff", borderRadius: 14, padding: narrow ? 0 : 10, overflowX: narrow || frozenScale ? "auto" : "hidden", overflowY: "hidden" }}
         >
           {(() => {
             const frameHeight = 760;
-            const fitScale = boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
+            // A phone shows the page at its real size: shrinking a 390 page to 86% turns 13px into
+            // 11px and the merchant is judging a page nobody will see. Desktop still fits the frame.
+            const fitScale = narrow ? 1 : boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
             const scale = frozenScale ?? fitScale;
             // The frame on top is the page as it is now: it stays transparent until its own document
             // has loaded, and the frame underneath is the last one that did. A slow preview therefore
@@ -1490,7 +1527,7 @@ export default function StudioPage() {
                   // section, and nothing else. Hover only - it never takes space of its own.
                   const block = BLOCK_BY_KEY[hoverBlock.key];
                   const at = orderList().indexOf(hoverBlock.key);
-                  const bar = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, font: "inherit", fontSize: 12, fontWeight: 700, padding: "6px 9px", cursor: "pointer", minHeight: 32 } as const;
+                  const bar = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, font: "inherit", fontSize: 13, fontWeight: 700, padding: "6px 10px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
                   return (
                     <div
                       style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale - 36), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 4, zIndex: 20, direction: "rtl", background: "rgba(255,255,255,.96)", border: "1px solid #e5e8ee", borderRadius: 10, padding: 4, boxShadow: "0 6px 18px rgba(0,0,0,.10)" }}
@@ -1514,9 +1551,9 @@ export default function StudioPage() {
           const block = BLOCK_BY_KEY[drawerBlock];
           if (!block) return null;
           const fieldOf = (key: string) => FIELDS.find((field) => field.key === key);
-          const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 12, padding: "7px 11px", cursor: "pointer", minHeight: 34 } as const;
+          const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 13, padding: "8px 12px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
           return (
-            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: 340, maxWidth: "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
+            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
                 <strong style={{ fontSize: 15 }}>{block.label}</strong>
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
