@@ -7,11 +7,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { rateMap, recordedRate, type ShippingRow } from "../../../../lib/orders/shipping";
+import { recordedRate } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
 
 type PageFacts = { price?: number; bundles?: Array<{ price?: number }> };
+type PageOptions = { shipping?: Record<string, number> };
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
   // read here, server-side, because the browser could say anything.
   const page = await sb.from("landing_pages").select("workspace_id,body").eq("id", landingId).maybeSingle();
   if (page.error) return NextResponse.json({ ok: false, code: "page_read_failed", message: page.error.message }, { status: 400 });
-  const row = page.data as { workspace_id?: string; body?: { facts?: PageFacts } } | null;
+  const row = page.data as { workspace_id?: string; body?: { facts?: PageFacts; options?: PageOptions } } | null;
   const workspaceId = row?.workspace_id ?? null;
   const facts = row?.body?.facts ?? null;
   if (!facts) {
@@ -64,21 +65,13 @@ export async function POST(request: Request) {
     );
   }
 
-  // Delivery comes from the merchant's table, never from the browser. A governorate she never priced
-  // is charged zero — the order still lands — and the row keeps `null` so a report reads "not
-  // recorded" instead of a zero that looks like free shipping.
-  let rate = { price: 0, recorded: false };
-  if (workspaceId) {
-    const rateRead = await sb
-      .from("shipping_rates")
-      .select("governorate,price")
-      .eq("workspace_id", workspaceId)
-      .eq("governorate", governorate)
-      .maybeSingle();
-    if (!rateRead.error && rateRead.data) {
-      rate = recordedRate(rateMap([rateRead.data as ShippingRow]), governorate);
-    }
-  }
+  // Delivery comes from the page's own published table — the exact numbers the customer was shown —
+  // never from the browser and never from a table this visitor has no right to read. The order route
+  // runs unauthenticated, so `shipping_rates` is closed to it by its own policy; the page's copy is
+  // public, is what the form displayed, and is what the customer agreed to. A governorate the
+  // merchant never priced is charged zero — the order still lands — and the row keeps `null` so a
+  // report reads "not recorded" instead of a zero that looks like free shipping.
+  const rate = recordedRate(row?.body?.options?.shipping ?? null, governorate);
 
   const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
     .filter((value) => Number.isFinite(value) && value > 0);
