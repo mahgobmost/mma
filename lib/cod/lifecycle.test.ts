@@ -95,7 +95,7 @@ describe("the stamp a move writes", () => {
   });
 
   it("offers only the moves the machine allows from here", () => {
-    expect(nextStatuses("new")).toEqual(["confirmed", "cancelled"]);
+    expect(nextStatuses("new")).toEqual(["confirmed", "shipped", "cancelled"]);
     expect(nextStatuses("shipped")).toEqual(["delivered", "returned"]);
     expect(nextStatuses("delivered")).toEqual(["returned"]);
     expect(nextStatuses("canceled")).toEqual([]);
