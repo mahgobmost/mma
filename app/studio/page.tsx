@@ -175,6 +175,33 @@ export default function StudioPage() {
   };
   const [newOpen, setNewOpen] = useState(false);
   const [newMsg, setNewMsg] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadNote, setUploadNote] = useState("");
+  // A photo from the phone goes straight into the bucket, and the URL lands in the images box.
+  async function uploadImage(file: File | null | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setUploadNote("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token ?? "";
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/landing/media", { method: "POST", headers: { authorization: `Bearer ${token}` }, body });
+      const out = (await res.json()) as { ok?: boolean; url?: string; message?: string; code?: string };
+      if (!res.ok || !out.ok || !out.url) {
+        setUploadNote(out.message || out.code || "الرفع فشل");
+        return;
+      }
+      setDraft((d) => ({ ...d, images: (d.images ? d.images.trimEnd() + "\n" : "") + out.url }));
+      setUploadNote("اترفعت");
+    } catch (error) {
+      setUploadNote(error instanceof Error ? error.message : "الرفع فشل");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   const [draft, setDraft] = useState({ name: "", price: "", wasPrice: "", storeUrl: "", headline: "", subhead: "", benefits: "", faqs: "", images: "", specs: "" });
   // Measure the preview column once per resize. A ref callback that sets state re-runs on every
   // render, which is an infinite loop (React #185) as soon as the scaled width feeds back.
@@ -560,6 +587,19 @@ export default function StudioPage() {
                       placeholder={hint}
                       style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
                     />
+                  )}
+                  {key === "images" && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploading}
+                        onChange={(event) => void uploadImage(event.target.files?.[0])}
+                        style={{ fontSize: 11, maxWidth: "100%" }}
+                      />
+                      {uploading && <span style={{ fontSize: 11, color: "#5b6470" }}>بيرفع…</span>}
+                      {!uploading && uploadNote && <span style={{ fontSize: 11, color: "#5b6470" }}>{uploadNote}</span>}
+                    </span>
                   )}
                 </label>
               ))}
