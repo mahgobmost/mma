@@ -37,20 +37,32 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, code: "no_workspace", pages: [], workspaceId: null, source }, { status: 400 });
   }
 
-  const read = await sb
+  // Ids first, then the window's rows. A page body is the whole landing; thirty-six of them came back
+  // as 1.79 MB once and the free Worker answered 503 before doing any work. The picker needs the
+  // recent pages, not the archive, so it asks for twenty ids and reads only those bodies.
+  const ids = await sb
     .from("landing_pages")
-    .select("id,headline,body")
+    .select("id")
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(20);
+  if (ids.error) return NextResponse.json({ ok: false, code: "read_failed", pages: [] }, { status: 500 });
+  const idList = ((ids.data ?? []) as Array<{ id: string }>).map((row) => row.id);
 
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", pages: [] }, { status: 500 });
+  let rows: PageRow[] = [];
+  if (idList.length) {
+    const read = await sb.from("landing_pages").select("id,headline,body").in("id", idList);
+    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", pages: [] }, { status: 500 });
+    // `.in` promises no order: the rows go back in the order the ids came in, newest first.
+    const byId = new Map(((read.data ?? []) as PageRow[]).map((row) => [row.id, row]));
+    rows = idList.map((id) => byId.get(id)).filter((row): row is PageRow => Boolean(row));
+  }
 
   return NextResponse.json({
     ok: true,
     workspaceId,
     source,
     landingId: currentId || null,
-    pages: pageOptions((read.data ?? []) as PageRow[], currentId),
+    pages: pageOptions(rows, currentId),
   });
 }
