@@ -1302,7 +1302,7 @@ export default function StudioPage() {
         </div>
       </aside>
 
-      <main style={{ flex: "999 1 420px", minWidth: 0 }}>
+      <main style={{ flex: "999 1 420px", minWidth: 0, marginLeft: drawerBlock ? "min(340px, 40vw)" : 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {[320, 390, 768, 1280].map((option) => (
             <button
