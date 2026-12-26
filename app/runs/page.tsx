@@ -38,9 +38,16 @@ function Runs() {
   const [rows, setRows] = useState<Total[]>([]);
   // Which project each run belongs to, so a stopped run can offer the way back to it.
   const [projects, setProjects] = useState<Record<string, string>>({});
+  /** Where each stalled run actually resumes: the first stage the route would run, counted 1..N. */
+  const [resumeAt, setResumeAt] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const stalled = rows.filter((run) => run.stages_pending > 0 && run.status !== "done");
+  // The same count the run page prints: everything from the first stage that will run, to the end.
+  const remaining = (run: Total) => {
+    const at = resumeAt[run.run_id];
+    return at ? run.stages_total - at + 1 : run.stages_pending;
+  };
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -63,6 +70,26 @@ function Runs() {
     if (ids.length) {
       const { data: owners } = await sb.from("runs").select("id,project_id").in("id", ids);
       setProjects(Object.fromEntries(((owners ?? []) as Array<{ id: string; project_id: string | null }>).map((row) => [row.id, row.project_id ?? ""])));
+      // The first stage that will actually run: pending, rejected, or running long enough that the
+      // route releases it. Counting only pending points one stage late — the same number the run
+      // page shows has to come from the same rule.
+      const { data: stageRows } = await sb
+        .from("run_stages")
+        .select("run_id,stage_no,status,started_at")
+        .in("run_id", ids)
+        .order("stage_no", { ascending: true });
+      const byRun: Record<string, Array<{ stage_no: number; status: string; started_at: string | null }>> = {};
+      for (const row of (stageRows ?? []) as Array<{ run_id: string; stage_no: number; status: string; started_at: string | null }>) {
+        byRun[row.run_id] = [...(byRun[row.run_id] ?? []), row];
+      }
+      const next: Record<string, number> = {};
+      for (const [runId, list] of Object.entries(byRun)) {
+        const stale = (row: { status: string; started_at: string | null }) =>
+          row.status === "running" && row.started_at !== null && Date.now() - new Date(row.started_at).getTime() > 120_000;
+        const index = list.findIndex((row) => row.status === "pending" || row.status === "rejected" || stale(row));
+        if (index >= 0) next[runId] = index + 1;
+      }
+      setResumeAt(next);
     }
     setLoading(false);
   }, []);
@@ -84,7 +111,7 @@ function Runs() {
             </strong>
             {stalled.slice(0, 3).map((run) => (
               <p key={run.run_id} className="text-xs" style={{ margin: "6px 0 0" }}>
-                {`فاضل ${run.stages_pending} مرحلة من ${run.stages_total} — ابدأ من المرحلة ${run.stages_total - run.stages_pending + 1}`}
+                {`فاضل ${remaining(run)} مرحلة من ${run.stages_total} — ابدأ من المرحلة ${resumeAt[run.run_id] ?? run.stages_total - run.stages_pending + 1}`}
                 {projects[run.run_id] ? (
                   <Link href={`/run?id=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline", fontWeight: 700 }}>كمّلي من هنا</Link>
                 ) : null}
@@ -105,7 +132,7 @@ function Runs() {
                 </div>
                 {run.stages_pending > 0 && run.status !== "done" && (
                   <div className="text-xs" style={{ color: "var(--warning, #8a5a00)" }}>
-                    {`الرن واقف وفاضل ${run.stages_pending} مرحلة — كمّلي من المرحلة ${run.stages_total - run.stages_pending + 1} من ${run.stages_total}.`}
+                    {`الرن واقف وفاضل ${remaining(run)} مرحلة — كمّلي من المرحلة ${resumeAt[run.run_id] ?? run.stages_total - run.stages_pending + 1} من ${run.stages_total}.`}
                     {projects[run.run_id] ? (
                       <Link href={`/run?id=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline" }}>كمّلي من هنا</Link>
                     ) : null}
