@@ -1,5 +1,6 @@
 // Running a plugin: it either did the thing or it says why not. Both are rows.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildRequest, parseResponse } from "./http";
 
 export type PluginRow = { id: string; workspace_id: string; organization_id: string; key: string; name: string; kind: string; config: Record<string, unknown> | null };
 export type PluginOutcome = { ok: boolean; output: unknown; error: string | null; durationMs: number };
@@ -31,6 +32,30 @@ export async function runPlugin(sb: SupabaseClient, plugin: PluginRow): Promise<
       const run = latest.data as { id: string; status: string };
       output = { run: run.id, status: run.status, url: `/report?id=${run.id}` };
       ok = true;
+    } else if (plugin.kind === "channel" || plugin.kind === "tool") {
+      // A channel or a tool reaches outside. The request is built from the plugin's own config and
+      // refused unless that config names the host, the method and where the credential lives; with
+      // PLUGIN_HTTP off this path returns the reason and nothing leaves the building.
+      const built = buildRequest((plugin.config ?? {}) as Parameters<typeof buildRequest>[0], {
+        workspace_id: plugin.workspace_id,
+        plugin: plugin.key,
+        at: new Date().toISOString(),
+      });
+      if (!built.ok) {
+        error = built.reason;
+      } else {
+        const response = await fetch(built.url, {
+          method: built.method,
+          headers: built.headers,
+          body: built.body,
+          signal: AbortSignal.timeout(built.timeoutMs),
+        });
+        const text = await response.text();
+        const outcome = parseResponse(response.status, text);
+        ok = outcome.ok;
+        output = outcome.output;
+        error = outcome.error;
+      }
     } else {
       error = `نوع «${plugin.kind}» لسه مش موصول بمزوّد — البلاگن مسجل بس مش بينفّذ.`;
     }
