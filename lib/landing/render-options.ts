@@ -8,6 +8,7 @@ import { discountPercent } from "./product";
 import { pageText } from "./copy";
 import { TYPE_ELEMENTS } from "./schema";
 import { THEME_CSS } from "./theme";
+import { toIsoDate } from "./datetime";
 export { THEME_CSS };
 import { auditFor, describe } from "./a11y";
 import type { Issue } from "./a11y";
@@ -251,6 +252,9 @@ export function renderLanding(
   const colorVars = `--stripBg:${o.stripBg || "var(--accent)"};--stripInk:${o.stripInk || "#fff"};--headerBg:${o.headerBg || "transparent"};--headerInk:${o.headerInk || "var(--ink)"};--footerBg:${o.footerBg || "transparent"};--footerInk:${o.footerInk || "var(--muted)"};--btnBg:${o.btnBg || "var(--accent)"};--btnInk:${o.btnInk || "#fff"};--btnHoverBg:${o.btnHoverBg || "var(--accent)"};--priceNow:${o.priceNow || "var(--ink)"};--priceWas:${o.priceWas || "var(--muted)"};--offBg:${o.offBg || "var(--badge)"};--offInk:${o.offInk || "#fff"};--ratingInk:${o.ratingInk || "var(--muted)"};--cardBg:${o.cardBg || "var(--panel)"};--cardBorder:${o.cardBorder || "var(--line)"};--inputBg:${o.inputBg || "#ffffff"};--inputInk:${o.inputInk || "var(--ink)"};--inputBorder:${o.inputBorder || "var(--line)"};--shadowInk:${o.shadowInk || "rgba(0,0,0,.12)"};--demobadgeInk:${o.demobadgeInk || "var(--muted)"};--trustInk:${o.trustInk || "var(--muted)"};--faqInk:${o.faqInk || "var(--ink)"};--stickyBg:${o.stickyBg || "#ffffff"};`;
   const font = { key: o.font, label: picked.family, href: fontHref(picked), family: `"${picked.family}"`, script: picked.arabic ? "ar" : "la" } as const;
   const off = discountPercent(facts.price, facts.wasPrice);
+  // The clock runs off one reading of the merchant's date, so the hero and the offer block can never
+  // disagree about whether the offer has ended.
+  const endsAt = toIsoDate(o.offerEndsAt);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
   const dropped = new Set<string>();
   const clean = (t: string): string => cleanText(t, dropped);
@@ -385,7 +389,7 @@ export function renderLanding(
     ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false || !facts.wasPrice ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>` : ""}
     ${facts.rating && showRating ? `<div class="rating">${esc(T("hero.rating", { value: facts.rating.value, count: facts.rating.count }))}</div>` : ""}
     ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
-    ${o.showCountdown !== false && o.offerEndsAt && new Date(o.offerEndsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(o.offerEndsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
+    ${o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
   </div>
 </section>
@@ -410,7 +414,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     <div class="now">${esc(money(facts.price, facts.currency))}</div>
     ${facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off">${off}%-</span>` : ""}</div>` : ""}
     ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
-    ${o.showCountdown !== false && o.offerEndsAt && new Date(o.offerEndsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(o.offerEndsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
+    ${o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
     <a class="cta" href="#order">${cta(0)}</a>
   </div></section>`,
     specs: `<section><h2>${esc(T("features.specs_title"))}</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,

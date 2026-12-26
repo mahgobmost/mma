@@ -12,6 +12,7 @@ import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
 import { sentence } from "@/lib/ui/messages";
 import { auditFor, describe as say } from "@/lib/landing/a11y";
+import { toIsoDate } from "@/lib/landing/datetime";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -115,6 +116,17 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
+// A date box that cannot read what she typed must say so. A section that quietly disappears is the
+// worst answer: she retypes it, then decides the block is broken.
+function dateHint(key: string, value: string): { tone: "bad" | "muted"; text: string } | null {
+  if (key !== "offerEndsAt") return null;
+  const when = "من غير وقت → بيقف ٩ بالليل.";
+  const text = value.trim();
+  if (!text) return { tone: "muted", text: `من غير تاريخ مفيش عدّاد. ${when}` };
+  if (toIsoDate(text)) return { tone: "muted", text: when };
+  return { tone: "bad", text: `التاريخ مش مفهوم — اكتبه 26/12/2026 21:00 أو 2026-12-26T21:00. ${when}` };
+}
+
 function Control({ field, value, onChange }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
@@ -182,7 +194,13 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
       }
       if (draft !== null && draft !== String(value)) onChange(draft);
     };
-    return <input value={shown} onChange={(e) => type(e.target.value)} onBlur={flush} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }} />;
+    const hint = dateHint(field.key, shown);
+    return (
+      <div>
+        <input value={shown} onChange={(e) => type(e.target.value)} onBlur={flush} style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid #cfd6e4", font: "inherit" }} />
+        {hint ? <small style={{ display: "block", marginTop: 4, color: hint.tone === "bad" ? "#a11" : "#5a6472" }}>{hint.text}</small> : null}
+      </div>
+    );
   }
   if (field.type === "order") {
     const list = Array.isArray(value) ? value : [];
