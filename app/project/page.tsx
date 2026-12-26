@@ -154,10 +154,12 @@ function BrandBrain() {
 
       <section className="mb-8 grid grid-cols-2 gap-px border border-line bg-[var(--border)] sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
         {[
-          { label: "الاكتمال", value: `${stats.pct}%` },
-          { label: "حقول مكتملة", value: `${stats.done}` },
-          { label: "حقول ناقصة", value: `${missingCount}` },
-          { label: "أقسام", value: `${sections.length}` },
+          // The headline number is the share of the fields a person can answer today: the rest
+          // wait for real campaign results and nobody can fill them on day one.
+          { label: "الاكتمال (اللي يتعبّى دلوقتي)", value: `${stats.fillablePct}%` },
+          { label: "مكتمل من القابل للتعبئة", value: `${stats.fillableDone} / ${stats.fillableTotal}` },
+          { label: "بيستنى بيانات حملات", value: `${stats.waitsForCampaign}` },
+          { label: "الاكتمال الكلي", value: `${stats.done} / ${stats.total}` },
         ].map((s) => (
           <div key={s.label} className="bg-[var(--card)] px-4 py-3">
             <div className="stat-label">{s.label}</div>

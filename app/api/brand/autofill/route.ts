@@ -44,9 +44,8 @@ export async function POST(request: Request) {
   const rawUrl = body.url?.trim();
   const pasted = (body.text ?? "").trim();
   if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
-  if (!rawUrl && pasted.length < 40) {
-    return fail(400, "missing_source", "مفيش لينك ولا نص كفاية في الطلب — الصق كلام صفحة المنتج أو حط اللينك.");
-  }
+  // No link and no pasted text is not a dead end any more: the project's own published pages are
+  // the owner's words, already approved and already on the site, so they are read as the source.
 
   let url = rawUrl ?? "";
   if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
@@ -77,10 +76,33 @@ export async function POST(request: Request) {
   // Held in a local: the awaits below lose the narrowing on `project.data`.
   const projectRow = project.data as { id: string; workspace_id: string; organization_id: string; product_name: string | null };
 
+  // The brand's own published pages, when nothing else was handed in. Their text is the words
+  // the owner already shipped, so a proposal built from them quotes the owner, not a guess.
+  let sourceLabel = pastedSource;
+  let sourceText = pasted;
+  if (!url && !sourceLabel) {
+    const pages = await sb.from("landing_pages").select("body").eq("project_id", projectId).limit(20);
+    if (pages.error) return fail(400, "pages_read_failed", pages.error.message);
+    const texts: string[] = [];
+    for (const row of (pages.data ?? []) as Array<{ body: { html?: string } | null }>) {
+      const pageHtml = row.body?.html ?? "";
+      const text = pageHtml
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text.length > 40) texts.push(text);
+    }
+    if (!texts.length) return fail(400, "missing_source", "مفيش لينك ولا نص ولا صفحات منشورة نقرا منها — الصق كلام صفحة المنتج أو حط اللينك.");
+    sourceText = texts.join("\n\n").slice(0, 12000);
+    sourceLabel = "صفحاتك المنشورة";
+  }
+
   // The page itself. A page that will not load is a fact to report, not a reason to invent.
   let html = "";
-  if (pastedSource) {
-    const escaped = pasted
+  if (sourceLabel) {
+    const escaped = sourceText
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
@@ -91,7 +113,7 @@ export async function POST(request: Request) {
       .map((line) => `<p>${line}</p>`)
       .join("");
     html = `<html dir="rtl"><head><title>${body.productName ?? ""}</title></head><body>${paragraphs}</body></html>`;
-    url = "https://pasted.local/";
+    url = sourceLabel === "صفحاتك المنشورة" ? "https://published.local/" : "https://pasted.local/";
   } else {
     try {
       const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html,*/*" }, redirect: "follow" });

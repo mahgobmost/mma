@@ -1,5 +1,18 @@
 export type FieldType = "text" | "longtext" | "list";
-export type FieldDef = { key: string; label: string; type: FieldType; question: string; columns?: { key: string; label: string }[] };
+export type FieldDef = {
+  key: string;
+  label: string;
+  type: FieldType;
+  question: string;
+  columns?: { key: string; label: string }[];
+  /**
+   * True for a field that can only be answered by real campaign results: what won, what lost,
+   * what a past campaign spent. Nobody can fill it on day one, so it is counted apart from the
+   * fields a person can fill now — otherwise the meter shows a gap no one can close and an empty
+   * field looks like laziness instead of missing evidence.
+   */
+  waitsForCampaign?: boolean;
+};
 export type SectionDef = { key: string; label: string; fields: FieldDef[] };
 
 export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
@@ -74,26 +87,26 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "pricing_rules", label: "قواعد التسعير", type: "longtext", question: "إيه قواعد التسعير؟" },
     { key: "discount_rules", label: "قواعد الخصم", type: "longtext", question: "إيه قواعد الخصم؟" } ] },
   { key: "creative", label: "مكتبة الكريتيف", fields: [
-    { key: "winning_hooks", label: "هوكات كاسبة", type: "longtext", question: "إيه الهوكات اللي اشتغلت (بالدليل)؟" },
-    { key: "winning_angles", label: "انجلز كاسبة", type: "longtext", question: "إيه الانجلز اللي اشتغلت؟" },
-    { key: "winning_ctas", label: "CTA كاسب", type: "longtext", question: "إيه الـCTA اللي اشتغل؟" },
-    { key: "winning_concepts", label: "كونسبتس كاسبة", type: "longtext", question: "إيه الكونسبتس اللي اشتغلت؟" },
-    { key: "formats", label: "الفورماتس", type: "longtext", question: "إيه الفورماتس المتاحة؟" },
-    { key: "visual_styles", label: "ستايلات بصرية", type: "longtext", question: "إيه الستايل البصري؟" },
-    { key: "losing_hooks", label: "هوكات فاشلة", type: "longtext", question: "إيه الهوكات اللي فشلت؟" },
-    { key: "losing_creatives", label: "كريتيفات فاشلة", type: "longtext", question: "إيه الكريتيفات اللي فشلت؟" },
-    { key: "losing_angles", label: "انجلز فاشلة", type: "longtext", question: "إيه الانجلز اللي فشلت؟" } ] },
-  { key: "campaigns", label: "ذاكرة الحملات", fields: [
+    { key: "winning_hooks", waitsForCampaign: true, label: "هوكات كاسبة", type: "longtext", question: "إيه الهوكات اللي اشتغلت (بالدليل)؟" },
+    { key: "winning_angles", waitsForCampaign: true, label: "انجلز كاسبة", type: "longtext", question: "إيه الانجلز اللي اشتغلت؟" },
+    { key: "winning_ctas", waitsForCampaign: true, label: "CTA كاسب", type: "longtext", question: "إيه الـCTA اللي اشتغل؟" },
+    { key: "winning_concepts", waitsForCampaign: true, label: "كونسبتس كاسبة", type: "longtext", question: "إيه الكونسبتس اللي اشتغلت؟" },
+    { key: "formats", waitsForCampaign: true, label: "الفورماتس", type: "longtext", question: "إيه الفورماتس المتاحة؟" },
+    { key: "visual_styles", waitsForCampaign: true, label: "ستايلات بصرية", type: "longtext", question: "إيه الستايل البصري؟" },
+    { key: "losing_hooks", waitsForCampaign: true, label: "هوكات فاشلة", type: "longtext", question: "إيه الهوكات اللي فشلت؟" },
+    { key: "losing_creatives", waitsForCampaign: true, label: "كريتيفات فاشلة", type: "longtext", question: "إيه الكريتيفات اللي فشلت؟" },
+    { key: "losing_angles", waitsForCampaign: true, label: "انجلز فاشلة", type: "longtext", question: "إيه الانجلز اللي فشلت؟" } ] },
+  { key: "campaigns", waitsForCampaign: true, label: "ذاكرة الحملات", fields: [
     { key: "campaigns", label: "الحملات", type: "list", question: "إيه الحملات السابقة بأرقامها؟", columns: [
       { key: "name", label: "الحملة" }, { key: "objective", label: "الهدف" }, { key: "audience", label: "الجمهور" },
       { key: "spend", label: "الصرف" }, { key: "ctr", label: "CTR" }, { key: "cpm", label: "CPM" },
       { key: "cpa", label: "CPA" }, { key: "cvr", label: "CVR" }, { key: "roas", label: "ROAS" },
       { key: "results", label: "النتائج" }, { key: "lessons", label: "الدروس" } ] } ] },
   { key: "learning", label: "ذاكرة التعلّم", fields: [
-    { key: "what_worked", label: "اللي اشتغل", type: "longtext", question: "إيه اللي اشتغل فعلًا؟" },
-    { key: "why", label: "ليه", type: "longtext", question: "ليه اشتغل؟" },
-    { key: "evidence", label: "الدليل", type: "longtext", question: "إيه الدليل؟" },
-    { key: "recommendation", label: "التوصية", type: "longtext", question: "إيه التوصية الجاية؟" } ] },
+    { key: "what_worked", waitsForCampaign: true, label: "اللي اشتغل", type: "longtext", question: "إيه اللي اشتغل فعلًا؟" },
+    { key: "why", waitsForCampaign: true, label: "ليه", type: "longtext", question: "ليه اشتغل؟" },
+    { key: "evidence", waitsForCampaign: true, label: "الدليل", type: "longtext", question: "إيه الدليل؟" },
+    { key: "recommendation", waitsForCampaign: true, label: "التوصية", type: "longtext", question: "إيه التوصية الجاية؟" } ] },
 ];
 
 export const ALL_FIELDS = BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => ({ ...f, section: s.key })));

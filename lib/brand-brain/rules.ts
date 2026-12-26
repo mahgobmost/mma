@@ -12,7 +12,7 @@ export type FieldRow = {
   version?: number;
 };
 
-export type FieldDefLike = { key: string; label: string; question: string };
+export type FieldDefLike = { key: string; label: string; question: string; waitsForCampaign?: boolean };
 export type SectionLike = { key: string; label: string; fields: FieldDefLike[] };
 
 export const TAG_LABELS: Record<Tag, string> = { FACT: "حقيقة", INFERENCE: "استنتاج", ASSUMPTION: "افتراض", MISSING: "ناقص" };
@@ -32,16 +32,45 @@ export function isComplete(row: FieldRow | undefined): boolean {
   return !isEmptyValue(row.value);
 }
 
+/**
+ * How much of the brain is answered. Two numbers, because they mean different things: the
+ * overall share, and the share of the fields a person can answer today. A field that waits for
+ * real campaign results (what won, what a past campaign spent) is never a gap the owner can
+ * close, so counting it in the same percentage makes the meter accuse them of missing work they
+ * cannot do yet. `fillable` is the honest one to show next to the count.
+ */
 export function completeness(rows: FieldRow[], sections: SectionLike[]) {
   const byKey = new Map(rows.map((r) => [`${r.section_key}.${r.field_key}.${r.item_key}`, r]));
   const perSection = sections.map((s) => {
     const total = s.fields.length;
     const done = s.fields.filter((f) => isComplete(byKey.get(`${s.key}.${f.key}.default`))).length;
-    return { key: s.key, label: s.label, total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+    const fillableTotal = s.fields.filter((f) => !f.waitsForCampaign).length;
+    const fillableDone = s.fields.filter((f) => !f.waitsForCampaign && isComplete(byKey.get(`${s.key}.${f.key}.default`))).length;
+    return {
+      key: s.key,
+      label: s.label,
+      total,
+      done,
+      pct: total ? Math.round((done / total) * 100) : 0,
+      fillableTotal,
+      fillableDone,
+      fillablePct: fillableTotal ? Math.round((fillableDone / fillableTotal) * 100) : 0,
+    };
   });
   const total = perSection.reduce((a, s) => a + s.total, 0);
   const done = perSection.reduce((a, s) => a + s.done, 0);
-  return { sections: perSection, total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+  const fillableTotal = perSection.reduce((a, s) => a + s.fillableTotal, 0);
+  const fillableDone = perSection.reduce((a, s) => a + s.fillableDone, 0);
+  return {
+    sections: perSection,
+    total,
+    done,
+    pct: total ? Math.round((done / total) * 100) : 0,
+    fillableTotal,
+    fillableDone,
+    fillablePct: fillableTotal ? Math.round((fillableDone / fillableTotal) * 100) : 0,
+    waitsForCampaign: total - fillableTotal,
+  };
 }
 
 export function missingFields(rows: FieldRow[], sections: SectionLike[]) {
