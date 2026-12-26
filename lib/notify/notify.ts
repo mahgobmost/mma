@@ -12,7 +12,8 @@ export type NotifyEvent =
   | "performance_drop"
   | "optimization_ready"
   | "run_finished"
-  | "run_failed";
+  | "run_failed"
+  | "new_order";
 
 export type NotifyInput = {
   workspaceId: string;
