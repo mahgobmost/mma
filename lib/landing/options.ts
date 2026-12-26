@@ -2,7 +2,10 @@
 // generator can produce is counted from the lists rather than claimed. Nothing here invents
 // content: each option changes arrangement, wording drawn from the product's own facts, or colour.
 
-export type FontKey = "cairo" | "tajawal" | "almarai" | "plex" | "kufi";
+export type FontKey =
+  | "cairo" | "tajawal" | "almarai" | "plex" | "kufi" | "rubik" | "readex" | "naskh"
+  | "amiri" | "messiri" | "changa" | "baloo" | "alexandria" | "notosansar"
+  | "inter" | "manrope" | "poppins" | "dmsans" | "grotesk" | "playfair" | "lora" | "montserrat";
 export type GalleryKey = "large" | "grid" | "thumbs";
 export type HeroKey = "split" | "full" | "stacked";
 export type CheckoutKey = "one" | "bundleTop" | "two" | "coupon";
@@ -11,13 +14,39 @@ export type ButtonSize = "md" | "lg" | "xl";
 export type ButtonRadius = "sharp" | "soft" | "pill";
 export type ButtonTone = "solid" | "outline";
 
-export const FONTS: Array<{ key: FontKey; label: string; href: string; family: string }> = [
-  { key: "cairo", label: "Cairo", href: "family=Cairo:wght@400;600;700;800", family: '"Cairo"' },
-  { key: "tajawal", label: "Tajawal", href: "family=Tajawal:wght@400;500;700;800", family: '"Tajawal"' },
-  { key: "almarai", label: "Almarai", href: "family=Almarai:wght@400;700;800", family: '"Almarai"' },
-  { key: "plex", label: "IBM Plex Sans Arabic", href: "family=IBM+Plex+Sans+Arabic:wght@400;600;700", family: '"IBM Plex Sans Arabic"' },
-  { key: "kufi", label: "Noto Kufi Arabic", href: "family=Noto+Kufi+Arabic:wght@400;600;700", family: '"Noto Kufi Arabic"' },
+export type FontScript = "ar" | "la" | "both";
+
+// Arabic first, because the page is Arabic and a Latin face that cannot draw it is not a choice.
+// Each row carries its own Google Fonts request, so the published page loads only the face it uses.
+export const FONTS: Array<{ key: FontKey; label: string; href: string; family: string; script: FontScript }> = [
+  { key: "cairo", label: "Cairo", href: "family=Cairo:wght@400;600;700;800", family: '"Cairo"', script: "ar" },
+  { key: "tajawal", label: "Tajawal", href: "family=Tajawal:wght@400;500;700;800", family: '"Tajawal"', script: "ar" },
+  { key: "almarai", label: "Almarai", href: "family=Almarai:wght@400;700;800", family: '"Almarai"', script: "ar" },
+  { key: "plex", label: "IBM Plex Sans Arabic", href: "family=IBM+Plex+Sans+Arabic:wght@400;600;700", family: '"IBM Plex Sans Arabic"', script: "ar" },
+  { key: "kufi", label: "Noto Kufi Arabic", href: "family=Noto+Kufi+Arabic:wght@400;600;700", family: '"Noto Kufi Arabic"', script: "ar" },
+  { key: "rubik", label: "Rubik", href: "family=Rubik:wght@400;600;700;800", family: '"Rubik"', script: "both" },
+  { key: "readex", label: "Readex Pro", href: "family=Readex+Pro:wght@400;600;700", family: '"Readex Pro"', script: "both" },
+  { key: "naskh", label: "Noto Naskh Arabic", href: "family=Noto+Naskh+Arabic:wght@400;600;700", family: '"Noto Naskh Arabic"', script: "ar" },
+  { key: "amiri", label: "Amiri", href: "family=Amiri:wght@400;700", family: '"Amiri"', script: "ar" },
+  { key: "messiri", label: "El Messiri", href: "family=El+Messiri:wght@400;600;700", family: '"El Messiri"', script: "ar" },
+  { key: "changa", label: "Changa", href: "family=Changa:wght@400;600;700", family: '"Changa"', script: "ar" },
+  { key: "baloo", label: "Baloo Bhaijaan 2", href: "family=Baloo+Bhaijaan+2:wght@400;600;700;800", family: '"Baloo Bhaijaan 2"', script: "ar" },
+  { key: "alexandria", label: "Alexandria", href: "family=Alexandria:wght@400;600;700", family: '"Alexandria"', script: "both" },
+  { key: "notosansar", label: "Noto Sans Arabic", href: "family=Noto+Sans+Arabic:wght@400;600;700", family: '"Noto Sans Arabic"', script: "ar" },
+  { key: "inter", label: "Inter", href: "family=Inter:wght@400;600;700;800", family: '"Inter"', script: "la" },
+  { key: "manrope", label: "Manrope", href: "family=Manrope:wght@400;600;700;800", family: '"Manrope"', script: "la" },
+  { key: "poppins", label: "Poppins", href: "family=Poppins:wght@400;600;700;800", family: '"Poppins"', script: "la" },
+  { key: "dmsans", label: "DM Sans", href: "family=DM+Sans:wght@400;600;700", family: '"DM Sans"', script: "la" },
+  { key: "grotesk", label: "Space Grotesk", href: "family=Space+Grotesk:wght@400;600;700", family: '"Space Grotesk"', script: "la" },
+  { key: "playfair", label: "Playfair Display", href: "family=Playfair+Display:wght@400;600;700", family: '"Playfair Display"', script: "la" },
+  { key: "lora", label: "Lora", href: "family=Lora:wght@400;600;700", family: '"Lora"', script: "la" },
+  { key: "montserrat", label: "Montserrat", href: "family=Montserrat:wght@400;600;700;800", family: '"Montserrat"', script: "la" },
 ];
+
+/** The faces that can draw Arabic, which is what the page is written in. */
+export const ARABIC_FONTS = FONTS.filter((font) => font.script !== "la");
+/** The faces that can draw Latin: the price and the brand name are often set in one. */
+export const LATIN_FONTS = FONTS.filter((font) => font.script !== "ar");
 
 export const HEROES: HeroKey[] = ["split", "full", "stacked"];
 export const GALLERIES: GalleryKey[] = ["large", "grid", "thumbs"];

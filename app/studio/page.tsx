@@ -3,7 +3,9 @@
 // lib/landing/schema.ts and nothing here changes. Settings are kept in the browser, the preview is
 // live, and publishing goes through the gates.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FIELDS, GROUPS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
+import { FIELDS, GROUPS, TYPE_ELEMENTS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
+import { STORE_PRESET, suggestionsFor } from "@/lib/landing/storePreset";
+import { FONTS } from "@/lib/landing/options";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
@@ -169,6 +171,9 @@ export default function StudioPage() {
   const [sourceId, setSourceId] = useState("d14b6f96-738b-4dbe-969e-9fb017851bad");
   const [values, setValues] = useState<Values>(() => schemaDefaults());
   const [openGroup, setOpenGroup] = useState("identity");
+  // The per-element panel: one element open at a time, because eleven open rows is a pile again.
+  const [openElement, setOpenElement] = useState("h1");
+  const [fontQuery, setFontQuery] = useState("");
   const [width, setWidth] = useState(390);
   const [publishing, setPublishing] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
@@ -577,6 +582,8 @@ export default function StudioPage() {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
       <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
+        {/* The font list is drawn in its own faces, so the sheet is loaded once for the panel. */}
+        <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?${FONTS.map((font) => font.href).join("&")}&display=swap`} />
         {/* The editor fills the screen and draws no rail, so it needs its own way back. */}
         <a href="/pages/" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, marginBottom: 8, fontSize: 13, color: "#00163A", textDecoration: "none", fontWeight: 700 }}>← الصفحات</a>
         <button
@@ -806,8 +813,140 @@ export default function StudioPage() {
           )}
         </div>
 
+        {openArea === "identity" && (
+          <div style={{ borderTop: "1px solid #eef1f6", paddingTop: 10, marginBottom: 10 }}>
+            <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>الخط</p>
+            <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 6px" }}>
+              {FONTS.length} خط · عربي ولاتيني · كل خط مكتوب بنفسه عشان تشوفيه قبل ما تختاريه
+            </p>
+            <input
+              value={fontQuery}
+              onChange={(e) => setFontQuery(e.target.value)}
+              placeholder="دوّري باسم الخط: Cairo · Amiri · Inter"
+              style={{ width: "100%", padding: 7, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 12, marginBottom: 6 }}
+            />
+            <div style={{ maxHeight: 190, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+              {FONTS.filter((font) => font.label.toLowerCase().includes(fontQuery.trim().toLowerCase())).map((font) => {
+                const on = String(values.font) === font.key;
+                return (
+                  <button
+                    key={font.key}
+                    onClick={() => set("font", font.key)}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      textAlign: "right",
+                      border: "none",
+                      borderBottom: "1px solid #f4f6fa",
+                      background: on ? "#f2f6ff" : "#fff",
+                      padding: "7px 10px",
+                      cursor: "pointer",
+                      font: "inherit",
+                    }}
+                  >
+                    <span style={{ display: "block", fontFamily: font.family, fontSize: 16, fontWeight: on ? 800 : 400, color: "#0b1220" }}>
+                      {font.label} — ساعتك الجديدة
+                    </span>
+                    <span style={{ display: "block", fontFamily: font.family, fontSize: 11, color: "#5a6472", direction: "ltr", textAlign: "right" }}>
+                      {font.label} — your new watch {font.script === "la" ? "(لاتيني)" : font.script === "both" ? "(الاتنين)" : "(عربي)"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {openArea === "identity" && (
+          <div style={{ borderTop: "1px solid #eef1f6", paddingTop: 10, marginBottom: 10 }}>
+            <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>لكل عنصر</p>
+            <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 8px" }}>
+              {TYPE_ELEMENTS.length} عنصر · ٣ كنترولات لكل واحد (حجم · لون · وزن) و٣ اقتراحات جاهزة، والباقي تحت «متقدم».
+            </p>
+            {TYPE_ELEMENTS.map((element) => {
+              const sizeKey = `${element.key}Size`;
+              const weightKey = `${element.key}Weight`;
+              const colorKey = element.colorKey ?? `${element.key}Color`;
+              const sizeField = FIELDS.find((f) => f.key === sizeKey);
+              const weightField = FIELDS.find((f) => f.key === weightKey);
+              const colorField = FIELDS.find((f) => f.key === colorKey);
+              if (!sizeField || !weightField || !colorField) return null;
+              const size = Number(values[sizeKey] ?? sizeField.value);
+              const color = String(values[colorKey] ?? colorField.value);
+              const weight = String(values[weightKey] ?? weightField.value);
+              const isOpen = openElement === element.key;
+              const sizePicks = suggestionsFor(size, 6, sizeField.min ?? 10, sizeField.max ?? 64);
+              const colorPicks = Array.from(new Set([STORE_PRESET.colors.accent, STORE_PRESET.colors.ink, STORE_PRESET.colors.muted]));
+              const weightPicks = ["400", "700", "800"];
+              const chip = (text: string, on: boolean, onClick: () => void, key: string) => (
+                <button
+                  key={key}
+                  onClick={onClick}
+                  style={{
+                    border: "1px solid " + (on ? "#00163A" : "#dde3ee"),
+                    background: on ? "#00163A" : "#fff",
+                    color: on ? "#fff" : "#00163A",
+                    borderRadius: 999,
+                    padding: "2px 9px",
+                    font: "inherit",
+                    fontSize: 11,
+                    cursor: "pointer",
+                  }}
+                >
+                  {text}
+                </button>
+              );
+              return (
+                <div key={element.key} style={{ border: "1px solid #eef1f6", borderRadius: 10, padding: "6px 10px", marginBottom: 6 }}>
+                  <button
+                    onClick={() => setOpenElement(isOpen ? "" : element.key)}
+                    style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: "4px 0", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer" }}
+                  >
+                    <span>{element.label}</span>
+                    <span style={{ color: "#5a6472", fontSize: 11, fontWeight: 400 }}>{isOpen ? "−" : `${size}px · ${color}`}</span>
+                  </button>
+                  {isOpen && (
+                    <div style={{ paddingBottom: 6 }}>
+                      <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
+                        الحجم
+                        <Control field={sizeField} value={values[sizeKey] ?? sizeField.value} onChange={(v) => set(sizeKey, v)} />
+                      </label>
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
+                        {sizePicks.map((pick) => chip(`${pick}px`, pick === size, () => set(sizeKey, pick), `s${pick}`))}
+                      </div>
+                      <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
+                        اللون
+                        <Control field={colorField} value={values[colorKey] ?? colorField.value} onChange={(v) => set(colorKey, v)} />
+                      </label>
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
+                        {colorPicks.map((pick) => chip(pick, pick.toLowerCase() === color.toLowerCase(), () => set(colorKey, pick), `c${pick}`))}
+                      </div>
+                      <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
+                        الوزن
+                        <Control field={weightField} value={values[weightKey] ?? weightField.value} onChange={(v) => set(weightKey, v)} />
+                      </label>
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
+                        {weightPicks.map((pick) => chip(pick, pick === weight, () => set(weightKey, pick), `w${pick}`))}
+                      </div>
+                      <details>
+                        <summary style={{ fontSize: 11, color: "#5a6472", cursor: "pointer" }}>متقدم — {element.selector}</summary>
+                        <p style={{ fontSize: 11, color: "#5a6472", margin: "6px 0 0" }}>
+                          العنصر ده بيتحكم في <code dir="ltr">{element.selector}</code> في الصفحة المنشورة. التباعد والظل والحدود لكل عنصر جايين في الدفعة اللي بعدها.
+                        </p>
+                      </details>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {GROUPS.filter((group) => areaOf(group.key) === openArea).map((group) => {
-          const fields = FIELDS.filter((f) => f.group === group.key);
+          // The per-element fields are drawn by the panel above; the type group keeps only the
+          // rhythm fields, so no control appears twice.
+          const perElement = new Set(TYPE_ELEMENTS.flatMap((el) => [`${el.key}Size`, `${el.key}Weight`, el.colorKey ?? `${el.key}Color`]));
+          const fields = FIELDS.filter((f) => f.group === group.key && !(group.key === "type" && perElement.has(f.key)));
           const isOpen = openGroup === group.key;
           return (
             <div key={group.key} style={{ borderTop: "1px solid #eef1f6" }}>

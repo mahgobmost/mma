@@ -6,6 +6,7 @@ import { renderLanding, type RenderOptions } from "../../../../lib/landing/rende
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides } from "../../../../lib/landing/copy";
+import { TYPE_ELEMENTS } from "../../../../lib/landing/schema";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
@@ -59,15 +60,16 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showSticky: bool("showSticky", true),
     askAddress: bool("askAddress", true),
     video: params.get("video") || null,
-    // Per-element typography travels as its own keys, so the preview shows exactly what publish would.
+    // Per-element typography travels as its own keys, so the preview shows exactly what publish
+    // would. The list is the schema's own, so a new element cannot be missing from the preview.
     ...((): Record<string, string | number> => {
       const out: Record<string, string | number> = {};
-      for (const element of ["h1", "sub", "price", "badge", "btn", "trust"]) {
-        const size = num(`${element}Size`, NaN);
-        if (Number.isFinite(size)) out[`${element}Size`] = size;
-        const weight = params.get(`${element}Weight`);
-        if (weight) out[`${element}Weight`] = weight;
-        const colorKey = element === "badge" ? "badgeColor2" : `${element}Color`;
+      for (const element of TYPE_ELEMENTS) {
+        const size = num(`${element.key}Size`, NaN);
+        if (Number.isFinite(size)) out[`${element.key}Size`] = size;
+        const weight = params.get(`${element.key}Weight`);
+        if (weight) out[`${element.key}Weight`] = weight;
+        const colorKey = element.colorKey ?? `${element.key}Color`;
         const color = params.get(colorKey);
         if (color) out[colorKey] = color;
       }

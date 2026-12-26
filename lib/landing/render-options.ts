@@ -6,6 +6,7 @@ import type { ProductFacts, LandingCopy } from "./product";
 import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
+import { TYPE_ELEMENTS } from "./schema";
 import {
   CHECKOUTS,
   FONTS,
@@ -63,13 +64,18 @@ export type RenderOptions = {
   showWhatsapp?: boolean;
   showSticky?: boolean;
   askAddress?: boolean;
-  /** Per-element typography: size, weight and colour for the six elements the merchant edits most. */
+  /** Per-element typography: size, weight and colour for every element the merchant can set. */
   h1Size?: number; h1Weight?: string; h1Color?: string;
   subSize?: number; subWeight?: string; subColor?: string;
   priceSize?: number; priceWeight?: string; priceColor?: string;
   badgeSize?: number; badgeWeight?: string; badgeColor2?: string;
   btnSize?: number; btnWeight?: string; btnColor?: string;
   trustSize?: number; trustWeight?: string; trustColor?: string;
+  h2Size?: number; h2Weight?: string; h2Color?: string;
+  cardTextSize?: number; cardTextWeight?: string; cardTextColor?: string;
+  questionSize?: number; questionWeight?: string; questionColor?: string;
+  footerSize?: number; footerWeight?: string; footerColor?: string;
+  formLabelSize?: number; formLabelWeight?: string; formLabelColor?: string;
   /** Wave 1 of the imported settings: the colours, type rhythm and spacing a page needs. */
   lineColor?: string; panelColor?: string; softColor?: string; linkColor?: string;
   h1LineHeight?: number; h1Spacing?: number;
@@ -260,14 +266,15 @@ export function renderLanding(
     const parts = [size ? `font-size:min(${size}px,9vw)` : "", weight ? `font-weight:${weight}` : "", color ? `color:${color}` : ""].filter(Boolean);
     return parts.length ? `${selector}{${parts.join(";")}}` : "";
   };
-  const typeCss = [
-    rule("h1", o.h1Size, o.h1Weight, o.h1Color),
-    rule(".sub", o.subSize, o.subWeight, o.subColor),
-    rule(".price .now", o.priceSize, o.priceWeight, o.priceColor),
-    rule(".off", o.badgeSize, o.badgeWeight, o.badgeColor2),
-    rule(".btn", o.btnSize, o.btnWeight, o.btnColor),
-    rule(".trustline", o.trustSize, o.trustWeight, o.trustColor),
-  ].filter(Boolean).join("\n");
+  // One list, so an element added to the editor cannot be missing here: the selector travels with
+  // the element, and the option key is `${key}Size` / `${key}Weight` / the element's colour key.
+  const typeCss = TYPE_ELEMENTS.map((element) => {
+    const size = o[`${element.key}Size` as keyof RenderOptions] as number | undefined;
+    const weight = o[`${element.key}Weight` as keyof RenderOptions] as string | undefined;
+    const colorKey = (element.colorKey ?? `${element.key}Color`) as keyof RenderOptions;
+    const color = o[colorKey] as string | undefined;
+    return rule(element.selector, size, weight, color);
+  }).filter(Boolean).join("\n");
 
   // "How to use it" is the merchant's text, one step per line. Empty means the block does not ship:
   // no invented steps, no invented numbers.

@@ -50,13 +50,33 @@ const checkoutOptions = CHECKOUTS.map((c) => ({ value: c, label: { one: "خطو�
 const policyOptions = POLICIES.map((p) => ({ value: p, label: { accordion: "أكورديون", aside: "سطور قصيرة", footer: "روابط في الفوتر" }[p] }));
 const orderOptions = Object.entries(ORDER_PRESETS).map(([key, preset]) => ({ value: key, label: preset.label }));
 
-const TYPE_ELEMENTS = [
-  { key: "h1", label: "العنوان الرئيسي", size: 30, weight: "800", color: "#0b1220" },
-  { key: "sub", label: "السطر الفرعي", size: 16, weight: "400", color: "#4a5568" },
-  { key: "price", label: "السعر الحالي", size: 30, weight: "800", color: "#00163A" },
-  { key: "badge", label: "شارة الخصم", size: 13, weight: "700", color: "#ffffff" },
-  { key: "btn", label: "الزر", size: 16, weight: "800", color: "#ffffff" },
-  { key: "trust", label: "سطر الثقة", size: 13, weight: "400", color: "#4a5568" },
+// Every element the merchant can set on its own. The selector is the element's own name in the
+// published html, so a field here that changes nothing is visible as a test failure, not as a
+// control that saves and does nothing. One list feeds the schema, the renderer and the preview.
+export type TypeElement = {
+  key: string;
+  label: string;
+  /** The element's selector in the rendered page. */
+  selector: string;
+  size: number;
+  weight: string;
+  color: string;
+  /** The colour key differs from `${key}Color` for one element only, for history. */
+  colorKey?: string;
+};
+
+export const TYPE_ELEMENTS: TypeElement[] = [
+  { key: "h1", label: "العنوان الرئيسي", selector: "h1", size: 30, weight: "800", color: "#0b1220" },
+  { key: "sub", label: "السطر الفرعي", selector: ".sub", size: 16, weight: "400", color: "#4a5568" },
+  { key: "price", label: "السعر الحالي", selector: ".price .now", size: 30, weight: "800", color: "#00163A" },
+  { key: "badge", label: "شارة الخصم", selector: ".off", size: 13, weight: "700", color: "#ffffff", colorKey: "badgeColor2" },
+  { key: "btn", label: "الزر", selector: ".btn", size: 16, weight: "800", color: "#ffffff" },
+  { key: "trust", label: "سطر الثقة", selector: ".trustline", size: 13, weight: "400", color: "#4a5568" },
+  { key: "h2", label: "عنوان القسم", selector: "h2", size: 22, weight: "800", color: "#0b1220" },
+  { key: "cardText", label: "نص الميزة", selector: ".card p", size: 15, weight: "400", color: "#3b4657" },
+  { key: "question", label: "السؤال", selector: "summary", size: 16, weight: "700", color: "#0b1220" },
+  { key: "footer", label: "سطر الفوتر", selector: ".foot .small", size: 12, weight: "400", color: "#5a6472" },
+  { key: "formLabel", label: "اسم الحقل في الفورم", selector: "form label", size: 13, weight: "600", color: "#3b4657" },
 ];
 
 const TYPE_RHYTHM: Field[] = [
