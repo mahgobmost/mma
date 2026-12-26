@@ -28,6 +28,16 @@ import {
   type SectionKey,
 } from "./options";
 
+// One shape for every number on the page. The copy engine sometimes writes ٦٩٩, and Arabic-Indic
+// digits inside a right-to-left line are read back to front by the browser («٦٩٩» renders as «٩٩٦»),
+// which on a price is not a typo, it is the wrong amount. The store itself writes 699 and 1,300, so
+// the page does too, and a digit the reader cannot misread is worth more than a local convention.
+export function toLatinDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 export type RenderOptions = {
   theme: "a" | "b" | "c";
   font: FontKey;
@@ -336,7 +346,9 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
         : facts.rating && showRating
           ? `<section><h2>${esc(T("proof.reviews_title"))}</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
           : `<section><h2>${esc(T("proof.reviews_title"))}</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
-    trust: `<section><h2>${esc(T("proof.trust_title"))}</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p></section>`,
+    // The offer line carries a price. On a page whose price is not confirmed there is no offer line
+    // to print, so the section shows the trust lines and stops there.
+    trust: `<section><h2>${esc(T("proof.trust_title"))}</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>${facts.price ? `<p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p>` : ""}</section>`,
     order: `<section id="order"><h2>${esc(T("form.order_title", { name: facts.name }))}</h2>
   <form class="order" id="order-form" novalidate data-checkout="${o.checkout}">
     ${formBody}
@@ -780,7 +792,8 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
     { gate: "الثيم", ok: true, note: `ستايل ${o.theme.toUpperCase()} على هوية المتجر` },
     { gate: "الخط والتباين", ok: contrast(palette.ink, palette.bg) >= 4.5 && contrast(palette.accent, palette.bg) >= 4.5, note: `تباين النص ${Math.round(contrast(palette.ink, palette.bg) * 100) / 100}:1` },
   ];
-  return { html, gates };
+  // Every number on the page in one shape, applied once at the end so no section can forget it.
+  return { html: toLatinDigits(html), gates };
 }
 
 export const OPTION_KEYS = { HEROES, GALLERIES, CHECKOUTS, POLICIES };

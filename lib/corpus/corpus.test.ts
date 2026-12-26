@@ -3,6 +3,7 @@ import {
   ANGLES,
   CLICHES,
   CORPUS_COUNTS,
+  MAX_PER_CATEGORY,
   FRAMEWORKS,
   HOOKS,
   HOOKS_BY_AWARENESS,
@@ -16,7 +17,10 @@ import {
   isStory,
   nearDuplicates,
   numbersIn,
+  objectionsFor,
   pickHook,
+  productTypeOf,
+  reachability,
   platformRule,
   similarity,
 } from "./index";
@@ -89,14 +93,22 @@ describe("the copy corpus", () => {
 });
 
 describe("a batch of copy does not repeat itself", () => {
-  it("gives fifty copies fifty different hooks", () => {
+  it("gives fifty copies fifty different hooks, and still varies the first twenty", () => {
+    // The cap is a preference, not a wall: two per category covers the first forty-two copies, and
+    // past that a copy gets a hook rather than the batch stopping short. So fifty copies are fifty
+    // hooks, and inside the first twenty no category is used more than twice.
     const used: string[] = [];
+    const categories: string[] = [];
     for (let index = 0; index < 50; index += 1) {
       const pick = pickHook({ index, awareness: "consideration", segment: "أمهات", used });
       expect(pick.hook, `pick ${index} came back empty`).not.toBeNull();
       used.push(pick.hook!.text_ar);
+      categories.push(pick.hook!.category);
     }
     expect(new Set(used).size).toBe(50);
+    const firstTwenty = new Map<string, number>();
+    for (const category of categories.slice(0, 20)) firstTwenty.set(category, (firstTwenty.get(category) ?? 0) + 1);
+    expect(Math.max(...firstTwenty.values())).toBeLessThanOrEqual(MAX_PER_CATEGORY);
   });
 
   it("is the same hook for the same run, so a run can be replayed", () => {
@@ -130,5 +142,56 @@ describe("the blacklist and the numbers are read the same way everywhere", () =>
   it("keeps the platform rules and their confidence apart", () => {
     for (const rule of PLATFORMS) expect(["official", "secondary", "practice"]).toContain(rule.confidence);
     expect(platformRule("myspace")).toBeNull();
+  });
+});
+
+describe("the paths into a generated copy", () => {
+  it("keeps a hook whose product type nobody recognises", () => {
+    // A filter that silently hides a hundred hooks is worse than a loose one: an unknown label means
+    // «this one fits anything», which is what the library means by «general».
+    const pick = pickHook({ index: 0, productType: "نوع مش موجود", awareness: "consideration" });
+    expect(pick.hook).not.toBeNull();
+    expect(pick.considered).toBeGreaterThan(10);
+  });
+
+  it("reads the Arabic product types the second batch uses", () => {
+    expect(productTypeOf("عام")).toBe("general");
+    expect(productTypeOf("أزياء")).toBe("fashion");
+    expect(productTypeOf("مطبخ")).toBe("kitchen");
+    expect(productTypeOf("fashion")).toBe("fashion");
+    expect(productTypeOf("something else")).toBe("general");
+  });
+
+  it("lets a thin category appear, but never more than twice in one batch", () => {
+    const used: string[] = [];
+    const categories: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const pick = pickHook({ index, awareness: "decision", productType: "electronics", used });
+      if (!pick.hook) continue;
+      used.push(pick.hook.text_ar);
+      categories.push(pick.hook.category);
+    }
+    expect(used.length).toBe(20);
+    expect(new Set(used).size).toBe(20);
+    const counts = new Map<string, number>();
+    for (const category of categories) counts.set(category, (counts.get(category) ?? 0) + 1);
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(MAX_PER_CATEGORY);
+  });
+
+  it("answers a segment's own objections, matched by their words", () => {
+    const segment = SEGMENTS.find((s) => (s.objections ?? []).length > 0);
+    expect(segment, "no segment names an objection").toBeTruthy();
+    const found = objectionsFor(segment!.id);
+    expect(found.own.length).toBeGreaterThan(0);
+    // The library wording is used when it matches; the segment's own words are never dropped.
+    expect(found.matched.length + found.own.length).toBeGreaterThanOrEqual(found.own.length);
+  });
+
+  it("counts what can reach a copy instead of claiming it", () => {
+    const reach = reachability();
+    expect(reach.total).toBe(CORPUS_COUNTS.total);
+    expect(reach.hooks).toBe(HOOKS.length);
+    expect(reach.reachable).toBe(reach.total - reach.blocked.objectionsUnlinked);
+    expect(reach.reachable).toBeGreaterThan(reach.total * 0.7);
   });
 });

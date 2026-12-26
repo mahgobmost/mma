@@ -276,6 +276,9 @@ export const HOOKS_BY_AWARENESS: Record<string, number> = HOOKS.reduce<Record<st
   return acc;
 }, {});
 
+/** How many times one category may appear in a single batch before another is preferred. */
+export const MAX_PER_CATEGORY = 2;
+
 /** A stage with fewer hooks than this repeats itself inside one batch, so it is not picked. */
 export const MIN_HOOKS_PER_STAGE = 15;
 
@@ -294,6 +297,36 @@ export function clicheHits(text: string): Array<{ cliche_ar: string; why_tired: 
     if (haystack.includes(norm)) out.push({ cliche_ar: item.cliche_ar, why_tired: item.why_tired, alternative_ar: item.alternative_ar });
   }
   return out;
+}
+
+/**
+ * The product types the library uses, in one vocabulary. The 26 December batch labelled its hooks in
+ * Arabic («عام · أزياء · هدايا») and the 25 December batch in English («general · fashion»). A hook
+ * whose label is in neither is not dropped: an unknown label means «this one fits anything», which is
+ * what «general» means. A filter that silently hides 123 hooks is worse than a loose one.
+ */
+export const PRODUCT_TYPES = ["general", "fashion", "gifts", "home", "kitchen", "electronics", "beauty", "health", "accessories", "kids"] as const;
+export type ProductType = (typeof PRODUCT_TYPES)[number];
+
+const PRODUCT_TYPE_ALIASES: Record<string, ProductType> = {
+  "عام": "general",
+  "أزياء": "fashion",
+  "هدايا": "gifts",
+  "منزل": "home",
+  "مطبخ": "kitchen",
+  "إلكترونيات": "electronics",
+  "عناية": "beauty",
+  "صحة": "health",
+  "أدوات": "accessories",
+  "أطفال": "kids",
+};
+
+export function productTypeOf(label: string | undefined): ProductType {
+  const raw = (label ?? "").trim().toLowerCase();
+  if (!raw) return "general";
+  const alias = PRODUCT_TYPE_ALIASES[raw];
+  if (alias) return alias;
+  return (PRODUCT_TYPES as readonly string[]).includes(raw) ? (raw as ProductType) : "general";
 }
 
 export type HookPick = {
@@ -333,9 +366,18 @@ export function pickHook(input: {
 
   const byProduct = (rows: Hook[]) =>
     rows.filter((h) => {
-      const type = (h.product_type ?? "general").trim();
-      return type === "general" || !input.productType || type === input.productType;
+      const type = productTypeOf(h.product_type);
+      return type === "general" || !input.productType || type === productTypeOf(input.productType);
     });
+
+  // A category with twelve hooks repeats itself inside one batch, so it is capped rather than
+  // banned: it appears, and no category appears more than twice in the same batch.
+  const usedCategories = new Map<string, number>();
+  for (const text of input.used ?? []) {
+    const hook = HOOKS.find((h) => normalizeArabic(h.text_ar) === normalizeArabic(text));
+    if (hook) usedCategories.set(hook.category, (usedCategories.get(hook.category) ?? 0) + 1);
+  }
+  const underCap = (rows: Hook[]) => rows.filter((h) => (usedCategories.get(h.category) ?? 0) < MAX_PER_CATEGORY);
 
   const wanted = (input.awareness ?? "").trim();
   const stageIsThick = wanted !== "" && (HOOKS_BY_AWARENESS[wanted] ?? 0) >= MIN_HOOKS_PER_STAGE;
@@ -348,15 +390,21 @@ export function pickHook(input: {
   }
   stages.push({ rows: HOOKS, stage: null, why: "كل المكتبة" });
 
-  for (const attempt of stages) {
-    if (attempt.rows.length === 0) continue;
-    const candidates = fresh(byProduct(attempt.rows));
-    const pool = candidates.length ? candidates : fresh(attempt.rows);
-    if (pool.length === 0) continue;
-    const at = (hash(`${input.segment ?? ""}|${input.index}`) + input.index * 37) % pool.length;
-    const chosen = pool[at];
-    if (!chosen) continue;
-    return { hook: chosen, stage: attempt.stage ?? (chosen.awareness_stage ?? null), considered: pool.length, why: attempt.why };
+  // Two passes over the same order: first every pool that respects the cap, then the same pools
+  // without it. A batch only sees a third hook from one category after the capped pools are empty,
+  // which is what keeps the first twenty copies varied.
+  for (const respectCap of [true, false]) {
+    for (const attempt of stages) {
+      if (attempt.rows.length === 0) continue;
+      const pick = (rows: Hook[]) => (respectCap ? underCap(rows) : rows);
+      const candidates = pick(fresh(byProduct(attempt.rows)));
+      const pool = candidates.length ? candidates : pick(fresh(attempt.rows));
+      if (pool.length === 0) continue;
+      const at = (hash(`${input.segment ?? ""}|${input.index}`) + input.index * 37) % pool.length;
+      const chosen = pool[at];
+      if (!chosen) continue;
+      return { hook: chosen, stage: attempt.stage ?? (chosen.awareness_stage ?? null), considered: pool.length, why: attempt.why };
+    }
   }
   return { hook: null, stage: null, considered: 0, why: "المكتبة خلصت — كل الهوكس اتستخدمت في الدفعة" };
 }
@@ -411,4 +459,56 @@ export function corpusReport(): string {
     `platforms ${c.platforms}`,
     `total ${c.total}`,
   ].join(" · ");
+}
+
+/**
+ * The objections a segment is about.
+ *
+ * Segments name their objections in words, not in ids («هي في إيد الطفل هتبهدل»), and the two
+ * batches spell them differently. Matching the words after normalising them is what actually links
+ * the two lists; only six of 440 objections matched by exact text, which is why this reads the
+ * segment's own words as the source of truth and uses the library as the wording that answers them.
+ */
+export function objectionsFor(segmentNameOrId: string): { matched: Objection[]; own: string[] } {
+  const key = normalizeArabic(segmentNameOrId);
+  const segment = SEGMENTS.find((s) => s.id === segmentNameOrId || normalizeArabic(s.name_ar) === key);
+  if (!segment) return { matched: [], own: [] };
+  const own = (segment.objections ?? []).map((o) => String(o).trim()).filter(Boolean);
+  const byText = new Map(OBJECTIONS.map((o) => [normalizeArabic(o.objection_ar), o]));
+  const matched: Objection[] = [];
+  for (const phrase of own) {
+    const hit = byText.get(normalizeArabic(phrase));
+    if (hit) matched.push(hit);
+  }
+  // A phrase the library has no entry for still belongs to this segment: it is answered by the
+  // segment's own wording rather than dropped for not being in the list.
+  return { matched, own };
+}
+
+/**
+ * How much of the library can actually reach a generated copy, counted rather than claimed.
+ *
+ * After the three fixes the hooks are all reachable: an unknown product type falls back to «general»
+ * instead of dropping the hook, and a thin category is capped rather than banned. The objections are
+ * the open wound: the segments name their objections in their own words, and only six of the 440
+ * library objections are worded the same way, so the rest have no path into a copy yet.
+ */
+export function reachability(): {
+  total: number;
+  reachable: number;
+  blocked: { objectionsUnlinked: number };
+  hooks: number;
+  objectionsLinked: number;
+} {
+  const referenced = new Set<string>();
+  for (const segment of SEGMENTS) for (const phrase of segment.objections ?? []) referenced.add(normalizeArabic(String(phrase)));
+  const objectionsLinked = OBJECTIONS.filter((o) => referenced.has(normalizeArabic(o.objection_ar))).length;
+  const objectionsUnlinked = OBJECTIONS.length - objectionsLinked;
+  return {
+    total: CORPUS_COUNTS.total,
+    reachable: CORPUS_COUNTS.total - objectionsUnlinked,
+    blocked: { objectionsUnlinked },
+    hooks: HOOKS.length,
+    objectionsLinked,
+  };
 }
