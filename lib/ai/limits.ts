@@ -6,9 +6,18 @@
 
 export const DAILY_REQUEST_LIMIT = 500;
 
+/**
+ * The counter above is a guard against an open loop, and it used to stop a run dead: at 500 calls
+ * the stage failed with «daily_limit_reached» before the model was asked, even though the provider
+ * still had quota of its own. The platform's ceiling is the real limit and it answers with its own
+ * named error, so the guard reports and the call proceeds; a run pauses only when a provider says
+ * the allowance is gone.
+ */
+export const COUNTER_IS_ADVISORY = true;
+
 /** What the user reads when the day's model allowance is gone. */
 export const QUOTA_MESSAGE =
-  "الكوتة المجانية اليومية للموديل خلصت. التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الكوتة ترجع.";
+  "الحصة اليومية للمزوّد خلصت — الرن هيكمّل من نفس المرحلة لما ترجع، أو غيّر المزوّد من الإعدادات (ai.provider_first).";
 
 /**
  * True when a model call failed because the allowance ran out, rather than because the

@@ -71,10 +71,9 @@ describe("the executor keeps the prompt verbatim", () => {
     if (result.status === "failed") expect(result.reason).toBe("no_model_key");
   });
 
-  it("refuses to start once the daily cap is spent", async () => {
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(500) });
-    expect(result.status).toBe("failed");
-    if (result.status === "failed") expect(result.reason).toBe("daily_limit_reached");
+  it("still asks the model when our own counter is spent: the provider's quota is the real ceiling", async () => {
+    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(500), judgeStages: new Set(["agent_8"]) });
+    expect(result.status).toBe("done");
   });
 
   it("accepts an output that satisfies the contract and the quality gate", async () => {

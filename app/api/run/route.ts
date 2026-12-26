@@ -15,7 +15,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { providerFor } from "../../../lib/ai/router";
-import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
+import { canSpendRequest, DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
 import { JUDGE_SETTING_KEY, independentJudgeOn, judgeStagesFor } from "../../../lib/runs/judge-policy";
@@ -878,6 +878,9 @@ export async function POST(request: Request) {
     proposals: { written: proposalsWritten, dropped: proposalsDropped, error: proposalsError },
     calls: { recorded: calls.length, error: callsError },
     percent: "judge" in result && result.judge ? result.judge.percent : null,
+    // The daily counter is ours, not the provider's: when it is spent the run keeps going and the
+    // screen says why, instead of failing a stage the model could still have written.
+    warning: canSpendRequest(limit) ? null : QUOTA_MESSAGE,
     missingFields,
   });
 }

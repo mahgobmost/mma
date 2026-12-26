@@ -9,7 +9,7 @@
 // named stub provider and a real database writer is the only thing left to wire.
 import type { ModelProvider } from "../ai/provider";
 import { NoModelKeyError } from "../ai/provider";
-import { canSpendRequest, isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
+import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
@@ -715,9 +715,9 @@ export async function executeStage(
   input: StageInput,
   deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState; judgeStages?: Set<string> },
 ): Promise<StageResult> {
-  if (!canSpendRequest(deps.limit)) {
-    return { status: "failed", reason: "daily_limit_reached", error: `${QUOTA_MESSAGE} (${deps.limit.used}/${deps.limit.limit})`, tokensIn: 0, tokensOut: 0 };
-  }
+  // The daily counter is our own guard, not the provider's ceiling. It used to fail the stage here
+  // before the model was asked; now it only says so, and a provider that is really out answers with
+  // its own error and the run pauses on that.
 
   let text: string;
   let tokensIn = 0;

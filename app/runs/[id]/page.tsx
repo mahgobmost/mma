@@ -156,6 +156,11 @@ function RunDetail() {
                 <span className="text-muted">بدأ: {run.started_at ? new Date(run.started_at).toLocaleString("ar-EG") : "مش مسجّل"}</span>
                 <span className="text-muted">خلص: {run.finished_at ? new Date(run.finished_at).toLocaleString("ar-EG") : "لسه"}</span>
               </div>
+              {run.status === "paused_quota" && (
+                <p className="text-xs" style={{ marginTop: 6 }}>
+                  الحصة اليومية للمزوّد خلصت — الرن هيكمّل من نفس المرحلة لما ترجع، أو غيّر المزوّد من الإعدادات (ai.provider_first). ده مش عيب في الشغل.
+                </p>
+              )}
               {runSpread && runSpread.runs > 1 && (
                 <p className="text-xs text-muted" style={{ marginTop: 6 }}>
                   قراءة الرن على {runSpread.runs} رنّات: وسيط {runSpread.median}٪ (المدى {runSpread.min}–{runSpread.max}٪) — رقم واحد من غير مدى بيكدب.
