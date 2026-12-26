@@ -6,6 +6,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
+import { applyCopyOverrides } from "../../../../lib/landing/copy";
 
 export const dynamic = "force-dynamic";
 
@@ -109,7 +110,8 @@ export async function GET(request: Request) {
   const read = await sb.from("landing_pages").select("body").eq("id", id).maybeSingle();
   const body = (read.data as { body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null)?.body;
   if (!body?.slots || !body?.facts) return new Response("source page not found", { status: 404 });
-  const { html, gates } = renderLanding(body.facts, body.slots, bankFromSlots(body.slots, body.facts), optionsFromParams(url.searchParams));
+  const slots = applyCopyOverrides(body.slots, Object.fromEntries(url.searchParams.entries()));
+  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), optionsFromParams(url.searchParams));
   const failed = gates.filter((g) => !g.ok);
   return new Response(html, {
     headers: {

@@ -159,6 +159,7 @@ export default function StudioPage() {
   const [history, setHistory] = useState<Values[]>([]);
   const [future, setFuture] = useState<Values[]>([]);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [publishedSig, setPublishedSig] = useState<string | null>(null);
   const [templateFilter, setTemplateFilter] = useState("");
   const [openTemplate, setOpenTemplate] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -342,6 +343,14 @@ export default function StudioPage() {
     commit({ ...values, [key]: value });
   };
 
+  useEffect(() => {
+    try {
+      setPublishedSig(localStorage.getItem(`brandmind.studio.published.${sourceId}`));
+    } catch {
+      setPublishedSig(null);
+    }
+  }, [sourceId]);
+
   const query = useMemo(() => {
     const params = new URLSearchParams();
     params.set("id", sourceId);
@@ -417,7 +426,18 @@ export default function StudioPage() {
         headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sourceId, options: values }),
       });
-      setResult(await res.json());
+      const json = (await res.json()) as { ok?: boolean };
+      if (json.ok) {
+        // What is live is the settings that were published, not the ones on screen now.
+        const sig = JSON.stringify(values);
+        setPublishedSig(sig);
+        try {
+          localStorage.setItem(`brandmind.studio.published.${sourceId}`, sig);
+        } catch {
+          /* a full quota only costs the badge, never the publish */
+        }
+      }
+      setResult(json);
     } catch (error) {
       setResult({ ok: false, failed: [String(error)] });
     } finally {
@@ -477,6 +497,9 @@ export default function StudioPage() {
 
         <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 8px", fontSize: 11, color: "#5a6472" }}>
           <span style={{ color: saveState === "saved" ? "#0b7a3b" : "#8a5a00" }}>{saveState === "saving" ? "بيحفظ…" : saveState === "saved" ? "اتحفظ" : "—"}</span>
+          {publishedSig !== null && publishedSig !== JSON.stringify(values) && (
+            <span style={{ color: "#a11", fontWeight: 800 }} title="التعديلات دي لسه على المعاينة بس — اضغطي نشر عشان تظهر على اللينك">● تعديلات مش منشورة</span>
+          )}
           <button onClick={undo} disabled={!history.length} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: history.length ? "pointer" : "default", opacity: history.length ? 1 : .5 }}>تراجع</button>
           <button onClick={redo} disabled={!future.length} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: future.length ? "pointer" : "default", opacity: future.length ? 1 : .5 }}>إعادة</button>
         </div>

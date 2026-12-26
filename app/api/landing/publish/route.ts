@@ -7,6 +7,7 @@ import { renderLanding, type RenderOptions } from "../../../../lib/landing/rende
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
+import { applyCopyOverrides } from "../../../../lib/landing/copy";
 import { bankFromSlots } from "../preview/route";
 
 export const dynamic = "force-dynamic";
@@ -40,14 +41,15 @@ export async function POST(request: Request) {
     project_id: string;
     body: { slots?: LandingCopy; facts?: ProductFacts; html?: string };
   };
-  const slots = row.body?.slots;
+  const stored = row.body?.slots;
   const facts = row.body?.facts;
-  if (!slots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
+  if (!stored || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
 
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
   const asked = body.activity ?? body.options?.activity ?? "";
   const options = applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Partial<RenderOptions>;
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
+  const slots = applyCopyOverrides(stored, (body.options ?? {}) as Record<string, unknown>);
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
   const failed = gates.filter((g) => !g.ok);
   if (failed.length) {
