@@ -150,6 +150,18 @@ export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
   return out;
 }
 
+// Every governorate with the shipping the store charges to it. These rates are placeholders for the
+// demo storefront: the merchant replaces them from the store settings before a real campaign runs.
+const SHIPPING: Array<[string, number]> = [
+  ["القاهرة", 45], ["الجيزة", 45], ["القليوبية", 50], ["الإسكندرية", 55], ["الدقهلية", 55],
+  ["الشرقية", 55], ["الغربية", 55], ["المنوفية", 55], ["كفر الشيخ", 60], ["البحيرة", 60],
+  ["دمياط", 60], ["بورسعيد", 60], ["الإسماعيلية", 60], ["السويس", 60], ["بني سويف", 65],
+  ["الفيوم", 65], ["المنيا", 70], ["أسيوط", 70], ["سوهاج", 75], ["قنا", 80],
+  ["الأقصر", 80], ["أسوان", 85], ["البحر الأحمر", 85], ["مطروح", 85], ["شمال سيناء", 90],
+  ["جنوب سيناء", 90], ["الوادي الجديد", 90],
+];
+const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
+
 export function renderLanding(
   facts: ProductFacts,
   copy: LandingCopy,
@@ -203,24 +215,26 @@ export function renderLanding(
     .join("");
 
   const fields = {
-    name: `<label>${esc(T("form.name"))}<input name="name" required autocomplete="name"></label>`,
-    phone: `<label>${esc(T("form.phone"))}<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
-    gov: `<label>${esc(T("form.gov"))}<select name="governorate" required><option value="">${esc(T("form.gov_placeholder"))}</option>${facts.governorates.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></label>`,
-    address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required></textarea></label>`,
+    name: `<label>${esc(T("form.name"))}<input name="name" required autocomplete="name" aria-describedby="err-name"><small class="err" id="err-name" data-err="name" hidden></small></label>`,
+    phone: `<label>${esc(T("form.phone"))}<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx" aria-describedby="err-phone"><small class="err" id="err-phone" data-err="phone" hidden></small></label>`,
+    gov: `<label>${esc(T("form.gov"))}<select name="governorate" required aria-describedby="err-gov"><option value="">${esc(T("form.gov_placeholder"))}</option>${SHIPPING.map(([g]) => `<option value="${esc(g)}">${esc(g)} — شحن ${esc(money(SHIP_MAP[g] ?? 0, facts.currency))}</option>`).join("")}</select><small class="err" id="err-gov" data-err="gov" hidden></small></label>`,
+    qty: `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric" required aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty" hidden></small></label>`,
+    notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
+    address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
   };
   const couponField = `<label>${esc(T("form.coupon"))}<input name="coupon" placeholder="${esc(T("form.coupon_placeholder"))}"></label>`;
-  const totalRow = `<div class="total"><span>${esc(T("form.total"))}</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
+  const totalRow = `<div class="ship"><span>${esc(T("form.shipping"))}</span><span id="ship">${esc(T("form.ship_unknown"))}</span></div><div class="total"><span>${esc(T("form.total"))}</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
 
   let formBody = "";
   if (o.checkout === "bundleTop") {
-    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}`;
+    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}`;
   } else if (o.checkout === "two") {
     formBody = `<fieldset class="step" id="step1"><legend>${esc(T("form.step1"))}</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">${esc(T("form.next"))}</button></fieldset>
       <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button></fieldset>`;
   } else if (o.checkout === "coupon") {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
   } else {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
   }
 
   const policyLines = [
@@ -436,6 +450,9 @@ h2{font-size:22px;margin:0 0 12px}
 .bundlecard em{display:block;font-style:normal;font-weight:800;color:var(--accent)}
 .total{display:flex;justify-content:space-between;font-weight:800;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
 .total span{text-decoration:none}
+.ship{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin:8px 0 0}
+.err{display:block;color:#ff6b6b;font-size:12.5px;font-weight:700;margin-top:4px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .total #total{text-decoration:none;line-height:1.6;white-space:nowrap}
 .faq{border-bottom:1px solid var(--line);padding:10px 0}
 .faq summary{cursor:pointer;font-weight:700}
@@ -534,7 +551,14 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     failed: pageText(copy, "form.failed"),
     offline: pageText(copy, "form.offline"),
     bundle: pageText(copy, "form.bundle_default"),
+    err_name: pageText(copy, "form.err_name"),
+    err_phone: pageText(copy, "form.err_phone"),
+    err_gov: pageText(copy, "form.err_gov"),
+    err_address: pageText(copy, "form.err_address"),
+    err_qty: pageText(copy, "form.err_qty"),
+    ship_unknown: pageText(copy, "form.ship_unknown"),
   })};
+  var SHIP = ${JSON.stringify(SHIP_MAP)};
   function currentBundle() {
     var radio = form.querySelector('input[name="bundle"]:checked');
     if (radio) return Number(radio.value);
@@ -554,9 +578,46 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     tick();
     setInterval(tick, 1000);
   }
-  function renderTotal() { if (total) total.textContent = currentBundle().toLocaleString("en-US") + " " + currency; }
+  function qtyValue() {
+    var el = form.querySelector('[name="qty"]');
+    var n = el ? Number(el.value) : 1;
+    return n >= 1 ? Math.floor(n) : 0;
+  }
+  function shipValue() {
+    var el = form.querySelector('[name="governorate"]');
+    var gov = el ? el.value : "";
+    return gov && SHIP[gov] != null ? Number(SHIP[gov]) : null;
+  }
+  function renderTotal() {
+    var ship = shipValue(), qty = qtyValue() || 1;
+    var shipEl = document.getElementById("ship");
+    if (shipEl) shipEl.textContent = ship == null ? MSG.ship_unknown : ship.toLocaleString("en-US") + " " + currency;
+    if (total) total.textContent = (currentBundle() * qty + (ship || 0)).toLocaleString("en-US") + " " + currency;
+  }
+  function setErr(key, text) {
+    var el = form.querySelector('[data-err="' + key + '"]');
+    if (!el) return;
+    if (text) { el.textContent = text; el.hidden = false; } else { el.textContent = ""; el.hidden = true; }
+  }
+  function validate() {
+    var d = Object.fromEntries(new FormData(form).entries());
+    var name = String(d.name || "").trim(), phone = String(d.phone || "").trim();
+    var gov = String(d.governorate || ""), addr = String(d.address || "").trim();
+    var qty = Number(d.qty || 1);
+    var bad = false;
+    if (name.length < 2) { setErr("name", MSG.err_name); bad = true; } else setErr("name", "");
+    if (!/^01[0125][0-9]{8}$/.test(phone)) { setErr("phone", MSG.err_phone); bad = true; } else setErr("phone", "");
+    if (!gov) { setErr("gov", MSG.err_gov); bad = true; } else setErr("gov", "");
+    if (addr.length < 10) { setErr("address", MSG.err_address); bad = true; } else setErr("address", "");
+    if (!(qty >= 1)) { setErr("qty", MSG.err_qty); bad = true; } else setErr("qty", "");
+    return bad ? null : { name: name, phone: phone, gov: gov, addr: addr, qty: Math.floor(qty) };
+  }
   if (bundle) bundle.addEventListener("change", renderTotal);
   form.querySelectorAll('input[name="bundle"]').forEach(function (r) { r.addEventListener("change", renderTotal); });
+  ["qty", "governorate"].forEach(function (n) {
+    var el = form.querySelector('[name="' + n + '"]');
+    if (el) el.addEventListener(el.tagName === "SELECT" ? "change" : "input", renderTotal);
+  });
   renderTotal();
   function syncStickyHeight() {
     var h = sticky && getComputedStyle(sticky).display !== "none" ? sticky.offsetHeight : 0;
@@ -594,13 +655,12 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     event.preventDefault();
     var data = Object.fromEntries(new FormData(form).entries());
     var label = bundle ? bundle.options[bundle.selectedIndex].text.split(" — ")[0] : MSG.bundle;
-    if (!data.name || !data.phone || !data.governorate || !data.address) {
-      msg.hidden = false; msg.className = "msg err"; msg.textContent = MSG.need_all; return;
-    }
+    var clean = validate();
+    if (!clean) { msg.hidden = true; var first = form.querySelector(".err:not([hidden])"); if (first) first.scrollIntoView({ block: "center" }); return; }
     msg.hidden = false; msg.className = "msg"; msg.textContent = MSG.sending;
     var orderId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
     try {
-      var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, total: currentBundle(), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address, coupon: data.coupon || null }) });
+      var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, quantity: clean.qty, shipping: shipValue(), total: currentBundle() * clean.qty + (shipValue() || 0), name: clean.name, phone: clean.phone, governorate: clean.gov, address: clean.addr, notes: data.notes || null, coupon: data.coupon || null }) });
       var json = await res.json();
       if (json.ok) {
         try {
