@@ -18,6 +18,7 @@ import { providerFor } from "../../../lib/ai/router";
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
 import { executeStage } from "../../../lib/runs/execute";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
+import { JUDGE_SETTING_KEY, independentJudgeOn, judgeStagesFor } from "../../../lib/runs/judge-policy";
 import { runEndingFor } from "../../../lib/runs/state-machine";
 import { stageWriteFromResult } from "../../../lib/runs/persist";
 import { eventForStage, notify, titleFor } from "../../../lib/notify/notify";
@@ -297,6 +298,10 @@ export async function POST(request: Request) {
   }
 
   const settings = await sb.from("settings").select("quality_threshold,max_rounds").eq("workspace_id", proj.workspace_id).maybeSingle();
+  // The independent judge is a setting, not a default: it is one extra model call per stage, and a
+  // merchant who has not asked for it should not pay for it.
+  const judgeRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", JUDGE_SETTING_KEY).maybeSingle();
+  const judgeEnabled = independentJudgeOn(((judgeRow.data as { value?: { value?: unknown } } | null)?.value ?? {}).value);
   const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
   // How many times one stage may be attempted. A rejected stage that keeps being retried is a
   // model call each time, and a loop that retries it burned a whole day's allowance on one
@@ -495,7 +500,7 @@ export async function POST(request: Request) {
     result = await executeStage(
       // Scoped per stage only when PLAYBOOK_SCOPING=on; with it off this is the same array as before.
       { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory, agentContract, evidence },
-      { provider, judge: judgeProvider, limit },
+      { provider, judge: judgeProvider, limit, judgeStages: judgeStagesFor(judgeEnabled, roster.map((a) => a.key)) },
     );
   } catch (err) {
     return releaseStage(err instanceof Error ? err.message : String(err));
