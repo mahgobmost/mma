@@ -43,7 +43,8 @@ export async function POST(request: Request) {
   let cfAi: CloudflareAiBinding | undefined;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    const ctx = getCloudflareContext();
+    // The binding is optional and typed loosely by the adapter, exactly as the run route reads it.
+    const ctx = getCloudflareContext() as unknown as { env?: { AI?: CloudflareAiBinding } } | undefined;
     const binding = ctx?.env?.AI;
     if (binding && typeof binding.run === "function") cfAi = binding;
   } catch {
