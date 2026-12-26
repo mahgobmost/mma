@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { toolReportLines, type ToolDecision } from "@/lib/tools/decide";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { REQUIRED_FIELDS, REQUIRED_FIELD_COUNT } from "../../lib/brand/required-fields";
@@ -120,6 +121,8 @@ function Runs() {
   const [run, setRun] = useState<Run | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);
   const [outputs, setOutputs] = useState<StageOutput[]>([]);
+  /** Tool calls per run_stage_id. Empty when the tool layer never ran or nothing was asked for. */
+  const [toolDecisions, setToolDecisions] = useState<Record<string, ToolDecision[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notApplied, setNotApplied] = useState(false);
@@ -190,8 +193,22 @@ function Runs() {
           .in("run_stage_id", stageRows.map((x) => x.id))
           .order("created_at", { ascending: false });
         if (!oRes.error) setOutputs((oRes.data ?? []) as StageOutput[]);
+        // Read separately, and tolerate the error: tool_decisions arrives with 0053, and a database
+        // without it must still show the run rather than fail the whole screen.
+        const tRes = await sb
+          .from("stage_outputs")
+          .select("run_stage_id,tool_decisions")
+          .in("run_stage_id", stageRows.map((x) => x.id));
+        if (!tRes.error) {
+          const map: Record<string, ToolDecision[]> = {};
+          for (const row of (tRes.data ?? []) as { run_stage_id: string; tool_decisions: ToolDecision[] | null }[]) {
+            if (row.tool_decisions && row.tool_decisions.length) map[row.run_stage_id] = row.tool_decisions;
+          }
+          setToolDecisions(map);
+        }
       } else {
         setOutputs([]);
+        setToolDecisions({});
       }
     } else {
       setStages([]);
@@ -465,6 +482,32 @@ function Runs() {
                 </div>
               );
             })()}
+
+            {Object.keys(toolDecisions).length > 0 && (
+              <section className="mt-8">
+                <h2 className="mb-3">الأدوات اللي المراحل طلبتها</h2>
+                {Object.entries(toolDecisions).map(([stageId, decisions]) => {
+                  const stage = stages.find((x) => x.id === stageId);
+                  return (
+                    <div key={stageId} className="mb-3 border border-line px-4 py-3">
+                      <p className="text-sm font-semibold">
+                        المرحلة {stage?.stage_no} · {stage?.agent_key}
+                      </p>
+                      <ul className="mt-2 text-xs">
+                        {toolReportLines(decisions).map((line, index) => (
+                          <li key={index} className="mb-1" style={{ color: decisions[index]?.accepted ? undefined : "var(--destructive)" }}>
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+                <p className="text-xs text-muted">
+                  كل سطر بيقول: الأداة · تأثيرها · اتنادت ولا اترفضت · السبب · التفويض جاء منين. الرفض مش بيسقّط التشغيلة.
+                </p>
+              </section>
+            )}
 
             {outputs.length > 0 && (
               <section className="mt-8">

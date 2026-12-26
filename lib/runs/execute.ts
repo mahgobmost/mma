@@ -19,6 +19,9 @@ import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
 import { MSA_MARKERS, normalizeOutputText, textQualityErrors } from "./text-quality";
 import { sourceQualityErrors } from "./source-quality";
+import { frameworkChoiceErrors, frameworkInstruction, frameworkReasonEnabled } from "./framework-choice";
+import { decideToolCalls, type ToolDecision } from "../tools/decide";
+import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
 
 export { extractJson };
@@ -47,6 +50,11 @@ export type StageInput = {
    */
   playbooks?: Array<{ kind: string; title: string; body: string }>;
   ceoMemory?: Array<{ kind: string; statement: string; metric?: string | null; target?: number | null }>;
+  /**
+   * What this stage is allowed to call. Empty by default: an agent has no tool until one is named for
+   * it. A grant that is not here cannot be inferred from anything the model writes.
+   */
+  toolGrants?: Grant[];
 };
 
 /**
@@ -485,7 +493,7 @@ function tokenOrNull(v: unknown): number | null {
 }
 
 export type StageResult =
-  | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[] }
+  | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[]; toolDecisions?: ToolDecision[] }
   | { status: "needs_retry"; reason: "invalid_output" | "quality_gate" | "self_score_floor"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
   | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
 
@@ -545,6 +553,13 @@ export function contractInstruction(agentKey?: string): string {
     "- sources: array of {url, title}.",
     "",
     "A claim with no source is ASSUMPTION or MISSING, never FACT.",
+    "Optional but expected: self_critique — an object answering the seven questions in words:",
+    "understood, frameworks, evidence, hallucination, brand_voice, business_goal, alternative.",
+    "Answer what you checked, not a bare yes. A question you leave out is reported as missing.",
+    "Optional: links — array of {from, to, relation, why} between marketing entities you actually",
+    "related in this answer (brand, audience, problem, desire, objection, offer, product, competitor,",
+    "hook, creative, campaign). relation is one of: targets, competes_with, supports, contradicts,",
+    "depends_on, improves, generated_by, validated_by. Omit it rather than invent a relation.",
     "Do not invent numbers, reviews, competitors, prices or legal claims. Unknown stays MISSING.",
     "",
     "وسم المصدر إلزامي على كل جملة بتكتبها في summary و business_goal و reasoning و recommendations:",
@@ -557,6 +572,7 @@ export function contractInstruction(agentKey?: string): string {
     "قاعدتين على السلسلة كلها، مش على مرحلة واحدة:",
     "- ممنوع تستخدم أي كلمة من messaging.banned_words في أي نص بتكتبه — القاعدة على كل مرحلة. (المحكّم والـQA بس هما اللي بيقتبسوا النص المخالف عشان يسمّوه.)",
     "- ممنوع تكرار سطر من مرحلة سابقة حرفيًا: نفس الرسالة على قناة تانية أو مرحلة رحلة تانية مرفوضة — كل مرحلة تقولها بطريقتها.",
+    ...(frameworkReasonEnabled() ? [frameworkInstruction()] : []),
     ...(agentKey && COPY_STAGES.has(agentKey) ? ["", ...COPY_VOICE_RULES] : []),
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
@@ -570,7 +586,8 @@ export function buildSystemPrompt(input: StageInput): string {
         "لازم تقول ده صريح في reasoning، وتحط في assumptions إن أساس المرحلة دي نفسه محتاج مراجعة.",
       ].join("\n")
     : "";
-  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + flagged].join("\n");
+  const tools = toolInstruction(toolsFor(input.toolGrants ?? []));
+  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + tools + flagged].join("\n");
 }
 
 export function buildUserPrompt(input: StageInput): string {
@@ -681,6 +698,7 @@ export async function executeStage(
         ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
         ...textQualityErrors(input.agentKey, parsed as AgentOutput),
         ...sourceQualityErrors(parsed as AgentOutput),
+        ...frameworkChoiceErrors(parsed as AgentOutput),
       ];
   }
 
@@ -721,6 +739,7 @@ export async function executeStage(
             ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
             ...textQualityErrors(input.agentKey, parsed as AgentOutput),
             ...sourceQualityErrors(parsed as AgentOutput),
+            ...frameworkChoiceErrors(parsed as AgentOutput),
           ];
       }
     } catch (err) {
@@ -740,6 +759,11 @@ export async function executeStage(
   // Stored text is what a person reads: a JSON blob left inside a field is rendered into
   // lines here even when the retry could not talk the model out of it.
   const output = normalizeOutputText(parsed as AgentOutput);
+
+  // What the stage asked to call, decided outside the model's reach. A refused call is recorded and
+  // the stage keeps going: the run must not fall because an agent reached for something it was not
+  // granted. With TOOL_LAYER off this is an empty list and nothing is recorded.
+  const toolDecisions = decideToolCalls(output, input.toolGrants ?? []);
 
   // The writer is done; now somebody else reads it. A judge that cannot answer is a
   // retryable failure, not a rejected stage: nothing was judged.
@@ -779,6 +803,7 @@ export async function executeStage(
       tokensOut,
       provider,
       calls,
+      toolDecisions,
     };
   }
 
@@ -836,5 +861,5 @@ export async function executeStage(
     };
   }
 
-  return { status: "done", output, judge: judged.verdict, tokensIn, tokensOut, provider, calls };
+  return { status: "done", output, judge: judged.verdict, tokensIn, tokensOut, provider, calls, toolDecisions };
 }

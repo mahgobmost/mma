@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { WIRED_KINDS, pluginProblems, pluginSummary, runnable, type PluginRow } from "@/lib/plugins/registry";
 
-type Plugin = { id: string; key: string; name: string; kind: string; description: string | null; enabled: boolean; is_builtin: boolean };
+type Plugin = { id: string; key: string; name: string; kind: string; description: string | null; enabled: boolean; is_builtin: boolean; config: Record<string, unknown> | null };
 type Run = { id: string; plugin_id: string; ok: boolean; duration_ms: number | null; error_text: string | null; created_at: string };
 
 const KIND_LABEL: Record<string, string> = { source: "مصدر", channel: "قناة", tool: "أداة", exporter: "تصدير" };
@@ -27,7 +28,7 @@ function Plugins() {
   const load = useCallback(async () => {
     const sb = supabase();
     const [p, r] = await Promise.all([
-      sb.from("plugins").select("id,key,name,kind,description,enabled,is_builtin").is("deleted_at", null).order("created_at"),
+      sb.from("plugins").select("id,key,name,kind,description,enabled,is_builtin,config").is("deleted_at", null).order("created_at"),
       sb.from("plugin_runs").select("id,plugin_id,ok,duration_ms,error_text,created_at").order("created_at", { ascending: false }).limit(20),
     ]);
     const first = p.error ?? r.error;
@@ -101,11 +102,28 @@ function Plugins() {
                   <h3 className="text-sm font-semibold">{p.name} <span className="text-xs text-muted">· {KIND_LABEL[p.kind] ?? p.kind} · {p.key}</span></h3>
                   <span className="text-xs">{p.enabled ? "مفتوح" : "مقفول"}{last ? ` · آخر نداء ${last.ok ? "نجح" : "فشل"}` : " · ما اشتغلش"}</span>
                 </div>
+                {(() => {
+                  // The registry's judgement, not a guess from the row: kind wired, config safe, and open.
+                  const summary = pluginSummary(p as PluginRow);
+                  const color = summary.tone === "bad" ? "var(--destructive)" : summary.tone === "warn" ? "#b45309" : undefined;
+                  const details = pluginProblems(p as PluginRow).map((problem) => problem.message).join(" · ");
+                  return (
+                    <p className="mt-1 text-xs" style={{ color }} title={details}>
+                      {summary.label}
+                      {(WIRED_KINDS as string[]).includes(p.kind) ? "" : " · النوع ده مسجّل ومش موصول بمزوّد"}
+                    </p>
+                  );
+                })()}
                 {p.description && <p className="mt-1 text-xs text-muted">{p.description}</p>}
                 {last && !last.ok && last.error_text && <p className="mt-1 text-xs" style={{ color: "var(--destructive)" }}>{last.error_text}</p>}
                 <div className="mt-2 flex gap-2">
                   <button onClick={() => call("PATCH", { id: p.id, enabled: !p.enabled })} disabled={busy !== null} className="btn">{p.enabled ? "اقفله" : "افتحه"}</button>
-                  <button onClick={() => run(p)} disabled={busy !== null || !p.enabled} className="btn">{busy === p.id ? "بيجري…" : "شغّله"}</button>
+                  <button
+                    onClick={() => run(p)}
+                    disabled={busy !== null || !runnable(p as PluginRow).ok}
+                    title={runnable(p as PluginRow).reason ?? ""}
+                    className="btn"
+                  >{busy === p.id ? "بيجري…" : "شغّله"}</button>
                 </div>
               </article>
             );

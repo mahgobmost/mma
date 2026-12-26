@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeSelfScore, passesQualityGate, SCORE_DIMENSIONS } from "./scoring";
-import { OUTPUT_FIELDS, selfTest, tagCoverage, validateOutput } from "./output-contract";
+import { LINK_RELATIONS, OUTPUT_FIELDS, SELF_CRITIQUE_QUESTIONS, SELF_CRITIQUE_TITLES, selfTest, tagCoverage, validateOutput } from "./output-contract";
 
 const fullScore = () => Object.fromEntries(SCORE_DIMENSIONS.map((d) => [d.key, 9]));
 
@@ -126,5 +126,85 @@ describe("source tags on every sentence", () => {
     const c = tagCoverage({ ...base, recommendations: ["ابدأ بالسعر [FACT: offers.offers]", "وسّع الجمهور"] });
     expect(c.sentences).toBe(2);
     expect(c.untagged).toEqual(["وسّع الجمهور"]);
+  });
+});
+
+describe("optional entity links", () => {
+  const full = {
+    summary: "ملخص [FACT: products.products]",
+    business_goal: "هدف",
+    reasoning: "سبب [INFERENCE]",
+    frameworks_used: ["JTBD"],
+    confidence: 70,
+    facts: [{ text: "حقيقة", tag: "FACT" as const, source: "https://example.com" }],
+    assumptions: [],
+    missing_information: [],
+    recommendations: ["ابدأ [FACT: offers.offers]"],
+    next_agent: "agent_9",
+    brand_brain_updates: [],
+    quality_score: 8,
+    sources: [{ url: "https://example.com" }],
+  };
+
+  it("validates an output with no links, so a run stored before the field still passes", () => {
+    expect(validateOutput(full).ok).toBe(true);
+    expect(validateOutput({ ...full, links: [] }).ok).toBe(true);
+  });
+
+  it("accepts a well-formed link", () => {
+    const withLinks = { ...full, links: [{ from: "offer:عرض-الإطلاق", to: "product:ساعة", relation: "depends_on", why: "العرض بيسمّي المنتج" }] };
+    expect(validateOutput(withLinks)).toEqual({ ok: true, errors: [] });
+  });
+
+  it("refuses a malformed link instead of storing it", () => {
+    const bad = validateOutput({ ...full, links: [{ from: "", to: "x", relation: "nope" }] });
+    expect(bad.ok).toBe(false);
+    expect(bad.errors).toContain("link_without_from:0");
+    expect(bad.errors).toContain("link_unknown_relation:0");
+  });
+
+  it("refuses links that are not a list", () => {
+    expect(validateOutput({ ...full, links: "x" }).errors).toContain("not_array:links");
+  });
+
+  it("keeps the eight relations the spec names", () => {
+    expect([...LINK_RELATIONS]).toEqual(["targets", "competes_with", "supports", "contradicts", "depends_on", "improves", "generated_by", "validated_by"]);
+  });
+});
+
+describe("the self critique", () => {
+  const full = {
+    summary: "ملخص [FACT: products.products]",
+    business_goal: "هدف",
+    reasoning: "سبب [INFERENCE]",
+    frameworks_used: ["JTBD"],
+    confidence: 70,
+    facts: [{ text: "حقيقة", tag: "FACT" as const, source: "https://example.com" }],
+    assumptions: [],
+    missing_information: [],
+    recommendations: ["ابدأ [FACT: offers.offers]"],
+    next_agent: "agent_9",
+    brand_brain_updates: [],
+    quality_score: 8,
+    sources: [{ url: "https://example.com" }],
+  };
+
+  it("has the seven questions the spec asks, each in Arabic", () => {
+    expect(SELF_CRITIQUE_QUESTIONS).toHaveLength(7);
+    for (const key of SELF_CRITIQUE_QUESTIONS) expect(SELF_CRITIQUE_TITLES[key]).toBeTruthy();
+  });
+
+  it("passes an output that carries no self critique", () => {
+    expect(validateOutput(full).ok).toBe(true);
+  });
+
+  it("accepts answers written in words", () => {
+    const withCritique = { ...full, self_critique: { understood: "فهمت: عرض لسوق مصر", evidence: "الدليل من تقرير السوق" } };
+    expect(validateOutput(withCritique)).toEqual({ ok: true, errors: [] });
+  });
+
+  it("refuses an empty answer and a non-object critique", () => {
+    expect(validateOutput({ ...full, self_critique: { understood: "  " } }).errors).toContain("self_critique_empty:understood");
+    expect(validateOutput({ ...full, self_critique: "yes" }).errors).toContain("self_critique_not_object");
   });
 });

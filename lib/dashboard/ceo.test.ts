@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_THRESHOLDS, buildCeoWidgets, isLost, light, lightSummary } from "./ceo";
+
+const brain = {
+  "products.products": [{ name: "ساعة", price: 1200, cost: 500, shipping: 60, return_cost: 40 }],
+  "campaigns.campaigns": [
+    { name: "ميتا", channel: "Meta", roas: 3.1, spend: 5000 },
+    { name: "تيك توك", channel: "TikTok", roas: 1.2, spend: 3000 },
+  ],
+  "creative.winning_hooks": [{ text: "هوك رابح" }],
+  "offers.offers": [{ name: "عرض الإطلاق" }],
+};
+
+const orders = [
+  { status: "delivered", total: 1200, created_at: "2026-12-25T10:00:00Z" },
+  { status: "delivered", total: 1200, created_at: "2026-12-25T11:00:00Z" },
+  { status: "confirmed", total: 1200, created_at: "2026-12-25T12:00:00Z" },
+  { status: "new", total: 1200, created_at: "2026-12-25T13:00:00Z" },
+  { status: "canceled", total: 1200, created_at: "2026-12-25T14:00:00Z" },
+];
+
+const stages = [{ status: "done" }, { status: "flagged" }, { status: "pending" }, { status: "pending" }];
+
+describe("the lights", () => {
+  it("is unknown with no number, never green", () => {
+    expect(light(null, DEFAULT_THRESHOLDS.roas)).toBe("unknown");
+    expect(light(Number.NaN, DEFAULT_THRESHOLDS.roas)).toBe("unknown");
+  });
+
+  it("separates green, yellow and red on the two lines", () => {
+    const lines = { green: 70, yellow: 50 };
+    expect(light(75, lines)).toBe("green");
+    expect(light(70, lines)).toBe("green");
+    expect(light(55, lines)).toBe("yellow");
+    expect(light(50, lines)).toBe("yellow");
+    expect(light(20, lines)).toBe("red");
+  });
+});
+
+describe("an empty project", () => {
+  const widgets = buildCeoWidgets({ orders: [], variants: [], experiments: [], stages: [], brain: {} });
+
+  it("still answers every widget the spec names", () => {
+    expect(widgets.map((w) => w.key)).toEqual([
+      "revenue", "profit", "campaign_health", "brand_health", "research_status", "active_experiments",
+      "top_creative", "top_offer", "top_channel", "weakest_step", "cash_forecast",
+    ]);
+  });
+
+  it("shows no number it cannot measure", () => {
+    for (const widget of widgets) {
+      if (widget.state === "unknown") expect(widget.value).toBeNull();
+    }
+    expect(widgets.find((w) => w.key === "profit")?.value).toBeNull();
+    expect(widgets.find((w) => w.key === "revenue")?.value).toBeNull();
+  });
+
+  it("links every widget somewhere real", () => {
+    for (const widget of widgets) {
+      expect(widget.href.startsWith("/")).toBe(true);
+      expect(widget.root_cause.length).toBeGreaterThan(10);
+      expect(widget.note.length).toBeGreaterThan(3);
+    }
+  });
+});
+
+describe("a project with numbers", () => {
+  const widgets = buildCeoWidgets({ orders, variants: [], experiments: [{ status: "running" }], stages, brain });
+  const get = (key: string) => widgets.find((w) => w.key === key)!;
+
+  it("counts revenue without the cancelled order", () => {
+    expect(get("revenue").value).toBe(4800);
+    expect(get("revenue").note).toContain("4 أوردر");
+  });
+
+  it("computes profit from price, cost, shipping and the return share", () => {
+    // 4 live orders × 1200 = 4800 revenue; unit cost 500 + 60 shipping + 40 × (1 - 0.4 delivery) = 584
+    expect(get("profit").value).toBe(2464);
+    expect(get("profit").state).toBe("green");
+  });
+
+  it("reads campaign health from the campaigns the brain holds", () => {
+    expect(get("campaign_health").value).toBe(2.15);
+    expect(get("campaign_health").state).toBe("yellow");
+  });
+
+  it("names the strongest channel by ROAS, not by order", () => {
+    expect(get("top_channel").note).toContain("Meta");
+  });
+
+  it("finds the weakest funnel step", () => {
+    expect(get("weakest_step").note).toContain("أوردرات اتأكدت ← أوردرات اتسلّمت");
+    expect(get("weakest_step").value).toBe(60);
+  });
+
+  it("labels the cash forecast as an estimate and says what it multiplies", () => {
+    const cash = get("cash_forecast");
+    expect(cash.estimated).toBe(true);
+    expect(cash.note).toContain("نسبة تسليم");
+    expect(cash.value).toBe(1440);
+  });
+
+  it("counts the lights", () => {
+    const summary = lightSummary(widgets);
+    expect(summary.green + summary.yellow + summary.red + summary.unknown).toBe(widgets.length);
+    expect(summary.unknown).toBe(0);
+  });
+});
+
+describe("statuses", () => {
+  it("treats a cancelled or returned order as lost money, in Arabic and English", () => {
+    for (const status of ["canceled", "cancelled", "مرتجع", "returned", "مرفوض"]) expect(isLost(status)).toBe(true);
+    for (const status of ["new", "confirmed", "delivered"]) expect(isLost(status)).toBe(false);
+  });
+});

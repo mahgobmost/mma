@@ -16,13 +16,14 @@ const WORK = [
   { href: "/brand", label: "البراند برين" },
   { href: "/ask", label: "توليد البرين" },
   { href: "/chain", label: "السلسلة الـ١٤" },
+  { href: "/plan", label: "الخطة" },
   { href: "/copy", label: "الكوبي" },
   { href: "/landing", label: "اللاندينج" },
   { href: "/outputs", label: "المخارج" },
   { href: "/ab", label: "الاختبارات" },
 ];
 
-const NUMBERS = [{ href: "/kpi", label: "مؤشرات الأداء" }];
+const NUMBERS = [{ href: "/ceo", label: "نظرة المدير" }, { href: "/kpi", label: "مؤشرات الأداء" }];
 
 function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
   return (

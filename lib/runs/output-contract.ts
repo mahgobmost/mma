@@ -20,6 +20,49 @@ export const OUTPUT_FIELDS = [
 
 export type OutputField = (typeof OUTPUT_FIELDS)[number];
 
+/** The relations the spec names for the knowledge graph. A link must use one of these. */
+export const LINK_RELATIONS = ["targets", "competes_with", "supports", "contradicts", "depends_on", "improves", "generated_by", "validated_by"] as const;
+
+export type LinkRelation = (typeof LINK_RELATIONS)[number];
+
+/**
+ * A relation between two marketing entities, as the stage itself states it.
+ *
+ * Optional on purpose: a run stored before this field existed has no links, and must still validate
+ * and still report. When a stage says nothing, the graph records a gap — it never guesses the edge.
+ */
+export type EntityLink = { from: string; to: string; relation: LinkRelation; why?: string | null };
+
+/** The seven questions the spec makes every agent ask itself before it answers. */
+export const SELF_CRITIQUE_QUESTIONS = [
+  "understood",
+  "frameworks",
+  "evidence",
+  "hallucination",
+  "brand_voice",
+  "business_goal",
+  "alternative",
+] as const;
+
+export type SelfCritiqueKey = (typeof SELF_CRITIQUE_QUESTIONS)[number];
+
+export const SELF_CRITIQUE_TITLES: Record<SelfCritiqueKey, string> = {
+  understood: "فهمت المطلوب؟",
+  frameworks: "استخدمت الفريمورك الصح؟",
+  evidence: "في دليل ناقص؟",
+  hallucination: "هل اختلقت حاجة؟",
+  brand_voice: "خالفت نبرة البراند؟",
+  business_goal: "خدمن هدف البزنس؟",
+  alternative: "في بديل أحسن؟",
+};
+
+/**
+ * The agent's own answers to the seven questions. Optional on purpose: an output stored before this
+ * field existed still validates, and a stage that skips it is reported as missing rather than assumed
+ * to have passed.
+ */
+export type SelfCritique = Partial<Record<SelfCritiqueKey, string>>;
+
 export type Claim = {
   text: string;
   tag: "FACT" | "INFERENCE" | "ASSUMPTION" | "MISSING";
@@ -41,6 +84,12 @@ export type AgentOutput = {
   brand_brain_updates: Array<{ field: string; value: unknown; tag: string; source?: string | null }>;
   quality_score: number;
   sources: Array<{ url: string; title?: string | null }>;
+  /** Optional: relations this stage states between marketing entities. */
+  links?: EntityLink[];
+  /** Optional: the stage answering the seven self-critique questions. */
+  self_critique?: SelfCritique;
+  /** Optional: why these frameworks for this stage. Required only when FRAMEWORK_REASON=on. */
+  framework_reason?: string;
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
@@ -84,8 +133,35 @@ export function validateOutput(input: unknown): { ok: boolean; errors: string[] 
     });
   }
 
-  for (const listField of ["frameworks_used", "assumptions", "missing_information", "recommendations", "brand_brain_updates", "sources"]) {
+  for (const listField of ["frameworks_used", "assumptions", "missing_information", "recommendations", "brand_brain_updates", "sources", "links"]) {
     if (listField in input && !Array.isArray(input[listField])) errors.push(`not_array:${listField}`);
+  }
+
+  // The self-critique is optional too, and when present it must answer with words, not a bare flag:
+  // "yes" tells a reader nothing about what the agent checked.
+  if ("self_critique" in input && input.self_critique !== null && input.self_critique !== undefined) {
+    if (!isPlainObject(input.self_critique)) errors.push("self_critique_not_object");
+    else {
+      for (const key of SELF_CRITIQUE_QUESTIONS) {
+        const answer = (input.self_critique as Record<string, unknown>)[key];
+        if (answer === undefined) continue;
+        if (typeof answer !== "string" || !answer.trim()) errors.push(`self_critique_empty:${key}`);
+      }
+    }
+  }
+
+  // Links are optional. When a stage does send them, each one must name two things and a relation
+  // from the spec's list — a malformed link is a defect, not something to store and sort out later.
+  if ("links" in input && Array.isArray(input.links)) {
+    input.links.forEach((link, i) => {
+      if (!isPlainObject(link)) {
+        errors.push(`link_not_object:${i}`);
+        return;
+      }
+      if (typeof link.from !== "string" || !link.from.trim()) errors.push(`link_without_from:${i}`);
+      if (typeof link.to !== "string" || !link.to.trim()) errors.push(`link_without_to:${i}`);
+      if (!LINK_RELATIONS.includes(link.relation as never)) errors.push(`link_unknown_relation:${i}`);
+    });
   }
 
   return { ok: errors.length === 0, errors };

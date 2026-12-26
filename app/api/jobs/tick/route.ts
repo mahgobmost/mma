@@ -8,16 +8,119 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { afterFailure, nextJob, type Job } from "../../../../lib/jobs/queue";
 import { notify } from "../../../../lib/notify/notify";
+import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
 
 export const dynamic = "force-dynamic";
 
 type Row = Job & { workspace_id: string; organization_id: string; project_id: string | null; payload: Record<string, unknown> };
 
+/**
+ * The newer handlers do real work against rows that already exist, so they ship off: with
+ * QUEUE_HANDLERS unset, an optimization job fails with a named reason exactly as it did before the
+ * handler existed. Turning it on is a decision, not a default.
+ */
+function queueHandlersEnabled(): boolean {
+  return (process.env.QUEUE_HANDLERS ?? "").trim().toLowerCase() === "on";
+}
+
 /** What each kind of job does. A job whose kind is not here is failed with the reason named. */
-const HANDLERS: Record<string, (job: Row) => Promise<string>> = {
+const HANDLERS: Record<string, (job: Row, sb: ReturnType<typeof createClient>) => Promise<string>> = {
   // A report job re-reads nothing: the document is built from what the run already stored, so
   // the work is to make sure the run is finished and then say so.
   report: async (job) => (job.project_id ? `report ready for ${job.project_id}` : "no project on the job"),
+
+  // report_generation is the scheduler's name for the same work as report.
+  report_generation: async (job) => (job.project_id ? `report ready for ${job.project_id}` : "no project on the job"),
+
+  // analytics_refresh: the organization's usage is the sum of the calls that were recorded. A null
+  // token count is not a zero, so the sum only counts rows that carry a number.
+  analytics_refresh: async (job, sb) => {
+    const calls = await sb.from("stage_calls").select("prompt_tokens,completion_tokens").eq("organization_id", job.organization_id).limit(5000);
+    if (calls.error) throw new Error(calls.error.message);
+    const rows = (calls.data ?? []) as { prompt_tokens: number | null; completion_tokens: number | null }[];
+    const total = rows.reduce((sum, row) => sum + (row.prompt_tokens ?? 0) + (row.completion_tokens ?? 0), 0);
+    const write = await sb.from("organization_settings").upsert(
+      { organization_id: job.organization_id, tokens_used: total, updated_at: new Date().toISOString() },
+      { onConflict: "organization_id" },
+    );
+    if (write.error) throw new Error(write.error.message);
+    return `tokens_used=${total} من ${rows.length} نداء`;
+  },
+
+  // brand_health: how much of the brain is filled, written into the feed so a thin brain is heard
+  // about before a run is blamed for a thin answer.
+  brand_health: async (job, sb) => {
+    if (!job.project_id) throw new Error("no_project_on_job");
+    const [fields, defs] = await Promise.all([
+      sb.from("brand_brain_fields").select("field_key,value").eq("project_id", job.project_id).limit(500),
+      sb.from("brand_brain_field_defs").select("id", { count: "exact", head: true }),
+    ]);
+    if (fields.error) throw new Error(fields.error.message);
+    if (defs.error) throw new Error(defs.error.message);
+    const filled = ((fields.data ?? []) as { field_key: string; value: unknown }[]).filter((row) => {
+      const value = row.value;
+      if (value === null || value === undefined) return false;
+      if (typeof value === "string") return value.trim() !== "";
+      if (Array.isArray(value)) return value.length > 0;
+      return true;
+    }).length;
+    const total = defs.count ?? 0;
+    const percent = total > 0 ? Math.round((filled / total) * 1000) / 10 : null;
+    await notify(sb as unknown as Parameters<typeof notify>[0], {
+      workspaceId: job.workspace_id,
+      organizationId: job.organization_id,
+      projectId: job.project_id,
+      userId: null,
+      event: "performance_drop",
+      title: `صحة البراند: ${percent === null ? "مش معروفة" : `${percent}%`}`,
+      body: `${filled} من ${total} حقل متعبّي`,
+    });
+    return `filled=${filled}/${total}`;
+  },
+  // optimization: reads what the run already stored and says what is worth fixing, with the number
+  // behind each line. Nothing is invented: a run with no score produces no score finding.
+  optimization: async (job, sb) => {
+    if (!queueHandlersEnabled()) throw new Error("queue_handlers_off: QUEUE_HANDLERS مش on");
+    if (!job.project_id) throw new Error("no_project_on_job");
+    const run = await sb.from("runs").select("id").eq("project_id", job.project_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (run.error) throw new Error(run.error.message);
+    const runId = (run.data as { id: string } | null)?.id ?? null;
+    if (!runId) throw new Error("no_run_on_project");
+    const stages = await sb.from("run_stages").select("id,agent_key,status,score").eq("run_id", runId).limit(200);
+    if (stages.error) throw new Error(stages.error.message);
+    const stageRows = (stages.data ?? []) as { id: string; agent_key: string; status: string; score: number | null }[];
+    const outputs = stageRows.length
+      ? await sb.from("stage_outputs").select("missing,self_score").in("run_stage_id", stageRows.map((row) => row.id)).limit(200)
+      : { data: [], error: null };
+    if (outputs.error) throw new Error(outputs.error.message);
+    const [fields, defs] = await Promise.all([
+      sb.from("brand_brain_fields").select("field_key,value").eq("project_id", job.project_id).limit(500),
+      sb.from("brand_brain_field_defs").select("id", { count: "exact", head: true }),
+    ]);
+    if (fields.error) throw new Error(fields.error.message);
+    if (defs.error) throw new Error(defs.error.message);
+    const filled = ((fields.data ?? []) as { field_key: string; value: unknown }[]).filter((row) => {
+      const value = row.value;
+      if (value === null || value === undefined) return false;
+      if (typeof value === "string") return value.trim() !== "";
+      if (Array.isArray(value)) return value.length > 0;
+      return true;
+    }).length;
+    const findings = optimizeFindings({
+      stages: stageRows.map((row) => ({ agent_key: row.agent_key, status: row.status, score: row.score })),
+      outputs: (outputs.data ?? []) as { missing: string[] | null; self_score: { quality_score?: number } | null }[],
+      brain: { filled, total: defs.count ?? 0 },
+    });
+    await notify(sb as unknown as Parameters<typeof notify>[0], {
+      workspaceId: job.workspace_id,
+      organizationId: job.organization_id,
+      projectId: job.project_id,
+      event: "optimization_ready",
+      title: "تحسين: ملاحظات على التشغيلة",
+      body: findings.map((finding) => `• ${finding.text}`).join("\n"),
+    });
+    return optimizeSummary(findings);
+  },
 };
 
 export async function POST(request: Request) {
@@ -52,7 +155,7 @@ export async function POST(request: Request) {
   const handler = HANDLERS[row.kind];
   try {
     if (!handler) throw new Error(`no_handler:${row.kind}`);
-    const result = await handler(row);
+    const result = await handler(row, sb);
     await sb.from("jobs").update({ status: "done", finished_at: new Date().toISOString(), last_error: null }).eq("id", row.id);
     return NextResponse.json({ ok: true, ran: row.id, kind: row.kind, result });
   } catch (err) {

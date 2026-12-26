@@ -26,11 +26,39 @@ import { tagCoverage } from "../../../lib/runs/output-contract";
 import { tagOutput } from "../../../lib/runs/tagging";
 import { canRetryStage, firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
 import { agentsWithoutActivePrompt } from "../../../lib/agents/readiness";
+import { resolveRunOrder } from "../../../lib/runs/workflow-order";
+import { blockingGateFor } from "../../../lib/runs/gates";
+import { peerReviewEnabled, reviewRows } from "../../../lib/runs/peer";
+import { guard } from "../../../lib/gateway/guard";
+import { playbooksForStage } from "../../../lib/playbooks/scope";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Write the calls, with the version id when the database has the column and without it when it does
+ * not. 0055 adds the column; until it is applied the insert would fail on every stage, and a run
+ * losing its call log because a migration is pending is not an acceptable failure mode.
+ */
+async function insertCalls(
+  sb: ReturnType<typeof createClient>,
+  rows: Array<Record<string, unknown>>,
+): Promise<{ error: { message: string } | null }> {
+  const first = await sb.from("stage_calls").insert(rows);
+  if (!first.error) return { error: null };
+  if (!/agent_version_id/i.test(first.error.message)) return { error: first.error };
+  const without = rows.map((row) => {
+    const copy = { ...row };
+    delete copy.agent_version_id;
+    return copy;
+  });
+  const second = await sb.from("stage_calls").insert(without);
+  return { error: second.error ?? null };
+}
+
+
 /** The agent whose completion pauses the run for the user's approval (positioning). */
-const APPROVAL_GATE_AGENT = "agent_10";
+// Which stage pauses the chain is data (`lib/runs/gates.ts`), not a constant here: the spec lists
+// seven gates and `APPROVAL_GATES=all` turns the rest on without touching this file.
 // The agent whose job is to read what the run produced. It is the only stage that gets
 // the earlier stages' outputs handed to it.
 const CRITIC_AGENT = "agent_26";
@@ -62,6 +90,11 @@ export async function POST(request: Request) {
   const projectId = body.projectId?.trim();
   const action = body.action === "start" || body.action === "retry" || body.action === "skip" ? body.action : "next";
   if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
+
+  // The gateway: a limit per caller on this route, and a version a caller may ask for. It sits after
+  // the token check so a caller who is over the limit is still a known caller, not an anonymous burst.
+  const gate = guard(request, "POST /api/run", token);
+  if (!gate.ok) return gate.response;
 
   const sb = clientFor(token);
 
@@ -127,6 +160,19 @@ export async function POST(request: Request) {
     return fail(409, "prompts_missing", `وكلاء من غير نسخة برومت مفعّلة: ${unready.join(" · ")} — السلسلة هتقف عندهم.`);
   }
 
+  // A project with a complete, valid active workflow runs in that workflow's order. Anything less
+  // is ignored with its reason (a drawing with a cycle, a dropped node, a stage left out, a read that
+  // fails): a workflow must never fail a run, and must never silently skip a stage.
+  const activeWorkflow = await sb.from("workflows").select("definition").eq("project_id", projectId).eq("status", "active").limit(1).maybeSingle();
+  const runOrder = await resolveRunOrder(
+    async () => (activeWorkflow.error ? null : ((activeWorkflow.data ?? null) as { definition: unknown } | null)),
+    projectId,
+    roster.map((r) => r.key),
+  );
+  if (runOrder.source === "workflow") {
+    roster = roster.map((a) => ({ ...a, order_no: runOrder.position.get(a.key) ?? a.order_no }));
+  }
+
   if (action === "start") {
     const run = await sb
       .from("runs")
@@ -153,7 +199,7 @@ export async function POST(request: Request) {
     const inserted = await sb.from("run_stages").insert(stages).select("id");
     if (inserted.error) return fail(400, "stages_create_failed", inserted.error.message);
 
-    return NextResponse.json({ ok: true, action, runId: run.data.id, stages: inserted.data?.length ?? 0, agents: roster.length });
+    return NextResponse.json({ ok: true, action, runId: run.data.id, stages: inserted.data?.length ?? 0, agents: roster.length, orderSource: runOrder.source, orderReason: runOrder.reason });
   }
 
   if (action === "retry" || action === "skip") {
@@ -311,11 +357,13 @@ export async function POST(request: Request) {
   // The prompt text comes from the agent's active version, verbatim.
   const version = await sb
     .from("agent_versions")
-    .select("source_text,is_active")
+    .select("id,source_text,is_active")
     .eq("agent_definition_id", roster.find((a) => a.key === pending.agent_key)?.id ?? "")
     .eq("is_active", true)
     .maybeSingle();
   if (version.error) return fail(400, "agent_version_read_failed", version.error.message);
+  // The version id is recorded with every call, so a later reader can tell which prompt produced it.
+  const agentVersionId = (version.data as { id?: string } | null)?.id ?? null;
   const promptText = (version.data?.source_text ?? "").trim();
   if (!promptText) return fail(409, "missing_prompt_text", `الوكيل ${pending.agent_key} مفيش له نص برومت مفعّل.`);
 
@@ -375,10 +423,10 @@ export async function POST(request: Request) {
   // What the company already decided works, and what it is trying to achieve. Read here, once,
   // and handed to the stage: a playbook nobody passes to the model is a document, not a rule.
   const [playbookRows, ceoRows] = await Promise.all([
-    sb.from("playbooks").select("kind,title,body").eq("workspace_id", runRow.data.workspace_id).eq("status", "active").limit(20),
+    sb.from("playbooks").select("kind,title,body,stage_keys").eq("workspace_id", runRow.data.workspace_id).eq("status", "active").limit(20),
     sb.from("ceo_memory").select("kind,statement,metric,target").eq("workspace_id", runRow.data.workspace_id).eq("status", "active").limit(20),
   ]);
-  const playbooks = (playbookRows.data ?? []) as Array<{ kind: string; title: string; body: string }>;
+  const playbooks = (playbookRows.data ?? []) as Array<{ kind: string; title: string; body: string; stage_keys?: string[] | null }>;
   const ceoMemory = (ceoRows.data ?? []) as Array<{ kind: string; statement: string; metric: string | null; target: number | null }>;
   const releaseStage = async (reason: string) => {
     // Any path out of this handler that is not a recorded result leaves the stage
@@ -393,7 +441,8 @@ export async function POST(request: Request) {
   let result: Awaited<ReturnType<typeof executeStage>>;
   try {
     result = await executeStage(
-      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks, ceoMemory },
+      // Scoped per stage only when PLAYBOOK_SCOPING=on; with it off this is the same array as before.
+      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory },
       { provider, judge: judgeProvider, limit },
     );
   } catch (err) {
@@ -405,12 +454,14 @@ export async function POST(request: Request) {
   let callsError: string | null = null;
   const calls = "calls" in result && result.calls ? result.calls : [];
   if (calls.length) {
-    const insertedCalls = await sb.from("stage_calls").insert(
+    const insertedCalls = await insertCalls(
+      sb,
       calls.map((c) => ({
         workspace_id: proj.workspace_id,
         organization_id: proj.organization_id,
         run_id: runId,
         run_stage_id: pending.id,
+        agent_version_id: agentVersionId,
         kind: c.kind,
         round: c.round,
         model: c.model,
@@ -518,6 +569,8 @@ export async function POST(request: Request) {
       recommendations: write.row.recommendations,
       self_score: write.row.self_score,
       next_action: write.row.next_action,
+      // Empty when the tool layer is off, so a run recorded without it stores [] and reads the same.
+      tool_decisions: (result.status === "done" ? result.toolDecisions ?? [] : []),
     }, { onConflict: "run_stage_id" });
     if (stored.error) return releaseStage(`stage_output_write_failed: ${stored.error.message}`);
   }
@@ -565,21 +618,41 @@ export async function POST(request: Request) {
   if (nextStatus === "rejected" && result.status === "needs_retry") {
     const raw = String(result.raw ?? "");
     const reasons = Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
-    const logged = await sb.from("stage_calls").insert({
+    const logged = await insertCalls(sb, [{
       workspace_id: proj.workspace_id,
       organization_id: proj.organization_id,
       run_id: runId,
       run_stage_id: pending.id,
+      agent_version_id: agentVersionId,
       kind: "writer",
       round: (pending.rounds ?? 0) + 1,
       model: provider.key,
       outcome: "parse_error",
       error_text: `rejected: ${reasons}`.slice(0, 900) + (raw ? `\n--- raw ---\n${raw.slice(0, 3500)}` : ""),
-    });
+    }]);
     if (logged.error) callsError = logged.error.message;
   }
 
   const judgeScore = "judge" in result && result.judge ? result.judge.average : null;
+
+  // Peer review: a judge more than a margin away from the writer's own score is a disagreement worth a
+  // row. Off unless PEER_REVIEW=on, and it changes nothing in the response — the chain behaves as it
+  // always did, it just keeps the disagreement.
+  if (peerReviewEnabled() && judgeScore !== null) {
+    const rows = reviewRows(
+      { workspaceId: proj.workspace_id, organizationId: proj.organization_id, projectId, runId },
+      {
+        reviewer: "judge",
+        reviewed: pending.agent_key,
+        reviewerScore: judgeScore,
+        // The writer score is inside the stored score object (self_reported); the judge average is
+        // beside it. Reading the object as a number would always give null.
+        writerScore: typeof write.row?.self_score?.self_reported === "number" ? write.row.self_score.self_reported : null,
+        text: [write.row?.body ?? "", ...(write.row?.recommendations ?? [])].join(" \n "),
+      },
+    );
+    if (rows.length > 0) await sb.from("peer_reviews").insert(rows);
+  }
   // A rejection counts as a spent attempt; a stored stage resets the count. Without this the
   // cap never fires: `rounds` stayed at zero however many times the stage was tried.
   const roundUpdate = nextStatus === "rejected" ? { rounds: (pending.rounds ?? 0) + 1 } : { rounds: 0 };
@@ -591,7 +664,7 @@ export async function POST(request: Request) {
 
   let runStatus: string | null = null;
   const isLastStage = pending.stage_no === roster[roster.length - 1]?.order_no;
-  if (nextStatus === "done" && pending.agent_key === APPROVAL_GATE_AGENT) {
+  if (nextStatus === "done" && blockingGateFor(pending.agent_key)) {
     runStatus = "paused_approval";
   } else if ((nextStatus === "done" || nextStatus === "flagged") && isLastStage) {
     // The chain reached its end. A flagged last stage still ends the run — but a run whose own
