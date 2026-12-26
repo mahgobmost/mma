@@ -11,6 +11,7 @@ import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
 import { sentence } from "@/lib/ui/messages";
+import { auditFor, describe as say } from "@/lib/landing/a11y";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -92,7 +93,7 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
       {open ? (
         <div style={{ marginTop: 6, border: "1px solid #e5e8ee", borderRadius: 8, background: "#fff" }}>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`ابحثي في ${total} خط…`} style={{ width: "100%", padding: 8, border: "none", borderBottom: "1px solid #eef1f6", font: "inherit", boxSizing: "border-box" }} />
-          <div ref={listRef} style={{ maxHeight: 260, overflow: "auto" }}>
+          <div ref={listRef} style={{ maxHeight: "min(52vh, 420px)", overflow: "auto" }}>
             {matches.map((font) => (
               <button
                 key={font.key}
@@ -584,6 +585,10 @@ export default function StudioPage() {
     }
     commit({ ...values, [key]: value });
   };
+
+  // Contrast is checked while she is still picking, with the same function the publish route runs:
+  // the warning she sees here and the refusal she would get there can never disagree.
+  const contrast = auditFor(values as unknown as Record<string, unknown>);
 
   // The page order is a list of block names; the toolbar moves and removes them in that list.
   const orderList = (): string[] => {
@@ -1323,6 +1328,24 @@ export default function StudioPage() {
           )}
         </div>
 
+        {contrast.blocking.length ? (
+          <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px solid #f3c2c2", background: "#fff5f5" }}>
+            <p style={{ margin: 0, fontSize: 12, fontWeight: 800, color: "#a11" }}>النشر مقفول: {contrast.blocking.length} زوج نصي تحت AA</p>
+            <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, fontSize: 11, color: "#7a1f1f" }}>
+              {contrast.blocking.map((issue) => (
+                <li key={issue.pair} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "4px 0", borderTop: "1px solid #f7dede" }}>
+                  <span>{say(issue)}</span>
+                  {issue.fix ? (
+                    <button type="button" onClick={() => set(issue.inkField, issue.fix as string)} style={{ border: "1px solid #a11", background: "#fff", color: "#a11", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: "pointer", whiteSpace: "nowrap" }}>استخدمه</button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {contrast.warnings.length ? (
+          <p style={{ marginTop: 10, fontSize: 11, color: "#5a6472" }}>تحذير مش مانع: {contrast.warnings.map((w) => w.pair).join(" · ")}</p>
+        ) : null}
         <button onClick={publish} disabled={publishing} style={{ width: "100%", marginTop: 12, padding: "12px 16px", borderRadius: 12, border: "none", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}>
           {publishing ? "بنشر…" : "انشر وطلّع لينك"}
         </button>

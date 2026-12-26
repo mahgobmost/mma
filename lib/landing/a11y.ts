@@ -7,7 +7,8 @@
 // And when the background is a photograph or a gradient, the honest answer is «مش قادر أتحقق»:
 // a number invented for an unknown backdrop closes publishing on a page that is fine, which is
 // worse than the warning it was meant to be.
-import { contrast } from "./options";
+import { PALETTES, contrast } from "./options";
+import { THEME_CSS } from "./theme";
 
 export type TextSize = "normal" | "large";
 
@@ -276,4 +277,49 @@ export function audit({ colours, numbers, sections }: AuditInput): ContrastRepor
     { name: "حدود الإدخال", ink: colours.inputBorder ?? null, bg: colours.inputBg ?? null, inkField: "inputBorder", bgField: "inputBg" },
   ];
   return { blocking: text.blocking, warnings: [...text.warnings, ...checkEdges(edges)], checked: text.checked };
+}
+
+/**
+ * One audit for both sides of the same rule: the studio runs it on every change so the merchant sees
+ * the failing pair while she is still picking, and the publish route runs it on the final options.
+ * Same function, so the warning she saw and the gate that stops her cannot disagree.
+ */
+export function auditFor(
+  values: Record<string, unknown>,
+  sections?: { order: boolean; faq: boolean; rating: boolean },
+): ContrastReport {
+  const text = (key: string): string => (typeof values[key] === "string" ? (values[key] as string) : "");
+  const num = (key: string): number | undefined => {
+    const v = values[key];
+    if (typeof v === "number") return v;
+    if (typeof v === "string" && v.trim() !== "") return Number(v);
+    return undefined;
+  };
+  const palette = PALETTES.find((p) => p.key === text("palette")) ?? PALETTES[0]!;
+  const skin = THEME_CSS[text("theme")] ?? THEME_CSS.a!;
+  const order = Array.isArray(values.order) ? (values.order as unknown[]).map(String) : null;
+  return audit({
+    colours: resolveColours(
+      values as unknown as Record<string, string | undefined>,
+      {
+        bg: text("bgColor") || palette.bg,
+        accent: text("accentColor") || palette.accent,
+        ink: text("inkColor") || palette.ink,
+        badge: text("badgeColor") || palette.badge,
+      },
+      skin.vars,
+    ),
+    numbers: {
+      h1Size: num("h1Size"), h1Weight: num("h1Weight"), subSize: num("subSize"), subWeight: num("subWeight"),
+      priceSize: num("priceSize"), priceWeight: num("priceWeight"), btnSize: num("btnSize"), btnWeight: num("btnWeight"),
+      badgeSize: num("badgeSize"), badgeWeight: num("badgeWeight"), cardTextSize: num("cardTextSize"), cardTextWeight: num("cardTextWeight"),
+      questionSize: num("questionSize"), questionWeight: num("questionWeight"), footerSize: num("footerSize"), footerWeight: num("footerWeight"),
+      trustSize: num("trustSize"), trustWeight: num("trustWeight"), formLabelSize: num("formLabelSize"), formLabelWeight: num("formLabelWeight"),
+    },
+    sections: sections ?? {
+      order: order ? order.includes("order") : true,
+      faq: order ? order.includes("faq") : true,
+      rating: values.showRating !== false,
+    },
+  });
 }

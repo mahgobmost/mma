@@ -7,7 +7,9 @@ import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
 import { TYPE_ELEMENTS } from "./schema";
-import { audit, describe, resolveColours } from "./a11y";
+import { THEME_CSS } from "./theme";
+export { THEME_CSS };
+import { auditFor, describe } from "./a11y";
 import type { Issue } from "./a11y";
 import { FONT_CATALOG, fontByKey, fontHref } from "./fonts";
 import {
@@ -201,11 +203,6 @@ const esc = (t: string | null | undefined): string => String(t ?? "").replace(/&
 // published, and a landing that says «null ج.م» is worse than one that says nothing.
 const money = (v: number | null | undefined, c: string): string => (v === null || v === undefined || !Number.isFinite(v) ? "" : `${v.toLocaleString("en-US")} ${c}`);
 
-export const THEME_CSS: Record<string, { vars: string; head: string }> = {
-  a: { vars: "--radius:16px;--panel:#ffffff;--soft:#f6f7f9;--line:#e5e8ee;--muted:#5a6472;", head: "section{padding:40px 0}h1{font-weight:700;letter-spacing:-0.2px}h2{font-weight:700}" },
-  b: { vars: "--radius:10px;--panel:#ffffff;--soft:#eef1f6;--line:#d7dde8;--muted:#41506b;", head: "section{padding:34px 0}section:nth-of-type(even){background:var(--soft)}h1{font-weight:800}h2{font-weight:800;font-size:26px}" },
-  c: { vars: "--radius:22px;--panel:#ffffff;--soft:#f3efe9;--line:#e7e1d8;--muted:#6b6459;", head: "section{padding:44px 0}h1{font-weight:600;letter-spacing:-0.3px}h2{font-weight:600}" },
-};
 
 const BTN_HEIGHT: Record<ButtonSize, string> = { md: "46px", lg: "52px", xl: "58px" };
 const BTN_RADIUS: Record<ButtonRadius, string> = { sharp: "6px", soft: "12px", pill: "999px" };
@@ -858,22 +855,7 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
 
   // Every pair of text and surface the page actually draws, checked before it can be published.
   // A pair below AA stops publishing; a border or a backdrop that cannot be measured only warns.
-  const colourReport = audit({
-    colours: resolveColours(o as unknown as Record<string, string | undefined>, { bg: palette.bg, accent: palette.accent, ink: palette.ink, badge: palette.badge }, skin.vars),
-    numbers: {
-      h1Size: o.h1Size, h1Weight: o.h1Weight,
-      subSize: o.subSize, subWeight: o.subWeight,
-      priceSize: o.priceSize, priceWeight: o.priceWeight,
-      btnSize: o.btnSize, btnWeight: o.btnWeight,
-      badgeSize: o.badgeSize, badgeWeight: o.badgeWeight,
-      cardTextSize: o.cardTextSize, cardTextWeight: o.cardTextWeight,
-      questionSize: o.questionSize, questionWeight: o.questionWeight,
-      footerSize: o.footerSize, footerWeight: o.footerWeight,
-      trustSize: o.trustSize, trustWeight: o.trustWeight,
-      formLabelSize: o.formLabelSize, formLabelWeight: o.formLabelWeight,
-    },
-    sections: { order: o.order.includes("order"), faq: o.order.includes("faq"), rating: o.showRating !== false },
-  });
+  const colourReport = auditFor(o as unknown as Record<string, unknown>);
 
   // The six gates that stand between a generated page and publishing.
   const words = `${headline} ${subhead}`;

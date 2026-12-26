@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { audit, checkEdges, describe as say, hexOf, nearestCompliant, resolveColours, textSize } from "./a11y";
+import { auditFor, describe as say, resolveColours, textSize } from "./a11y";
 import { PALETTES } from "./options";
-import { DEFAULT_OPTIONS, THEME_CSS, renderLanding } from "./render-options";
+import { THEME_CSS } from "./theme";
+import { DEFAULT_OPTIONS, renderLanding } from "./render-options";
 import type { RenderOptions } from "./render-options";
 import type { LandingCopy, ProductFacts } from "./product";
 
@@ -34,21 +35,11 @@ const copy: LandingCopy = {
 
 const bank = { headline: ["سيروم"], subhead: ["خطوة"], offer: ["٣٤٩"], cta: ["اطلبي دلوقتي"], trust: ["شحن مجاني"], closing: ["اطلبيها"] };
 
+// The same function the studio and the publish route run, so a test can never pass on a rule the
+// page does not follow.
 function auditWith(options: Partial<RenderOptions>, paletteKey = "navy", theme = "a") {
-  const palette = PALETTES.find((p) => p.key === paletteKey) ?? PALETTES[0]!;
-  const skin = THEME_CSS[theme] ?? THEME_CSS.a!;
-  const o = { ...DEFAULT_OPTIONS, ...options };
-  return audit({
-    colours: resolveColours(o as unknown as Record<string, string | undefined>, { bg: o.bgColor || palette.bg, accent: o.accentColor || palette.accent, ink: o.inkColor || palette.ink, badge: o.badgeColor || palette.badge }, skin.vars),
-    numbers: {
-      h1Size: o.h1Size, h1Weight: o.h1Weight, subSize: o.subSize, subWeight: o.subWeight,
-      priceSize: o.priceSize, priceWeight: o.priceWeight, btnSize: o.btnSize, btnWeight: o.btnWeight,
-      badgeSize: o.badgeSize, badgeWeight: o.badgeWeight, cardTextSize: o.cardTextSize, cardTextWeight: o.cardTextWeight,
-      questionSize: o.questionSize, questionWeight: o.questionWeight, footerSize: o.footerSize, footerWeight: o.footerWeight,
-      trustSize: o.trustSize, trustWeight: o.trustWeight, formLabelSize: o.formLabelSize, formLabelWeight: o.formLabelWeight,
-    },
-    sections: { order: true, faq: true, rating: true },
-  });
+  const o = { ...DEFAULT_OPTIONS, palette: paletteKey, theme, ...options };
+  return auditFor(o as unknown as Record<string, unknown>, { order: true, faq: true, rating: true });
 }
 
 // The page ships with twelve palettes and three styles. If any of them failed the rule, publishing
