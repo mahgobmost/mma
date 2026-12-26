@@ -125,32 +125,19 @@ describe("the hero cannot be wider than the phone", () => {
 // label from the CTA bank, so the editor had no field for it. It has one now, and an empty value
 // keeps the bank's label so every page published before it keeps the words it has.
 describe("the submit button label", () => {
-  const facts = {
-    brandName: "XT Stores",
-    productName: "T Ultra",
-    price: 699,
-    compareAt: 1300,
-    currency: "ج",
-    imageUrl: "https://example.com/a.jpg",
-    benefits: ["بطارية يوم كامل"],
-    bundles: [{ label: "قطعة واحدة", price: 699 }],
-    shipping: [{ governorate: "القاهرة", price: 0 }],
-  };
-  const bank = { headline: ["عنوان"], subhead: ["وصف"], offer: ["عرض"], cta: ["اطلبي دلوقتي"], trust: ["ثقة"], closing: ["ختام"] };
-  const copy = {
-    headline: "عنوان", subhead: "وصف", benefit_1: "ب١", benefit_2: "ب٢", benefit_3: "ب٣",
-    proof: "إثبات", offer: "عرض", price: "٦٩٩", guarantee: "ضمان", faq_1: "س؟ ج", faq_2: "س؟ ج", cta: "اطلبي",
-  };
+  // Reuse the file's complete fixtures: a hand-made thin object is how this block first shipped
+  // with fields renderLanding never reads and without the ones it does.
+  const withWords = { ...copy, ctas: [], texts: { "form.submit": "كمّلي طلبك" } } as LandingCopy;
 
   it("uses the merchant's words when she wrote any", () => {
-    const withSubmit = { ...copy, texts: { "form.submit": "كمّلي طلبك" } };
-    const { html } = renderLanding(facts as never, withSubmit as never, bank as never, {});
-    expect(html).toContain("كمّلي طلبك");
-    expect(html).not.toContain(">اطلبي دلوقتي<");
+    const { html } = renderLanding(facts, withWords, bank, {});
+    // The property is what the submit control says, not that the bank's words vanished from the
+    // page: the hero and the sticky bar still take the CTA bank's label on purpose.
+    expect(html).toMatch(/type="submit">كمّلي طلبك</);
   });
 
   it("keeps the CTA bank's label when the field is empty", () => {
-    const { html } = renderLanding(facts as never, copy as never, bank as never, {});
-    expect(html).toContain("اطلبي دلوقتي");
+    const { html } = renderLanding(facts, { ...copy, ctas: [], texts: {} } as LandingCopy, bank, {});
+    expect(html).toMatch(/type="submit">اطلبي دلوقتي</);
   });
 });
