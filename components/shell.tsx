@@ -14,6 +14,7 @@ import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
 const WORK = [
   { href: "/projects", label: "المشاريع" },
+  { href: "/onboarding", label: "البداية" },
   { href: "/dashboard", label: "نظرة عامة" },
   { href: "/brand", label: "البراند برين" },
   { href: "/ask", label: "توليد البرين" },
@@ -21,6 +22,7 @@ const WORK = [
   { href: "/plan", label: "الخطة" },
   { href: "/copy", label: "الكوبي" },
   { href: "/landing", label: "اللاندينج" },
+  { href: "/studio", label: "الإديتور" },
   { href: "/outputs", label: "المخارج" },
   { href: "/ab", label: "الاختبارات" },
   { href: "/learning", label: "التعلّم" },

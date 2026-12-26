@@ -80,9 +80,14 @@ function Landing() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <button onClick={build} disabled={busy} className="btn btn-primary">{busy ? "بيبني…" : "ابني اللاندينج من الكامبين"}</button>
         <span className="text-xs text-muted">الوعد من البرين والهوكات من الكوبيز — مفيش خانة مطلوب منك تملأها.</span>
+        <Link href={`/studio/?id=${projectId}`} className="btn btn-quiet" style={{ fontSize: 12 }}>ابنِ الصفحة في الإديتور</Link>
       </div>
 
-      {!row && <p className="text-xs text-muted">مفيش صفحة متخزنة للمشروع ده لسه.</p>}
+      {!row && (
+        <p className="text-xs text-muted">
+          مفيش صفحة متخزنة للمشروع ده لسه. البناء من الكامبين محتاج موديل متظبط؛ <Link href={`/studio/?id=${projectId}`} style={{ fontWeight: 700 }}>الإديتور</Link> بيبني الصفحة من حقائق تكتبها بنفسك، من غير موديل.
+        </p>
+      )}
 
       {row && (
         <section className="space-y-3">
