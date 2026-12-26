@@ -173,6 +173,15 @@ export const FIELDS: Field[] = [
   { key: "gallery", label: "شكل الصور", group: "hero", type: "select", options: galleryOptions, value: "thumbs" },
   { key: "heroImage", label: "الصورة اللي تبدأ بيها", group: "hero", type: "range", min: 0, max: 4, step: 1, unit: "صورة", value: 0, help: "١ = أول صورة من صور المنتج" },
   { key: "showRating", label: "إظهار التقييم", group: "hero", type: "toggle", value: true },
+  // The clip: a link the merchant owns and a still for the first frame. Empty means no section, not
+  // an empty player — a video nobody chose is worse than no video.
+  { key: "video", label: "رابط الفيديو (mp4)", group: "hero", type: "text", value: "", help: "لو فاضي مفيش قسم فيديو خالص — لينك .mp4 بس" },
+  { key: "videoPoster", label: "صورة الغلاف قبل تشغيل الفيديو", group: "hero", type: "text", value: "", help: "اختياري — لو فاضي أول إطار من الفيديو" },
+  // The upsell: a second product the merchant names herself. No name or no link means no section —
+  // the page never guesses what else the shop sells.
+  { key: "upsellName", label: "اسم المنتج التاني في الترقية", group: "blocks", type: "text", value: "", help: "لو فاضي مفيش قسم ترقية خالص" },
+  { key: "upsellPrice", label: "سعره (زي ما هو مكتوب في المتجر)", group: "blocks", type: "text", value: "", help: "اختياري — لو فاضي السعر مش بيظهر" },
+  { key: "upsellHref", label: "لينك المنتج التاني", group: "blocks", type: "text", value: "", help: "لازم مع الاسم — من غيره القسم مش بيظهر" },
 
   // الكوبي
   { key: "headlineIndex", label: "الهيدلاين", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
@@ -211,6 +220,10 @@ export const FIELDS: Field[] = [
   { key: "faq", label: "الأسئلة", group: "blocks", type: "select", options: [{ value: "accordion", label: "أكورديون" }, { value: "twocol", label: "عمودين" }], value: "accordion" },
   { key: "cta", label: "الـCTA", group: "blocks", type: "select", options: [{ value: "sticky", label: "شريط سفلي" }, { value: "repeated", label: "متكرر في الأقسام" }], value: "sticky" },
   { key: "footer", label: "الفوتر", group: "blocks", type: "select", options: [{ value: "wide", label: "واسع" }, { value: "simple", label: "بسيط" }], value: "wide" },
+  // The comparison is the shop's own packages against each other — no competitor's name, no number
+  // that is not the store's. The column that differs is the one the shopper pays by.
+  { key: "compareColumn", label: "عمود المقارنة", group: "blocks", type: "select", options: [{ value: "unit", label: "سعر القطعة" }, { value: "discount", label: "الخصم مقابل القطعة" }], value: "unit", help: "سعر القطعة هو اللي بيبيع — الخصم بديل لو الباقات قريبة" },
+  { key: "showSinglePiece", label: "ضم القطعة الواحدة للمقارنة", group: "blocks", type: "toggle", value: true, help: "لو قفلتها المقارنة بتبقى بين الباقات بس" },
 
   // الفورم
   { key: "checkout", label: "شكل التشيك أوت", group: "checkout", type: "select", options: checkoutOptions, value: "one" },

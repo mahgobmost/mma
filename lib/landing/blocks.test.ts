@@ -49,6 +49,20 @@ function render(values: Values): string {
 const defaults = schemaDefaults();
 const fieldByKey = new Map(FIELDS.map((field) => [field.key, field]));
 
+// A block whose controls only exist once the merchant has given it something. The video section is
+// not on the page until a clip is set, so its poster and its title are measured with a clip in
+// place — a control is not dead because the section it lives in has not been switched on yet.
+const PRECONDITION: Record<string, Values> = {
+  video: { video: "https://example.invalid/clip.mp4" },
+  // The countdown is drawn only while she has an end date still to come, so the toggle is measured with
+  // a date in place — the same rule the video's poster and title are measured under.
+  hero: { offerEndsAt: "2099-12-31" },
+  offer: { offerEndsAt: "2099-12-31" },
+  upsell: { upsellName: "منتج تاني", upsellHref: "https://example.invalid/other" },
+};
+
+const baseFor = (key: string): Values => ({ ...defaults, ...(PRECONDITION[key] ?? {}) });
+
 describe("the drawer's three controls", () => {
   it("names real settings that move the page", () => {
     const dead: string[] = [];
@@ -57,9 +71,10 @@ describe("the drawer's three controls", () => {
         const field = fieldByKey.get(key);
         expect(field, `${block.key}: ${key} ليس إعدادًا على الشاشة`).toBeDefined();
         if (!field) continue;
-        const current: Value = defaults[key] ?? field.value;
+        const base = baseFor(block.key);
+        const current: Value = base[key] ?? field.value;
         const tried = alternativeFor(field, current);
-        if (render(defaults) === render({ ...defaults, [key]: tried })) dead.push(`${block.key} → ${describeProbe(field, current, tried)}`);
+        if (render(base) === render({ ...base, [key]: tried })) dead.push(`${block.key} → ${describeProbe(field, current, tried)}`);
       }
     }
     console.log(`[blocks] ${BLOCKS.length} بلوك · ${BLOCKS.reduce((n, b) => n + b.controls.length, 0)} كنترول في الدرج · ${dead.length} ميت`);
@@ -90,7 +105,8 @@ describe("the drawer's three controls", () => {
           }
           continue;
         }
-        if (render(defaults) === render({ ...defaults, ...suggestion.set })) dead.push(`${block.key}: ${suggestion.label}`);
+        const base = baseFor(block.key);
+        if (render(base) === render({ ...base, ...suggestion.set })) dead.push(`${block.key}: ${suggestion.label}`);
       }
     }
     expect(dead).toEqual([]);

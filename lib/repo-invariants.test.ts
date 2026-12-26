@@ -3,8 +3,8 @@
 // These read files, not the network: they answer questions nobody remembers to check by hand — is a
 // migration number missing, does the smoke list point at a screen that no longer exists, is a stage in
 // the chain without an order, did anything outside the studio folder start importing studio code.
-import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STAGE_ORDER } from "./runs/dependencies";
 import { STAGE_CONTRACT } from "./runs/execute";
@@ -89,14 +89,62 @@ describe("the protected folders stay protected", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the landing library is imported only by the landing screens", () => {
-    const offenders: string[] = [];
-    for (const file of walk("app").concat(walk("lib"), walk("components"))) {
-      if (landingAllowed(file)) continue;
-      if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) continue;
+  it("the browser reads only the landing files that are meant for it", () => {
+    // The rule is the import graph, not the spelling: an alias, a relative path and a re-export all
+    // reach the same file. Two things are refused — anything under lib/landing that is not on this
+    // list, and the page builder by any route.
+    const BROWSER_SAFE = new Set([
+      // names and metadata, no renderer
+      "lib/landing/section-meta.ts",
+      "lib/landing/catalog.ts",
+      "lib/landing/blocks.ts",
+      "lib/landing/options.ts",
+      "lib/landing/fonts.ts",
+      "lib/landing/fonts.json",
+      "lib/landing/theme.ts",
+      "lib/landing/copy.ts",
+      "lib/landing/datetime.ts",
+      "lib/landing/a11y.ts",
+    ]);
+    const specifiers = (file: string): string[] => {
       const source = readFileSync(join(root, file), "utf8");
-      if (source.includes("@/lib/landing") || source.includes("@/components/landing")) offenders.push(file);
+      return [...source.matchAll(/from\s+"([^"]+)"|import\s+"([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "").filter(Boolean);
+    };
+    const resolveSpec = (from: string, spec: string): string | null => {
+      const base = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? join(dirname(from), spec) : null;
+      if (!base) return null;
+      for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`]) {
+        const full = join(root, candidate);
+        // A folder is not a module: reading it throws and takes the whole guard down with it.
+        if (existsSync(full) && statSync(full).isFile()) return candidate;
+      }
+      return null;
+    };
+    const graph = (start: string): Set<string> => {
+      const seen = new Set<string>();
+      const stack = [start];
+      while (stack.length) {
+        const file = stack.pop() as string;
+        if (seen.has(file)) continue;
+        seen.add(file);
+        for (const spec of specifiers(file)) {
+          const next = resolveSpec(file, spec);
+          if (next) stack.push(next);
+        }
+      }
+      return seen;
+    };
+    const files = walk("app")
+      .concat(walk("lib"), walk("components"))
+      // Server routes are not downloaded, and the landing screens own the library.
+      .filter((file) => !/\.test\.tsx?$/.test(file) && !landingAllowed(file) && !file.startsWith("app/api/"));
+    const offenders: string[] = [];
+    for (const file of files) {
+      const reached = [...graph(file)].filter((module) => module.startsWith("lib/landing/"));
+      if (reached.includes("lib/landing/render-options.ts")) offenders.push(`${file} → باني الصفحة`);
+      for (const module of reached) if (!BROWSER_SAFE.has(module)) offenders.push(`${file} → ${module}`);
     }
+    console.log(`[bundle] ${files.length} ملف · ${BROWSER_SAFE.size} ملف مسموح من lib/landing · ${offenders.length} مخالفة`);
     expect(offenders).toEqual([]);
   });
 });

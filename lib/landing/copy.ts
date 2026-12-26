@@ -24,6 +24,19 @@ export const COPY_FIELDS: Array<{ key: string; label: string; help?: string }> =
   { key: "t_closing", label: "سطر الإغلاق قبل الفوتر" },
 ];
 
+/**
+ * A headline she wrote is the page's headline, and the variant slider must not be able to hide it.
+ * Typing in the headline field therefore puts the slider back on the first slot: the slider chooses
+ * among the bank's sentences, and the sentence she wrote is the one that ships. A settings bag with
+ * no typed headline comes back untouched, so the slider still moves the page there.
+ */
+export function settleHeadlineIndex<T extends Record<string, unknown>>(values: T): T {
+  const raw = values.t_headline;
+  const typed = typeof raw === "string" && raw.trim() !== "";
+  if (!typed || values.headlineIndex === 0) return values;
+  return { ...values, headlineIndex: 0 } as T;
+}
+
 export function applyCopyOverrides(slots: LandingCopy, source: Record<string, unknown>): LandingCopy {
   const read = (key: string): string => {
     const value = source[key];
@@ -115,6 +128,13 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "video.line", group: "features", label: "سطر تحت عنوان الفيديو", value: "فيديو حقيقي للمنتج، من غير مونتاج." },
   { key: "video.badge", group: "features", label: "شارة على الفيديو", value: "فيديو حقيقي للمنتج" },
   { key: "float.cta", group: "footer", label: "نص الزر العايم", value: "اطلبي العبوة دلوقتي" },
+  { key: "compare.title", group: "features", label: "عنوان قسم المقارنة", value: "قارني الباقات" },
+  { key: "compare.single", group: "features", label: "صف القطعة الواحدة", value: "قطعة واحدة" },
+  { key: "compare.package", group: "features", label: "لابل عمود الباقة", value: "الباقة" },
+  { key: "compare.unit_head", group: "features", label: "لابل عمود سعر القطعة", value: "سعر القطعة" },
+  { key: "compare.none", group: "features", label: "نص «من غير خصم»", value: "—" },
+  { key: "upsell.title", group: "features", label: "عنوان قسم الترقية", value: "عرض معاه بيوفّر أكتر" },
+  { key: "upsell.cta", group: "features", label: "زر قسم الترقية", value: "شوفيه" },
   { key: "faq.title", group: "faq", label: "عنوان الأسئلة", value: "أسئلة بتتكرر" },
   { key: "form.order_title", group: "form", label: "عنوان قسم الطلب", value: "اطلبي {name}" },
   { key: "form.name", group: "form", label: "لابل الاسم", value: "الاسم" },

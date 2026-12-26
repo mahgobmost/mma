@@ -126,6 +126,17 @@ export type RenderOptions = {
   showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
   /** Counters: the offer's own end time, set by the merchant; nothing is counted from thin air. */
   offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
+  /** The comparison: the shop's own packages against each other, never a competitor. */
+  /**
+   * The activity preset she picked. It travels with the options because it shapes the page: the
+   * preview route and the publish route both lay its defaults under her own values before the page is
+   * built, so the page records which preset it was built with. The renderer itself reads the values
+   * the preset produced, never this name.
+   */
+  activity?: string;
+  compareColumn?: "unit" | "discount"; showSinglePiece?: boolean;
+  /** The upsell: a second product the merchant names, prices and links herself. */
+  upsellName?: string; upsellPrice?: string; upsellHref?: string;
   /** The demo marker: shown unless the merchant turned it off. */
   showDemoBadge?: boolean;
   /** The merchant's shipping table, governorate → price. A governorate missing here is free. */
@@ -280,6 +291,30 @@ export function renderLanding(
     return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w" sizes="(max-width:760px) 92vw, (max-width:1100px) 90vw, 1000px"`;
   };
   const showRating = o.showRating !== false;
+  // The upsell block is the merchant's own second product: a name, a price she states and a link.
+  // Missing any of the name or a safe link means no block at all — the page never guesses what else
+  // the shop sells, and a `javascript:` link is not a link.
+  const upsellName = String(o.upsellName ?? "").trim();
+  const upsellPrice = String(o.upsellPrice ?? "").trim();
+  const rawUpsellHref = String(o.upsellHref ?? "").trim();
+  const upsellHref = /^(https?:\/\/|\/)/i.test(rawUpsellHref) ? rawUpsellHref : "";
+  // The comparison table: one row per way to buy, the single piece first. Every number is the store's
+  // own price divided by its own quantity — nothing is compared against a product we do not have, and
+  // one row on its own is not a comparison, so the block disappears rather than printing a table of one.
+  const compareRows: Array<{ label: string; qty: number; price: number }> = [];
+  if (o.showSinglePiece !== false && Number.isFinite(facts.price) && facts.price > 0) compareRows.push({ label: T("compare.single"), qty: 1, price: facts.price });
+  for (const bundle of facts.bundles) if (bundle.qty > 0 && Number.isFinite(bundle.price) && bundle.price > 0) compareRows.push({ label: bundle.label, qty: bundle.qty, price: bundle.price });
+  const compareSection = compareRows.length >= 2
+    ? `<section class="compareblock"><h2>${esc(T("compare.title"))}</h2>
+  <table class="cmp"><thead><tr><th>${esc(T("compare.package"))}</th><th>${esc(T("compare.unit_head"))}</th></tr></thead><tbody>${compareRows
+    .map((row) => {
+      const unit = Math.round(row.price / row.qty);
+      const saved = Math.max(0, Math.round(((facts.price * row.qty - row.price) / (facts.price * row.qty)) * 100));
+      const cell = o.compareColumn === "discount" ? (row.qty === 1 || !saved ? T("compare.none") : `${saved}%`) : `${money(unit, facts.currency)}`;
+      return `<tr${row.qty === 1 ? ' class="one"' : ""}><td>${esc(row.label)}</td><td>${esc(cell)}</td></tr>`;
+    })
+    .join("")}</tbody></table></section>`
+    : "";
 
   const bundleOptions = facts.bundles
     .map((b, i) => `<option value="${esc(String(b.price))}" ${i === 0 ? "selected" : ""}>${esc(b.label)} — ${esc(money(b.price, facts.currency))}</option>`)
@@ -355,6 +390,37 @@ export function renderLanding(
   // "How to use it" is the merchant's text, one step per line. Empty means the block does not ship:
   // no invented steps, no invented numbers.
   const howto = String(T("details.howto") ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 6);
+  // A real clip, loaded only when it is on screen: muted, inline, looping, with a still poster as the
+  // floor. Reduced motion keeps the poster; a browser that refuses autoplay also keeps the poster.
+  const videoSection = o.video
+    ? `<section class="clip"><h2>${esc(T("video.title"))}</h2>
+  <p class="sub">${esc(T("video.line"))}</p>
+  <div class="clipbox" id="clipbox">
+    <img class="clipposter" src="${esc(o.videoPoster ?? o.video)}" alt="${esc(facts.name)}" loading="lazy" decoding="async">
+    <video class="clipvideo" id="clipvideo" data-src="${esc(o.video)}" poster="${esc(o.videoPoster ?? "")}" muted loop playsinline preload="none" aria-label="${esc(T("video.title"))}"></video>
+    <span class="clipbadge">${esc(T("video.badge"))}</span>
+  </div>
+</section>
+<script>
+(function(){
+  var box=document.getElementById("clipbox"), vid=document.getElementById("clipvideo");
+  if(!box||!vid) return;
+  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce){ vid.remove(); return; }
+  var started=false;
+  function start(){
+    if(started) return; started=true;
+    vid.src=vid.getAttribute("data-src");
+    vid.play().then(function(){ vid.classList.add("is-on"); }).catch(function(){ vid.remove(); });
+  }
+  if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(entries){ entries.forEach(function(e){ if(e.isIntersecting){ start(); io.disconnect(); } }); },{rootMargin:"200px"});
+    io.observe(box);
+  } else { start(); }
+})();
+</script>`
+    : "";
+
   const sections: Record<SectionKey, string> = {
     hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
   <div class="hero-media">
@@ -439,38 +505,15 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
         : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(clean(f.q))}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(clean(f.a))}</p></div>`).join("")}</div>`
     }</section>`,
     policy: policySection,
+    video: videoSection,
+    compare: compareSection,
+    upsell: upsellName && upsellHref
+      ? `<section class="upsell"><h2>${esc(T("upsell.title"))}</h2>
+  <div class="upcard"><div class="upcopy"><strong>${esc(upsellName)}</strong>${upsellPrice ? `<span class="upprice">${esc(upsellPrice)}</span>` : ""}</div>
+  <a class="btn" href="${esc(upsellHref)}" rel="nofollow">${esc(T("upsell.cta"))}</a></div>
+</section>`
+      : "",
   };
-
-  // A real clip, loaded only when it is on screen: muted, inline, looping, with a still poster as the
-  // floor. Reduced motion keeps the poster; a browser that refuses autoplay also keeps the poster.
-  const videoSection = o.video
-    ? `<section class="clip"><h2>${esc(T("video.title"))}</h2>
-  <p class="sub">${esc(T("video.line"))}</p>
-  <div class="clipbox" id="clipbox">
-    <img class="clipposter" src="${esc(o.videoPoster ?? o.video)}" alt="${esc(facts.name)}" loading="lazy" decoding="async">
-    <video class="clipvideo" id="clipvideo" data-src="${esc(o.video)}" poster="${esc(o.videoPoster ?? "")}" muted loop playsinline preload="none" aria-label="${esc(T("video.title"))}"></video>
-    <span class="clipbadge">${esc(T("video.badge"))}</span>
-  </div>
-</section>
-<script>
-(function(){
-  var box=document.getElementById("clipbox"), vid=document.getElementById("clipvideo");
-  if(!box||!vid) return;
-  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(reduce){ vid.remove(); return; }
-  var started=false;
-  function start(){
-    if(started) return; started=true;
-    vid.src=vid.getAttribute("data-src");
-    vid.play().then(function(){ vid.classList.add("is-on"); }).catch(function(){ vid.remove(); });
-  }
-  if("IntersectionObserver" in window){
-    var io=new IntersectionObserver(function(entries){ entries.forEach(function(e){ if(e.isIntersecting){ start(); io.disconnect(); } }); },{rootMargin:"200px"});
-    io.observe(box);
-  } else { start(); }
-})();
-</script>`
-    : "";
 
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -655,6 +698,16 @@ h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:any
 .btn{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
+.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th{text-align:start;font-size:12px;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+.cmp td{padding:10px 8px;border-bottom:1px solid var(--line)}
+.cmp tr.one td{color:var(--muted)}
+.cmp td:last-child{font-weight:800;color:var(--priceNow);white-space:nowrap}
+.upsell .upcard{display:flex;flex-direction:column;gap:10px;background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:var(--radius);padding:14px}
+.upsell .upcopy{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0}
+.upsell .upprice{font-weight:800;color:var(--priceNow)}
+.upsell .btn{margin:0}
+@media(min-width:760px){.upsell .upcard{flex-direction:row;align-items:center;justify-content:space-between}.upsell .btn{width:auto;padding:0 18px}}
 .demobadge{position:relative;z-index:3;background:transparent;color:var(--demobadgeInk);font-size:11px;font-weight:600;text-align:center;padding:6px 10px;letter-spacing:.2px}
 </style>
 ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}
@@ -664,7 +717,7 @@ ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${es
 <div class="strip" data-block="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
 <header class="top" data-block="header"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${headerCta}</a></header>
 <div class="wrap">
-${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + withBlock("video", videoSection) : withBlock(key, sections[key]))).join("\n")}
+${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + (o.order.includes("video") ? "" : withBlock("video", videoSection)) : withBlock(key, sections[key]))).join("\n")}
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>

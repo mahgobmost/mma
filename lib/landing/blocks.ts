@@ -39,8 +39,11 @@ export const BLOCKS: Block[] = [
   {
     key: "hero",
     label: "الهيرو",
-    controls: ["t_headline", "hero", "heroImage"],
-    advanced: ["showBadge", "showWasPrice", "showTrustLine", "showCountdown", "offerEndsAt", "showStock", "gallery", "showRating", "headlineIndex", "t_subhead", "t_cta", "subheadIndex", "x_hero_prev", "x_hero_next", "x_hero_slide", "x_hero_rating", "x_hero_stock"],
+    // The countdown and its end date sit on the first screen: they are what makes the hero urgent,
+    // and the guard now knows a date field needs a date, so they are not dead controls. The layout
+    // and the image moved behind «متقدم» and both keep a one-press suggestion here.
+    controls: ["t_headline", "showCountdown", "offerEndsAt"],
+    advanced: ["hero", "heroImage", "showBadge", "showWasPrice", "showTrustLine", "showStock", "gallery", "showRating", "headlineIndex", "t_subhead", "t_cta", "subheadIndex", "x_hero_prev", "x_hero_next", "x_hero_slide", "x_hero_rating", "x_hero_stock"],
     suggestions: [
       { label: "صورة تانية في الهيرو", set: { heroImage: 1 } },
       { label: "هيرو بعرض الشاشة", reset: true, set: { hero: "full" } },
@@ -48,12 +51,22 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "video",
+    label: "فيديو المنتج",
+    controls: ["video", "videoPoster", "x_video_title"],
+    advanced: ["x_video_line", "x_video_badge"],
+    suggestions: [
+      { label: "عنوان «شوفيه وهو شغال»", set: { x_video_title: "شوفيه وهو شغال" } },
+      { label: "عنوان «المنتج عن قرب»", set: { x_video_title: "المنتج عن قرب" } },
+    ],
+  },
+  {
     key: "offer",
     label: "العرض والسعر",
     // The date field is a text box: typing anything but a real end date draws nothing, so it stays
     // behind «متقدم». The three on the first screen are the ones that move a real page every time.
-    controls: ["showWasPrice", "showStock", "offerIndex"],
-    advanced: ["offerEndsAt", "showCountdown"],
+    controls: ["showCountdown", "offerEndsAt", "showWasPrice"],
+    advanced: ["showStock", "offerIndex"],
     suggestions: [
       { label: "السعر القديم مش باين", set: { showWasPrice: false } },
       { label: "اقفل سطر الستوك", set: { showStock: false } },
@@ -131,6 +144,26 @@ export const BLOCKS: Block[] = [
     suggestions: [
       { label: "أسئلة مطوية", reset: true, set: { faq: "accordion" } },
       { label: "أسئلة مفتوحة", set: { faq: "open" } },
+    ],
+  },
+  {
+    key: "upsell",
+    label: "ترقية وعرض إضافي",
+    controls: ["upsellName", "upsellPrice", "upsellHref"],
+    advanced: ["x_upsell_title", "x_upsell_cta"],
+    suggestions: [
+      { label: "«الناس بتاخده معاه»", set: { x_upsell_title: "الناس بتاخده معاه" } },
+      { label: "«كمّلي الطلب بتوفير»", set: { x_upsell_title: "كمّلي الطلب بتوفير" } },
+    ],
+  },
+  {
+    key: "compare",
+    label: "مقارنة الباقات",
+    controls: ["compareColumn", "showSinglePiece", "x_compare_title"],
+    advanced: ["x_compare_single", "x_compare_package", "x_compare_unit_head", "x_compare_none"],
+    suggestions: [
+      { label: "«إيه اللي يوفّر أكتر»", set: { x_compare_title: "إيه اللي يوفّر أكتر" } },
+      { label: "«الباقة الأوفر ليكي»", set: { x_compare_title: "الباقة الأوفر ليكي" } },
     ],
   },
   {

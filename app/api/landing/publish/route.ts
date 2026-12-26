@@ -7,7 +7,7 @@ import { renderLanding, type RenderOptions } from "../../../../lib/landing/rende
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
-import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
+import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +47,11 @@ export async function POST(request: Request) {
 
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
   const asked = body.activity ?? body.options?.activity ?? "";
-  const options = applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Partial<RenderOptions>;
+  // The same rule the editor and the preview follow: a headline she wrote is the page's headline, so
+  // the variant slider cannot hide it.
+  const options = settleHeadlineIndex(
+    applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Record<string, unknown>,
+  ) as unknown as Partial<RenderOptions>;
 
   // The shipping table travels into the page at publish time: the published form has to charge what
   // the store charges today, and the page stores its own copy of the numbers it was built with.

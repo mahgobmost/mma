@@ -3,6 +3,7 @@
 // content: each option changes arrangement, wording drawn from the product's own facts, or colour.
 
 import { FONT_CATALOG, fontHref, fontKey } from "./fonts";
+import { SECTION_META_KEYS } from "./section-meta";
 
 export type FontKey = string;
 export type GalleryKey = "large" | "grid" | "thumbs";
@@ -87,18 +88,22 @@ export function paletteGate(p: Palette): { ok: boolean; ratio: number; accentRat
 }
 
 /** Section order presets: eight ready arrangements, and a free order is any permutation of these keys. */
-export const SECTION_KEYS = ["hero", "offer", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] as const;
+// The keys live in one metadata file, so the editor's library and the renderer cannot disagree, and
+// the browser bundle does not pull the page builder in just to learn what the sections are called.
+export { SECTION_META, SECTION_META_GROUPS, sectionMeta, sectionMetaInSync } from "./section-meta";
+export type { SectionGroup, SectionMeta as SectionMetaRow } from "./section-meta";
+export const SECTION_KEYS = SECTION_META_KEYS;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
 export const ORDER_PRESETS: Record<string, { label: string; order: SectionKey[] }> = {
-  classic: { label: "كلاسيك: صورة ← مميزات ← مواصفات ← ضمان ← فورم ← أسئلة", order: ["hero", "offer", "features", "box", "specs", "proof", "trust", "order", "faq", "policy"] },
-  orderFirst: { label: "الفورم بدري: صورة ← فورم ← مميزات ← ضمان ← أسئلة", order: ["hero", "offer", "order", "features", "box", "specs", "proof", "trust", "faq", "policy"] },
-  proofFirst: { label: "الدليل بدري: صورة ← تقييمات ← مميزات ← مواصفات ← فورم ← أسئلة", order: ["hero", "offer", "proof", "features", "box", "specs", "trust", "order", "faq", "policy"] },
-  specsFirst: { label: "المواصفات بدري: صورة ← مواصفات ← مميزات ← ضمان ← فورم ← أسئلة", order: ["hero", "offer", "specs", "features", "box", "proof", "trust", "order", "faq", "policy"] },
-  faqFirst: { label: "الأسئلة بدري: صورة ← أسئلة ← مميزات ← ضمان ← فورم", order: ["hero", "offer", "faq", "features", "box", "specs", "proof", "trust", "order", "policy"] },
-  boxFirst: { label: "العلبة بدري: صورة ← إيه اللي في العلبة ← مميزات ← فورم ← أسئلة", order: ["hero", "offer", "box", "features", "specs", "proof", "trust", "order", "faq", "policy"] },
-  trustFirst: { label: "الثقة بدري: صورة ← ضمان وثقة ← مميزات ← فورم ← أسئلة", order: ["hero", "offer", "trust", "features", "box", "specs", "proof", "order", "faq", "policy"] },
-  shortPath: { label: "أقصر طريق: صورة ← مميزات ← فورم ← أسئلة ← ضمان", order: ["hero", "offer", "features", "order", "faq", "trust", "box", "specs", "proof", "policy"] },
+  classic: { label: "كلاسيك: صورة ← مميزات ← مواصفات ← ضمان ← فورم ← أسئلة", order: ["hero", "offer", "video", "features", "box", "specs", "proof", "trust", "order", "faq", "upsell", "compare", "policy"] },
+  orderFirst: { label: "الفورم بدري: صورة ← فورم ← مميزات ← ضمان ← أسئلة", order: ["hero", "offer", "video", "order", "features", "box", "specs", "proof", "trust", "faq", "upsell", "compare", "policy"] },
+  proofFirst: { label: "الدليل بدري: صورة ← تقييمات ← مميزات ← مواصفات ← فورم ← أسئلة", order: ["hero", "offer", "video", "proof", "features", "box", "specs", "trust", "order", "faq", "upsell", "compare", "policy"] },
+  specsFirst: { label: "المواصفات بدري: صورة ← مواصفات ← مميزات ← ضمان ← فورم ← أسئلة", order: ["hero", "offer", "video", "specs", "features", "box", "proof", "trust", "order", "faq", "upsell", "compare", "policy"] },
+  faqFirst: { label: "الأسئلة بدري: صورة ← أسئلة ← مميزات ← ضمان ← فورم", order: ["hero", "offer", "video", "faq", "features", "box", "specs", "proof", "trust", "order", "upsell", "compare", "policy"] },
+  boxFirst: { label: "العلبة بدري: صورة ← إيه اللي في العلبة ← مميزات ← فورم ← أسئلة", order: ["hero", "offer", "video", "box", "features", "specs", "proof", "trust", "order", "faq", "upsell", "compare", "policy"] },
+  trustFirst: { label: "الثقة بدري: صورة ← ضمان وثقة ← مميزات ← فورم ← أسئلة", order: ["hero", "offer", "video", "trust", "features", "box", "specs", "proof", "order", "faq", "upsell", "compare", "policy"] },
+  shortPath: { label: "أقصر طريق: صورة ← مميزات ← فورم ← أسئلة ← ضمان", order: ["hero", "offer", "video", "features", "order", "faq", "trust", "box", "specs", "proof", "upsell", "compare", "policy"] },
 };
 
 /**

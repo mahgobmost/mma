@@ -1,0 +1,111 @@
+// What every section of the page is called, where it belongs in the library, and what it ships with.
+//
+// This file imports nothing on purpose. The editor's browser bundle reads it to draw the library, and
+// the renderer reads it to know the page's sections — so the names live in one place without the
+// browser pulling the page builder in behind them. `SECTION_KEYS`, `SECTION_CATALOG` and the renderer
+// all come from here.
+
+export const SECTION_META_KEYS = ["hero", "offer", "video", "features", "box", "specs", "proof", "trust", "order", "faq", "upsell", "compare", "policy"] as const;
+
+export type SectionKey = (typeof SECTION_META_KEYS)[number];
+
+/** The four shelves of the library, in the editor's own words. */
+export const SECTION_META_GROUPS: Array<{ key: "texts" | "images" | "commerce" | "other"; label: string }> = [
+  { key: "texts", label: "نصوص" },
+  { key: "images", label: "صور" },
+  { key: "commerce", label: "تجارة" },
+  { key: "other", label: "أخرى" },
+];
+
+export type SectionGroup = "texts" | "images" | "commerce" | "other";
+
+export type SectionMeta = {
+  key: SectionKey;
+  label: string;
+  group: SectionGroup;
+  icon: string;
+  /**
+   * The settings this section ships with, in the schema's own keys. A section with no control of its
+   * own carries an empty object rather than a borrowed one: the settings that shape it are the
+   * merchant's text fields, and pretending otherwise would put a dead control on the card.
+   */
+  defaults: Record<string, string | number | boolean | string[]>;
+};
+
+export const SECTION_META: SectionMeta[] = [
+  {
+    key: "hero",
+    label: "أول شاشة",
+    group: "images",
+    icon: "🖼",
+    defaults: { hero: "full", gallery: "thumbs", heroImage: 0, heroAlign: "right", showRating: true, showWasPrice: true, showTrustLine: true, showCountdown: true, showStock: true, offerEndsAt: "" },
+  },
+  {
+    key: "offer",
+    label: "العرض والسعر",
+    group: "commerce",
+    icon: "🏷",
+    defaults: { showStock: true, showCountdown: true, showBadge: true },
+  },
+  {
+    key: "video",
+    label: "فيديو المنتج",
+    group: "images",
+    icon: "🎬",
+    defaults: { video: "", videoPoster: "" },
+  },
+  {
+    key: "features",
+    label: "المميزات",
+    group: "texts",
+    icon: "✦",
+    defaults: { featuresColumns: 2, cta: "sticky" },
+  },
+  { key: "box", label: "إيه اللي في العلبة", group: "texts", icon: "📦", defaults: {} },
+  { key: "specs", label: "المواصفات", group: "texts", icon: "📋", defaults: {} },
+  {
+    key: "proof",
+    label: "الدليل والتقييمات",
+    group: "texts",
+    icon: "⭐",
+    defaults: { proof: "rating", showRating: true },
+  },
+  { key: "trust", label: "الضمان والثقة", group: "texts", icon: "🛡", defaults: {} },
+  {
+    key: "order",
+    label: "فورم الطلب",
+    group: "commerce",
+    icon: "🛒",
+    defaults: { checkout: "one", askAddress: true },
+  },
+  { key: "faq", label: "الأسئلة", group: "texts", icon: "❓", defaults: { faq: "accordion" } },
+  {
+    key: "upsell",
+    label: "ترقية وعرض إضافي",
+    group: "commerce",
+    icon: "➕",
+    defaults: { upsellName: "", upsellPrice: "", upsellHref: "" },
+  },
+  {
+    key: "compare",
+    label: "مقارنة الباقات",
+    group: "commerce",
+    icon: "⚖",
+    defaults: { compareColumn: "unit", showSinglePiece: true },
+  },
+  { key: "policy", label: "الشحن والسياسات", group: "texts", icon: "📄", defaults: { policy: "accordion" } },
+];
+
+export const SECTION_META_MAP: Record<string, SectionMeta> = Object.fromEntries(SECTION_META.map((entry) => [entry.key, entry]));
+
+/** One section's row, or nothing when the key is not a section the page can render. */
+export function sectionMeta(key: string): SectionMeta | undefined {
+  return SECTION_META_MAP[key];
+}
+
+/** True when the list of keys and the rows agree in both directions. */
+export function sectionMetaInSync(): boolean {
+  const fromKeys = [...SECTION_META_KEYS].sort().join("|");
+  const fromRows = SECTION_META.map((entry) => entry.key).sort().join("|");
+  return fromKeys === fromRows && new Set(SECTION_META.map((entry) => entry.key)).size === SECTION_META.length;
+}

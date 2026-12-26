@@ -3,7 +3,6 @@
 // A section is a row; under it sit the elements she can actually change. An element with no setting
 // behind it is not in the tree: a map that lists streets you cannot walk down is worse than no map.
 import { BLOCK_BY_KEY, BLOCKS } from "../landing/blocks";
-import { FIELDS } from "../landing/schema";
 
 export type TreeElement = {
   /** The setting that moves this element. */
@@ -19,6 +18,9 @@ export type TreeNode = {
   label: string;
   elements: TreeElement[];
 };
+
+// The switches the tree can draw as on or off; everything else opens its section.
+const BOOLEAN = new Set(["showWasPrice", "showStock", "showCountdown", "showBadge", "showTrustLine", "showRating", "showSticky", "showWhatsapp", "askAddress", "showDemoBadge"]);
 
 const LABELS: Record<string, string> = {
   t_headline: "العنوان",
@@ -76,7 +78,9 @@ const OWN: Record<string, RegExp> = {
 
 /** What she can change inside each section, in the order it appears on the page. */
 export function pageTree(order: string[]): TreeNode[] {
-  const fieldByKey = new Map(FIELDS.map((field) => [field.key, field]));
+  // Only `blocks` is read here, and `blocks` imports nothing: the schema would pull the page builder
+  // into the browser bundle, and a map is not worth the page. A key with no label of its own prints
+  // as itself rather than disappearing.
   const out: TreeNode[] = [];
   for (const key of order) {
     const block = BLOCK_BY_KEY[key];
@@ -86,9 +90,7 @@ export function pageTree(order: string[]): TreeNode[] {
     for (const control of keys) {
       const own = OWN[key];
       if (own && !own.test(control)) continue;
-      const field = fieldByKey.get(control);
-      if (!field) continue;
-      elements.push({ key: control, label: LABELS[control] ?? field.label ?? control, type: field.type });
+      elements.push({ key: control, label: LABELS[control] ?? control, type: BOOLEAN.has(control) ? "toggle" : "text" });
     }
     out.push({ key, label: block.label, elements });
   }

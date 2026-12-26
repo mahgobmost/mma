@@ -5,12 +5,21 @@ import { isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
+import { presetDefaults } from "../../../../lib/landing/activities";
 import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
+import { settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { TYPE_ELEMENTS } from "../../../../lib/landing/schema";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
+
+// Every colour the editor can set that is not one of the four palette colours handled by name above.
+const COLOUR_PARAMS = [
+  "stripBg", "stripInk", "headerBg", "headerInk", "footerBg", "footerInk", "btnBg", "btnInk",
+  "btnHoverBg", "priceNow", "priceWas", "offBg", "offInk", "ratingInk", "cardBg", "cardBorder",
+  "inputBg", "inputInk", "inputBorder", "shadowInk", "demobadgeInk", "trustInk", "faqInk", "stickyBg",
+];
 
 export function optionsFromParams(params: URLSearchParams): Partial<RenderOptions> {
   const str = (key: string, fallback: string): string => params.get(key) ?? fallback;
@@ -25,7 +34,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     return raw !== "false";
   };
   const order = params.get("order");
-  return {
+  const out: Partial<RenderOptions> = {
     theme: str("theme", "b") as RenderOptions["theme"],
     font: str("font", "cairo") as RenderOptions["font"],
     hero: str("hero", "full") as RenderOptions["hero"],
@@ -60,6 +69,12 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showSticky: bool("showSticky", true),
     askAddress: bool("askAddress", true),
     video: params.get("video") || null,
+    videoPoster: params.get("videoPoster") || null,
+    upsellName: params.get("upsellName") ?? "",
+    upsellPrice: params.get("upsellPrice") ?? "",
+    upsellHref: params.get("upsellHref") ?? "",
+    compareColumn: (params.get("compareColumn") === "discount" ? "discount" : "unit") as RenderOptions["compareColumn"],
+    showSinglePiece: bool("showSinglePiece", true),
     // Per-element typography travels as its own keys, so the preview shows exactly what publish
     // would. The list is the schema's own, so a new element cannot be missing from the preview.
     ...((): Record<string, string | number> => {
@@ -101,7 +116,28 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
       }
       return out;
     })(),
+    // The twenty-four colour pickers the editor offers travel the same way as the rest: a picker whose
+    // value never reaches the preview is a control that does nothing on the screen she is looking at.
+    ...((): Record<string, string> => {
+      const out: Record<string, string> = {};
+      for (const key of COLOUR_PARAMS) {
+        const value = params.get(key);
+        if (value !== null) out[key] = value;
+      }
+      return out;
+    })(),
+    activity: params.get("activity") ?? "",
+    showDemoBadge: bool("showDemoBadge", true),
   };
+  // The preset she picked lays its defaults under the values she set herself, and only there: a key the
+  // URL does not carry takes the preset's value, a key it carries keeps hers. The publish route does the
+  // same with the saved options, so the preview and the page agree on what the preset means. Sending the
+  // name alone was a control that did nothing on the screen she was looking at.
+  const preset = presetDefaults(out.activity);
+  for (const [key, value] of Object.entries(preset)) {
+    if (!params.has(key)) (out as Record<string, unknown>)[key] = value;
+  }
+  return out;
 }
 
 export async function GET(request: Request) {
@@ -124,8 +160,11 @@ export async function GET(request: Request) {
     if (!rates.error) shipping = rateMap(rates.data as ShippingRow[] | null);
   }
 
-  const slots = applyCopyOverrides(body.slots, Object.fromEntries(url.searchParams.entries()));
-  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...optionsFromParams(url.searchParams), shipping });
+  // A headline typed into the field wins over the variant slider, the same way the editor settles it:
+  // one reading of the rule, on both sides of the preview.
+  const params = settleHeadlineIndex(Object.fromEntries(url.searchParams.entries()));
+  const slots = applyCopyOverrides(body.slots, params);
+  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...optionsFromParams(new URLSearchParams(params)), shipping });
   const failed = gates.filter((g) => !g.ok);
   return new Response(html, {
     headers: {

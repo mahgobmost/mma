@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FIELDS, GROUPS, TYPE_ELEMENTS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
 import { BLOCK_BY_KEY } from "@/lib/landing/blocks";
 import { STORE_PRESET, suggestionsFor } from "@/lib/landing/storePreset";
-import { FONTS } from "@/lib/landing/options";
+import { FONTS, ORDER_PRESETS } from "@/lib/landing/options";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
@@ -14,6 +14,8 @@ import { sentence } from "@/lib/ui/messages";
 import { auditFor, describe as say } from "@/lib/landing/a11y";
 import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
+import SectionLibrary from "@/components/studio/SectionLibrary";
+import { settleHeadlineIndex } from "@/lib/landing/copy";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -344,7 +346,7 @@ export default function StudioPage() {
   const [liveHeadline, setLiveHeadline] = useState("");
   const [sheetOpen, setSheetOpen] = useState(true);
   // On a phone the editor is three places, one at a time, with the page always above them.
-  const [tab, setTab] = useState<"page" | "settings">("settings");
+  const [tab, setTab] = useState<"sections" | "page" | "settings">("settings");
   const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -607,12 +609,21 @@ export default function StudioPage() {
   };
 
   const set = (key: string, value: string | number | boolean | string[]) => {
+    if (key === "orderPreset") {
+      // A ready-made order is a shortcut for the list, not a setting of its own: picking it writes the
+      // list the page reads, and the picker keeps her choice so she can see what she picked.
+      const preset = ORDER_PRESETS[String(value)];
+      commit(settleHeadlineIndex({ ...values, orderPreset: value, ...(preset ? { order: [...preset.order] } : {}) }));
+      return;
+    }
     if (key === "activity") {
       // Picking a preset is the instruction: its defaults land on top, and every edit after that wins.
       commit({ ...values, ...presetDefaults(String(value)), activity: String(value) });
       return;
     }
-    commit({ ...values, [key]: value });
+    // A headline she typed is the page's headline: the variant slider goes back to the first slot as
+    // she types, so the sentence she wrote is the one that ships.
+    commit(settleHeadlineIndex({ ...values, [key]: value }));
   };
 
   // Contrast is checked while she is still picking, with the same function the publish route runs:
@@ -817,7 +828,7 @@ export default function StudioPage() {
         ) : null}
         {narrow ? (
           <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-            {([["page", "الصفحة"], ["settings", "الإعدادات"]] as Array<["page" | "settings", string]>).map(([key, label]) => (
+            {([["sections", "الأقسام"], ["page", "الصفحة"], ["settings", "الإعدادات"]] as Array<["sections" | "page" | "settings", string]>).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -829,6 +840,14 @@ export default function StudioPage() {
             ))}
           </div>
         ) : null}
+        {narrow && tab === "sections" ? (
+          <SectionLibrary
+            order={orderList()}
+            onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
+            onAdd={(key, defaults) => commit({ ...values, ...defaults, order: [...orderList(), key] })}
+            onRemove={(key) => commit({ ...values, order: orderList().filter((item) => item !== key) })}
+          />
+        ) : null}
         {narrow && tab === "page" ? (
           <PageTree
             order={orderList()}
@@ -837,7 +856,7 @@ export default function StudioPage() {
             onMove={moveBlock}
           />
         ) : null}
-        <div style={{ display: narrow && tab === "page" ? "none" : "block" }}>
+        <div style={{ display: narrow && tab !== "settings" ? "none" : "block" }}>
 
         {/* Every face is drawn in itself, but only the ones that reach the screen are downloaded:
             one request per visible row, not one request for the whole catalogue. */}
@@ -1496,16 +1515,6 @@ export default function StudioPage() {
               </div>
 </aside>
 
-      {!narrow ? (
-        <section aria-label="شجرة الصفحة" style={{ background: "#fff", borderRadius: 14, padding: 12, width: 270, flex: "0 0 270px", maxHeight: "94vh", overflow: "auto" }}>
-          <PageTree
-            order={orderList()}
-            values={values}
-            onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
-            onMove={moveBlock}
-          />
-        </section>
-      ) : null}
       <main style={{ flex: "999 1 420px", minWidth: 0, marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {(narrow ? [320, 390] : [320, 390, 768, 1280]).map((option) => (
@@ -1705,6 +1714,17 @@ export default function StudioPage() {
           );
         })()}
       </main>
+
+      {!narrow ? (
+        <section aria-label="شجرة الصفحة" style={{ background: "#fff", borderRadius: 14, padding: 12, width: 270, flex: "0 0 270px", maxHeight: "94vh", overflow: "auto" }}>
+          <PageTree
+            order={orderList()}
+            values={values}
+            onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
+            onMove={moveBlock}
+          />
+        </section>
+      ) : null}
     </div>
   );
 }
