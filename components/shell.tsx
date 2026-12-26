@@ -55,6 +55,10 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
     <Link
       href={`${item.href}/`}
       onClick={onClick}
+      // Every link in the frame is a prefetch Next would fire on load: eighteen requests before the
+      // merchant has clicked anything, on an account metered per request. She is going to one of
+      // these screens; the other twelve can wait until she does.
+      prefetch={false}
       className="block rounded-xl px-3 py-2 text-sm transition-colors"
       style={active ? { background: "var(--soft, #f3f4f6)", fontWeight: 700 } : undefined}
     >
@@ -77,7 +81,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
 
   const rail = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col gap-6 p-4">
-      <Link href="/dashboard/" className="px-3 text-base font-extrabold tracking-tight">{PRODUCT_NAME}</Link>
+      <Link href="/dashboard/" prefetch={false} className="px-3 text-base font-extrabold tracking-tight">{PRODUCT_NAME}</Link>
       <nav aria-label="التنقل الرئيسي" className="flex flex-col gap-1">
         {STAGES.map((item) => <RailLink key={item.href} item={item} active={isStage(pathname, item.href)} onClick={onNavigate} />)}
       </nav>
