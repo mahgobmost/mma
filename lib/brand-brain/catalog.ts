@@ -96,8 +96,8 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "losing_hooks", waitsForCampaign: true, label: "هوكات فاشلة", type: "longtext", question: "إيه الهوكات اللي فشلت؟" },
     { key: "losing_creatives", waitsForCampaign: true, label: "كريتيفات فاشلة", type: "longtext", question: "إيه الكريتيفات اللي فشلت؟" },
     { key: "losing_angles", waitsForCampaign: true, label: "انجلز فاشلة", type: "longtext", question: "إيه الانجلز اللي فشلت؟" } ] },
-  { key: "campaigns", waitsForCampaign: true, label: "ذاكرة الحملات", fields: [
-    { key: "campaigns", label: "الحملات", type: "list", question: "إيه الحملات السابقة بأرقامها؟", columns: [
+  { key: "campaigns", label: "ذاكرة الحملات", fields: [
+    { key: "campaigns", waitsForCampaign: true, label: "الحملات", type: "list", question: "إيه الحملات السابقة بأرقامها؟", columns: [
       { key: "name", label: "الحملة" }, { key: "objective", label: "الهدف" }, { key: "audience", label: "الجمهور" },
       { key: "spend", label: "الصرف" }, { key: "ctr", label: "CTR" }, { key: "cpm", label: "CPM" },
       { key: "cpa", label: "CPA" }, { key: "cvr", label: "CVR" }, { key: "roas", label: "ROAS" },
