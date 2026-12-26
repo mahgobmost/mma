@@ -80,7 +80,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "المواصفات والاستخدام اليومي والضمان",
     objections: ["بيشتغل مع إيه؟", "الضمان", "الشحن والاستبدال"],
     defaults: {
-      theme: "b", font: "plex", palette: "charcoal", hero: "split", gallery: "grid",
+      theme: "b", font: "ibm-plex-sans-arabic", palette: "charcoal", hero: "split", gallery: "grid",
       order: order("specsFirst"), checkout: "one", buttonSize: "lg", buttonRadius: "sharp",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "cards", proof: "rating",
       faq: "twocol", footer: "wide", fontSize: 16, radius: 8, showRating: true,
@@ -122,7 +122,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "الثبات والفوحان وحجم الزجاجة",
     objections: ["بيقعد كام ساعة؟", "ريحته تقيلة؟", "أصلي؟"],
     defaults: {
-      theme: "c", font: "kufi", palette: "honey", hero: "full", gallery: "large",
+      theme: "c", font: "noto-kufi-arabic", palette: "honey", hero: "full", gallery: "large",
       order: order("proofFirst"), checkout: "bundleTop", buttonSize: "lg", buttonRadius: "soft",
       buttonTone: "solid", cta: "sticky", policy: "accordion", features: "icons", proof: "quote",
       faq: "accordion", footer: "wide", fontSize: 17, radius: 16, showRating: true,
@@ -136,7 +136,7 @@ export const ACTIVITIES: Activity[] = [
     angle: "المكوّن والجرعة والمصدر، بلا أي وعد علاجي",
     objections: ["آمن؟", "الجرعة إيه؟", "مصدره إيه؟"],
     defaults: {
-      theme: "a", font: "plex", palette: "charcoal", hero: "split", gallery: "grid",
+      theme: "a", font: "ibm-plex-sans-arabic", palette: "charcoal", hero: "split", gallery: "grid",
       order: order("trustFirst"), checkout: "one", buttonSize: "lg", buttonRadius: "soft",
       buttonTone: "solid", cta: "repeated", policy: "accordion", features: "icons", proof: "quote",
       faq: "twocol", footer: "wide", fontSize: 16, radius: 12, showRating: false,
