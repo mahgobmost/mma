@@ -9,16 +9,22 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
-import { activeWorkspaceId } from "../../../../lib/workspaces/active";
+import { cookies } from "next/headers";
+import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", products: [] }, { status: 500 });
   const sb = publicReader();
-  const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  // The workspace is the one the person picked in the studio, carried in the cookie the studio sets —
+  // the same choice every screen makes. Reading "the oldest workspace" here answered a different
+  // question from the one the panel was showing, so the picker listed a catalogue nobody was editing.
+  const { rows, error: wsError } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+  const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
+  const workspaceId = pickActive(rows, chosen);
   if (wsError || !workspaceId) {
-    return NextResponse.json({ ok: false, code: "no_workspace", products: [], message: wsError ?? "" }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "no_workspace", products: [], workspaceId: null, message: wsError ?? "" }, { status: 400 });
   }
 
   const read = await sb
@@ -38,6 +44,7 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
+    workspaceId,
     products,
     active: products.filter((product) => product.active).length,
     hidden: products.filter((product) => !product.active).length,
