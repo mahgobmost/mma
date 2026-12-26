@@ -179,7 +179,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
 @media(max-width:760px){.hero{grid-template-columns:1fr;gap:10px}h1{font-size:20px;margin:0 0 4px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:32vh;object-fit:cover}.hero-full img{max-height:32vh}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:6px 0}.hero .btn{margin:8px 0}}
 </style></head><body>
 <div class="strip">${esc(facts.trust.slice(0, 3).join(" · "))}</div>
-<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">اطلبيها دلوقتي</a></header>
+<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">اطلبيها دلوقتي</a></header>
 
 <div class="wrap">
 <section class="hero${variants.hero === "full" ? " hero-full" : ""}">

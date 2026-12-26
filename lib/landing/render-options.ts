@@ -388,6 +388,7 @@ header.top .btn{min-width:0;max-width:70%;white-space:normal;overflow-wrap:anywh
   header.top .btn{flex:1 1 auto;font-size:13px;padding:8px 10px;line-height:1.35}
 }
 html,body{overflow-x:hidden}
+@media (max-width:520px){.btn{white-space:normal;height:auto;min-height:var(--btn);padding:10px 12px;line-height:1.35;text-align:center}}
 .brand{font-weight:800}
 section{padding:22px 0;border-bottom:1px solid var(--line)}
 h1{font-size:30px;line-height:1.4;margin:0 0 8px}
@@ -414,11 +415,12 @@ h2{font-size:22px;margin:0 0 12px}
 .hero-full .hero-media{position:relative;width:100%;background:transparent;border:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;order:2}
 .hero-full .hero-copy{order:1}
 @media (min-width:900px){
-  .hero-full{display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:24px}
-  /* A 4/5 picture is taller than a laptop screen, and it pushed the price and the button below the
-     fold. The picture keeps its shape but its height is capped, so the offer stays on screen. */
-  .hero-full .hero-media{order:1;aspect-ratio:auto;height:min(62vh,520px)}
-  .hero-full .hero-copy{order:2}
+  /* The words keep the wider column and the picture takes the rest, side by side, so the offer, the
+     price and the button are all on the first screen of a laptop. A picture that fills the width by
+     itself pushes them under the fold, which is the one thing this page cannot afford. */
+  .hero-full{display:grid;grid-template-columns:1fr 45%;align-items:center;gap:24px}
+  .hero-full .hero-media{order:2;aspect-ratio:auto;height:min(70vh,560px)}
+  .hero-full .hero-copy{order:1;text-align:right}
 }
 .hero-full .hero-media::after{content:none}
 .hero-full .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:transparent}

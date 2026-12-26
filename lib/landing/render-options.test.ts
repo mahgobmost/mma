@@ -87,12 +87,16 @@ describe("a narrow screen", () => {
 describe("the header button and the desktop picture", () => {
   it("does not carry an inline nowrap that would clip the sentence", () => {
     const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
-    expect(html).not.toContain("white-space:nowrap");
+    // The stylesheet may set nowrap on a wide screen; what must never come back is the inline
+    // attribute on the header button, which beats every rule written for a narrow one.
+    expect(html).not.toContain('style="width:auto;padding:10px 16px;white-space:nowrap"');
+    expect(html).toContain("@media (max-width:520px){.btn{white-space:normal");
     expect(html).toContain('style="width:auto;padding:10px 16px"');
   });
 
   it("caps the desktop picture so the offer stays on screen", () => {
     const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
-    expect(html).toContain("height:min(62vh,520px)");
+    expect(html).toContain("grid-template-columns:1fr 45%");
+    expect(html).toContain("height:min(70vh,560px)");
   });
 });
