@@ -1,9 +1,12 @@
 "use client";
-// The frame: a vertical rail on the right, a dark page header, content on cards.
+// The frame: a vertical rail on the right, a dark page header, a tab row for the current stage,
+// and content on cards.
 //
 // The owner asked for a sidebar like the flow tool he already uses, and for the rail to hold
-// only what he works in: seven working screens plus the performance numbers. The other screens
-// still exist and still open by their links — they are just not in the rail.
+// only what he works in: six stages plus the account section. The other screens still exist and
+// still open by their links — they are the tabs of their stage, or internal tools outside the rail.
+// Which screen sits in which stage is decided once, in lib/nav.ts, so the rail and the tabs cannot
+// disagree about a name.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,37 +14,40 @@ import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { SETTINGS, STAGES, isStage, tabsFor } from "@/lib/nav";
 
-// One flow, six stages. Everything else is a tab inside its stage, a section of settings, or an
-// internal tool that opens by its link and is not a merchant's job.
-const STAGES: Array<{ href: string; label: string; hint: string }> = [
-  { href: "/projects", label: "المشروع", hint: "اختاري المشروع وابدئي" },
-  { href: "/brand", label: "البراند برين", hint: "الحقائق اللي كل حاجة بتتبني عليها" },
-  { href: "/run", label: "المحتوى", hint: "السلسلة والكوبي" },
-  { href: "/landing", label: "اللاندنج", hint: "الصفحة والإديتور" },
-  { href: "/orders", label: "الأوردرات", hint: "الطلبات والدفع عند الاستلام" },
-  { href: "/bi", label: "القياس", hint: "الأرقام والتعلّم" },
-];
-
-const SETTINGS: Array<{ href: string; label: string }> = [
-  { href: "/settings", label: "إعدادات" },
-  { href: "/team", label: "الفريق" },
-  { href: "/security", label: "الأمان" },
-];
-
-// Which screens belong to which stage. A page keeps its link; it just lights up its stage.
-const STAGE_PAGES: Record<string, string[]> = {
-  "/projects": ["/projects", "/project", "/onboarding", "/dashboard", "/plan", "/decisions"],
-  "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/run": ["/run", "/runs", "/chain", "/copy", "/campaign", "/outputs", "/queue", "/peers"],
-  "/landing": ["/landing", "/pages", "/studio"],
-  "/orders": ["/orders", "/cod"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/learning", "/experiments", "/ab", "/report"],
-};
-
-function isStage(pathname: string, stage: string): boolean {
-  const pages = STAGE_PAGES[stage] ?? [stage];
-  return pages.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+// The tabs of the stage the merchant is standing in. A tab is a link, not a pile: nothing of it —
+// no code, no data — is fetched until she opens it, which is what prefetch={false} buys us here.
+// The screen keeps its own URL, so a link to /copy still works and still lands on the same tab lit.
+function StageTabs({ pathname }: { pathname: string }) {
+  const tabs = tabsFor(pathname);
+  if (tabs.length === 0) return null;
+  return (
+    <div className="border-b border-line bg-white">
+      <nav
+        aria-label="تابات المرحلة"
+        className="mx-auto flex w-full max-w-[1400px] items-stretch gap-1 overflow-x-auto px-3 sm:px-5"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {tabs.map((tab) => (
+          <Link
+            key={tab.href}
+            href={`${tab.href}/`}
+            prefetch={false}
+            aria-current={tab.active ? "page" : undefined}
+            className="shrink-0 whitespace-nowrap px-3 py-2.5 text-sm transition-colors"
+            style={
+              tab.active
+                ? { fontWeight: 700, color: "#00163A", borderBottom: "2px solid #00163A" }
+                : { color: "#6b7280", borderBottom: "2px solid transparent" }
+            }
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
 }
 
 function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
@@ -115,6 +121,8 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
               </div>
             </div>
           </header>
+
+          <StageTabs pathname={pathname} />
 
           <main className="px-4 pb-24 pt-5 sm:px-6">{children}</main>
         </div>

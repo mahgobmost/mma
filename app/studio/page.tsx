@@ -577,6 +577,8 @@ export default function StudioPage() {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
       <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
+        {/* The editor fills the screen and draws no rail, so it needs its own way back. */}
+        <a href="/pages/" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, marginBottom: 8, fontSize: 13, color: "#00163A", textDecoration: "none", fontWeight: 700 }}>← الصفحات</a>
         <button
           onClick={() => setEasyMode(!easyMode)}
           style={{ width: "100%", marginBottom: 10, padding: "10px 12px", borderRadius: 10, border: "none", background: easyMode ? "#0b7a3b" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}

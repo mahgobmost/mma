@@ -67,7 +67,7 @@ function Landing() {
   }
 
   return (
-    <Shell title="اللاندينج">
+    <Shell title="اللاندنج">
       {error && (
         <div className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>
           <p style={{ margin: 0 }}>{error}</p>
@@ -78,7 +78,7 @@ function Landing() {
       )}
       {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{note}</p>}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button onClick={build} disabled={busy} className="btn btn-primary">{busy ? "بيبني…" : "ابني اللاندينج من الكامبين"}</button>
+        <button onClick={build} disabled={busy} className="btn btn-primary">{busy ? "بيبني…" : "ابني اللاندنج من الكامبين"}</button>
         <span className="text-xs text-muted">الوعد من البرين والهوكات من الكوبيز — مفيش خانة مطلوب منك تملأها.</span>
         <Link href={`/studio/?id=${projectId}`} className="btn btn-quiet" style={{ fontSize: 12 }}>ابنِ الصفحة في الإديتور</Link>
       </div>
