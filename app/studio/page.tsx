@@ -1346,7 +1346,7 @@ export default function StudioPage() {
         {contrast.warnings.length ? (
           <p style={{ marginTop: 10, fontSize: 11, color: "#5a6472" }}>تحذير مش مانع: {contrast.warnings.map((w) => w.pair).join(" · ")}</p>
         ) : null}
-        <button onClick={publish} disabled={publishing} style={{ width: "100%", marginTop: 12, padding: "12px 16px", borderRadius: 12, border: "none", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}>
+        <button onClick={publish} disabled={publishing || contrast.blocking.length > 0} style={{ width: "100%", marginTop: 12, padding: "12px 16px", borderRadius: 12, border: "none", background: contrast.blocking.length ? "#9aa4b2" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: contrast.blocking.length ? "not-allowed" : "pointer" }}>
           {publishing ? "بنشر…" : "انشر وطلّع لينك"}
         </button>
         {result && (
