@@ -102,7 +102,7 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "features.in_box", group: "features", label: "لابل «في العلبة»", value: "في العلبة" },
   { key: "features.with_order", group: "features", label: "لابل «مع الطلب»", value: "مع الطلب" },
   { key: "features.specs_title", group: "features", label: "عنوان المواصفات", value: "المواصفات" },
-  { key: "details.what_title", group: "features", label: "عنوان «إيه اللي بيفرقه»", value: "إيه اللي بيفرقه" },
+  { key: "details.what_title", group: "features", label: "عنوان بلوك المميزات", value: "المميزات" },
   { key: "details.how_title", group: "features", label: "عنوان «إزاي بياخده»", value: "إزاي بياخده" },
   { key: "details.howto", group: "features", label: "خطوات الاستخدام (سطر لكل خطوة — فاضي = القسم مايظهرش)", value: "" },
   { key: "details.box_title", group: "features", label: "عنوان «إيه اللي في العلبة»", value: "إيه اللي في العلبة" },
