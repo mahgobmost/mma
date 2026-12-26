@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toolReportLines, type ToolDecision } from "@/lib/tools/decide";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -26,6 +26,8 @@ type StageOutput = {
   created_at: string;
 };
 
+type RunAnswer = { ok: boolean; stage?: number; done?: boolean; code?: string; message?: string; [key: string]: unknown };
+
 type Stage = { id: string; stage_no: number; agent_key: string; status: string; score: number | null; rounds: number; started_at: string | null; finished_at: string | null };
 
 const RUN_STATUS: Record<string, string> = {
@@ -49,8 +51,9 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
 
 
 /** A refusal has to tell the user what to do next, not print a validator code. */
-function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null; judge?: { dimensions: Record<string, number> } | null; proposals?: { written: number; dropped: Array<{ field: string; reason: string }>; error: string | null } | null }, projectId: string) {
+function describe(result: { ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[]; percent?: number | null; judge?: { dimensions: Record<string, number> } | null; proposals?: { written: number; dropped: Array<{ field: string; reason: string }>; error: string | null } | null }, projectId: string, stageNumber: (n?: number) => number = (n) => n ?? 0) {
   const reason = result.reason ?? "";
+  const shown = stageNumber(result.stage);
   if (result.ok && result.stage && !result.status) {
     return { tone: "ok" as const, title: result.message ?? "تم", detail: "", href: null as string | null };
   }
@@ -63,7 +66,7 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
           ? ` · ${p.written} مقترح براند برين بانتظار اعتمادك`
           : "";
       const droppedLine = p && p.dropped.length ? ` · ${p.dropped.length} تحديث اترفض (${p.dropped[0]?.reason})` : "";
-      return { tone: "ok" as const, title: `المرحلة ${result.stage} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}${proposalLine}${droppedLine}`, href: null as string | null };
+      return { tone: "ok" as const, title: `المرحلة ${shown} خلصت (${result.agent})`, detail: `الموديل ${result.provider} · توكنز ${result.tokensIn ?? "غير متاح"}/${result.tokensOut ?? "غير متاح"}${proposalLine}${droppedLine}`, href: null as string | null };
     }
     if (reason.includes("quality_gate")) {
       const names = (result.missingFields ?? []).join(" · ");
@@ -73,7 +76,7 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
       const scored = typeof result.percent === "number" ? `الحكم المستقل حط ${result.percent}% والمطلوب 85%. ${dims ? `الأبعاد: ${dims}. ` : ""}` : "";
       return {
         tone: "warn" as const,
-        title: `المرحلة ${result.stage} اترفضت: المخرج مش مبني على معلومات كفاية`,
+        title: `المرحلة ${shown} اترفضت: المخرج مش مبني على معلومات كفاية`,
         detail: names
           ? `${scored}ناقص في البراند برين: ${names}. املأهم وأعد التشغيل.`
           : `${scored}الوكيل كتب مخرج مطابق للشكل بس من غير معلومات كافية. املأ البراند برين وأعد التشغيل.`,
@@ -81,18 +84,18 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
       };
     }
     if (reason.includes("invalid_output") || reason.includes("unparseable")) {
-      return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت: المخرج مش مطابق للعقد`, detail: "الوكيل رجّع مخرج ناقص حقول. التفاصيل تحت في سطر الأخطاء.", href: `/project?id=${projectId}` };
+      return { tone: "warn" as const, title: `المرحلة ${shown} اترفضت: المخرج مش مطابق للعقد`, detail: "الوكيل رجّع مخرج ناقص حقول. التفاصيل تحت في سطر الأخطاء.", href: `/project?id=${projectId}` };
     }
     if (reason.includes("daily_limit_reached") || reason.includes("quota_exhausted")) {
       return { tone: "warn" as const, title: "رصيد الموديل المجاني خلص", detail: "التشغيل واقف عند نفس المرحلة وهيكمّل منها لما الرصيد يرجع. مفيش حاجة اتلغت.", href: null };
     }
     if (reason.includes("judge_error")) {
-      return { tone: "warn" as const, title: `المرحلة ${result.stage} متحكمتش`, detail: "الحكم المستقل مردّش بشكل صحيح — المرحلة رجعت للطابور ولسه محتاجة تشتغل تاني.", href: null };
+      return { tone: "warn" as const, title: `المرحلة ${shown} متحكمتش`, detail: "الحكم المستقل مردّش بشكل صحيح — المرحلة رجعت للطابور ولسه محتاجة تشتغل تاني.", href: null };
     }
     if (reason.includes("no_model_key")) {
       return { tone: "bad" as const, title: "مفيش موديل متظبط", detail: "الـWorkers AI binding مش موصول بالبيئة.", href: null };
     }
-    return { tone: "warn" as const, title: `المرحلة ${result.stage} اترفضت`, detail: reason || "السبب مش واضح.", href: `/project?id=${projectId}` };
+    return { tone: "warn" as const, title: `المرحلة ${shown} اترفضت`, detail: reason || "السبب مش واضح.", href: `/project?id=${projectId}` };
   }
   const map: Record<string, { title: string; detail: string; href: string | null }> = {
     not_authenticated: { title: "مفيش جلسة", detail: "سجّل دخول تاني.", href: "/login" },
@@ -129,6 +132,12 @@ function Runs() {
   // How many brand-brain values this project actually holds. Zero is a reason not to start.
   const [brainFilled, setBrainFilled] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // The stored stage numbers continue across runs (8..27 on a second run), which reads as "you are
+  // already at stage 8" on a chain nobody has touched. The screen counts 1..N; the database keeps
+  // its own numbering for ordering and for the API.
+  const [stageOrder, setStageOrder] = useState<Record<number, number>>({});
+  const [chain, setChain] = useState<{ running: boolean; done: number; total: number; note: string | null } | null>(null);
+  const stopRequested = useRef(false);
   const [result, setResult] = useState<{ ok: boolean; stage?: number; agent?: string; status?: string; reason?: string | null; provider?: string; tokensIn?: number; tokensOut?: number; runStatus?: string | null; message?: string; code?: string; missingFields?: string[] } | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportLine, setReportLine] = useState<string | null>(null);
@@ -154,6 +163,56 @@ function Runs() {
       setBusy(null);
     }
   }
+
+  /** One stage, with the status read before the body. */
+  const runOnce = async (action: "start" | "next" | "retry" | "skip" | "stop"): Promise<RunAnswer> => {
+    const { data } = await supabase().auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return { ok: false, code: "not_authenticated", message: "مفيش جلسة." };
+    const res = await fetch("/api/run/", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ projectId, action }),
+    });
+    if (res.status === 503) return { ok: false, code: "resource_exhausted", message: "السيرفر مش قادر يكمّل المرحلة دي — جرّب تاني." };
+    try {
+      return (await res.json()) as RunAnswer;
+    } catch {
+      return { ok: false, code: "bad_answer", message: `السيرفر رد ${res.status} بجسم مش مفهوم.` };
+    }
+  };
+
+  // The whole chain in one press: the client walks the stages, the database decides which one is
+  // next, and stopping finishes the stage that is already running instead of cutting it.
+  const runWholeChain = async () => {
+    setChain({ running: true, done: 0, total: stages.length, note: null });
+    let done = 0;
+    for (let guard = 0; guard < 40; guard += 1) {
+      if (stopRequested.current) {
+        const stopped = await runOnce("stop");
+        setChain({ running: false, done, total: stages.length, note: stopped.ok ? "وقفنا — اللي خلص محفوظ." : (stopped.message ?? "الوقف هيحصل بعد المرحلة الجارية.") });
+        await load();
+        return;
+      }
+      const body = await runOnce(done === 0 && stages.every((s) => s.status === "pending") ? "start" : "next");
+      if (body.ok && typeof body.done === "boolean" && body.done) {
+        setChain({ running: false, done: stages.length, total: stages.length, note: "السلسلة خلصت كل مراحلها." });
+        await load();
+        return;
+      }
+      if (!body.ok) {
+        setChain({ running: false, done, total: stages.length, note: body.message ?? "الرن وقف." });
+        setResult(body as never);
+        await load();
+        return;
+      }
+      done += 1;
+      setChain({ running: true, done, total: stages.length, note: null });
+      setResult(body as never);
+      await load();
+    }
+    setChain({ running: false, done, total: stages.length, note: "لفّيت كتير — حدّث الصفحة وشوف فين وقف." });
+  };
 
   const load = useCallback(async () => {
     if (!projectId) { setLoading(false); return; }
@@ -185,6 +244,8 @@ function Runs() {
         .eq("run_id", latest.id).order("stage_no");
       if (sRes.error) setError(sRes.error.message);
       const stageRows = (sRes.data ?? []) as Stage[];
+      const orderedRows = [...stageRows].sort((a, b) => a.stage_no - b.stage_no);
+      setStageOrder(Object.fromEntries(orderedRows.map((row, index) => [row.stage_no, index + 1])));
       setStages(stageRows);
       if (stageRows.length) {
         const oRes = await sb
@@ -312,17 +373,29 @@ function Runs() {
       actions={
         <>
           <button onClick={() => callRun("start")} disabled={busy !== null || brainFilled === 0} title={brainFilled === 0 ? "البراند برين فاضي — املا الحقول الأول" : undefined} className="btn">{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</button>
-          <button onClick={() => callRun("next")} disabled={busy !== null} className="btn btn-primary">{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</button>
+          <button onClick={() => callRun("next")} disabled={busy !== null || chain?.running} className="btn">{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</button>
+          {chain?.running ? (
+            <button onClick={() => { stopRequested.current = true; setChain({ running: true, done: chain?.done ?? 0, total: chain?.total ?? stages.length, note: "هيوقف بعد المرحلة الجارية…" }); }} className="btn btn-quiet">وقفي</button>
+          ) : (
+            <button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0} className="btn btn-primary">{chain?.done ? "كمّلي السلسلة" : "شغّلي السلسلة"}</button>
+          )}
           <button onClick={openReport} disabled={reportBusy || !run} className="btn btn-quiet">{reportBusy ? "بيطلع…" : "طلّع التقرير"}</button>
         </>
       }
     >
+      {chain && (
+        <p className="mb-4 border border-line px-3 py-2 text-sm" style={{ background: "var(--surface-2, #f7f8fa)" }}>
+          {chain.running ? `بتشتغل: مرحلة ${Math.min(chain.done + 1, chain.total)} من ${chain.total}` : `وقفت عند ${chain.done} من ${chain.total}`}
+          {chain.note ? ` · ${chain.note}` : ""}
+        </p>
+      )}
+
       {reportLine && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{reportLine}</p>}
 
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
 
       {result && (() => {
-        const d = describe(result, projectId);
+        const d = describe(result, projectId, (n) => (typeof n === "number" ? stageOrder[n] ?? n : 0));
         const palette = d.tone === "ok"
           ? { borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }
           : d.tone === "warn"
@@ -446,7 +519,7 @@ function Runs() {
                     const st = skipped ? { label: "متخطّية (بقرار المستخدم)", tone: "warn" } : (STAGE_STATUS[s.status] ?? { label: s.status, tone: "" });
                     return (
                       <tr key={s.id}>
-                        <td className="text-muted tabular">{s.stage_no}</td>
+                        <td className="text-muted tabular">{stageOrder[s.stage_no] ?? s.stage_no}</td>
                         <td className="font-medium">
                           {s.agent_key}
                           {gateStageNo !== null && s.stage_no === gateStageNo && <span className="ms-2 text-xs text-muted">بوابة الموافقة</span>}
@@ -473,8 +546,8 @@ function Runs() {
                 <div className="mt-3 flex flex-wrap items-center gap-2 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
                   <span>
                     {isFlagged
-                      ? `المرحلة ${stuck.stage_no} معلّمة للمراجعة — السلسلة ماشية، وكل مخرج بعدها بيقول إنه مبني على مدخل معلّم. اختار:`
-                      : `المرحلة ${stuck.stage_no} اترفضت — مفيش مخرج صالح منها، فالسلسلة واقفة عندها. أعد تشغيلها بعد ما تصلّح اللي في سطر الأخطاء.`}
+                      ? `المرحلة ${stageOrder[stuck.stage_no] ?? stuck.stage_no} معلّمة للمراجعة — السلسلة ماشية، وكل مخرج بعدها بيقول إنه مبني على مدخل معلّم. اختار:`
+                      : `المرحلة ${stageOrder[stuck.stage_no] ?? stuck.stage_no} اترفضت — مفيش مخرج صالح منها، فالسلسلة واقفة عندها. أعد تشغيلها بعد ما تصلّح اللي في سطر الأخطاء.`}
                   </span>
                   <button onClick={() => callRun("retry")} disabled={busy !== null} className="btn">أعد تشغيلها</button>
                   {isFlagged && <button onClick={() => callRun("skip")} disabled={busy !== null} className="btn">تخطّيها</button>}
@@ -491,7 +564,7 @@ function Runs() {
                   return (
                     <div key={stageId} className="mb-3 border border-line px-4 py-3">
                       <p className="text-sm font-semibold">
-                        المرحلة {stage?.stage_no} · {stage?.agent_key}
+                        المرحلة {stage ? stageOrder[stage.stage_no] ?? stage.stage_no : ""} · {stage?.agent_key}
                       </p>
                       <ul className="mt-2 text-xs">
                         {toolReportLines(decisions).map((line, index) => (
@@ -518,7 +591,7 @@ function Runs() {
                     <article key={o.id} className="mb-4 border border-line">
                       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-[var(--background)] px-4 py-2">
                         <span className="text-sm font-semibold">
-                          المرحلة {stage?.stage_no} · {stage?.agent_key}
+                          المرحلة {stage ? stageOrder[stage.stage_no] ?? stage.stage_no : ""} · {stage?.agent_key}
                         </span>
                         <span className="text-xs text-muted tabular">
                           {o.self_score?.built_on_flagged?.length ? `⚠ مبني على مدخل معلّم (${o.self_score.built_on_flagged.join(" · ")}) · ` : ""}

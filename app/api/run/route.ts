@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     return fail(400, "bad_body", "الطلب مش JSON صالح.");
   }
   const projectId = body.projectId?.trim();
-  const action = body.action === "start" || body.action === "retry" || body.action === "skip" ? body.action : "next";
+  const action = body.action === "start" || body.action === "retry" || body.action === "skip" || body.action === "stop" ? body.action : "next";
   if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
 
   // The gateway: a limit per caller on this route, and a version a caller may ask for. It sits after
@@ -176,6 +176,30 @@ export async function POST(request: Request) {
   );
   if (runOrder.source === "workflow") {
     roster = roster.map((a) => ({ ...a, order_no: runOrder.position.get(a.key) ?? a.order_no }));
+  }
+
+  if (action === "stop") {
+    // A stop is not a failure. It is refused while a stage is mid-flight so nothing is cut in half:
+    // the caller finishes that stage, then stops, and the run says canceled instead of failed.
+    const running = await sb
+      .from("run_stages")
+      .select("id,stage_no")
+      .eq("project_id", projectId)
+      .eq("status", "running")
+      .limit(1);
+    if (running.error) return fail(400, "stage_read_failed", running.error.message);
+    const inFlight = (running.data ?? [])[0] as { stage_no?: number } | undefined;
+    if (inFlight) {
+      return NextResponse.json({ ok: false, code: "stage_running", stage: inFlight.stage_no ?? null, message: `المرحلة ${inFlight.stage_no ?? ""} لسه بتشتغل — الوقف هيحصل بعدها.` }, { status: 409 });
+    }
+    const stopped = await sb
+      .from("runs")
+      .update({ status: "canceled", finished_at: new Date().toISOString() })
+      .eq("project_id", projectId)
+      .in("status", ["queued", "running", "paused_quota", "paused_approval"])
+      .select("id");
+    if (stopped.error) return fail(400, "stop_failed", stopped.error.message);
+    return NextResponse.json({ ok: true, action: "stop", stopped: (stopped.data ?? []).length, message: "الرن وقف. اللي خلص محفوظ، واللي بعده ما اتنفذش." });
   }
 
   if (action === "start") {
@@ -529,11 +553,19 @@ export async function POST(request: Request) {
   // pending/rejected -> running happens before the call, so the guard sees a legal path.
   // The clock starts here, on the row, so the screen can say how long a stage took without joining
   // the call log. A retry keeps the first start time: the stage began when it first ran.
+  // The claim is conditional on the row still being runnable, and the result is read: two callers
+  // (a person pressing next and a resume loop) must never run the same stage twice, and a write that
+  // updated nothing is not a claim.
   const started = await sb
     .from("run_stages")
     .update({ status: "running", started_at: pending.started_at ?? new Date().toISOString() })
-    .eq("id", pending.id);
+    .eq("id", pending.id)
+    .eq("status", pending.status)
+    .select("id");
   if (started.error) return fail(400, "stage_start_failed", started.error.message);
+  if ((started.data ?? []).length === 0) {
+    return fail(409, "stage_taken", `المرحلة ${pending.stage_no} اتاخدت من استدعاء تاني — استنى ثانية وحدّث.`);
+  }
   let result: Awaited<ReturnType<typeof executeStage>>;
   try {
     result = await executeStage(
@@ -574,6 +606,25 @@ export async function POST(request: Request) {
   // The daily allowance is a limit, not a bad output. The stage goes back to where it
   // was, the run pauses with the reset time, and nothing before it is lost: pressing
   // "next" after the reset continues from this same stage.
+  // A Worker that ran out of CPU or a provider that answered 503 is a defect in how we run, not a
+  // daily allowance: telling the merchant "wait until tomorrow" would hide a bug behind a clock.
+  const resourceFailure = result.status === "failed" && /1102|exceeded resource|\b503\b|worker limit|too many subrequests/i.test(result.error ?? "");
+  if (resourceFailure) {
+    const backTo = stageStatusAfterQuota(pending.status);
+    await sb.from("run_stages").update({ status: backTo }).eq("id", pending.id).eq("status", "running");
+    await sb.from("runs").update({ status: "failed" }).eq("id", runRow.data.id);
+    return NextResponse.json({
+      ok: false,
+      code: "resource_exhausted",
+      action: "next",
+      stage: pending.stage_no,
+      agent: pending.agent_key,
+      message: `المرحلة ${pending.stage_no} وقفت لأن السيرفر استهلك حدّه (مش كوتة موديل). جرّب تاني؛ لو اتكررت يبقى فيه عيب في تنفيذ المرحلة دي.`,
+      detail: result.error,
+      calls: { recorded: calls.length, error: callsError },
+    }, { status: 409 });
+  }
+
   if (result.status === "failed" && (result.reason === "quota_exhausted" || result.reason === "daily_limit_reached")) {
     const backTo = stageStatusAfterQuota(pending.status);
     await sb.from("run_stages").update({ status: backTo }).eq("id", pending.id).eq("status", "running");
