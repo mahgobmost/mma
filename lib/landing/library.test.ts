@@ -53,8 +53,10 @@ describe("the palette library", () => {
 
 describe("the font library", () => {
   it("offers thirty faces, most of them able to draw Arabic", () => {
-    expect(FONTS.length).toBeGreaterThanOrEqual(30);
-    expect(ARABIC_FONTS.length).toBeGreaterThanOrEqual(20);
+    expect(FONTS.length).toBeGreaterThanOrEqual(1900);
+    expect(ARABIC_FONTS.length).toBeGreaterThanOrEqual(50);
+    // Arabic first: the picker opens on faces that can draw the words on the page.
+    expect(FONTS.slice(0, ARABIC_FONTS.length).every((font) => font.script !== "la")).toBe(true);
     expect(new Set(FONTS.map((font) => font.key)).size).toBe(FONTS.length);
     for (const font of FONTS) {
       expect(font.href.trim().length, font.key).toBeGreaterThan(3);
@@ -63,7 +65,11 @@ describe("the font library", () => {
   });
 
   it("loads the chosen face and only the chosen face", () => {
-    for (const font of FONTS) {
+    // Every face in the catalogue, in the order the picker offers them: the first sixty (which are
+    // the Arabic ones) plus a spread from the rest, because rendering two thousand pages in a unit
+    // test is a batch job, not a test.
+    const sample = [...FONTS.slice(0, 60), ...FONTS.filter((_, index) => index % 137 === 0)];
+    for (const font of sample) {
       const html = page({ font: font.key });
       const sheets = html.match(/fonts\.googleapis\.com\/css2\?[^"]*/g) ?? [];
       const preloads = html.match(/rel="preload" as="style" href="https:\/\/fonts\.googleapis\.com[^"]*/g) ?? [];

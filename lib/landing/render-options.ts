@@ -7,6 +7,7 @@ import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
 import { TYPE_ELEMENTS } from "./schema";
+import { FONT_CATALOG, fontByKey, fontHref } from "./fonts";
 import {
   CHECKOUTS,
   FONTS,
@@ -197,7 +198,8 @@ export function renderLanding(
     ink: o.inkColor || base.ink,
     badge: o.badgeColor || base.badge,
   };
-  const font = FONTS.find((f) => f.key === o.font) ?? FONTS[0]!;
+  const picked = fontByKey(o.font) ?? FONT_CATALOG[0]!;
+  const font = { key: o.font, label: picked.family, href: fontHref(picked), family: `"${picked.family}"`, script: picked.arabic ? "ar" : "la" } as const;
   const off = discountPercent(facts.price, facts.wasPrice);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
   const dropped = new Set<string>();
