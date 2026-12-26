@@ -1352,7 +1352,14 @@ export default function StudioPage() {
                   {fields.map((field) => (
                     <label key={field.key} style={{ display: "block", margin: "8px 0", fontSize: 13, fontWeight: 700 }}>
                       {label(field.label)}
-                      <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} />
+                      {values.hero === "overlay" && (field.key === "h1Color" || field.key === "priceNow") ? (
+                        // The overlay prints white words on a dark plate. A colour picked here would be
+                        // overruled by the plate's own rule, and a control that saves and changes nothing
+                        // is worse than one that says why it is closed.
+                        <small style={{ display: "block", marginTop: 4, color: "#5a6472", fontWeight: 400 }}>في هيرو «overlay» العنوان والسعر أبيض على لوح غامق — اللون مقفول هنا عشان يفضل مقروء</small>
+                      ) : (
+                        <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} />
+                      )}
                       {field.help && <small style={{ color: "#5a6472", fontWeight: 400 }}>{field.help}</small>}
                     </label>
                   ))}

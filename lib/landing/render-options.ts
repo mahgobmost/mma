@@ -1005,7 +1005,11 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
    is a gamble on the photograph, and a light, busy product shot wins that gamble. The panel is nearly
    solid, which keeps white text readable on the lightest shot a store can upload. */
 .hero-overlay .hero-copy{position:absolute;inset-inline:0;bottom:0;z-index:2;color:#fff;text-align:start;padding:16px 14px 18px;margin:0 8px 8px;border-radius:calc(var(--radius) - 4px);background:rgba(8,12,20,.86)}
+/* The overlay puts white words on a dark plate, and the per-element colour pickers must not overrule
+   that: a headline tinted for the light page landed here at 1.1:1 and stopped being readable. These
+   selectors are more specific than the element rules, so the plate's own colours win. */
 .hero-overlay .hero-copy h1,.hero-overlay .hero-copy .now,.hero-overlay .hero-copy .btn{text-shadow:0 1px 6px rgba(0,0,0,.65)}
+.hero-overlay .hero-copy h1,.hero-overlay .hero-copy .now{color:#fff}
 .hero-overlay .hero-copy .sub{color:rgba(255,255,255,.9)}
 .hero-overlay .hero-copy .now{color:#fff}
 .hero-overlay .hero-copy .was{color:rgba(255,255,255,.78)}
