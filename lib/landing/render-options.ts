@@ -89,6 +89,30 @@ export type RenderOptions = {
   formLabelSize?: number; formLabelWeight?: string; formLabelColor?: string;
   /** Wave 1 of the imported settings: the colours, type rhythm and spacing a page needs. */
   lineColor?: string; panelColor?: string; softColor?: string; linkColor?: string;
+  stripBg?: string;
+  stripInk?: string;
+  headerBg?: string;
+  headerInk?: string;
+  footerBg?: string;
+  footerInk?: string;
+  btnBg?: string;
+  btnInk?: string;
+  btnHoverBg?: string;
+  priceNow?: string;
+  priceWas?: string;
+  offBg?: string;
+  offInk?: string;
+  ratingInk?: string;
+  cardBg?: string;
+  cardBorder?: string;
+  inputBg?: string;
+  inputInk?: string;
+  inputBorder?: string;
+  shadowInk?: string;
+  demobadgeInk?: string;
+  trustInk?: string;
+  faqInk?: string;
+  stickyBg?: string;
   h1LineHeight?: number; h1Spacing?: number;
   subLineHeight?: number; subSpacing?: number;
   sectionPad?: number; btnHoverColor?: string;
@@ -106,6 +130,30 @@ export type RenderOptions = {
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
+  stripBg: "",
+  stripInk: "",
+  headerBg: "",
+  headerInk: "",
+  footerBg: "",
+  footerInk: "",
+  btnBg: "",
+  btnInk: "",
+  btnHoverBg: "",
+  priceNow: "",
+  priceWas: "",
+  offBg: "",
+  offInk: "",
+  ratingInk: "",
+  cardBg: "",
+  cardBorder: "",
+  inputBg: "",
+  inputInk: "",
+  inputBorder: "",
+  shadowInk: "",
+  demobadgeInk: "",
+  trustInk: "",
+  faqInk: "",
+  stickyBg: "",
   showDemoBadge: true,
   theme: "b",
   font: "cairo",
@@ -201,7 +249,7 @@ export function renderLanding(
   const picked = fontByKey(o.font) ?? FONT_CATALOG[0]!;
   // The colour controls: every one of them is a variable some rule draws with, so a picker that
   // changes nothing cannot exist. The default is today's page.
-  const colorVars = `--stripBg:${o.stripBg || "var(--accent)"};--stripInk:${o.stripInk || "#fff"};--headerBg:${o.headerBg || "transparent"};--headerInk:${o.headerInk || "var(--ink)"};--footerBg:${o.footerBg || "transparent"};--footerInk:${o.footerInk || "var(--muted)"};--btnBg:${o.btnBg || "var(--accent)"};--btnInk:${o.btnInk || "#fff"};--btnHoverBg:${o.btnHoverBg || "var(--accent)"};--priceNow:${o.priceNow || "var(--ink)"};--priceWas:${o.priceWas || "var(--muted)"};--offBg:${o.offBg || "var(--badge)"};--offInk:${o.offInk || "#fff"};--ratingInk:${o.ratingInk || "var(--muted)"};--cardBg:${o.cardBg || "var(--panel)"};--cardBorder:${o.cardBorder || "var(--line)"};--inputBg:${o.inputBg || "#ffffff"};--inputInk:${o.inputInk || "var(--ink)"};--inputBorder:${o.inputBorder || "var(--line)"};--linkInk:${o.linkInk || "var(--accent)"};--shadowInk:${o.shadowInk || "rgba(0,0,0,.12)"};--demobadgeInk:${o.demobadgeInk || "var(--muted)"};--trustInk:${o.trustInk || "var(--muted)"};--faqInk:${o.faqInk || "var(--ink)"};--stickyBg:${o.stickyBg || "#ffffff"};--heroBorder:${o.heroBorder || "var(--line)"};`;
+  const colorVars = `--stripBg:${o.stripBg || "var(--accent)"};--stripInk:${o.stripInk || "#fff"};--headerBg:${o.headerBg || "transparent"};--headerInk:${o.headerInk || "var(--ink)"};--footerBg:${o.footerBg || "transparent"};--footerInk:${o.footerInk || "var(--muted)"};--btnBg:${o.btnBg || "var(--accent)"};--btnInk:${o.btnInk || "#fff"};--btnHoverBg:${o.btnHoverBg || "var(--accent)"};--priceNow:${o.priceNow || "var(--ink)"};--priceWas:${o.priceWas || "var(--muted)"};--offBg:${o.offBg || "var(--badge)"};--offInk:${o.offInk || "#fff"};--ratingInk:${o.ratingInk || "var(--muted)"};--cardBg:${o.cardBg || "var(--panel)"};--cardBorder:${o.cardBorder || "var(--line)"};--inputBg:${o.inputBg || "#ffffff"};--inputInk:${o.inputInk || "var(--ink)"};--inputBorder:${o.inputBorder || "var(--line)"};--shadowInk:${o.shadowInk || "rgba(0,0,0,.12)"};--demobadgeInk:${o.demobadgeInk || "var(--muted)"};--trustInk:${o.trustInk || "var(--muted)"};--faqInk:${o.faqInk || "var(--ink)"};--stickyBg:${o.stickyBg || "#ffffff"};`;
   const font = { key: o.font, label: picked.family, href: fontHref(picked), family: `"${picked.family}"`, script: picked.arabic ? "ar" : "la" } as const;
   const off = discountPercent(facts.price, facts.wasPrice);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
