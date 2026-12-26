@@ -142,6 +142,11 @@ export default function StudioPage() {
   const [boxWidth, setBoxWidth] = useState(0);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
+  const showToast = (text: string, tone: "ok" | "bad" = "ok") => {
+    setToast({ text, tone });
+    setTimeout(() => setToast((current) => (current && current.text === text ? null : current)), 3200);
+  };
   const [newOpen, setNewOpen] = useState(false);
   const [newMsg, setNewMsg] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: "", price: "", wasPrice: "", headline: "", subhead: "", benefits: "", faqs: "", images: "", specs: "" });
@@ -368,6 +373,7 @@ export default function StudioPage() {
   const save = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
     setSaved(new Date().toLocaleTimeString("ar-EG"));
+    showToast("اتحفظت الإعدادات");
   };
 
   const publish = async () => {
@@ -770,6 +776,26 @@ export default function StudioPage() {
             );
           })()}
         </div>
+        {toast && (
+          <div
+            role="status"
+            style={{
+              position: "fixed",
+              insetInlineStart: 20,
+              bottom: 20,
+              zIndex: 80,
+              background: toast.tone === "ok" ? "#0b7a3b" : "#a11",
+              color: "#fff",
+              padding: "10px 16px",
+              borderRadius: 10,
+              fontWeight: 800,
+              fontSize: 13,
+              boxShadow: "0 10px 30px rgba(0,0,0,.18)",
+            }}
+          >
+            {toast.text}
+          </div>
+        )}
         {qrOpen && (() => {
           const target = result?.url ?? "";
           const shareUrl = target || (typeof window !== "undefined" ? window.location.origin + `/api/landing/preview?${query}` : "");
