@@ -61,16 +61,21 @@ function asInput(value: unknown): string {
 }
 
 function toRows(value: unknown, columns: Array<{ key: string }>): Row[] {
+  // The brain stores a list as an array, as the JSON text of one, or as a single object when the
+  // merchant only ever filled one product. All three are one row on this screen; showing empty cells
+  // over a value that exists would be the screen lying about the brain.
   let items: unknown[] = [];
-  if (Array.isArray(value)) items = value;
-  else if (typeof value === "string" && value.trim().startsWith("[")) {
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      if (Array.isArray(parsed)) items = parsed;
-    } catch {
-      items = [];
-    }
-  }
+  const parsed = typeof value === "string" && value.trim().startsWith("{") || typeof value === "string" && value.trim().startsWith("[")
+    ? (() => {
+        try {
+          return JSON.parse(value) as unknown;
+        } catch {
+          return null;
+        }
+      })()
+    : value;
+  if (Array.isArray(parsed)) items = parsed;
+  else if (parsed && typeof parsed === "object") items = [parsed];
   const rows = items
     .filter((item) => item && typeof item === "object")
     .map((item) => {
