@@ -224,6 +224,10 @@ export async function POST(request: Request) {
       if (brainError) error = brainError.message;
     }
 
+    // The row is always written as `pending`: the table's insert rule refuses a proposal that
+    // arrives already approved, which is the whole point — an agent does not approve itself. The
+    // owner's own token may then move it to `approved` in a second statement, and if that second
+    // statement is refused the row simply stays pending for review instead of disappearing.
     const inserted = await sb.from("brand_brain_proposals").insert(
       buildProposalRow({
         workspaceId: projectRow.workspace_id,
@@ -235,15 +239,29 @@ export async function POST(request: Request) {
         source: pastedSource ?? (p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null),
         rationale: claimTag === "INFERENCE" ? `استنتاج من كوبي الصفحة: «${(p.quote ?? "").slice(0, 160)}»` : null,
         proposedBy: "autofill:site",
-        approved,
+        approved: false,
         decidedBy: actor,
         decidedAt,
       }),
-    );
+    ).select("id").maybeSingle();
     wroteRow = !inserted.error;
     if (inserted.error) error = error ? `${error} · ${inserted.error.message}` : inserted.error.message;
 
-    attempts.push({ field: p.field, wroteBrain, wroteRow, autoApproved: approved, error });
+    let rowApproved = false;
+    if (wroteRow && approved) {
+      const rowId = (inserted.data as { id?: string } | null)?.id;
+      if (rowId) {
+        const decided = await sb
+          .from("brand_brain_proposals")
+          .update({ status: "approved", decided_by: actor, decided_at: decidedAt })
+          .eq("id", rowId)
+          .select("id");
+        rowApproved = !decided.error && (decided.data ?? []).length > 0;
+        if (!rowApproved && decided.error) error = decided.error.message;
+      }
+    }
+
+    attempts.push({ field: p.field, wroteBrain, wroteRow, autoApproved: rowApproved, error });
   }
 
   const counts = countAutofill(attempts);
