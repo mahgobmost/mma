@@ -30,7 +30,10 @@ import { resolveRunOrder } from "../../../lib/runs/workflow-order";
 import { blockingGateFor } from "../../../lib/runs/gates";
 import { peerReviewEnabled, reviewRows } from "../../../lib/runs/peer";
 import { guard } from "../../../lib/gateway/guard";
+import { budgetGate, orgBudgetEnabled } from "../../../lib/org/settings";
 import { playbooksForStage } from "../../../lib/playbooks/scope";
+import { EVIDENCE_STAGE, competitorUrlsFromBrain, evidenceEnabled, marketInputsFromBrain, type EvidencePack } from "../../../lib/runs/evidence";
+import { collectStageEvidence } from "../../../lib/runs/evidence-collect";
 
 export const dynamic = "force-dynamic";
 
@@ -384,6 +387,22 @@ export async function POST(request: Request) {
     (f) => ({ field: `${f.section_key}.${f.field_key}`, value: f.value, tag: f.tag, confidence: f.confidence, source: f.source }),
   );
 
+  // The market stage is the one whose order asks for the outside world: market size, competitors,
+  // prices. With STAGE_EVIDENCE=on it is handed what search and the competitors' own pages actually
+  // said, each line carrying its URL; with it off the stage reads exactly what it read before. A
+  // collector that throws becomes a named gap, never a failed stage — the stage can still report it.
+  let evidence: EvidencePack | null = null;
+  if (evidenceEnabled() && pending.agent_key === EVIDENCE_STAGE) {
+    try {
+      evidence = await collectStageEvidence(marketInputsFromBrain(brandBrain), competitorUrlsFromBrain(brandBrain));
+    } catch (err) {
+      evidence = {
+        lines: [],
+        gaps: [{ what: "جمع الدليل", reason: (err instanceof Error ? err.message : String(err)).slice(0, 160) }],
+      };
+    }
+  }
+
   // Every stage is handed what its own order says it reads — not the whole run, and not nothing.
   // Before this, only the critic received earlier outputs: every other stage wrote as if it had
   // seen the positioning, the angles and the offer, and invented what it had not been given.
@@ -410,6 +429,20 @@ export async function POST(request: Request) {
     .eq("workspace_id", proj.workspace_id)
     .gte("created_at", new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString());
   const limit = dailyLimitState(spent.count ?? 0, DAILY_REQUEST_LIMIT);
+
+  // The organization's own ceiling, when ORG_BUDGET=on. Off, the number on the /org screen is a
+  // report and nothing else — exactly the behaviour before this existed. A read that fails is named,
+  // never read as "no budget": a broken check must not become a free pass.
+  if (orgBudgetEnabled()) {
+    const budgetRow = await sb
+      .from("organization_settings")
+      .select("monthly_token_budget,tokens_used")
+      .eq("organization_id", proj.organization_id)
+      .maybeSingle();
+    if (budgetRow.error) return fail(400, "org_settings_read_failed", budgetRow.error.message);
+    const gate = budgetGate(budgetRow.data as { monthly_token_budget: number | null; tokens_used: number | null } | null);
+    if (!gate.allowed) return fail(429, gate.code, gate.message);
+  }
 
   // The Workers AI binding comes from the runtime, not from a key. If it is absent the
   // provider factory falls through to the key-based providers and then to no_model_key.
@@ -449,7 +482,7 @@ export async function POST(request: Request) {
   try {
     result = await executeStage(
       // Scoped per stage only when PLAYBOOK_SCOPING=on; with it off this is the same array as before.
-      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory, agentContract },
+      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory, agentContract, evidence },
       { provider, judge: judgeProvider, limit },
     );
   } catch (err) {

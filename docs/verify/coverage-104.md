@@ -1,0 +1,135 @@
+# الـ١٠٤ وثيقة — جدول واحد وحالة كل واحدة
+
+الجدول ده بيجمع الطويلة (٧٤) والقصيرة (٣٠) في مكان واحد. **إزاي اتبنى:** كل صف اتأكد من **وجود مساره في الريبو دلوقتي** (أمر `ls`/`rg` على الملف المذكور)، مش من الحصر القديم — الحصر القديم (`prompt-inventory.md`) كان بيعلّم ١٤ وثيقة بـ✗ وهي اتبنت بعد كده (محرك التخطيط · الجراف · A/B · KPI · الـDSL · الـcompiler · باني السير …). الصفوف اللي لسه **جزئي** هي اللي مفيش لها مسار جديد اتأكد، أو اللي ناقصها حاجة مسمّاة في خانة الدليل. **ماقرأتش الـ١٠٤ رسالة تاني** — الحالة مبنية على الكود الحالي + الحصر بالاقتباسات في `docs/verify/prompt-inventory-104.md`.
+
+## العدّاد
+
+| الحالة | العدد |
+|---|---|
+| تم | 86 |
+| جزئي | 16 |
+| قرار | 1 |
+| سؤال | 1 |
+| **الإجمالي** | **104** |
+
+## الطويلة — ٧٤ وثيقة
+
+| # | الوثيقة | الحالة | الدليل / اللي ناقص |
+|---|---|---|---|
+| ١ | ROLE — Lead AI Architect (البرومت الماستر) | جزئي | `docs/specs/plan.md` + `docs/specs/owner-spec-2026-12-22.md`: الدور منفّذ كمشروع، مفيش مستند ماستر واحد بالحرف |
+| ٢ | Build a production-ready SaaS | تم | منشور على Cloudflare · `next build` أخضر · `docs/ops/deploy.md` |
+| ٣ | قايمة ملفات الـ spec (00…0N) | جزئي | `docs/specs` + `docs/verify`: الملفات المرقّمة نفسها مش موجودة كاملة |
+| ٤ | 01_SYSTEM_VISION | جزئي | في `README.md`، مش كوثيقة مستقلة |
+| ٥ | 02_SYSTEM_ARCHITECTURE — تسع محركات | جزئي | المحركات موجودة كوحدات (`lib/runs` · `lib/brain` · `lib/tools` · `lib/plan` · `lib/graph` · `lib/gateway` · `lib/obs` · `lib/jobs` · `lib/agents`)، مفيش مستند معماري بيجمعهم |
+| ٦ | 03_GLOBAL_PROJECT_RULES | تم | قواعد الكود + `lib/repo-invariants.test.ts` |
+| ٧ | 04_BRAND_BRAIN (المصدر الوحيد) | تم | ٩٣ حقل · ١٦ قسم · `lib/brand-brain/catalog.ts` · `brand_brain_versions` |
+| ٨ | FRAMEWORK LIBRARY | جزئي | `frameworks_used` + `lib/runs/rubrics.ts` + `lib/runs/framework-choice.ts`؛ مفيش مكتبة فريموركات مستقلة بمحتوى كل واحد |
+| ٩ | وكيل agent_8 — Senior Market Research Director | تم | `agent_8` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٠ | وكيل agent_9 — Senior Consumer Psychologist | تم | `agent_9` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١١ | وكيل agent_10 — Chief Brand Strategist (positioning) | تم | `agent_10` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٢ | وكيل agent_11 — Chief Messaging Strategist | تم | `agent_11` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٣ | وكيل agent_12 — Chief Communication Strategist | تم | `agent_12` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٤ | وكيل agent_13 — Chief Content Strategist | تم | `agent_13` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٥ | وكيل agent_14 — Creative Director | تم | `agent_14` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٦ | وكيل agent_15 — Chief Copywriter | تم | `agent_15` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٧ | وكيل agent_16 — Senior Media Buying Director | تم | `agent_16` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٨ | وكيل agent_17 — CRO Specialist | تم | `agent_17` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ١٩ | وكيل agent_18 — Chief Sales Director | تم | `agent_18` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ٢٠ | وكيل agent_19 — Lifecycle Marketing Director | تم | `agent_19` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ٢١ | وكيل agent_20 — Chief Marketing Analyst | تم | `agent_20` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ٢٢ | وكيل agent_21 — Chief QA Officer | تم | `agent_21` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ٢٣ | وكيل agent_22 — Chief Growth Optimizer | تم | `agent_22` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
+| ٢٤ | Universal AI Reasoning Engine | تم | `lib/runs/reasoning.ts` + `/reasoning` |
+| ٢٥ | Workflow Orchestrator | تم | `app/workflow` + `lib/chain/builder.ts` + `lib/runs/dependencies.ts` |
+| ٢٦ | Context Distribution Engine | تم | `STAGE_READS` + `stagesToFeed` |
+| ٢٧ | DATABASE | تم | `supabase/migrations` 0001→0058 |
+| ٢٨ | PROMPT REGISTRY ("Prompts are code") | تم | `prompt_registry` + `agent_versions` + ترقيم موثّق |
+| ٢٩ | CONTINUOUS LEARNING ENGINE | جزئي | `lib/agents/version-stats.ts` (`0055`) بيقيس النسخ؛ مفيش حلقة تعلّم من النتايج نفسها |
+| ٣٠ | PRD | جزئي | الوظايف موجودة، مفيش مستند PRD مطابق |
+| ٣١ | CHIEF DECISION ENGINE | جزئي | `agent_23` + `lib/runs/gates.ts`؛ مفيش محرك قرار مستقل |
+| ٣٢ | STANDARD RUNTIME لكل وكيل | تم | `executeStage` — نداء + تصحيح واحد + تسجيل كل نداء |
+| ٣٣ | MEMORY (الذاكرة دائمة والبرومت مؤقت) | تم | البراند برين + `agent_versions` بنسخ |
+| ٣٤ | SCORING — كل مخرج بيتقيّم ١٠ أبعاد | تم | `lib/runs/rubrics.ts` + محكّم مستقل `lib/runs/judge.ts` |
+| ٣٥ | ممنوع الاختراع (أرقام · مراجعات · منافسين · أسعار) | تم | `lib/runs/tagging.ts` + `lib/runs/text-quality.ts` + `lib/runs/source-quality.ts` |
+| ٣٦ | SELF-TEST لكل وكيل | تم | `validateOutput` + `selfTest` + فيكستشرات المراحل |
+| ٣٧ | AI PLANNING ENGINE | تم | `lib/plan/plan.ts` + `/plan` — الخطة قبل أي تنفيذ، والناقص بيتكتب ناقص |
+| ٣٨ | AGENT COMMUNICATION PROTOCOL | تم | العقد الموحّد (`OUTPUT_FIELDS`) + `0056`/`0057` |
+| ٣٩ | NEVER RELY ON LLM MEMORY | تم | كل حاجة من القاعدة، والبرومت مش بيحمل ذاكرة |
+| ٤٠ | CONTEXT IS EXPENSIVE | تم | `stagesToFeed` — مش بنبعت الـrun كله لكل مرحلة |
+| ٤١ | KNOWLEDGE GRAPH (علاقات) | تم | `lib/graph/entities.ts` + `/graph` — العلاقة بترسم لما الداتا تقولها بس |
+| ٤٢ | GROWTH EXPERIMENT DIRECTOR | جزئي | `agent_22` بيكتب تجارب + `lib/ab/score.ts`؛ مفيش مدير تجارب مستقل |
+| ٤٣ | A/B TESTING ENGINE | تم | `lib/ab/score.ts` + `/ab` (نسخ · معدلات · حسم) |
+| ٤٤ | KPI INTELLIGENCE | تم | `lib/kpi/score.ts` + `/kpi` |
+| ٤٥ | CEO DASHBOARD (widgets) | تم | `/ceo` — ذاكرة الإدارة والأرقام من القاعدة |
+| ٤٦ | AI MODEL ROUTER (موديل لكل مهمة) | تم | `lib/ai/router.ts` — `providerFor("judge" | …)` |
+| ٤٧ | PROMPT COMPILER | تم | `lib/dsl/prompt.ts` + `lib/dsl/compile.ts` |
+| ٤٨ | CONTEXT CONSTRUCTOR | تم | `buildUserPrompt` + `stagesToFeed` + `playbooksForStage` |
+| ٤٩ | MEMORY SERVICE (الوكلاء مابيملكوش ذاكرة) | تم | كل كتابة عبر `bb_write()`، مفيش وكيل بيكتب ذاكرة بنفسه |
+| ٥٠ | TOOL LAYER (استخدام آمن للأدوات) | تم | `lib/tools/registry.ts` + `decide.ts` + `TOOL_LAYER` |
+| ٥١ | RESEARCH INTELLIGENCE | تم | `lib/analyze/search.ts` (بحث بمزوّدين) + `lib/runs/evidence.ts` — مرحلة السوق بتاخد دليل حقيقي بمصادره |
+| ٥٢ | BUSINESS INTELLIGENCE ENGINE | جزئي | منطق البزنس في الكود والفحوصات، مش محرك مستقل |
+| ٥٣ | PROFIT OPTIMIZATION (مش ROAS بس) | جزئي | هامش العرض بيتحسب، مفيش تحسين ربح |
+| ٥٤ | COD INTELLIGENCE | جزئي | قسم COD + سكربت تأكيد + واقع الدفع، مفيش محرك COD |
+| ٥٥ | ENTERPRISE SAAS (منظمات غير محدودة) | تم | `organizations` + `workspaces` + RLS |
+| ٥٦ | ENTERPRISE PERMISSIONS | تم | `has_permission` + `/team` — تغيير الدور بيترفض في القاعدة والسبب مكتوب |
+| ٥٧ | AI COST MANAGER | تم | توكِنات كل نداء مسجّلة + سقف المنظمة بيوقف المرحلة (`ORG_BUDGET`، `budgetGate`) |
+| ٥٨ | ENTERPRISE SECURITY | جزئي | RLS + مفاتيح بالبصمة + تدقيق؛ مفيش مراجعة أمنية خارجية |
+| ٥٩ | PERMANENT BEHAVIOR لكل وكيل | تم | نص كل وكيل مفعّل ومقفول بالنسخ |
+| ٦٠ | THINKING GRAPH | تم | `lib/runs/reasoning.ts` + `/reasoning` |
+| ٦١ | MARKETING KNOWLEDGE GRAPH | تم | `lib/graph/entities.ts` + `/graph` |
+| ٦٢ | LEAD SOFTWARE ENGINEER (مفيش prototypes) | تم | مفيش mock في المسار الحقيقي؛ غياب المفتاح فشل مسمّى |
+| ٦٣ | APP ROUTE TREE | تم | `/clients` و`/onboarding` اتبنوا، والشجرة كلها موجودة في `app/` |
+| ٦٤ | CORE TABLES | تم | المنظمات · الأعضاء · المشاريع · المنتجات · البراند برين · الوكلاء · التشغيل |
+| ٦٥ | RLS EVERYWHERE | تم | كل جدول عليه RLS في الميجريشنز |
+| ٦٦ | DESIGN LANGUAGE (minimal · premium · fast) | جزئي | `components/ui` + `/ui` (كتالوج حقيقي)؛ محتاج جولة تصميم مش بناء |
+| ٦٧ | VISUAL WORKFLOW BUILDER | تم | `app/workflow` — عُقد وسحب وتوصيل، والحكم على الرسمة من `lib/chain/builder.ts` |
+| ٦٨ | AGENT BUILDING STANDARD | تم | `docs/prompts/README.md` + `lib/runs/stage-orders.ts` + `/builder` |
+| ٦٩ | MARKETING DSL | تم | `lib/dsl/marketing.ts` + `/dsl` |
+| ٧٠ | PROMPT DEFINITION LANGUAGE | تم | `lib/dsl/prompt.ts` — ١١ قسم ومتغيّرات مسمّاة |
+| ٧١ | EXECUTION COMPILER | تم | `lib/dsl/compile.ts` |
+| ٧٢ | MARKETING ENTITY GRAPH | تم | `lib/graph/entities.ts` |
+| ٧٣ | سؤال ٢٣ ديسمبر: «فيه Content Creator؟» | قرار | وكيل المحتوى الإضافي مرفوض بقرار مكتوب؛ الموجود `agent_13` (محتوى) و`agent_15` (كوبي) |
+| ٧٤ | سؤال ٢٣ ديسمبر: «Marketing + Strategic Thinking» | سؤال | سؤال مش أمر — مفيش بند يتنفّذ |
+
+## القصيرة — ٣٠ وثيقة
+
+| # | الوثيقة | الحالة | الدليل / اللي ناقص |
+|---|---|---|---|
+| S1 | عقد الوكيل (٢١ حقل) | تم | `lib/runs/output-contract.ts` + `agentContractLines` + `0056`/`0057` |
+| S2 | مخرجات استراتيجي الرسائل (شعار · إليفيتور · CTA · FAQ · اعتراضات) | تم | `messaging.elevator_pitch` · `messaging.cta_library` · `audience.objections` |
+| S3 | JSON schema للمخرج | تم | `OUTPUT_FIELDS` + `validateOutput` |
+| S4 | فحص الحقائق والمصادر | تم | `lib/runs/source-quality.ts` |
+| S5 | المنظمات (إعدادات · مفاتيح · ميزانيات · قوالب) | تم | `0049` + `/org` + `budgetGate` (`ORG_BUDGET`)؛ **المفتاح لسه مش بيتقبل على راوت** — قرار |
+| S6 | الـworkspace (أصول · تحليلات · ذاكرة · نسخ) | تم | `/assets` + `lib/workspace/assets.ts` + `brand_brain_versions` |
+| S7 | الطابور (٩ أنواع) | تم | `report_generation` · `analytics_refresh` · `brand_health` · `optimization` · `export` (`0058`) |
+| S8 | الجدولة | جزئي | `lib/jobs/schedule.ts` + `/schedules`؛ cron على الـWorker على فرع لوحده — قرار تفعيل |
+| S9 | الإشعارات | تم | `notifications` + `lib/notify` + `/notifications` |
+| S10 | التدقيق (مستخدم · وكيل · برومت · قرار · اعتماد · حذف · نسخة) | تم | `audit_log` + `/audit` |
+| S11 | المراقبة (زمن · فشل · تتبع · صحة طابور · تنبيهات) | تم | `lib/obs/metrics.ts` + `/obs` |
+| S12 | أعلام الميزات | تم | `/flags` + `lib/flags/flags.ts` |
+| S13 | الإضافات | جزئي | `lib/plugins/registry.ts` + `http.ts` + `/plugins`؛ مفيش موصّلات مزوّدين — قرار ومفاتيح |
+| S14 | وكلاء مخصصون (تصنيف · مشاركة · استنساخ) | تم | `0051` + `/agents` + `lib/agents/library.ts` |
+| S15 | البوابة (حدود · كاش · تتبع · إصدار · REST · webhooks) | تم | `lib/gateway/*` + `0049`؛ GraphQL مرفوض بقرار |
+| S16 | شجرة التفكير | تم | `lib/runs/reasoning.ts` + `/reasoning` |
+| S17 | ذاكرة الإدارة | تم | `ceo_memory` + `/ceo` |
+| S18 | البلاي بوكس | تم | `playbooks` + `0054` |
+| S19 | النقد الذاتي (٧ أسئلة) | تم | `SELF_CRITIQUE_QUESTIONS` |
+| S20 | مراجعة الندّ للندّ | تم | `lib/runs/peer.ts` + `0052` + `/peers` |
+| S21 | البوابات (٧) | تم | `lib/runs/gates.ts` |
+| S22 | التحسين الذاتي (قياس النسخ) | تم | `0055` + `lib/agents/version-stats.ts` |
+| S23 | مكوّنات الواجهة | تم | `components/ui/*` + `/ui` |
+| S24 | باني الوكلاء | تم | `/builder` + `POST /api/agents` + `0056` |
+| S25 | الـplayground | تم | `/playground` + `lib/ai/*` |
+| S26 | المقارنات (benchmarks) | تم | `lib/bench/scoring.ts` + `/benchmarks` |
+| S27 | تنفيذ البرومت بالحرف | تم | `lib/runs/stage-orders.ts` |
+| S28 | إلغاء البحث والتقديمات | تم | — |
+| S29 | أمر لكل مرحلة | تم | ٢٠ مرحلة × أمر + فيكستشر |
+| S30 | تحليل السوق والمنافسين | تم | `/api/analyze` + `/api/competitors` + `STAGE_EVIDENCE` (دليل بمصادره) |
+
+## اللي فاضل فعلًا — ٣ قرارات
+
+1. **موصّلات الإضافات** (S13): محتاجة اعتمادات Meta/GA4/Shopify… — مفاتيح وقرار من المالك.
+2. **cron على الـWorker** (S8): التحقق جاهز على فرع `cron/scheduler-tick`، والتفعيل قرار نشر.
+3. **مفاتيح المنظمة على راوت** (S5): بتتصدر وبتتخزّن بالبصمة، ومفيش راوت لسه بيقبلها — القرار أي راوتات تتفتح وبأي صلاحية.
+
+**مرفوض بقرار:** GraphQL · وكيل «صانع محتوى» إضافي في الروستر.

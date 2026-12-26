@@ -67,6 +67,31 @@ export function budgetAllows(state: BudgetState): boolean {
   return state.state !== "exceeded";
 }
 
+/** Off unless switched on. With it off a budget is a number the screen reports, as it was before. */
+export function orgBudgetEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.ORG_BUDGET === "on";
+}
+
+export type BudgetGate = { allowed: true } | { allowed: false; code: string; message: string };
+
+/**
+ * Whether the organization's own ceiling stops a stage before the provider does. No settings row is
+ * not a zero: an organization that never set a ceiling is allowed, and the reason is that there is
+ * nothing to enforce — not that the budget is spent.
+ */
+export function budgetGate(
+  settings: Pick<OrgSettings, "monthly_token_budget" | "tokens_used"> | null | undefined,
+): BudgetGate {
+  if (!settings) return { allowed: true };
+  const state = budgetState(settings.tokens_used ?? 0, settings.monthly_token_budget ?? null);
+  if (budgetAllows(state)) return { allowed: true };
+  return {
+    allowed: false,
+    code: "org_budget_exceeded",
+    message: `${state.message} — التنفيذ واقف لحد ما السقف يتزوّد أو عدّاد الشهر يتصفّر.`,
+  };
+}
+
 export type ApiKey = {
   id: string;
   label: string;

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { budgetAllows, budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, templateProblems } from "./settings";
+import {
+  budgetAllows,
+  budgetGate,
+  budgetState,
+  generateKey,
+  hashKey,
+  keyPrefix,
+  keyUsable,
+  orgBudgetEnabled,
+  settingsProblems,
+  templateProblems,
+} from "./settings";
 
 describe("organization settings", () => {
   it("accepts a sane setting", () => {
@@ -74,5 +85,35 @@ describe("templates", () => {
 
   it("accepts a named template with settings", () => {
     expect(templateProblems([{ name: "لاندنج سيروم", settings: { theme: "light" } }])).toEqual([]);
+  });
+});
+
+describe("the organization's own ceiling", () => {
+  it("is off until someone says on", () => {
+    expect(orgBudgetEnabled({})).toBe(false);
+    expect(orgBudgetEnabled({ ORG_BUDGET: "1" })).toBe(false);
+    expect(orgBudgetEnabled({ ORG_BUDGET: "on" })).toBe(true);
+  });
+
+  it("lets an organization with no settings row through, and says nothing to refuse", () => {
+    expect(budgetGate(null)).toEqual({ allowed: true });
+    expect(budgetGate({ monthly_token_budget: null, tokens_used: 999_999 })).toEqual({ allowed: true });
+  });
+
+  it("stops a stage past the ceiling, with the numbers in the reason", () => {
+    const gate = budgetGate({ monthly_token_budget: 100_000, tokens_used: 120_000 });
+    expect(gate.allowed).toBe(false);
+    if (gate.allowed) throw new Error("unreachable");
+    expect(gate.code).toBe("org_budget_exceeded");
+    expect(gate.message).toContain("120");
+    expect(gate.message).toContain("100000");
+  });
+
+  it("still runs a stage that is close to the ceiling but under it", () => {
+    expect(budgetGate({ monthly_token_budget: 100_000, tokens_used: 85_000 })).toEqual({ allowed: true });
+  });
+
+  it("does not treat a zero ceiling as spent money", () => {
+    expect(budgetGate({ monthly_token_budget: 0, tokens_used: 5_000 })).toEqual({ allowed: true });
   });
 });

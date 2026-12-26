@@ -23,6 +23,7 @@ import { frameworkChoiceErrors, frameworkInstruction, frameworkReasonEnabled } f
 import { decideToolCalls, type ToolDecision } from "../tools/decide";
 import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
+import { evidenceBlock, type EvidencePack } from "./evidence";
 
 export { extractJson };
 
@@ -60,6 +61,11 @@ export type StageInput = {
    * exactly the order it read before — the fields add lines, they never replace any.
    */
   agentContract?: AgentContract | null;
+  /**
+   * What the network actually said before this stage ran, when someone switched the gate on. Absent
+   * means the stage reads exactly what it read before: the pack adds lines, it replaces nothing.
+   */
+  evidence?: EvidencePack | null;
 };
 
 export type AgentContract = {
@@ -667,6 +673,8 @@ export function buildUserPrompt(input: StageInput): string {
       "أي مرحلة مالهاش مخرج: اكتبها في missing_information كأصل غايب — متحكمش عليها كإنها متسقة.",
     );
   }
+
+  if (input.evidence) parts.push(...evidenceBlock(input.evidence));
 
   return parts.join("\n");
 }

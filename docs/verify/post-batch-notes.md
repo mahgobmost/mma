@@ -8,6 +8,8 @@
 | `post-batch/invariants` | `lib/repo-invariants.test.ts` — تستات على الريبو نفسه: الميجريشنات من غير فجوات · كل مسار في السموك ليه ملف · كل مرحلة ليها أمر · مفيش حد بره الفولدرات المحمية بيستورد كودها · كل صفحة ليها default export | **ملف جديد بس** | بعد ما الباتش يتطبّق |
 | `queue/handler-gate` | `kindProblem` بيقول إن هاندلر `optimization` موجود بس مقفول (`QUEUE_HANDLERS=on`) بدل ما يبان سليم | أيوه — `lib/jobs/cancel.ts` + تستّه | كإصلاح فوق الباتش |
 | `cron/scheduler-tick` | تحقق الـcron (`lib/gateway/cron-auth.ts` + ٧ تستات) + `docs/ops/cron.md` بخطوات التفعيل والرجوع | **ملفات جديدة بس** | لما الـcron يتقرر |
+| `export/storage` @ `80b4460` | شغلانة `export` بتكتب سنابشوت في بَكِت `exports` وترجّع لينك موقّع ساعة + `0058` | ملفات جديدة + سطرين في `app/api/jobs/tick/route.ts` | بعد `plugins/http` |
+| `evidence/market` @ HEAD | دليل مرحلة السوق (`STAGE_EVIDENCE`) + سقف ميزانية المنظمة بيمنع فعلًا (`ORG_BUDGET`) + جدول الـ١٠٤ (`docs/verify/coverage-104.md`) | ملفات جديدة + سطرين في `app/api/run/route.ts` + سطر في `lib/runs/execute.ts` | بعد `export/storage` |
 
 ## قاعدة الإصلاح
 
