@@ -19,14 +19,35 @@ export const dynamic = "force-dynamic";
 type StoredBody = { slots?: LandingCopy; facts?: ProductFacts; options?: Record<string, unknown>; html?: string };
 type Skipped = { id: string; reason: string };
 
+type Preview = {
+  id: string;
+  headline: string | null;
+  has_current_form: boolean;
+  gates_failed: string[] | null;
+  content_same: boolean;
+  bytes_before: number;
+  bytes_after: number;
+};
+
+// What the page says, with the scripts taken out. The form's script is the thing republishing is
+// meant to change; if the rest of the markup matches, the page keeps its words and only the
+// machinery moves. A mismatch means the page differs from what today's template produces, which is
+// either a template change or a hand edit, and that is the owner's call, not this route's.
+function wordsOf(html: string): string {
+  return html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/\s+/g, " ").trim();
+}
+
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  const asked = (await request.json().catch(() => ({}))) as { ids?: string[] };
+  const asked = (await request.json().catch(() => ({}))) as { ids?: string[]; preview?: boolean };
   const only = Array.isArray(asked.ids) ? asked.ids.filter((id) => typeof id === "string" && id) : [];
+  // A preview answers the same questions and writes nothing, so the owner can see the list before
+  // thirty live pages move.
+  const previewOnly = asked.preview === true;
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -43,6 +64,7 @@ export async function POST(request: Request) {
   const ratesByWorkspace = new Map<string, Record<string, number>>();
   const skipped: Skipped[] = [];
   const updated: string[] = [];
+  const previews: Preview[] = [];
 
   for (const row of rows) {
     const stored = row.body ?? {};
@@ -62,11 +84,44 @@ export async function POST(request: Request) {
     const failed = gates.filter((gate) => !gate.ok);
     // A page that fails a gate is not rebuilt: publishing it would put a broken page in front of
     // customers under a link that already works.
-    if (failed.length) { skipped.push({ id: row.id, reason: `gates_failed:${failed.map((gate) => gate.gate).join(",")}` }); continue; }
+    if (failed.length) {
+      const reasons = failed.map((gate) => gate.gate);
+      skipped.push({ id: row.id, reason: `gates_failed:${reasons.join(",")}` });
+      if (previewOnly) previews.push({ id: row.id, headline: stored.slots.headline ?? null, has_current_form: stored.html.includes("bundlePrice"), gates_failed: reasons, content_same: false, bytes_before: stored.html.length, bytes_after: 0 });
+      continue;
+    }
+
+    if (previewOnly) {
+      previews.push({
+        id: row.id,
+        headline: stored.slots.headline ?? null,
+        has_current_form: stored.html.includes("bundlePrice"),
+        gates_failed: null,
+        content_same: wordsOf(stored.html) === wordsOf(html),
+        bytes_before: stored.html.length,
+        bytes_after: html.length,
+      });
+      continue;
+    }
 
     const written = await sb.from("landing_pages").update({ body: { ...stored, html, options } }).eq("id", row.id);
     if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
     updated.push(row.id);
+  }
+
+  if (previewOnly) {
+    const stale = previews.filter((page) => !page.has_current_form);
+    return NextResponse.json({
+      ok: true,
+      preview: true,
+      total: rows.length,
+      stale: stale.length,
+      form_only_change: stale.filter((page) => page.content_same).length,
+      content_differs: stale.filter((page) => !page.content_same).length,
+      gates_failed: stale.filter((page) => page.gates_failed !== null).length,
+      pages: previews,
+      skipped,
+    });
   }
 
   return NextResponse.json({ ok: true, total: rows.length, updated: updated.length, updated_ids: updated, skipped });
