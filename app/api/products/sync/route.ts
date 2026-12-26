@@ -11,13 +11,18 @@ import { bankFromSlots } from "../../landing/preview/route";
 
 export const dynamic = "force-dynamic";
 
-type Body = { facts?: ProductFacts & { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean }; slots?: LandingCopy; options?: Partial<RenderOptions> };
+/** Bumped whenever this route changes: the response says which code answered, so a deploy that did
+ * not reach the route cannot pass for a fixed bug. */
+const SYNC_CODE = "sync-3";
+
+type PriceState = { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean; priceFailures?: number; priceFailedAt?: string };
+type Body = { facts?: ProductFacts & PriceState; slots?: LandingCopy; options?: Partial<RenderOptions> };
 
 export async function POST(request: Request) {
-  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", route: SYNC_CODE }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", route: SYNC_CODE }, { status: 401 });
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -61,7 +66,7 @@ export async function POST(request: Request) {
     const live = parseStorePage(html);
     const facts = body.facts;
     const changed = live.price !== undefined && live.price !== facts.price;
-    const nextFacts: ProductFacts & { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean } = {
+    const nextFacts: ProductFacts & PriceState = {
       ...facts,
       price: live.price ?? facts.price,
       wasPrice: live.wasPrice ?? facts.wasPrice,
@@ -93,14 +98,14 @@ export async function POST(request: Request) {
   }
 
   for (const item of report) counts[item.status] = (counts[item.status] ?? 0) + 1;
-  return NextResponse.json({ ok: true, checked: report.length, counts, report });
+  return NextResponse.json({ ok: true, code: SYNC_CODE, checked: report.length, counts, report });
 }
 
 export async function GET(request: Request) {
-  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", route: SYNC_CODE }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", route: SYNC_CODE }, { status: 401 });
   const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -111,6 +116,7 @@ export async function GET(request: Request) {
   if (!facts) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
   return NextResponse.json({
     ok: true,
+    code: SYNC_CODE,
     price: facts.price,
     wasPrice: facts.wasPrice,
     rating: facts.rating ?? null,
