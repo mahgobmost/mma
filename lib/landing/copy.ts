@@ -114,6 +114,7 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "video.title", group: "features", label: "عنوان قسم الفيديو", value: "شوفي المنتج عن قرب" },
   { key: "video.line", group: "features", label: "سطر تحت عنوان الفيديو", value: "فيديو حقيقي للمنتج، من غير مونتاج." },
   { key: "video.badge", group: "features", label: "شارة على الفيديو", value: "فيديو حقيقي للمنتج" },
+  { key: "float.cta", group: "footer", label: "نص الزر العايم", value: "اطلبي العبوة دلوقتي" },
   { key: "faq.title", group: "faq", label: "عنوان الأسئلة", value: "أسئلة بتتكرر" },
   { key: "form.order_title", group: "form", label: "عنوان قسم الطلب", value: "اطلبي {name}" },
   { key: "form.name", group: "form", label: "لابل الاسم", value: "الاسم" },
