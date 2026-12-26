@@ -217,6 +217,7 @@ export const FIELDS: Field[] = [
   { key: "order", label: "الترتيب الحر", group: "sections", type: "order", value: [...SECTION_KEYS] },
   { key: "showWhatsapp", label: "زر واتساب", group: "sections", type: "toggle", value: true },
   { key: "showSticky", label: "الشريط الثابت تحت", group: "sections", type: "toggle", value: true },
+  { key: "galleryVideo", label: "الفيديو في المعرض", group: "hero", type: "select", options: [{ value: "after", label: "بعد أول صورة" }, { value: "first", label: "أول حاجة" }, { value: "off", label: "من غير فيديو" }], value: "after", help: "بيستخدم نفس كليب قسم الفيديو، فالشاري يشوف المنتج بيتحرك قبل ما ينزل" },
   { key: "showBarQty", label: "تحكم الكمية في الشريط", group: "sections", type: "toggle", value: true, help: "بيكتب خانة الكمية اللي في الفورم، فالإجمالي بيتحسب في مكان واحد" },
 
   // أشكال الأقسام

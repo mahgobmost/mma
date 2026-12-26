@@ -71,6 +71,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     askAddress: bool("askAddress", true),
     video: params.get("video") || null,
     videoPoster: params.get("videoPoster") || null,
+    galleryVideo: (["first", "off"].includes(params.get("galleryVideo") ?? "") ? params.get("galleryVideo") : "after") as RenderOptions["galleryVideo"],
     upsellName: params.get("upsellName") ?? "",
     upsellPrice: params.get("upsellPrice") ?? "",
     upsellHref: params.get("upsellHref") ?? "",

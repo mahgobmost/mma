@@ -43,7 +43,7 @@ export const BLOCKS: Block[] = [
     // and the guard now knows a date field needs a date, so they are not dead controls. The layout
     // and the image moved behind «متقدم» and both keep a one-press suggestion here.
     controls: ["t_headline", "showCountdown", "offerEndsAt"],
-    advanced: ["hero", "heroImage", "showBadge", "showWasPrice", "showTrustLine", "showStock", "gallery", "showRating", "headlineIndex", "t_subhead", "t_cta", "subheadIndex", "x_hero_prev", "x_hero_next", "x_hero_slide", "x_hero_rating", "x_hero_stock"],
+    advanced: ["hero", "heroImage", "galleryVideo", "showBadge", "showWasPrice", "showTrustLine", "showStock", "gallery", "showRating", "headlineIndex", "t_subhead", "t_cta", "subheadIndex", "x_hero_prev", "x_hero_next", "x_hero_slide", "x_hero_rating", "x_hero_stock"],
     suggestions: [
       { label: "صورة تانية في الهيرو", set: { heroImage: 1 } },
       { label: "هيرو بعرض الشاشة", reset: true, set: { hero: "full" } },

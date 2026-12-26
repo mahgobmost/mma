@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   hero: "شكل الهيرو",
   heroImage: "الصورة",
   gallery: "معرض الصور",
+  galleryVideo: "الفيديو في المعرض",
   showWasPrice: "السعر القديم",
   showStock: "سطر الستوك",
   showCountdown: "العدّاد",

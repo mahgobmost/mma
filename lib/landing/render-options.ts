@@ -81,6 +81,8 @@ export type RenderOptions = {
   showSticky?: boolean;
   /** The bar carries a quantity stepper as well as the price and the button. */
   showBarQty?: boolean;
+  /** The clip joins the gallery: first, right after the first picture, or not at all. */
+  galleryVideo?: "first" | "after" | "off";
   askAddress?: boolean;
   /** Per-element typography: size, weight and colour for every element the merchant can set. */
   h1Size?: number; h1Weight?: string; h1Color?: string;
@@ -456,20 +458,35 @@ export function renderLanding(
   <div class="hero-media">
     ${(() => {
       const shots = [hero, ...gallery].filter(Boolean).slice(0, 4) as string[];
-      if (shots.length === 0) return "";
-      if (shots.length === 1) return `<img src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
+      // The clip she already gave the page can also stand in the gallery: a shopper who never scrolls
+      // to the video section still sees the product move. It is the same clip, in one more place.
+      const clip = o.video && o.galleryVideo !== "off" ? String(o.video) : "";
+      const tiles: Array<{ src: string; clip: boolean }> = shots.map((src) => ({ src, clip: false }));
+      if (clip) tiles.splice(o.galleryVideo === "first" ? 0 : Math.min(1, tiles.length), 0, { src: clip, clip: true });
+      if (tiles.length === 0) return "";
+      if (tiles.length === 1) {
+        const only = tiles[0]!;
+        return only.clip
+          ? `<video class="hero-clip" src="${esc(only.src)}"${o.videoPoster ? ` poster="${esc(o.videoPoster)}"` : ""} muted loop playsinline autoplay preload="metadata" aria-label="${esc(facts.name)}"></video>`
+          : `<img src="${esc(only.src)}"${srcSet(only.src)} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
+      }
       const captions = [esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? ""), esc(trust[2] ?? trust[1] ?? ""), esc(trust[0] ?? "")];
-      const slides = shots
-        .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index] ?? ""}</figcaption></figure>`)
+      const inner = (tile: { src: string; clip: boolean }, index: number, first: boolean): string =>
+        tile.clip
+          ? `<video src="${esc(tile.src)}"${o.videoPoster ? ` poster="${esc(o.videoPoster)}"` : ""} muted loop playsinline autoplay preload="metadata" aria-label="${esc(facts.name)}"></video>`
+          : `<img src="${esc(tile.src)}"${srcSet(tile.src)} alt="${esc(facts.name)}" width="480" height="480" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+      const slides = tiles
+        .map((tile, index) => `<figure class="slide${index === 0 ? " is-on" : ""}">${inner(tile, index, index === 0)}<figcaption>${captions[index] ?? ""}</figcaption></figure>`)
         .join("");
-      const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="${esc(T("hero.slide", { n: index + 1 }))}"></button>`).join("");
+      const dots = tiles.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="${esc(T("hero.slide", { n: index + 1 }))}"></button>`).join("");
       // The gallery shape the merchant picked: the slider is the default, a grid and one big image
       // are the two shapes the same control names. Nothing is invented — same images, three shapes.
       if (o.gallery === "grid") {
-        return `<div class="${galleryClass}">${shots.map((src) => `<img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" loading="lazy" decoding="async">`).join("")}</div>`;
+        return `<div class="${galleryClass}">${tiles.map((tile, index) => inner(tile, index, false)).join("")}</div>`;
       }
       if (o.gallery === "large") {
-        return `<img class="hero-big" src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high"><div class="${galleryClass}">${shots.slice(1).map((src) => `<img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" loading="lazy" decoding="async">`).join("")}</div>`;
+        const [big, ...rest] = tiles;
+        return `<div class="hero-big">${big ? inner(big, 0, true) : ""}</div><div class="${galleryClass}">${rest.map((tile, index) => inner(tile, index + 1, false)).join("")}</div>`;
       }
       return `<div class="slider" id="heroSlider" data-auto="5000">
       <div class="slides">${slides}</div>
@@ -666,6 +683,11 @@ h2{font-size:22px;margin:0 0 12px}
 .hero-full .hero-media::after{content:none}
 .hero-full .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:transparent}
 .hero-full .slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;padding:0;max-height:none}
+.slide video,.hero-big video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#0b0f14}
+.hero-big{position:relative;overflow:hidden;border-radius:var(--radius)}
+.hero-big video,.hero-big img{position:relative;display:block;width:100%;height:auto}
+.hero-clip{width:100%;height:auto;display:block;border-radius:var(--radius);background:#0b0f14}
+
 .hero-full .slider figcaption{display:none}
 .hero-full .hero-copy{position:relative;z-index:1;max-width:1000px;margin-inline:auto;padding:20px 16px 6px;color:inherit;text-align:center}
 .hero-full .hero-copy .sub{color:var(--muted)}
