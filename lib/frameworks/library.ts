@@ -2,7 +2,7 @@
 //
 // There are two sets, and they are not the same kind of thing:
 //
-// - The owner's copy library: 60 entries in `lib/skills/data/frameworks.json`, loaded by
+// - The owner's copy library: 60 entries in `data/corpus/archive-2026-12-25/frameworks.json`, loaded by
 //   `lib/skills/library.ts` (AIDA, PAS, StoryBrand, hooks, objection stacking…). Nothing here
 //   restates one of those: a second hand-written copy of AIDA would drift the first time either
 //   changed.

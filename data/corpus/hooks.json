@@ -1,0 +1,2702 @@
+[
+  {
+    "id": "HK-001",
+    "category": "سؤال",
+    "text_ar": "إيه اللي بيمنعك تجربها أسبوع وتقرر بعدها؟",
+    "when_to_use": "إعلان Retargeting لحد شاف المنتج وخرج",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-002",
+    "category": "سؤال",
+    "text_ar": "عندك في الدولاب حاجة لسه بعلامتها؟",
+    "when_to_use": "بداية كلام عن الشراء الاندفاعي في الملابس",
+    "product_type": "fashion",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-003",
+    "category": "سؤال",
+    "text_ar": "بتشتري الهدية على أساس السعر ولا على أساس اللي هي نفسها عايزاه؟",
+    "when_to_use": "مواسم الهدايا والأعياد",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-004",
+    "category": "سؤال",
+    "text_ar": "إيه أكتر حاجة بتضايقك في الساعة اللي معاك دلوقتي؟",
+    "when_to_use": "منتج بديل لساعة قديمة",
+    "product_type": "accessories",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-005",
+    "category": "سؤال",
+    "text_ar": "بتغسل وشك بإيه الصبح؟",
+    "when_to_use": "روتين عناية بالبشرة",
+    "product_type": "beauty",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-006",
+    "category": "سؤال",
+    "text_ar": "عمرك فكرت إن كرسي المكتب هو سبب وجع ضهرك؟",
+    "when_to_use": "منتجات مكتبية وأثاث",
+    "product_type": "home",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-007",
+    "category": "سؤال",
+    "text_ar": "بتقعد ساعات على اللابتوب وبعدين بتنسى تشرب مية؟",
+    "when_to_use": "منتجات صحة وروتين",
+    "product_type": "health",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-008",
+    "category": "سؤال",
+    "text_ar": "لو المنتج ده وفّر لك وقت كل يوم، يستاهل تجربه؟",
+    "when_to_use": "منتجات بتوفر مجهود في المطبخ أو البيت",
+    "product_type": "kitchen",
+    "awareness_stage": "solution_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-009",
+    "category": "سؤال",
+    "text_ar": "مين في البيت بيقرر الحاجة اللي بتتشترى فعلًا؟",
+    "when_to_use": "منتجات بيتية بتتشارك في قرارها",
+    "product_type": "home",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-010",
+    "category": "سؤال",
+    "text_ar": "بتشتري عشان محتاج ولا عشان العرض؟",
+    "when_to_use": "مرحلة إعادة الشراء",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-011",
+    "category": "سؤال",
+    "text_ar": "إيه أسوأ حاجة حصلت لك من طلب أونلاين؟",
+    "when_to_use": "فتح باب الاعتراضات القديمة",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-012",
+    "category": "سؤال",
+    "text_ar": "لو حاجة اتكسرت بعد شهر، بتعمل إيه؟",
+    "when_to_use": "منتجات معرضة للكسر",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-013",
+    "category": "سؤال",
+    "text_ar": "بتختار بالعين ولا بالاسم؟",
+    "when_to_use": "ملابس وأحذية",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-014",
+    "category": "سؤال",
+    "text_ar": "إيه الحاجة اللي بتنسى تاخدها معاك كل مرة تسافر؟",
+    "when_to_use": "إكسسوارات ومنظمات سفر",
+    "product_type": "accessories",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-015",
+    "category": "سؤال",
+    "text_ar": "بتشرب قهوتك من إيه الصبح؟",
+    "when_to_use": "أدوات مطبخ وفنجان",
+    "product_type": "kitchen",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-016",
+    "category": "سؤال",
+    "text_ar": "ابنك بيسألك عن حاجة كل يوم وبتقول له بعدين؟",
+    "when_to_use": "منتجات أطفال",
+    "product_type": "kids",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-017",
+    "category": "سؤال",
+    "text_ar": "بتجيب لمامتك هدية العيد منين؟",
+    "when_to_use": "مواسم الهدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-018",
+    "category": "سؤال",
+    "text_ar": "إيه الفرق بين اللي بيدوم واللي بيكسر بعد أسبوع؟",
+    "when_to_use": "مقارنة جودة قبل الشراء",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-019",
+    "category": "سؤال",
+    "text_ar": "لسه بتستخدم نفس الحاجة اللي جبتها من سنين؟",
+    "when_to_use": "منتجات معمرة",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-020",
+    "category": "سؤال",
+    "text_ar": "بتعرف إزاي تفرق بين الأصلي والتقليد؟",
+    "when_to_use": "منتجات عليها تقليد في السوق",
+    "product_type": "general",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-021",
+    "category": "سؤال",
+    "text_ar": "إيه اللي بيخليك تسيب السلة ومتكملش الأوردر؟",
+    "when_to_use": "إعلان للسلات المتروكة",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-022",
+    "category": "سؤال",
+    "text_ar": "لو جربت حاجة وطلعت مش زي الوصف، بترجّعها ولا بتسكت؟",
+    "when_to_use": "سياسة الاستبدال والإرجاع",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-023",
+    "category": "سؤال",
+    "text_ar": "بتدفع أكتر عشان الجودة ولا عشان الاسم؟",
+    "when_to_use": "منتجات فيها فرق علامة تجارية",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-024",
+    "category": "سؤال",
+    "text_ar": "بتحس إن كل الإعلانات شبه بعض؟",
+    "when_to_use": "كسر ملل الإعلانات المتشابهة",
+    "product_type": "general",
+    "awareness_stage": "unaware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-025",
+    "category": "سؤال",
+    "text_ar": "إيه الحاجة اللي نفسك تجيبها من غير ما تحس إنك بتبذر؟",
+    "when_to_use": "منتجات كمالية تحتاج تبرير",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "بنية السؤال المباشر — ممارسة سائدة في السوق المصري"
+  },
+  {
+    "id": "HK-026",
+    "category": "اعتراض",
+    "text_ar": "غالي؟ خلينا نحسبها على عدد المرات اللي هتستخدمها.",
+    "when_to_use": "إعلان موجه لجمهور قال غالي",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-027",
+    "category": "اعتراض",
+    "text_ar": "خايف من التقليد؟ الفرق بتشوفه في إيدك مش في الإعلان.",
+    "when_to_use": "منتجات عليها تقليد",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-028",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش محتاجه؟ خلّي المشكلة تحكم، مش الكلام.",
+    "when_to_use": "جمهور مش مدرك للمشكلة",
+    "product_type": "general",
+    "awareness_stage": "unaware",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-029",
+    "category": "اعتراض",
+    "text_ar": "بتقول هفكر؟ خد الصفحة معاك وفكر براحتك.",
+    "when_to_use": "إعلان للجمهور المتردد",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-030",
+    "category": "اعتراض",
+    "text_ar": "مش مصدق إنه هيوصلك زي الصورة؟ افتحه قبل ما تدفع.",
+    "when_to_use": "منتجات بتتعرض لشك في الصور",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-031",
+    "category": "اعتراض",
+    "text_ar": "مش عايز تدفع قبل ما تشوف؟ ولا أنا كمان.",
+    "when_to_use": "إعلان الدفع عند الاستلام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-032",
+    "category": "اعتراض",
+    "text_ar": "خايف الشحن يطول؟ المدة مكتوبة، والتأخير بنقولك عليه قبلها.",
+    "when_to_use": "اعتراض الشحن والتأخير",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-033",
+    "category": "اعتراض",
+    "text_ar": "بتقول مفيش ضمان؟ في ضمان مكتوب، وطريقة مطالبة واضحة.",
+    "when_to_use": "منتجات إلكترونية وأجهزة",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-034",
+    "category": "اعتراض",
+    "text_ar": "مش عارف الشركة؟ اسأل الناس في الكومنتات، مش أنا.",
+    "when_to_use": "جمهور جديد مش عارف البراند",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-035",
+    "category": "اعتراض",
+    "text_ar": "خايف على بياناتك؟ إحنا مش محتاجين كارت ولا أي حاجة زيادة.",
+    "when_to_use": "اعتراض الخصوصية",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-036",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش مناسب ليك؟ قوللي إيه اللي مش مناسب وأنا أقولك بصراحة.",
+    "when_to_use": "منتج فيه بدائل كتير",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-037",
+    "category": "اعتراض",
+    "text_ar": "خايف تندم؟ عندك مدة استبدال، مش قرار نهائي.",
+    "when_to_use": "منتجات مكلفة نسبيًا",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-038",
+    "category": "اعتراض",
+    "text_ar": "بتقول الأرخص أحسن؟ قارن الضمان الأول.",
+    "when_to_use": "منافسة سعرية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-039",
+    "category": "اعتراض",
+    "text_ar": "مش مقتنع بالكلام الكبير؟ ولا أنا. بص على الفيديو.",
+    "when_to_use": "منتجات محتاجة إثبات استخدام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-040",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش دلوقتي؟ احجز واختار يوم التوصيل بعد ما تقبض.",
+    "when_to_use": "آخر الشهر وضعف السيولة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-041",
+    "category": "اعتراض",
+    "text_ar": "خايف من المندوب؟ بنكلمك قبل التسليم وبنظبط اليوم.",
+    "when_to_use": "اعتراض تجربة التوصيل",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-042",
+    "category": "اعتراض",
+    "text_ar": "مش عايز مكالمات؟ اطلب من غير مكالمة، والتأكيد على واتساب.",
+    "when_to_use": "جمهور بيكره التليفون",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-043",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش هيفيدني؟ قوللي بتعمل إيه دلوقتي، وأنا أقولك الفرق.",
+    "when_to_use": "منتج بديل لعادة موجودة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-044",
+    "category": "اعتراض",
+    "text_ar": "خايف من الإعلانات؟ حقك، والإعلان مش دليل. المواصفات هي الدليل.",
+    "when_to_use": "جمهور مشكك في الإعلانات",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-045",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش محتاج ضمان؟ لما يحصل عيب هتحتاجه.",
+    "when_to_use": "أجهزة وأدوات",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-046",
+    "category": "اعتراض",
+    "text_ar": "خايف تقرر لوحدك؟ ابعت الملخص للي بيقرر معاك.",
+    "when_to_use": "قرارات بيتية مشتركة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-047",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش عايز تزعج حد؟ الطلب بيوصل في سكات.",
+    "when_to_use": "هدايا ومنتجات شخصية",
+    "product_type": "gifts",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-048",
+    "category": "اعتراض",
+    "text_ar": "مش عارف المقاس؟ قوللي طولك ووزنك، وأنا أختار.",
+    "when_to_use": "ملابس وأحذية",
+    "product_type": "fashion",
+    "awareness_stage": "consideration",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-049",
+    "category": "اعتراض",
+    "text_ar": "خايف تتسرع؟ خد وقتك، بس اعرف إن العرض له مدة.",
+    "when_to_use": "عروض محدودة المدة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-050",
+    "category": "اعتراض",
+    "text_ar": "بتقول مش هشتري من إعلان؟ أنا مش ببيع في التعليقات، أنا بشرح.",
+    "when_to_use": "جمهور بيكره البيع المباشر",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الاعتراض المسبق — مدرسة الإعلان المباشر (Halbert)"
+  },
+  {
+    "id": "HK-051",
+    "category": "مقارنة",
+    "text_ar": "في اللي بيبيع ويمشي، وفي اللي بيرد عليك بعد شهر.",
+    "when_to_use": "إبراز خدمة ما بعد البيع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-052",
+    "category": "مقارنة",
+    "text_ar": "حاجة بتتغير كل شوية، وحاجة بتفضل معاك سنين.",
+    "when_to_use": "منتجات معمرة مقابل رخيصة",
+    "product_type": "home",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-053",
+    "category": "مقارنة",
+    "text_ar": "الصورتين زي بعض، الاستخدام اللي بيفرق.",
+    "when_to_use": "منتجات متشابهة الشكل",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-054",
+    "category": "مقارنة",
+    "text_ar": "الأرخص بيوفر في الخامة، والضمان هو الفرق اللي بيدفع.",
+    "when_to_use": "منافسة سعرية",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-055",
+    "category": "مقارنة",
+    "text_ar": "قبل: بتصلح كل شهر. بعد: بتنسى إنك اشتريتها.",
+    "when_to_use": "منتجات استهلاكية بتتبدل كتير",
+    "product_type": "home",
+    "awareness_stage": "solution_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-056",
+    "category": "مقارنة",
+    "text_ar": "اللي بيتباع بسرعة مش دايمًا اللي بيعيش.",
+    "when_to_use": "منتجات رائجة",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-057",
+    "category": "مقارنة",
+    "text_ar": "نفس الشكل، ومش نفس التقفيل من جوه.",
+    "when_to_use": "منتجات ليها نسخ مقلدة",
+    "product_type": "accessories",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-058",
+    "category": "مقارنة",
+    "text_ar": "اللي في السوق بيبيعك المنتج، واللي هنا بيبيعك معاه مسؤولية.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-059",
+    "category": "مقارنة",
+    "text_ar": "سعر أقل دلوقتي، أو سعر أقل على المدى الطويل.",
+    "when_to_use": "اعتراض السعر",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-060",
+    "category": "مقارنة",
+    "text_ar": "حاجة تلبسها مرة، وحاجة تلبسها كل يوم.",
+    "when_to_use": "ملابس وإكسسوارات",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-061",
+    "category": "مقارنة",
+    "text_ar": "اللي بيشتغل ساعتين في اليوم، واللي بيشتغل معاك طول اليوم.",
+    "when_to_use": "أجهزة وأدوات",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-062",
+    "category": "مقارنة",
+    "text_ar": "فيه فرق بين حاجة بتتكسر وحاجة بتتصلح.",
+    "when_to_use": "منتجات ليها قطع غيار",
+    "product_type": "home",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-063",
+    "category": "مقارنة",
+    "text_ar": "الإعلان بيقنعك، والفاتورة بتوريك الحقيقة.",
+    "when_to_use": "جمهور بيقارن الأسعار",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-064",
+    "category": "مقارنة",
+    "text_ar": "اللي بيوعدك بكل حاجة، عادةً مش بيسلم حاجة.",
+    "when_to_use": "منتجات مبالغ في وصفها",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-065",
+    "category": "مقارنة",
+    "text_ar": "شوف التقفيل من جوه قبل ما تقارن السعر.",
+    "when_to_use": "منتجات فيها فرق تصنيع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-066",
+    "category": "مقارنة",
+    "text_ar": "اللي بيبيع بالجملة بيفكر في الكمية، اللي بيبيع بالضمان بيفكر فيك.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-067",
+    "category": "مقارنة",
+    "text_ar": "نفس الحاجة، فرق في اللي هيقف معاك بعد البيع.",
+    "when_to_use": "منتجات فيها منافسة عالية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-068",
+    "category": "مقارنة",
+    "text_ar": "الأغلى مش دايمًا أحسن، بس الأرخص دايمًا بياخد حاجة من حاجة.",
+    "when_to_use": "اعتراض السعر العالي",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-069",
+    "category": "مقارنة",
+    "text_ar": "في حاجات بتشتريها مرة، وحاجات بتشتريها كل موسم.",
+    "when_to_use": "منتجات موسمية",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-070",
+    "category": "مقارنة",
+    "text_ar": "اللي بيعجبك في الصورة، واللي هتعيش معاه في البيت.",
+    "when_to_use": "أثاث وديكور",
+    "product_type": "home",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-071",
+    "category": "مقارنة",
+    "text_ar": "واحد بيوصلك بالشحن، واحد بيوصلك بالمندوب، والفرق في اللي بعده.",
+    "when_to_use": "إبراز الدفع عند الاستلام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-072",
+    "category": "مقارنة",
+    "text_ar": "الفرق مش في الشكل، في اللي بيحصل لما تحصل مشكلة.",
+    "when_to_use": "منتجات محتاجة خدمة",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-073",
+    "category": "مقارنة",
+    "text_ar": "بتشتري هدية تفرح، ولا هدية تتكسر؟",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-074",
+    "category": "مقارنة",
+    "text_ar": "اللي بيسألك قبل ما يبيعك، عادةً بيعرف بيبيع إيه.",
+    "when_to_use": "منتجات محتاجة استشارة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-075",
+    "category": "مقارنة",
+    "text_ar": "قارن على التلاتة: الخامة، الضمان، وردّ البائع.",
+    "when_to_use": "إعلان مقارنة مباشر",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "مبدأ التضاد — Robert Cialdini"
+  },
+  {
+    "id": "HK-076",
+    "category": "قصة",
+    "text_ar": "قبل ما يطلب، سأل سؤال واحد بس: لو مش عاجبني، هرجعه إزاي؟",
+    "when_to_use": "فتح قصة حول الاستبدال",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-077",
+    "category": "قصة",
+    "text_ar": "أول ما فتح العلبة، مش أول حاجة بص عليها السعر، بص على التقفيل.",
+    "when_to_use": "قصة استلام أوردر",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-078",
+    "category": "قصة",
+    "text_ar": "في بيت فيه عيال، أي حاجة بتتكسر بتتحول لقصة.",
+    "when_to_use": "منتجات أطفال",
+    "product_type": "kids",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-079",
+    "category": "قصة",
+    "text_ar": "كان بيقول «أنا مش من الناس اللي بيشتروا من النت»، لحد ما جرّب مرة.",
+    "when_to_use": "كسر حاجز الشراء الأول",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-080",
+    "category": "قصة",
+    "text_ar": "الحاجة اللي جابها عشان يوفّر، خلت مصروفه يزيد.",
+    "when_to_use": "منتجات رخيصة بتتبدل",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-081",
+    "category": "قصة",
+    "text_ar": "مراته قالت له «متجيبش حاجة تانية للبيت»، وهو جاب حاجة صغيرة وخلصت خناقة.",
+    "when_to_use": "منتجات بتخفف مجهود البيت",
+    "product_type": "kitchen",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-082",
+    "category": "قصة",
+    "text_ar": "موظف كان بيوصل متأخر، والسبب مش الطريق: كان بيقعد يفتش كل صباح.",
+    "when_to_use": "منظمات ومحافظ",
+    "product_type": "accessories",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-083",
+    "category": "قصة",
+    "text_ar": "في يوم عيد، كل الهدايا اللي جابها كانت نفس الحاجة.",
+    "when_to_use": "مواسم الهدايا",
+    "product_type": "gifts",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-084",
+    "category": "قصة",
+    "text_ar": "سألوه جبتها منين، والجواب كان أطول من السؤال.",
+    "when_to_use": "إكسسوارات وملابس",
+    "product_type": "accessories",
+    "awareness_stage": "most_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-085",
+    "category": "قصة",
+    "text_ar": "خلّى الأوردر يفتحه قدام المندوب، وده اللي خلاه يطلب تاني.",
+    "when_to_use": "قصة الثقة في الاستلام",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-086",
+    "category": "قصة",
+    "text_ar": "فيه حاجة اشتراها من سنين ولسه بتشتغل، وكل مرة بيفتكر يوم ما اشتراها.",
+    "when_to_use": "منتجات معمرة",
+    "product_type": "home",
+    "awareness_stage": "solution_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-087",
+    "category": "قصة",
+    "text_ar": "كان بيدور على أرخص سعر، ولما لقاه، دفع الفرق مرتين.",
+    "when_to_use": "منافسة سعرية",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-088",
+    "category": "قصة",
+    "text_ar": "أم كانت بتشتري هدية لبنتها ومش عارفة المقاس، فسألت قبل ما تطلب.",
+    "when_to_use": "ملابس أطفال",
+    "product_type": "kids",
+    "awareness_stage": "solution_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-089",
+    "category": "قصة",
+    "text_ar": "شاب قال «أنا مش بحب الساعات»، ولما شاف واحدة هادية، غيّر رأيه.",
+    "when_to_use": "ساعات",
+    "product_type": "accessories",
+    "awareness_stage": "awareness",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-090",
+    "category": "قصة",
+    "text_ar": "في مرة نسي يشرب مية طول اليوم، وقرر يظبط حاجة بسيطة في روتينه.",
+    "when_to_use": "منتجات صحة وروتين",
+    "product_type": "health",
+    "awareness_stage": "unaware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-091",
+    "category": "قصة",
+    "text_ar": "كان بيفتح السلة ويقفلها كل يوم، لحد ما لقى إجابة على سؤاله.",
+    "when_to_use": "إعلان للسلات المتروكة",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-092",
+    "category": "قصة",
+    "text_ar": "طلب حاجة قبل المناسبة بيومين، ووصلت في وقتها.",
+    "when_to_use": "توقيت التسليم",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-093",
+    "category": "قصة",
+    "text_ar": "سأل صاحبه قبل ما يطلب، وصاحبه قاله «جرب وانت هتعرف».",
+    "when_to_use": "كلام شفهي بين الأصحاب",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-094",
+    "category": "قصة",
+    "text_ar": "حاجة صغيرة في المطبخ خلّت الطبخ اليومي أسهل بكتير.",
+    "when_to_use": "أدوات مطبخ",
+    "product_type": "kitchen",
+    "awareness_stage": "solution_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-095",
+    "category": "قصة",
+    "text_ar": "اللي اشترى هدية غلط، عرف بعدها إن الاستبدال كان موجود.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "decision",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-096",
+    "category": "قصة",
+    "text_ar": "واحد كان بيصلح كل حاجة في البيت بنفسه، لحد ما تعب.",
+    "when_to_use": "أدوات منزلية",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-097",
+    "category": "قصة",
+    "text_ar": "بنت كانت بتشتري بالشكل، وبعد سنة بقيت بتشتري بالاستخدام.",
+    "when_to_use": "ملابس وإكسسوارات",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-098",
+    "category": "قصة",
+    "text_ar": "في قرية بعيدة، المندوب وصل لحد الباب، والموضوع كله أخد يوم.",
+    "when_to_use": "التوصيل للمحافظات",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-099",
+    "category": "قصة",
+    "text_ar": "واحد بيشتغل من البيت، وكان بيقعد على كرسي بيوجع ضهره.",
+    "when_to_use": "أثاث مكتبي",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-100",
+    "category": "قصة",
+    "text_ar": "طلب تاني من نفس المكان، والسبب مش السعر.",
+    "when_to_use": "إعادة الشراء",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "النقل السردي — Green & Brock"
+  },
+  {
+    "id": "HK-101",
+    "category": "تحذير",
+    "text_ar": "قبل ما تدفع، اسأل سؤال واحد: في ضمان مكتوب؟",
+    "when_to_use": "تعليم المشتري يفحص البائع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-102",
+    "category": "تحذير",
+    "text_ar": "لو البائع رفض يكتب الضمان، ده جوابك.",
+    "when_to_use": "منتجات بضمان مش موثق",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-103",
+    "category": "تحذير",
+    "text_ar": "خد بالك من الصور اللي مش من المنتج نفسه.",
+    "when_to_use": "منتجات فيها صور كتالوج",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-104",
+    "category": "تحذير",
+    "text_ar": "أي حد بيوعدك بكل حاجة، اسأله يكتبها.",
+    "when_to_use": "إعلانات مبالغة",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-105",
+    "category": "تحذير",
+    "text_ar": "لو السعر أرخص من السوق بكتير، شوف ناقص إيه.",
+    "when_to_use": "منافسة سعرية غير منطقية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-106",
+    "category": "تحذير",
+    "text_ar": "الدفع المسبق مش عيب، بس اسأل مين هيرد عليك لو حصلت مشكلة.",
+    "when_to_use": "منتجات بدفع مسبق",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-107",
+    "category": "تحذير",
+    "text_ar": "في حاجات بتتكسر من أول استخدام، والسبب مش عندك.",
+    "when_to_use": "منتجات منخفضة الجودة",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-108",
+    "category": "تحذير",
+    "text_ar": "متعتمدش على الإعلان، اعتمد على المواصفات.",
+    "when_to_use": "منتجات فيها مبالغة تسويقية",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-109",
+    "category": "تحذير",
+    "text_ar": "لو مفيش عنوان ولا رقم بيترد عليه، خد بالك.",
+    "when_to_use": "التحقق من البائع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-110",
+    "category": "تحذير",
+    "text_ar": "قبل ما تشتري هدية، اتأكد إن فيه استبدال.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-111",
+    "category": "تحذير",
+    "text_ar": "المقاس الغلط مش مشكلة كبيرة، لو في استبدال.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-112",
+    "category": "تحذير",
+    "text_ar": "لو كل الكومنتات مدح ومفيش سؤال واحد، فكر تاني.",
+    "when_to_use": "تقييم مصداقية الصفحة",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-113",
+    "category": "تحذير",
+    "text_ar": "الشحن المجاني مش مجاني، هو محسوب في حاجة.",
+    "when_to_use": "توضيح التكلفة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-114",
+    "category": "تحذير",
+    "text_ar": "لو مفيش سياسة إرجاع مكتوبة، يبقى مفيش إرجاع.",
+    "when_to_use": "منتجات بسياسة غير واضحة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-115",
+    "category": "تحذير",
+    "text_ar": "العدّاد اللي بيعد تنازلي في كل صفحة، مش عدّاد.",
+    "when_to_use": "عروض بإلحاح مصطنع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-116",
+    "category": "تحذير",
+    "text_ar": "متشتريش من صفحة عمرها أسبوع وبتوعد بضمان سنين.",
+    "when_to_use": "التحقق من البائع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-117",
+    "category": "تحذير",
+    "text_ar": "لو مش عارف المنتج بيتباع منين تاني، اسأل.",
+    "when_to_use": "منتجات فريدة أو مش معروفة",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-118",
+    "category": "تحذير",
+    "text_ar": "اللي مش بيقولك المنتج مش بيعمل إيه، مش بيقولك الحقيقة كلها.",
+    "when_to_use": "منتجات فيها حدود استخدام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-119",
+    "category": "تحذير",
+    "text_ar": "قبل ما تحوّل فلوس، اسأل: لو حصلت مشكلة، هرجع لمين؟",
+    "when_to_use": "الدفع المسبق",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-120",
+    "category": "تحذير",
+    "text_ar": "متخليش الإلحاح ياخد قرارك، خد وقتك.",
+    "when_to_use": "عروض ضغط",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-121",
+    "category": "تحذير",
+    "text_ar": "لو الطلب محتاج بيانات مش من التوصيل، اسأل ليه.",
+    "when_to_use": "الخصوصية",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-122",
+    "category": "تحذير",
+    "text_ar": "لو السعر اتغير بين الإعلان والصفحة، اسأل قبل ما تدفع.",
+    "when_to_use": "تطابق السعر",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-123",
+    "category": "تحذير",
+    "text_ar": "الحاجة اللي بتوعد بنتيجة من أول استخدام، اقرأ شروطها.",
+    "when_to_use": "منتجات عناية وصحة",
+    "product_type": "beauty",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-124",
+    "category": "تحذير",
+    "text_ar": "الضمان اللي مش مكتوب، مش موجود.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-125",
+    "category": "تحذير",
+    "text_ar": "اسأل عن المدة اللي بيستغرقها الاستبدال قبل ما تحتاجها.",
+    "when_to_use": "سياسة الاستبدال",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "النفور من الخسارة — Kahneman & Tversky"
+  },
+  {
+    "id": "HK-126",
+    "category": "إثبات اجتماعي",
+    "text_ar": "بص على الكومنتات، الناس بتسأل وبنرد.",
+    "when_to_use": "بناء ثقة أولية",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-127",
+    "category": "إثبات اجتماعي",
+    "text_ar": "الطلب جاي من محافظات كتير، والضمان هو اللي بيرجع الناس تاني.",
+    "when_to_use": "توسيع الثقة جغرافيًا",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-128",
+    "category": "إثبات اجتماعي",
+    "text_ar": "فيه عملاء بيطلبوا للمرة التانية، وده أحسن دليل.",
+    "when_to_use": "إعادة الشراء",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-129",
+    "category": "إثبات اجتماعي",
+    "text_ar": "اللي بيشتري هدية بيرجع يشتري لنفسه.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-130",
+    "category": "إثبات اجتماعي",
+    "text_ar": "اسأل أي حد اشترى، هتلاقيه بيتكلم عن الضمان مش عن الشكل.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-131",
+    "category": "إثبات اجتماعي",
+    "text_ar": "الصفحة فيها أسئلة وأجوبة من ناس زي حالتك.",
+    "when_to_use": "منتجات محتاجة توضيح",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-132",
+    "category": "إثبات اجتماعي",
+    "text_ar": "أغلب اللي بيسأل «هي أصلي؟» بيرجع يطلب.",
+    "when_to_use": "منتجات عليها تقليد",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-133",
+    "category": "إثبات اجتماعي",
+    "text_ar": "الناس اللي كانت خايفة من الدفع أونلاين، طلبت لما عرفت إن الدفع عند الاستلام.",
+    "when_to_use": "كسر حاجز الدفع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-134",
+    "category": "إثبات اجتماعي",
+    "text_ar": "فيه عملاء بيبعتوا صور للمنتج بعد ما وصلهم.",
+    "when_to_use": "صور عملاء حقيقية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-135",
+    "category": "إثبات اجتماعي",
+    "text_ar": "أكتر سؤال بيتكرر: بيتبدل لو مش عاجبني؟ والجواب أيوه.",
+    "when_to_use": "الاستبدال",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-136",
+    "category": "إثبات اجتماعي",
+    "text_ar": "التقييمات اللي فيها شكوى واحدة على الأقل، دي اللي بتصدقها.",
+    "when_to_use": "تقييمات واقعية",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-137",
+    "category": "إثبات اجتماعي",
+    "text_ar": "لو كل الريفيوهات مثالية، خد بالك.",
+    "when_to_use": "مصداقية التقييمات",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-138",
+    "category": "إثبات اجتماعي",
+    "text_ar": "طلب واحد من كل بيت تقريبًا في القرى، لأن المندوب بيوصل لحد الباب.",
+    "when_to_use": "التوصيل للقرى",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-139",
+    "category": "إثبات اجتماعي",
+    "text_ar": "اللي بيشتري من هنا بيرجع لصاحبه، مش بيوصي عليه بس.",
+    "when_to_use": "كلام شفهي",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-140",
+    "category": "إثبات اجتماعي",
+    "text_ar": "في ناس بتطلب للمرة التالتة، وده مش بيحصل بالصدفة.",
+    "when_to_use": "إعادة الشراء",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-141",
+    "category": "إثبات اجتماعي",
+    "text_ar": "أغلب الشكاوى اللي بتوصلنا عن التوصيل، وبنحلها.",
+    "when_to_use": "الشفافية في الشكاوى",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-142",
+    "category": "إثبات اجتماعي",
+    "text_ar": "الكومنتات اللي فيها أسئلة عن المقاس، اتجاوبت كلها.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-143",
+    "category": "إثبات اجتماعي",
+    "text_ar": "الناس بتسأل عن السعر الأول، وبعدين بتطلب.",
+    "when_to_use": "جمهور حساس للسعر",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-144",
+    "category": "إثبات اجتماعي",
+    "text_ar": "فيه عملاء من نفس منطقتك طلبوا نفس الحاجة.",
+    "when_to_use": "استهداف جغرافي",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-145",
+    "category": "إثبات اجتماعي",
+    "text_ar": "لو دخلت على التعليقات هتلاقي ناس بتشكر في الرد السريع.",
+    "when_to_use": "سرعة الرد",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-146",
+    "category": "إثبات اجتماعي",
+    "text_ar": "أغلب الناس اللي بتقول «هفكر» بترجع بعد يومين.",
+    "when_to_use": "التردد",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-147",
+    "category": "إثبات اجتماعي",
+    "text_ar": "أكتر حاجة بتخلي الناس تطلب تاني: إنهم لقوا حد بيرد.",
+    "when_to_use": "خدمة العملاء",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-148",
+    "category": "إثبات اجتماعي",
+    "text_ar": "اللي بيوصي عليه الناس مش الإعلان، المنتج اللي بيشتغل.",
+    "when_to_use": "توصية شفهية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-149",
+    "category": "إثبات اجتماعي",
+    "text_ar": "في الصفحة صور من عملاء، مش من الاستوديو.",
+    "when_to_use": "صور واقعية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-150",
+    "category": "إثبات اجتماعي",
+    "text_ar": "شوف الناس بتتكلم عن الضمان أكتر من السعر، وده معناه حاجة.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "الإثبات الاجتماعي — Robert Cialdini"
+  },
+  {
+    "id": "HK-251",
+    "category": "ندرة",
+    "text_ar": "الدفعة اللي في المخزن هي الموجود، مفيش دفعة تانية قريبة.",
+    "when_to_use": "كمية مخزون فعلية محدودة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-252",
+    "category": "ندرة",
+    "text_ar": "العرض له تاريخ، وبعده السعر بيرجع.",
+    "when_to_use": "عرض بمدة محددة فعلًا",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-253",
+    "category": "ندرة",
+    "text_ar": "الكمية محدودة لأن التصنيع بياخد وقت.",
+    "when_to_use": "منتجات بتتصنع بكميات",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-254",
+    "category": "ندرة",
+    "text_ar": "في مقاسات خلصت، واللي فاضل بيتحرك بسرعة.",
+    "when_to_use": "ملابس وأحذية",
+    "product_type": "fashion",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-255",
+    "category": "ندرة",
+    "text_ar": "آخر مرة نزل العرض، خلص قبل الميعاد.",
+    "when_to_use": "عرض اتكرر قبل كده",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-256",
+    "category": "ندرة",
+    "text_ar": "الشحن المجاني مربوط بالعرض الحالي.",
+    "when_to_use": "عرض فيه شحن مجاني",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-257",
+    "category": "ندرة",
+    "text_ar": "الهدية مع الطلب متاحة لحد ما الكمية تخلص.",
+    "when_to_use": "عرض فيه هدية",
+    "product_type": "gifts",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-258",
+    "category": "ندرة",
+    "text_ar": "كل ما تتأخر، بتخاطر إن المقاس اللي عايزه يخلص.",
+    "when_to_use": "منتجات بمقاسات",
+    "product_type": "fashion",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-259",
+    "category": "ندرة",
+    "text_ar": "الطلب بيتجهز بالترتيب، والزحمة بتأخر اللي بيطلب متأخر.",
+    "when_to_use": "مواسم زحمة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-260",
+    "category": "ندرة",
+    "text_ar": "السعر ده محسوب على الكمية اللي في المخزن.",
+    "when_to_use": "كمية مخزون فعلية محدودة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-261",
+    "category": "ندرة",
+    "text_ar": "العرض متاح للمحافظات اللي بنوصلها لحد الميعاد.",
+    "when_to_use": "عرض بتغطية محددة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-262",
+    "category": "ندرة",
+    "text_ar": "لو استنيت الدفعة الجديدة، السعر مش هيبقى نفسه.",
+    "when_to_use": "سعر بيتغير مع الدفعة الجديدة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-263",
+    "category": "ندرة",
+    "text_ar": "الحاجة اللي بتخلص أسرع هي اللي الناس بتستنى فيها.",
+    "when_to_use": "منتجات موسمية",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-264",
+    "category": "ندرة",
+    "text_ar": "في ألوان قربت تخلص، والباقي لسه.",
+    "when_to_use": "منتجات بألوان",
+    "product_type": "fashion",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-265",
+    "category": "ندرة",
+    "text_ar": "العرض بيقفل لما الكمية تخلص، مش لما اليوم يخلص.",
+    "when_to_use": "عرض بكمية محددة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-266",
+    "category": "ندرة",
+    "text_ar": "الطلبات في الموسم بتاخد وقت أطول، فالحجز المبكر بيفرق.",
+    "when_to_use": "مواسم",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-267",
+    "category": "ندرة",
+    "text_ar": "آخر كمية من المقاس الكبير.",
+    "when_to_use": "مقاسات",
+    "product_type": "fashion",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-268",
+    "category": "ندرة",
+    "text_ar": "اللي بيطلب قبل الميعاد بيلحق، واللي بعده بيستنى.",
+    "when_to_use": "عرض بميعاد",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-269",
+    "category": "ندرة",
+    "text_ar": "الضمان بنفس الشروط لحد نهاية العرض.",
+    "when_to_use": "عرض فيه ضمان",
+    "product_type": "electronics",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-270",
+    "category": "ندرة",
+    "text_ar": "الحاجة دي مش بتنزل كل شهر.",
+    "when_to_use": "منتجات بتتنزل بفواصل",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-271",
+    "category": "ندرة",
+    "text_ar": "لو خلص المقاس، البديل بياخد وقت.",
+    "when_to_use": "ملابس وأحذية",
+    "product_type": "fashion",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-272",
+    "category": "ندرة",
+    "text_ar": "السعر الحالي مرتبط بالكمية اللي طلبتها من المورد.",
+    "when_to_use": "سعر مرتبط بالمخزون",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-273",
+    "category": "ندرة",
+    "text_ar": "في ناس بتطلب اتنين احتياط، وده بيقلل المتاح.",
+    "when_to_use": "منتجات بيطلبها أكتر من واحد",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-274",
+    "category": "ندرة",
+    "text_ar": "العرض محدود بالمدة مش بالكمية، اختار اللي يريحك.",
+    "when_to_use": "عرض بمدة محددة",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-275",
+    "category": "ندرة",
+    "text_ar": "بعد ما الكمية تخلص، بنرجع للسعر القديم.",
+    "when_to_use": "سعر بيرجع بعد العرض",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "الندرة — Robert Cialdini"
+  },
+  {
+    "id": "HK-276",
+    "category": "فضول",
+    "text_ar": "في حاجة في الصفحة محدش بيركز عليها، وهي أهم حاجة.",
+    "when_to_use": "توجيه العين لتفصيلة",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-277",
+    "category": "فضول",
+    "text_ar": "اللي بيفرق بين الحاجة الأصلية والتقليد مش السعر.",
+    "when_to_use": "منتجات عليها تقليد",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-278",
+    "category": "فضول",
+    "text_ar": "سبب واحد بيخلي الناس ترجّع المنتج، ومش هو اللي بتفتكره.",
+    "when_to_use": "سياسة الاستبدال",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-279",
+    "category": "فضول",
+    "text_ar": "في سؤال بيتكرر علينا كل يوم، والجواب بيغيّر القرار.",
+    "when_to_use": "أسئلة العملاء",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-280",
+    "category": "فضول",
+    "text_ar": "الحاجة اللي مش مكتوبة في الوصف بتفرق أكتر من المكتوب.",
+    "when_to_use": "تفاصيل استخدام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-281",
+    "category": "فضول",
+    "text_ar": "ليه الحاجة دي بتخلص بسرعة؟ مش السبب اللي في بالك.",
+    "when_to_use": "منتجات بتخلص",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-282",
+    "category": "فضول",
+    "text_ar": "في تفصيلة صغيرة في المنتج، أغلب الناس مش بيلاحظوها.",
+    "when_to_use": "تفاصيل تصنيع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-283",
+    "category": "فضول",
+    "text_ar": "اللي بيحصل بعد ما تدفع، هو اللي بيفرق.",
+    "when_to_use": "خدمة ما بعد البيع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-284",
+    "category": "فضول",
+    "text_ar": "في حاجة واحدة بنقولها للعميل قبل ما يطلب، وبعدها بيقرر.",
+    "when_to_use": "لحظة القرار",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-285",
+    "category": "فضول",
+    "text_ar": "إيه اللي بيخلي واحد يشتري مرتين من نفس المكان؟",
+    "when_to_use": "إعادة الشراء",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-286",
+    "category": "فضول",
+    "text_ar": "في نوع من الضمان نادرًا ما تلاقيه في السوق.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-287",
+    "category": "فضول",
+    "text_ar": "اللي بيخلي المنتج يعيش سنين مش الخامة اللي في الصورة.",
+    "when_to_use": "منتجات معمرة",
+    "product_type": "home",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-288",
+    "category": "فضول",
+    "text_ar": "سؤال واحد بس بيسأله لينا الناس قبل ما تشتري.",
+    "when_to_use": "أسئلة العملاء",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-289",
+    "category": "فضول",
+    "text_ar": "اللي مش بيظهر في الفيديو، هو اللي بيفرق في الاستخدام.",
+    "when_to_use": "منتجات محتاجة تجربة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-290",
+    "category": "فضول",
+    "text_ar": "في تفصيلة في العلبة بتقولك كل حاجة.",
+    "when_to_use": "منتجات بتتعبأ",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-291",
+    "category": "فضول",
+    "text_ar": "مش كل اللي بيتباع في السوق بيتصنع بنفس الطريقة.",
+    "when_to_use": "منتجات فيها تفاوت جودة",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-292",
+    "category": "فضول",
+    "text_ar": "في سبب بيخلي السعر أرخص في مكان، وأغلى في مكان.",
+    "when_to_use": "مقارنة أسعار",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-293",
+    "category": "فضول",
+    "text_ar": "اللي بيخلي الناس تفتح الأوردر قبل الدفع، حاجة واحدة.",
+    "when_to_use": "الدفع عند الاستلام",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-294",
+    "category": "فضول",
+    "text_ar": "في حاجة بنعملها بعد البيع، مش كل الناس بتعملها.",
+    "when_to_use": "خدمة ما بعد البيع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-295",
+    "category": "فضول",
+    "text_ar": "اللي بيحدد إن الحاجة هتعيش أو لأ، حاجة واحدة بس.",
+    "when_to_use": "منتجات معمرة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-296",
+    "category": "فضول",
+    "text_ar": "في سؤال محدش بيسأله، وهو أهم سؤال.",
+    "when_to_use": "كسر توقع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-297",
+    "category": "فضول",
+    "text_ar": "اللي بيفرق بين هدية تفرح وهدية تتنسي.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-298",
+    "category": "فضول",
+    "text_ar": "في حاجة في الكومنتات بتقولك كل حاجة عن البائع.",
+    "when_to_use": "تقييم البائع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-299",
+    "category": "فضول",
+    "text_ar": "مش كل اللي بيقول ضمان بيقدر ينفذه.",
+    "when_to_use": "إبراز الضمان",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-300",
+    "category": "فضول",
+    "text_ar": "في سبب بيخلي الطلب يرجع تاني من نفس المحافظة.",
+    "when_to_use": "توسع جغرافي",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "فجوة المعلومة — George Loewenstein"
+  },
+  {
+    "id": "HK-301",
+    "category": "رقم صادم",
+    "text_ar": "في رقم في تفاصيل المنتج محدش بيركز فيه، وهو اللي بيحدد السعر.",
+    "when_to_use": "حقن رقم من مواصفات المنتج",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-302",
+    "category": "رقم صادم",
+    "text_ar": "الرقم اللي على الفاتورة مش هو التكلفة الحقيقية.",
+    "when_to_use": "حقن رقم التكلفة الإجمالية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-303",
+    "category": "رقم صادم",
+    "text_ar": "أول ما تعرف الرقم اللي بيتحسب بيه السعر، هتقرر أسرع.",
+    "when_to_use": "حقن رقم تفصيل السعر",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-304",
+    "category": "رقم صادم",
+    "text_ar": "في رقم واحد بيفرق بين الحاجة اللي بتعيش والحاجة اللي بتتكسر.",
+    "when_to_use": "حقن رقم مدة الاستخدام أو الضمان",
+    "product_type": "home",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-305",
+    "category": "رقم صادم",
+    "text_ar": "الفرق في السعر بين الاتنين مش زي الفرق في الجودة.",
+    "when_to_use": "حقن فرق السعر",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-306",
+    "category": "رقم صادم",
+    "text_ar": "رقم صغير على العلبة بيقولك المنتج اتصنع إمتى.",
+    "when_to_use": "حقن تاريخ التصنيع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-307",
+    "category": "رقم صادم",
+    "text_ar": "الرقم اللي الناس بتستنى عشانه هو نفسه اللي بيخليها تندم.",
+    "when_to_use": "حقن رقم الخصم مقابل رقم الفاتورة",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-308",
+    "category": "رقم صادم",
+    "text_ar": "في رقم في الإعلان محدش بيقراه، وهو اللي بيكشف البائع.",
+    "when_to_use": "حقن رقم سنة التأسيس أو التقييم",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-309",
+    "category": "رقم صادم",
+    "text_ar": "لو حسبت اللي بتدفعه في الشهر على حاجات صغيرة، هتتفاجئ.",
+    "when_to_use": "حقن رقم المصروف الشهري",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-310",
+    "category": "رقم صادم",
+    "text_ar": "في رقم بيفرق في الضمان، وأغلب الناس مش بتسأل عنه.",
+    "when_to_use": "حقن رقم مدة الضمان",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-311",
+    "category": "رقم صادم",
+    "text_ar": "الرقم اللي بيدور في دماغك قبل ما تدفع، مش هو المشكلة.",
+    "when_to_use": "حقن رقم السعر المتوقع",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-312",
+    "category": "رقم صادم",
+    "text_ar": "في رقم على كل منتج بيقولك هو يستاهل ولا لأ.",
+    "when_to_use": "حقن رقم السعر لكل استخدام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-313",
+    "category": "رقم صادم",
+    "text_ar": "لو جمعت اللي بتدفعه على الاستبدال، هتوصل لرقم يزعلك.",
+    "when_to_use": "حقن رقم تكلفة التبديل",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-314",
+    "category": "رقم صادم",
+    "text_ar": "في رقم بيحدد الفرق بين العرض والخصم.",
+    "when_to_use": "حقن رقم العرض",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-315",
+    "category": "رقم صادم",
+    "text_ar": "الرقم اللي بتشوفه على الصفحة مش نهائي، والسبب بسيط.",
+    "when_to_use": "حقن رقم مع شحن أو هدية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-316",
+    "category": "رقم صادم",
+    "text_ar": "في رقم بيفرق بين اللي بيشتري مرة واللي بيشتري تاني.",
+    "when_to_use": "حقن رقم مدة الاستخدام",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-317",
+    "category": "رقم صادم",
+    "text_ar": "لو عددت مرات الاستخدام، الرقم بيغيّر القرار.",
+    "when_to_use": "حقن رقم مرات الاستخدام",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-318",
+    "category": "رقم صادم",
+    "text_ar": "في رقم في الكومنتات بيكشف أكتر من الوصف.",
+    "when_to_use": "حقن رقم من تقييم العملاء",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-319",
+    "category": "رقم صادم",
+    "text_ar": "أول رقم بتشوفه في الإعلان، هو أقل رقم بيهمك.",
+    "when_to_use": "حقن رقم السعر بعد التخفيض",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-320",
+    "category": "رقم صادم",
+    "text_ar": "في رقم واحد بيفرق بين منتج بيتباع ومنتج بيخلص.",
+    "when_to_use": "حقن رقم المخزون",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-321",
+    "category": "رقم صادم",
+    "text_ar": "الرقم اللي بيخلي الناس تسأل «ليه؟» هو اللي بيبيع.",
+    "when_to_use": "حقن رقم غير متوقع من البيانات",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-322",
+    "category": "رقم صادم",
+    "text_ar": "في رقم في شروط الاستبدال، أغلب الناس بتقراه غلط.",
+    "when_to_use": "حقن رقم مدة الاستبدال",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-323",
+    "category": "رقم صادم",
+    "text_ar": "لو عرفت الرقم اللي بيتحسب بيه الشحن، هتفهم كل حاجة.",
+    "when_to_use": "حقن رقم الشحن",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-324",
+    "category": "رقم صادم",
+    "text_ar": "في رقم بيفرق بين الضمان الحقيقي والكلام.",
+    "when_to_use": "حقن رقم مدة الضمان",
+    "product_type": "electronics",
+    "awareness_stage": "consideration",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-325",
+    "category": "رقم صادم",
+    "text_ar": "الرقم اللي بيوقف الناس عند السلة مش السعر.",
+    "when_to_use": "حقن رقم رسوم إضافية",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "نمط الرقم الصادم — ممارسة سائدة في الإعلان المباشر (الرقم يُحقن من بيانات المنتج)"
+  },
+  {
+    "id": "HK-326",
+    "category": "سخرية",
+    "text_ar": "اشتريت حاجة عشان ترتاح، وبقيت بتصلحها كل أسبوع.",
+    "when_to_use": "منتجات منخفضة الجودة",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-327",
+    "category": "سخرية",
+    "text_ar": "الإعلان بيقول جودة عالية، والعلبة بتقول حظ سعيد.",
+    "when_to_use": "منتجات مبالغ في وصفها",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-328",
+    "category": "سخرية",
+    "text_ar": "كل صفحة عندها نفس العدّاد، ونفس العرض بيخلص كل يوم.",
+    "when_to_use": "عروض بإلحاح مصطنع",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-329",
+    "category": "سخرية",
+    "text_ar": "بتدفع أكتر عشان الاسم، وبعدين بتغطيه بحاجة تانية.",
+    "when_to_use": "منتجات بعلامة تجارية",
+    "product_type": "fashion",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-330",
+    "category": "سخرية",
+    "text_ar": "أغلى حاجة في البيت هي اللي مش بتستخدمها.",
+    "when_to_use": "منتجات كمالية",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-331",
+    "category": "سخرية",
+    "text_ar": "بتشتري حاجة جديدة عشان القديمة باظت، والجديدة باظت أسرع.",
+    "when_to_use": "منتجات استهلاكية",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-332",
+    "category": "سخرية",
+    "text_ar": "الناس بتسأل عن الخصم، ومحدش بيسأل عن الضمان.",
+    "when_to_use": "توعية بالضمان",
+    "product_type": "electronics",
+    "awareness_stage": "awareness",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-333",
+    "category": "سخرية",
+    "text_ar": "اللي بيقول أرخص من السوق بيقصد إنه ناقص حاجة.",
+    "when_to_use": "منافسة سعرية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-334",
+    "category": "سخرية",
+    "text_ar": "مفيش حاجة بتفضل جديدة، بس في حاجات بتفضل شغالة.",
+    "when_to_use": "منتجات معمرة",
+    "product_type": "home",
+    "awareness_stage": "solution_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-335",
+    "category": "سخرية",
+    "text_ar": "بتفضل تشتري رخيص، وبعدين تدفع الفرق في التاني.",
+    "when_to_use": "منتجات رخيصة",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-336",
+    "category": "سخرية",
+    "text_ar": "كلنا بنصدق الريفيوهات، إلا لما نشتري.",
+    "when_to_use": "تقييمات",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-337",
+    "category": "سخرية",
+    "text_ar": "لو الإعلان كفاية، مكنش في داعي للمنتج.",
+    "when_to_use": "منتجات ضعيفة بإعلان قوي",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-338",
+    "category": "سخرية",
+    "text_ar": "المشكلة مش إنك مش عارف تشتري، المشكلة إنك بتشتري مرتين.",
+    "when_to_use": "منتجات استهلاكية",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-339",
+    "category": "سخرية",
+    "text_ar": "بتحب الحاجة اللي بتلف العين، وبعدين بتنساها في الدولاب.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-340",
+    "category": "سخرية",
+    "text_ar": "اللي بيوعد بنتيجة من أول يوم، بيوعد بحاجة تانية خالص.",
+    "when_to_use": "منتجات عناية",
+    "product_type": "beauty",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-341",
+    "category": "سخرية",
+    "text_ar": "في ناس بتشتري بالشكل، وفي ناس بتشتري بالفاتورة.",
+    "when_to_use": "منتجات كمالية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-342",
+    "category": "سخرية",
+    "text_ar": "أول ما تدوس أوردر، بتفتكر كل الأسئلة اللي كان لازم تسألها.",
+    "when_to_use": "لحظة القرار",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-343",
+    "category": "سخرية",
+    "text_ar": "بندفع في الحاجات الصغيرة، وبنستخسر في الحاجات اللي بتفضل.",
+    "when_to_use": "تأطير القيمة",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-344",
+    "category": "سخرية",
+    "text_ar": "كل حد عنده حاجة في البيت اتكسرت وهي لسه جديدة.",
+    "when_to_use": "منتجات منخفضة الجودة",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-345",
+    "category": "سخرية",
+    "text_ar": "اللي بيبيع بسرعة، بيختفي بسرعة.",
+    "when_to_use": "البائعين المؤقتين",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-346",
+    "category": "سخرية",
+    "text_ar": "بتشتري هدية وتقول «إن شاء الله تعجبها»، وده مش خطة.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-347",
+    "category": "سخرية",
+    "text_ar": "الخصم اللي بيخلص كل يوم مش خصم، ده مواعيد عمل.",
+    "when_to_use": "عروض مصطنعة",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-348",
+    "category": "سخرية",
+    "text_ar": "بتحسب السعر، ومش بتحسب اللي هتدفعه بعدين.",
+    "when_to_use": "تكلفة الاستبدال",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-349",
+    "category": "سخرية",
+    "text_ar": "في حاجات بتشتريها مرة، وفي حاجات بتشتريها كل شهر بنفس السعر.",
+    "when_to_use": "منتجات استهلاكية",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-350",
+    "category": "سخرية",
+    "text_ar": "اللي بيقولك أصلي من غير ضمان، بيقولك نص الكلام.",
+    "when_to_use": "منتجات عليها تقليد",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "التهكم/المفارقة — نمط سائد في المحتوى المصري"
+  },
+  {
+    "id": "HK-351",
+    "category": "مكانة",
+    "text_ar": "في حاجات بتتكلم عنك قبل ما تتكلم.",
+    "when_to_use": "إكسسوارات وملابس",
+    "product_type": "accessories",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-352",
+    "category": "مكانة",
+    "text_ar": "الحاجة اللي الناس بتسألك عنها منين، مش الحاجة الغالية.",
+    "when_to_use": "إكسسوارات",
+    "product_type": "accessories",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-353",
+    "category": "مكانة",
+    "text_ar": "الاختيار اللي بيبان في التفاصيل، مش في اللوجو.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-354",
+    "category": "مكانة",
+    "text_ar": "لبس نضيف مش محتاج يصرخ.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-355",
+    "category": "مكانة",
+    "text_ar": "اللي بيدخل مكان ويسألوه، مش اللي بيدفع أكتر.",
+    "when_to_use": "إكسسوارات",
+    "product_type": "accessories",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-356",
+    "category": "مكانة",
+    "text_ar": "الهدية اللي بتقول «أنا فاكرك» أحسن من اللي بتقول «أنا دفعت».",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-357",
+    "category": "مكانة",
+    "text_ar": "الراجل اللي بيهتم بتفاصيله، بيلاحظه الناس.",
+    "when_to_use": "عناية رجالية",
+    "product_type": "beauty",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-358",
+    "category": "مكانة",
+    "text_ar": "الحاجة البسيطة اللي معمولة صح بتبان أغلى من اللي فيها كلام كتير.",
+    "when_to_use": "منتجات أساسية",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-359",
+    "category": "مكانة",
+    "text_ar": "في مناسبات محتاجة حاجة تليق، ومش أي حاجة.",
+    "when_to_use": "مناسبات",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-360",
+    "category": "مكانة",
+    "text_ar": "الشياكة مش في الجديد، في اللي محافظ عليه.",
+    "when_to_use": "عناية",
+    "product_type": "beauty",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-361",
+    "category": "مكانة",
+    "text_ar": "أول انطباع مش بيتقال، بيتشاف.",
+    "when_to_use": "مظهر",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-362",
+    "category": "مكانة",
+    "text_ar": "اللي بيختار لنفسه صح مش محتاج حد يوصي له.",
+    "when_to_use": "اختيار شخصي",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-363",
+    "category": "مكانة",
+    "text_ar": "في هدايا بتتفتكر سنين، وفي هدايا بتتنسى في نفس اليوم.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-364",
+    "category": "مكانة",
+    "text_ar": "اللي بيهدي حد بيعرف عنه حاجة، مش بياخد أي حاجة.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-365",
+    "category": "مكانة",
+    "text_ar": "المرتبة مش في السعر، في الاهتمام.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-366",
+    "category": "مكانة",
+    "text_ar": "الحاجة اللي بتستخدمها كل يوم هي اللي بتقول عنك أكتر.",
+    "when_to_use": "منتجات يومية",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-367",
+    "category": "مكانة",
+    "text_ar": "في تفصيلة صغيرة بتخلي الشكل كله يتغير.",
+    "when_to_use": "إكسسوارات",
+    "product_type": "accessories",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-368",
+    "category": "مكانة",
+    "text_ar": "الناس مش بتفتكر اللي لبسته، بتفتكر إحساسها معاك.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-369",
+    "category": "مكانة",
+    "text_ar": "الشكل الهادي بيلفت أكتر من اللي بيشد.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-370",
+    "category": "مكانة",
+    "text_ar": "اللي بيهتم بمظهره في المناسبات بس، بيبان في الأيام العادية.",
+    "when_to_use": "عناية",
+    "product_type": "beauty",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-371",
+    "category": "مكانة",
+    "text_ar": "في حاجات بتخليك مرتاح في يوم طويل، ودي اللي بتفرق.",
+    "when_to_use": "أحذية",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-372",
+    "category": "مكانة",
+    "text_ar": "الاختيار الصح مش الأغلى، هو اللي يليق بيك.",
+    "when_to_use": "اختيار شخصي",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-373",
+    "category": "مكانة",
+    "text_ar": "اللي بيشتري لنفسه مرة صح، بيوفر على نفسه كتير.",
+    "when_to_use": "منتجات معمرة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-374",
+    "category": "مكانة",
+    "text_ar": "الحاجة اللي بتحس إنها ليك، بتبان عليك.",
+    "when_to_use": "اختيار شخصي",
+    "product_type": "general",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-375",
+    "category": "مكانة",
+    "text_ar": "في ناس بتفتكرك بسبب حاجة صغيرة عملتها، مش حاجة كبيرة.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "solution_aware",
+    "source": "إشارة المكانة — Thorstein Veblen"
+  },
+  {
+    "id": "HK-376",
+    "category": "POV",
+    "text_ar": "POV: الأوردر وصل قبل المناسبة بيوم.",
+    "when_to_use": "توقيت التسليم",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-377",
+    "category": "POV",
+    "text_ar": "POV: بترجّع حاجة لأنك سألت عن المقاس بعد ما طلبت.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-378",
+    "category": "POV",
+    "text_ar": "POV: المندوب كلمك قبل ما يجي، ومفيش انتظار.",
+    "when_to_use": "تجربة التوصيل",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-379",
+    "category": "POV",
+    "text_ar": "POV: جالك الأوردر وفتحته قبل ما تدفع.",
+    "when_to_use": "الدفع عند الاستلام",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-380",
+    "category": "POV",
+    "text_ar": "POV: صاحبتك سألتك جبتيه منين.",
+    "when_to_use": "إكسسوارات",
+    "product_type": "accessories",
+    "awareness_stage": "most_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-381",
+    "category": "POV",
+    "text_ar": "POV: بتشتري هدية ومش عارف المقاس.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-382",
+    "category": "POV",
+    "text_ar": "POV: بتحسب اللي دفعته السنة اللي فاتت في حاجات صغيرة.",
+    "when_to_use": "منتجات استهلاكية",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-383",
+    "category": "POV",
+    "text_ar": "POV: عندك مناسبة بكرة ومفيش حاجة جاهزة.",
+    "when_to_use": "مناسبات",
+    "product_type": "fashion",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-384",
+    "category": "POV",
+    "text_ar": "POV: لقيت نفس الحاجة أرخص، وبعدين شوفت الفرق.",
+    "when_to_use": "مقارنة أسعار",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-385",
+    "category": "POV",
+    "text_ar": "POV: بتقرأ الكومنتات قبل ما تطلب.",
+    "when_to_use": "تقييم البائع",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-386",
+    "category": "POV",
+    "text_ar": "POV: خلصت الشغل وانت مش قادر تعمل حاجة.",
+    "when_to_use": "منتجات راحة",
+    "product_type": "home",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-387",
+    "category": "POV",
+    "text_ar": "POV: أمك بتسألك جبت الحاجة منين.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "most_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-388",
+    "category": "POV",
+    "text_ar": "POV: جربت تشتري أونلاين أول مرة.",
+    "when_to_use": "أول عملية شراء",
+    "product_type": "general",
+    "awareness_stage": "awareness",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-389",
+    "category": "POV",
+    "text_ar": "POV: بتحاول تفهم الفرق بين العرضين.",
+    "when_to_use": "عروض متعددة",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-390",
+    "category": "POV",
+    "text_ar": "POV: الطلب وصل والمقاس مظبوط.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "most_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-391",
+    "category": "POV",
+    "text_ar": "POV: بتبعت الملخص لمراتك تقرر معاك.",
+    "when_to_use": "قرار مشترك",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-392",
+    "category": "POV",
+    "text_ar": "POV: فتحت الدولاب ومفيش حاجة بتليق.",
+    "when_to_use": "ملابس",
+    "product_type": "fashion",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-393",
+    "category": "POV",
+    "text_ar": "POV: العيد قرّب ومفيش هدية.",
+    "when_to_use": "هدايا",
+    "product_type": "gifts",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-394",
+    "category": "POV",
+    "text_ar": "POV: بتحسب ميزانية الشهر قبل ما تطلب.",
+    "when_to_use": "حساسية سعرية",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-395",
+    "category": "POV",
+    "text_ar": "POV: المندوب اتأخر، وانت لسه في الشغل.",
+    "when_to_use": "تجربة التوصيل",
+    "product_type": "general",
+    "awareness_stage": "problem_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-396",
+    "category": "POV",
+    "text_ar": "POV: لقيت حاجة بتوفر عليك وقت كل يوم.",
+    "when_to_use": "منتجات موفرة للوقت",
+    "product_type": "kitchen",
+    "awareness_stage": "solution_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-397",
+    "category": "POV",
+    "text_ar": "POV: بتسأل صاحبك عن تجربته قبل ما تطلب.",
+    "when_to_use": "توصية شفهية",
+    "product_type": "general",
+    "awareness_stage": "consideration",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-398",
+    "category": "POV",
+    "text_ar": "POV: الشتا خلص والصيف قرّب.",
+    "when_to_use": "منتجات موسمية",
+    "product_type": "fashion",
+    "awareness_stage": "solution_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-399",
+    "category": "POV",
+    "text_ar": "POV: بتفكر تطلب تاني من نفس المكان.",
+    "when_to_use": "إعادة الشراء",
+    "product_type": "general",
+    "awareness_stage": "most_aware",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  },
+  {
+    "id": "HK-400",
+    "category": "POV",
+    "text_ar": "POV: أول مرة تدفع عند الاستلام وتتأكد بنفسك.",
+    "when_to_use": "الدفع عند الاستلام",
+    "product_type": "general",
+    "awareness_stage": "decision",
+    "source": "صيغة POV — نمط سائد في محتوى تيك توك والريلز"
+  }
+]
