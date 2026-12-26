@@ -1,0 +1,122 @@
+{
+  "GET /": {
+    "status": 200,
+    "ms": 87
+  },
+  "GET /studio": {
+    "status": 200,
+    "ms": 94
+  },
+  "GET /dashboard": {
+    "status": 200,
+    "ms": 43
+  },
+  "GET /ceo": {
+    "status": 200,
+    "ms": 56
+  },
+  "GET /plan": {
+    "status": 200,
+    "ms": 60
+  },
+  "GET /queue": {
+    "status": 200,
+    "ms": 62
+  },
+  "GET /obs": {
+    "status": 200,
+    "ms": 43
+  },
+  "GET /flags": {
+    "status": 200,
+    "ms": 48
+  },
+  "GET /agents": {
+    "status": 200,
+    "ms": 38
+  },
+  "GET /assets": {
+    "status": 200,
+    "ms": 71
+  },
+  "GET /schedules": {
+    "status": 200,
+    "ms": 44
+  },
+  "GET /org": {
+    "status": 200,
+    "ms": 63
+  },
+  "GET /ui": {
+    "status": 200,
+    "ms": 38
+  },
+  "GET /reasoning": {
+    "status": 200,
+    "ms": 81
+  },
+  "GET /workflow": {
+    "status": 200,
+    "ms": 34
+  },
+  "GET /dsl": {
+    "status": 200,
+    "ms": 46
+  },
+  "GET /clients": {
+    "status": 200,
+    "ms": 21
+  },
+  "GET /team": {
+    "status": 200,
+    "ms": 27
+  },
+  "GET /onboarding": {
+    "status": 200,
+    "ms": 20
+  },
+  "GET /peers": {
+    "status": 200,
+    "ms": 22
+  },
+  "GET /ab": {
+    "status": 200,
+    "ms": 23
+  },
+  "GET /plugins": {
+    "status": 200,
+    "ms": 44
+  },
+  "GET /api/version": {
+    "status": 200,
+    "ms": 63
+  },
+  "POST /api/run": {
+    "status": 401,
+    "ms": 76
+  },
+  "POST /api/jobs/tick": {
+    "status": 401,
+    "ms": 36
+  },
+  "POST /api/schedules/tick": {
+    "status": 401,
+    "ms": 16
+  },
+  "POST /api/landing/preview": {
+    "status": 405,
+    "ms": 19
+  },
+  "POST /api/landing/publish": {
+    "status": 401,
+    "ms": 24
+  },
+  "POST /api/landing/order": {
+    "status": 400,
+    "ms": 32
+  },
+  "GET /api/landing/templates": {
+    "status": 401,
+    "ms": 22
+  }
+}

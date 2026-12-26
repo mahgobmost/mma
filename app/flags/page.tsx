@@ -81,7 +81,7 @@ function FlagsPage() {
                 const resolution = rows.find((r) => r.key === row.key);
                 if (!resolution) return "—";
                 const state = flagDetail(resolution, ENFORCED_FLAGS);
-                return <span style={{ color: state.tone === "warn" ? "#b45309" : state.tone === "muted" ? "var(--muted, #888)" : undefined }}>{state.label}</span>;
+                return <span style={{ color: state.tone === "warn" ? "#b45309" : state.tone === "muted" ? "var(--muted-foreground, #5b6470)" : undefined, whiteSpace: "nowrap" }}>{state.label}</span>;
               } },
               { key: "read_at", title: "مقروء فين", render: (row) => {
                 const resolution = rows.find((r) => r.key === row.key);

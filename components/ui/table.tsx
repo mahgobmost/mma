@@ -26,7 +26,7 @@ export function DataTable<T extends Record<string, unknown>>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} style={{ textAlign: "right", padding: "8px 6px", borderBottom: "1px solid var(--border)", width: column.width }}>
+              <th key={column.key} style={{ textAlign: "right", padding: "10px 14px", borderBottom: "1px solid var(--border)", width: column.width, position: "sticky", top: 0, zIndex: 1, background: "var(--card, #fff)", whiteSpace: "nowrap", fontWeight: 700 }}>
                 {column.title}
               </th>
             ))}
@@ -43,7 +43,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 style={{ background: active ? "var(--soft, #f6f7f9)" : undefined, cursor: onRowClick ? "pointer" : undefined }}
               >
                 {columns.map((column) => (
-                  <td key={column.key} style={{ padding: "8px 6px", borderBottom: "1px solid var(--border)" }}>
+                  <td key={column.key} style={{ padding: "10px 14px", borderBottom: "1px solid var(--border)", verticalAlign: "middle" }}>
                     {column.render ? column.render(row) : String(row[column.key] ?? "")}
                   </td>
                 ))}
