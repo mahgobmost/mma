@@ -313,9 +313,12 @@ export function stageViolations(
     const columnsIn = (line: string): number => {
       const text = String(line).trim();
       if (jsonRow(text)) return 0;
-      const pipes = (text.match(/\|/g) ?? []).length;
+      // The row's own tags carry separators too ([قناة: إنستجرام | رحلة: واعي]), so the tags are
+      // taken out before the row's cells are counted.
+      const bare = text.replace(/\[[^\]]*\]/g, " ");
+      const pipes = (bare.match(/\|/g) ?? []).length;
       if (pipes > 0) return pipes + 1;
-      return (text.match(/←/g) ?? []).length + 1;
+      return (bare.match(/←/g) ?? []).length + 1;
     };
     const bad = rows.filter((r) => columnsIn(r) < need + 1);
     if (!rows.length) out.push(`missing_table_rows: المرحلة دي لازم تطلع جدول في recommendations.`);
@@ -323,7 +326,7 @@ export function stageViolations(
       // The first bad row is quoted back: a retry that is told «5 rows are wrong» guesses, and a
       // retry that sees its own row knows what to rewrite.
       const first = String(bad[0]).trim();
-      const why = jsonRow(first) ? "سطر فيه JSON — اكتب الخانات مفصولة بـ«|" : `${columnsIn(first) - 1} خانة بدل ${need + 1}`;
+      const why = jsonRow(first) ? "سطر فيه JSON — اكتب الخانات مفصولة بـ«|»" : `${columnsIn(first) - 1} خانة بدل ${need + 1}`;
       out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«|» (${why}) — السطر الأول: ${first.slice(0, 80)}`);
     }
   }

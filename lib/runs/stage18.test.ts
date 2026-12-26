@@ -26,8 +26,8 @@ const output: AgentOutput = {
   assumptions: [{ text: "العميل بيسأل عن البطارية قبل السعر", tag: "ASSUMPTION", source: "", confidence: 60 }],
   missing_information: [],
   recommendations: [
-    `${JSON.stringify(row)} [قناة: إنستجرام] [رحلة: واعي بالمشكلة]`,
-    `${JSON.stringify({ ...row, "الرحلة": "واعي بالمنتج" })} [قناة: إنستجرام | رحلة: واعي بالمنتج]`,
+    "ساعة بتقعد معاك يوم كامل | T Ultra بشاشة واضحة وبطارية تكفي يومك | العميل قال: البطارية بتكفي يوم شغل | اطلب دلوقتي والدفع عند الاستلام | إنستجرام | واعي بالمشكلة | بوست مربع بصورة المنتج [قناة: إنستجرام] [رحلة: واعي بالمشكلة]",
+    "ساعة بتقعد معاك يوم كامل | T Ultra بشاشة واضحة وبطارية تكفي يومك | العميل قال: البطارية بتكفي يوم شغل | اطلب دلوقتي والدفع عند الاستلام | إنستجرام | واعي بالمنتج | بوست مربع بصورة المنتج [قناة: إنستجرام | رحلة: واعي بالمنتج]",
   ],
   next_agent: "agent_16",
   brand_brain_updates: [],
@@ -46,8 +46,13 @@ describe("a copy table written to the letter passes stage 18", () => {
   });
 
   it("still refuses a row with fewer columns than the table needs", () => {
-    const short = { ...output, recommendations: [`{"الهوك":"س","الجسم":"ص"} [قناة: إنستجرام] [رحلة: واعي]`] };
+    const short = { ...output, recommendations: ["س | ص [قناة: إنستجرام] [رحلة: واعي]"] };
     expect(stageViolations("agent_15", short).join(" ")).toContain("table_rows_incomplete");
+  });
+
+  it("refuses a JSON row, which is the shape the contract no longer asks for", () => {
+    const json = { ...output, recommendations: [`${JSON.stringify(row)} [قناة: إنستجرام] [رحلة: واعي]`] };
+    expect(stageViolations("agent_15", json).join(" ")).toContain("سطر فيه JSON");
   });
 });
 

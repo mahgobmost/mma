@@ -414,16 +414,23 @@ describe("a review that names a conflict also says what to write instead", () =>
   });
 });
 
-describe("a table row may be JSON, and the code reads its columns", () => {
+describe("a table row is text separated by |, and a JSON row is refused", () => {
   const base = {
     summary: "ملخص", business_goal: "هدف", reasoning: "سبب", frameworks_used: [], confidence: 80,
     facts: [], assumptions: [], missing_information: [], next_action: "agent_16",
     brand_brain_updates: [], quality_score: 9, sources: [],
   };
 
-  it("accepts a JSON row with enough keys", () => {
+  it("refuses a JSON row even when it carries every key, and names the reason", () => {
     const row = JSON.stringify({ القناة: "إنستجرام", الرحلة: "واعي", الهوك: "س", الجسم: "ص", الدليل: "ع", الملاحظة: "ف", الشكل: "ق" });
     const out = { ...base, recommendations: [`${row} [قناة: إنستجرام] [رحلة: واعي]`] };
+    const errors = stageViolations("agent_15", out as never).join(" ");
+    expect(errors).toContain("table_rows_incomplete");
+    expect(errors).toContain("سطر فيه JSON");
+  });
+
+  it("accepts a pipe row with every cell", () => {
+    const out = { ...base, recommendations: ["س | ص | ع | ف | إنستجرام | واعي | ريلز [قناة: إنستجرام] [رحلة: واعي]"] };
     expect(stageViolations("agent_15", out as never)).toEqual([]);
   });
 
