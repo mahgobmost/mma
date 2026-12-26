@@ -85,9 +85,9 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
-  let body: { projectId?: string; action?: string };
+  let body: { projectId?: string; action?: string; stageNo?: number };
   try {
-    body = (await request.json()) as { projectId?: string; action?: string };
+    body = (await request.json()) as { projectId?: string; action?: string; stageNo?: number };
   } catch {
     return fail(400, "bad_body", "الطلب مش JSON صالح.");
   }
@@ -295,6 +295,24 @@ export async function POST(request: Request) {
   }
   if (runRow.data.status === "paused_approval") {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
+  }
+
+  // Putting one parked stage back in the queue, from the run screen. Only a `needs_user` stage can be
+  // sent back this way: it is the state a person owns, and the ordinary run path then picks it up in
+  // its own order. Anything else is refused rather than quietly re-run.
+  if (body.action === "retry" && typeof body.stageNo === "number") {
+    const requeued = await sb
+      .from("run_stages")
+      .update({ status: "pending", rounds: 0, finished_at: null })
+      .eq("run_id", runRow.data.id)
+      .eq("stage_no", body.stageNo)
+      .eq("status", "needs_user")
+      .select("id,stage_no");
+    const row = (requeued.data ?? [])[0] as { stage_no?: number } | undefined;
+    if (requeued.error || !row) {
+      return fail(409, "stage_not_requeued", `المرحلة ${body.stageNo} مش في حالة «محتاجة تدخل منك»، فمش هتترجع للطابور.`);
+    }
+    return NextResponse.json({ ok: true, action: "retry", requeued: true, stage: row.stage_no, message: `المرحلة ${row.stage_no} رجعت للطابور.` });
   }
 
   const settings = await sb.from("settings").select("quality_threshold,max_rounds").eq("workspace_id", proj.workspace_id).maybeSingle();
