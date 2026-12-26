@@ -581,6 +581,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     ship_unknown: pageText(copy, "form.ship_unknown"),
     ship_free: pageText(copy, "form.ship_free"),
     after: pageText(copy, "form.after"),
+    order_no: pageText(copy, "form.order_no"),
   })};
   function safeText(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
@@ -705,7 +706,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
           if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
           if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }
         } catch (e) { /* a pixel that cannot fire never blocks the order */ }
-        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline" style="color:var(--ink);opacity:.9;font-size:14px">' + String(MSG.after || "").replace("{phone}", safeText(data.phone)) + '</p></div>';
+        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">' + MSG.order_no + ' <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline" style="color:var(--ink);opacity:.9;font-size:14px">' + String(MSG.after || "").replace("{phone}", safeText(data.phone)) + '</p></div>';
         sticky.classList.remove("show");
       } else { msg.className = "msg err"; msg.textContent = json.message || MSG.failed; }
     } catch (error) { msg.className = "msg err"; msg.textContent = MSG.offline; }

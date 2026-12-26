@@ -151,7 +151,8 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "form.done_title", group: "form", label: "رسالة: وصلنا طلبك", value: "وصلنا طلبك ✅" },
 
   { key: "form.after", group: "form", label: "جملة ما بعد الإرسال", value: "هنكلمك على {phone} لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام." },
-  { key: "form.failed", group: "form", label: "رسالة: الطلب فشل", value: "مقدرناش نسجّل الطلب — جرّبي تاني." },
+
+  { key: "form.order_no", group: "form", label: "نص رقم الطلب", value: "رقم الطلب:" },  { key: "form.failed", group: "form", label: "رسالة: الطلب فشل", value: "مقدرناش نسجّل الطلب — جرّبي تاني." },
   { key: "form.offline", group: "form", label: "رسالة: النت واقع", value: "النت واقع عندك — جرّبي تاني بعد شوية." },
   { key: "form.bundle_default", group: "form", label: "لابل الباقة الافتراضي", value: "باقة" },
 ];
