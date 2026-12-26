@@ -4,6 +4,8 @@
 // A row opens its section; the arrows move it; an element inside opens the same drawer.
 import { useState } from "react";
 import { pageTree } from "@/lib/studio/tree";
+import { sectionMeta } from "@/lib/landing/section-meta";
+import SectionSquare from "./SectionSquare";
 
 export type TreeValues = Record<string, string | number | boolean | string[]>;
 
@@ -49,6 +51,7 @@ export default function PageTree({ order, values, onOpen, onMove }: Props) {
             <button type="button" aria-label={open[node.key] ? "اقفل العناصر" : "افتح العناصر"} aria-expanded={Boolean(open[node.key])} onClick={() => toggle(node.key)} style={{ ...hit, color: "#5a6472" }}>
               {open[node.key] ? "▾" : "▸"}
             </button>
+            <SectionSquare sectionKey={node.key} group={sectionMeta(node.key)?.group} label={node.label} size={26} />
             <button type="button" onClick={() => onOpen(node.key)} style={{ ...hit, flex: 1, textAlign: "start", padding: "0 10px", fontWeight: 700 }}>
               {node.label}
             </button>

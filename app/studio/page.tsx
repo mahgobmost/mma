@@ -141,15 +141,19 @@ let shownLandingId = "";
 
 function EntityPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [rows, setRows] = useState<StoreProduct[] | null>(null);
+  // What the page prints beside the number. The row's own currency is the fallback, never the rule:
+  // a list that says "699 EGP" beside a page that says "699 ج" reads like two different products.
+  const [pageCur, setPageCur] = useState<string | null>(null);
   const [failed, setFailed] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const load = () => {
     setFailed("");
     fetch(`/api/studio/products${shownLandingId ? `?landing=${encodeURIComponent(shownLandingId)}` : ""}`)
       .then((response) => response.json())
-      .then((data: { products?: StoreProduct[]; code?: string }) => {
+      .then((data: { products?: StoreProduct[]; code?: string; currency?: string | null }) => {
         if (Array.isArray(data.products)) {
           setRows(data.products);
+          setPageCur(typeof data.currency === "string" && data.currency.trim() ? data.currency.trim() : null);
           return;
         }
         setRows([]);
@@ -178,7 +182,7 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
           <option key={product.id} value={product.id}>
             {product.active ? "" : "مخفي · "}
             {product.name}
-            {product.displayedPrice === null ? "" : ` — ${product.displayedPrice} ${product.currency ?? ""}`.trimEnd()}
+            {product.displayedPrice === null ? "" : ` — ${product.displayedPrice} ${pageCur ?? product.currency ?? ""}`.trimEnd()}
           </option>
         ))}
       </select>
@@ -373,6 +377,8 @@ export default function StudioPage() {
   const [sourceId, setSourceId] = useState("d14b6f96-738b-4dbe-969e-9fb017851bad");
   // Read by the product picker: the catalogue it lists is this page's store, not the cookie's.
   shownLandingId = sourceId;
+  // The pages this workspace can open. The picker names them; it never shows an id.
+  const [pages, setPages] = useState<Array<{ id: string; name: string; currency: string | null }>>([]);
   const [values, setValues] = useState<Values>(() => schemaDefaults());
   const [openGroup, setOpenGroup] = useState("identity");
   // The per-element panel: one element open at a time, because eleven open rows is a pile again.
@@ -644,6 +650,14 @@ export default function StudioPage() {
   useEffect(() => {
     void loadTemplates(sourceId);
     void loadPriceState(sourceId);
+    fetch(`/api/studio/pages${sourceId ? `?landing=${encodeURIComponent(sourceId)}` : ""}`)
+      .then((response) => response.json())
+      .then((data: { pages?: Array<{ id: string; name: string; currency: string | null }> }) => {
+        if (Array.isArray(data.pages)) setPages(data.pages);
+      })
+      .catch(() => {
+        // A failed read leaves the picker on the page it already names; it never empties it.
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
 
@@ -927,12 +941,19 @@ export default function StudioPage() {
         </button>
         <label style={{ display: narrow ? "none" : "inline-flex", alignItems: "center", gap: 8, height: 60, padding: "0 16px", borderRadius: 16, border: "1px solid #E1E3E7", background: "#FBFBFB", fontSize: 15, color: "#343A40", whiteSpace: "nowrap" }}>
           الصفحة
-          <input
+          <select
             value={sourceId}
             onChange={(event) => setSourceId(event.target.value)}
-            aria-label="معرّف الصفحة المصدر"
-            style={{ width: 150, border: "none", background: "transparent", font: "inherit", fontSize: 12, direction: "ltr", color: "#343A40" }}
-          />
+            aria-label="الصفحة اللي بتتعدل"
+            title={sourceId}
+            style={{ maxWidth: 200, border: "none", background: "transparent", font: "inherit", fontSize: 15, color: "#343A40", cursor: "pointer" }}
+          >
+            {(pages.some((page) => page.id === sourceId) ? pages : [{ id: sourceId, name: "الصفحة الرئيسية", currency: null }, ...pages]).map((page) => (
+              <option key={page.id} value={page.id}>
+                {page.name}
+              </option>
+            ))}
+          </select>
         </label>
         <div style={{ display: "flex", gap: 8, marginInlineStart: "auto" }}>
           {[390, 1280].map((option) => (

@@ -4,6 +4,7 @@
 // A card adds its section to the page with the settings it ships with, or takes it off again.
 import { SECTION_CATALOG, SECTION_GROUPS } from "@/lib/landing/catalog";
 import { BLOCKS } from "@/lib/landing/blocks";
+import SectionSquare from "./SectionSquare";
 
 // The page's two fixed blocks. They are always on the page, so the library shows them with their
 // controls but without an add or a remove: the library's job is to say what the page is made of.
@@ -54,6 +55,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
             if (!block) return null;
             return (
               <div key={key} style={card}>
+                <SectionSquare sectionKey={key} group="other" label={block.label} />
                 <button type="button" onClick={() => onOpen(key)} style={{ ...action, flex: 1, textAlign: "start", border: "none", padding: 0 }}>
                   {block.label}
                 </button>
@@ -74,7 +76,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
                 const present = on.has(entry.key);
                 return (
                   <div key={entry.key} style={card}>
-                    <span aria-hidden style={{ fontSize: 18 }}>{entry.icon}</span>
+                    <SectionSquare sectionKey={entry.key} group={entry.group} label={entry.label} />
                     <button type="button" onClick={() => onOpen(entry.key)} style={{ ...action, flex: 1, textAlign: "start", border: "none", padding: 0 }}>
                       {entry.label}
                     </button>

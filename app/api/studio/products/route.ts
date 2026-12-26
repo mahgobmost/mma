@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { pickerWorkspace, productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
+import { pageCurrency } from "../../../../lib/landing/pages-list";
 import { cookies } from "next/headers";
 import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/workspaces/active";
 
@@ -24,9 +25,14 @@ export async function GET(request: Request) {
   // rule: it is a browser choice, and the page is a fact.
   const landingId = (new URL(request.url).searchParams.get("landing") ?? "").trim();
   let pageWorkspace: string | null = null;
+  // The currency is read off the same page row: the picker must print what the page prints, and the
+  // page's `facts.currency` is the only place that number is decided.
+  let currency: string | null = null;
   if (landingId) {
-    const page = await sb.from("landing_pages").select("workspace_id").eq("id", landingId).maybeSingle();
-    pageWorkspace = (page.data as { workspace_id?: string | null } | null)?.workspace_id ?? null;
+    const page = await sb.from("landing_pages").select("workspace_id,body").eq("id", landingId).maybeSingle();
+    const row = page.data as { workspace_id?: string | null; body?: unknown } | null;
+    pageWorkspace = row?.workspace_id ?? null;
+    currency = pageCurrency(row?.body);
   }
   let cookieWorkspace: string | null = null;
   let wsError: string | null = null;
@@ -63,6 +69,7 @@ export async function GET(request: Request) {
     workspaceId,
     source: picked.source,
     landingId: landingId || null,
+    currency,
     products,
     active: products.filter((product) => product.active).length,
     hidden: products.filter((product) => !product.active).length,
