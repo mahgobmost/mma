@@ -948,7 +948,7 @@ export default function StudioPage() {
           ))}
         </div>
       </header>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 0 }}>
+      <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: 0 }}>
       <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", borderInlineStart: "1px solid #E5E7EB", padding: 16, height: "calc(100vh - 93px)", maxHeight: "calc(100vh - 93px)", overflow: "auto", flex: "0 0 340px", minWidth: 0, maxWidth: 340, position: "sticky", top: 93 }}>
         {narrow ? (
           <button type="button" onClick={() => setSheetOpen((was) => !was)} style={{ width: "100%", minHeight: 44, marginBottom: 8, border: "1px solid #cfd6e4", background: "#f4f6fa", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}>
@@ -1651,7 +1651,7 @@ export default function StudioPage() {
               </div>
 </aside>
 
-      <main style={{ order: 2, flex: "1 1 1150px", minWidth: 0, padding: narrow ? 0 : 24, background: "#FFFFFF", marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 0 }}>
+      <main style={{ order: 2, flex: "1 1 0", minWidth: 0, padding: narrow ? 0 : 24, background: "#FFFFFF", marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 24 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {(narrow ? [320, 390] : [320, 390, 768, 1280]).map((option) => (
             <button
