@@ -234,6 +234,10 @@ export default function StudioPage() {
   const [hoverBlock, setHoverBlock] = useState<{ key: string; top: number; left: number } | null>(null);
   const [drawerBlock, setDrawerBlock] = useState<string | null>(null);
   const [frameTick, setFrameTick] = useState(0);
+  // The scale the canvas had before the drawer opened. The drawer takes room from the page, and the
+  // canvas must not shrink with it: shrinking is what turns 14px text into something she cannot read
+  // while she is editing it.
+  const [frozenScale, setFrozenScale] = useState<number | null>(null);
   const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -1321,11 +1325,12 @@ export default function StudioPage() {
         </div>
         <div
           ref={previewRef}
-          style={{ background: "#fff", borderRadius: 14, padding: 10, overflow: "hidden" }}
+          style={{ background: "#fff", borderRadius: 14, padding: 10, overflowX: frozenScale ? "auto" : "hidden", overflowY: "hidden" }}
         >
           {(() => {
             const frameHeight = 760;
-            const scale = boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
+            const fitScale = boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
+            const scale = frozenScale ?? fitScale;
             // The frame on top is the page as it is now: it stays transparent until its own document
             // has loaded, and the frame underneath is the last one that did. A slow preview therefore
             // shows the previous page instead of a white rectangle.
@@ -1376,7 +1381,7 @@ export default function StudioPage() {
                       <span style={{ fontSize: 11, fontWeight: 800, color: "#00163A", padding: "0 4px" }}>{block?.label ?? hoverBlock.key}</span>
                       <button type="button" style={bar} title="تحريك لأعلى" aria-label="تحريك لأعلى" onClick={() => moveBlock(hoverBlock.key, -1)} disabled={at <= 0}>▲</button>
                       <button type="button" style={bar} title="تحريك لأسفل" aria-label="تحريك لأسفل" onClick={() => moveBlock(hoverBlock.key, 1)}>▼</button>
-                      <button type="button" style={{ ...bar, background: "#00163A", color: "#fff", borderColor: "#00163A" }} onClick={() => setDrawerBlock(hoverBlock.key)}>تعديل</button>
+                      <button type="button" style={{ ...bar, background: "#00163A", color: "#fff", borderColor: "#00163A" }} onClick={() => { setFrozenScale(fitScale); setDrawerBlock(hoverBlock.key); }}>تعديل</button>
                       <button type="button" style={{ ...bar, color: "#a11" }} title="حذف القسم" aria-label="حذف القسم" onClick={() => dropBlock(hoverBlock.key)}>حذف</button>
                     </div>
                   );
@@ -1396,7 +1401,7 @@ export default function StudioPage() {
             <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: 340, maxWidth: "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
                 <strong style={{ fontSize: 15 }}>{block.label}</strong>
-                <button type="button" onClick={() => setDrawerBlock(null)} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
+                <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
               </header>
               <div style={{ overflow: "auto", padding: "12px 14px", display: "grid", gap: 14 }}>
                 {block.controls.map((key) => {
