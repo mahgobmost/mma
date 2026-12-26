@@ -32,6 +32,9 @@ function NewOrderPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [rates, setRates] = useState<Record<string, number>>({});
+  // The order has to belong to a workspace or nobody can see it: the read policy from 0061 hides an
+  // order with no owner, so an insert without this writes a row the desk will never show.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -40,9 +43,10 @@ function NewOrderPage() {
       const { supabase } = await import("@/lib/supabase");
       const sb = supabase();
       const { data: ws } = await sb.from("workspaces").select("id").limit(1).maybeSingle();
-      const workspaceId = (ws as { id?: string } | null)?.id;
-      if (!workspaceId) return;
-      const { data } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", workspaceId);
+      const owner = (ws as { id?: string } | null)?.id;
+      if (!owner) return;
+      setWorkspaceId(owner);
+      const { data } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", owner);
       setRates(rateMap(data as ShippingRow[] | null));
     })();
   }, []);
@@ -67,12 +71,17 @@ function NewOrderPage() {
 
   async function save() {
     if (!check()) return;
+    if (!workspaceId) {
+      setNote("مفيش مساحة عمل مرتبطة بحسابك، فالأوردر مش هيتسجّل في مكان يبان.");
+      return;
+    }
     setBusy(true);
     setNote("");
     try {
       const { supabase } = await import("@/lib/supabase");
       const qty = Math.floor(quantity);
       const { error } = await supabase().from("landing_orders").insert({
+        workspace_id: workspaceId,
         name: draft.name.trim(),
         phone: draft.phone.trim(),
         governorate: draft.governorate,
