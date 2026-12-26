@@ -186,7 +186,7 @@ export function renderLanding(
     const match = src.match(/^(\/demo\/[a-z0-9-]+)\.jpg$/i);
     if (!match) return "";
     const base = match[1] ?? "";
-    return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w" sizes="(max-width:760px) 92vw, 480px"`;
+    return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w" sizes="(max-width:760px) 92vw, (max-width:1100px) 90vw, 1000px"`;
   };
   const showRating = o.showRating !== false;
 
