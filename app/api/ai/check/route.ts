@@ -34,7 +34,9 @@ export async function POST(request: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
-  const me = await sb.auth.getUser(token);
+  // The client already carries the caller's token in its header, which is how every other route
+  // reads the signed-in person; passing the token again asked for a session the client did not have.
+  const me = await sb.auth.getUser();
   if (me.error || !me.data.user) {
     return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
   }
