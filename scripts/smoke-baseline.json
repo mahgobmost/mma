@@ -1,122 +1,354 @@
 {
-  "GET /": {
-    "status": 200,
-    "ms": 87
+  "routes": {
+    "GET /": {
+      "status": 200,
+      "ms": 134
+    },
+    "GET /studio": {
+      "status": 200,
+      "ms": 94
+    },
+    "GET /dashboard": {
+      "status": 200,
+      "ms": 60
+    },
+    "GET /ceo": {
+      "status": 200,
+      "ms": 24
+    },
+    "GET /plan": {
+      "status": 200,
+      "ms": 20
+    },
+    "GET /queue": {
+      "status": 200,
+      "ms": 42
+    },
+    "GET /obs": {
+      "status": 200,
+      "ms": 57
+    },
+    "GET /flags": {
+      "status": 200,
+      "ms": 26
+    },
+    "GET /agents": {
+      "status": 200,
+      "ms": 38
+    },
+    "GET /assets": {
+      "status": 200,
+      "ms": 83
+    },
+    "GET /schedules": {
+      "status": 200,
+      "ms": 41
+    },
+    "GET /org": {
+      "status": 200,
+      "ms": 53
+    },
+    "GET /ui": {
+      "status": 200,
+      "ms": 22
+    },
+    "GET /reasoning": {
+      "status": 200,
+      "ms": 36
+    },
+    "GET /workflow": {
+      "status": 200,
+      "ms": 44
+    },
+    "GET /dsl": {
+      "status": 200,
+      "ms": 27
+    },
+    "GET /clients": {
+      "status": 200,
+      "ms": 56
+    },
+    "GET /team": {
+      "status": 200,
+      "ms": 23
+    },
+    "GET /onboarding": {
+      "status": 200,
+      "ms": 54
+    },
+    "GET /peers": {
+      "status": 200,
+      "ms": 28
+    },
+    "GET /ab": {
+      "status": 200,
+      "ms": 25
+    },
+    "GET /plugins": {
+      "status": 200,
+      "ms": 47
+    },
+    "GET /api/version": {
+      "status": 200,
+      "ms": 19
+    },
+    "POST /api/run": {
+      "status": 401,
+      "ms": 34
+    },
+    "POST /api/jobs/tick": {
+      "status": 401,
+      "ms": 19
+    },
+    "POST /api/schedules/tick": {
+      "status": 401,
+      "ms": 20
+    },
+    "POST /api/landing/preview": {
+      "status": 405,
+      "ms": 24
+    },
+    "POST /api/landing/publish": {
+      "status": 401,
+      "ms": 41
+    },
+    "POST /api/landing/order": {
+      "status": 400,
+      "ms": 21
+    },
+    "GET /api/landing/templates": {
+      "status": 401,
+      "ms": 15
+    },
+    "GET /approvals": {
+      "status": 200,
+      "ms": 24
+    },
+    "GET /ask": {
+      "status": 200,
+      "ms": 38
+    },
+    "GET /audit": {
+      "status": 200,
+      "ms": 60
+    },
+    "GET /benchmarks": {
+      "status": 200,
+      "ms": 21
+    },
+    "GET /bi": {
+      "status": 200,
+      "ms": 23
+    },
+    "GET /brand": {
+      "status": 200,
+      "ms": 62
+    },
+    "GET /builder": {
+      "status": 200,
+      "ms": 26
+    },
+    "GET /campaign": {
+      "status": 200,
+      "ms": 21
+    },
+    "GET /chain": {
+      "status": 200,
+      "ms": 30
+    },
+    "GET /cod": {
+      "status": 200,
+      "ms": 385
+    },
+    "GET /company": {
+      "status": 200,
+      "ms": 28
+    },
+    "GET /copy": {
+      "status": 200,
+      "ms": 24
+    },
+    "GET /decisions": {
+      "status": 200,
+      "ms": 34
+    },
+    "GET /experiments": {
+      "status": 200,
+      "ms": 21
+    },
+    "GET /graph": {
+      "status": 200,
+      "ms": 75
+    },
+    "GET /kpi": {
+      "status": 200,
+      "ms": 23
+    },
+    "GET /landing": {
+      "status": 200,
+      "ms": 25
+    },
+    "GET /learning": {
+      "status": 200,
+      "ms": 25
+    },
+    "GET /login": {
+      "status": 200,
+      "ms": 57
+    },
+    "GET /notifications": {
+      "status": 200,
+      "ms": 33
+    },
+    "GET /orders": {
+      "status": 200,
+      "ms": 61
+    },
+    "GET /orders/new": {
+      "status": 200,
+      "ms": 22
+    },
+    "GET /outputs": {
+      "status": 200,
+      "ms": 35
+    },
+    "GET /playground": {
+      "status": 200,
+      "ms": 21
+    },
+    "GET /project": {
+      "status": 200,
+      "ms": 21
+    },
+    "GET /report": {
+      "status": 200,
+      "ms": 24
+    },
+    "GET /run": {
+      "status": 200,
+      "ms": 25
+    },
+    "GET /security": {
+      "status": 200,
+      "ms": 26
+    },
+    "GET /settings": {
+      "status": 200,
+      "ms": 18
+    },
+    "GET /signup": {
+      "status": 200,
+      "ms": 19
+    },
+    "GET /api/agents": {
+      "status": 405,
+      "ms": 19
+    },
+    "POST /api/analyze": {
+      "status": 401,
+      "ms": 15
+    },
+    "GET /api/benchmark/run": {
+      "status": 405,
+      "ms": 20
+    },
+    "POST /api/brain/generate": {
+      "status": 401,
+      "ms": 19
+    },
+    "POST /api/brand/autofill": {
+      "status": 401,
+      "ms": 18
+    },
+    "GET /api/campaign": {
+      "status": 401,
+      "ms": 16
+    },
+    "POST /api/chain": {
+      "status": 401,
+      "ms": 20
+    },
+    "POST /api/competitors": {
+      "status": 401,
+      "ms": 53
+    },
+    "POST /api/copy": {
+      "status": 401,
+      "ms": 26
+    },
+    "GET /api/copy/audit": {
+      "status": 405,
+      "ms": 16
+    },
+    "GET /api/landing": {
+      "status": 200,
+      "ms": 17
+    },
+    "GET /api/landing/generate": {
+      "status": 405,
+      "ms": 16
+    },
+    "GET /api/landing/media": {
+      "status": 405,
+      "ms": 15
+    },
+    "GET /api/landing/product": {
+      "status": 405,
+      "ms": 61
+    },
+    "GET /api/landing/source": {
+      "status": 405,
+      "ms": 17
+    },
+    "POST /api/layers": {
+      "status": 401,
+      "ms": 21
+    },
+    "GET /api/library/load": {
+      "status": 401,
+      "ms": 19
+    },
+    "POST /api/model/probe": {
+      "status": 401,
+      "ms": 16
+    },
+    "POST /api/orders/status": {
+      "status": 401,
+      "ms": 26
+    },
+    "POST /api/playground": {
+      "status": 401,
+      "ms": 23
+    },
+    "GET /api/plugins": {
+      "status": 405,
+      "ms": 15
+    },
+    "GET /api/products/sync": {
+      "status": 401,
+      "ms": 16
+    },
+    "GET /api/report": {
+      "status": 401,
+      "ms": 22
+    },
+    "POST /api/search/probe": {
+      "status": 401,
+      "ms": 16
+    },
+    "GET /api/social": {
+      "status": 200,
+      "ms": 20
+    }
   },
-  "GET /studio": {
-    "status": 200,
-    "ms": 94
-  },
-  "GET /dashboard": {
-    "status": 200,
-    "ms": 43
-  },
-  "GET /ceo": {
-    "status": 200,
-    "ms": 56
-  },
-  "GET /plan": {
-    "status": 200,
-    "ms": 60
-  },
-  "GET /queue": {
-    "status": 200,
-    "ms": 62
-  },
-  "GET /obs": {
-    "status": 200,
-    "ms": 43
-  },
-  "GET /flags": {
-    "status": 200,
-    "ms": 48
-  },
-  "GET /agents": {
-    "status": 200,
-    "ms": 38
-  },
-  "GET /assets": {
-    "status": 200,
-    "ms": 71
-  },
-  "GET /schedules": {
-    "status": 200,
-    "ms": 44
-  },
-  "GET /org": {
-    "status": 200,
-    "ms": 63
-  },
-  "GET /ui": {
-    "status": 200,
-    "ms": 38
-  },
-  "GET /reasoning": {
-    "status": 200,
-    "ms": 81
-  },
-  "GET /workflow": {
-    "status": 200,
-    "ms": 34
-  },
-  "GET /dsl": {
-    "status": 200,
-    "ms": 46
-  },
-  "GET /clients": {
-    "status": 200,
-    "ms": 21
-  },
-  "GET /team": {
-    "status": 200,
-    "ms": 27
-  },
-  "GET /onboarding": {
-    "status": 200,
-    "ms": 20
-  },
-  "GET /peers": {
-    "status": 200,
-    "ms": 22
-  },
-  "GET /ab": {
-    "status": 200,
-    "ms": 23
-  },
-  "GET /plugins": {
-    "status": 200,
-    "ms": 44
-  },
-  "GET /api/version": {
-    "status": 200,
-    "ms": 63
-  },
-  "POST /api/run": {
-    "status": 401,
-    "ms": 76
-  },
-  "POST /api/jobs/tick": {
-    "status": 401,
-    "ms": 36
-  },
-  "POST /api/schedules/tick": {
-    "status": 401,
-    "ms": 16
-  },
-  "POST /api/landing/preview": {
-    "status": 405,
-    "ms": 19
-  },
-  "POST /api/landing/publish": {
-    "status": 401,
-    "ms": 24
-  },
-  "POST /api/landing/order": {
-    "status": 400,
-    "ms": 32
-  },
-  "GET /api/landing/templates": {
-    "status": 401,
-    "ms": 22
-  }
+  "skipped": [
+    {
+      "path": "/l/[id]",
+      "reason": "مسار متغيّر — محتاج id، فمش بيتقاس من غير واحد"
+    },
+    {
+      "path": "/orders/[id]",
+      "reason": "مسار متغيّر — محتاج id، فمش بيتقاس من غير واحد"
+    }
+  ]
 }
