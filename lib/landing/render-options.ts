@@ -580,7 +580,13 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     err_qty: pageText(copy, "form.err_qty"),
     ship_unknown: pageText(copy, "form.ship_unknown"),
     ship_free: pageText(copy, "form.ship_free"),
+    after: pageText(copy, "form.after"),
   })};
+  function safeText(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
   var SHIP = ${JSON.stringify(SHIP_MAP)};
   function currentBundle() {
     var radio = form.querySelector('input[name="bundle"]:checked');
@@ -699,7 +705,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
           if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
           if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }
         } catch (e) { /* a pixel that cannot fire never blocks the order */ }
-        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام.</p></div>';
+        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline">' + String(MSG.after || "").replace("{phone}", safeText(data.phone)) + '</p></div>';
         sticky.classList.remove("show");
       } else { msg.className = "msg err"; msg.textContent = json.message || MSG.failed; }
     } catch (error) { msg.className = "msg err"; msg.textContent = MSG.offline; }
