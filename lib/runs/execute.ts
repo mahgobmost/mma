@@ -158,14 +158,16 @@ for (const key of ["agent_11", "agent_15"]) {
   ];
 }
 
-// The two stages that build a table say so once, in the shape a small model can hold: a JSON
-// object per row, its keys naming the columns. The separators are the code's problem.
+// The two stages that build a table say so once, in the shape a small model can hold and a
+// person can read: one row per line, its cells separated by "|". A JSON object per row was the
+// old shape and it cost every row its score — the judge caps raw JSON inside a text field at 4,
+// and the copy is read by a person, so the row is text from the start.
 for (const key of ["agent_14", "agent_15"]) {
   STAGE_CONTRACT[key] = [
     ...(STAGE_CONTRACT[key] ?? []),
-    "لو المخرج جدول: كل سطر في recommendations يبقى JSON object في سطر واحد، ومفاتيحه هي أسماء الخانات.",
-    "شكل مقبول: {\"الخانة\": \"القيمة\", \"الخانة التانية\": \"القيمة\"} — من غير أي كلام قبله أو بعده.",
-    "الفاصل «←» مقبول برضه، بس JSON أوضح ومفيش خانات بتضيع.",
+    "لو المخرج جدول: كل سطر في recommendations يبقى صف واحد، والخانات مفصولة بـ «|» — من غير JSON ومن غير أقواس.",
+    "شكل مقبول: الهوك | الجسم | الدليل | الطلب | القناة | الرحلة | الشكل",
+    "سطر فيه كائن JSON مرفوض: الجدول بيتقرا بعين بشر، والـJSON بيمنع ده.",
   ];
 }
 
@@ -301,48 +303,28 @@ export function stageViolations(
   }
 
   // The creative matrix and the copy table are tables. A paragraph is not a table, and a
-  // model that writes one loses every row. Two shapes are accepted: a line separated with
-  // "←", or a JSON object whose keys name the columns — the second is what a small model can
-  // actually hold, and the shape is the code's business, not the model's.
+  // model that writes one loses every row. Two shapes are accepted: cells separated with "|",
+  // or the older "←". A JSON object anywhere in the row is refused: it is the machine's shape
+  // inside a text field, the judge caps it at 4, and a person cannot read the table afterwards.
   if (agentKey === "agent_14" || agentKey === "agent_15") {
     const need = agentKey === "agent_14" ? 3 : 6;
     const rows = output.recommendations.filter((r) => String(r).trim());
+    const jsonRow = (line: string): boolean => /\{[^{}]*"[^"]+"\s*:/.test(String(line));
     const columnsIn = (line: string): number => {
       const text = String(line).trim();
-      // The row's tags usually sit after the object, so the object is found inside the line
-      // rather than at its start.
-      const open = text.indexOf("{");
-      const close = text.lastIndexOf("}");
-      if (open >= 0 && close > open) {
-        try {
-          const parsed = JSON.parse(text.slice(open, close + 1)) as Record<string, unknown>;
-          return Object.keys(parsed).length;
-        } catch {
-          return 0;
-        }
-      }
+      if (jsonRow(text)) return 0;
+      const pipes = (text.match(/\|/g) ?? []).length;
+      if (pipes > 0) return pipes + 1;
       return (text.match(/←/g) ?? []).length + 1;
     };
     const bad = rows.filter((r) => columnsIn(r) < need + 1);
     if (!rows.length) out.push(`missing_table_rows: المرحلة دي لازم تطلع جدول في recommendations.`);
     else if (bad.length) {
-      // Name the missing keys, not just the count: a retry that is told «5 rows are wrong» guesses,
-      // and a retry that is told which key is missing writes it.
-      const expected = ["الهوك", "الجسم", "الدليل", "الطلب", "القناة", "الرحلة", "الشكل"];
+      // The first bad row is quoted back: a retry that is told «5 rows are wrong» guesses, and a
+      // retry that sees its own row knows what to rewrite.
       const first = String(bad[0]).trim();
-      const open = first.indexOf("{");
-      const close = first.lastIndexOf("}");
-      let detail = "";
-      if (open >= 0 && close > open) {
-        try {
-          const parsed = JSON.parse(first.slice(open, close + 1)) as Record<string, unknown>;
-          const missingKeys = expected.filter((key) => !(key in parsed));
-          if (missingKeys.length) detail = ` — السطر الأول ناقص: ${missingKeys.join(" · ")}`;
-        } catch {
-          detail = "";
-        }
-      }
-      out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات — إما مفصولة بـ«←» أو JSON object بمفاتيح (${first.slice(0, 60)})${detail}.`);
+      const why = jsonRow(first) ? "سطر فيه JSON — اكتب الخانات مفصولة بـ«|" : `${columnsIn(first) - 1} خانة بدل ${need + 1}`;
+      out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«|» (${why}) — السطر الأول: ${first.slice(0, 80)}`);
     }
   }
 

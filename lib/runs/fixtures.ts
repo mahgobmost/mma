@@ -89,7 +89,7 @@ export function compliantOutput(agent: string): AgentOutput {
       break;
     case "agent_15":
       out.recommendations = [
-        `${JSON.stringify({ الهوك: "س", الجسم: "ص", الدليل: "ع", الطلب: "ف", القناة: "إنستجرام", الرحلة: "واعي", الشكل: "ريلز" })} ${TAGS}`,
+        `س | ص | ع | ف | إنستجرام | واعي | ريلز ${TAGS}`,
       ];
       break;
     case "agent_17":
