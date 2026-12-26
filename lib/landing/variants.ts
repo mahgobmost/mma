@@ -1,0 +1,133 @@
+// Ready-made pages, one press each.
+//
+// A variant is not a sentence: it is a whole page the merchant can publish as it lands — the settings
+// that shape it and the words it prints. The words are Egyptian Arabic written for a shopkeeper who
+// sells cash on delivery, not a translation of an English template, and they carry no numbers at all:
+// every figure on the page comes from the store's own product data, so a variant can never invent a
+// price, a rating or a count.
+import type { SectionKey } from "./options";
+
+export type PageVariant = {
+  key: string;
+  label: string;
+  /** What this page is for, in the merchant's own words. */
+  note: string;
+  /** The settings the page ships with. */
+  settings: Record<string, string | number | boolean | string[]>;
+  /** The words it prints: the schema's own `t_*` and `x_*` keys. */
+  texts: Record<string, string>;
+};
+
+export const PAGE_VARIANTS: PageVariant[] = [
+  {
+    key: "direct",
+    label: "عرض مباشر",
+    note: "أقصر طريق: السعر والعرض والزرار — للترافيك اللي جاي من إعلان",
+    settings: { orderPreset: "shortPath", hero: "full", proof: "quote", faq: "accordion", cta: "sticky" },
+    texts: {
+      t_headline: "وصل حديثًا وبسعر يفرّح",
+      t_subhead: "بتشوفيه قبل ما تدفعي — والدفع عند الاستلام",
+      t_cta: "اطلبي دلوقتي",
+      t_b1: "بيوصل لباب البيت",
+      t_b2: "بتفتحيه وتتفرجي عليه الأول",
+      t_b3: "لو مش عاجبك ترجعيه",
+      t_faq1q: "الدفع إزاي؟",
+      t_faq1a: "بتدفعي للمندوب لما يوصلك، بعد ما تشوفي الطلب.",
+      t_closing: "اطلبي وادفعي لما يوصلك.",
+    },
+  },
+  {
+    key: "doubt",
+    label: "شيل الشك",
+    note: "للترافيك اللي بيسأل قبل ما يشتري: الأسئلة والضمان قبل الفورم",
+    settings: { orderPreset: "faqFirst", proof: "rating", faq: "accordion", policy: "aside" },
+    texts: {
+      t_headline: "قبل ما تطلبي، دي الإجابات",
+      t_subhead: "كل حاجة بتتسأل عنها قبل الطلب — من غير كلام كبير",
+      t_cta: "كمّلي طلبك",
+      t_b1: "الاستبدال متاح لو المقاس مش مظبوط",
+      t_b2: "المندوب بيستنى لما تتأكدي",
+      t_b3: "بنتكلم معاكي قبل الشحن",
+      t_faq1q: "ينفع أستبدله؟",
+      t_faq1a: "أيوه، خلال المدة المكتوبة في سياسة الاستبدال فوق.",
+      t_closing: "أي سؤال قبل الطلب، كلّمينا.",
+    },
+  },
+  {
+    key: "proof",
+    label: "الدليل الأول",
+    note: "التقييمات فوق: لما يكون عندك تقييم حقيقي على المتجر",
+    settings: { orderPreset: "proofFirst", proof: "rating", showRating: true },
+    texts: {
+      t_headline: "اللي جربه قال إيه",
+      t_subhead: "تقييمات المتجر زي ما هي، من غير كلام من عندنا",
+      t_cta: "اطلبي زي اللي جربه",
+      t_b1: "تقييم من ناس اشترت فعلًا",
+      t_b2: "بترجعي له بعد ما تجربيه",
+      t_b3: "بتحكمي بنفسك",
+      t_faq1q: "التقييم ده منين؟",
+      t_faq1a: "من صفحة المنتج على المتجر، ونفس الرقم زي ما هو.",
+      t_closing: "جربيه وقرري.",
+    },
+  },
+  {
+    key: "bundle",
+    label: "الباقات أول",
+    note: "لما تكون الباقات أوفر: المقارنة والترقية فوق الفورم",
+    settings: { orderPreset: "orderFirst", checkout: "bundleTop", compareColumn: "unit", showSinglePiece: true },
+    texts: {
+      t_headline: "كل ما تاخدي أكتر، القطعة تطلع أرخص",
+      t_subhead: "الباقات جاهزة فوق، وبتشوفي سعر القطعة في كل واحدة",
+      t_cta: "اختاري باقتك",
+      t_b1: "سعر القطعة بيقل مع الباقة",
+      t_b2: "شحن واحد للطلب كله",
+      t_b3: "تقدرى تفتحي الباقة قبل الدفع",
+      t_faq1q: "أنهي باقة أوفر؟",
+      t_faq1a: "شوفي عمود سعر القطعة في المقارنة — الأقل هو الأوفر.",
+      t_closing: "اختاري اللي يناسبك.",
+    },
+  },
+  {
+    key: "whatsin",
+    label: "إيه اللي في العلبة",
+    note: "لما المنتج محتاج يتشرح: العلبة والمواصفات قبل السعر",
+    settings: { orderPreset: "boxFirst", gallery: "grid" },
+    texts: {
+      t_headline: "اعرفي بالظبط هتوصلك إيه",
+      t_subhead: "العلبة والمواصفات مكتوبة، من غير مفاجآت",
+      t_cta: "اطلبي العلبة",
+      t_b1: "كل حاجة في العلبة مكتوبة",
+      t_b2: "المواصفات من صفحة المنتج",
+      t_b3: "بتوصلك زي ما هي",
+      t_faq1q: "العلبة فيها إيه؟",
+      t_faq1a: "كل اللي مكتوب في قسم العلبة فوق، من غير زيادة.",
+      t_closing: "شوفيها، وبعدين قرري.",
+    },
+  },
+  {
+    key: "trust",
+    label: "الثقة والضمان",
+    note: "للطلب الكبير أو الغالي: الضمان والسياسات قبل الزرار",
+    settings: { orderPreset: "trustFirst", policy: "accordion", footer: "wide" },
+    texts: {
+      t_headline: "بتطلبي وانت مطمنة",
+      t_subhead: "ضمان واستبدال وسياسات مكتوبة، مش كلام",
+      t_cta: "اطلبي وانت مطمنة",
+      t_b1: "الضمان مكتوب قبل الطلب",
+      t_b2: "الاستبدال له مدة واضحة",
+      t_b3: "بنتكلم معاكي قبل الشحن",
+      t_faq1q: "الضمان بيغطي إيه؟",
+      t_faq1a: "اللي مكتوب في قسم الضمان فوق، ومن غير زيادة.",
+      t_closing: "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.",
+    },
+  },
+];
+
+export const PAGE_VARIANTS_MAP: Record<string, PageVariant> = Object.fromEntries(PAGE_VARIANTS.map((variant) => [variant.key, variant]));
+
+export function pageVariant(key: string): PageVariant | undefined {
+  return PAGE_VARIANTS_MAP[key];
+}
+
+/** The sections a variant cannot switch on by itself: they need a file or a link only the merchant has. */
+export const VARIANT_NEEDS_MERCHANT_DATA: SectionKey[] = ["video", "upsell"];
