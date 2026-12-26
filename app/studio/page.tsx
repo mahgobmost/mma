@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIELDS, GROUPS, TYPE_ELEMENTS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
 import { BLOCK_BY_KEY } from "@/lib/landing/blocks";
+import { upsellUnavailableNote, type StoreProduct } from "@/lib/landing/store-products";
 import { STORE_PRESET, suggestionsFor } from "@/lib/landing/storePreset";
 import { FONTS, ORDER_PRESETS } from "@/lib/landing/options";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
@@ -130,6 +131,70 @@ function dateHint(key: string, value: string): { tone: "bad" | "muted"; text: st
   return { tone: "bad", text: `التاريخ مش مفهوم — اكتبه 26/12/2026 21:00 أو 2026-12-26T21:00. ${when}` };
 }
 
+// The product picker: it reads the merchant's own catalogue from the panel's route and shows what her
+// store states — the active products by default, the hidden ones only when she asks for them, and a
+// note when the one she picked is no longer available. A control that draws nothing is not a feature,
+// and a hidden product is never offered as if it were on sale.
+function EntityPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [rows, setRows] = useState<StoreProduct[] | null>(null);
+  const [failed, setFailed] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
+  const load = () => {
+    setFailed("");
+    fetch("/api/studio/products")
+      .then((response) => response.json())
+      .then((data: { products?: StoreProduct[]; code?: string }) => {
+        if (Array.isArray(data.products)) {
+          setRows(data.products);
+          return;
+        }
+        setRows([]);
+        setFailed(data.code === "no_workspace" ? "مفيش مساحة عمل مربوطة بحسابك" : "مش قادر أقرا منتجات المتجر دلوقتي");
+      })
+      .catch(() => {
+        setRows([]);
+        setFailed("مش قادر أقرا منتجات المتجر دلوقتي");
+      });
+  };
+  useEffect(() => {
+    load();
+  }, []);
+  const all = rows ?? [];
+  const shown = all.filter((product) => showHidden || product.active);
+  // The product she already picked stays visible even when it is hidden, so the panel can say why the
+  // section is not on the page instead of showing an empty choice with no reason.
+  const picked = all.find((product) => product.id === value);
+  const list = picked && !shown.some((product) => product.id === picked.id) ? [picked, ...shown] : shown;
+  const note = upsellUnavailableNote(value, all);
+  return (
+    <div>
+      <select value={value} onChange={(event) => onChange(event.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }}>
+        <option value="">— هكتب الاسم والسعر واللينك بالإيد —</option>
+        {list.map((product) => (
+          <option key={product.id} value={product.id}>
+            {product.active ? "" : "مخفي · "}
+            {product.name}
+            {product.displayedPrice === null ? "" : ` — ${product.displayedPrice} ${product.currency ?? ""}`.trimEnd()}
+          </option>
+        ))}
+      </select>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 400 }}>
+          <input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} />
+          اعرض المخفي
+        </label>
+        <button type="button" onClick={load} style={{ font: "inherit", fontSize: 12, padding: "4px 10px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", minHeight: 32 }}>
+          حدّث القايمة
+        </button>
+        {rows === null ? <small style={{ color: "#5a6472" }}>بقرا منتجات متجرك…</small> : null}
+        {rows !== null && all.length === 0 && !failed ? <small style={{ color: "#5a6472" }}>مفيش منتجات متجر مقروءة لسه</small> : null}
+      </div>
+      {note ? <small style={{ display: "block", marginTop: 4, color: "#a11", fontWeight: 400 }}>{note}</small> : null}
+      {failed ? <small style={{ display: "block", marginTop: 4, color: "#a11", fontWeight: 400 }}>{failed}</small> : null}
+    </div>
+  );
+}
+
 function Control({ field, value, onChange, placeholder }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void; placeholder?: string }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
@@ -146,6 +211,9 @@ function Control({ field, value, onChange, placeholder }: { field: Field; value:
       if (pending.current) window.clearTimeout(pending.current);
     };
   }, [value]);
+  if (field.type === "entity") {
+    return <EntityPicker value={String(value ?? "")} onChange={(next) => onChange(next)} />;
+  }
   if (field.key === "font") {
     return <FontPicker value={String(value)} onChange={onChange} />;
   }
