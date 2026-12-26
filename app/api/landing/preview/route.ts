@@ -1,12 +1,12 @@
 // The editor's live preview: the same page the publisher would build, rendered from a stored
 // page's own facts and words with a different set of options, and never stored.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides } from "../../../../lib/landing/copy";
+import { publicReader } from "../../../../lib/landing/public-reader";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
@@ -107,21 +107,18 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   if (!id) return new Response("missing id", { status: 400 });
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sb = publicReader();
   const read = await sb.from("landing_pages").select("workspace_id,body").eq("id", id).maybeSingle();
   const page = read.data as { workspace_id?: string; body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null;
   const body = page?.body;
   if (!body?.slots || !body?.facts) return new Response("source page not found", { status: 404 });
 
-  // The shipping table the form will show. The preview is opened by anyone holding the page id, so the
-  // rates are read with the service key when the environment has one — a preview must not disagree with
-  // the published page about what delivery costs. Without the key the rates stay at the page's own
-  // published numbers, which is what the merchant already saw.
-  const serviceKey = (process.env.SUPABASE_SERVICE_KEY ?? "").trim();
-  const reader = serviceKey ? createClient(SUPABASE_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) : sb;
+  // The shipping table the form will show. The preview is opened by anyone holding the page id, so it
+  // is read with the same server-side reader as the page itself — a preview must not disagree with the
+  // published page about what delivery costs.
   let shipping: Record<string, number> | undefined;
   if (page?.workspace_id) {
-    const rates = await reader.from("shipping_rates").select("governorate,price").eq("workspace_id", page.workspace_id);
+    const rates = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", page.workspace_id);
     if (!rates.error) shipping = rateMap(rates.data as ShippingRow[] | null);
   }
 

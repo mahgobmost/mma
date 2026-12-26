@@ -3,7 +3,8 @@
 // never a zero dressed up as data.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { STATUSES, money } from "@/lib/orders/status";
-import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { AuthGuard } from "@/components/auth-guard";
+import { Shell } from "@/components/shell";
 
 type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
 
@@ -147,15 +148,14 @@ export default function DashboardPage() {
   );
 
   return (
-    <div style={{ direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", padding: 16, background: "#f4f6fa", minHeight: "100vh" }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>داشبورد الأوردرات</h1>
+    <AuthGuard>
+      <Shell title="الأوردرات">
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
         {[7, 30].map((option) => (
           <button key={option} onClick={() => setDays(option)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: days === option ? "#00163A" : "#fff", color: days === option ? "#fff" : "#00163A", font: "inherit", cursor: "pointer" }}>
             آخر {option} يوم
           </button>
         ))}
-        <WorkspaceSwitcher />
         <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "none", background: "#0b7a3b", color: "#fff", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير Sheets
         </button>
@@ -254,6 +254,7 @@ export default function DashboardPage() {
           </div>
         </>
       )}
-    </div>
+      </Shell>
+    </AuthGuard>
   );
 }

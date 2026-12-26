@@ -20,7 +20,7 @@ export default function SignupPage() {
     const { data, error } = await supabase().auth.signUp({ email, password });
     setBusy(false);
     if (error) setError("مقدرناش ننشئ الحساب: " + error.message);
-    else if (data.session) router.replace("/dashboard/");
+    else if (data.session) router.replace("/onboarding/");
     else setMsg("تم إنشاء الحساب. محتاج تأكيد الإيميل قبل الدخول.");
   }
 

@@ -5,8 +5,8 @@
 // page itself lists and the delivery rate the merchant set for that governorate. A number the server
 // cannot derive is refused with a reason — an order is never stored with an invented total.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { isConfigured } from "../../../../lib/config";
+import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sb = publicReader();
 
   // Whose order is this, and what does this page charge? Both answers come from the page's own row,
   // read here, server-side, because the browser could say anything.
