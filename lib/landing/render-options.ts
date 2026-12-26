@@ -690,7 +690,19 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     var data = Object.fromEntries(new FormData(form).entries());
-    var label = bundle ? bundle.options[bundle.selectedIndex].text.split(" — ")[0] : MSG.bundle;
+    // Which bundle did she actually pick? The list shape answers with its selected option; the
+    // card shape has no list at all, so the answer is the checked card's own name. Falling back to a
+    // generic word here would leave the merchant unable to tell one piece from two.
+    var label = MSG.bundle;
+    if (bundle) {
+      label = bundle.options[bundle.selectedIndex].text.split(" — ")[0];
+    } else {
+      var picked = form.querySelector('input[name="bundle"]:checked');
+      var card = picked ? picked.closest("label") : null;
+      var cardName = card ? card.querySelector("b") : null;
+      var text = cardName ? cardName.textContent : (card ? card.textContent : "");
+      if (text && text.trim()) label = text.trim();
+    }
     var clean = validate();
     if (!clean) { msg.hidden = true; var first = form.querySelector(".err:not([hidden])"); if (first) first.scrollIntoView({ block: "center" }); return; }
     msg.hidden = false; msg.className = "msg"; msg.textContent = MSG.sending;

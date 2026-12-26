@@ -16,7 +16,7 @@ type Row = {
   project_id: string | null;
   headline: string | null;
   campaign_promise: string | null;
-  body: { html?: string; slots?: Record<string, string> } | null;
+  body: { html?: string; slots?: Record<string, string>; backup?: { at?: string } | null } | null;
   created_at: string;
 };
 
@@ -51,6 +51,29 @@ function Pages() {
   useEffect(() => { void load(); }, [load]);
 
   const stale = useMemo(() => rows.filter((row) => !(row.body?.html ?? "").includes(CURRENT_FORM)), [rows]);
+
+  // The way back. A republish keeps the page it replaced, and this puts that page back.
+  async function restore(ids: string[]) {
+    if (!ids.length) return;
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      const res = await fetch("/api/landing/republish", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ restore: true, ids }),
+      });
+      const body = (await res.json()) as { ok?: boolean; updated?: number; skipped?: Array<{ id: string; reason: string }>; message?: string; code?: string };
+      if (!res.ok || !body.ok) { setError(body.message ?? body.code ?? "الرجوع ماحصلش."); return; }
+      const skipped = body.skipped ?? [];
+      setNote(`اترجّعت ${toArabicDigits(String(body.updated ?? 0))} صفحة للنسخة اللي قبل النشر.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت: ${skipped[0]!.reason}` : ""}`);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function republish(ids: string[]) {
     if (!ids.length) { setNote("مفيش صفحات محتاجة إعادة نشر."); return; }
@@ -108,11 +131,18 @@ function Pages() {
               <p className="mt-1 text-xs text-muted">
                 {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG"))} · <Link href={`/l/${row.id}`} target="_blank" className="underline">افتح الصفحة</Link>
               </p>
-              {!current && (
-                <button type="button" onClick={() => void republish([row.id])} disabled={busy} className="mt-2 text-xs underline">
-                  أعد نشر الصفحة دي
-                </button>
-              )}
+              <div className="mt-2 flex gap-4">
+                {!current && (
+                  <button type="button" onClick={() => void republish([row.id])} disabled={busy} className="text-xs underline">
+                    أعد نشر الصفحة دي
+                  </button>
+                )}
+                {row.body?.backup && (
+                  <button type="button" onClick={() => void restore([row.id])} disabled={busy} className="text-xs underline">
+                    رجّع النسخة اللي قبل النشر
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

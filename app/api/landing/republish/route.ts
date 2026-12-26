@@ -16,7 +16,8 @@ import { bankFromSlots } from "../preview/route";
 
 export const dynamic = "force-dynamic";
 
-type StoredBody = { slots?: LandingCopy; facts?: ProductFacts; options?: Record<string, unknown>; html?: string };
+type Backup = { html: string; options: Record<string, unknown> | null; at: string };
+type StoredBody = { slots?: LandingCopy; facts?: ProductFacts; options?: Record<string, unknown>; html?: string; backup?: Backup | null };
 type Skipped = { id: string; reason: string };
 
 type Preview = {
@@ -27,6 +28,7 @@ type Preview = {
   content_same: boolean;
   bytes_before: number;
   bytes_after: number;
+  has_backup: boolean;
 };
 
 // What the page says, with the scripts taken out. The form's script is the thing republishing is
@@ -43,11 +45,13 @@ export async function POST(request: Request) {
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  const asked = (await request.json().catch(() => ({}))) as { ids?: string[]; preview?: boolean };
+  const asked = (await request.json().catch(() => ({}))) as { ids?: string[]; preview?: boolean; restore?: boolean };
   const only = Array.isArray(asked.ids) ? asked.ids.filter((id) => typeof id === "string" && id) : [];
   // A preview answers the same questions and writes nothing, so the owner can see the list before
   // thirty live pages move.
   const previewOnly = asked.preview === true;
+  // Going back: a republish keeps the page it replaced, so the change is a swap and not a loss.
+  const restoring = asked.restore === true;
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -69,6 +73,18 @@ export async function POST(request: Request) {
   for (const row of rows) {
     const stored = row.body ?? {};
     if (!stored.html) { skipped.push({ id: row.id, reason: "not_published" }); continue; }
+
+    if (restoring) {
+      if (!stored.backup?.html) { skipped.push({ id: row.id, reason: "no_backup" }); continue; }
+      const back = await sb
+        .from("landing_pages")
+        .update({ body: { ...stored, html: stored.backup.html, options: stored.backup.options ?? stored.options, backup: null } })
+        .eq("id", row.id);
+      if (back.error) { skipped.push({ id: row.id, reason: `write_failed:${back.error.message}` }); continue; }
+      updated.push(row.id);
+      continue;
+    }
+
     if (!stored.slots || !stored.facts) { skipped.push({ id: row.id, reason: "no_slots_or_facts" }); continue; }
 
     if (!ratesByWorkspace.has(row.workspace_id)) {
@@ -87,7 +103,7 @@ export async function POST(request: Request) {
     if (failed.length) {
       const reasons = failed.map((gate) => gate.gate);
       skipped.push({ id: row.id, reason: `gates_failed:${reasons.join(",")}` });
-      if (previewOnly) previews.push({ id: row.id, headline: stored.slots.headline ?? null, has_current_form: stored.html.includes("bundlePrice"), gates_failed: reasons, content_same: false, bytes_before: stored.html.length, bytes_after: 0 });
+      if (previewOnly) previews.push({ id: row.id, headline: stored.slots.headline ?? null, has_current_form: stored.html.includes("bundlePrice"), gates_failed: reasons, content_same: false, bytes_before: stored.html.length, bytes_after: 0, has_backup: !!stored.backup });
       continue;
     }
 
@@ -100,11 +116,15 @@ export async function POST(request: Request) {
         content_same: wordsOf(stored.html) === wordsOf(html),
         bytes_before: stored.html.length,
         bytes_after: html.length,
+        has_backup: !!stored.backup,
       });
       continue;
     }
 
-    const written = await sb.from("landing_pages").update({ body: { ...stored, html, options } }).eq("id", row.id);
+    // The page that was there is kept before it is replaced. Without it a republish is a one-way
+    // door across thirty live links, and nobody agrees to that.
+    const backup: Backup = stored.backup ?? { html: stored.html, options: stored.options ?? null, at: new Date().toISOString() };
+    const written = await sb.from("landing_pages").update({ body: { ...stored, html, options, backup } }).eq("id", row.id);
     if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
     updated.push(row.id);
   }
