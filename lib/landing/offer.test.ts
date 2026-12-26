@@ -46,7 +46,9 @@ describe("the offer block", () => {
     expect(html).toContain('class="pricebox"');
     expect(html).toContain("699");
     expect(html).toContain("1,300");
-    expect(html).toContain("46%-");
+    // The sign goes before the number, and the whole figure is pinned left-to-right: inside an RTL
+    // paragraph the browser reorders "-46%" into "46%-", which reads as a different number.
+    expect(html).toContain('dir="ltr">-46%');
   });
 
   it("keeps the clock out until the merchant sets an end, and out again once it has passed", () => {

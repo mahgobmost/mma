@@ -223,7 +223,11 @@ export function cleanText(text: string, dropped: Set<string>): string {
 const esc = (t: string | null | undefined): string => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // An unknown price prints as nothing. The merchant's rule is that a number without a source is not
 // published, and a landing that says «null ج.م» is worse than one that says nothing.
-const money = (v: number | null | undefined, c: string): string => (v === null || v === undefined || !Number.isFinite(v) ? "" : `${v.toLocaleString("en-US")} ${c}`);
+// The currency is the store's own word for its money, printed exactly as the store sends it. A store
+// that says "ج.م" gets "ج.م", a store that says "EGP" gets "EGP", and a store that sends nothing gets
+// a bare number rather than a symbol this page invented for it — a price in the wrong currency is a
+// wrong price, and the landing page disagreeing with the shop it sells for is the one thing it cannot do.
+const money = (v: number | null | undefined, c: string): string => (v === null || v === undefined || !Number.isFinite(v) ? "" : `${v.toLocaleString("en-US")}${c ? ` ${c}` : ""}`);
 
 
 const BTN_HEIGHT: Record<ButtonSize, string> = { md: "46px", lg: "52px", xl: "58px" };
@@ -314,9 +318,19 @@ export function renderLanding(
   const compareRows: Array<{ label: string; qty: number; price: number }> = [];
   if (o.showSinglePiece !== false && Number.isFinite(facts.price) && facts.price > 0) compareRows.push({ label: T("compare.single"), qty: 1, price: facts.price });
   for (const bundle of facts.bundles) if (bundle.qty > 0 && Number.isFinite(bundle.price) && bundle.price > 0) compareRows.push({ label: bundle.label, qty: bundle.qty, price: bundle.price });
-  const compareSection = compareRows.length >= 2
+  // One row per quantity. A store can list the same piece count twice — two bundles of one piece, or a
+  // one-piece bundle beside the product's own price — and the table would print the same line twice,
+  // which reads like a mistake in the shop's own offer. The cheaper of the two wins, because that is
+  // the one a buyer would be allowed to pick.
+  const byQty = new Map<number, { label: string; qty: number; price: number }>();
+  for (const row of compareRows) {
+    const seen = byQty.get(row.qty);
+    if (!seen || row.price < seen.price) byQty.set(row.qty, row);
+  }
+  const compareFinal = [...byQty.values()].sort((a, b) => a.qty - b.qty);
+  const compareSection = compareFinal.length >= 2
     ? `<section class="compareblock"><h2>${esc(T("compare.title"))}</h2>
-  <table class="cmp"><thead><tr><th>${esc(T("compare.package"))}</th><th>${esc(T("compare.unit_head"))}</th></tr></thead><tbody>${compareRows
+  <table class="cmp"><thead><tr><th>${esc(T("compare.package"))}</th><th>${esc(T("compare.unit_head"))}</th></tr></thead><tbody>${compareFinal
     .map((row) => {
       const unit = Math.round(row.price / row.qty);
       const saved = Math.max(0, Math.round(((facts.price * row.qty - row.price) / (facts.price * row.qty)) * 100));
@@ -499,7 +513,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       // discount as a badge, and the number beside what she saves. Same facts, three first screens.
       const saved = facts.wasPrice && facts.price && facts.wasPrice > facts.price ? facts.wasPrice - facts.price : 0;
       const now = `<div class="now">${esc(money(facts.price, facts.currency))}</div>`;
-      const was = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off">${off}%-</span>` : ""}</div>` : "";
+      const was = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off" dir="ltr">-${off}%</span>` : ""}</div>` : "";
       const stock = o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : "";
       const clock =
         o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now()
@@ -784,7 +798,14 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
    readable on a light product shot as well as a dark one. */
 .hero-overlay{position:relative;display:block;padding:0}
 .hero-overlay .hero-media{position:relative;width:100%;max-width:100%;min-width:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:4/5}
-.hero-overlay .hero-copy{position:absolute;inset-inline:0;bottom:0;z-index:2;color:#fff;text-align:start;padding:18px 16px 20px;background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,.42) 55%,rgba(0,0,0,0))}
+/* The words sit on the photo, so the photo has to give way: a shade that is near-solid behind the price
+   and the button and still present behind the headline, plus a shadow on the letters. A light product
+   shot is the hard case — white text on a white box is not a design, it is an unreadable page. */
+/* The words sit on the picture, so they sit on their own panel: a shade that fades over a photograph
+   is a gamble on the photograph, and a light, busy product shot wins that gamble. The panel is nearly
+   solid, which keeps white text readable on the lightest shot a store can upload. */
+.hero-overlay .hero-copy{position:absolute;inset-inline:0;bottom:0;z-index:2;color:#fff;text-align:start;padding:16px 14px 18px;margin:0 8px 8px;border-radius:calc(var(--radius) - 4px);background:rgba(8,12,20,.86)}
+.hero-overlay .hero-copy h1,.hero-overlay .hero-copy .now,.hero-overlay .hero-copy .btn{text-shadow:0 1px 6px rgba(0,0,0,.65)}
 .hero-overlay .hero-copy .sub{color:rgba(255,255,255,.9)}
 .hero-overlay .hero-copy .now{color:#fff}
 .hero-overlay .hero-copy .was{color:rgba(255,255,255,.78)}
@@ -929,8 +950,8 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
   function renderTotal() {
     var ship = shipValue(), qty = qtyValue() || 1;
     var shipEl = document.getElementById("ship");
-    if (shipEl) shipEl.textContent = ship == null ? MSG.ship_unknown : (ship === 0 ? MSG.ship_free : ship.toLocaleString("en-US") + " " + currency);
-    if (total) total.textContent = (currentBundle() * qty + (ship || 0)).toLocaleString("en-US") + " " + currency;
+    if (shipEl) shipEl.textContent = ship == null ? MSG.ship_unknown : (ship === 0 ? MSG.ship_free : ship.toLocaleString("en-US") + (currency ? " " + currency : ""));
+    if (total) total.textContent = (currentBundle() * qty + (ship || 0)).toLocaleString("en-US") + (currency ? " " + currency : "");
   }
   function setErr(key, text) {
     var el = form.querySelector('[data-err="' + key + '"]');
