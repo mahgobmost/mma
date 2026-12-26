@@ -459,12 +459,12 @@ h2{font-size:22px;margin:0 0 12px}
 .ship{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin:8px 0 0}
 .err{display:block;color:#ff6b6b;font-size:12.5px;font-weight:700;margin-top:4px}
 html{scroll-behavior:smooth}
-.floatcta{position:fixed;inset-inline-end:18px;bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);z-index:60;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;text-decoration:none;font-weight:800;font-size:15px;padding:0 22px;height:52px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.28);opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.floatcta{position:fixed;right:18px;left:auto;bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);z-index:60;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;text-decoration:none;font-weight:800;font-size:15px;padding:0 22px;height:52px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.28);opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
 .floatcta.show{opacity:1;transform:none;pointer-events:auto;animation:breathe 3s ease-in-out infinite}
 @keyframes breathe{0%,100%{box-shadow:0 10px 24px rgba(0,0,0,.26)}50%{box-shadow:0 10px 32px rgba(0,0,0,.42)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.floatcta{transition:none}.floatcta.show{animation:none}}
 body.form-in-view .floatcta{opacity:0!important;transform:translateY(14px)!important;pointer-events:none!important;animation:none!important}
-@media(max-width:760px){.floatcta{inset-inline:12px;bottom:calc(env(safe-area-inset-bottom, 0px) + 12px);height:54px;font-size:16px}}
+@media(max-width:760px){.floatcta{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom, 0px) + 12px);height:54px;font-size:16px}}
 .details .dblock{margin:18px 0}
 .details h3{font-size:17px;margin:0 0 8px}
 .dcards{display:grid;gap:10px;grid-template-columns:1fr 1fr}
