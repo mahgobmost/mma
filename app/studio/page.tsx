@@ -25,7 +25,12 @@ const AREAS: Array<{ key: string; label: string; groups: string[]; note: string 
   { key: "words", label: "النصوص", groups: ["text"], note: "كل كلمة ظاهرة على الصفحة" },
 ];
 
-const areaOf = (groupKey: string): string => AREAS.find((area) => area.groups.includes(groupKey))?.key ?? "identity";
+const areaOf = (groupKey: string): string => {
+  // The page's own words are their own groups (`txt_…`), one per block of the page. They belong to
+  // النصوص; without this they fell through to الهوية and were counted nowhere.
+  if (groupKey.startsWith("txt_")) return "words";
+  return AREAS.find((area) => area.groups.includes(groupKey))?.key ?? "identity";
+};
 
 
 function label(text: string) {
@@ -622,7 +627,7 @@ export default function StudioPage() {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "0 0 10px" }}>
           {AREAS.map((area) => {
             const active = openArea === area.key;
-            const count = FIELDS.filter((field) => area.groups.includes(field.group)).length;
+            const count = FIELDS.filter((field) => areaOf(field.group) === area.key).length;
             return (
               <button
                 key={area.key}
