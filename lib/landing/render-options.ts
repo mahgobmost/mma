@@ -352,18 +352,21 @@ h2{font-size:22px;margin:0 0 12px}
 .slider .dots{position:absolute;bottom:44px;inset-inline:0;display:flex;gap:8px;justify-content:center}
 @media (min-width:900px){.slider{height:340px}}
 /* Full-bleed hero: the photo is the first screen, the words sit on it. */
-.hero-full{position:relative;min-height:600px;padding:0;overflow:hidden}
+.hero-full{position:relative;display:flex;align-items:flex-end;padding:0;overflow:hidden;aspect-ratio:4/5;max-height:78vh}
 .hero-full .hero-media{position:absolute;inset:0;z-index:0}
-.hero-full .hero-media::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(270deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.66) 42%,rgba(0,0,0,.12) 100%)}
+.hero-full .hero-media::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.22) 42%,rgba(0,0,0,.78) 100%)}
 .hero-full .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:#0b0f14}
 .hero-full .slide img{padding:0;object-fit:cover;object-position:center}
 .hero-full .slider figcaption{display:none}
-.hero-full .hero-copy{position:relative;z-index:2;max-width:1000px;margin-inline:auto;padding:78px 20px 92px;color:#fff;text-align:right}
-.hero-full .hero-copy .sub{color:rgba(255,255,255,.86)}
+.hero-full .hero-copy{position:relative;z-index:2;width:100%;max-width:1000px;margin-inline:auto;padding:24px 20px 30px;color:#fff;text-align:center}
+.hero-full .hero-copy .sub{color:rgba(255,255,255,.9)}
+.hero-full .hero-copy .price{justify-content:center}
 .hero-full .hero-copy .price .was{color:rgba(255,255,255,.62)}
+.hero-full .hero-copy .btn{display:block;max-width:420px;margin:14px auto 0}
 .hero-full .slider .snav{width:44px;height:44px;z-index:3;background:rgba(255,255,255,.92)}
-.hero-full .slider .dots{z-index:3;inset-inline:auto;inset-inline-end:24px;bottom:20px}
-@media(max-width:760px){.hero-full{min-height:420px}.hero-full .hero-copy{padding:46px 16px 64px}.hero-full .slider .dots{inset-inline-end:14px;bottom:12px}}
+.hero-full .slider .dots{z-index:3;bottom:auto;top:12px;inset-inline:0;justify-content:center}
+@media(min-width:900px){.hero-full{aspect-ratio:16/9;max-height:none}.hero-full .hero-copy{padding:32px 24px 44px}}
+@media(max-width:760px){.hero-full .hero-copy{padding:18px 16px 24px}}
 .slider .dot{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.6);cursor:pointer;padding:0}
 .slider .dot.is-on{background:#fff}
 @media(prefers-reduced-motion:reduce){.slider .slide{transition:none}}
