@@ -225,6 +225,7 @@ export const FIELDS: Field[] = [
   { key: "footer", label: "الفوتر", group: "blocks", type: "select", options: [{ value: "wide", label: "واسع" }, { value: "simple", label: "بسيط" }], value: "wide" },
   // The comparison is the shop's own packages against each other — no competitor's name, no number
   // that is not the store's. The column that differs is the one the shopper pays by.
+  { key: "videoLayout", label: "شكل الفيديو", group: "blocks", type: "select", options: [{ value: "cinema", label: "فيديو كبير لوحده" }, { value: "split", label: "فيديو جنبه الكلام" }], value: "cinema" },
   { key: "specsLayout", label: "شكل المواصفات", group: "blocks", type: "select", options: [{ value: "table", label: "جدول" }, { value: "cards", label: "كروت" }], value: "table", help: "نفس الصفوف، تتقرأ بالنزول أو بالعرض" },
   { key: "trustLayout", label: "شكل الثقة والضمان", group: "blocks", type: "select", options: [{ value: "strip", label: "سطر واحد" }, { value: "grid", label: "شبكة بعلامات" }], value: "strip" },
   { key: "boxLayout", label: "شكل «إيه في العلبة»", group: "blocks", type: "select", options: [{ value: "columns", label: "كارتين جنب بعض" }, { value: "checklist", label: "قائمة بعلامات" }], value: "columns" },

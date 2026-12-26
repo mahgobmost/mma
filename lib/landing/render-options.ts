@@ -141,6 +141,8 @@ export type RenderOptions = {
   specsLayout?: "table" | "cards";
   trustLayout?: "strip" | "grid";
   boxLayout?: "columns" | "checklist";
+  /** The clip on its own, or beside the words that introduce it. */
+  videoLayout?: "cinema" | "split";
   /** The upsell: a second product the merchant names, prices and links herself. */
   upsellName?: string; upsellPrice?: string; upsellHref?: string;
   /** The demo marker: shown unless the merchant turned it off. */
@@ -205,6 +207,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   specsLayout: "table",
   trustLayout: "strip",
   boxLayout: "columns",
+  videoLayout: "cinema",
 };
 
 const ALLOWED = /[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
@@ -417,8 +420,8 @@ export function renderLanding(
   // A real clip, loaded only when it is on screen: muted, inline, looping, with a still poster as the
   // floor. Reduced motion keeps the poster; a browser that refuses autoplay also keeps the poster.
   const videoSection = o.video
-    ? `<section class="clip"><h2>${esc(T("video.title"))}</h2>
-  <p class="sub">${esc(T("video.line"))}</p>
+    ? `<section class="clip${o.videoLayout === "split" ? " clip-split" : ""}"><div class="clipcopy"><h2>${esc(T("video.title"))}</h2>
+  <p class="sub">${esc(T("video.line"))}</p></div>
   <div class="clipbox" id="clipbox">
     <img class="clipposter" src="${esc(o.videoPoster ?? o.video)}" alt="${esc(facts.name)}" loading="lazy" decoding="async">
     <video class="clipvideo" id="clipvideo" data-src="${esc(o.video)}" poster="${esc(o.videoPoster ?? "")}" muted loop playsinline preload="none" aria-label="${esc(T("video.title"))}"></video>
@@ -615,8 +618,10 @@ html,body{overflow-x:hidden}
 section{padding:22px 0;border-bottom:1px solid var(--line)}
 h1{font-size:30px;line-height:1.4;margin:0 0 8px}
 h2{font-size:22px;margin:0 0 12px}
-.btn:hover{background:var(--btnHoverBg)}
-.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:var(--btn);border-radius:var(--btnr);background:${o.buttonTone === "outline" ? "transparent" : "var(--btnBg)"};color:${o.buttonTone === "outline" ? "var(--btnBg)" : "var(--btnInk)"};border:2px solid var(--accent);font:inherit;font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 18px}
+.btn:hover,.cta:hover{background:var(--btnHoverBg)}
+/* The offer block's own call to action is a button, not a link: it carries the same clothes as .btn,
+   because a page whose primary action is blue underlined text asks the shopper to hunt for it. */
+.btn,.cta{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:var(--btn);border-radius:var(--btnr);background:${o.buttonTone === "outline" ? "transparent" : "var(--btnBg)"};color:${o.buttonTone === "outline" ? "var(--btnBg)" : "var(--btnInk)"};border:2px solid var(--accent);font:inherit;font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 18px}
 .price{display:flex;align-items:baseline;gap:10px;margin:10px 0;flex-wrap:wrap}
 .price .now{font-size:30px;font-weight:800;color:var(--priceNow)}
 .price .was{color:var(--priceWas);text-decoration:line-through}
@@ -667,6 +672,14 @@ h2{font-size:22px;margin:0 0 12px}
 .clip .sub{color:var(--muted);margin:0 0 14px}
 .clipbox{position:relative;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);aspect-ratio:4/5;background:#0b0f14}
 @media(min-width:900px){.clipbox{aspect-ratio:21/9}}
+/* The clip beside its words: on a wide screen the clip keeps the bigger half and the title sits next
+   to it, so the section does not open with two lines of text and then a video below the fold. */
+@media(min-width:900px){
+  .clip-split{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;align-items:center}
+  .clip-split .clipcopy{order:1}
+  .clip-split .clipbox{order:2;aspect-ratio:16/9}
+  .clip-split .clipcopy h2{margin-bottom:6px}
+}
 .clipbox img,.clipbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .clipvideo{opacity:0;transition:opacity .35s ease}
 .clipvideo.is-on{opacity:1}
@@ -797,7 +810,7 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
 #offer .pricerow .savechip{background:var(--offBg);color:var(--offInk);border-radius:999px;padding:3px 12px;font-size:14px;font-weight:800}
 .savechip{display:inline-block;background:var(--offBg);color:var(--offInk);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800}
 #offer .pricerow + .countdown,#offer .pricerow + .stock{margin-top:8px}
-#offer > .cta{display:block;width:100%;max-width:420px;margin:12px auto 0;text-align:center}
+#offer > .cta{display:flex;width:100%;max-width:420px;margin:12px auto 0;text-align:center}
 /* Hero, text over the picture: the words sit on the photo with a shade behind them so they stay
    readable on a light product shot as well as a dark one. */
 .hero-overlay{position:relative;display:block;padding:0}
@@ -830,7 +843,7 @@ ${o.heroAlign === "center" ? `.hero-copy{text-align:center}.hero-copy .price{jus
 ${String(o.featuresColumns) === "3" ? `.iconfeat,.cards{grid-template-columns:repeat(3,1fr)}` : ""}
 /* text never runs past its container, whatever size the merchant picked */
 h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:none;white-space:normal}
-.btn{max-width:100%;overflow-wrap:anywhere}
+.btn,.cta{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
 .cmp{width:100%;border-collapse:collapse;font-size:15px}

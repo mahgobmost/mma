@@ -54,7 +54,7 @@ export const BLOCKS: Block[] = [
     key: "video",
     label: "فيديو المنتج",
     controls: ["video", "videoPoster", "x_video_title"],
-    advanced: ["x_video_line", "x_video_badge"],
+    advanced: ["videoLayout", "x_video_line", "x_video_badge"],
     suggestions: [
       { label: "عنوان «شوفيه وهو شغال»", set: { x_video_title: "شوفيه وهو شغال" } },
       { label: "عنوان «المنتج عن قرب»", set: { x_video_title: "المنتج عن قرب" } },

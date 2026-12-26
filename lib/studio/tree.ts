@@ -39,6 +39,7 @@ const LABELS: Record<string, string> = {
   specsLayout: "شكل المواصفات",
   trustLayout: "شكل الثقة",
   boxLayout: "شكل العلبة",
+  videoLayout: "شكل الفيديو",
   headlineIndex: "نسخة العنوان",
   subheadIndex: "نسخة السطر",
   ctaIndex: "نسخة الزرار",

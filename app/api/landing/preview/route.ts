@@ -74,6 +74,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     upsellPrice: params.get("upsellPrice") ?? "",
     upsellHref: params.get("upsellHref") ?? "",
     offerLayout: (["card", "save"].includes(params.get("offerLayout") ?? "") ? params.get("offerLayout") : "wide") as RenderOptions["offerLayout"],
+    videoLayout: (params.get("videoLayout") === "split" ? "split" : "cinema") as RenderOptions["videoLayout"],
     specsLayout: (params.get("specsLayout") === "cards" ? "cards" : "table") as RenderOptions["specsLayout"],
     trustLayout: (params.get("trustLayout") === "grid" ? "grid" : "strip") as RenderOptions["trustLayout"],
     boxLayout: (params.get("boxLayout") === "checklist" ? "checklist" : "columns") as RenderOptions["boxLayout"],

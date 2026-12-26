@@ -55,6 +55,8 @@ const PRECONDITION: Record<string, Record<string, string | number | boolean | st
   x_video_line: { video: "https://example.invalid/clip.mp4" },
   x_video_badge: { video: "https://example.invalid/clip.mp4" },
   videoPoster: { video: "https://example.invalid/clip.mp4" },
+  // The video shape only exists once there is a clip to shape, so the guard has to supply one.
+  videoLayout: { video: "https://example.invalid/clip.mp4" },
   upsellName: { upsellHref: "https://example.invalid/other" },
   upsellPrice: { upsellName: "منتج تاني", upsellHref: "https://example.invalid/other" },
   upsellHref: { upsellName: "منتج تاني" },
