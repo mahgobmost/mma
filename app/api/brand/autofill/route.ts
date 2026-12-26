@@ -16,6 +16,7 @@ import { fillPlanFromAudit, type BrandProposal } from "../../../../lib/brand/aut
 import { fillPlanFromSearch } from "../../../../lib/brand/search-fill";
 import { extractInputFields, type FieldDef } from "../../../../lib/brand/inputs";
 import { brainQueries, searchWeb, type SearchOutcome } from "../../../../lib/analyze/search";
+import { buildProposalRow, countAutofill, type AutofillAttempt } from "../../../../lib/brand/proposal-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -183,50 +184,71 @@ export async function POST(request: Request) {
     .eq("proposed_by", "autofill:site")
     .eq("status", "pending");
 
-  let written = 0;
-  let autoApproved = 0;
-  const writeErrors: Array<{ field: string; error: string }> = [];
+  // Who is deciding, for the rows that are approved on the spot. An `approved` row without a
+  // decider is refused by the table's own rule, and that refusal was what silently dropped six rows
+  // while the report still counted them.
+  const actor = (await sb.auth.getUser()).data.user?.id ?? null;
+  const decidedAt = new Date().toISOString();
+  const attempts: AutofillAttempt[] = [];
 
   for (const p of proposals) {
     const [section, ...rest] = p.field.split(".");
     const fieldKey = rest.join(".");
-    let status: "approved" | "pending" = "pending";
-    if (autoApprove(p)) {
-      const { error } = await sb.rpc("bb_write", {
+    // A proposal with no claim tag cannot be stored: the table only knows FACT and INFERENCE here,
+    // and a value nobody can weigh is worse than a named gap.
+    const claimTag = p.tag === "FACT" || p.tag === "INFERENCE" ? p.tag : null;
+    if (!claimTag) {
+      attempts.push({ field: p.field, wroteBrain: false, wroteRow: false, autoApproved: false, error: "tag مش معروف" });
+      continue;
+    }
+    const approved = autoApprove(p);
+    let wroteBrain = false;
+    let wroteRow = false;
+    let error: string | undefined;
+
+    if (approved) {
+      const { error: brainError } = await sb.rpc("bb_write", {
         p_project: projectId,
         p_section: section,
         p_field: fieldKey,
         p_item: "default",
         p_value: p.value,
-        p_tag: p.tag,
+        p_tag: claimTag,
         p_source: `${pastedSource ?? p.sourceUrl} — «${(p.quote ?? "").slice(0, 300)}»`,
         p_confidence: "high",
         p_reason: "اقتباس حرفي من صفحة البراند — اعتماد تلقائي",
         p_author: "autofill:site",
       });
-      if (error) {
-        writeErrors.push({ field: p.field, error: error.message });
-      } else {
-        status = "approved";
-        autoApproved += 1;
-      }
+      wroteBrain = !brainError;
+      if (brainError) error = brainError.message;
     }
-    const inserted = await sb.from("brand_brain_proposals").insert({
-      workspace_id: projectRow.workspace_id,
-      organization_id: projectRow.organization_id,
-      project_id: projectId,
-      run_id: null,
-      run_stage_id: null,
-      field: p.field,
-      value: p.value,
-      tag: p.tag,
-      source: pastedSource ?? (p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null),
-      rationale: p.tag === "INFERENCE" ? `استنتاج من كوبي الصفحة: «${(p.quote ?? "").slice(0, 160)}»` : null,
-      proposed_by: "autofill:site",
-      status,
-    });
-    if (!inserted.error) written += 1;
+
+    const inserted = await sb.from("brand_brain_proposals").insert(
+      buildProposalRow({
+        workspaceId: projectRow.workspace_id,
+        organizationId: projectRow.organization_id,
+        projectId,
+        field: p.field,
+        value: p.value,
+        tag: claimTag,
+        source: pastedSource ?? (p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null),
+        rationale: claimTag === "INFERENCE" ? `استنتاج من كوبي الصفحة: «${(p.quote ?? "").slice(0, 160)}»` : null,
+        proposedBy: "autofill:site",
+        approved,
+        decidedBy: actor,
+        decidedAt,
+      }),
+    );
+    wroteRow = !inserted.error;
+    if (inserted.error) error = error ? `${error} · ${inserted.error.message}` : inserted.error.message;
+
+    attempts.push({ field: p.field, wroteBrain, wroteRow, autoApproved: approved, error });
   }
+
+  const counts = countAutofill(attempts);
+  const written = counts.written;
+  const autoApproved = counts.autoApproved;
+  const writeErrors = counts.failures.map((failure) => ({ field: failure.field, error: failure.error ?? "لم تتكتب" }));
 
   const missingFields = plan.proposals.filter((p) => p.tag === "MISSING").map((p) => ({ field: p.field, reason: p.missingReason }));
 
@@ -236,7 +258,7 @@ export async function POST(request: Request) {
     fromPastedText: Boolean(pastedSource),
     written,
     autoApproved,
-    pendingReview: proposals.length - autoApproved,
+    pendingReview: counts.pendingReview,
     writeErrors,
     filled: plan.filled,
     missing: plan.missing,

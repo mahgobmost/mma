@@ -3,18 +3,24 @@
 //
 // The brain is what every screen reads, and until now it could only be filled by pulling a live site
 // or approving a proposal — there was no way to type a value in. The ten fields that decide whether a
-// page can be built at all come first; the rest of the catalogue is behind «متقدم». Every write goes
-// through `bb_write`, the one sanctioned path, tagged as written by the owner.
+// page can be built at all come first; the rest of the catalogue is behind «متقدم».
+//
+// A merchant types a product name and a price. She does not type JSON, so a list field is drawn as
+// the columns it actually has — name, price, before-discount — and the array is assembled here. Every
+// write goes through `bb_write`, the one sanctioned path, tagged as written by the owner.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
 
 type Values = Record<string, unknown>;
+type Row = Record<string, string>;
+type Rows = Record<string, Row[]>;
+
+type ListField = { key: string; label: string; columns: Array<{ key: string; label: string }> };
 
 const CORE: Array<{ key: string; label: string; hint: string; multiline?: boolean }> = [
   { key: "company.brand_name", label: "اسم البراند", hint: "الاسم اللي بيظهر للعميل" },
   { key: "company.website", label: "رابط المتجر", hint: "اللينك اللي بيشتري منه" },
-  { key: "products.products", label: "المنتج والسعر", hint: "JSON: [{\"name\":\"…\",\"price\":\"699\",\"was_price\":\"1300\"}]", multiline: true },
   { key: "audience.persona", label: "الجمهور", hint: "مين العميل الأساسي بسلوكه", multiline: true },
   { key: "audience.pains", label: "أكبر الآلام", hint: "أهم ٥ آلام، واحد في كل سطر", multiline: true },
   { key: "offers.offers", label: "العرض", hint: "العرض اللي بيتباع فعلًا", multiline: true },
@@ -25,8 +31,27 @@ const CORE: Array<{ key: string; label: string; hint: string; multiline?: boolea
 ];
 
 const ALL_FIELDS = BRAND_BRAIN_SECTIONS.flatMap((section) =>
-  section.fields.map((field) => ({ key: `${section.key}.${field.key}`, label: `${section.label} · ${field.label}`, type: field.type })),
+  section.fields.map((field) => ({
+    key: `${section.key}.${field.key}`,
+    label: `${section.label} · ${field.label}`,
+    type: field.type,
+    columns: field.columns ?? [],
+  })),
 );
+
+/** The product row a merchant actually fills: what it is, what it costs, what it cost before. */
+const PRODUCT_COLUMNS = [
+  { key: "name", label: "اسم المنتج" },
+  { key: "price", label: "السعر" },
+  { key: "was_price", label: "قبل الخصم" },
+];
+
+const LIST_FIELDS: ListField[] = ALL_FIELDS.filter((field) => field.type === "list").map((field) => ({
+  key: field.key,
+  label: field.label,
+  columns: field.key === "products.products" ? PRODUCT_COLUMNS : field.columns,
+}));
+
 const CORE_KEYS = new Set(CORE.map((field) => field.key));
 
 function asInput(value: unknown): string {
@@ -35,15 +60,38 @@ function asInput(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
+function toRows(value: unknown, columns: Array<{ key: string }>): Row[] {
+  let items: unknown[] = [];
+  if (Array.isArray(value)) items = value;
+  else if (typeof value === "string" && value.trim().startsWith("[")) {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      if (Array.isArray(parsed)) items = parsed;
+    } catch {
+      items = [];
+    }
+  }
+  const rows = items
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+      const row: Row = {};
+      for (const [key, cell] of Object.entries(record)) row[key] = cell === null || cell === undefined ? "" : String(cell);
+      return row;
+    });
+  return rows.length ? rows : [Object.fromEntries(columns.map((column) => [column.key, ""]))];
+}
+
 export function BrainEditor({ projectId }: { projectId: string }) {
   const [values, setValues] = useState<Values>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<Rows>({});
+  const [tags, setTags] = useState<Record<string, string>>({});
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
-  const [tags, setTags] = useState<Record<string, string>>({});
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -62,32 +110,24 @@ export function BrainEditor({ projectId }: { projectId: string }) {
     const map: Values = {};
     const tagMap: Record<string, string> = {};
     for (const row of (data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string }>) {
-      map[`${row.section_key}.${row.field_key}`] = row.value;
-      tagMap[`${row.section_key}.${row.field_key}`] = row.tag;
+      const key = `${row.section_key}.${row.field_key}`;
+      map[key] = row.value;
+      tagMap[key] = row.tag;
     }
     setValues(map);
     setTags(tagMap);
+    const nextRows: Rows = {};
+    for (const field of LIST_FIELDS) nextRows[field.key] = toRows(map[field.key], field.columns);
+    setRows(nextRows);
   }, [projectId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function write(key: string) {
-    const raw = drafts[key];
-    if (raw === undefined) return;
+  async function write(key: string, value: unknown) {
     const [section, ...rest] = key.split(".");
     const field = rest.join(".");
-    const definition = ALL_FIELDS.find((entry) => entry.key === key);
-    let value: unknown = raw.trim();
-    if (definition?.type === "list") {
-      try {
-        value = raw.trim() ? JSON.parse(raw) : [];
-      } catch {
-        setError(`«${key}» لازم يكون JSON صالح.`);
-        return;
-      }
-    }
     setBusy(key);
     setError(null);
     setNote(null);
@@ -139,7 +179,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
     }
   }
 
-  const field = (key: string, label: string, hint: string, multiline?: boolean) => {
+  const textField = (key: string, label: string, hint: string, multiline?: boolean) => {
     const current = drafts[key] ?? asInput(values[key]);
     return (
       <div key={key} style={{ display: "grid", gap: 4 }}>
@@ -148,13 +188,61 @@ export function BrainEditor({ projectId }: { projectId: string }) {
           <span className="text-muted" style={{ fontWeight: 400 }}> — {hint}</span>
         </label>
         {multiline ? (
-          <textarea className="field-input" rows={3} dir={key === "products.products" ? "ltr" : undefined} value={current} onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })} />
+          <textarea className="field-input" rows={3} value={current} onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })} />
         ) : (
           <input className="field-input" dir={key === "company.website" ? "ltr" : undefined} value={current} onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })} />
         )}
         <div>
-          <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy === key || drafts[key] === undefined} onClick={() => void write(key)}>
+          <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy === key || drafts[key] === undefined} onClick={() => void write(key, (drafts[key] ?? "").trim())}>
             {busy === key ? "بيحفظ…" : "احفظ"}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const listField = (field: ListField) => {
+    const current = rows[field.key] ?? [Object.fromEntries(field.columns.map((column) => [column.key, ""]))];
+    const setCell = (index: number, column: string, cell: string) => {
+      const next = current.map((row, i) => (i === index ? { ...row, [column]: cell } : row));
+      setRows({ ...rows, [field.key]: next });
+    };
+    const save = () => {
+      // Every column the row already had is kept; the merchant only sees the ones she fills.
+      const items = current
+        .map((row) => {
+          const item: Record<string, string> = {};
+          for (const [column, cell] of Object.entries(row)) {
+            if (String(cell).trim()) item[column] = String(cell).trim();
+          }
+          return item;
+        })
+        .filter((item) => Object.keys(item).length > 0);
+      void write(field.key, items);
+    };
+    return (
+      <div key={field.key} style={{ display: "grid", gap: 6, gridColumn: "1 / -1" }}>
+        <strong className="text-xs">{field.label}</strong>
+        {current.map((row, index) => (
+          <div key={index} style={{ display: "grid", gap: 6, gridTemplateColumns: `repeat(${field.columns.length}, minmax(120px, 1fr))` }}>
+            {field.columns.map((column) => (
+              <label key={column.key} className="text-xs">
+                {column.label}
+                <input className="field-input mt-1" value={row[column.key] ?? ""} onChange={(event) => setCell(index, column.key, event.target.value)} />
+              </label>
+            ))}
+          </div>
+        ))}
+        <div style={{ display: "flex", gap: 6 }}>
+          <button
+            className="btn btn-quiet"
+            style={{ fontSize: 12 }}
+            onClick={() => setRows({ ...rows, [field.key]: [...current, Object.fromEntries(field.columns.map((column) => [column.key, ""]))] })}
+          >
+            + صف كمان
+          </button>
+          <button className="btn btn-primary" style={{ fontSize: 12 }} disabled={busy === field.key} onClick={save}>
+            {busy === field.key ? "بيحفظ…" : "احفظ"}
           </button>
         </div>
       </div>
@@ -170,17 +258,20 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       {error && <p className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="mb-2 text-xs" style={{ color: "var(--success, #0a7a3d)" }}>{note}</p>}
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-        {CORE.map((entry) => field(entry.key, entry.label, entry.hint, entry.multiline))}
+        {CORE.slice(0, 2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
+        {LIST_FIELDS.filter((field) => field.key === "products.products").map((field) => listField(field))}
+        {CORE.slice(2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
       </div>
 
       <button className="btn btn-quiet mt-4" style={{ fontSize: 12 }} onClick={() => setAdvanced((value) => !value)}>
-        {advanced ? "اقفل المتقدم" : `متقدم — باقي الحقول (${ALL_FIELDS.length - CORE_KEYS.size})`}
+        {advanced ? "اقفل المتقدم" : "متقدم — باقي الحقول"}
       </button>
       {advanced && (
         <div className="mt-3" style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-          {ALL_FIELDS.filter((entry) => !CORE_KEYS.has(entry.key)).map((entry) =>
-            field(entry.key, entry.label, entry.type === "list" ? "JSON" : "نص", entry.type !== "text"),
+          {ALL_FIELDS.filter((entry) => !CORE_KEYS.has(entry.key) && entry.type !== "list").map((entry) =>
+            textField(entry.key, entry.label, entry.type === "longtext" ? "نص طويل" : "نص", entry.type !== "text"),
           )}
+          {LIST_FIELDS.filter((field) => field.key !== "products.products").map((field) => listField(field))}
         </div>
       )}
     </section>
