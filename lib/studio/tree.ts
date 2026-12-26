@@ -35,6 +35,7 @@ const LABELS: Record<string, string> = {
   showCountdown: "العدّاد",
   offerEndsAt: "آخر ميعاد للعرض",
   offerIndex: "جملة العرض",
+  offerLayout: "شكل العرض",
   headlineIndex: "نسخة العنوان",
   subheadIndex: "نسخة السطر",
   ctaIndex: "نسخة الزرار",

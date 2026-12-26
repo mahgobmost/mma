@@ -44,7 +44,10 @@ const themeOptions = [
 
 const fontOptions = FONTS.map((f) => ({ value: f.key, label: f.label }));
 const paletteOptions = PALETTES.map((p) => ({ value: p.key, label: p.label }));
-const heroOptions = HEROES.map((h) => ({ value: h, label: { full: "صورة كاملة العرض", split: "صورة ونص جنب بعض", stacked: "فوق بعض" }[h] }));
+const heroOptions = HEROES.map((h) => ({
+  value: h,
+  label: { full: "صورة كاملة العرض", split: "صورة ونص جنب بعض", stacked: "فوق بعض", overlay: "النص على الصورة", none: "من غير صورة" }[h],
+}));
 const galleryOptions = GALLERIES.map((g) => ({ value: g, label: { large: "صورة كبيرة", grid: "شبكة", thumbs: "مصغّرات" }[g] }));
 const checkoutOptions = CHECKOUTS.map((c) => ({ value: c, label: { one: "خطوة واحدة", bundleTop: "الباقة فوق الفورم", two: "خطوتين", coupon: "مع كود خصم" }[c] }));
 const policyOptions = POLICIES.map((p) => ({ value: p, label: { accordion: "أكورديون", aside: "سطور قصيرة", footer: "روابط في الفوتر" }[p] }));
@@ -222,6 +225,7 @@ export const FIELDS: Field[] = [
   { key: "footer", label: "الفوتر", group: "blocks", type: "select", options: [{ value: "wide", label: "واسع" }, { value: "simple", label: "بسيط" }], value: "wide" },
   // The comparison is the shop's own packages against each other — no competitor's name, no number
   // that is not the store's. The column that differs is the one the shopper pays by.
+  { key: "offerLayout", label: "شكل العرض والسعر", group: "blocks", type: "select", options: [{ value: "wide", label: "سعر عريض لوحده" }, { value: "card", label: "كارت بشارة خصم" }, { value: "save", label: "سطر «وفّر كذا»" }], value: "wide", help: "الشكل اللي العين بتقع عليه بعد الهيرو" },
   { key: "compareColumn", label: "عمود المقارنة", group: "blocks", type: "select", options: [{ value: "unit", label: "سعر القطعة" }, { value: "discount", label: "الخصم مقابل القطعة" }], value: "unit", help: "سعر القطعة هو اللي بيبيع — الخصم بديل لو الباقات قريبة" },
   { key: "showSinglePiece", label: "ضم القطعة الواحدة للمقارنة", group: "blocks", type: "toggle", value: true, help: "لو قفلتها المقارنة بتبقى بين الباقات بس" },
 

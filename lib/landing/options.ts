@@ -31,7 +31,7 @@ export const ARABIC_FONTS = FONTS.filter((font) => font.script !== "la");
 /** The faces that can draw Latin: the price and the brand name are often set in one. */
 export const LATIN_FONTS = FONTS.filter((font) => font.script !== "ar");
 
-export const HEROES: HeroKey[] = ["split", "full", "stacked"];
+export const HEROES: HeroKey[] = ["split", "full", "stacked", "overlay", "none"];
 export const GALLERIES: GalleryKey[] = ["large", "grid", "thumbs"];
 export const CHECKOUTS: CheckoutKey[] = ["one", "bundleTop", "two", "coupon"];
 export const POLICIES: PolicyKey[] = ["accordion", "aside", "footer"];

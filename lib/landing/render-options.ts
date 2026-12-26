@@ -135,6 +135,8 @@ export type RenderOptions = {
    */
   activity?: string;
   compareColumn?: "unit" | "discount"; showSinglePiece?: boolean;
+  /** The shape of the price block under the hero: the number alone, a card, or the saving in words. */
+  offerLayout?: "wide" | "card" | "save";
   /** The upsell: a second product the merchant names, prices and links herself. */
   upsellName?: string; upsellPrice?: string; upsellHref?: string;
   /** The demo marker: shown unless the merchant turned it off. */
@@ -195,6 +197,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   closingIndex: 0,
   video: null,
   videoPoster: null,
+  offerLayout: "wide",
 };
 
 const ALLOWED = /[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9 .,:;!?٪%()«»\-–—/\n]/g;
@@ -422,7 +425,8 @@ export function renderLanding(
     : "";
 
   const sections: Record<SectionKey, string> = {
-    hero: `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}">
+    hero: (() => {
+      const html = `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}${o.hero === "overlay" ? " hero-overlay" : ""}${o.hero === "none" ? " hero-none" : ""}">
   <div class="hero-media">
     ${(() => {
       const shots = [hero, ...gallery].filter(Boolean).slice(0, 4) as string[];
@@ -459,7 +463,11 @@ export function renderLanding(
     <a class="btn" href="#order">${cta(1)}</a>
   </div>
 </section>
-${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`}`,
+${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`}</section>`;
+      // A hero with no picture ships no picture: the images are left out of the page instead of hidden
+      // behind a rule the browser would still download them for.
+      return o.hero === "none" ? html.replace(/<div class="hero-media">[\s\S]*?(?=<div class="hero-copy">)/, "") : html;
+    })(),
     features: `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
   <div class="dblock"><h3>${esc(T("details.what_title"))}</h3>
     <div class="dcards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="dcard"><span class="dnum">${String(i + 1).padStart(2, "0")}</span><p>${esc(clean(b))}</p></div>`).join("")}</div>
@@ -476,13 +484,38 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     // The price, the strike-through and the clock in one block, right under the hero: a shopper who
     // came from an ad decides here. Every number is the store's own; the clock only exists when the
     // merchant set an end, and the stock line only when the store states a count.
-    offer: `<section id="offer"><div class="pricebox">
-    <div class="now">${esc(money(facts.price, facts.currency))}</div>
-    ${facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off">${off}%-</span>` : ""}</div>` : ""}
-    ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
-    ${o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
-    <a class="cta" href="#order">${cta(0)}</a>
-  </div></section>`,
+    offer: (() => {
+      // One price, three shapes: the number on its own, the number inside a card that carries the
+      // discount as a badge, and the number beside what she saves. Same facts, three first screens.
+      const saved = facts.wasPrice && facts.price && facts.wasPrice > facts.price ? facts.wasPrice - facts.price : 0;
+      const now = `<div class="now">${esc(money(facts.price, facts.currency))}</div>`;
+      const was = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off">${off}%-</span>` : ""}</div>` : "";
+      const stock = o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : "";
+      const clock =
+        o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now()
+          ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>`
+          : "";
+      const button = `<a class="cta" href="#order">${cta(0)}</a>`;
+      if (o.offerLayout === "card") {
+        return `<section id="offer"><div class="pricecard">${off > 0 ? `<span class="offbadge">خصم ${off}%</span>` : ""}
+    <div class="pcmain">${now}${was}</div>
+    <div class="pcside">${saved > 0 ? `<div class="savechip">توفير ${esc(money(saved, facts.currency))}</div>` : ""}${stock}${clock}${button}</div>
+  </div></section>`;
+      }
+      if (o.offerLayout === "save") {
+        return `<section id="offer"><div class="pricerow">${now}${was}${saved > 0 ? `<span class="savechip">وفّر ${esc(money(saved, facts.currency))}</span>` : ""}</div>
+    ${clock}${stock}
+    ${button}
+  </section>`;
+      }
+      return `<section id="offer"><div class="pricebox">
+    ${now}
+    ${was}
+    ${stock}
+    ${clock}
+    ${button}
+  </div></section>`;
+    })(),
     specs: `<section><h2>${esc(T("features.specs_title"))}</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
     proof:
       o.proof === "quote"
@@ -689,6 +722,47 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
 .pricebox .was{color:var(--priceWas);text-decoration:line-through;font-size:16px}
 .pricebox .off{background:var(--offBg);color:var(--offInk);border-radius:999px;padding:2px 8px;font-size:13px;font-weight:800;text-decoration:none;display:inline-block;margin-inline-start:6px}
 .pricebox .cta{margin-top:8px;width:100%;max-width:420px}
+/* The offer's card: the discount rides the card's edge, the price and the button sit on opposite sides
+   of a wide screen, and everything is one bordered block instead of loose lines. */
+.pricecard{position:relative;background:var(--cardBg);border:2px solid var(--accent);border-radius:var(--radius);padding:22px 16px 18px;display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
+.pricecard .offbadge{position:absolute;top:-13px;inset-inline-start:16px;background:var(--offBg);color:var(--offInk);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800}
+.pricecard .now{font-size:36px;font-weight:800;color:var(--priceNow);line-height:1.15}
+.pricecard .was{color:var(--priceWas);text-decoration:line-through;font-size:16px}
+.pricecard .pcside{display:flex;flex-direction:column;gap:8px;align-items:center}
+.pricecard .cta{width:100%;max-width:420px}
+@media(min-width:760px){
+  .pricecard{display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px 24px;text-align:start;padding:22px 22px 20px}
+  .pricecard .pcmain{justify-self:start}
+  .pricecard .pcside{align-items:flex-end}
+  .pricecard .cta{width:auto;min-width:240px}
+}
+/* The saving row: the number, what it was, and the amount she keeps — on one line. */
+.pricerow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:10px;padding:6px 0 2px}
+.pricerow .now{font-size:38px;font-weight:800;color:var(--priceNow);line-height:1.1}
+.pricerow .was{color:var(--priceWas);text-decoration:line-through;font-size:16px}
+#offer .pricerow .savechip{background:var(--offBg);color:var(--offInk);border-radius:999px;padding:3px 12px;font-size:14px;font-weight:800}
+.savechip{display:inline-block;background:var(--offBg);color:var(--offInk);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800}
+#offer .pricerow + .countdown,#offer .pricerow + .stock{margin-top:8px}
+#offer > .cta{display:block;width:100%;max-width:420px;margin:12px auto 0;text-align:center}
+/* Hero, text over the picture: the words sit on the photo with a shade behind them so they stay
+   readable on a light product shot as well as a dark one. */
+.hero-overlay{position:relative;display:block;padding:0}
+.hero-overlay .hero-media{position:relative;width:100%;max-width:100%;min-width:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:4/5}
+.hero-overlay .hero-copy{position:absolute;inset-inline:0;bottom:0;z-index:2;color:#fff;text-align:start;padding:18px 16px 20px;background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,.42) 55%,rgba(0,0,0,0))}
+.hero-overlay .hero-copy .sub{color:rgba(255,255,255,.9)}
+.hero-overlay .hero-copy .now{color:#fff}
+.hero-overlay .hero-copy .was{color:rgba(255,255,255,.78)}
+.hero-overlay .hero-copy .btn{margin-top:12px}
+.hero-overlay .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:transparent}
+.hero-overlay .slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;padding:0;max-height:none}
+.hero-overlay .slider figcaption{display:none}
+.hero-overlay .slider .snav,.hero-overlay .slider .dots{display:none}
+@media(min-width:900px){.hero-overlay .hero-media{aspect-ratio:21/9}.hero-overlay .hero-copy{padding:26px 30px 30px;max-width:620px}}
+/* Hero, no picture: the words carry the first screen on their own. */
+.hero-none{display:block}
+.hero-none .hero-media{display:none}
+.hero-none .hero-copy{max-width:760px;margin-inline:auto;padding:8px 4px 4px;text-align:center}
+.hero-none .hero-copy .price{justify-content:center}
 /* wave 2 of the imported settings: container, alignment, columns */
 ${o.containerWidth ? `.wrap{max-width:${o.containerWidth}px}` : ""}
 ${o.heroAlign === "center" ? `.hero-copy{text-align:center}.hero-copy .price{justify-content:center}` : ""}
