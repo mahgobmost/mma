@@ -127,7 +127,7 @@ function dateHint(key: string, value: string): { tone: "bad" | "muted"; text: st
   return { tone: "bad", text: `التاريخ مش مفهوم — اكتبه 26/12/2026 21:00 أو 2026-12-26T21:00. ${when}` };
 }
 
-function Control({ field, value, onChange }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void }) {
+function Control({ field, value, onChange, placeholder }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void; placeholder?: string }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -197,7 +197,8 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
     const hint = dateHint(field.key, shown);
     return (
       <div>
-        <input value={shown} onChange={(e) => type(e.target.value)} onBlur={flush} style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid #cfd6e4", font: "inherit" }} />
+        <input value={shown} placeholder={placeholder} onChange={(e) => type(e.target.value)} onBlur={flush} style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid #cfd6e4", font: "inherit" }} />
+        {!shown && placeholder ? <small style={{ display: "block", marginTop: 4, color: "#5a6472" }}>فاضي → هيطلع: «{placeholder}»</small> : null}
         {hint ? <small style={{ display: "block", marginTop: 4, color: hint.tone === "bad" ? "#a11" : "#5a6472" }}>{hint.text}</small> : null}
       </div>
     );
@@ -337,6 +338,9 @@ export default function StudioPage() {
   // A phone is an editor too. Below this width the settings become a sheet at the bottom of the
   // screen and the canvas keeps the top: the preview must never be a full scroll away.
   const [narrow, setNarrow] = useState(false);
+  // The headline the page is printing right now. A merchant looking at a title and an empty field has
+  // to be told the title is generated, not missing.
+  const [liveHeadline, setLiveHeadline] = useState("");
   const [sheetOpen, setSheetOpen] = useState(true);
   const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -659,6 +663,11 @@ export default function StudioPage() {
       setHoverBlock({ key: block.getAttribute("data-block") ?? "", top: rect.top, left: rect.left });
     };
     const clear = () => setHoverBlock(null);
+    const readHeadline = () => {
+      const text = doc.querySelector("h1")?.textContent?.trim() ?? "";
+      if (text) setLiveHeadline(text);
+    };
+    readHeadline();
     // A tap on a section opens it, the same as pressing «تعديل». On a phone there is no hover bar to
     // press, so without this the canvas is a picture.
     const onClick = (event: Event) => {
@@ -1223,7 +1232,7 @@ export default function StudioPage() {
                   {fields.map((field) => (
                     <label key={field.key} style={{ display: "block", margin: "8px 0", fontSize: 13, fontWeight: 700 }}>
                       {label(field.label)}
-                      <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} />
+                      <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} />
                       {field.help && <small style={{ color: "#5a6472", fontWeight: 400 }}>{field.help}</small>}
                     </label>
                   ))}
@@ -1471,7 +1480,7 @@ export default function StudioPage() {
             </button>
           ))}
           <span style={{ fontSize: 11, color: "#5a6472" }}>
-            {boxWidth ? `معروض ${Math.round(Math.min(1, (boxWidth - 24) / width) * 100)}%` : ""}
+            {boxWidth ? `معروض ${Math.round((narrow ? 1 : Math.min(1, (boxWidth - 24) / width)) * 100)}%` : ""}
           </span>
           <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
           <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A", display: "inline-flex", alignItems: "center", minHeight: 44, paddingInline: 8 }}>افتح المعاينة في تاب</a>
