@@ -100,3 +100,12 @@ describe("the header button and the desktop picture", () => {
     expect(html).toContain("height:min(70vh,560px)");
   });
 });
+
+describe("the hero column rule", () => {
+  it("is not undone by a later single-column rule", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain("grid-template-columns:1fr 45%");
+    expect(html).not.toContain(".hero-full{grid-template-columns:1fr}");
+    expect(html).toContain(".hero-full>.hero-media>img{max-height:none;height:100%;object-fit:cover}");
+  });
+});

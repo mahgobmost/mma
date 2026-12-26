@@ -449,7 +449,9 @@ h2{font-size:22px;margin:0 0 12px}
 @media(prefers-reduced-motion:reduce){.slider .slide{transition:none}}
 .hero{display:grid;gap:16px;grid-template-columns:1fr 1fr;align-items:start}
 .hero img{width:100%;border-radius:var(--radius);display:block;background:var(--soft)}
-.hero-full{grid-template-columns:1fr}.hero-full>.hero-media>img{max-height:none;height:100%;object-fit:contain}
+/* No single-column override here: it sat after the desktop rule and quietly turned the two columns
+   back into one. The picture fills its frame instead of being letterboxed inside it. */
+.hero-full>.hero-media>img{max-height:none;height:100%;object-fit:cover}
 .hero-stacked{grid-template-columns:1fr}
 .gallery{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%;min-width:0}
 .gallery img{width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
