@@ -41,15 +41,15 @@ export async function POST(request: Request) {
     project_id: string;
     body: { slots?: LandingCopy; facts?: ProductFacts; html?: string };
   };
-  const stored = row.body?.slots;
+  const sourceSlots = row.body?.slots;
   const facts = row.body?.facts;
-  if (!stored || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
+  if (!sourceSlots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
 
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
   const asked = body.activity ?? body.options?.activity ?? "";
   const options = applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Partial<RenderOptions>;
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
-  const slots = applyCopyOverrides(stored, (body.options ?? {}) as Record<string, unknown>);
+  const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
   const failed = gates.filter((g) => !g.ok);
   if (failed.length) {
