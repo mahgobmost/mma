@@ -383,6 +383,11 @@ export default function StudioPage() {
   // Which edge of the canvas a dragged section is hovering, so the target it will land on is the one
   // that lights up — a drop zone that does not answer the drag is a decoration.
   const [dropEdge, setDropEdge] = useState<"start" | "end" | null>(null);
+  // The section whose grip is held. A grip drags over the page, so the section under the pointer is
+  // the target — the same `[data-block]` the hover bar reads.
+  const [grip, setGrip] = useState<string | null>(null);
+  const gripRef = useRef<string | null>(null);
+  const hoverRef = useRef<{ key: string } | null>(null);
   const [values, setValues] = useState<Values>(() => schemaDefaults());
   const [openGroup, setOpenGroup] = useState("identity");
   // The per-element panel: one element open at a time, because eleven open rows is a pile again.
@@ -780,6 +785,22 @@ export default function StudioPage() {
     commit({ ...values, ...entry.defaults, order: edge === "start" ? [key, ...rest] : [...rest, key] });
   };
 
+  // Dropping a gripped section on another one puts it where that one was: the index she pointed at is
+  // the index it takes, not one step up or down.
+  const moveBlockTo = (from: string, to: string) => {
+    const list = orderList();
+    const a = list.indexOf(from);
+    const b = list.indexOf(to);
+    if (a < 0 || b < 0 || a === b) return;
+    const next = [...list];
+    const [moved] = next.splice(a, 1);
+    if (moved === undefined) return;
+    next.splice(b, 0, moved);
+    commit({ ...values, order: next });
+  };
+  const moveRef = useRef(moveBlockTo);
+  moveRef.current = moveBlockTo;
+
   const moveBlock = (key: string, step: number) => {
     const list = orderList();
     const from = list.indexOf(key);
@@ -797,6 +818,23 @@ export default function StudioPage() {
     setDrawerBlock((open) => (open === key ? null : open));
   };
 
+  useEffect(() => {
+    hoverRef.current = hoverBlock;
+  }, [hoverBlock]);
+
+  // The release can land on the page or outside it, so both the frame and the window listen.
+  useEffect(() => {
+    if (!grip) return;
+    const up = () => {
+      const target = hoverRef.current?.key ?? null;
+      if (target && target !== grip) moveRef.current(grip, target);
+      gripRef.current = null;
+      setGrip(null);
+    };
+    window.addEventListener("pointerup", up);
+    return () => window.removeEventListener("pointerup", up);
+  }, [grip]);
+
   // The preview is the same origin, so the block under the pointer is read from the frame itself.
   useEffect(() => {
     const doc = liveFrame.current?.contentDocument;
@@ -812,6 +850,15 @@ export default function StudioPage() {
       setHoverBlock({ key: block.getAttribute("data-block") ?? "", top: rect.top, left: rect.left });
     };
     const clear = () => setHoverBlock(null);
+    const onUp = () => {
+      const held = gripRef.current;
+      if (!held) return;
+      const target = hoverRef.current?.key ?? null;
+      if (target && target !== held) moveRef.current(held, target);
+      gripRef.current = null;
+      setGrip(null);
+    };
+    doc.addEventListener("pointerup", onUp);
     const readHeadline = () => {
       const text = doc.querySelector("h1")?.textContent?.trim() ?? "";
       if (text) setLiveHeadline(text);
@@ -836,6 +883,7 @@ export default function StudioPage() {
     doc.addEventListener("scroll", clear, true);
     return () => {
       doc.removeEventListener("click", onClick);
+      doc.removeEventListener("pointerup", onUp);
       doc.removeEventListener("mousemove", onMove);
       doc.removeEventListener("mouseleave", clear);
       doc.removeEventListener("scroll", clear, true);
@@ -1805,17 +1853,31 @@ export default function StudioPage() {
                   // section, and nothing else. Hover only - it never takes space of its own.
                   const block = BLOCK_BY_KEY[hoverBlock.key];
                   const at = orderList().indexOf(hoverBlock.key);
-                  const bar = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, font: "inherit", fontSize: 13, fontWeight: 700, padding: "6px 10px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
+                  // The section's own toolbar: 54 high, white, one hairline border, and 28px icon
+                  // buttons — the reference's shape. The grip is the only thing that starts a drag.
+                  const bar = { width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "none", background: "transparent", color: "#9CA3AF", fontSize: 16, lineHeight: 1, cursor: "pointer", borderRadius: 6, padding: 0 } as const;
                   return (
                     <div
-                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale - 36), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 4, zIndex: 20, direction: "rtl", background: "rgba(255,255,255,.96)", border: "1px solid #e5e8ee", borderRadius: 10, padding: 4, boxShadow: "0 6px 18px rgba(0,0,0,.10)" }}
+                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale - 56), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 2, height: 54, zIndex: 20, direction: "rtl", background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 8, padding: "0 6px", boxShadow: "0 6px 18px rgba(0,0,0,.06)" }}
                       onMouseLeave={() => setHoverBlock(null)}
                     >
-                      <span style={{ fontSize: 11, fontWeight: 800, color: "#00163A", padding: "0 4px" }}>{block?.label ?? hoverBlock.key}</span>
+                      <button
+                        type="button"
+                        aria-label="مقبض السحب"
+                        title="اسحبي من هنا وحطي القسم على قسم تاني"
+                        onPointerDown={() => {
+                          gripRef.current = hoverBlock.key;
+                          setGrip(hoverBlock.key);
+                        }}
+                        style={{ ...bar, cursor: "grab", color: grip === hoverBlock.key ? "#111827" : "#9CA3AF" }}
+                      >
+                        ⠿
+                      </button>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", padding: "0 6px", whiteSpace: "nowrap" }}>{block?.label ?? hoverBlock.key}</span>
                       <button type="button" style={bar} title="تحريك لأعلى" aria-label="تحريك لأعلى" onClick={() => moveBlock(hoverBlock.key, -1)} disabled={at <= 0}>▲</button>
                       <button type="button" style={bar} title="تحريك لأسفل" aria-label="تحريك لأسفل" onClick={() => moveBlock(hoverBlock.key, 1)}>▼</button>
-                      <button type="button" style={{ ...bar, background: "#00163A", color: "#fff", borderColor: "#00163A" }} onClick={() => { setFrozenScale(fitScale); setDrawerBlock(hoverBlock.key); }}>تعديل</button>
-                      <button type="button" style={{ ...bar, color: "#a11" }} title="حذف القسم" aria-label="حذف القسم" onClick={() => dropBlock(hoverBlock.key)}>حذف</button>
+                      <button type="button" style={{ ...bar, fontSize: 15 }} title="تعديل القسم" aria-label="تعديل القسم" onClick={() => { setFrozenScale(fitScale); setDrawerBlock(hoverBlock.key); }}>✎</button>
+                      <button type="button" style={{ ...bar, color: "#DC2626" }} title="حذف القسم" aria-label="حذف القسم" onClick={() => dropBlock(hoverBlock.key)}>✕</button>
                     </div>
                   );
                 })() : null}
