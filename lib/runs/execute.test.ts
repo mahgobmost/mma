@@ -510,3 +510,55 @@ describe("the company's own rules reach the stage", () => {
     expect(prompt).not.toContain("قواعد الشركة");
   });
 });
+
+// A stage that reaches for a tool it was never granted is the case that must never take the run down.
+// The call is decided outside the model's reach, refused with a reason, and written into the result;
+// the stage keeps its text and its status, because a refusal is information, not a crash.
+describe("a tool call the stage was not granted", () => {
+  const withLayer = async (run: () => Promise<void>) => {
+    const before = process.env.TOOL_LAYER;
+    process.env.TOOL_LAYER = "on";
+    try {
+      await run();
+    } finally {
+      if (before === undefined) delete process.env.TOOL_LAYER;
+      else process.env.TOOL_LAYER = before;
+    }
+  };
+
+  it("is refused, recorded, and leaves the run standing", async () => {
+    await withLayer(async () => {
+      const asking = {
+        ...validOutput,
+        tool_calls: [{ tool: "brain.write", args: { project_id: "p1", field: "messaging.core_message", value: "x" } }],
+      };
+      const result = await executeStage(input, { provider: stub(JSON.stringify(asking)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
+      expect(result.status).toBe("done");
+      const decisions = result.status === "done" ? result.toolDecisions ?? [] : [];
+      expect(decisions).toHaveLength(1);
+      expect(decisions[0]!.accepted).toBe(false);
+      expect(decisions[0]!.reason).toContain("tool_not_granted");
+      expect(decisions[0]!.grantFrom).toBe("مفيش تفويض");
+    });
+  });
+
+  it("is not even looked at when the layer is off", async () => {
+    const asking = { ...validOutput, tool_calls: [{ tool: "brain.write", args: {} }] };
+    const result = await executeStage(input, { provider: stub(JSON.stringify(asking)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) });
+    expect(result.status).toBe("done");
+    expect(result.status === "done" ? result.toolDecisions : []).toEqual([]);
+  });
+
+  it("is allowed when a named grant covers it, and the grant is named in the record", async () => {
+    await withLayer(async () => {
+      const asking = { ...validOutput, tool_calls: [{ tool: "brain.read", args: { project_id: "p1" } }] };
+      const result = await executeStage(
+        { ...input, toolGrants: [{ effect: "read", from: "إعداد المشروع" }] },
+        { provider: stub(JSON.stringify(asking)), judge: judgeStub(), limit: dailyLimitState(0), judgeStages: new Set(["agent_8"]) },
+      );
+      const decisions = result.status === "done" ? result.toolDecisions ?? [] : [];
+      expect(decisions[0]!.accepted).toBe(true);
+      expect(decisions[0]!.grantFrom).toBe("إعداد المشروع");
+    });
+  });
+});

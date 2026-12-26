@@ -22,9 +22,15 @@ describe("template library", () => {
     }
   });
 
-  it("starts the beauty niche with four documented styles", () => {
+  it("starts the beauty niche with documented styles, each one distinct", () => {
+    // Five, not four: the editor-showcase style (niacinamide) was added with its own doc block, so the
+    // count in this test was stale rather than the library being wrong.
     const beauty = TEMPLATES.filter((t) => t.niche === "تجميل وعناية");
-    expect(beauty).toHaveLength(4);
-    expect(new Set(beauty.map((t) => t.style)).size).toBe(4);
+    expect(beauty).toHaveLength(5);
+    expect(new Set(beauty.map((t) => t.style)).size).toBe(5);
+    for (const template of beauty) {
+      expect(template.doc.sections.length, template.id).toBeGreaterThan(5);
+      expect(template.doc.evidence.length, template.id).toBeGreaterThan(20);
+    }
   });
 });

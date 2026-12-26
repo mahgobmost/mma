@@ -48,3 +48,39 @@ describe("a stage that breaks its own order is refused", () => {
     });
   }
 });
+
+// The framework reason is the newest rule on the contract, and it must be invisible until asked for:
+// with FRAMEWORK_REASON unset the order a stage reads is the same text it read before this existed.
+describe("the framework reason is off until the setting turns it on", () => {
+  const withEnv = (value: string | undefined, run: () => void) => {
+    const before = process.env.FRAMEWORK_REASON;
+    if (value === undefined) delete process.env.FRAMEWORK_REASON;
+    else process.env.FRAMEWORK_REASON = value;
+    try {
+      run();
+    } finally {
+      if (before === undefined) delete process.env.FRAMEWORK_REASON;
+      else process.env.FRAMEWORK_REASON = before;
+    }
+  };
+
+  it("adds nothing to the order when unset", () => {
+    withEnv(undefined, () => {
+      expect(contractInstruction("agent_15")).not.toContain("framework_reason");
+    });
+  });
+
+  it("adds nothing for a value other than on", () => {
+    withEnv("true", () => {
+      expect(contractInstruction("agent_15")).not.toContain("framework_reason");
+    });
+  });
+
+  it("asks for the reason, with its rules, when set to on", () => {
+    withEnv("on", () => {
+      const text = contractInstruction("agent_15");
+      expect(text).toContain("framework_reason");
+      expect(text).toContain("بدل");
+    });
+  });
+});

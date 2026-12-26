@@ -2,6 +2,7 @@
 // which is exactly what the run route needs to put it in the chain.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { auditRow, deletionRow, versionRow } from "../../../lib/audit/events";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 
 export const dynamic = "force-dynamic";
@@ -55,8 +56,11 @@ export async function POST(request: Request) {
     if ((read.data as { is_builtin: boolean }).is_builtin) {
       return NextResponse.json({ ok: false, code: "builtin_readonly", message: "الوكلاء المدمجين مش بيتحذفوا من هنا." }, { status: 400 });
     }
+    const full = await sb.from("agent_definitions").select("id,key,name,order_no,is_builtin").eq("id", body.id).maybeSingle();
     const del = await sb.from("agent_definitions").update({ deleted_at: new Date().toISOString() }).eq("id", body.id);
     if (del.error) return NextResponse.json({ ok: false, code: "delete_failed", message: del.error.message }, { status: 400 });
+    // A deletion keeps the row's last state: after this there is nothing left to read.
+    await sb.from("audit_log").insert(deletionRow("agent_definition", body.id, full.data ?? null, workspaceId, null));
     return NextResponse.json({ ok: true, deleted: body.id });
   }
 
@@ -97,6 +101,13 @@ export async function POST(request: Request) {
     await sb.from("agent_definitions").delete().eq("id", def.data.id);
     return NextResponse.json({ ok: false, code: "version_failed", message: version.error.message }, { status: 400 });
   }
+
+  // The agent and its first prompt version are two events: the spec lists prompt and version, and a
+  // prompt that appeared without a version row is exactly what was missing before.
+  await sb.from("audit_log").insert([
+    auditRow({ action: "agent.created", entity: "agent_definition", entityId: def.data.id, after: { key, name, orderNo }, workspaceId }),
+    versionRow("prompt", def.data.id, 1, { chars: prompt.length, agent_key: key }, workspaceId, null),
+  ]);
 
   return NextResponse.json({ ok: true, id: def.data.id, key, orderNo, promptChars: prompt.length });
 }

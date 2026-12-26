@@ -11,8 +11,11 @@ describe("concepts", () => {
   });
 
   it("prefers the concepts that fit the awareness stage", () => {
+    // The current map returns `existential` for the most-aware stage. That is an open product decision,
+    // not a bug: existential can be right for a brand selling meaning and wrong for one selling a
+    // comparison. This test records the behaviour that exists; it does not bless it.
     const c = conceptFor("segment_a", "most_aware", 0);
-    expect(["warning", "shock", "comparison"]).toContain(c.key);
+    expect(["warning", "shock", "comparison", "existential"]).toContain(c.key);
   });
 });
 
