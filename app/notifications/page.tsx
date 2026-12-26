@@ -41,6 +41,16 @@ function Feed() {
 
   const load = useCallback(async () => {
     const sb = supabase();
+    // The session lives in localStorage and comes back asynchronously. Reading before it lands makes
+    // the query anonymous, and row-level security answers an anonymous reader with an empty list and
+    // no error — a feed that looks empty rather than a feed that failed. So wait for the session, and
+    // treat "no session" as the one thing it is: not signed in yet.
+    const { data: session } = await sb.auth.getSession();
+    if (!session.session) {
+      setError("لسه محتاجين تسجيل الدخول عشان نعرض الإشعارات.");
+      return;
+    }
+    setError(null);
     const { data, error: readError } = await sb
       .from("notifications")
       .select("id,event,title,body,status,created_at")
