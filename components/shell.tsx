@@ -22,6 +22,7 @@ const WORK = [
   { href: "/plan", label: "الخطة" },
   { href: "/copy", label: "الكوبي" },
   { href: "/landing", label: "اللاندينج" },
+  { href: "/pages", label: "الصفحات" },
   { href: "/studio", label: "الإديتور" },
   { href: "/outputs", label: "المخارج" },
   { href: "/ab", label: "الاختبارات" },
