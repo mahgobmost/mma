@@ -105,6 +105,8 @@ describe("the protected folders stay protected", () => {
       "lib/landing/copy.ts",
       "lib/landing/datetime.ts",
       "lib/landing/a11y.ts",
+      // section names and copy ids: strings only, no renderer
+      "lib/landing/section-keys.ts",
     ]);
     const specifiers = (file: string): string[] => {
       const source = readFileSync(join(root, file), "utf8");

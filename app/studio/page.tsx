@@ -18,7 +18,7 @@ import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
-import { baseSection, nextCopyId } from "@/lib/landing/render-options";
+import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";

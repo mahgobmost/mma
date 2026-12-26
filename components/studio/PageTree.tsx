@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { pageTree } from "@/lib/studio/tree";
 import { sectionMeta } from "@/lib/landing/section-meta";
-import { baseSection } from "@/lib/landing/render-options";
+import { baseSection } from "@/lib/landing/section-keys";
 import SectionSquare from "./SectionSquare";
 
 export type TreeValues = Record<string, string | number | boolean | string[]>;

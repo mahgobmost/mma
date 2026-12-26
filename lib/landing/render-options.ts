@@ -257,21 +257,10 @@ const money = (v: number | null | undefined, c: string): string => (v === null |
 const BTN_HEIGHT: Record<ButtonSize, string> = { md: "46px", lg: "52px", xl: "58px" };
 const BTN_RADIUS: Record<ButtonRadius, string> = { sharp: "6px", soft: "12px", pill: "999px" };
 
-/** The section a key names: `hero#2` is a copy of `hero`, and `hero` is itself. */
-export function baseSection(key: string): SectionKey {
-  return String(key).split("#")[0] as SectionKey;
-}
-
-/** The id a copy of a section gets: the first free `hero#2`, `hero#3`, … */
-export function nextCopyId(key: string, order: string[] | undefined): string {
-  const base = baseSection(key);
-  const taken = new Set((order ?? []).map(String));
-  for (let n = 2; n < 1000; n += 1) {
-    const id = `${base}#${n}`;
-    if (!taken.has(id)) return id;
-  }
-  return `${base}#1000`;
-}
+// A copy's name and its next id are string rules, so they live in a file the browser can import
+// without the page builder; this module re-exports them so callers keep one import.
+import { baseSection, nextCopyId } from "./section-keys";
+export { baseSection, isCopyKey, nextCopyId } from "./section-keys";
 
 /**
  * Sections in the order the caller asked for, ignoring unknown keys and repeated ids. A copy
