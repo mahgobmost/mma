@@ -113,6 +113,11 @@ describe("every table the code touches exists in a migration", () => {
       for (const match of sql.matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
         created.add(match[1]!.toLowerCase());
       }
+      // A view is a relation the code queries the same way it queries a table, so a `.from("v")` on a
+      // view created in a migration is just as real as one on a table.
+      for (const match of sql.matchAll(/create (?:or replace )?(?:materialized )?view (?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
+        created.add(match[1]!.toLowerCase());
+      }
     }
     return created;
   }
