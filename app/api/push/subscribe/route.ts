@@ -1,0 +1,69 @@
+// A browser asking to be told. The row is the browser's own subscription: its endpoint, its two
+// keys, and who it belongs to. Nothing else about the person is stored here.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { VAPID_PUBLIC_KEY } from "../../../../lib/push/vapid";
+
+export const dynamic = "force-dynamic";
+
+function userClient(token: string) {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+function bearer(request: Request): string {
+  const header = request.headers.get("authorization") ?? "";
+  return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+}
+
+/** The public key the browser subscribes with, so the client never hard-codes it. */
+export async function GET() {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  return NextResponse.json({ ok: true, publicKey: VAPID_PUBLIC_KEY });
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  const body = (await request.json().catch(() => ({}))) as {
+    workspaceId?: string;
+    endpoint?: string;
+    keys?: { p256dh?: string; auth?: string };
+  };
+  const workspaceId = String(body.workspaceId ?? "").trim();
+  const endpoint = String(body.endpoint ?? "").trim();
+  const p256dh = String(body.keys?.p256dh ?? "").trim();
+  const auth = String(body.keys?.auth ?? "").trim();
+  if (!workspaceId || !endpoint || !p256dh || !auth) {
+    return NextResponse.json({ ok: false, code: "missing_fields", message: "الاشتراك ناقص: لازم المساحة والـendpoint والمفتاحين." }, { status: 400 });
+  }
+
+  const sb = userClient(token);
+  const who = await sb.auth.getUser(token);
+  const userId = who.data.user?.id ?? null;
+  if (!userId) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+
+  // One row per endpoint: a browser that subscribes twice (or changes keys) keeps one row.
+  const written = await sb
+    .from("push_subscriptions")
+    .upsert({ workspace_id: workspaceId, user_id: userId, endpoint, p256dh, auth }, { onConflict: "endpoint" });
+  if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const body = (await request.json().catch(() => ({}))) as { endpoint?: string };
+  const endpoint = String(body.endpoint ?? "").trim();
+  if (!endpoint) return NextResponse.json({ ok: false, code: "missing_endpoint" }, { status: 400 });
+  const removed = await userClient(token).from("push_subscriptions").delete().eq("endpoint", endpoint);
+  if (removed.error) return NextResponse.json({ ok: false, code: "delete_failed", message: removed.error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}

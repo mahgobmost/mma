@@ -9,6 +9,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
 import { orderAlertBody, orderAlertTitle } from "../../../../lib/orders/alert";
+import { dispatchPending } from "../../../../lib/push/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,7 @@ export async function POST(request: Request) {
   // workspace, not to them. A failed notification never fails the order: the sale is what matters,
   // and the response says the alert did not land.
   let notified = false;
+  let pushedState = "none";
   if (workspaceId) {
     const organization = await publicReader()
       .from("workspaces")
@@ -140,6 +142,16 @@ export async function POST(request: Request) {
         status: "pending",
       });
       notified = !alert.error;
+      // The alert is written; now take it to the phone. A push service that is slow or down must
+      // never fail the order that caused it, so the outcome is reported, not thrown.
+      if (notified) {
+        try {
+          const pushed = await dispatchPending(workspaceId);
+          pushedState = pushed.sent > 0 ? "sent" : pushed.skipped ?? "none";
+        } catch (error) {
+          pushedState = error instanceof Error ? error.message : "push_failed";
+        }
+      }
     }
   }
   return NextResponse.json({
@@ -148,6 +160,7 @@ export async function POST(request: Request) {
     total,
     shipping: rate.recorded ? Math.round(rate.price) : null,
     notified,
+    pushed: pushedState,
     ...(workspaceId ? {} : { unscoped: true, message: "الأوردر اتسجل من غير لينك لاندنج معروف، فمش هيظهر في قايمة حد لحد ما يتربط بمشروع." }),
   });
 }

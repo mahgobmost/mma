@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { PushToggle } from "@/components/push-toggle";
 
 type Notification = {
   id: string;
@@ -76,6 +77,7 @@ function Feed() {
   return (
     <Shell title="الإشعارات">
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      <PushToggle />
       <p className="mb-3 text-xs text-muted">{rows.length} إشعار · {unread} مش مقروء</p>
       {rows.length === 0 && <p className="text-sm text-muted">مفيش إشعارات لسه. أول ما مرحلة تتوقف أو تستنى اعتمادك هتلاقيها هنا.</p>}
       <div className="space-y-3">

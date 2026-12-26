@@ -8,6 +8,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { afterFailure, nextJob, type Job } from "../../../../lib/jobs/queue";
 import { notify } from "../../../../lib/notify/notify";
+import { dispatchPending } from "../../../../lib/push/dispatch";
 import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
 import { buildExport, serialise } from "../../../../lib/exports/pack";
 import { exportEnabled, exportKey, serviceKey, signExport, storeExport } from "../../../../lib/exports/store";
@@ -222,6 +223,10 @@ export async function POST(request: Request) {
   const row = (data ?? []).find((candidate) => candidate.id === job.id) as Row;
   const claimed = await sb.from("jobs").update({ status: "running", started_at: now.toISOString() }).eq("id", row.id).eq("status", "queued").select("id").maybeSingle();
   if (!claimed.data) return NextResponse.json({ ok: true, ran: null, message: "حد تاني خد الشغلانة." });
+
+  // A tick is also the moment to carry any alert that never reached a phone: a push service that
+  // refused earlier is tried again here, before the job itself.
+  await dispatchPending(row.workspace_id).catch(() => undefined);
 
   const handler = HANDLERS[row.kind];
   try {
