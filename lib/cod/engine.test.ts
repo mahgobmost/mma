@@ -71,6 +71,26 @@ describe("what one delivered parcel costs", () => {
     expect(report.money.marginPerDelivered).toBe(426.67);
   });
 
+  it("divides the delivered average by the delivered orders that carry a value", () => {
+    // Two delivered orders with a total and one without: the unknown one must not act as a zero.
+    const report = codReport({
+      orders: [order("delivered", { total: 700 }), order("delivered", { total: 700 }), order("delivered", { total: null })],
+      numbers,
+    });
+    expect(report.money.deliveredRevenue).toBe(1400);
+    expect(report.money.averageDeliveredOrder).toBe(700);
+    expect(report.missing.map((m) => m.what)).toContain("قيمة 1 أوردر متسلّم");
+  });
+
+  it("counts only recorded shipping attempts, never an unrecorded one as a single attempt", () => {
+    const report = codReport({
+      orders: [order("delivered", { ship_attempts: 3 }), order("delivered", { ship_attempts: null })],
+      numbers,
+    });
+    // Two extra attempts from the recorded order; the other contributes nothing rather than one.
+    expect(report.missing.map((m) => m.what)).not.toContain("الشحن المكرر");
+  });
+
   it("prices a placed order at margin × delivery rate, not margin alone", () => {
     const report = codReport({ orders: funnel, numbers });
     expect(report.money.breakEvenCpaPerPlacedOrder).toBe(256);

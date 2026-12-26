@@ -64,16 +64,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
-    .filter((value) => Number.isFinite(value) && value > 0);
-  const unit = Number.isFinite(postedUnit) ? listed.find((price) => Math.round(price) === Math.round(postedUnit)) : undefined;
-  if (unit === undefined) {
-    return NextResponse.json(
-      { ok: false, code: "price_not_listed", message: "السعر المرسل مش من أسعار الصفحة، فمش هسجّل أوردر بإجمالي مخترع." },
-      { status: 422 },
-    );
-  }
-
   // Delivery comes from the merchant's table, never from the browser. A governorate she never priced
   // is charged zero — the order still lands — and the row keeps `null` so a report reads "not
   // recorded" instead of a zero that looks like free shipping.
@@ -89,6 +79,29 @@ export async function POST(request: Request) {
       rate = recordedRate(rateMap([rateRead.data as ShippingRow]), governorate);
     }
   }
+
+  const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
+    .filter((value) => Number.isFinite(value) && value > 0);
+  let unit: number | undefined;
+  if (Number.isFinite(postedUnit)) {
+    unit = listed.find((price) => Math.round(price) === Math.round(postedUnit));
+  } else {
+    // A page published before the form sent its unit price: it sent the total it had computed. That
+    // total is accepted only when exactly one of the page's own prices reproduces it here — the
+    // server still derives the number instead of copying the browser's.
+    const legacyTotal = Number(body.total);
+    if (Number.isFinite(legacyTotal)) {
+      const matches = listed.filter((price) => Math.round(price * quantity + rate.price) === Math.round(legacyTotal));
+      if (matches.length === 1) unit = matches[0];
+    }
+  }
+  if (unit === undefined) {
+    return NextResponse.json(
+      { ok: false, code: "price_not_listed", message: "الإجمالي المرسل مش ممكن يتطابق مع أي سعر في الصفحة، فمش هسجّل أوردر برقم مخترع." },
+      { status: 422 },
+    );
+  }
+
   const total = Math.round(unit * quantity + rate.price);
 
   // No returning clause: reading the row back needs a select policy, and a visitor placing an order

@@ -100,4 +100,38 @@ describe("the numbers the rows cannot support", () => {
     expect(metrics.find((m) => m.key === "repeat_order_rate")?.value).toBeNull();
     expect(unmeasured(metrics).length).toBeGreaterThanOrEqual(10);
   });
+
+  it("divides both averages by the orders that carry a value, and says how many that was", () => {
+    const metrics = buildMetrics(
+      input({
+        orders: [
+          { phone: "01000000001", status: "delivered", total: 700, created_at: "2026-12-20T10:00:00Z" },
+          { phone: "01000000002", status: "delivered", total: 900, created_at: "2026-12-21T10:00:00Z" },
+          { phone: "01000000003", status: "delivered", total: null, created_at: "2026-12-21T11:00:00Z" },
+          { phone: "01000000004", status: "new", total: null, created_at: "2026-12-22T10:00:00Z" },
+        ],
+        placed: 4,
+        deliveredCount: 3,
+        deliveredRevenue: 1600,
+      }),
+    );
+    const metric = (key: string) => metrics.find((m) => m.key === key);
+    expect(metric("aov_delivered")?.value).toBe(800);
+    expect(metric("aov_delivered")?.note).toContain("2 أوردر متسلّم بقيمة من 3");
+    expect(metric("aov_placed")?.value).toBe(800);
+    expect(metric("aov_placed")?.note).toContain("2 أوردر بقيمة من 4");
+  });
+
+  it("counts the orders it had to drop for having no phone number", () => {
+    const metrics = buildMetrics(
+      input({
+        orders: [
+          { phone: "01000000001", status: "delivered", total: 700, created_at: "2026-12-20T10:00:00Z" },
+          { phone: null, status: "delivered", total: 700, created_at: "2026-12-21T10:00:00Z" },
+        ],
+      }),
+    );
+    const note = metrics.find((m) => m.key === "repeat_order_rate")?.note ?? "";
+    expect(note).toContain("1 أوردر من غير رقم اتشال");
+  });
 });

@@ -8,6 +8,8 @@
 // A metric whose inputs are not in the data is not dropped and not defaulted: it is listed with the
 // reason it cannot be measured. A catalogue that hides its gaps teaches people to trust the rest.
 
+import { normalizeStatus } from "../cod/lifecycle";
+
 export type MetricArea = "acquisition" | "funnel" | "economics" | "retention";
 export type MetricUnit = "money" | "percent" | "count" | "ratio";
 export type Direction = "higher" | "lower";
@@ -243,16 +245,27 @@ const NOT_IN_DATA = "البيانات مش موجودة: مفيش جدول ظه�
 /** The catalogue, with a value where the data supports one and the reason where it does not. */
 export function buildMetrics(input: BiInput): Metric[] {
   const phones = new Map<string, number>();
+  // An order with no phone number cannot be attributed to a customer. It is left out of the customer
+  // count — and counted, so the notes below say how many orders the customer numbers came from.
+  let withoutPhone = 0;
   for (const order of input.orders) {
     const phone = (order.phone ?? "").replace(/[^\d]/g, "");
-    if (!phone) continue;
+    if (!phone) {
+      withoutPhone += 1;
+      continue;
+    }
     phones.set(phone, (phones.get(phone) ?? 0) + 1);
   }
   const customers = phones.size;
+  const phoneNote = withoutPhone > 0 ? ` · ${withoutPhone} أوردر من غير رقم اتشال` : "";
   const repeatCustomers = [...phones.values()].filter((count) => count > 1).length;
 
   const placedTotals = input.orders.map((o) => o.total).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const placedRevenue = placedTotals.length ? placedTotals.reduce((a, b) => a + b, 0) : null;
+  // The delivered orders that carry a value: the denominator of the delivered average.
+  const deliveredWithTotal = input.orders.filter(
+    (order) => normalizeStatus(order.status) === "delivered" && typeof order.total === "number" && Number.isFinite(order.total),
+  ).length;
 
   const value: Record<string, { value: number | null; note: string }> = {
     spend: { value: money(input.spend), note: input.spend === null ? "البراند برين مفيهوش صفوف حملات فيها صرف" : "مجموع صرف الحملات" },
@@ -279,13 +292,18 @@ export function buildMetrics(input: BiInput): Metric[] {
     confirmation: { value: input.confirmation, note: input.confirmation === null ? "مفيش أوردرات" : "من تقرير الدفع عند الاستلام" },
     delivery: { value: input.delivery, note: input.delivery === null ? "مفيش أوردر خرج مع مندوب" : "من تقرير الدفع عند الاستلام" },
     returns: { value: input.returns, note: input.returns === null ? "مفيش أوردر وصل" : "من تقرير الدفع عند الاستلام" },
+    // Both averages divide by the orders that carry a value. Dividing by every order would let an
+    // unrecorded total act as a zero and pull the average down.
     aov_placed: {
-      value: placedRevenue !== null && input.placed > 0 ? money(placedRevenue / input.placed) : null,
-      note: placedRevenue === null ? "مفيش أوردر بقيمة مسجّلة" : `${placedTotals.length} أوردر بقيمة`,
+      value: placedRevenue !== null && placedTotals.length > 0 ? money(placedRevenue / placedTotals.length) : null,
+      note: placedRevenue === null ? "مفيش أوردر بقيمة مسجّلة" : `${placedTotals.length} أوردر بقيمة من ${input.placed} في الفترة`,
     },
     aov_delivered: {
-      value: input.deliveredRevenue !== null && input.deliveredCount > 0 ? money(input.deliveredRevenue / input.deliveredCount) : null,
-      note: input.deliveredCount === 0 ? "مفيش أوردر اتسلّم" : "على الأوردرات المتسلّمة بس",
+      value: input.deliveredRevenue !== null && deliveredWithTotal > 0 ? money(input.deliveredRevenue / deliveredWithTotal) : null,
+      note:
+        input.deliveredCount === 0
+          ? "مفيش أوردر اتسلّم"
+          : `${deliveredWithTotal} أوردر متسلّم بقيمة من ${input.deliveredCount}${deliveredWithTotal < input.deliveredCount ? " — الباقي من غير إجمالي مسجّل" : ""}`,
     },
     revenue_collected: { value: money(input.deliveredRevenue), note: input.deliveredRevenue === null ? "مفيش أوردر متسلّم بقيمة" : "الفلوس اللي دخلت فعلًا" },
     cost_per_delivered: { value: money(input.costPerDelivered), note: input.costPerDelivered === null ? "ناقص رقم في البراند برين — السبب في شاشة الدفع عند الاستلام" : "من تقرير الدفع عند الاستلام" },
@@ -293,11 +311,11 @@ export function buildMetrics(input: BiInput): Metric[] {
     break_even_cpa: { value: money(input.breakEvenCpa), note: input.breakEvenCpa === null ? "محتاج نسبة تسليم متقاسة" : "هامش × تسليم" },
     repeat_order_rate: {
       value: pct(repeatCustomers, customers),
-      note: customers === 0 ? "مفيش أرقام موبايل مسجّلة" : `${repeatCustomers} من ${customers} رقم`,
+      note: customers === 0 ? "مفيش أرقام موبايل مسجّلة" : `${repeatCustomers} من ${customers} رقم${phoneNote}`,
     },
     revenue_per_customer: {
       value: input.deliveredRevenue !== null && customers > 0 ? money(input.deliveredRevenue / customers) : null,
-      note: customers === 0 ? "مفيش عملاء" : `${customers} رقم مختلف`,
+      note: customers === 0 ? "مفيش عملاء" : `${customers} رقم مختلف${phoneNote}`,
     },
     ltv: { value: null, note: "مش مقاس: محتاج تاريخ كل عميل على مدى أطول من نافذة الشاشة — الرقم اللي فوق إيراد الفترة، مش قيمة العمر" },
   };

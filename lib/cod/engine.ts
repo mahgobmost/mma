@@ -133,7 +133,10 @@ export function codReport(
     .map((o) => o.total)
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const deliveredRevenue = money(sum(deliveredTotals));
-  const averageDeliveredOrder = deliveredRevenue !== null && counts.delivered > 0 ? money(deliveredRevenue / counts.delivered) : null;
+  // Divided by the delivered orders that carry a value, not by every delivered order: an order with
+  // no total is unknown, and treating it as zero drags the average — and the margin and break-even
+  // built on it — below the truth. The gap is named in `missing` below.
+  const averageDeliveredOrder = deliveredRevenue !== null && deliveredTotals.length > 0 ? money(deliveredRevenue / deliveredTotals.length) : null;
 
   if (counts.delivered > 0 && deliveredTotals.length < counts.delivered) {
     missing.push({
@@ -142,8 +145,11 @@ export function codReport(
     });
   }
 
-  const withAttempts = known.filter((o) => attemptsOf(o) !== null);
-  const extraAttempts = withAttempts.reduce((total, o) => total + Math.max(0, (attemptsOf(o) ?? 1) - 1), 0);
+  const withAttempts = known
+    .map((o) => attemptsOf(o))
+    .filter((value): value is number => value !== null);
+  // Only the orders whose attempts are recorded: an order with no attempt count is not one attempt.
+  const extraAttempts = withAttempts.reduce((total, value) => total + Math.max(0, value - 1), 0);
   if (placed > 0 && withAttempts.length === 0) {
     missing.push({
       what: "الشحن المكرر",
@@ -163,7 +169,7 @@ export function codReport(
   } else if (counts.delivered === 0) {
     missing.push({ what: "تكلفة الأوردر المتسلّم", reason: "مفيش أوردر متسلّم لسه، فالتكلفة مش بتتقسم على حاجة" });
   } else if (numbers.cost !== null && numbers.shipping !== null) {
-    const returnShare = counts.returned > 0 ? (numbers.return_cost ?? 0) * counts.returned : 0;
+    const returnShare = counts.returned > 0 && numbers.return_cost !== null ? numbers.return_cost * counts.returned : 0;
     const repeatShare = numbers.shipping !== null ? numbers.shipping * extraAttempts : 0;
     costPerDelivered = money((numbers.cost * counts.delivered + numbers.shipping * counts.delivered + returnShare + repeatShare) / counts.delivered);
   }

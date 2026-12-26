@@ -15,7 +15,11 @@ type OrderRow = CodOrder & { phone: string | null; id: string };
 function number(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
-    const parsed = Number(value.replace(/[^\d.-]/g, ""));
+    // A field written in words ("على حسب") strips to an empty string, and Number("") is 0 — a cost
+    // of zero and a margin above the truth. Without a digit there is no number here.
+    const cleaned = value.replace(/[^\d.-]/g, "");
+    if (!/\d/.test(cleaned)) return null;
+    const parsed = Number(cleaned);
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
