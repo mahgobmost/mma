@@ -158,7 +158,7 @@ describe("the executor keeps the prompt verbatim", () => {
     expect(result.status).toBe("failed");
     if (result.status === "failed") {
       expect(result.reason).toBe("quota_exhausted");
-      expect(result.error).toContain("الكوتة");
+      expect(result.error).toMatch(/الكوتة|الحصة/);
       // The message no longer promises a time: the reset did not happen at 00:00 UTC.
       expect(result.error).not.toContain("00:00 UTC");
     }

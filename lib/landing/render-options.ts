@@ -185,6 +185,9 @@ export function renderLanding(
   const ctas = (copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)]).map((c) => clean(c));
   // One primary action, one wording: the same button repeated is what a shopper learns to press.
   const cta = (_i: number): string => esc(ctas[0]!);
+  // The submit label: the merchant's own words when she wrote any, the CTA bank's otherwise.
+  // Defined before the header button, which is the same action in the first screen.
+  const submitLabel = (T("form.submit") || "").trim() || pick(bank.cta, o.ctaIndex);
   const headerCta = esc(submitLabel);
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
@@ -219,8 +222,6 @@ export function renderLanding(
     notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
     address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
   };
-  // The submit label: the merchant's own words when she wrote any, the CTA bank's otherwise.
-  const submitLabel = (T("form.submit") || "").trim() || pick(bank.cta, o.ctaIndex);
   const couponField = `<label>${esc(T("form.coupon"))}<input name="coupon" placeholder="${esc(T("form.coupon_placeholder"))}"></label>`;
   const totalRow = `<div class="ship"><span>${esc(T("form.shipping"))}</span><span id="ship">${esc(T("form.ship_unknown"))}</span></div><div class="total"><span>${esc(T("form.total"))}</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
 

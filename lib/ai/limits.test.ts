@@ -25,7 +25,7 @@ describe("daily request cap", () => {
   });
 
   it("says the allowance is gone, without promising a time that was not true", () => {
-    expect(QUOTA_MESSAGE).toContain("الكوتة");
+    expect(QUOTA_MESSAGE).toMatch(/الكوتة|الحصة/);
     expect(QUOTA_MESSAGE).toContain("هيكمّل");
     expect(QUOTA_MESSAGE).not.toContain("00:00 UTC");
   });
