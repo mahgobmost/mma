@@ -343,6 +343,8 @@ export default function StudioPage() {
   // to be told the title is generated, not missing.
   const [liveHeadline, setLiveHeadline] = useState("");
   const [sheetOpen, setSheetOpen] = useState(true);
+  // On a phone the editor is three places, one at a time, with the page always above them.
+  const [tab, setTab] = useState<"page" | "settings">("settings");
   const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -813,6 +815,30 @@ export default function StudioPage() {
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
           </button>
         ) : null}
+        {narrow ? (
+          <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+            {([["page", "الصفحة"], ["settings", "الإعدادات"]] as Array<["page" | "settings", string]>).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => { setTab(key); setSheetOpen(true); }}
+                style={{ flex: 1, minHeight: 44, border: "1px solid " + (tab === key ? "#00163A" : "#cfd6e4"), background: tab === key ? "#00163A" : "#fff", color: tab === key ? "#fff" : "#0b1220", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {narrow && tab === "page" ? (
+          <PageTree
+            order={orderList()}
+            values={values}
+            onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
+            onMove={moveBlock}
+          />
+        ) : null}
+        <div style={{ display: narrow && tab === "page" ? "none" : "block" }}>
+
         {/* Every face is drawn in itself, but only the ones that reach the screen are downloaded:
             one request per visible row, not one request for the whole catalogue. */}
         {/* The editor fills the screen and draws no rail, so it needs its own way back. */}
@@ -1467,7 +1493,8 @@ export default function StudioPage() {
           </div>
         )}
         </div>
-      </aside>
+              </div>
+</aside>
 
       {!narrow ? (
         <section aria-label="شجرة الصفحة" style={{ background: "#fff", borderRadius: 14, padding: 12, width: 270, flex: "0 0 270px", maxHeight: "94vh", overflow: "auto" }}>
