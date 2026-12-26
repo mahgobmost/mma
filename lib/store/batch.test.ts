@@ -22,6 +22,23 @@ describe("a sync window keeps the whole run inside the free Worker's subrequest 
     expect(seen).toEqual([8, 8, 8, 8, 3]);
   });
 
+  // The sizes that fall on and either side of a window boundary. A walk that loses or repeats one
+  // page is a page whose price nobody re-read, and the old run would still have called it done.
+  for (const total of [1, 7, 8, 9, 15, 16, 17, 32, 37, 64]) {
+    it(`covers all ${total} pages exactly once, in windows of ${SYNC_BATCH}`, () => {
+      let offset = 0;
+      const seen: number[] = [];
+      for (let guard = 0; guard < 40; guard += 1) {
+        const window = batchWindow(total, offset, SYNC_BATCH);
+        for (let i = 0; i < window.count; i += 1) seen.push(window.offset + i);
+        if (window.done) break;
+        offset = window.nextOffset as number;
+      }
+      expect(seen).toEqual(Array.from({ length: total }, (_, i) => i));
+      expect(new Set(seen).size).toBe(total);
+    });
+  }
+
   it("clamps an offset past the end instead of reporting work it did not do", () => {
     const window = batchWindow(10, 99, 8);
     expect(window.offset).toBe(10);

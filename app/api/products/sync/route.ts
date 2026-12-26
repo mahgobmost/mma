@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 /** Bumped whenever this route changes: the response says which code answered, so a deploy that did
  * not reach the route cannot pass for a fixed bug. */
-const SYNC_CODE = "sync-5";
+const SYNC_CODE = "sync-6";
 
 type PriceState = { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean; priceFailures?: number; priceFailedAt?: string };
 type Body = { facts?: ProductFacts & PriceState; slots?: LandingCopy; options?: Partial<RenderOptions> };
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message, route: SYNC_CODE }, { status: 400 });
 
   const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string }> = [];
-  const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0 };
+  const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0, skipped: 0, missing: 0 };
   const allIds = ((list.data ?? []) as Array<{ id: string }>).map((row) => row.id);
   const window = batchWindow(allIds.length, asked.offset ?? 0, asked.limit ?? 0);
   const windowIds = allIds.slice(window.offset, window.offset + window.count);
@@ -49,14 +49,24 @@ export async function POST(request: Request) {
     ? await sb.from("landing_pages").select("id,body").in("id", windowIds)
     : { data: [], error: null };
   if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: SYNC_CODE }, { status: 400 });
-  const batch = ((bodies.data ?? []) as Array<{ id: string; body: Body }>).filter((row) => row.body?.facts && row.body?.slots);
-  for (const row of batch) {
-    // The catalogue filter is a runtime fact, not something the compiler can see, so the shape is
-    // narrowed once here instead of asserted on every line below.
+  const byId = new Map(((bodies.data ?? []) as Array<{ id: string; body: Body }>).map((row) => [row.id, row]));
+  // Every id the window asked for is accounted for, in the report, by name. A page that came back
+  // without a source, or did not come back at all, used to be filtered out before the loop: the run
+  // then reported fewer pages than it walked, said "done", and left that page's old price in place
+  // with nobody the wiser.
+  for (const id of windowIds) {
+    const row = byId.get(id);
+    if (!row) {
+      report.push({ id, status: "missing", message: "الصفحة مش موجودة وقت المزامنة" });
+      continue;
+    }
     const body = row.body;
     const facts = body?.facts;
     const slots = body?.slots;
-    if (!body || !facts || !slots) continue;
+    if (!body || !facts || !slots) {
+      report.push({ id, status: "skipped", message: "الصفحة مفيهاش مصدر (facts/slots)" });
+      continue;
+    }
     const storeUrl = facts.storeUrl;
     // A page with no store URL is not a failure and not "checked": its price is the merchant's own
     // typed number. It is reported as manual so it is never silently skipped.
@@ -118,14 +128,29 @@ export async function POST(request: Request) {
 
   for (const item of report) counts[item.status] = (counts[item.status] ?? 0) + 1;
   const failed = report.filter((item) => item.status === "write_failed");
+  // A window that says "done" while it covered fewer pages than the catalogue has is the one thing
+  // this route must never do quietly: it is how an old price stays on a page nobody looks at.
+  const short = window.done && window.offset + window.count < allIds.length;
+  if (short) {
+    return NextResponse.json(
+      { ok: false, code: "walk_short", route: SYNC_CODE, total: allIds.length, covered: window.offset + window.count, difference: allIds.length - (window.offset + window.count), counts, report },
+      { status: 409 },
+    );
+  }
   return NextResponse.json({
     ok: true,
     code: SYNC_CODE,
     offset: window.offset,
     limit: window.limit,
     total: allIds.length,
-    checked: report.length,
-    done: window.done,
+    // What this window covered, and what it came back with. `checked` used to be the number of report
+    // rows, which is a different question: a page the walk touched but could not classify disappeared
+    // from the count while the cursor moved past it.
+    checked: window.count,
+    reported: report.length,
+    covered: window.offset + window.count,
+    difference: allIds.length - (window.offset + window.count),
+    done: window.done && window.offset + window.count >= allIds.length,
     nextOffset: window.nextOffset,
     // What this window was allowed to spend, and what it actually spent, so the ceiling is a number
     // and not a hope.
