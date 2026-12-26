@@ -6,6 +6,12 @@
 // framework the stage says it used, and it has to say why in words that connect (لأن / بدل / عشان).
 //
 // Off unless FRAMEWORK_REASON=on. With it off, nothing here runs and no output changes.
+//
+// A second, separate switch: FRAMEWORK_LIBRARY=on hands the stage the library in `lib/frameworks/library.ts`
+// and refuses a framework name the library does not have. Off, a stage may still name anything it likes —
+// which is the behaviour every stored run was judged by.
+
+import { frameworkLibraryEnabled, libraryLines, unknownFrameworks } from "../frameworks/library";
 
 /** The field the reason lives in. Optional on the contract so runs stored before this still validate. */
 export const FRAMEWORK_REASON_FIELD = "framework_reason";
@@ -108,7 +114,19 @@ export function frameworkChoiceErrors(output: Readable, env: Record<string, stri
     errors.push("framework_reason_no_alternative: مفيش بديل مرفوض (بدل · لكن · بينما) — لازم تقول ليه ده مش غيره.");
   }
 
+  if (frameworkLibraryEnabled(env)) {
+    const unknown = unknownFrameworks(frameworks);
+    if (unknown.length) {
+      errors.push(`framework_not_in_library: ${unknown.join(" · ")} — مش في المكتبة، واسم مش موجود مش فريمورك.`);
+    }
+  }
+
   return errors;
+}
+
+/** The library, handed to the stage only when its own switch is on. */
+export function frameworkLibraryInstruction(env: Record<string, string | undefined> = process.env): string {
+  return frameworkLibraryEnabled(env) ? libraryLines().join("\n") : "";
 }
 
 /** The instruction added to the contract only when the setting is on. */

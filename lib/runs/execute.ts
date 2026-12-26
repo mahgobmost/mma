@@ -19,7 +19,7 @@ import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
 import { MSA_MARKERS, normalizeOutputText, textQualityErrors } from "./text-quality";
 import { sourceQualityErrors } from "./source-quality";
-import { frameworkChoiceErrors, frameworkInstruction, frameworkReasonEnabled } from "./framework-choice";
+import { frameworkChoiceErrors, frameworkInstruction, frameworkLibraryInstruction, frameworkReasonEnabled } from "./framework-choice";
 import { decideToolCalls, type ToolDecision } from "../tools/decide";
 import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
@@ -613,6 +613,9 @@ export function contractInstruction(agentKey?: string): string {
     "- ممنوع تستخدم أي كلمة من messaging.banned_words في أي نص بتكتبه — القاعدة على كل مرحلة. (المحكّم والـQA بس هما اللي بيقتبسوا النص المخالف عشان يسمّوه.)",
     "- ممنوع تكرار سطر من مرحلة سابقة حرفيًا: نفس الرسالة على قناة تانية أو مرحلة رحلة تانية مرفوضة — كل مرحلة تقولها بطريقتها.",
     ...(frameworkReasonEnabled() ? [frameworkInstruction()] : []),
+    // The library is its own switch: a stage can be told which frameworks exist without the reason
+    // check being on, and vice versa.
+    ...(frameworkLibraryInstruction() ? [frameworkLibraryInstruction()] : []),
     ...(agentKey && COPY_STAGES.has(agentKey) ? ["", ...COPY_VOICE_RULES] : []),
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");

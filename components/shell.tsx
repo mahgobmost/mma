@@ -23,6 +23,7 @@ const WORK = [
   { href: "/ab", label: "الاختبارات" },
   { href: "/learning", label: "التعلّم" },
   { href: "/decisions", label: "القرارات" },
+  { href: "/orders", label: "الأوردرات" },
 ];
 
 const NUMBERS = [

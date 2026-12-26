@@ -40,8 +40,9 @@ node scripts/smoke-routes.mjs --base <الموقع> --landing-id <id> --json
 | `/bi` | نفس المشروع | ١٩ مقياس بمعادلتهم ومصادرهم، وقايمة «اللي مش مقاس» فيها الظهور والنقرات وLTV |
 | حركة الأوردر | `POST /api/orders/status` بـ`{orderId,status:"confirmed"}` وتوكن | `200` مع `wrote` فيه `confirmed_at`؛ وحركة مش مسموحة بترجع `409 illegal_transition` بالحالتين |
 | `/security` | افتحها | ١٤ ضابط مقسّمين مطبّق/جزئي/ناقص، والثغرة المعروفة (`orders_scope`) في الجزئي بسببها وإصلاحها |
+| مكتبة الفريموركات (`FRAMEWORK_LIBRARY=on`) | شغّل مرحلة بمخرج `frameworks_used: ["AARRR"]` | المرحلة تترفض بـ`framework_not_in_library`؛ ومن غير الإعداد بتعدّي زي الأول |
 | `/decisions` | افتحها بـ`?id=<project>` | سلّم السعر بالمساهمة لكل أوردر مسجّل وتحته التحذير · خطة التجربة بترفض الأرقام الفاضية · ترتيب الخيارات بيرفض الخيار الناقص بسبب |
-| حصر الأوردرات (`0060`) | بعد التطبيق: سجّل دخول بعضو في منظمة (أ) وحاول تقرا أوردرات منظمة (ب) | مفيش صفوف · و`select total, from_page, unscoped from landing_orders_scope_audit order by ran_at desc limit 1` بيدي أرقام التشغيل |
+| حصر الأوردرات (`0061`) | بعد التطبيق: سجّل دخول بعضو في منظمة (أ) وحاول تقرا أوردرات منظمة (ب) | مفيش صفوف · و`select total, from_page, unscoped from landing_orders_scope_audit order by ran_at desc limit 1` بيدي أرقام التشغيل |
 | `/learning` | افتحها بـ`?id=<project>` على مشروع فيه تشغيلات | اقتراحات بالدليل، أو «مفيش اقتراح لسه» بحدود الدليل المطلوب |
 | `0059` | طبّقها قبل الحركة | من غيرها التحديث بيترفض بـ`status_write_failed` (RLS) — وده الفرق اللي الميجريشن بتقفله |
 

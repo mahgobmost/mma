@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
   // Whose order is this? The page it came from owns it, and the page's own workspace is the answer —
   // read here, server-side, because the browser could say anything. Without it the row would be
-  // stored with no owner and the scoped read policy (0060) would hide it from everyone, so the
+  // stored with no owner and the scoped read policy (0061) would hide it from everyone, so the
   // response says `unscoped: true` instead of pretending the order landed in someone's list.
   let workspaceId: string | null = null;
   if (landingId) {

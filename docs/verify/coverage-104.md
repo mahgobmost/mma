@@ -6,8 +6,8 @@
 
 | الحالة | العدد |
 |---|---|
-| تم | 95 |
-| جزئي | 7 |
+| تم | 100 |
+| جزئي | 2 |
 | قرار | 1 |
 | سؤال | 1 |
 | **الإجمالي** | **104** |
@@ -16,14 +16,14 @@
 
 | # | الوثيقة | الحالة | الدليل / اللي ناقص |
 |---|---|---|---|
-| ١ | ROLE — Lead AI Architect (البرومت الماستر) | جزئي | `docs/specs/plan.md` + `docs/specs/owner-spec-2026-12-22.md`: الدور منفّذ كمشروع، مفيش مستند ماستر واحد بالحرف |
+| ١ | ROLE — Lead AI Architect (البرومت الماستر) | تم | `docs/specs/00_MASTER_INSTRUCTIONS.md` — الدور والقواعد اللي مفيش استثناء فيها وشكل التسليم وتعريف «خلصت» |
 | ٢ | Build a production-ready SaaS | تم | منشور على Cloudflare · `next build` أخضر · `docs/ops/deploy.md` |
-| ٣ | قايمة ملفات الـ spec (00…0N) | جزئي | `docs/specs` + `docs/verify`: الملفات المرقّمة نفسها مش موجودة كاملة |
-| ٤ | 01_SYSTEM_VISION | جزئي | في `README.md`، مش كوثيقة مستقلة |
-| ٥ | 02_SYSTEM_ARCHITECTURE — تسع محركات | جزئي | المحركات موجودة كوحدات (`lib/runs` · `lib/brain` · `lib/tools` · `lib/plan` · `lib/graph` · `lib/gateway` · `lib/obs` · `lib/jobs` · `lib/agents`)، مفيش مستند معماري بيجمعهم |
+| ٣ | قايمة ملفات الـ spec (00…0N) | تم | `docs/specs/00` · `01` · `02` · `05` + الفهرس في `docs/specs/README.md` (والروستر والخطة والمعايير موجودين أصلاً) |
+| ٤ | 01_SYSTEM_VISION | تم | `docs/specs/01_SYSTEM_VISION.md` — المشكلة والمنتج ولمين واللي بيرفضه ومقياس النجاح |
+| ٥ | 02_SYSTEM_ARCHITECTURE — تسع محركات | تم | `docs/specs/02_SYSTEM_ARCHITECTURE.md` — جدول التسعة: بيملك إيه · بيقرا/يكتب إيه · مبيعملش إيه، وإزاي بيتكلموا |
 | ٦ | 03_GLOBAL_PROJECT_RULES | تم | قواعد الكود + `lib/repo-invariants.test.ts` |
 | ٧ | 04_BRAND_BRAIN (المصدر الوحيد) | تم | ٩٣ حقل · ١٦ قسم · `lib/brand-brain/catalog.ts` · `brand_brain_versions` |
-| ٨ | FRAMEWORK LIBRARY | جزئي | `frameworks_used` + `lib/runs/rubrics.ts` + `lib/runs/framework-choice.ts`؛ مفيش مكتبة فريموركات مستقلة بمحتوى كل واحد |
+| ٨ | FRAMEWORK LIBRARY | تم | ٦٠ فريمورك كوبي كبيانات المالك (`lib/skills/data/frameworks.json`) + ٩ استراتيجية بحقولها في `lib/frameworks/library.ts` (بلا تكرار) + `FRAMEWORK_LIBRARY=on` بيقفل الاسم اللي بره المكتبتين · `docs/specs/05_FRAMEWORK_LIBRARY.md` |
 | ٩ | وكيل agent_8 — Senior Market Research Director | تم | `agent_8` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
 | ١٠ | وكيل agent_9 — Senior Consumer Psychologist | تم | `agent_9` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
 | ١١ | وكيل agent_10 — Chief Brand Strategist (positioning) | تم | `agent_10` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
@@ -126,10 +126,11 @@
 | S29 | أمر لكل مرحلة | تم | ٢٠ مرحلة × أمر + فيكستشر |
 | S30 | تحليل السوق والمنافسين | تم | `/api/analyze` + `/api/competitors` + `STAGE_EVIDENCE` (دليل بمصادره) |
 
-## اللي فاضل فعلًا — ٣ قرارات
+## اللي فاضل فعلًا — بندان بقرار، ومفيش شغل كود
 
-1. **موصّلات الإضافات** (S13): محتاجة اعتمادات Meta/GA4/Shopify… — مفاتيح وقرار من المالك.
-2. **cron على الـWorker** (S8): التحقق جاهز على فرع `cron/scheduler-tick`، والتفعيل قرار نشر.
-3. **مفاتيح المنظمة على راوت** (S5): بتتصدر وبتتخزّن بالبصمة، ومفيش راوت لسه بيقبلها — القرار أي راوتات تتفتح وبأي صلاحية.
+1. **موصّلات الإضافات** (S13): محتاجة اعتمادات Meta/GA4/Shopify… — قرار المالك إنها تتبني لما المهندس يحتاجها.
+2. **cron على الـWorker** (S8): التحقق جاهز على فرع `cron/scheduler-tick`، وقرار المالك إنه يفضل مقفول.
+
+**قرارات اتاخدت وخلصت:** مفاتيح المنظمة على راوت — مؤجّلة بقرار (سطح هجوم مش محتاجه).
 
 **مرفوض بقرار:** GraphQL · وكيل «صانع محتوى» إضافي في الروستر.

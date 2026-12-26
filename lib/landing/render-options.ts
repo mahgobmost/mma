@@ -3,6 +3,7 @@
 // shape, the policy shape and the palette are all chosen by the caller. Nothing factual is invented
 // here — the words come from the copy engine, the numbers from the product's own facts.
 import type { ProductFacts, LandingCopy } from "./product";
+import { GOVERNORATES } from "../orders/governorates";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
 import {
@@ -153,12 +154,7 @@ export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
 // The 27 governorates, and what the store charges to each. The storefront says "free shipping to
 // every governorate", so every rate is zero until the merchant's real shipping table arrives; the
 // form reads this table rather than inventing a number.
-const GOVERNORATES: string[] = [
-  "القاهرة", "الجيزة", "القليوبية", "الإسكندرية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
-  "كفر الشيخ", "البحيرة", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "بني سويف", "الفيوم",
-  "المنيا", "أسيوط", "سوهاج", "قنا", "الأقصر", "أسوان", "البحر الأحمر", "مطروح",
-  "شمال سيناء", "جنوب سيناء", "الوادي الجديد",
-];
+
 const SHIPPING: Array<[string, number]> = GOVERNORATES.map((g) => [g, 0]);
 const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
 
