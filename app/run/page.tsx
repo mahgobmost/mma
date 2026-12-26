@@ -363,6 +363,19 @@ function Runs() {
 
   // Where the gate sits comes from the run itself: the run pauses there, so the
   // database says it, not a constant. Nothing here knows if the roster has 12 or 23.
+  // A closed tab leaves the run standing. The page says so the moment it opens, with the number to
+  // continue from and the button beside it — nobody should have to remember that a chain was open.
+  const pendingStages = stages.filter((s) => s.status === "pending" || s.status === "rejected");
+  const lastTouch = stages.reduce<string | null>((acc, s) => {
+    const stamp = s.finished_at ?? s.started_at;
+    return stamp && (!acc || stamp > acc) ? stamp : acc;
+  }, null);
+  const idleMinutes = lastTouch ? Math.max(0, Math.round((Date.now() - new Date(lastTouch).getTime()) / 60000)) : null;
+  const firstPendingNo = pendingStages.length
+    ? [...pendingStages].sort((a, b) => a.stage_no - b.stage_no)[0]?.stage_no ?? null
+    : null;
+  const showStalled = Boolean(run) && run?.status !== "done" && pendingStages.length > 0 && idleMinutes !== null && idleMinutes >= 2 && !chain?.running;
+
   const awaitingGate = run?.status === "paused_approval";
   const lastDone = stages.filter((s) => s.status === "done").reduce<number | null>((acc, s) => (acc === null || s.stage_no > acc ? s.stage_no : acc), null);
   const gateStageNo = awaitingGate && lastDone !== null && requiresApprovalAfter(lastDone, lastDone) ? lastDone : null;
@@ -383,6 +396,15 @@ function Runs() {
         </>
       }
     >
+      {showStalled && (
+        <div className="mb-4" style={{ border: "1px solid var(--warning-line, #e5c07b)", background: "var(--warning-soft, #fdf6e3)", borderRadius: 12, padding: 12, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <span className="text-sm">
+            {`الرن واقف من ${idleMinutes} دقيقة — فاضل ${pendingStages.length} مرحلة من ${stages.length}. كمّلي من المرحلة ${firstPendingNo !== null ? stageOrder[firstPendingNo] ?? firstPendingNo : ""}.`}
+          </span>
+          <button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0} className="btn btn-primary" style={{ marginInlineStart: "auto" }}>كمّلي من هنا</button>
+        </div>
+      )}
+
       {chain && (
         <p className="mb-4 border border-line px-3 py-2 text-sm" style={{ background: "var(--surface-2, #f7f8fa)" }}>
           {chain.running ? `بتشتغل: مرحلة ${Math.min(chain.done + 1, chain.total)} من ${chain.total}` : `وقفت عند ${chain.done} من ${chain.total}`}

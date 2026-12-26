@@ -40,6 +40,7 @@ function Runs() {
   const [projects, setProjects] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const stalled = rows.filter((run) => run.stages_pending > 0 && run.status !== "done");
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -76,6 +77,21 @@ function Runs() {
         {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
         {loading && <p className="text-sm text-muted">بيتحمّل…</p>}
         {!loading && rows.length === 0 && <p className="text-sm text-muted">مفيش رنات لسه.</p>}
+        {stalled.length > 0 && (
+          <div className="mb-4" style={{ border: "1px solid var(--warning-line, #e5c07b)", background: "var(--warning-soft, #fdf6e3)", borderRadius: 12, padding: 12 }}>
+            <strong className="text-sm">
+              {stalled.length === 1 ? "فيه رن واقف محتاج ضغطة" : `فيه ${stalled.length} رنّات واقفين محتاجين ضغطة`}
+            </strong>
+            {stalled.slice(0, 3).map((run) => (
+              <p key={run.run_id} className="text-xs" style={{ margin: "6px 0 0" }}>
+                {`فاضل ${run.stages_pending} مرحلة من ${run.stages_total} — ابدأ من المرحلة ${run.stages_total - run.stages_pending + 1}`}
+                {projects[run.run_id] ? (
+                  <Link href={`/run?project=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline", fontWeight: 700 }}>كمّلي من هنا</Link>
+                ) : null}
+              </p>
+            ))}
+          </div>
+        )}
         {rows.length > 0 && (
           <div style={{ display: "grid", gap: 8 }}>
             {rows.map((run) => (
