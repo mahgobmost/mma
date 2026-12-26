@@ -4,6 +4,7 @@
 // live, and publishing goes through the gates.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIELDS, GROUPS, TYPE_ELEMENTS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
+import { BLOCK_BY_KEY } from "@/lib/landing/blocks";
 import { STORE_PRESET, suggestionsFor } from "@/lib/landing/storePreset";
 import { FONTS } from "@/lib/landing/options";
 import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
@@ -199,6 +200,12 @@ export default function StudioPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [boxWidth, setBoxWidth] = useState(0);
+  // The canvas: the page under the pointer, and the block whose drawer is open. Both are the page's
+  // own `data-block` names, so the editor never guesses what a section is called.
+  const [hoverBlock, setHoverBlock] = useState<{ key: string; top: number; left: number } | null>(null);
+  const [drawerBlock, setDrawerBlock] = useState<string | null>(null);
+  const [frameTick, setFrameTick] = useState(0);
+  const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   // Seven decisions first. The full editor is one press away, not the place a merchant starts.
@@ -467,6 +474,55 @@ export default function StudioPage() {
     }
     commit({ ...values, [key]: value });
   };
+
+  // The page order is a list of block names; the toolbar moves and removes them in that list.
+  const orderList = (): string[] => {
+    const raw = values.order;
+    if (Array.isArray(raw)) return raw.map(String);
+    return String(raw ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  };
+
+  const moveBlock = (key: string, step: number) => {
+    const list = orderList();
+    const from = list.indexOf(key);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= list.length) return;
+    const next = [...list];
+    const [moved] = next.splice(from, 1);
+    if (moved === undefined) return;
+    next.splice(to, 0, moved);
+    commit({ ...values, order: next });
+  };
+
+  const dropBlock = (key: string) => {
+    commit({ ...values, order: orderList().filter((item) => item !== key) });
+    setDrawerBlock((open) => (open === key ? null : open));
+  };
+
+  // The preview is the same origin, so the block under the pointer is read from the frame itself.
+  useEffect(() => {
+    const doc = liveFrame.current?.contentDocument;
+    if (!doc) return;
+    const onMove = (event: Event) => {
+      const from = event.target as Element | null;
+      const block = from && typeof from.closest === "function" ? from.closest("[data-block]") : null;
+      if (!block) {
+        setHoverBlock(null);
+        return;
+      }
+      const rect = block.getBoundingClientRect();
+      setHoverBlock({ key: block.getAttribute("data-block") ?? "", top: rect.top, left: rect.left });
+    };
+    const clear = () => setHoverBlock(null);
+    doc.addEventListener("mousemove", onMove);
+    doc.addEventListener("mouseleave", clear);
+    doc.addEventListener("scroll", clear, true);
+    return () => {
+      doc.removeEventListener("mousemove", onMove);
+      doc.removeEventListener("mouseleave", clear);
+      doc.removeEventListener("scroll", clear, true);
+    };
+  }, [frameTick]);
 
   useEffect(() => {
     try {
@@ -1265,19 +1321,93 @@ export default function StudioPage() {
                 )}
                 {target ? (
                   <iframe
+                    ref={liveFrame}
                     src={`/api/landing/preview?${target}`}
                     title="معاينة"
                     onLoad={() => {
                       setShownSrc(target);
                       setTargetReady(true);
+                      setFrameTick((tick) => tick + 1);
                     }}
                     style={{ ...frame, opacity: targetReady ? 1 : 0, transition: "opacity .18s ease" }}
                   />
                 ) : null}
+                {hoverBlock && hoverBlock.key ? (() => {
+                  // The bar sits on the block it belongs to: five things the merchant does to a
+                  // section, and nothing else. Hover only - it never takes space of its own.
+                  const block = BLOCK_BY_KEY[hoverBlock.key];
+                  const at = orderList().indexOf(hoverBlock.key);
+                  const bar = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, font: "inherit", fontSize: 12, fontWeight: 700, padding: "6px 9px", cursor: "pointer", minHeight: 32 } as const;
+                  return (
+                    <div
+                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale + 4), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 4, zIndex: 20, direction: "rtl", background: "rgba(255,255,255,.96)", border: "1px solid #e5e8ee", borderRadius: 10, padding: 4, boxShadow: "0 6px 18px rgba(0,0,0,.10)" }}
+                      onMouseLeave={() => setHoverBlock(null)}
+                    >
+                      <span style={{ fontSize: 11, fontWeight: 800, color: "#00163A", padding: "0 4px" }}>{block?.label ?? hoverBlock.key}</span>
+                      <button type="button" style={bar} title="تحريك لأعلى" aria-label="تحريك لأعلى" onClick={() => moveBlock(hoverBlock.key, -1)} disabled={at <= 0}>▲</button>
+                      <button type="button" style={bar} title="تحريك لأسفل" aria-label="تحريك لأسفل" onClick={() => moveBlock(hoverBlock.key, 1)}>▼</button>
+                      <button type="button" style={{ ...bar, background: "#00163A", color: "#fff", borderColor: "#00163A" }} onClick={() => setDrawerBlock(hoverBlock.key)}>تعديل</button>
+                      <button type="button" style={{ ...bar, color: "#a11" }} title="حذف القسم" aria-label="حذف القسم" onClick={() => dropBlock(hoverBlock.key)}>حذف</button>
+                    </div>
+                  );
+                })() : null}
               </div>
             );
           })()}
         </div>
+        {drawerBlock ? (() => {
+          // The drawer opens small on purpose: three controls and three chips, and everything else
+          // the block really has stays folded under «متقدم».
+          const block = BLOCK_BY_KEY[drawerBlock];
+          if (!block) return null;
+          const fieldOf = (key: string) => FIELDS.find((field) => field.key === key);
+          const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 12, padding: "7px 11px", cursor: "pointer", minHeight: 34 } as const;
+          return (
+            <aside style={{ position: "fixed", insetInlineStart: 0, top: 0, bottom: 0, width: 340, maxWidth: "92vw", background: "#fff", borderInlineEnd: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
+              <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
+                <strong style={{ fontSize: 15 }}>{block.label}</strong>
+                <button type="button" onClick={() => setDrawerBlock(null)} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
+              </header>
+              <div style={{ overflow: "auto", padding: "12px 14px", display: "grid", gap: 14 }}>
+                {block.controls.map((key) => {
+                  const field = fieldOf(key);
+                  if (!field) return null;
+                  return (
+                    <label key={key} style={{ fontSize: 13, display: "block" }}>
+                      {label(field.label)}
+                      <Control field={field} value={values[key] ?? field.value} onChange={(value) => set(key, value)} />
+                    </label>
+                  );
+                })}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {block.suggestions.map((suggestion) => {
+                    const on = Object.entries(suggestion.set).every(([key, value]) => String(values[key] ?? schemaDefaults()[key]) === String(value));
+                    return (
+                      <button key={suggestion.label} type="button" style={{ ...chip, background: on ? "#eef4ff" : "#fff", borderColor: on ? "#00163A" : "#cfd6e4" }} onClick={() => commit({ ...values, ...suggestion.set })}>
+                        {suggestion.label}{on ? " ✓" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+                {block.advanced.length ? (
+                  <details>
+                    <summary style={{ cursor: "pointer", fontSize: 12, color: "#5a6472" }}>متقدم — {block.advanced.length} إعداد</summary>
+                    {block.advanced.map((key) => {
+                      const field = fieldOf(key);
+                      if (!field) return null;
+                      return (
+                        <label key={key} style={{ fontSize: 13, display: "block", marginTop: 10 }}>
+                          {label(field.label)}
+                          <Control field={field} value={values[key] ?? field.value} onChange={(value) => set(key, value)} />
+                        </label>
+                      );
+                    })}
+                  </details>
+                ) : null}
+              </div>
+            </aside>
+          );
+        })() : null}
         {toast && (
           <div
             role="status"

@@ -18,6 +18,8 @@ export type Block = {
   label: string;
   /** The three the drawer opens with. */
   controls: string[];
+  /** Everything else measured to move this block: behind «متقدم», never on the first screen. */
+  advanced: string[];
   /** Three one-press changes, each a real value the renderer already understands. */
   suggestions: BlockSuggestion[];
 };
@@ -27,6 +29,7 @@ export const BLOCKS: Block[] = [
     key: "header",
     label: "الهيدر",
     controls: ["t_cta", "ctaIndex", "btnSize"],
+    advanced: [],
     suggestions: [
       { label: "زر «اطلبيها دلوقتي»", set: { t_cta: "اطلبيها دلوقتي" } },
       { label: "زر «كمّلي طلبك»", set: { t_cta: "كمّلي طلبك" } },
@@ -37,6 +40,7 @@ export const BLOCKS: Block[] = [
     key: "hero",
     label: "الهيرو",
     controls: ["t_headline", "hero", "heroImage"],
+    advanced: ["showBadge", "showWasPrice", "showTrustLine", "showCountdown", "offerEndsAt", "showStock", "gallery", "showRating", "headlineIndex", "t_subhead", "t_cta", "subheadIndex", "x_hero_prev", "x_hero_next", "x_hero_slide", "x_hero_rating", "x_hero_stock"],
     suggestions: [
       { label: "صورة تانية في الهيرو", set: { heroImage: 1 } },
       { label: "هيرو بعرض الشاشة", reset: true, set: { hero: "full" } },
@@ -47,6 +51,7 @@ export const BLOCKS: Block[] = [
     key: "features",
     label: "المميزات",
     controls: ["t_b1", "t_b2", "t_b3"],
+    advanced: ["t_b4", "t_b5", "t_b6", "cta", "x_header_cod_line", "x_header_return_line", "x_features_title", "x_details_what_title", "x_details_how_title", "x_details_howto", "x_details_box_title", "x_details_warranty_title"],
     suggestions: [
       { label: "عنوان «المميزات»", set: { x_features_title: "المميزات" } },
       { label: "عنوان «إيه اللي بيميّزه»", set: { x_features_title: "إيه اللي بيميّزه" } },
@@ -57,6 +62,7 @@ export const BLOCKS: Block[] = [
     key: "box",
     label: "اللي في العلبة",
     controls: ["x_features_box_title", "x_features_in_box", "x_features_with_order"],
+    advanced: [],
     suggestions: [
       { label: "عنوان «اللي في العلبة»", set: { x_features_box_title: "اللي في العلبة" } },
       { label: "عنوان «هتستلمي إيه»", set: { x_features_box_title: "هتستلمي إيه" } },
@@ -66,6 +72,7 @@ export const BLOCKS: Block[] = [
     key: "specs",
     label: "المواصفات",
     controls: ["x_features_specs_title", "h2Size", "h2Color"],
+    advanced: [],
     suggestions: [
       { label: "عنوان «كل التفاصيل»", set: { x_features_specs_title: "كل التفاصيل" } },
       { label: "عنوان «التفاصيل»", set: { x_features_specs_title: "التفاصيل" } },
@@ -75,6 +82,7 @@ export const BLOCKS: Block[] = [
     key: "proof",
     label: "الإثبات",
     controls: ["proof", "showRating", "x_proof_reviews_title"],
+    advanced: ["x_proof_quote_title"],
     suggestions: [
       { label: "تقييم المتجر", reset: true, set: { proof: "rating" } },
       { label: "اقتباس من المزايا", set: { proof: "quote" } },
@@ -85,6 +93,7 @@ export const BLOCKS: Block[] = [
     key: "trust",
     label: "سطور الثقة",
     controls: ["x_proof_trust_title", "offerIndex", "h2Size"],
+    advanced: [],
     suggestions: [
       { label: "عنوان «اطمني»", set: { x_proof_trust_title: "اطمني" } },
       { label: "عنوان «قبل ما تطلبي»", set: { x_proof_trust_title: "قبل ما تطلبي" } },
@@ -94,6 +103,7 @@ export const BLOCKS: Block[] = [
     key: "order",
     label: "الفورم",
     controls: ["checkout", "askAddress", "t_cta"],
+    advanced: ["ctaIndex", "x_form_order_title", "x_form_name", "x_form_phone", "x_form_gov", "x_form_gov_placeholder", "x_form_address", "x_form_bundle", "x_form_coupon", "x_form_qty", "x_form_notes", "x_form_shipping", "x_form_ship_unknown", "x_form_coupon_placeholder", "x_form_total", "x_form_step1", "x_form_step2", "x_form_next", "x_form_cod_note", "x_form_free_shipping", "x_form_submit"],
     suggestions: [
       { label: "فورم على خطوتين", set: { checkout: "two" } },
       { label: "فورم بصفحة واحدة", reset: true, set: { checkout: "one" } },
@@ -104,6 +114,7 @@ export const BLOCKS: Block[] = [
     key: "faq",
     label: "الأسئلة الشائعة",
     controls: ["faq", "t_faq1q", "x_faq_title"],
+    advanced: ["t_faq1a", "t_faq2q", "t_faq2a", "t_faq3q", "t_faq3a", "t_faq4q", "t_faq4a"],
     suggestions: [
       { label: "أسئلة مطوية", reset: true, set: { faq: "accordion" } },
       { label: "أسئلة مفتوحة", set: { faq: "open" } },
@@ -113,6 +124,7 @@ export const BLOCKS: Block[] = [
     key: "policy",
     label: "الشحن والاستبدال",
     controls: ["policy", "x_header_shipping_line", "showWhatsapp"],
+    advanced: ["t_cta", "t_closing", "showDemoBadge", "closingIndex", "showSticky", "x_header_delivery_line", "x_header_cod_line", "x_header_return_line", "x_float_cta", "x_shipping_policy_title", "x_shipping_policy_title_alt", "x_footer_whatsapp", "x_badge_demo"],
     suggestions: [
       { label: "السياسة مطوية", reset: true, set: { policy: "accordion" } },
       { label: "السياسة على الجنب", set: { policy: "aside" } },
@@ -123,6 +135,7 @@ export const BLOCKS: Block[] = [
     key: "footer",
     label: "الفوتر",
     controls: ["footer", "t_closing", "closingIndex"],
+    advanced: [],
     suggestions: [
       { label: "فوتر عريض", reset: true, set: { footer: "wide" } },
       { label: "فوتر بسيط", set: { footer: "simple" } },
