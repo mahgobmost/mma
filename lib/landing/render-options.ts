@@ -224,7 +224,9 @@ export function renderLanding(
 
   let formBody = "";
   if (o.checkout === "bundleTop") {
-    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}`;
+    // The bundle-first shape puts the choices on top, but the form still needs the one control that
+    // sends it: a form whose button lives only in another variant is a form nobody can submit.
+    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<button class="btn wide" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
   } else if (o.checkout === "two") {
     formBody = `<fieldset class="step" id="step1"><legend>${esc(T("form.step1"))}</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">${esc(T("form.next"))}</button></fieldset>
       <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button></fieldset>`;
