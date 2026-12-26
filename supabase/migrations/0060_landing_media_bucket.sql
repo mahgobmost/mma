@@ -16,6 +16,6 @@ create policy "landing media read" on storage.objects
 drop policy if exists "landing media write" on storage.objects;
 create policy "landing media write" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'landing-media' and (storage.foldername(name))[1] = (select workspace_id::text from profiles where id = auth.uid()));
+  with check (bucket_id = 'landing-media' and (storage.foldername(name))[1] = (select workspace_id::text from memberships where user_id = auth.uid() and deleted_at is null limit 1));
 
 commit;

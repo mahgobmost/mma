@@ -43,8 +43,8 @@ export async function POST(request: Request) {
 
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
-  const profile = await sb.from("profiles").select("workspace_id").eq("id", who.data.user.id).maybeSingle();
-  const workspaceId = (profile.data as { workspace_id?: string } | null)?.workspace_id;
+  const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
+  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
   if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 });
 
   const name = `${workspaceId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
