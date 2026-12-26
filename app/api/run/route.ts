@@ -760,11 +760,27 @@ export async function POST(request: Request) {
     const reasons = "errors" in result && Array.isArray(result.errors) ? result.errors.join(" · ") : String(write.reason ?? "");
     measurement.last_error = reasons.slice(0, 1000) || "مرفوضة من غير سبب مسجّل";
   }
+  // The verdict goes on the stage's own row, not only inside this response: the run screen reads
+  // rows, and a score with no reason beside it is a number nobody can argue with later.
+  const verdict = "judge" in result && result.judge
+    ? {
+        rubric: result.judge.rubric,
+        percent: result.judge.percent,
+        average: result.judge.average,
+        dimensions: result.judge.dimensions,
+        notes: result.judge.notes,
+        judged: result.judge.judged === true,
+      }
+    : null;
   const updated = await sb
     .from("run_stages")
-    .update(judgeScore === null
-      ? { status: nextStatus, ...roundUpdate, ...measurement }
-      : { status: nextStatus, score: judgeScore, ...roundUpdate, ...measurement })
+    .update({
+      status: nextStatus,
+      ...(judgeScore === null ? {} : { score: judgeScore }),
+      ...(verdict ? { judge: verdict } : {}),
+      ...roundUpdate,
+      ...measurement,
+    })
     .eq("id", pending.id);
   if (updated.error) return releaseStage(`stage_update_failed: ${updated.error.message}`);
 

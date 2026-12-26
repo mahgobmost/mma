@@ -12,11 +12,15 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { rejectionReason, stageStatusLabel } from "@/lib/runs/stage-labels";
 
+type Verdict = { rubric?: string; percent?: number; average?: number; dimensions?: Record<string, number>; notes?: string[]; judged?: boolean };
+
 type Stage = {
   id: string;
   stage_no: number;
   agent_key: string;
   status: string;
+  score: number | null;
+  judge: Verdict | null;
   rounds: number;
   tokens_in: number | null;
   tokens_out: number | null;
@@ -51,7 +55,7 @@ function RunDetail() {
     setRun((runRead.data ?? null) as RunRow | null);
     const stageRead = await sb
       .from("run_stages")
-      .select("id,stage_no,agent_key,status,rounds,tokens_in,tokens_out,started_at,finished_at,last_error")
+      .select("id,stage_no,agent_key,status,score,judge,rounds,tokens_in,tokens_out,started_at,finished_at,last_error")
       .eq("run_id", id)
       .order("stage_no");
     if (stageRead.error) setError(stageRead.error.message);
@@ -119,6 +123,12 @@ function RunDetail() {
                     <strong className="text-sm">المرحلة {stage.stage_no}</strong>
                     <span className="text-xs text-muted" dir="ltr">{stage.agent_key}</span>
                     <span className="text-xs" style={{ fontWeight: 700 }}>{stageStatusLabel(stage.status)}</span>
+                    {typeof stage.judge?.percent === "number" && (
+                      <span className="text-xs" style={{ fontWeight: 700 }}>
+                        المحكّم: {stage.judge.percent}٪ ({stage.judge.average ?? stage.score ?? "—"}/10)
+                        {stage.judge.judged === false ? " · من غير محكّم" : ""}
+                      </span>
+                    )}
                     <span className="text-xs text-muted">محاولات: {stage.rounds}</span>
                     <span className="text-xs text-muted">توكنز: {stage.tokens_in ?? "—"} إدخال · {stage.tokens_out ?? "—"} إخراج</span>
                     <span className="text-xs text-muted">
@@ -134,6 +144,13 @@ function RunDetail() {
 
                   {(stage.status === "rejected" || stage.status === "needs_user") && (
                     <p className="text-xs" style={{ marginTop: 6, color: "var(--destructive)" }}>{rejectionReason(stage.last_error)}</p>
+                  )}
+
+                  {Array.isArray(stage.judge?.notes) && stage.judge.notes.length > 0 && (
+                    <p className="text-xs text-muted" style={{ marginTop: 6 }}>
+                      {stage.judge.notes[0]}
+                      {stage.judge.notes.length > 1 ? ` (+${stage.judge.notes.length - 1})` : ""}
+                    </p>
                   )}
 
                   <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
