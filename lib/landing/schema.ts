@@ -219,8 +219,8 @@ export const FIELDS: Field[] = [
   { key: "showSticky", label: "الشريط الثابت تحت", group: "sections", type: "toggle", value: true },
 
   // أشكال الأقسام
-  { key: "proof", label: "الدليل الاجتماعي", group: "blocks", type: "select", options: [{ value: "rating", label: "كارت تقييم" }, { value: "quote", label: "اقتباس" }], value: "rating" },
-  { key: "faq", label: "الأسئلة", group: "blocks", type: "select", options: [{ value: "accordion", label: "أكورديون" }, { value: "twocol", label: "عمودين" }], value: "accordion" },
+  { key: "proof", label: "الدليل الاجتماعي", group: "blocks", type: "select", options: [{ value: "rating", label: "كارت تقييم" }, { value: "quote", label: "اقتباس" }, { value: "split", label: "التقييم والاقتباس جنب بعض" }], value: "rating" },
+  { key: "faq", label: "الأسئلة", group: "blocks", type: "select", options: [{ value: "accordion", label: "أكورديون" }, { value: "twocol", label: "عمودين" }, { value: "numbered", label: "قائمة مرقّمة مفتوحة" }], value: "accordion" },
   { key: "cta", label: "الـCTA", group: "blocks", type: "select", options: [{ value: "sticky", label: "شريط سفلي" }, { value: "repeated", label: "متكرر في الأقسام" }], value: "sticky" },
   { key: "footer", label: "الفوتر", group: "blocks", type: "select", options: [{ value: "wide", label: "واسع" }, { value: "simple", label: "بسيط" }], value: "wide" },
   // The comparison is the shop's own packages against each other — no competitor's name, no number

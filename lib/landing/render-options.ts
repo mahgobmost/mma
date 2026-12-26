@@ -50,8 +50,8 @@ export type RenderOptions = {
   hero: HeroKey;
   gallery: GalleryKey;
   features: "icons" | "cards";
-  proof: "rating" | "quote";
-  faq: "accordion" | "twocol";
+  proof: "rating" | "quote" | "split";
+  faq: "accordion" | "twocol" | "numbered";
   cta: "repeated" | "sticky";
   footer: "simple" | "wide";
   checkout: CheckoutKey;
@@ -555,7 +555,12 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       return `<section><h2>${esc(T("features.specs_title"))}</h2>${o.specsLayout === "cards" ? cards : table}${inBox}</section>`;
     })(),
     proof:
-      o.proof === "quote"
+      o.proof === "split"
+        ? `<section><h2>${esc(T("proof.reviews_title"))}</h2><div class="proofsplit">
+    <div class="card reviews"><div class="score">${facts.rating && facts.rating.count > 0 ? facts.rating.value : "—"}</div><div><div>${facts.rating && facts.rating.count > 0 ? `${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}` : ""}</div><div style="color:var(--muted);font-size:14px">${facts.rating && facts.rating.count > 0 ? `${facts.rating.count} تقييمات على صفحة المنتج في المتجر` : esc(T("proof.empty"))}</div></div></div>
+    <div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>
+  </div></section>`
+        : o.proof === "quote"
         ? `<section><h2>${esc(T("proof.quote_title"))}</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">${esc(T("proof.empty"))}</p>`}</section>`
         : facts.rating && showRating
           ? `<section><h2>${esc(T("proof.reviews_title"))}</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
@@ -576,6 +581,8 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     faq: `<section><h2>${esc(T("faq.title"))}</h2>${
       o.faq === "accordion"
         ? copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(clean(f.q))}</summary><p>${esc(clean(f.a))}</p></details>`).join("")
+        : o.faq === "numbered"
+        ? `<ol class="faqnum">${copy.faqs.slice(0, 6).map((f) => `<li><strong>${esc(clean(f.q))}</strong><p>${esc(clean(f.a))}</p></li>`).join("")}</ol>`
         : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(clean(f.q))}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(clean(f.a))}</p></div>`).join("")}</div>`
     }</section>`,
     policy: policySection,
@@ -780,6 +787,16 @@ ${o.btnHoverColor ? `.btn:hover,.btn:focus-visible{background:${o.btnHoverColor}
 .speccard strong{font-weight:800}
 @media(min-width:640px){.speccards{grid-template-columns:1fr 1fr}}
 /* The trust lines as a grid of ticks instead of one inline strip. */
+/* The proof as two halves: the store's own score on one side and the sentence on the other, so a
+   shopper who trusts numbers and one who trusts words each find theirs without scrolling. */
+.proofsplit{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:760px){.proofsplit{grid-template-columns:1fr 1fr;align-items:stretch}}
+.proofsplit .reviews{margin:0}
+/* The questions as a numbered list with the answers open: nothing to press, everything readable. */
+.faqnum{list-style:none;padding:0;margin:0;counter-reset:q;display:flex;flex-direction:column;gap:10px}
+.faqnum li{counter-increment:q;background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:calc(var(--radius) - 6px);padding:12px 14px;position:relative;padding-inline-start:44px}
+.faqnum li::before{content:counter(q);position:absolute;inset-inline-start:12px;top:12px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--btnInk);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.faqnum li p{margin:6px 0 0;color:var(--muted)}
 .trustgrid{list-style:none;padding:0;margin:0;display:grid;gap:8px;grid-template-columns:1fr}
 .trustgrid li{display:flex;gap:8px;align-items:flex-start;background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:calc(var(--radius) - 6px);padding:10px 12px;color:var(--trustInk)}
 .trustgrid li span{color:#0b7a3b;font-weight:800;line-height:1.4}
