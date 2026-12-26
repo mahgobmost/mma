@@ -142,6 +142,7 @@ export default function StudioPage() {
   const [boxWidth, setBoxWidth] = useState(0);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const [easyMode, setEasyMode] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const showToast = (text: string, tone: "ok" | "bad" = "ok") => {
     setToast({ text, tone });
@@ -403,6 +404,47 @@ export default function StudioPage() {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
       <aside style={{ background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
+        <button
+          onClick={() => setEasyMode(!easyMode)}
+          style={{ width: "100%", marginBottom: 10, padding: "10px 12px", borderRadius: 10, border: "none", background: easyMode ? "#0b7a3b" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}
+        >
+          {easyMode ? "خروج من الوضع السهل" : "الوضع السهل — ٧ قرارات بس"}
+        </button>
+        {easyMode && (
+          <div>
+            <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 8px" }}>
+              ٧ قرارات وخلاص. الباقي مقفول على قيم مضبوطة، وتقدري تفتحيه في أي وقت.
+            </p>
+            {([
+              ["theme", "١ · الستايل"],
+              ["accentColor", "٢ · اللون الأساسي"],
+              ["font", "٣ · الخط"],
+              ["fontSize", "٤ · حجم النص"],
+              ["heroImage", "٥ · صورة الهيرو"],
+              ["buttonSize", "٦ · مقاس الزرار"],
+              ["showWasPrice", "٧ · إظهار السعر القديم"],
+            ] as Array<[keyof Values, string]>).map(([key, label]) => {
+              const field = FIELDS.find((item) => item.key === key);
+              if (!field) return null;
+              return (
+                <label key={key} style={{ display: "block", margin: "10px 0", fontSize: 13, fontWeight: 700 }}>
+                  {label}
+                  <Control field={field} value={values[key] ?? field.value} onChange={(v) => set(field.key, v)} />
+                </label>
+              );
+            })}
+            <button
+              onClick={() => {
+                setEasyMode(false);
+                showToast("فتحتي كل الإعدادات");
+              }}
+              style={{ width: "100%", marginTop: 10, padding: "8px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}
+            >
+              افتحي كل الإعدادات
+            </button>
+          </div>
+        )}
+        <div style={{ display: easyMode ? "none" : "block" }}>
         <h1 style={{ fontSize: 18, margin: "0 0 4px" }}>إعدادات اللاندنج</h1>
         <p style={{ fontSize: 12, color: "#5a6472", margin: "0 0 10px" }}>
           {FIELDS.length} إعداد في {GROUPS.length} مجموعات ·{" "}
@@ -738,6 +780,7 @@ export default function StudioPage() {
             </div>
           </div>
         )}
+        </div>
       </aside>
 
       <main style={{ flex: "999 1 420px", minWidth: 0 }}>
