@@ -7,13 +7,14 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { nextPriceAttempt, parseStorePage, readStorePage } from "../../../../lib/store/price";
+import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
 import { bankFromSlots } from "../../landing/preview/route";
 
 export const dynamic = "force-dynamic";
 
 /** Bumped whenever this route changes: the response says which code answered, so a deploy that did
  * not reach the route cannot pass for a fixed bug. */
-const SYNC_CODE = "sync-3";
+const SYNC_CODE = "sync-4";
 
 type PriceState = { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean; priceFailures?: number; priceFailedAt?: string };
 type Body = { facts?: ProductFacts & PriceState; slots?: LandingCopy; options?: Partial<RenderOptions> };
@@ -24,35 +25,48 @@ export async function POST(request: Request) {
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", route: SYNC_CODE }, { status: 401 });
 
+  // A whole-catalogue run dies at the free Worker's subrequest ceiling and the last pages lose their
+  // write without a word. So one call is a window, and the caller walks the windows.
+  const asked = (await request.json().catch(() => ({}))) as { offset?: number; limit?: number };
+
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const list = await sb.from("landing_pages").select("id,body").order("created_at", { ascending: false }).limit(100);
-  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message }, { status: 400 });
+  const list = await sb.from("landing_pages").select("id,body").order("created_at", { ascending: false }).limit(300);
+  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message, route: SYNC_CODE }, { status: 400 });
 
   const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string }> = [];
   const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0 };
-  for (const row of (list.data ?? []) as Array<{ id: string; body: Body }>) {
-    const body = row.body ?? {};
-    const storeUrl = body.facts?.storeUrl;
-    if (!body.facts || !body.slots) continue;
+  // Only pages that can be synced count towards the catalogue, so "8 of 35" is a number the merchant
+  // can check, not a number that includes rows the run skips.
+  const catalogue = ((list.data ?? []) as Array<{ id: string; body: Body }>).filter((row) => row.body?.facts && row.body?.slots);
+  const window = batchWindow(catalogue.length, asked.offset ?? 0, asked.limit ?? 0);
+  const batch = catalogue.slice(window.offset, window.offset + window.count);
+  for (const row of batch) {
+    // The catalogue filter is a runtime fact, not something the compiler can see, so the shape is
+    // narrowed once here instead of asserted on every line below.
+    const body = row.body;
+    const facts = body?.facts;
+    const slots = body?.slots;
+    if (!body || !facts || !slots) continue;
+    const storeUrl = facts.storeUrl;
     // A page with no store URL is not a failure and not "checked": its price is the merchant's own
     // typed number. It is reported as manual so it is never silently skipped.
     if (!storeUrl) {
-      report.push({ id: row.id, status: "manual", to: body.facts.price });
+      report.push({ id: row.id, status: "manual", to: facts.price });
       continue;
     }
     const html = await readStorePage(storeUrl);
     if (html === null) {
       // One bad run is not a stale price; three in a row is, and then the merchant is told.
-      const state = nextPriceAttempt(body.facts, false, new Date().toISOString());
+      const state = nextPriceAttempt(facts, false, new Date().toISOString());
       // A write that fails silently is how a merchant ends up trusting an old price: the run says
       // "stale" and the row never changes. The result is read, and the message is carried out.
       const write = await sb
         .from("landing_pages")
-        .update({ body: { ...body, facts: { ...body.facts, ...state } } })
+        .update({ body: { ...body, facts: { ...facts, ...state } } })
         .eq("id", row.id)
         .select("id");
       if (write.error || (write.data ?? []).length === 0) {
@@ -64,7 +78,6 @@ export async function POST(request: Request) {
     }
 
     const live = parseStorePage(html);
-    const facts = body.facts;
     const changed = live.price !== undefined && live.price !== facts.price;
     const nextFacts: ProductFacts & PriceState = {
       ...facts,
@@ -84,10 +97,10 @@ export async function POST(request: Request) {
       continue;
     }
 
-    const { html: page } = renderLanding(nextFacts, body.slots, bankFromSlots(body.slots, nextFacts), body.options ?? {});
+    const { html: page } = renderLanding(nextFacts, slots, bankFromSlots(slots, nextFacts), body.options ?? {});
     const patch = await sb
       .from("landing_pages")
-      .update({ body: { ...body, facts: nextFacts, html: page }, headline: (body.slots.headline || "").slice(0, 300) })
+      .update({ body: { ...body, facts: nextFacts, html: page }, headline: (slots.headline || "").slice(0, 300) })
       .eq("id", row.id)
       .select("id");
     report.push(
@@ -98,7 +111,23 @@ export async function POST(request: Request) {
   }
 
   for (const item of report) counts[item.status] = (counts[item.status] ?? 0) + 1;
-  return NextResponse.json({ ok: true, code: SYNC_CODE, checked: report.length, counts, report });
+  const failed = report.filter((item) => item.status === "write_failed");
+  return NextResponse.json({
+    ok: true,
+    code: SYNC_CODE,
+    offset: window.offset,
+    limit: window.limit,
+    total: catalogue.length,
+    checked: report.length,
+    done: window.done,
+    nextOffset: window.nextOffset,
+    // What this window was allowed to spend, and what it actually spent, so the ceiling is a number
+    // and not a hope.
+    budget: { subrequests: worstCaseSubrequests(window.count) },
+    failed: failed.length,
+    counts,
+    report,
+  });
 }
 
 export async function GET(request: Request) {

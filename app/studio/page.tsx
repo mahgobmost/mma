@@ -303,6 +303,54 @@ export default function StudioPage() {
     }
   };
 
+  const [syncRun, setSyncRun] = useState<{ checked: number; total: number; failed: number; stopped: string | null } | null>(null);
+  const [syncFailed, setSyncFailed] = useState<Record<string, string>>({});
+
+  // The free Worker dies past 50 subrequests and the pages at the end of the queue lose their write
+  // silently. So the button walks the catalogue in windows and says where it is, and a window that
+  // fails stops the walk instead of pretending the rest was checked.
+  const runPriceSync = async () => {
+    const access = await token();
+    if (!access) { setSyncRun({ checked: 0, total: 0, failed: 0, stopped: "محتاج تسجيل دخول" }); return; }
+    let offset = 0;
+    let checked = 0;
+    let total = 0;
+    const failedIds: Record<string, string> = {};
+    setSyncRun({ checked: 0, total: 0, failed: 0, stopped: null });
+    for (let guard = 0; guard < 40; guard += 1) {
+      try {
+        const res = await fetch("/api/products/sync", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${access}`, "content-type": "application/json" },
+          body: JSON.stringify({ offset }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          code?: string;
+          message?: string;
+          total?: number;
+          checked?: number;
+          done?: boolean;
+          nextOffset?: number | null;
+          report?: Array<{ id: string; status: string; message?: string }>;
+        };
+        if (!json.ok) { setSyncRun({ checked, total, failed: Object.keys(failedIds).length, stopped: json.message ?? json.code ?? "خطأ" }); setSyncFailed(failedIds); return; }
+        checked += json.checked ?? 0;
+        total = json.total ?? total;
+        for (const row of json.report ?? []) if (row.status === "write_failed") failedIds[row.id] = row.message ?? "الكتابة فشلت";
+        setSyncRun({ checked, total, failed: Object.keys(failedIds).length, stopped: null });
+        if (json.done) { setSyncFailed(failedIds); return; }
+        offset = json.nextOffset ?? offset + (json.checked ?? 0);
+      } catch (error) {
+        setSyncRun({ checked, total, failed: Object.keys(failedIds).length, stopped: String(error) });
+        setSyncFailed(failedIds);
+        return;
+      }
+    }
+    setSyncFailed(failedIds);
+    setSyncRun({ checked, total, failed: Object.keys(failedIds).length, stopped: "لفّيت كتير من غير ما أخلص — جرّبي تاني من نفس المكان" });
+  };
+
   const loadPriceState = async (id: string) => {
     try {
       const access = await token();
@@ -565,6 +613,23 @@ export default function StudioPage() {
               ? `السعر مش متأكد منه — فشلت ${priceState.priceFailures ?? 3} قراءات ورا بعض`
               : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
             {priceState.priceCheckedAt ? ` · آخر قراءة ناجحة ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG")}` : ""}
+          </p>
+        )}
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 10px" }}>
+          <button onClick={runPriceSync} disabled={syncRun !== null && syncRun.stopped === null && syncRun.checked < syncRun.total} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, padding: "6px 10px", font: "inherit", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+            زامن أسعار المتجر
+          </button>
+          {syncRun && (
+            <span style={{ fontSize: 11, color: syncRun.stopped ? "#a11" : syncRun.failed ? "#8a5a00" : "#0b7a3b" }}>
+              {syncRun.stopped
+                ? `وقفت عند ${syncRun.checked} من ${syncRun.total} — ${syncRun.stopped}`
+                : `اتفحص ${syncRun.checked} من ${syncRun.total || "…"}${syncRun.failed ? ` · ${syncRun.failed} صفحة معرفتش تتكتب` : ""}`}
+            </span>
+          )}
+        </div>
+        {syncFailed[sourceId] && (
+          <p style={{ fontSize: 11, margin: "0 0 10px", color: "#a11" }}>
+            آخر مزامنة معرفتش تكتب على الصفحة دي، فالسعر اللي فوق ممكن يكون قديم: {syncFailed[sourceId]}
           </p>
         )}
         <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", fontSize: 11, marginBottom: 10 }} />
