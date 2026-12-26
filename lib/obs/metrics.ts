@@ -22,8 +22,8 @@ export type Percentiles = { count: number; p50: number | null; p95: number | nul
 export function percentiles(values: (number | null)[]): Percentiles {
   const numbers = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0).sort((a, b) => a - b);
   if (numbers.length === 0) return { count: 0, p50: null, p95: null, max: null };
-  const at = (fraction: number) => numbers[Math.min(numbers.length - 1, Math.max(0, Math.ceil(fraction * numbers.length) - 1))];
-  return { count: numbers.length, p50: at(0.5), p95: at(0.95), max: numbers[numbers.length - 1] };
+  const at = (fraction: number): number | null => numbers[Math.min(numbers.length - 1, Math.max(0, Math.ceil(fraction * numbers.length) - 1))] ?? null;
+  return { count: numbers.length, p50: at(0.5), p95: at(0.95), max: numbers[numbers.length - 1] ?? null };
 }
 
 export type Usage = { calls: number; ok: number; parseErrors: number; httpErrors: number; failureRate: number | null; tokensIn: number; tokensOut: number };

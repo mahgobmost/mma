@@ -52,7 +52,7 @@ export async function resolveRunOrder(read: WorkflowReader, projectId: string, r
   if (!workflow) return rosterOrder(rosterKeys, "سير العمل المحفوظ مش مقروء — اتنفّذ بترتيب السلسلة");
 
   const problems = workflowProblems(workflow);
-  if (problems.length > 0) return rosterOrder(rosterKeys, `سير العمل فيه مشكلة: ${problems[0].message}`);
+  if (problems.length > 0) return rosterOrder(rosterKeys, `سير العمل فيه مشكلة: ${problems[0]!.message}`);
 
   const compiled = compileWorkflow(workflow);
   if (!compiled.ok) return rosterOrder(rosterKeys, `سير العمل مش بيتصرّف: ${compiled.problems[0]?.message ?? "سبب غير معروف"}`);

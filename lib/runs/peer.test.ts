@@ -28,13 +28,13 @@ describe("disagreements", () => {
 
   it("records a gap wider than the margin", () => {
     const [row] = disagreements([{ reviewer: "agent_9", reviewed: "agent_8", reviewerScore: 40, writerScore: 90 }]);
-    expect(row.kind).toBe("score");
-    expect(row.detail).toContain(String(SCORE_MARGIN));
+    expect(row!.kind).toBe("score");
+    expect(row!.detail).toContain(String(SCORE_MARGIN));
   });
 
   it("records a critic that names a conflict, and ignores one that says there is none", () => {
     const conflict = disagreements([{ reviewer: "agent_26", reviewed: "agent_23", reviewerScore: null, writerScore: null, text: "تعارض: السعر في اللاندنج مش زي العرض" }]);
-    expect(conflict[0].kind).toBe("conflict");
+    expect(conflict[0]!.kind).toBe("conflict");
     const clean = disagreements([{ reviewer: "agent_26", reviewed: "agent_23", reviewerScore: null, writerScore: null, text: "مفيش تعارض بين المراحل" }]);
     expect(clean).toEqual([]);
   });
@@ -68,14 +68,14 @@ describe("recording a review", () => {
   it("writes a row for a real gap and nothing for a small one", () => {
     const gap = reviewRows(base, { reviewer: "judge", reviewed: "agent_8", reviewerScore: 40, writerScore: 90 });
     expect(gap).toHaveLength(1);
-    expect(gap[0].reviewer_agent).toBe("judge");
-    expect(gap[0].kind).toBe("score");
-    expect(gap[0].run_id).toBe("r1");
+    expect(gap[0]!.reviewer_agent).toBe("judge");
+    expect(gap[0]!.kind).toBe("score");
+    expect(gap[0]!.run_id).toBe("r1");
     expect(reviewRows(base, { reviewer: "judge", reviewed: "agent_8", reviewerScore: 85, writerScore: 90 })).toEqual([]);
   });
 
   it("writes a conflict row from the critic's words", () => {
     const rows = reviewRows(base, { reviewer: "agent_26", reviewed: "agent_23", reviewerScore: null, writerScore: null, text: "تعارض: السعر مش زي العرض" });
-    expect(rows[0].kind).toBe("conflict");
+    expect(rows[0]!.kind).toBe("conflict");
   });
 });

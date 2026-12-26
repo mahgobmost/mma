@@ -18,7 +18,7 @@ export type ToolDecision = {
   grantFrom: string;
 };
 
-type Readable = { tool_calls?: unknown };
+type Readable = { tool_calls?: unknown } | Record<string, unknown>;
 
 /** The calls a stage asked for. A malformed entry is reported, never silently dropped. */
 export function toolCallsIn(output: Readable): { calls: ToolCall[]; malformed: string[] } {

@@ -101,7 +101,7 @@ function PeersPage() {
             ) : (
               <p className="text-sm">
                 {pairs.filter((pair) => stages.includes(pair.reviewer) && stages.includes(pair.reviewed)).length} زوج اتحقق من {pairs.length} ·
-                مراحل التشغيلة: {stages.filter((stage) => STAGE_ORDER.includes(stage)).length}
+                مراحل التشغيلة: {stages.filter((stage) => (STAGE_ORDER as readonly string[]).includes(stage)).length}
               </p>
             )}
           </Card>

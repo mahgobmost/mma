@@ -52,7 +52,7 @@ describe("the reasoning tree", () => {
   it("keeps the goal when the run has none, and says it is missing", () => {
     const tree = reasoningTree([], null);
     expect(tree.nodes.filter((n) => n.kind === "goal")).toHaveLength(1);
-    expect(tree.nodes[0].detail).toContain("مش مسجّل");
+    expect(tree.nodes[0]!.detail).toContain("مش مسجّل");
     expect(tree.confidence).toBeNull();
   });
 

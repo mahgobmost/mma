@@ -150,7 +150,7 @@ export function compileWorkflow(workflow: Workflow): { ok: true; order: Workflow
 
   const rank = new Map<string, number>();
   workflow.nodes.forEach((node, i) => {
-    const agentRank = node.ref ? STAGE_ORDER.indexOf(node.ref) : -1;
+    const agentRank = node.ref ? (STAGE_ORDER as readonly string[]).indexOf(node.ref) : -1;
     rank.set(node.id, agentRank >= 0 ? agentRank : 1000 + i);
   });
 
@@ -191,6 +191,6 @@ export function rosterWorkflow(): Workflow {
     y: 40 + Math.floor(i / 5) * 120,
   }));
   const edges: WorkflowEdge[] = [];
-  for (let i = 1; i < nodes.length; i += 1) edges.push({ from: nodes[i - 1].id, to: nodes[i].id });
+  for (let i = 1; i < nodes.length; i += 1) edges.push({ from: nodes[i - 1]!.id, to: nodes[i]!.id });
   return { nodes, edges };
 }

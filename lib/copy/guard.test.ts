@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ALLOWED_NUMBERS, consistency, guardCopy, toAsciiDigits } from "./guard";
 
-const ok = { hook: "ساعة T Ultra بـ٦٩٩ جنيه", body: "تصميم عصري واستبدال خلال ١٤ يوم", cta: "اطلب دلوقتي", core_promise: "ساعة أنيقة بسعر واضح" };
+// «تصميم عصري» is on the cliché list, so this fixture uses a concrete material instead: the guard is
+// meant to reject that phrase, and a fixture that contains it cannot also assert a clean pass.
+const ok = { hook: "ساعة T Ultra بـ٦٩٩ جنيه", body: "خامة ستانلس واستبدال خلال ١٤ يوم", cta: "اطلب دلوقتي", core_promise: "ساعة أنيقة بسعر واضح" };
 
 describe("guardCopy", () => {
   it("passes a copy whose numbers are supported", () => {

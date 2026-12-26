@@ -4,7 +4,7 @@
 // request that eventually times out, and the failure lands on all of them at once. Each kind has
 // one handler below; a kind with no handler fails loudly instead of pretending to work.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { afterFailure, nextJob, type Job } from "../../../../lib/jobs/queue";
 import { notify } from "../../../../lib/notify/notify";
@@ -24,7 +24,7 @@ function queueHandlersEnabled(): boolean {
 }
 
 /** What each kind of job does. A job whose kind is not here is failed with the reason named. */
-const HANDLERS: Record<string, (job: Row, sb: ReturnType<typeof createClient>) => Promise<string>> = {
+const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>> = {
   // A report job re-reads nothing: the document is built from what the run already stored, so
   // the work is to make sure the run is finished and then say so.
   report: async (job) => (job.project_id ? `report ready for ${job.project_id}` : "no project on the job"),
@@ -115,6 +115,7 @@ const HANDLERS: Record<string, (job: Row, sb: ReturnType<typeof createClient>) =
       workspaceId: job.workspace_id,
       organizationId: job.organization_id,
       projectId: job.project_id,
+      userId: null,
       event: "optimization_ready",
       title: "تحسين: ملاحظات على التشغيلة",
       body: findings.map((finding) => `• ${finding.text}`).join("\n"),

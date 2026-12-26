@@ -180,6 +180,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   for (let i = 1; i < steps.length; i += 1) {
     const from = steps[i - 1];
     const to = steps[i];
+    if (!from || !to) continue;
     if (from.count <= 0) continue;
     const rate = Math.round((to.count / from.count) * 1000) / 10;
     if (!weakest || rate < weakest.rate) weakest = { from: from.label, to: to.label, rate };
@@ -258,7 +259,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       value: null,
       unit: "text",
       state: hooks.length > 0 ? "green" : "unknown",
-      note: hooks.length > 0 ? String(hooks[0].name ?? hooks[0].text ?? hooks[0].hook ?? "") : "مفيش هوك متسجل في البراند برين",
+      note: hooks.length > 0 ? String(hooks[0]!.name ?? hooks[0]!.text ?? hooks[0]!.hook ?? "") : "مفيش هوك متسجل في البراند برين",
       href: "/copy",
       root_cause: "الهوك الرابح بيتكتب من مرحلة الكرييتيف. لو مفيش، المرحلة لسه ما انتجتش.",
     },
@@ -268,7 +269,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       value: null,
       unit: "text",
       state: offers.length > 0 ? "green" : "unknown",
-      note: offers.length > 0 ? String(offers[0].name ?? offers[0].title ?? "") : "مفيش عرض متسجل",
+      note: offers.length > 0 ? String(offers[0]!.name ?? offers[0]!.title ?? "") : "مفيش عرض متسجل",
       href: "/brand",
       root_cause: "العرض بيتصمم في مرحلة تصميم العرض. لو ناقص، الكوبي واللاند بيقروا عرض مش موجود.",
     },
@@ -278,7 +279,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       value: null,
       unit: "text",
       state: channels.length > 0 ? "green" : "unknown",
-      note: channels.length > 0 ? `${channels[0].channel} · ROAS ${channels[0].roas}` : "مفيش قناة بـROAS متسجل",
+      note: channels.length > 0 ? `${channels[0]!.channel} · ROAS ${channels[0]!.roas}` : "مفيش قناة بـROAS متسجل",
       href: "/campaign",
       root_cause: "القناة الأقوى بتتحدد من نتايج الحملات، مش من الرأي.",
     },

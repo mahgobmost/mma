@@ -89,7 +89,9 @@ describe("a project with numbers", () => {
   });
 
   it("finds the weakest funnel step", () => {
-    expect(get("weakest_step").note).toContain("أوردرات اتأكدت ← أوردرات اتسلّمت");
+    // 5 orders created, 3 confirmed (60%), 2 of those delivered (66.7%): the weakest step is the
+    // first one. The test used to assert the second pair's label next to the first pair's number.
+    expect(get("weakest_step").note).toContain("أوردرات اتعملت ← أوردرات اتأكدت");
     expect(get("weakest_step").value).toBe(60);
   });
 

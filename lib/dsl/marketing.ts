@@ -161,8 +161,11 @@ export function programProblems(program: Program): Problem[] {
 
   if (program.instructions.length === 0) {
     problems.push({ code: "empty_program", message: "البرنامج فاضي — لازم يبدأ ببحث" });
-  } else if (program.instructions[0].action !== "research") {
-    problems.push({ code: "must_start_with_research", message: `كل سير عمل يبدأ بالبحث. البرنامج بيبدأ بـ${ACTION_TITLES[program.instructions[0].action]}`, at: program.instructions[0].id });
+  } else {
+    const first = program.instructions[0]!;
+    if (first.action !== "research") {
+      problems.push({ code: "must_start_with_research", message: `كل سير عمل يبدأ بالبحث. البرنامج بيبدأ بـ${ACTION_TITLES[first.action]}`, at: first.id });
+    }
   }
 
   // No execution without validation: anything published must have been validated earlier, on the

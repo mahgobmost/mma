@@ -33,7 +33,7 @@ describe("the gates", () => {
   });
 
   it("writes an approval that says what is being approved", () => {
-    const gate = gatesAfter("agent_10")[0];
+    const gate = gatesAfter("agent_10")[0]!;
     const text = approvalText(gate, "التموضع: ركّز على الشريحة أ");
     expect(text.title).toContain("التموضع");
     expect(text.body).toContain("الشريحة أ");

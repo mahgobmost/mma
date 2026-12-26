@@ -52,7 +52,7 @@ describe("the run order", () => {
   it("uses a complete workflow drawn in a different order", async () => {
     const reversed = [...roster].reverse();
     const nodes = reversed.map((agent, i) => ({ id: `n-${agent}`, kind: "agent" as const, label: agent, ref: agent, x: i, y: 0 }));
-    const edges = nodes.slice(1).map((node, i) => ({ from: nodes[i].id, to: node.id }));
+    const edges = nodes.slice(1).map((node, i) => ({ from: nodes[i]!.id, to: node.id }));
     const resolved = await resolveRunOrder(async () => ({ definition: { nodes, edges } }), "p1", roster);
     expect(resolved.source).toBe("workflow");
     expect(resolved.order).toEqual(reversed);

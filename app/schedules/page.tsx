@@ -36,7 +36,7 @@ function SchedulesPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<{ kind: string; cadence: Cadence }>({ kind: KINDS[0], cadence: "weekly" });
+  const [draft, setDraft] = useState<{ kind: string; cadence: Cadence }>({ kind: KINDS[0]!, cadence: "weekly" });
 
   const load = useCallback(async () => {
     const sb = supabase();

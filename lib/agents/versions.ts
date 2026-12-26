@@ -37,8 +37,8 @@ export function scoreVersions(samples: VersionSample[]): VersionScore[] {
       const judgeScores = group.map((s) => s.judge_score).filter((v): v is number => typeof v === "number");
       const avg = (values: number[]): number | null => (values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null);
       return {
-        agent_key: first.agent_key,
-        version: first.version,
+        agent_key: first!.agent_key,
+        version: first!.version,
         runs: group.length,
         avg_self: avg(selfScores),
         avg_judge: avg(judgeScores),
@@ -73,7 +73,7 @@ export function regressions(scores: VersionScore[], minSample = MIN_SAMPLE): { a
   for (const [agent, versions] of byAgent) {
     const sorted = [...versions].sort((a, b) => a.version - b.version);
     if (sorted.length < 2) continue;
-    out.push({ agent_key: agent, comparison: compareVersions(sorted[sorted.length - 2], sorted[sorted.length - 1], minSample) });
+    out.push({ agent_key: agent, comparison: compareVersions(sorted[sorted.length - 2]!, sorted[sorted.length - 1]!, minSample) });
   }
   return out;
 }

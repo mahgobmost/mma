@@ -52,7 +52,7 @@ export const ROUTE_LIMITS: Record<string, BucketConfig> = {
 };
 
 export function limitFor(route: string): BucketConfig {
-  return ROUTE_LIMITS[route] ?? ROUTE_LIMITS.default;
+  return ROUTE_LIMITS[route] ?? ROUTE_LIMITS.default!;
 }
 
 /** Headers a caller can read: how much is left and when the window opens again. */

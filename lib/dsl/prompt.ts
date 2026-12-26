@@ -62,14 +62,14 @@ export function variablesIn(text: string): string[] {
   const out = new Set<string>();
   for (const match of text.matchAll(VARIABLE)) {
     if (match[1] === "if") continue;
-    out.add(match[1]);
+    if (match[1]) out.add(match[1]);
   }
-  for (const match of text.matchAll(IF_BLOCK)) out.add(match[1]);
+  for (const match of text.matchAll(IF_BLOCK)) if (match[1]) out.add(match[1]);
   return [...out];
 }
 
 export function componentsIn(text: string): string[] {
-  return [...new Set([...text.matchAll(COMPONENT)].map((m) => m[1]))];
+  return [...new Set([...text.matchAll(COMPONENT)].map((m) => m[1]).filter((name): name is string => Boolean(name)))];
 }
 
 /** The sections a prompt actually has, after inheritance: the parent fills what the child leaves out. */

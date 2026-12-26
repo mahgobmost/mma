@@ -82,7 +82,7 @@ function DslPage() {
   const steps = useMemo(() => programSteps(STARTER), []);
   const problems = useMemo(() => programProblems(STARTER), []);
   const promptIssues = useMemo(() => promptProblems(PROMPT, { variables: STARTER.variables }), []);
-  const step = steps.find((s) => s.id === stepId) ?? steps[0];
+  const step = steps.find((s) => s.id === stepId) ?? steps[0]!;
   const compiled = useMemo(
     () => compileStep({ program: STARTER, step, prompt: PROMPT, brain, model: "openai/gpt-oss-120b" }),
     [step, brain],

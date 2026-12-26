@@ -73,7 +73,9 @@ export function latestByLineage(all: Asset[]): Asset[] {
     const root = rootOf(asset, all);
     groups.set(root.id, [...(groups.get(root.id) ?? []), asset]);
   }
-  return [...groups.values()].map((group) => group.reduce((top, candidate) => (candidate.version > top.version ? candidate : top), group[0]));
+  return [...groups.values()]
+    .map((group) => group.reduce((top, candidate) => (candidate.version > (top?.version ?? 0) ? candidate : top), group[0]))
+    .filter((asset): asset is Asset => Boolean(asset));
 }
 
 export function assetStats(all: Asset[]): { total: number; live: number; byKind: Record<string, number>; versions: number } {

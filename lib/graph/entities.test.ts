@@ -59,8 +59,8 @@ describe("the entity graph", () => {
     const graph = buildEntityGraph([productRow, offerRow]);
     const edges = graph.edges.filter((e) => e.relation === "depends_on");
     expect(edges).toHaveLength(1);
-    expect(edges[0].from).toBe("offer:عرض-الإطلاق");
-    expect(edges[0].to).toBe("product:ساعة-t3000");
+    expect(edges[0]!.from).toBe("offer:عرض-الإطلاق");
+    expect(edges[0]!.to).toBe("product:ساعة-t3000");
   });
 
   it("draws validated_by only for a FACT that names a source", () => {
@@ -109,7 +109,7 @@ describe("links a stage states", () => {
   it("refuses a relation outside the spec's list", () => {
     const { edges, dropped } = linksToEdges(graph, [{ from: "offer:عرض-الإطلاق", to: "product:ساعة-t3000", relation: "likes" }]);
     expect(edges).toEqual([]);
-    expect(dropped[0].reason).toContain("مش في القائمة");
+    expect(dropped[0]!.reason).toContain("مش في القائمة");
   });
 
   it("names the eight relations once", () => {

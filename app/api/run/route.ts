@@ -11,7 +11,7 @@
 // With no model key the call fails with `no_model_key` and writes nothing.
 import { NextResponse } from "next/server";
 import { retryDecision } from "../../../lib/runs/retry";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { providerFor } from "../../../lib/ai/router";
@@ -40,7 +40,7 @@ export const dynamic = "force-dynamic";
  * losing its call log because a migration is pending is not an acceptable failure mode.
  */
 async function insertCalls(
-  sb: ReturnType<typeof createClient>,
+  sb: SupabaseClient,
   rows: Array<Record<string, unknown>>,
 ): Promise<{ error: { message: string } | null }> {
   const first = await sb.from("stage_calls").insert(rows);

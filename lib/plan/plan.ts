@@ -141,15 +141,18 @@ export function stageDepths(order: readonly string[] = STAGE_ORDER): Map<string,
 /** The longest chain of stages that each read the one before it: the path that sets the duration. */
 export function criticalPath(order: readonly string[] = STAGE_ORDER): string[] {
   const depth = stageDepths(order);
-  let end = order[0];
+  const first = order[0];
+  if (!first) return [];
+  let end: string = first;
   for (const stage of order) if ((depth.get(stage) ?? 0) > (depth.get(end) ?? 0)) end = stage;
-  const path = [end];
-  let cursor = end;
+  const path: string[] = [end];
+  let cursor: string = end;
   while ((depth.get(cursor) ?? 1) > 1) {
-    const reads = (STAGE_READS[cursor] ?? []).filter((r) => order.includes(r));
-    let next = reads[0];
+    const reads: string[] = (STAGE_READS[cursor] ?? []).filter((r: string) => order.includes(r));
+    const candidate = reads[0];
+    if (!candidate) break;
+    let next: string = candidate;
     for (const r of reads) if ((depth.get(r) ?? 0) > (depth.get(next) ?? 0)) next = r;
-    if (!next) break;
     path.push(next);
     cursor = next;
   }
@@ -176,7 +179,14 @@ export function missingGoalFields(goal: Partial<PlanGoal>): string[] {
 
 export function missingKnowledge(required: string[], filled: string[]): string[] {
   const have = new Set(filled);
-  return required.filter((key) => !have.has(key));
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (const key of required) {
+    if (have.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    missing.push(key);
+  }
+  return missing;
 }
 
 export type BuildPlanInput = {
@@ -256,7 +266,9 @@ export function planErrors(plan: Plan): string[] {
   }
   const path = plan.graph.critical_path;
   for (let i = 1; i < path.length; i += 1) {
-    if (!(STAGE_READS[path[i]] ?? []).includes(path[i - 1])) out.push(`critical path jumps ${path[i - 1]} -> ${path[i]}`);
+    const stage = path[i]!;
+    const previous = path[i - 1]!;
+    if (!(STAGE_READS[stage] ?? []).includes(previous)) out.push(`critical path jumps ${previous} -> ${stage}`);
   }
   if (plan.missing_goal_fields.length > 0 && plan.status === "approved") {
     out.push("a plan cannot be approved while its goal is missing a field");

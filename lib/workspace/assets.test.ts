@@ -51,7 +51,7 @@ describe("versions", () => {
     const deleted = asset({ id: "a3", version: 3, parent_asset_id: "a1", deleted_at: "2026-12-26T01:00:00Z" });
     const latest = latestByLineage([first, second, deleted]);
     expect(latest).toHaveLength(1);
-    expect(latest[0].id).toBe("a2");
+    expect(latest[0]!.id).toBe("a2");
   });
 
   it("counts what is live and how many rows are versions", () => {

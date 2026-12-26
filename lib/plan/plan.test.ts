@@ -71,7 +71,7 @@ describe("the execution graph", () => {
     const path = criticalPath();
     expect(path.length).toBeGreaterThan(1);
     for (let i = 1; i < path.length; i += 1) {
-      expect(STAGE_READS[path[i]] ?? []).toContain(path[i - 1]);
+      expect(STAGE_READS[path[i]!] ?? []).toContain(path[i - 1]!);
     }
   });
 
@@ -79,7 +79,7 @@ describe("the execution graph", () => {
     const depth = stageDepths();
     const path = criticalPath();
     const deepest = Math.max(...[...depth.values()]);
-    expect(depth.get(path[path.length - 1])).toBe(deepest);
+    expect(depth.get(path[path.length - 1]!)).toBe(deepest);
   });
 
   it("only groups stages that can actually run together", () => {
@@ -90,7 +90,7 @@ describe("the execution graph", () => {
           if (a === b) continue;
           expect(STAGE_READS[a] ?? []).not.toContain(b);
           expect(STAGE_READS[b] ?? []).not.toContain(a);
-          expect(position.get(a)).not.toBe(position.get(b));
+          expect(position.get(a as never)).not.toBe(position.get(b as never));
         }
       }
     }
@@ -135,7 +135,7 @@ describe("nothing is invented", () => {
 
   it("lists the approval gates the chain will stop at", () => {
     const plan = buildPlan({ goal, filledKnowledge: [] });
-    expect(plan.dependencies.approvals).toEqual(APPROVAL_STAGES.filter((s) => STAGE_ORDER.includes(s)));
+    expect(plan.dependencies.approvals).toEqual(APPROVAL_STAGES.filter((s) => (STAGE_ORDER as readonly string[]).includes(s)));
   });
 
   it("maps every stage back to one phase", () => {

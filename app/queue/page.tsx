@@ -116,8 +116,9 @@ function QueuePage() {
             empty="مفيش شغلانات في الطابور."
             columns={[
               { key: "kind", title: "النوع", render: (row) => {
-                const problem = kindProblem(String(row.kind));
-                return <span title={problem ?? ""}>{row.kind}{problem ? " ⚠" : ""}</span>;
+                const kind = String(row.kind);
+                const problem = kindProblem(kind);
+                return <span title={problem ?? ""}>{kind}{problem ? " ⚠" : ""}</span>;
               } },
               { key: "status", title: "الحالة" },
               { key: "attempts", title: "محاولات", render: (row) => `${row.attempts}/${row.max_attempts}` },

@@ -21,7 +21,7 @@ describe("cancelling a job", () => {
   it("writes who stopped it and when, and keeps the attempts", () => {
     const row = afterCancel({ status: "queued", attempts: 2 }, new Date("2026-12-26T01:00:00Z"), "user-1");
     expect(row?.status).toBe("canceled");
-    expect(row?.attempts).toBeUndefined();
+    expect(row && "attempts" in row).toBe(false);
     expect(row?.canceled_by).toBe("user-1");
     expect(row?.last_error).toContain("اتلغي");
     expect(afterCancel({ status: "done", attempts: 1 }, new Date(), null)).toBeNull();

@@ -61,13 +61,13 @@ describe("usage", () => {
 describe("by model and repairs", () => {
   it("groups the calls per model and sorts by volume", () => {
     const rows = byModel([call({}), call({}), call({ model: "llama" })]);
-    expect(rows[0].model).toBe("gemini");
-    expect(rows[0].calls).toBe(2);
-    expect(rows[0].tokens).toBe(300);
+    expect(rows[0]!.model).toBe("gemini");
+    expect(rows[0]!.calls).toBe(2);
+    expect(rows[0]!.tokens).toBe(300);
   });
 
   it("names an unrecorded model instead of a blank", () => {
-    expect(byModel([call({ model: null })])[0].model).toBe("غير مسجّل");
+    expect(byModel([call({ model: null })])[0]!.model).toBe("غير مسجّل");
   });
 
   it("counts repairs separately", () => {
