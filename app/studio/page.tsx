@@ -232,7 +232,7 @@ export default function StudioPage() {
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteMs, setPaletteMs] = useState<number | null>(null);
   const [metrics, setMetrics] = useState<{ heroRatio: number; ctaTop: number; ctaHeight: number; fold: number; overflow: number } | null>(null);
-  const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null } | null>(null);
+  const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; priceFailures?: number; storeUrl?: string | null } | null>(null);
 
   const token = async (): Promise<string | null> => {
     const { supabase } = await import("@/lib/supabase");
@@ -308,7 +308,7 @@ export default function StudioPage() {
       const access = await token();
       if (!access) return;
       const res = await fetch(`/api/products/sync?sourceId=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${access}` } });
-      const json = (await res.json()) as { ok?: boolean; price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; storeUrl?: string | null };
+      const json = (await res.json()) as { ok?: boolean; price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; priceFailures?: number; storeUrl?: string | null };
       if (json.ok) setPriceState(json);
     } catch {
       /* the price line is information, never a blocker */
@@ -562,9 +562,9 @@ export default function StudioPage() {
         {priceState?.storeUrl && (
           <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "#0b7a3b" }}>
             {priceState.priceStale
-              ? "السعر غير محدّث — آخر محاولة قراءة من المتجر فشلت"
+              ? `السعر مش متأكد منه — فشلت ${priceState.priceFailures ?? 3} قراءات ورا بعض`
               : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
-            {priceState.priceCheckedAt ? ` · آخر فحص ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG")}` : ""}
+            {priceState.priceCheckedAt ? ` · آخر قراءة ناجحة ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG")}` : ""}
           </p>
         )}
         <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", fontSize: 11, marginBottom: 10 }} />

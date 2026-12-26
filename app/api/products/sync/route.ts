@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
-import { parseStorePage, readStorePage } from "../../../../lib/store/price";
+import { nextPriceAttempt, parseStorePage, readStorePage } from "../../../../lib/store/price";
 import { bankFromSlots } from "../../landing/preview/route";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +27,8 @@ export async function POST(request: Request) {
   const list = await sb.from("landing_pages").select("id,body").order("created_at", { ascending: false }).limit(100);
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message }, { status: 400 });
 
-  const report: Array<{ id: string; status: string; from?: number; to?: number }> = [];
-  const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, manual: 0, write_failed: 0 };
+  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number }> = [];
+  const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0 };
   for (const row of (list.data ?? []) as Array<{ id: string; body: Body }>) {
     const body = row.body ?? {};
     const storeUrl = body.facts?.storeUrl;
@@ -41,11 +41,13 @@ export async function POST(request: Request) {
     }
     const html = await readStorePage(storeUrl);
     if (html === null) {
+      // One bad run is not a stale price; three in a row is, and then the merchant is told.
+      const state = nextPriceAttempt(body.facts, false, new Date().toISOString());
       await sb
         .from("landing_pages")
-        .update({ body: { ...body, facts: { ...body.facts, priceStale: true, priceCheckedAt: new Date().toISOString() } } })
+        .update({ body: { ...body, facts: { ...body.facts, ...state } } })
         .eq("id", row.id);
-      report.push({ id: row.id, status: "stale" });
+      report.push({ id: row.id, status: state.priceStale ? "stale" : "unreadable", failures: state.priceFailures });
       continue;
     }
 
@@ -57,8 +59,7 @@ export async function POST(request: Request) {
       price: live.price ?? facts.price,
       wasPrice: live.wasPrice ?? facts.wasPrice,
       rating: live.rating === undefined ? facts.rating ?? null : live.rating,
-      priceCheckedAt: new Date().toISOString(),
-      priceStale: false,
+      ...nextPriceAttempt(facts, true, new Date().toISOString()),
     };
 
     if (!changed) {
@@ -100,5 +101,6 @@ export async function GET(request: Request) {
     storeUrl: facts.storeUrl ?? null,
     priceCheckedAt: facts.priceCheckedAt ?? null,
     priceStale: facts.priceStale === true,
+    priceFailures: facts.priceFailures ?? 0,
   });
 }

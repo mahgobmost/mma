@@ -72,3 +72,19 @@ export async function readStorePage(url: string, fetchImpl: typeof fetch = fetch
   }
   return null;
 }
+
+/**
+ * How one check moves a product's price state. A single failed read is a network blip; three in a row
+ * is a store we cannot read, and the merchant has to see that instead of a silent old number. A
+ * successful read always clears the doubt and moves "last checked" forward.
+ */
+export function nextPriceAttempt(
+  facts: { priceCheckedAt?: string; priceFailures?: number },
+  ok: boolean,
+  nowIso: string,
+  limit = 3,
+): { priceFailures: number; priceStale: boolean; priceCheckedAt?: string; priceFailedAt?: string } {
+  if (ok) return { priceFailures: 0, priceStale: false, priceCheckedAt: nowIso, priceFailedAt: undefined };
+  const priceFailures = (facts.priceFailures ?? 0) + 1;
+  return { priceFailures, priceStale: priceFailures >= limit, priceCheckedAt: facts.priceCheckedAt, priceFailedAt: nowIso };
+}
