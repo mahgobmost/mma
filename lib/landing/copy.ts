@@ -60,7 +60,75 @@ export function applyCopyOverrides(slots: LandingCopy, source: Record<string, un
     const current = next.faqs[i - 1] ?? { q: "", a: "" };
     next.faqs[i - 1] = { q: q || current.q, a: a || current.a };
   }
+  const texts: Record<string, string> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!key.startsWith("x_") || typeof value !== "string" || !value.trim()) continue;
+    texts[key.slice(2).replace(/_/g, ".")] = value.trim();
+  }
+  if (Object.keys(texts).length) next.texts = { ...(next.texts ?? {}), ...texts };
+
   // A question without an answer is not a FAQ: it is dropped instead of shipped half-written.
   next.faqs = next.faqs.filter((item) => item.q.trim() !== "" && item.a.trim() !== "");
   return next;
+}
+
+/** Every word the renderer would otherwise hardcode, with the string it ships today as the default. */
+export const PAGE_TEXT_GROUPS: Array<{ key: string; label: string }> = [
+  { key: "header", label: "الهيدر" },
+  { key: "hero", label: "الهيرو" },
+  { key: "features", label: "المميزات والعلبة" },
+  { key: "proof", label: "التقييمات" },
+  { key: "faq", label: "الأسئلة" },
+  { key: "form", label: "الفورم" },
+  { key: "shipping", label: "الشحن والسياسات" },
+  { key: "footer", label: "الفوتر والشريط" },
+];
+
+export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; value: string }> = [
+  { key: "header.shipping_line", group: "header", label: "سطر الشحن في الهيدر", value: "شحن مجاني لكل المحافظات." },
+  { key: "header.delivery_line", group: "header", label: "سطر التوصيل", value: "التوصيل في ٢–٥ أيام عمل." },
+  { key: "header.cod_line", group: "header", label: "سطر الدفع عند الاستلام", value: "الدفع عند الاستلام والمعاينة قبل الدفع." },
+  { key: "header.return_line", group: "header", label: "سطر الاستبدال", value: "استبدال واسترجاع خلال ١٤ يوم من الاستلام." },
+  { key: "hero.prev", group: "hero", label: "زر السابق في السلايدر", value: "السابق" },
+  { key: "hero.next", group: "hero", label: "زر التالي في السلايدر", value: "التالي" },
+  { key: "hero.slide", group: "hero", label: "وصف السلايد للقارئ الشاشي", value: "سلايد {n}" },
+  { key: "hero.rating", group: "hero", label: "سطر التقييم", value: "⭐ {value} من {count} تقييمات على المتجر" },
+  { key: "hero.stock", group: "hero", label: "سطر المخزون", value: "فاضل {stock} قطعة" },
+  { key: "features.title", group: "features", label: "عنوان المميزات", value: "ليه {name}" },
+  { key: "features.box_title", group: "features", label: "عنوان قسم العلبة", value: "إيه اللي بتاخديه" },
+  { key: "features.in_box", group: "features", label: "لابل «في العلبة»", value: "في العلبة" },
+  { key: "features.with_order", group: "features", label: "لابل «مع الطلب»", value: "مع الطلب" },
+  { key: "features.specs_title", group: "features", label: "عنوان المواصفات", value: "المواصفات" },
+  { key: "proof.quote_title", group: "proof", label: "عنوان قسم الاقتباس", value: "أكتر حاجة بتتقال" },
+  { key: "proof.reviews_title", group: "proof", label: "عنوان التقييمات", value: "تقييمات المتجر" },
+  { key: "proof.empty", group: "proof", label: "نص «لسه مفيش تقييمات»", value: "لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي على صفحة المنتج." },
+  { key: "proof.trust_title", group: "proof", label: "عنوان الضمان والثقة", value: "الضمان والثقة" },
+  { key: "faq.title", group: "faq", label: "عنوان الأسئلة", value: "أسئلة بتتكرر" },
+  { key: "form.order_title", group: "form", label: "عنوان قسم الطلب", value: "اطلبي {name}" },
+  { key: "form.name", group: "form", label: "لابل الاسم", value: "الاسم" },
+  { key: "form.phone", group: "form", label: "لابل الموبايل", value: "الموبايل" },
+  { key: "form.gov", group: "form", label: "لابل المحافظة", value: "المحافظة" },
+  { key: "form.gov_placeholder", group: "form", label: "اختيار المحافظة الفاضي", value: "اختاري" },
+  { key: "form.address", group: "form", label: "لابل العنوان", value: "العنوان بالتفصيل" },
+  { key: "form.bundle", group: "form", label: "لابل العرض/الباقة", value: "العرض" },
+  { key: "form.coupon", group: "form", label: "لابل كود الخصم", value: "كود خصم (اختياري)" },
+  { key: "form.coupon_placeholder", group: "form", label: "نص مكان كود الخصم", value: "لو معاكي كود" },
+  { key: "form.total", group: "form", label: "لابل الإجمالي", value: "الإجمالي" },
+  { key: "form.step1", group: "form", label: "عنوان الخطوة ١", value: "١ · بياناتك" },
+  { key: "form.step2", group: "form", label: "عنوان الخطوة ٢", value: "٢ · التأكيد" },
+  { key: "form.next", group: "form", label: "زر الخطوة التالية", value: "التالي" },
+  { key: "form.cod_note", group: "form", label: "سطر الدفع تحت الفورم", value: "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي" },
+  { key: "form.free_shipping", group: "form", label: "إضافة الشحن المجاني", value: " · شحن مجاني" },
+  { key: "shipping.policy_title", group: "shipping", label: "عنوان قسم الشحن والسياسات", value: "الشحن والسياسات" },
+  { key: "shipping.policy_title_alt", group: "shipping", label: "عنوان قسم «قبل ما تطلبي»", value: "قبل ما تطلبي" },
+  { key: "footer.whatsapp", group: "footer", label: "زرار واتساب", value: "واتساب" },
+];
+
+export const pageTextDefaults: Record<string, string> = Object.fromEntries(PAGE_TEXTS.map((item) => [item.key, item.value]));
+
+/** A page text: the merchant's words when she wrote any, the shipped string otherwise. */
+export function pageText(copy: LandingCopy, key: string, vars?: Record<string, string | number>): string {
+  let text = (copy.texts?.[key] ?? "").trim() || pageTextDefaults[key] || "";
+  if (vars) for (const [name, value] of Object.entries(vars)) text = text.split(`{${name}}`).join(String(value));
+  return text;
 }

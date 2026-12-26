@@ -61,6 +61,8 @@ export type LandingCopy = {
   faqs: Array<{ q: string; a: string }>;
   ctas: string[];
   closing: string;
+  /** Page words the merchant rewrote, keyed by the catalogue key (see copy.ts). */
+  texts?: Record<string, string>;
 };
 
 const esc = (text: string): string =>

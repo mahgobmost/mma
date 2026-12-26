@@ -1,3 +1,4 @@
+import { PAGE_TEXTS, PAGE_TEXT_GROUPS } from "./copy";
 // One settings schema for the whole editor: every group, every option, its type, its values and its
 // default live here. The panel renders from this list, the page reads the values, and a new option
 // is one entry — nothing else changes.
@@ -179,6 +180,15 @@ export const FIELDS: Field[] = [
   // السياسات
   { key: "policy", label: "شكل السياسات", group: "policy", type: "select", options: policyOptions, value: "accordion" },
 ];
+
+// Every page word the renderer used to hardcode: one editor field per string, grouped by where it
+// appears, so the merchant can rewrite any visible word and see it in the live preview.
+for (const group of PAGE_TEXT_GROUPS) {
+  GROUPS.push({ key: `txt_${group.key}`, label: `نصوص · ${group.label}`, note: "أي خانة تسيبيها فاضية بتفضل بنص الصفحة الأصلي" });
+}
+for (const text of PAGE_TEXTS) {
+  FIELDS.push({ key: `x_${text.key.replace(/\./g, "_")}`, label: text.label, group: `txt_${text.group}`, type: "text", value: "" });
+}
 
 export function schemaDefaults(): Record<string, string | number | boolean | string[]> {
   const out: Record<string, string | number | boolean | string[]> = {};

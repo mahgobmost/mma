@@ -4,6 +4,7 @@
 // here — the words come from the copy engine, the numbers from the product's own facts.
 import type { ProductFacts, LandingCopy } from "./product";
 import { discountPercent } from "./product";
+import { pageText } from "./copy";
 import {
   CHECKOUTS,
   FONTS,
@@ -151,6 +152,8 @@ export function renderLanding(
   options: Partial<RenderOptions> = {},
 ): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }> } {
   const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder((options.order ?? DEFAULT_OPTIONS.order) as SectionKey[]) };
+  // One reader for every page word: the merchant's own text when she wrote it, the shipped string otherwise.
+  const T = (key: string, vars?: Record<string, string | number>) => pageText(copy, key, vars);
   const skin = THEME_CSS[o.theme] ?? THEME_CSS.a!;
   const base = PALETTES.find((p) => p.key === o.palette) ?? PALETTES[0]!;
   const palette = {
@@ -195,38 +198,38 @@ export function renderLanding(
     .join("");
 
   const fields = {
-    name: `<label>الاسم<input name="name" required autocomplete="name"></label>`,
-    phone: `<label>الموبايل<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
-    gov: `<label>المحافظة<select name="governorate" required><option value="">اختاري</option>${facts.governorates.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></label>`,
-    address: o.askAddress === false ? "" : `<label>العنوان بالتفصيل<textarea name="address" rows="2" required></textarea></label>`,
+    name: `<label>${esc(T("form.name"))}<input name="name" required autocomplete="name"></label>`,
+    phone: `<label>${esc(T("form.phone"))}<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
+    gov: `<label>${esc(T("form.gov"))}<select name="governorate" required><option value="">${esc(T("form.gov_placeholder"))}</option>${facts.governorates.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></label>`,
+    address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required></textarea></label>`,
   };
-  const couponField = `<label>كود خصم (اختياري)<input name="coupon" placeholder="لو معاكي كود"></label>`;
-  const totalRow = `<div class="total"><span>الإجمالي</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
+  const couponField = `<label>${esc(T("form.coupon"))}<input name="coupon" placeholder="${esc(T("form.coupon_placeholder"))}"></label>`;
+  const totalRow = `<div class="total"><span>${esc(T("form.total"))}</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
 
   let formBody = "";
   if (o.checkout === "bundleTop") {
     formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}`;
   } else if (o.checkout === "two") {
-    formBody = `<fieldset class="step" id="step1"><legend>١ · بياناتك</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">التالي</button></fieldset>
-      <fieldset class="step" id="step2" hidden><legend>٢ · التأكيد</legend>${fields.gov}${fields.address}<label>العرض<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button></fieldset>`;
+    formBody = `<fieldset class="step" id="step1"><legend>${esc(T("form.step1"))}</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">${esc(T("form.next"))}</button></fieldset>
+      <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button></fieldset>`;
   } else if (o.checkout === "coupon") {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>العرض<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
   } else {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>العرض<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(pick(bank.cta, o.ctaIndex))}</button>`;
   }
 
   const policyLines = [
-    "شحن مجاني لكل المحافظات.",
-    "التوصيل في ٢–٥ أيام عمل.",
-    "الدفع عند الاستلام والمعاينة قبل الدفع.",
-    "استبدال واسترجاع خلال ١٤ يوم من الاستلام.",
+    T("header.shipping_line"),
+    T("header.delivery_line"),
+    T("header.cod_line"),
+    T("header.return_line"),
     facts.warranty,
   ];
   const policySection =
     o.policy === "accordion"
-      ? `<section><h2>الشحن والسياسات</h2>${policyLines.map((l, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(l.replace(/\.$/, ""))}</summary><p>${esc(l)}</p></details>`).join("")}</section>`
+      ? `<section><h2>${esc(T("shipping.policy_title"))}</h2>${policyLines.map((l, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(l.replace(/\.$/, ""))}</summary><p>${esc(l)}</p></details>`).join("")}</section>`
       : o.policy === "aside"
-        ? `<section><h2>قبل ما تطلبي</h2><ul class="trust">${policyLines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></section>`
+        ? `<section><h2>${esc(T("shipping.policy_title_alt"))}</h2><ul class="trust">${policyLines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></section>`
         : "";
 
   const galleryClass = `gallery g-${o.gallery}`;
@@ -255,11 +258,11 @@ export function renderLanding(
       const slides = shots
         .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index]}</figcaption></figure>`)
         .join("");
-      const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="سلايد ${index + 1}"></button>`).join("");
+      const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="${esc(T("hero.slide", { n: index + 1 }))}"></button>`).join("");
       return `<div class="slider" id="heroSlider" data-auto="5000">
       <div class="slides">${slides}</div>
-      <button type="button" class="snav prev" aria-label="السابق">‹</button>
-      <button type="button" class="snav next" aria-label="التالي">›</button>
+      <button type="button" class="snav prev" aria-label="${esc(T("hero.prev"))}">‹</button>
+      <button type="button" class="snav next" aria-label="${esc(T("hero.next"))}">›</button>
       <div class="dots">${dots}</div>
     </div>`;
     })()}
@@ -268,38 +271,38 @@ export function renderLanding(
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
     <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>
-    ${facts.rating && showRating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
-    ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">فاضل ${facts.stock} قطعة</div>` : ""}
+    ${facts.rating && showRating ? `<div class="rating">${esc(T("hero.rating", { value: facts.rating.value, count: facts.rating.count }))}</div>` : ""}
+    ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
     ${o.showCountdown !== false && o.offerEndsAt && new Date(o.offerEndsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(o.offerEndsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
   </div>
 </section>
 ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.slice(0, 3).join(" · "))}</p>`}`,
-    features: `<section><h2>ليه ${esc(facts.name)}</h2>
+    features: `<section><h2>${esc(T("features.title", { name: facts.name }))}</h2>
   ${o.features === "icons"
     ? `<div class="iconfeat">${copy.benefits.slice(0, 6).map((b, i) => `<div><span style="font-size:18px">${["✨", "⚡", "🌍", "📱", "🔋", "📞"][i] ?? "•"}</span><div><b>${esc(clean(b))}</b></div></div>`).join("")}</div>`
     : `<div class="cards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="card"><strong>${String(i + 1).padStart(2, "0")}</strong><p style="margin:6px 0 0">${esc(clean(b))}</p></div>`).join("")}</div>`}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`,
-    box: `<section><h2>إيه اللي بتاخديه</h2><div class="compare">
-  <div class="card"><strong>في العلبة</strong><ul>${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
-  <div class="card"><strong>مع الطلب</strong><ul>${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+    box: `<section><h2>${esc(T("features.box_title"))}</h2><div class="compare">
+  <div class="card"><strong>${esc(T("features.in_box"))}</strong><ul>${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
+  <div class="card"><strong>${esc(T("features.with_order"))}</strong><ul>${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
 </div></section>`,
-    specs: `<section><h2>المواصفات</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
+    specs: `<section><h2>${esc(T("features.specs_title"))}</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
     proof:
       o.proof === "quote"
-        ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p>`}</section>`
+        ? `<section><h2>${esc(T("proof.quote_title"))}</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">${esc(T("proof.empty"))}</p>`}</section>`
         : facts.rating && showRating
-          ? `<section><h2>تقييمات المتجر</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
-          : `<section><h2>تقييمات المتجر</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
-    trust: `<section><h2>الضمان والثقة</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p></section>`,
-    order: `<section id="order"><h2>اطلبي ${esc(facts.name)}</h2>
+          ? `<section><h2>${esc(T("proof.reviews_title"))}</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
+          : `<section><h2>${esc(T("proof.reviews_title"))}</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
+    trust: `<section><h2>${esc(T("proof.trust_title"))}</h2><ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p></section>`,
+    order: `<section id="order"><h2>${esc(T("form.order_title", { name: facts.name }))}</h2>
   <form class="order" id="order-form" novalidate data-checkout="${o.checkout}">
     ${formBody}
     <p class="msg" id="order-msg" hidden></p>
-    <p class="trustline">${facts.cod ? "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي" : ""}${facts.freeShipping ? " · شحن مجاني" : ""}</p>
+    <p class="trustline">${facts.cod ? esc(T("form.cod_note")) : ""}${facts.freeShipping ? esc(T("form.free_shipping")) : ""}</p>
   </form></section>`,
-    faq: `<section><h2>أسئلة بتتكرر</h2>${
+    faq: `<section><h2>${esc(T("faq.title"))}</h2>${
       o.faq === "accordion"
         ? copy.faqs.slice(0, 6).map((f, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(clean(f.q))}</summary><p>${esc(clean(f.a))}</p></details>`).join("")
         : `<div class="cards">${copy.faqs.slice(0, 6).map((f) => `<div class="card"><strong>${esc(clean(f.q))}</strong><p style="margin:6px 0 0;color:var(--muted)">${esc(clean(f.a))}</p></div>`).join("")}</div>`
@@ -420,7 +423,7 @@ ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${es
 ${o.order.map((key) => sections[key]).join("\n")}
 ${videoSection}
 </div>
-${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">واتساب</a>` : ""}
+${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 <footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
