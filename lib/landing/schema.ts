@@ -217,6 +217,7 @@ export const FIELDS: Field[] = [
   { key: "order", label: "الترتيب الحر", group: "sections", type: "order", value: [...SECTION_KEYS] },
   { key: "showWhatsapp", label: "زر واتساب", group: "sections", type: "toggle", value: true },
   { key: "showSticky", label: "الشريط الثابت تحت", group: "sections", type: "toggle", value: true },
+  { key: "showBarQty", label: "تحكم الكمية في الشريط", group: "sections", type: "toggle", value: true, help: "بيكتب خانة الكمية اللي في الفورم، فالإجمالي بيتحسب في مكان واحد" },
 
   // أشكال الأقسام
   { key: "proof", label: "الدليل الاجتماعي", group: "blocks", type: "select", options: [{ value: "rating", label: "كارت تقييم" }, { value: "quote", label: "اقتباس" }, { value: "split", label: "التقييم والاقتباس جنب بعض" }], value: "rating" },

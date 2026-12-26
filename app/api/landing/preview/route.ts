@@ -67,6 +67,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showRating: bool("showRating", true),
     showWhatsapp: bool("showWhatsapp", true),
     showSticky: bool("showSticky", true),
+    showBarQty: bool("showBarQty", true),
     askAddress: bool("askAddress", true),
     video: params.get("video") || null,
     videoPoster: params.get("videoPoster") || null,

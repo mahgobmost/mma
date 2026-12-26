@@ -170,7 +170,7 @@ export const BLOCKS: Block[] = [
     key: "policy",
     label: "الشحن والاستبدال",
     controls: ["policy", "x_header_shipping_line", "showWhatsapp"],
-    advanced: ["t_cta", "t_closing", "showDemoBadge", "closingIndex", "showSticky", "x_header_delivery_line", "x_header_cod_line", "x_header_return_line", "x_float_cta", "x_shipping_policy_title", "x_shipping_policy_title_alt", "x_footer_whatsapp", "x_badge_demo"],
+    advanced: ["t_cta", "t_closing", "showDemoBadge", "closingIndex", "showSticky", "showBarQty", "x_header_delivery_line", "x_header_cod_line", "x_header_return_line", "x_float_cta", "x_shipping_policy_title", "x_shipping_policy_title_alt", "x_footer_whatsapp", "x_badge_demo"],
     suggestions: [
       { label: "السياسة مطوية", reset: true, set: { policy: "accordion" } },
       { label: "السياسة على الجنب", set: { policy: "aside" } },

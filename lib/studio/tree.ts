@@ -55,6 +55,7 @@ const LABELS: Record<string, string> = {
   buttonTone: "لون الزرار",
   cta: "شكل زرار الشراء",
   showSticky: "الشريط الثابت",
+  showBarQty: "الكمية في الشريط",
   showWhatsapp: "زرار واتساب",
   footer: "شكل الفوتر",
   policy: "شكل السياسة",

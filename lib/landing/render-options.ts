@@ -79,6 +79,8 @@ export type RenderOptions = {
   showRating?: boolean;
   showWhatsapp?: boolean;
   showSticky?: boolean;
+  /** The bar carries a quantity stepper as well as the price and the button. */
+  showBarQty?: boolean;
   askAddress?: boolean;
   /** Per-element typography: size, weight and colour for every element the merchant can set. */
   h1Size?: number; h1Weight?: string; h1Color?: string;
@@ -758,6 +760,12 @@ body.sticky-on .wa{display:none}
 body.form-in-view .sticky{display:none!important}
 .sticky .p{font-weight:800;font-size:15px}
 .sticky .p small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+/* The bar's quantity: the shopper who already decided should not have to scroll to the form to say
+   how many. The stepper writes the form's own field, so the total is computed once, in one place. */
+.sticky .qbar{display:inline-flex;align-items:center;border:1px solid var(--inputBorder);border-radius:999px;overflow:hidden;background:var(--inputBg)}
+.sticky .qbtn{width:38px;height:40px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sticky .qbtn:active{background:#eef1f6}
+.sticky .qv{min-width:26px;text-align:center;font-weight:800;font-size:15px;color:var(--ink)}
 .sticky .btn{width:auto;padding:12px 18px}
 footer{color:var(--footerInk);background:var(--footerBg);padding:22px 16px;font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
@@ -886,7 +894,7 @@ ${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + (o.o
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>
-<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}>${facts.price ? `<div class="p">${esc(money(facts.price, facts.currency))} ${facts.wasPrice ? `<small>${esc(money(facts.wasPrice, facts.currency))}</small>` : ""}</div>` : ""}${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
+<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}>${o.showBarQty === false ? "" : `<div class="qbar" id="qbar" role="group" aria-label="${esc(T("form.qty"))}"><button type="button" class="qbtn" data-q="-1" aria-label="أقل">−</button><output class="qv" id="qbar-v">1</output><button type="button" class="qbtn" data-q="1" aria-label="أكثر">+</button></div>`}${facts.price ? `<div class="p">${esc(money(facts.price, facts.currency))} ${facts.wasPrice ? `<small>${esc(money(facts.wasPrice, facts.currency))}</small>` : ""}</div>` : ""}${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 ${pick(bank.closing, o.closingIndex).trim() ? `<p class="closing">${esc(pick(bank.closing, o.closingIndex).trim())}</p>` : ""}
 ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<footer data-block="footer"${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
@@ -1004,6 +1012,31 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
     if (addr.length < 10) { setErr("address", MSG.err_address); bad = true; } else setErr("address", "");
     if (!(qty >= 1)) { setErr("qty", MSG.err_qty); bad = true; } else setErr("qty", "");
     return bad ? null : { name: name, phone: phone, gov: gov, addr: addr, qty: Math.floor(qty) };
+  }
+  // The bar's stepper is a shortcut for the form's quantity field, never a second source of truth:
+  // it writes the field and lets the form's own total be the one that is computed.
+  var qbar = document.getElementById("qbar");
+  function syncQty() {
+    var out = document.getElementById("qbar-v");
+    if (out) out.textContent = String(qtyValue() || 1);
+  }
+  if (qbar) {
+    qbar.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("[data-q]") : null;
+      if (!btn) return;
+      var el = form.querySelector('[name="qty"]');
+      if (!el) return;
+      var next = (qtyValue() || 1) + Number(btn.getAttribute("data-q"));
+      if (next < 1) next = 1;
+      if (next > 99) next = 99;
+      el.value = String(next);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      syncQty();
+    });
+    var qtyField = form.querySelector('[name="qty"]');
+    if (qtyField) qtyField.addEventListener("input", syncQty);
+    syncQty();
   }
   if (bundle) bundle.addEventListener("change", renderTotal);
   form.querySelectorAll('input[name="bundle"]').forEach(function (r) { r.addEventListener("change", renderTotal); });
