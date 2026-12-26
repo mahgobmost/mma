@@ -17,8 +17,15 @@ import { fillPlanFromSearch } from "../../../../lib/brand/search-fill";
 import { extractInputFields, type FieldDef } from "../../../../lib/brand/inputs";
 import { brainQueries, searchWeb, type SearchOutcome } from "../../../../lib/analyze/search";
 import { buildProposalRow, countAutofill, type AutofillAttempt } from "../../../../lib/brand/proposal-rows";
+import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
 
 export const dynamic = "force-dynamic";
+
+/** Says which code answered, so a stale deploy cannot pass for a fix. */
+const AUTOFILL_CODE = "autofill-2";
+
+/** Three calls per proposal (brain write, row, approval): ten fits the free Worker with room. */
+const AUTOFILL_BATCH = 10;
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -34,7 +41,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
-  let body: { projectId?: string; url?: string; productName?: string; withSearch?: boolean; text?: string };
+  let body: { projectId?: string; url?: string; productName?: string; withSearch?: boolean; text?: string; offset?: number; limit?: number };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -198,14 +205,22 @@ export async function POST(request: Request) {
     return true;
   });
 
+  // One pull is a window over the plan, not the whole plan: ninety-odd proposals at up to three
+  // calls each is far past the free Worker's subrequest ceiling, and the tail was dropped silently.
+  const window = batchWindow(proposals.length, body.offset ?? 0, body.limit ?? AUTOFILL_BATCH);
+  const windowProposals = proposals.slice(window.offset, window.offset + window.count);
+
   // The automatic batch replaces itself: a second pull must not stack copies. Approved rows
-  // stay, because they are now part of the brain's history.
-  await sb
-    .from("brand_brain_proposals")
-    .delete()
-    .eq("project_id", projectId)
-    .eq("proposed_by", "autofill:site")
-    .eq("status", "pending");
+  // stay, because they are now part of the brain's history. Only the first window clears, or the
+  // later windows would delete what the earlier ones just wrote.
+  if (window.offset === 0) {
+    await sb
+      .from("brand_brain_proposals")
+      .delete()
+      .eq("project_id", projectId)
+      .eq("proposed_by", "autofill:site")
+      .eq("status", "pending");
+  }
 
   // Who is deciding, for the rows that are approved on the spot. An `approved` row without a
   // decider is refused by the table's own rule, and that refusal was what silently dropped six rows
@@ -214,7 +229,7 @@ export async function POST(request: Request) {
   const decidedAt = new Date().toISOString();
   const attempts: AutofillAttempt[] = [];
 
-  for (const p of proposals) {
+  for (const p of windowProposals) {
     const [section, ...rest] = p.field.split(".");
     const fieldKey = rest.join(".");
     // A proposal with no claim tag cannot be stored: the table only knows FACT and INFERENCE here,
@@ -295,6 +310,13 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    code: AUTOFILL_CODE,
+    offset: window.offset,
+    limit: window.limit,
+    total: proposals.length,
+    done: window.done,
+    nextOffset: window.nextOffset,
+    budget: { subrequests: worstCaseSubrequests(window.count) },
     url: pastedSource ? null : url,
     fromPastedText: Boolean(pastedSource),
     written,

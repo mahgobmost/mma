@@ -27,7 +27,9 @@ export async function POST(request: Request) {
     .select("id,kind,cadence,timezone,enabled,next_run_at,last_run_at,workspace_id,organization_id,project_id")
     .eq("enabled", true)
     .lte("next_run_at", now.toISOString())
-    .limit(20);
+    // Two calls per schedule, so ten is the most that fits one invocation of the free Worker with
+    // room to spare. The tick runs again; a schedule that misses this one is not lost.
+    .limit(10);
   if (error) return NextResponse.json({ ok: false, code: "schedule_read_failed", message: error.message }, { status: 400 });
 
   const rows = (data ?? []) as Array<Schedule & { workspace_id: string; organization_id: string; project_id: string | null }>;

@@ -324,6 +324,18 @@ export default function StudioPage() {
           headers: { Authorization: `Bearer ${access}`, "content-type": "application/json" },
           body: JSON.stringify({ offset }),
         });
+        // The status comes first: a Worker that ran out of resources answers 503 with an HTML page,
+        // and reading it as JSON turns "the server could not finish this window" into "unknown error".
+        if (res.status === 503) {
+          setSyncRun({ checked, total, failed: Object.keys(failedIds).length, stopped: "السيرفر مش قادر يكمّل الدفعة دي — جرّبي تاني، أو قلّلي عدد الصفحات" });
+          setSyncFailed(failedIds);
+          return;
+        }
+        if (!res.ok) {
+          setSyncRun({ checked, total, failed: Object.keys(failedIds).length, stopped: `السيرفر رد ${res.status} — جرّبي تاني` });
+          setSyncFailed(failedIds);
+          return;
+        }
         const json = (await res.json()) as {
           ok?: boolean;
           code?: string;

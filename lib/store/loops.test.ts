@@ -32,7 +32,6 @@ const NETWORK = [
 const KNOWN: string[] = [
   "app/api/ai/check/route.ts",
   "app/api/brain/generate/route.ts",
-  "app/api/brand/autofill/route.ts",
   "app/api/campaign/route.ts",
   "app/api/chain/route.ts",
   "app/api/competitors/route.ts",
@@ -44,6 +43,39 @@ const KNOWN: string[] = [
   "app/api/run/route.ts",
   "app/api/schedules/tick/route.ts",
 ];
+
+/** Routes that read a whole collection with every column in one answer. The free Worker's CPU limit
+ * kills these before they do any work: 36 landing pages came back as 1.79 MB and answered 503.
+ * This list may only shrink too — the fix is ids first, then the window's rows. */
+const KNOWN_BULK: string[] = [
+  "app/api/campaign/route.ts",
+  "app/api/chain/route.ts",
+  "app/api/copy/route.ts",
+  "app/api/jobs/tick/route.ts",
+  "app/api/landing/templates/route.ts",
+  "app/api/layers/route.ts",
+];
+
+function bulkReaders(): string[] {
+  const out: string[] = [];
+  for (const path of routeFiles(join(ROOT, "app", "api"))) {
+    const text = readFileSync(path, "utf8");
+    if (text.includes('.in("id"')) continue;
+    const lines = text.split("\n");
+    const wide = lines.some((line, index) => {
+      const select = line.match(/\.select\("([^"]*)"/);
+      const columns = select?.[1] ?? "";
+      if (!columns.includes(",")) return false;
+      return lines.slice(index, index + 5).some((inner) => {
+        const limit = inner.match(/\.limit\((\d+)\)/);
+        const size = limit?.[1] ?? "";
+        return size !== "" && Number(size) >= 50;
+      });
+    });
+    if (wide) out.push(path.slice(ROOT.length));
+  }
+  return out.sort();
+}
 
 function routeFiles(dir: string, found: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -74,6 +106,10 @@ function offenders(): string[] {
 describe("no route loops over a catalogue without a window", () => {
   it("matches the known list exactly, so the list can only shrink", () => {
     expect(offenders()).toEqual([...KNOWN].sort());
+  });
+
+  it("no route reads a whole collection with every column in one answer", () => {
+    expect(bulkReaders()).toEqual([...KNOWN_BULK].sort());
   });
 
   it("the price sync walks windows instead of the whole catalogue", () => {
