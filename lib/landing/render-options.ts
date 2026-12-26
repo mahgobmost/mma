@@ -199,6 +199,9 @@ export function renderLanding(
     badge: o.badgeColor || base.badge,
   };
   const picked = fontByKey(o.font) ?? FONT_CATALOG[0]!;
+  // The colour controls: every one of them is a variable some rule draws with, so a picker that
+  // changes nothing cannot exist. The default is today's page.
+  const colorVars = `--stripBg:${o.stripBg || "var(--accent)"};--stripInk:${o.stripInk || "#fff"};--headerBg:${o.headerBg || "transparent"};--headerInk:${o.headerInk || "var(--ink)"};--footerBg:${o.footerBg || "transparent"};--footerInk:${o.footerInk || "var(--muted)"};--btnBg:${o.btnBg || "var(--accent)"};--btnInk:${o.btnInk || "#fff"};--btnHoverBg:${o.btnHoverBg || "var(--accent)"};--priceNow:${o.priceNow || "var(--ink)"};--priceWas:${o.priceWas || "var(--muted)"};--offBg:${o.offBg || "var(--badge)"};--offInk:${o.offInk || "#fff"};--ratingInk:${o.ratingInk || "var(--muted)"};--cardBg:${o.cardBg || "var(--panel)"};--cardBorder:${o.cardBorder || "var(--line)"};--inputBg:${o.inputBg || "#ffffff"};--inputInk:${o.inputInk || "var(--ink)"};--inputBorder:${o.inputBorder || "var(--line)"};--linkInk:${o.linkInk || "var(--accent)"};--shadowInk:${o.shadowInk || "rgba(0,0,0,.12)"};--demobadgeInk:${o.demobadgeInk || "var(--muted)"};--trustInk:${o.trustInk || "var(--muted)"};--faqInk:${o.faqInk || "var(--ink)"};--stickyBg:${o.stickyBg || "#ffffff"};--heroBorder:${o.heroBorder || "var(--line)"};`;
   const font = { key: o.font, label: picked.family, href: fontHref(picked), family: `"${picked.family}"`, script: picked.arabic ? "ar" : "la" } as const;
   const off = discountPercent(facts.price, facts.wasPrice);
   const pick = (list: string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? "";
@@ -416,12 +419,12 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
 <link href="https://fonts.googleapis.com/css2?${font.href}&display=swap" rel="stylesheet">
 <meta name="description" content="${esc(subhead || facts.name)}">
 <style>
-:root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]};--radius:${o.radius ?? 12}px}
+:root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}${colorVars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]};--radius:${o.radius ?? 12}px}
 *{box-sizing:border-box}body{margin:0;overflow-wrap:break-word;word-break:normal;hyphens:none;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:${o.fontSize ?? 16}px}
 img{max-width:100%;height:auto}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
-.strip{background:var(--accent);color:#fff;font-size:12px;padding:7px 12px;text-align:center}
-header.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.strip{background:var(--stripBg);color:var(--stripInk);font-size:12px;padding:7px 12px;text-align:center}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--headerBg);color:var(--headerInk)}
 /* A header button with a long sentence in it pushed the page wider than the phone and sat on top of
    the brand. On a narrow screen the brand keeps its line and the button takes what is left, and the
    sentence wraps instead of running off the edge. */
@@ -437,12 +440,13 @@ html,body{overflow-x:hidden}
 section{padding:22px 0;border-bottom:1px solid var(--line)}
 h1{font-size:30px;line-height:1.4;margin:0 0 8px}
 h2{font-size:22px;margin:0 0 12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:var(--btn);border-radius:var(--btnr);background:${o.buttonTone === "outline" ? "transparent" : "var(--accent)"};color:${o.buttonTone === "outline" ? "var(--accent)" : "#fff"};border:2px solid var(--accent);font:inherit;font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 18px}
+.btn:hover{background:var(--btnHoverBg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:var(--btn);border-radius:var(--btnr);background:${o.buttonTone === "outline" ? "transparent" : "var(--btnBg)"};color:${o.buttonTone === "outline" ? "var(--btnBg)" : "var(--btnInk)"};border:2px solid var(--accent);font:inherit;font-weight:800;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 18px}
 .price{display:flex;align-items:baseline;gap:10px;margin:10px 0;flex-wrap:wrap}
-.price .now{font-size:30px;font-weight:800}
-.price .was{color:var(--muted);text-decoration:line-through}
-.off{background:var(--badge);color:#fff;border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
-.rating{font-size:14px;color:var(--muted)}
+.price .now{font-size:30px;font-weight:800;color:var(--priceNow)}
+.price .was{color:var(--priceWas);text-decoration:line-through}
+.off{background:var(--offBg);color:var(--offInk);border-radius:8px;font-size:13px;padding:2px 8px;margin-inline-start:4px;white-space:nowrap}
+.rating{font-size:14px;color:var(--ratingInk)}
 .trustline{font-size:13px;color:var(--muted);margin:8px 0 0}
 .slider{position:relative;max-width:1000px;margin-inline:auto;height:clamp(230px,58vw,420px);border-radius:var(--radius);overflow:hidden;background:transparent}
 .slider .slides{position:absolute;inset:0}
@@ -515,15 +519,15 @@ h2{font-size:22px;margin:0 0 12px}
 .g-grid img{width:100%;height:110px}
 .g-thumbs img{width:74px;height:74px}
 .cards,.iconfeat,.compare{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.card{background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:var(--radius);padding:14px}
 .reviews{display:flex;gap:14px;align-items:center}
 .score{font-size:34px;font-weight:800}
-.trust{list-style:none;padding:0;margin:0}
+.trust{list-style:none;padding:0;margin:0;color:var(--trustInk)}
 .trust li{padding:8px 0;border-bottom:1px dashed var(--line)}
 .specs{width:100%;border-collapse:collapse}
 .specs td{padding:9px 6px;border-bottom:1px solid var(--line)}
 .order label{display:block;margin:10px 0;font-weight:700;font-size:14px}
-.order input,.order select,.order textarea{width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.order input,.order select,.order textarea{width:100%;margin-top:6px;padding:12px;border:1px solid var(--inputBorder);border-radius:10px;font:inherit;background:var(--inputBg);color:var(--inputInk)}
 .bundles{display:grid;gap:8px;grid-template-columns:repeat(3,1fr);margin-bottom:10px}
 .bundlecard{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer}
 .bundlecard input{width:auto;margin:0 0 4px}
@@ -550,9 +554,9 @@ body.form-in-view .floatcta{opacity:0!important;transform:translateY(14px)!impor
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .total #total{text-decoration:none;line-height:1.6;white-space:nowrap}
 .faq{border-bottom:1px solid var(--line);padding:10px 0}
-.faq summary{cursor:pointer;font-weight:700}
+.faq summary{cursor:pointer;font-weight:700;color:var(--faqInk)}
 .wa{position:fixed;left:12px;bottom:calc(var(--sticky-h, 0px) + 16px);background:#25d366;color:#fff;border-radius:999px;padding:0 14px;height:48px;display:inline-flex;align-items:center;text-decoration:none;font-weight:800;font-size:14px;z-index:40;box-shadow:0 4px 12px rgba(0,0,0,.18);transition:bottom .15s ease}
-.sticky{position:fixed;right:0;left:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 12px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:50;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.sticky{position:fixed;right:0;left:0;bottom:0;background:var(--stickyBg);border-top:1px solid var(--line);padding:8px 12px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:50;box-shadow:0 -4px 16px var(--shadowInk)}
 .sticky.show{display:flex}
 /* the sticky bar carries the same actions, so the floating button steps aside instead of stacking on it */
 body.sticky-on .wa{display:none}
@@ -560,7 +564,7 @@ body.form-in-view .sticky{display:none!important}
 .sticky .p{font-weight:800;font-size:15px}
 .sticky .p small{display:block;color:var(--muted);font-weight:400;font-size:11px}
 .sticky .btn{width:auto;padding:12px 18px}
-footer{padding:22px 16px;color:var(--muted);font-size:13px;text-align:center}
+footer{color:var(--footerInk);background:var(--footerBg);padding:22px 16px;font-size:13px;text-align:center}
 footer.wide{background:var(--soft)}
 ${skin.head}
 @media(max-width:760px){.wa{display:none}.sticky .wa-inline{display:inline-flex!important}.hero{grid-template-columns:1fr;gap:8px}h1{font-size:19px;margin:0 0 2px}body{padding-bottom:64px}.iconfeat,.compare{grid-template-columns:1fr}.hero img{max-height:20vh;object-fit:cover}.slider{height:230px}.slider .snav{width:48px;height:48px;font-size:26px}.hero-full>.hero-media>img{height:100%;max-height:none}.hero .gallery img{height:56px;width:56px}.sub{font-size:14px;margin:0 0 8px}.hero .price{margin:4px 0}.hero .btn{margin:6px 0}.hero-trust{margin:0 0 8px;padding:0 16px}}
@@ -585,7 +589,7 @@ h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:any
 .btn{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
-.demobadge{position:relative;z-index:3;background:transparent;color:var(--muted);font-size:11px;font-weight:600;text-align:center;padding:6px 10px;letter-spacing:.2px}
+.demobadge{position:relative;z-index:3;background:transparent;color:var(--demobadgeInk);font-size:11px;font-weight:600;text-align:center;padding:6px 10px;letter-spacing:.2px}
 </style>
 ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}
 ${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
