@@ -327,8 +327,11 @@ export function stageViolations(
       // The first bad row is quoted back: a retry that is told «5 rows are wrong» guesses, and a
       // retry that sees its own row knows what to rewrite.
       const first = String(bad[0]).trim();
+      // The cells are named in the refusal: a retry that is told «7 cells» counts, a retry that
+      // is told which cells writes them. This is the one place the model learns the columns.
+      const cells = agentKey === "agent_15" ? "الهوك | الجسم | الدليل | الطلب | القناة | الرحلة | الشكل" : "أربع خانات مفصولة بـ«|»";
       const why = jsonRow(first) ? "سطر فيه JSON — اكتب الخانات مفصولة بـ«|»" : `${columnsIn(first) - 1} خانة بدل ${need + 1}`;
-      out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«|» (${why}) — السطر الأول: ${first.slice(0, 80)}`);
+      out.push(`table_rows_incomplete: ${bad.length} سطر مش فيه ${need + 1} خانات مفصولة بـ«|» (${why}). الشكل المطلوب: ${cells} — السطر الأول: ${first.slice(0, 80)}`);
     }
   }
 

@@ -48,3 +48,29 @@ describe("a brand-brain value reaches the model as text", () => {
     expect(brainLine("audience.language", "FACT", "عامية مصرية")).toBe("- audience.language [FACT]: عامية مصرية");
   });
 });
+
+// A field saved through a form or autofill is a string that holds JSON. Passing that string
+// through puts the JSON in the prompt, the writer copies it, and the judge caps the copy at 4.
+describe("a value that is a JSON string is read as JSON and written as text", () => {
+  it("unwraps one object saved as a string", () => {
+    const text = readableValue('{"name":"ساعة T Ultra","price":"1300 جنيه"}');
+    expect(text).toBe("name: ساعة T Ultra · price: 1300 جنيه");
+    expect(text).not.toContain("{");
+  });
+
+  it("unwraps one object per line", () => {
+    const text = readableValue('{"name":"T Ultra","price":"699"}\n{"name":"T Pro","price":"999"}');
+    expect(text.split("\n")).toHaveLength(2);
+    expect(text).toContain("name: T Ultra");
+    expect(text).not.toContain('"');
+  });
+
+  it("leaves prose that only starts with a brace alone when it is not JSON", () => {
+    const text = readableValue("{مش JSON} ساعة بشاشة واضحة");
+    expect(text).toBe("{مش JSON} ساعة بشاشة واضحة");
+  });
+
+  it("leaves ordinary text untouched", () => {
+    expect(readableValue("شحن مجاني | دفع عند الاستلام")).toBe("شحن مجاني | دفع عند الاستلام");
+  });
+});

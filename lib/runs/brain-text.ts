@@ -9,7 +9,15 @@
 // object. Nothing is invented and nothing is dropped: every key and every value survives.
 export function readableValue(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "string") return value.trim();
+  if (typeof value === "string") {
+    // A field saved through autofill or a form arrives as a string that holds JSON:
+    // «{\"name\":\"ساعة T Ultra\",\"price\":\"1300 جنيه\"}». Handing that string over as it is
+    // puts the JSON in the prompt, the writer copies it, and the judge caps the copy at 4. A
+    // string that is really JSON is read as JSON and written back out as text.
+    const text = value.trim();
+    const unwrapped = unwrapJsonString(text);
+    return unwrapped === null ? text : unwrapped;
+  }
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (Array.isArray(value)) {
     const lines = value.map((item) => readableValue(item)).filter((line) => line.length > 0);
@@ -26,6 +34,34 @@ export function readableValue(value: unknown): string {
     return pairs.join(" · ");
   }
   return String(value);
+}
+
+
+/**
+ * A string that is really JSON, written as readable text. Null when the string is not JSON, so
+ * the caller can keep the original word for word.
+ */
+function unwrapJsonString(text: string): string | null {
+  if (!text.startsWith("{") && !text.startsWith("[")) {
+    // Several JSON objects, one per line, is the shape a list field is saved in.
+    const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    if (!lines.every((line) => line.startsWith("{") || line.startsWith("["))) return null;
+    const parts: string[] = [];
+    for (const line of lines) {
+      const one = unwrapJsonString(line);
+      if (one === null) return null;
+      if (one.length > 0) parts.push(one);
+    }
+    return parts.join("\n");
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object") return null;
+    return readableValue(parsed);
+  } catch {
+    return null;
+  }
 }
 
 /** One brand-brain field as a prompt line: «- field [TAG]: value». */
