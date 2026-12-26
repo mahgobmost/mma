@@ -326,6 +326,10 @@ export async function POST(request: Request) {
   // merchant who has not asked for it should not pay for it.
   const judgeRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", JUDGE_SETTING_KEY).maybeSingle();
   const judgeEnabled = independentJudgeOn(((judgeRow.data as { value?: { value?: unknown } } | null)?.value ?? {}).value);
+  // Which provider answers first. The free quotas differ per provider and one key going dark used
+  // to be a deploy; it is a setting now, and an empty value keeps the built-in order.
+  const providerRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", "ai.provider_first").maybeSingle();
+  const providerFirst = String(((providerRow.data as { value?: { value?: unknown } } | null)?.value ?? {}).value ?? "").trim() || undefined;
   const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
   // How many times one stage may be attempted. A rejected stage that keeps being retried is a
   // model call each time, and a loop that retries it burned a whole day's allowance on one
@@ -502,10 +506,10 @@ export async function POST(request: Request) {
   } catch {
     cfAi = undefined;
   }
-  const provider = createProvider(process.env, cfAi);
+  const provider = createProvider(process.env, cfAi, undefined, providerFirst);
   // The judge reads the finished work and decides whether it ships; it gets the deep model when
   // one is configured, while the writer keeps the default.
-  const judgeProvider = providerFor("judge", process.env, cfAi);
+  const judgeProvider = providerFor("judge", process.env, cfAi, providerFirst);
 
   // What the company already decided works, and what it is trying to achieve. Read here, once,
   // and handed to the stage: a playbook nobody passes to the model is a document, not a rule.

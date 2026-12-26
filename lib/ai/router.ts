@@ -26,6 +26,7 @@ export function providerFor(
   kind: TaskKind,
   env: Record<string, string | undefined> = process.env,
   cloudflareAi?: CloudflareAiBinding,
+  preferred?: string,
 ): ModelProvider {
-  return createProvider(env, cloudflareAi, modelFor(kind, env));
+  return createProvider(env, cloudflareAi, modelFor(kind, env), preferred);
 }

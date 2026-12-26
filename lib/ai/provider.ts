@@ -213,6 +213,17 @@ export function isRetryableModelError(err: unknown): boolean {
 }
 
 /**
+ * A key or a model the provider will not accept belongs to that provider, not to the item.
+ * Retrying it is pointless — the same key will be refused again — but failing the whole call is
+ * wrong too: the next provider in the chain may answer. This is the difference between «this key
+ * is bad» and «the request is bad», and only the second one is the caller's problem.
+ */
+export function isProviderRejection(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /\b(401|403|404)\b|invalid.?api.?key|unauthorized|permission.?denied|model.?not.?found/i.test(message);
+}
+
+/**
  * Several providers behind one call: Gemini, then Groq, then Workers AI.
  *
  * The free quotas run out daily, and a batch that dies on a 429 loses the work already written.
@@ -237,6 +248,9 @@ export class ChainProvider implements ModelProvider {
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           if (err instanceof NoModelKeyError) { failures.push(`${provider.key}:no_key`); break; }
+          // The provider refuses this key or model: the next provider answers, and the reason is
+          // kept so a chain that fails everywhere says which provider refused what.
+          if (isProviderRejection(err)) { failures.push(`${provider.key}:${message.slice(0, 80)}`); break; }
           if (!isRetryableModelError(err)) throw err;
           failures.push(`${provider.key}:${message.slice(0, 80)}`);
           if (attempt < this.waits.length) await new Promise((r) => setTimeout(r, this.waits[attempt]!));
@@ -252,6 +266,8 @@ export function createProvider(
   cloudflareAi?: CloudflareAiBinding,
   /** Overrides the configured model for this one provider — the router's way in. */
   model?: string,
+  /** The provider to try first, by its key name, from the workspace's settings. */
+  preferred?: string,
 ): ModelProvider {
   // Any OpenAI-compatible provider works through the same three variables: Groq, OpenRouter,
   // Gemini's compatibility endpoint, Cerebras, Mistral. The generic names are read first so a
@@ -285,6 +301,10 @@ export function createProvider(
   }
 
   if (candidates.length === 0) return new MissingKeyProvider();
-  if (candidates.length === 1) return candidates[0]!;
-  return new ChainProvider(candidates);
+  // Which provider answers first is the owner's choice, and it is a setting, not a deploy: the
+  // free quotas differ by provider and one of them going dark must not need a code change.
+  const first = preferred?.trim();
+  const ordered = first ? [...candidates].sort((a, b) => (a.key === first ? -1 : b.key === first ? 1 : 0)) : candidates;
+  if (ordered.length === 1) return ordered[0]!;
+  return new ChainProvider(ordered);
 }

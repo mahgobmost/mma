@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProvider, isModelConfigured, NoModelKeyError, type ModelProvider } from "./provider";
+import { ChainProvider, createProvider, isModelConfigured, isProviderRejection, NoModelKeyError, type ModelProvider } from "./provider";
 
 describe("model boundary", () => {
   it("reports the model as unconfigured when there is no key", () => {
@@ -116,5 +116,54 @@ describe("any OpenAI-compatible provider, one variable", () => {
   it("prefers the generic key when both are set", () => {
     const provider = createProvider({ AI_API_KEY: "a", GROQ_API_KEY: "b" });
     expect(provider.key).toBe("openai_compatible");
+  });
+});
+
+// An invalid key on one provider used to abort the whole call: the chain threw the 401 before it
+// tried the provider behind it. That is how a rate-limited Gemini plus a dead Anthropic key turned
+// into failed stages while the same run answered every other call.
+describe("a provider that refuses its key", () => {
+  const rejecting = (key: string, message: string): ModelProvider => ({
+    key,
+    async generate() {
+      throw new Error(message);
+    },
+  });
+  const answering = (key: string, text: string): ModelProvider => ({
+    key,
+    async generate() {
+      return { text, tokensIn: 1, tokensOut: 2, provider: key };
+    },
+  });
+
+  it("recognises a key the provider will not accept", () => {
+    expect(isProviderRejection(new Error('model_request_failed:401:{"error":{"message":"Invalid API Key","type":"invalid_request_error","code":"invalid_api_key"}}'))).toBe(true);
+    expect(isProviderRejection(new Error("model_request_failed:404:model not found"))).toBe(true);
+    expect(isProviderRejection(new Error("model_request_failed:429:rate limit"))).toBe(false);
+  });
+
+  it("moves to the next provider instead of failing the call", async () => {
+    const chain = new ChainProvider([rejecting("gemini", "model_request_failed:401:Invalid API Key"), answering("groq", "ok")]);
+    const out = await chain.generate({ system: "s", prompt: "p" });
+    expect(out.text).toBe("ok");
+    expect(out.provider).toBe("groq");
+  });
+
+  it("names every provider it tried when they all refuse", async () => {
+    const chain = new ChainProvider([rejecting("gemini", "model_request_failed:401:Invalid API Key"), rejecting("claude", "model_request_failed:401:unauthorized")]);
+    await expect(chain.generate({ system: "s", prompt: "p" })).rejects.toThrow(/all_providers_exhausted[\s\S]*gemini[\s\S]*claude/);
+  });
+
+  it("still throws at once on a request the caller got wrong", async () => {
+    const chain = new ChainProvider([rejecting("gemini", "model_request_failed:400:bad request"), answering("groq", "ok")]);
+    await expect(chain.generate({ system: "s", prompt: "p" })).rejects.toThrow(/400/);
+  });
+
+  it("puts the provider named in the setting first", () => {
+    const env = { AI_API_KEY: "g", GROQ_API_KEY: "q", ANTHROPIC_API_KEY: "a" };
+    expect(createProvider(env).key).toBe("openai_compatible");
+    expect(createProvider(env, undefined, undefined, "groq").key).toBe("groq");
+    expect(createProvider(env, undefined, undefined, "claude").key).toBe("claude");
+    expect(createProvider(env, undefined, undefined, "not_a_provider").key).toBe("openai_compatible");
   });
 });
