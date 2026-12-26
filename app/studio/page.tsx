@@ -12,6 +12,22 @@ import { sentence } from "@/lib/ui/messages";
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
 
+// The merchant's own map of the editor: six things she came to change, not twelve modules she has to
+// learn. Every area holds the real controls; the imported settings that are closed live behind one
+// collapsed tab so they are findable without being in her way.
+const AREAS: Array<{ key: string; label: string; groups: string[]; note: string }> = [
+  { key: "identity", label: "الهوية", groups: ["preset", "identity", "colors", "type", "buttons"], note: "الشكل واللون والخط والأزرار" },
+  { key: "page", label: "الصفحة", groups: ["sections", "blocks"], note: "ترتيب الأقسام وشكل كل قسم" },
+  { key: "images", label: "الصور", groups: ["hero"], note: "أول شاشة والجاليري" },
+  { key: "offer", label: "العرض والسعر", groups: ["content"], note: "الكوبي والوعد والسعر" },
+  { key: "form", label: "الفورم", groups: ["checkout"], note: "شكل الفورم وحقوله" },
+  { key: "shipping", label: "الشحن والسياسات", groups: ["policy"], note: "السياسات والشحن" },
+  { key: "words", label: "النصوص", groups: ["text"], note: "كل كلمة ظاهرة على الصفحة" },
+];
+
+const areaOf = (groupKey: string): string => AREAS.find((area) => area.groups.includes(groupKey))?.key ?? "identity";
+
+
 function label(text: string) {
   return <span style={{ display: "block", marginBottom: 4 }}>{text}</span>;
 }
@@ -175,7 +191,10 @@ export default function StudioPage() {
   const [boxWidth, setBoxWidth] = useState(0);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
-  const [easyMode, setEasyMode] = useState(false);
+  // Seven decisions first. The full editor is one press away, not the place a merchant starts.
+  const [easyMode, setEasyMode] = useState(true);
+  const [openArea, setOpenArea] = useState("identity");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const showToast = (text: string, tone: "ok" | "bad" = "ok") => {
     setToast({ text, tone });
@@ -557,7 +576,7 @@ export default function StudioPage() {
           onClick={() => setEasyMode(!easyMode)}
           style={{ width: "100%", marginBottom: 10, padding: "10px 12px", borderRadius: 10, border: "none", background: easyMode ? "#0b7a3b" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}
         >
-          {easyMode ? "خروج من الوضع السهل" : "الوضع السهل — ٧ قرارات بس"}
+          {easyMode ? "افتحي الإعدادات الكاملة" : "الوضع السهل — ٧ قرارات بس"}
         </button>
         {easyMode && (
           <div>
@@ -599,6 +618,34 @@ export default function StudioPage() {
           {FIELDS.length} إعداد في {GROUPS.length} مجموعات ·{" "}
           {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
         </p>
+
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "0 0 10px" }}>
+          {AREAS.map((area) => {
+            const active = openArea === area.key;
+            const count = FIELDS.filter((field) => area.groups.includes(field.group)).length;
+            return (
+              <button
+                key={area.key}
+                onClick={() => setOpenArea(area.key)}
+                title={area.note}
+                style={{
+                  border: "1px solid " + (active ? "#00163A" : "#dde3ee"),
+                  background: active ? "#00163A" : "#fff",
+                  color: active ? "#fff" : "#00163A",
+                  borderRadius: 10,
+                  padding: "7px 12px",
+                  font: "inherit",
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                {area.label}
+                <span style={{ opacity: 0.6, fontWeight: 400, marginInlineStart: 6, fontSize: 11 }}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
 
         <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 8px", fontSize: 11, color: "#5a6472" }}>
           <span style={{ color: saveState === "saved" ? "#0b7a3b" : "#8a5a00" }}>{saveState === "saving" ? "بيحفظ…" : saveState === "saved" ? "اتحفظ" : "—"}</span>
@@ -752,7 +799,7 @@ export default function StudioPage() {
           )}
         </div>
 
-        {GROUPS.map((group) => {
+        {GROUPS.filter((group) => areaOf(group.key) === openArea).map((group) => {
           const fields = FIELDS.filter((f) => f.group === group.key);
           const isOpen = openGroup === group.key;
           return (
@@ -821,7 +868,23 @@ export default function StudioPage() {
         </div>
 
         <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
-          <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>إعدادات المنصتين (مستوردة)</p>
+          <button
+            onClick={() => setAdvancedOpen(!advancedOpen)}
+            style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", textAlign: "right" }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 800 }}>متقدم (مستورد)</span>
+            <span style={{ fontSize: 11, color: "#5a6472" }}>
+              {importedStats().closed} إعداد مقفول ليه سبب · {advancedOpen ? "−" : "+"}
+            </span>
+          </button>
+          {!advancedOpen && (
+            <p style={{ fontSize: 11, color: "#5a6472", margin: "4px 0 0" }}>
+              إعدادات متجرك المستوردة اللي مش بتتحكم في صفحة اللاندنج — موجودة هنا للفهرسة والبحث، مش في وش الشغل اليومي.
+            </p>
+          )}
+          {advancedOpen && (
+            <>
+          <p style={{ fontSize: 13, fontWeight: 800, margin: "10px 0 4px" }}>إعدادات المنصتين (مستوردة)</p>
           <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 6px" }}>
             {importedStats().settings} خيار في {importedStats().groups} مجموعة · مطبّق هنا: {importedStats().live} · مقفول بسببه: {importedStats().closed} · لسه من غير قرار: {importedStats().pending}
             {importedStats().unconfirmed ? ` · ${importedStats().unconfirmed} افتراضي غير مؤكد` : ""}
@@ -888,6 +951,9 @@ export default function StudioPage() {
               </>
             );
           })()}
+
+            </>
+          )}
         </div>
 
         <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
