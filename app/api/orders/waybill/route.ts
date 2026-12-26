@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,11 @@ export async function POST(request: Request) {
 
   const read = await sb
     .from("landing_orders")
-    .select("id,workspace_id,status,waybill_no,courier")
+    .select("id,workspace_id,status,waybill_no,courier,ship_attempts")
     .eq("id", orderId)
     .maybeSingle();
   if (read.error) return fail(400, "order_read_failed", read.error.message);
-  const current = read.data as { id: string; workspace_id: string | null; status: string; waybill_no: string | null; courier: string | null } | null;
+  const current = read.data as { id: string; workspace_id: string | null; status: string; waybill_no: string | null; courier: string | null; ship_attempts: number | null } | null;
   if (!current || !current.workspace_id) return fail(404, "order_not_found", "الأوردر مش موجود أو مش من حقك.");
 
   const waybillNo = String(body.waybillNo ?? "").trim().slice(0, 60);
@@ -60,6 +61,19 @@ export async function POST(request: Request) {
     patch.waybill_at = new Date().toISOString();
   }
   if (courier && courier !== current.courier) patch.courier = courier;
+
+  // A recorded waybill is the parcel leaving the desk, so the order moves with it — through the same
+  // state machine the desk's buttons use, not around it. An order already past shipping keeps its
+  // status: recording the number late must not drag a delivered parcel back to `shipped`.
+  let moved = false;
+  const nextStatus = waybillNo || current.waybill_no ? "shipped" : "";
+  if (nextStatus && !transitionProblem(current.status, nextStatus)) {
+    patch.status = nextStatus;
+    const stamp = stampField("shipped");
+    if (stamp) patch[stamp] = new Date().toISOString();
+    patch.ship_attempts = (current.ship_attempts ?? 0) + 1;
+    moved = true;
+  }
 
   if (Object.keys(patch).length > 0) {
     const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,waybill_no,waybill_at,courier").maybeSingle();
@@ -78,10 +92,16 @@ export async function POST(request: Request) {
   const event = await sb.from("order_tracking_events").insert({
     workspace_id: current.workspace_id,
     order_id: orderId,
-    status: status || current.status,
+    status: status || (moved ? "shipped" : current.status),
     note: note || (waybillNo ? `بوليصة ${waybillNo}${courier ? ` — ${courier}` : ""}` : courier ? `شركة الشحن: ${courier}` : null),
   });
   if (event.error) return fail(400, "tracking_write_failed", event.error.message);
 
-  return NextResponse.json({ ok: true, waybillNo: patch.waybill_no ?? current.waybill_no, courier: patch.courier ?? current.courier });
+  return NextResponse.json({
+    ok: true,
+    waybillNo: patch.waybill_no ?? current.waybill_no,
+    courier: patch.courier ?? current.courier,
+    from: current.status,
+    to: moved ? "shipped" : current.status,
+  });
 }

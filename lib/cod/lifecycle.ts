@@ -34,7 +34,10 @@ const STAMP_FIELD: Record<CodStatus, string | null> = {
 
 /** What may follow what. A move not listed is refused with both ends named. */
 const ALLOWED: Record<CodStatus, CodStatus[]> = {
-  new: ["confirmed", "cancelled"],
+  // `new → shipped` is real: a desk that never makes the confirmation call still hands the parcel to
+  // the courier, and a waybill recorded on a fresh order has to be able to say so. It is not a
+  // shortcut around `confirmed` — the row simply never had one.
+  new: ["confirmed", "shipped", "cancelled"],
   confirmed: ["shipped", "cancelled"],
   shipped: ["delivered", "returned"],
   delivered: ["returned"],
