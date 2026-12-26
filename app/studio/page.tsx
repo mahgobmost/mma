@@ -878,6 +878,8 @@ export default function StudioPage() {
               const sizePicks = suggestionsFor(size, 6, sizeField.min ?? 10, sizeField.max ?? 64);
               const colorPicks = Array.from(new Set([STORE_PRESET.colors.accent, STORE_PRESET.colors.ink, STORE_PRESET.colors.muted]));
               const weightPicks = ["400", "700", "800"];
+              // Each suggestion says what it does to the page, not only what number it is: a chip that
+              // reads «28px» asks the merchant to know what 28 means, and she does not.
               const chip = (text: string, on: boolean, onClick: () => void, key: string) => (
                 <button
                   key={key}
@@ -909,24 +911,53 @@ export default function StudioPage() {
                     <div style={{ paddingBottom: 6 }}>
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         الحجم
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "#5a6472" }}>
+                          أكبر = أوضح على الموبايل، وأصغر = الصفحة تلمّ أكتر. فوق ٤٠px العنوان بياخد سطرين على ٣٩٠.
+                        </span>
                         <Control field={sizeField} value={values[sizeKey] ?? sizeField.value} onChange={(v) => set(sizeKey, v)} />
                       </label>
-                      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
-                        {sizePicks.map((pick) => chip(`${pick}px`, pick === size, () => set(sizeKey, pick), `s${pick}`))}
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
+                        {sizePicks.map((pick) =>
+                          chip(
+                            pick === size ? `${pick}px · الحالي` : pick < size ? `${pick}px · أصغر` : `${pick}px · أوضح`,
+                            pick === size,
+                            () => set(sizeKey, pick),
+                            `s${pick}`,
+                          ),
+                        )}
                       </div>
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         اللون
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "#5a6472" }}>
+                          دي ألوان ستورك نفسها: الكحلي اللي على الزرار، وحبر النص، والرمادي للسعر القديم.
+                        </span>
                         <Control field={colorField} value={values[colorKey] ?? colorField.value} onChange={(v) => set(colorKey, v)} />
                       </label>
-                      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
-                        {colorPicks.map((pick) => chip(pick, pick.toLowerCase() === color.toLowerCase(), () => set(colorKey, pick), `c${pick}`))}
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
+                        {colorPicks.map((pick) => {
+                          const role =
+                            pick.toLowerCase() === STORE_PRESET.colors.accent.toLowerCase()
+                              ? "كحلي المتجر"
+                              : pick.toLowerCase() === STORE_PRESET.colors.ink.toLowerCase()
+                                ? "حبر"
+                                : pick.toLowerCase() === STORE_PRESET.colors.muted.toLowerCase()
+                                  ? "رمادي"
+                                  : pick;
+                          return chip(`${role} ${pick}`, pick.toLowerCase() === color.toLowerCase(), () => set(colorKey, pick), `c${pick}`);
+                        })}
                       </div>
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         الوزن
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "#5a6472" }}>
+                          العريض بيتقري أسرع في الإعلان، والعادي أنسب للنص الطويل.
+                        </span>
                         <Control field={weightField} value={values[weightKey] ?? weightField.value} onChange={(v) => set(weightKey, v)} />
                       </label>
-                      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
-                        {weightPicks.map((pick) => chip(pick, pick === weight, () => set(weightKey, pick), `w${pick}`))}
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
+                        {weightPicks.map((pick) => {
+                          const role = pick === "400" ? "عادي" : pick === "700" ? "عريض" : "أعرض";
+                          return chip(`${role} ${pick}`, pick === weight, () => set(weightKey, pick), `w${pick}`);
+                        })}
                       </div>
                       <details>
                         <summary style={{ fontSize: 11, color: "#5a6472", cursor: "pointer" }}>متقدم — {element.selector}</summary>
