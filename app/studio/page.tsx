@@ -135,13 +135,17 @@ function dateHint(key: string, value: string): { tone: "bad" | "muted"; text: st
 // store states — the active products by default, the hidden ones only when she asks for them, and a
 // note when the one she picked is no longer available. A control that draws nothing is not a feature,
 // and a hidden product is never offered as if it were on sale.
+// The page the studio is showing. The picker reads its catalogue for this page's workspace, so the
+// list and the page cannot disagree about which store they are talking about.
+let shownLandingId = "";
+
 function EntityPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [rows, setRows] = useState<StoreProduct[] | null>(null);
   const [failed, setFailed] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const load = () => {
     setFailed("");
-    fetch("/api/studio/products")
+    fetch(`/api/studio/products${shownLandingId ? `?landing=${encodeURIComponent(shownLandingId)}` : ""}`)
       .then((response) => response.json())
       .then((data: { products?: StoreProduct[]; code?: string }) => {
         if (Array.isArray(data.products)) {
@@ -367,6 +371,8 @@ function Control({ field, value, onChange, placeholder }: { field: Field; value:
 
 export default function StudioPage() {
   const [sourceId, setSourceId] = useState("d14b6f96-738b-4dbe-969e-9fb017851bad");
+  // Read by the product picker: the catalogue it lists is this page's store, not the cookie's.
+  shownLandingId = sourceId;
   const [values, setValues] = useState<Values>(() => schemaDefaults());
   const [openGroup, setOpenGroup] = useState("identity");
   // The per-element panel: one element open at a time, because eleven open rows is a pile again.

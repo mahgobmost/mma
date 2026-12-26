@@ -87,3 +87,20 @@ export function productFromRow(row: StoreProductRow): StoreProduct | null {
     active: row.active !== false,
   };
 }
+
+/**
+ * Which workspace the picker reads. The picker opens inside a page, so the page's own workspace wins:
+ * a list read from one workspace while the page resolves its product in another is two answers to one
+ * question, and the merchant sees an empty picker next to a page that clearly has a product. The
+ * studio's cookie is the fallback for the case where no page is open yet.
+ */
+export function pickerWorkspace(
+  pageWorkspace: string | null | undefined,
+  cookieWorkspace: string | null | undefined,
+): { workspaceId: string | null; source: "page" | "cookie" | "none" } {
+  const page = String(pageWorkspace ?? "").trim();
+  if (page) return { workspaceId: page, source: "page" };
+  const cookie = String(cookieWorkspace ?? "").trim();
+  if (cookie) return { workspaceId: cookie, source: "cookie" };
+  return { workspaceId: null, source: "none" };
+}

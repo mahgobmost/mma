@@ -8,23 +8,38 @@
 import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
-import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
+import { pickerWorkspace, productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { cookies } from "next/headers";
 import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", products: [] }, { status: 500 });
   const sb = publicReader();
-  // The workspace is the one the person picked in the studio, carried in the cookie the studio sets —
-  // the same choice every screen makes. Reading "the oldest workspace" here answered a different
-  // question from the one the panel was showing, so the picker listed a catalogue nobody was editing.
-  const { rows, error: wsError } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
-  const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
-  const workspaceId = pickActive(rows, chosen);
-  if (wsError || !workspaceId) {
-    return NextResponse.json({ ok: false, code: "no_workspace", products: [], workspaceId: null, message: wsError ?? "" }, { status: 400 });
+
+  // The picker opens inside a page, so the page decides which store is read — the same workspace the
+  // preview resolves the product in. Two different answers here is an empty picker beside a page that
+  // clearly carries a product. The studio's cookie is the fallback for "no page open yet", not the
+  // rule: it is a browser choice, and the page is a fact.
+  const landingId = (new URL(request.url).searchParams.get("landing") ?? "").trim();
+  let pageWorkspace: string | null = null;
+  if (landingId) {
+    const page = await sb.from("landing_pages").select("workspace_id").eq("id", landingId).maybeSingle();
+    pageWorkspace = (page.data as { workspace_id?: string | null } | null)?.workspace_id ?? null;
+  }
+  let cookieWorkspace: string | null = null;
+  let wsError: string | null = null;
+  if (!pageWorkspace) {
+    const { rows, error } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
+    wsError = error;
+    cookieWorkspace = error ? null : pickActive(rows, chosen);
+  }
+  const picked = pickerWorkspace(pageWorkspace, cookieWorkspace);
+  const workspaceId = picked.workspaceId;
+  if (!workspaceId) {
+    return NextResponse.json({ ok: false, code: "no_workspace", products: [], workspaceId: null, source: picked.source, message: wsError ?? "" }, { status: 400 });
   }
 
   const read = await sb
@@ -44,7 +59,10 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
+    // Which workspace answered and why that one: a list from the wrong store reads as "no products".
     workspaceId,
+    source: picked.source,
+    landingId: landingId || null,
     products,
     active: products.filter((product) => product.active).length,
     hidden: products.filter((product) => !product.active).length,
