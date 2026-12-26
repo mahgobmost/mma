@@ -477,7 +477,7 @@ export function renderLanding(
   <div class="hero-copy">
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
-    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false || !facts.wasPrice ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>` : ""}
+    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false || !facts.wasPrice ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>` : ""}
     ${facts.rating && showRating ? `<div class="rating">${esc(T("hero.rating", { value: facts.rating.value, count: facts.rating.count }))}</div>` : ""}
     ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
     ${o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
@@ -521,7 +521,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
           : "";
       const button = `<a class="cta" href="#order">${cta(0)}</a>`;
       if (o.offerLayout === "card") {
-        return `<section id="offer"><div class="pricecard">${off > 0 ? `<span class="offbadge">خصم ${off}%</span>` : ""}
+        return `<section id="offer"><div class="pricecard">${off > 0 ? `<span class="offbadge">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}
     <div class="pcmain">${now}${was}</div>
     <div class="pcside">${saved > 0 ? `<div class="savechip">توفير ${esc(money(saved, facts.currency))}</div>` : ""}${stock}${clock}${button}</div>
   </div></section>`;

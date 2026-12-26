@@ -70,7 +70,9 @@ export type LandingCopy = {
 const esc = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const money = (value: number, currency: string): string => `${value.toLocaleString("en-US")} ${currency}`;
+// The store's own currency word, printed as sent. No currency means a bare number, not a space and
+// not a symbol this page chose for the store.
+const money = (value: number, currency: string): string => `${value.toLocaleString("en-US")}${currency ? ` ${currency}` : ""}`;
 
 /** The discount is computed from the two prices the product states, never invented. */
 export function discountPercent(price: number, wasPrice: number): number {
@@ -192,7 +194,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
   <div>
     <h1>${esc(copy.headline)}</h1>
     <p class="sub">${esc(copy.subhead)}</p>
-    <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم ${off}%</span>` : ""}</div>
+    <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>
     ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
     <p class="trustline">${esc(facts.trust.slice(0, 3).join(" · "))}</p>

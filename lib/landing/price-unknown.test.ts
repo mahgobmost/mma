@@ -51,13 +51,18 @@ describe("a page whose price is not confirmed", () => {
 
   it("drops the discount with the price it was computed from", () => {
     const { html } = renderLanding(unknown, copy, bank, {});
-    expect(html).not.toContain("خصم 46%");
+    // The word itself, not one spelling of the figure: an assertion on "خصم 46%" passes for the
+    // wrong reason once the markup around the number changes, which is exactly what happened.
+    expect(html).not.toContain("خصم");
     expect(html).not.toMatch(/class="off"/);
   });
 
   it("still shows the price when it is known", () => {
     const { html } = renderLanding(facts, copy, bank, {});
     expect(html).toContain("699");
-    expect(html).toContain("خصم 46%");
+    // The figure is isolated left-to-right: an RTL paragraph puts the percent sign on the wrong side
+    // of the number, and "46%" read as "%46" is a different claim.
+    expect(html).toContain("خصم");
+    expect(html).toContain('dir="ltr">46%');
   });
 });
