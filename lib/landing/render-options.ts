@@ -196,7 +196,7 @@ export function renderLanding(
 
   const fields = {
     name: `<label>الاسم<input name="name" required autocomplete="name"></label>`,
-    phone: `<label>الموبايل<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
+    phone: `<label>الموبايل<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx"></label>`,
     gov: `<label>المحافظة<select name="governorate" required><option value="">اختاري</option>${facts.governorates.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></label>`,
     address: o.askAddress === false ? "" : `<label>العنوان بالتفصيل<textarea name="address" rows="2" required></textarea></label>`,
   };
