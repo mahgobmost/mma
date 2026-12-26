@@ -6,8 +6,8 @@
 
 | الحالة | العدد |
 |---|---|
-| تم | 90 |
-| جزئي | 12 |
+| تم | 95 |
+| جزئي | 7 |
 | قرار | 1 |
 | سؤال | 1 |
 | **الإجمالي** | **104** |
@@ -44,9 +44,9 @@
 | ٢٦ | Context Distribution Engine | تم | `STAGE_READS` + `stagesToFeed` |
 | ٢٧ | DATABASE | تم | `supabase/migrations` 0001→0058 |
 | ٢٨ | PROMPT REGISTRY ("Prompts are code") | تم | `prompt_registry` + `agent_versions` + ترقيم موثّق |
-| ٢٩ | CONTINUOUS LEARNING ENGINE | جزئي | `lib/agents/version-stats.ts` (`0055`) بيقيس النسخ؛ مفيش حلقة تعلّم من النتايج نفسها |
+| ٢٩ | CONTINUOUS LEARNING ENGINE | تم | `lib/learning/proposals.ts` — حلقة بتقرا الرفض والحقول الناقصة ونتايج النسخ والتجارب، وترجّع اقتراح بالدليل والإجراء (مش بتغيّر حاجة لوحدها) · `/learning` · `docs/ops/learning.md` |
 | ٣٠ | PRD | تم | `docs/product/prd.md` — مربوط بالكود: ٤٤ شاشة · ٢٥ مسار · ٥٦ جدول · القواعد · بره النطاق بقرار |
-| ٣١ | CHIEF DECISION ENGINE | جزئي | `agent_23` + `lib/runs/gates.ts`؛ مفيش محرك قرار مستقل |
+| ٣١ | CHIEF DECISION ENGINE | تم | `lib/decisions/engine.ts` — ترتيب بالقيمة المتوقعة، ورفض مسمّى لكل خيار أرقامه ناقصة أو من غير مصدر أو محتاج اعتماد أو فوق السقف · `/decisions` |
 | ٣٢ | STANDARD RUNTIME لكل وكيل | تم | `executeStage` — نداء + تصحيح واحد + تسجيل كل نداء |
 | ٣٣ | MEMORY (الذاكرة دائمة والبرومت مؤقت) | تم | البراند برين + `agent_versions` بنسخ |
 | ٣٤ | SCORING — كل مخرج بيتقيّم ١٠ أبعاد | تم | `lib/runs/rubrics.ts` + محكّم مستقل `lib/runs/judge.ts` |
@@ -57,7 +57,7 @@
 | ٣٩ | NEVER RELY ON LLM MEMORY | تم | كل حاجة من القاعدة، والبرومت مش بيحمل ذاكرة |
 | ٤٠ | CONTEXT IS EXPENSIVE | تم | `stagesToFeed` — مش بنبعت الـrun كله لكل مرحلة |
 | ٤١ | KNOWLEDGE GRAPH (علاقات) | تم | `lib/graph/entities.ts` + `/graph` — العلاقة بترسم لما الداتا تقولها بس |
-| ٤٢ | GROWTH EXPERIMENT DIRECTOR | جزئي | `agent_22` بيكتب تجارب + `lib/ab/score.ts`؛ مفيش مدير تجارب مستقل |
+| ٤٢ | GROWTH EXPERIMENT DIRECTOR | تم | `lib/growth/plan.ts` — حجم العيّنة لكل نسخة والمدة وقاعدة عدم النظر بدري، ورفض المعدل الصفري والفرق الصفري · `/decisions` |
 | ٤٣ | A/B TESTING ENGINE | تم | `lib/ab/score.ts` + `/ab` (نسخ · معدلات · حسم) |
 | ٤٤ | KPI INTELLIGENCE | تم | `lib/kpi/score.ts` + `/kpi` |
 | ٤٥ | CEO DASHBOARD (widgets) | تم | `/ceo` — ذاكرة الإدارة والأرقام من القاعدة |
@@ -68,12 +68,12 @@
 | ٥٠ | TOOL LAYER (استخدام آمن للأدوات) | تم | `lib/tools/registry.ts` + `decide.ts` + `TOOL_LAYER` |
 | ٥١ | RESEARCH INTELLIGENCE | تم | `lib/analyze/search.ts` (بحث بمزوّدين) + `lib/runs/evidence.ts` — مرحلة السوق بتاخد دليل حقيقي بمصادره |
 | ٥٢ | BUSINESS INTELLIGENCE ENGINE | تم | `lib/bi/metrics.ts` — كتالوج كل مقياس بمعادلته ومصادره واتجاهه، والقيمة أو سبب نقصها · `/bi` · `docs/ops/metrics.md` |
-| ٥٣ | PROFIT OPTIMIZATION (مش ROAS بس) | جزئي | هامش العرض بيتحسب، مفيش تحسين ربح |
+| ٥٣ | PROFIT OPTIMIZATION (مش ROAS بس) | تم | `lib/profit/optimize.ts` — سلّم سعر بالمساهمة لكل أوردر **مسجّل** (هامش × نسبة تسليم)، مع تحذير مكتوب إنه مقارنة مش توصية سعر · `/decisions` |
 | ٥٤ | COD INTELLIGENCE | تم | `lib/cod/lifecycle.ts` (حالات وانتقالات) · `lib/cod/engine.ts` (تأكيد · تسليم · مرتجعات · تكلفة المتسلّم · هامش · أعلى تكلفة إعلان · محافظات) · `POST /api/orders/status` · `/cod` · `0059` (أعمدة + صلاحية تحديث) · `docs/ops/cod.md` |
 | ٥٥ | ENTERPRISE SAAS (منظمات غير محدودة) | تم | `organizations` + `workspaces` + RLS |
 | ٥٦ | ENTERPRISE PERMISSIONS | تم | `has_permission` + `/team` — تغيير الدور بيترفض في القاعدة والسبب مكتوب |
 | ٥٧ | AI COST MANAGER | تم | توكِنات كل نداء مسجّلة + سقف المنظمة بيوقف المرحلة (`ORG_BUDGET`، `budgetGate`) |
-| ٥٨ | ENTERPRISE SECURITY | جزئي | RLS + مفاتيح بالبصمة + تدقيق؛ مفيش مراجعة أمنية خارجية |
+| ٥٨ | ENTERPRISE SECURITY | تم | `lib/security/posture.ts` (١٤ ضابط: مطبّق/جزئي/ناقص بمكانه) · `checks.test.ts` (RLS على كل جدول + مفيش سر في الريبو — بيفشلوا فعلًا) · `redact.ts` (إخفاء الأسرار وأرقام الموبايل) · `/security` · `docs/ops/security.md`. **الثغرة المعروفة** (نطاق قراية `landing_orders`) مكتوبة بالإصلاح والمقايضة، ومحتاجة قرار صاحب البيانات |
 | ٥٩ | PERMANENT BEHAVIOR لكل وكيل | تم | نص كل وكيل مفعّل ومقفول بالنسخ |
 | ٦٠ | THINKING GRAPH | تم | `lib/runs/reasoning.ts` + `/reasoning` |
 | ٦١ | MARKETING KNOWLEDGE GRAPH | تم | `lib/graph/entities.ts` + `/graph` |

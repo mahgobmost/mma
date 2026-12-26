@@ -115,6 +115,14 @@ function BiPage() {
               كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسبب — مش صفر.
             </p>
 
+            {orders.length === 0 && (
+              <Card title="مفيش أوردرات في آخر ٩٠ يوم" note="الكتالوج بيظهر كامل، وكل رقم محتاج أوردر بيتطبع «مش مقاس» بسببه.">
+                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
+                  الحالة الفاضية مقصودة: المعادلات والمصادر بتفضل مقروءة من غير داتا، والقيمة بتفضل «مش مقاس» لحد ما يبقى فيه صف واحد يتقاس عليه.
+                </p>
+              </Card>
+            )}
+
             {groups.map((group) => (
               <Card key={group.area} title={group.label} note={`${group.metrics.filter((m) => m.value !== null).length} من ${group.metrics.length} متقاس`}>
                 <div style={{ display: "grid", gap: 8 }}>

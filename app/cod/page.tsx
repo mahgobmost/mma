@@ -83,6 +83,16 @@ function CodPage() {
           <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>بيقرا الأوردرات…</p>
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
+            {report.placed === 0 && (
+              <Card title="مفيش أوردرات في آخر ٩٠ يوم" note="الحالة الفاضية: الشاشة بتقول كده صريح بدل ما تعرض أصفار.">
+                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
+                  مفيش صف واحد في <code>landing_orders</code> في الفترة دي، فمفيش نسبة تتقاس — والصفر هنا معناه «مفيش داتا» مش «مفيش تسليم».
+                  اللي يتعمل: شارك لينك اللاندنج، أو وسّع الفترة، أو ظبّط الأوردرات القديمة بحالتها الصح.
+                </p>
+              </Card>
+            )}
+
+            {report.placed > 0 && (
             <Card
               title="الخط اللي الأوردر بيمشي فيه"
               note="الحالة على الأوردر هي حالته الحالية، مش تاريخه: اللي اتسلّم عدّى التأكيد والشحن. النسبة محسوبة على ده."
@@ -109,6 +119,9 @@ function CodPage() {
               </div>
             </Card>
 
+            )}
+
+            {report.placed > 0 && (
             <Card
               title="تكلفة الأوردر المتسلّم"
               note="تكلفة المنتج + الشحن + نصيب المرتجعات + الشحن المكرر، مقسومة على الأوردرات اللي وصلت فعلًا. الأرقام من صف المنتج في البراند برين."
@@ -127,6 +140,9 @@ function CodPage() {
               </div>
             </Card>
 
+            )}
+
+            {report.placed > 0 && (
             <Card title="المحافظات" note="النسبة بتتطبع مع حجم العيّنة. محافظة بعيّنة صغيرة مكتوب عليها إن النسبة مش دليل.">
               {report.byGovernorate.length === 0 ? (
                 <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>مفيش أوردرات في الفترة دي.</p>
@@ -144,6 +160,8 @@ function CodPage() {
                 </div>
               )}
             </Card>
+
+            )}
 
             <Card title="اللي الأرقام دي مش قادرة تقوله" note="كل سطر هنا حقل ناقص في الداتا أو في البراند برين — مش صفر، ومش تقدير.">
               {report.missing.length === 0 ? (

@@ -1,0 +1,222 @@
+"use client";
+// Three tools for one job: deciding with numbers instead of by feel.
+//
+// The price ladder reads the product's own numbers and the measured delivery rate; the experiment
+// planner says how many people a result needs before it means anything; the option ranking puts
+// expected value next to cost and refuses an option whose numbers are missing. None of them decides
+// for the owner, and each says so where it matters.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AuthGuard } from "@/components/auth-guard";
+import { Shell } from "@/components/shell";
+import { Card, Stat } from "@/components/ui";
+import { supabase } from "@/lib/supabase";
+import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
+import { ladderLine, priceLadder } from "@/lib/profit/optimize";
+import { planExperiment, planLine } from "@/lib/growth/plan";
+import { decide, decisionLine, type Option } from "@/lib/decisions/engine";
+
+type DraftOption = { key: string; label: string; cost: string; value: string; probability: string; source: string };
+
+const EMPTY_DRAFTS: DraftOption[] = [
+  { key: "a", label: "", cost: "", value: "", probability: "", source: "" },
+  { key: "b", label: "", cost: "", value: "", probability: "", source: "" },
+  { key: "c", label: "", cost: "", value: "", probability: "", source: "" },
+];
+
+function number(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value.replace(/[^\d.-]/g, ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function money(value: number | null): string {
+  return value === null ? "مش مقاس" : `${value.toLocaleString("ar-EG")} ج`;
+}
+
+function DecisionsPage() {
+  const [projectId, setProjectId] = useState("");
+  const [orders, setOrders] = useState<CodOrder[]>([]);
+  const [numbers, setNumbers] = useState<CodUnitNumbers>({ price: null, cost: null, shipping: null, return_cost: null });
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [baseline, setBaseline] = useState("");
+  const [lift, setLift] = useState("");
+  const [traffic, setTraffic] = useState("");
+  const [budget, setBudget] = useState("");
+  const [drafts, setDrafts] = useState<DraftOption[]>(EMPTY_DRAFTS);
+
+  const load = useCallback(async () => {
+    const id = new URLSearchParams(window.location.search).get("id") ?? "";
+    setProjectId(id);
+    const sb = supabase();
+    const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    const [orderRows, brain] = await Promise.all([
+      sb.from("landing_orders").select("status,total,governorate,created_at").gte("created_at", since).limit(1000),
+      id ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
+    ]);
+    const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
+    if (firstError) setError(firstError.message);
+    setOrders((orderRows.data ?? []) as CodOrder[]);
+    const products = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []).find((row) => row.field_key === "products")?.value;
+    const rows = Array.isArray(products) ? products.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object") : [];
+    const avg = (key: string): number | null => {
+      const values = rows.map((row) => number(row[key])).filter((v): v is number => v !== null);
+      return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    };
+    setNumbers({ price: avg("price"), cost: avg("cost"), shipping: avg("shipping"), return_cost: avg("return_cost") });
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const cod = useMemo(() => codReport({ orders, numbers }), [orders, numbers]);
+  const ladder = useMemo(
+    () =>
+      priceLadder({
+        price: numbers.price,
+        cost: numbers.cost,
+        shipping: numbers.shipping,
+        returnCost: numbers.return_cost,
+        deliveryRate: cod.rates.delivery,
+        steps: 2,
+        stepPercent: 0.05,
+      }),
+    [numbers, cod.rates.delivery],
+  );
+
+  const plan = useMemo(() => {
+    const baselinePercent = number(baseline);
+    const liftPercent = number(lift);
+    const dailyTraffic = number(traffic);
+    if (baselinePercent === null || liftPercent === null) return null;
+    return planExperiment({ baselinePercent, minimumLiftPercent: liftPercent, dailyTraffic: dailyTraffic ?? 0 });
+  }, [baseline, lift, traffic]);
+
+  const decision = useMemo(() => {
+    const options: Option[] = drafts
+      .filter((draft) => draft.label.trim() !== "" || draft.cost !== "" || draft.value !== "")
+      .map((draft) => ({
+        key: draft.key,
+        label: draft.label.trim() || draft.key,
+        cost: number(draft.cost),
+        value: number(draft.value),
+        probability: number(draft.probability),
+        source: draft.source.trim() || null,
+      }));
+    return decide(options, { budget: number(budget) });
+  }, [drafts, budget]);
+
+  const update = (key: string, field: keyof DraftOption, value: string) =>
+    setDrafts((current) => current.map((draft) => (draft.key === key ? { ...draft, [field]: value } : draft)));
+
+  return (
+    <AuthGuard>
+      <Shell title="القرارات">
+        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
+        {loading ? (
+          <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>بيقرا أرقام المنتج والأوردرات…</p>
+        ) : (
+          <div style={{ display: "grid", gap: 12 }}>
+            <Card title="سلّم السعر" note="المساهمة لكل أوردر مسجّل = (السعر − التكلفة − الشحن) × نسبة التسليم. الأرقام من البراند برين ومن الأوردرات.">
+              {ladder.points.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
+                  {ladder.missing.map((gap) => `${gap.what}: ${gap.reason}`).join(" · ") || "مفيش سعر في البراند برين — افتح الشاشة بـ?id=<project>."}
+                </p>
+              ) : (
+                <>
+                  <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+                    <Stat label="نسبة التسليم المقاسة" value={cod.rates.delivery === null ? "مش مقاسة" : `${cod.rates.delivery}%`} hint="من الأوردرات" />
+                    <Stat label="أعلى مساهمة" value={money(ladder.best?.contributionPerPlaced ?? null)} hint={ladder.best ? `عند ${ladder.best.price}` : "مش مقاسة"} />
+                  </div>
+                  <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
+                    {ladder.points.map((point) => (
+                      <div key={point.price} className="text-sm" style={{ display: "grid", gridTemplateColumns: "0.8fr 0.7fr 0.9fr 2fr", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--surface)" }}>
+                        <strong>{point.price}</strong>
+                        <span>{point.changePercent > 0 ? `+${point.changePercent}` : point.changePercent}%</span>
+                        <span>{money(point.contributionPerPlaced)}</span>
+                        <span style={{ color: "var(--muted-foreground)" }}>{point.note}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm" style={{ marginTop: 10, color: "var(--warning)" }}>{ladderLine(ladder)}</p>
+                  <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>{ladder.caveat}</p>
+                </>
+              )}
+            </Card>
+
+            <Card title="خطة تجربة" note="العدد اللي التجربة محتاجاه قبل ما نصدّق نتيجتها. اكتب المعدل الحالي وأقل فرق يستاهل القياس.">
+              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span className="text-sm">المعدل الحالي %</span>
+                  <input className="field-input" inputMode="decimal" value={baseline} onChange={(event) => setBaseline(event.target.value)} placeholder="مثال ٥" />
+                </label>
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span className="text-sm">أقل فرق يستاهل القياس %</span>
+                  <input className="field-input" inputMode="decimal" value={lift} onChange={(event) => setLift(event.target.value)} placeholder="مثال ٢٠" />
+                </label>
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span className="text-sm">زيارات في اليوم</span>
+                  <input className="field-input" inputMode="decimal" value={traffic} onChange={(event) => setTraffic(event.target.value)} placeholder="مثال ٥٠٠" />
+                </label>
+              </div>
+              {plan === null ? (
+                <p className="text-sm" style={{ marginTop: 10, color: "var(--muted-foreground)" }}>اكتب المعدل الحالي وأقل فرق — من غيرهم مفيش خطة تتحسب.</p>
+              ) : (
+                <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
+                  <strong className="text-sm">{planLine(plan)}</strong>
+                  <span className="text-sm" style={{ color: "var(--muted-foreground)" }}>{plan.formula}</span>
+                  <span className="text-sm" style={{ color: "var(--muted-foreground)" }}>{plan.peekRule}</span>
+                  {plan.problems.map((problem) => (
+                    <span key={problem.code} className="text-sm" style={{ color: "var(--warning)" }}>{problem.message}</span>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card title="ترتيب خيارات" note="القيمة المتوقعة = القيمة × الاحتمال − التكلفة. الخيار اللي أرقامه ناقصة بيترفض بسبب، مش بيتحسب صفر.">
+              <label style={{ display: "grid", gap: 4, maxWidth: 220 }}>
+                <span className="text-sm">سقف الصرف</span>
+                <input className="field-input" inputMode="decimal" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="مثال ٥٠٠٠" />
+              </label>
+              <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                {drafts.map((draft) => (
+                  <div key={draft.key} style={{ display: "grid", gap: 6, gridTemplateColumns: "1.4fr 0.8fr 0.8fr 0.7fr 1.2fr", alignItems: "end" }}>
+                    <input className="field-input" value={draft.label} onChange={(event) => update(draft.key, "label", event.target.value)} placeholder="اسم الخيار" />
+                    <input className="field-input" inputMode="decimal" value={draft.cost} onChange={(event) => update(draft.key, "cost", event.target.value)} placeholder="التكلفة" />
+                    <input className="field-input" inputMode="decimal" value={draft.value} onChange={(event) => update(draft.key, "value", event.target.value)} placeholder="القيمة" />
+                    <input className="field-input" inputMode="decimal" value={draft.probability} onChange={(event) => update(draft.key, "probability", event.target.value)} placeholder="الاحتمال %" />
+                    <input className="field-input" value={draft.source} onChange={(event) => update(draft.key, "source", event.target.value)} placeholder="مصدر الاحتمال" />
+                  </div>
+                ))}
+              </div>
+              <p className="text-sm" style={{ marginTop: 10, color: "var(--muted-foreground)" }}>{decisionLine(decision)}</p>
+              {decision.ranked.length > 0 && (
+                <div style={{ display: "grid", gap: 4, marginTop: 6 }}>
+                  {decision.ranked.map((entry) => (
+                    <span key={entry.key} className="text-sm">{entry.label}: {money(entry.expected)} — <span style={{ color: "var(--muted-foreground)" }}>{entry.note}</span></span>
+                  ))}
+                </div>
+              )}
+              {decision.refused.length > 0 && (
+                <ul className="text-sm" style={{ display: "grid", gap: 2, margin: "8px 0 0", paddingInlineStart: 18, color: "var(--warning)" }}>
+                  {decision.refused.map((entry) => <li key={entry.key}>{entry.key}: {entry.reason}</li>)}
+                </ul>
+              )}
+              {decision.missing.map((gap) => (
+                <p key={gap.what} className="text-sm" style={{ color: "var(--muted-foreground)", margin: "4px 0 0" }}>{gap.what}: {gap.reason}</p>
+              ))}
+            </Card>
+          </div>
+        )}
+      </Shell>
+    </AuthGuard>
+  );
+}
+
+export default DecisionsPage;

@@ -21,6 +21,8 @@ const WORK = [
   { href: "/landing", label: "اللاندينج" },
   { href: "/outputs", label: "المخارج" },
   { href: "/ab", label: "الاختبارات" },
+  { href: "/learning", label: "التعلّم" },
+  { href: "/decisions", label: "القرارات" },
 ];
 
 const NUMBERS = [
@@ -28,6 +30,7 @@ const NUMBERS = [
   { href: "/cod", label: "الدفع عند الاستلام" },
   { href: "/bi", label: "المقاييس" },
   { href: "/kpi", label: "مؤشرات الأداء" },
+  { href: "/security", label: "الأمان" },
 ];
 
 function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
