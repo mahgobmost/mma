@@ -3,12 +3,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
-const TEMPLATE = "d14b6f96-738b-4dbe-969e-9fb017851bad";
-
 type Body = {
+  /** The project the page belongs to; the newest one in the workspace when it is left out. */
+  projectId?: string;
   name?: string;
   price?: number;
   wasPrice?: number;
@@ -50,8 +51,34 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const template = await sb.from("landing_pages").select("workspace_id,organization_id,project_id").eq("id", TEMPLATE).maybeSingle();
-  if (template.error || !template.data) return NextResponse.json({ ok: false, code: "template_missing" }, { status: 404 });
+  // Whose page is this? The caller's own workspace and project. This used to be cloned from a
+  // template row living in the owner's workspace: no other tenant can read that row (and should not),
+  // so every workspace but the owner's got `template_missing`.
+  const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  if (wsError || !workspaceId) {
+    return NextResponse.json({ ok: false, code: "no_workspace", message: wsError ?? "مفيش مساحة عمل مرتبطة بحسابك." }, { status: 400 });
+  }
+  const wanted = String(body.projectId ?? "").trim();
+  const projectRead = wanted
+    ? await sb.from("projects").select("id,workspace_id,organization_id").eq("id", wanted).eq("workspace_id", workspaceId).is("deleted_at", null).maybeSingle()
+    : await sb
+        .from("projects")
+        .select("id,workspace_id,organization_id")
+        .eq("workspace_id", workspaceId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+  if (projectRead.error) {
+    return NextResponse.json({ ok: false, code: "project_read_failed", message: projectRead.error.message }, { status: 500 });
+  }
+  const project = projectRead.data as { id: string; workspace_id: string; organization_id: string } | null;
+  if (!project) {
+    return NextResponse.json(
+      { ok: false, code: "no_project", message: "مفيش مشروع في المساحة — اعمل مشروع الأول من شاشة «المشاريع»، وبعدها ابني اللاندنج." },
+      { status: 409 },
+    );
+  }
 
   const wasPrice = Number(body.wasPrice ?? 0) || Math.round(price * 1.25);
   const benefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean).slice(0, 6);
@@ -113,9 +140,9 @@ export async function POST(request: Request) {
   const id = crypto.randomUUID();
   const insert = await sb.from("landing_pages").insert({
     id,
-    workspace_id: template.data.workspace_id,
-    organization_id: template.data.organization_id,
-    project_id: template.data.project_id,
+    workspace_id: project.workspace_id,
+    organization_id: project.organization_id,
+    project_id: project.id,
     campaign_promise: slots.headline,
     headline: slots.headline,
     subheadline: slots.subhead,

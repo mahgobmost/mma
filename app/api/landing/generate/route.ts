@@ -65,7 +65,18 @@ export async function POST(request: Request) {
   } catch {
     cfAi = undefined;
   }
-  const provider = createProvider(process.env, cfAi);
+  // A provider that cannot be created is a sentence for the merchant, not an empty 500: this threw
+  // outside the try below, so the screen showed nothing at all when no model key was configured.
+  let provider: ReturnType<typeof createProvider>;
+  try {
+    provider = createProvider(process.env, cfAi);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json(
+      { ok: false, code: err instanceof NoModelKeyError ? "no_model_key" : "provider_error", message: message.slice(0, 300) },
+      { status: 400 },
+    );
+  }
   const { system, prompt } = buildLandingPrompt(campaign, String(row.product_name ?? ""));
 
   let text = "";
