@@ -257,9 +257,9 @@ export function renderLanding(
       const shots = [hero, ...gallery].filter(Boolean).slice(0, 4) as string[];
       if (shots.length === 0) return "";
       if (shots.length === 1) return `<img src="${esc(shots[0] ?? "")}"${srcSet(shots[0] ?? "")} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
-      const captions = [esc(pick(bank.offer, o.offerIndex) ?? ""), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? "")];
+      const captions = [esc(pick(bank.offer, o.offerIndex) ?? ""), esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? ""), esc(trust[2] ?? trust[1] ?? "")];
       const slides = shots
-        .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index]}</figcaption></figure>`)
+        .map((src, index) => `<figure class="slide${index === 0 ? " is-on" : ""}"><img src="${esc(src)}"${srcSet(src)} alt="${esc(facts.name)}" width="480" height="480" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${captions[index] ?? ""}</figcaption></figure>`)
         .join("");
       const dots = shots.map((_, index) => `<button type="button" class="dot${index === 0 ? " is-on" : ""}" data-i="${index}" aria-label="${esc(T("hero.slide", { n: index + 1 }))}"></button>`).join("");
       return `<div class="slider" id="heroSlider" data-auto="5000">
@@ -345,7 +345,7 @@ h2{font-size:22px;margin:0 0 12px}
 .slider .slides{position:absolute;inset:0}
 .slider .slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .4s ease}
 .slider .slide.is-on{opacity:1}
-.slider .slide img{width:100%;height:100%;object-fit:cover;display:block}
+.slider .slide img{width:100%;height:100%;object-fit:cover;object-position:center 42%;display:block}
 .slider figcaption{position:absolute;inset-inline:0;bottom:0;background:rgba(0,22,58,.72);color:#fff;font-size:13px;padding:8px 12px}
 .slider .snav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#00163A;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .slider .prev{inset-inline-start:8px}.slider .next{inset-inline-end:8px}
