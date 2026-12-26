@@ -10,6 +10,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { orderTotal, rateMap, rateValue, type ShippingRow } from "@/lib/orders/shipping";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Draft = {
   name: string;
@@ -42,8 +43,8 @@ function NewOrderPage() {
     void (async () => {
       const { supabase } = await import("@/lib/supabase");
       const sb = supabase();
-      const { data: ws } = await sb.from("workspaces").select("id").limit(1).maybeSingle();
-      const owner = (ws as { id?: string } | null)?.id;
+      // The same answer every screen gives: the user's oldest workspace, never a random row.
+      const { id: owner } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
       if (!owner) return;
       setWorkspaceId(owner);
       const { data } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", owner);

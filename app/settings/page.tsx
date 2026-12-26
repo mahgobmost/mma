@@ -114,6 +114,9 @@ function Settings() {
               السعر اللي بيتحسب على الأوردر حسب محافظة العميل. صفر معناها شحن مجاني، وتظهر كده في اللاندنج.
               الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة.
             </p>
+            <p className="mb-3 text-xs" style={{ borderInlineStart: "3px solid var(--border, #cfd6e4)", paddingInlineStart: 8 }}>
+              الأسعار دي بتتحمل في الصفحة وقت النشر. عدّلي الشحن → أعيدي نشر الصفحة عشان تظهر للعميل.
+            </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
               {GOVERNORATES.map((governorate) => (
                 <label key={governorate} className="text-sm">
