@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
-import { parseStorePage } from "../../../../lib/store/price";
+import { parseStorePage, readStorePage } from "../../../../lib/store/price";
 import { bankFromSlots } from "../../landing/preview/route";
 
 export const dynamic = "force-dynamic";
@@ -39,12 +39,8 @@ export async function POST(request: Request) {
       report.push({ id: row.id, status: "manual", to: body.facts.price });
       continue;
     }
-    let html = "";
-    try {
-      const res = await fetch(storeUrl, { headers: { "cache-control": "no-cache" } });
-      if (!res.ok) throw new Error(`store ${res.status}`);
-      html = await res.text();
-    } catch {
+    const html = await readStorePage(storeUrl);
+    if (html === null) {
       await sb
         .from("landing_pages")
         .update({ body: { ...body, facts: { ...body.facts, priceStale: true, priceCheckedAt: new Date().toISOString() } } })

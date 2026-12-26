@@ -54,3 +54,21 @@ export function parseStorePage(html: string): StoreFacts {
 
   return out;
 }
+
+/**
+ * The store page is read over the network, so it fails for reasons that have nothing to do with the
+ * price: a slow response, a blip, a store that answers the next request fine. One failed attempt is
+ * not evidence of a stale price, so the read is tried twice before the caller marks the page stale.
+ */
+export async function readStorePage(url: string, fetchImpl: typeof fetch = fetch, attempts = 2): Promise<string | null> {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const res = await fetchImpl(url, { headers: { "cache-control": "no-cache" } });
+      if (res.ok) return await res.text();
+    } catch {
+      /* the next attempt decides */
+    }
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  return null;
+}

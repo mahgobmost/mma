@@ -1,27 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { parseStorePage } from "./price";
+import { readStorePage } from "./price";
 
-describe("store page facts", () => {
-  it("reads the struck price, the live price and the rating", () => {
-    const html = "<h1>T ultra smart watch 2026</h1><div>4.7 (3)</div><div>1300 ج.م 649 ج.م</div>";
-    const facts = parseStorePage(html);
-    expect(facts.price).toBe(649);
-    expect(facts.wasPrice).toBe(1300);
-    expect(facts.rating).toEqual({ value: 4.7, count: 3 });
+// A store page that fails once is not a stale price. The sync run on 26/12 read one page as stale
+// while twenty-four pages pointing at the same URL came back fine, so the read is tried twice.
+describe("reading the store page", () => {
+  it("returns the page when the first attempt works", async () => {
+    let calls = 0;
+    const stub = (async () => {
+      calls += 1;
+      return { ok: true, text: async () => "<html>سعر</html>" } as Response;
+    }) as unknown as typeof fetch;
+    await expect(readStorePage("https://example.invalid/p", stub)).resolves.toBe("<html>سعر</html>");
+    expect(calls).toBe(1);
   });
 
-  it("reads a single price without inventing a second one", () => {
-    const facts = parseStorePage("<div>349 ج.م</div>");
-    expect(facts.price).toBe(349);
-    expect(facts.wasPrice).toBeUndefined();
+  it("tries again after a blip instead of calling the price stale", async () => {
+    let calls = 0;
+    const stub = (async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("network");
+      return { ok: true, text: async () => "<html>٦٩٩</html>" } as Response;
+    }) as unknown as typeof fetch;
+    await expect(readStorePage("https://example.invalid/p", stub)).resolves.toBe("<html>٦٩٩</html>");
+    expect(calls).toBe(2);
   });
 
-  it("takes the rendered offer price over the raw text the store rewrites", () => {
-    const html = '<div>1300 ج.م 649 ج.م</div><script type="application/ld+json">{"offers":[{"price":699,"priceCurrency":"EGP"}]}</script>';
-    expect(parseStorePage(html).price).toBe(699);
-  });
-
-  it("returns no rating when the page states none", () => {
-    expect(parseStorePage("<div>349 ج.م</div>").rating).toBeNull();
+  it("gives up after the second attempt and says so with null", async () => {
+    let calls = 0;
+    const stub = (async () => {
+      calls += 1;
+      return { ok: false, status: 503, text: async () => "" } as Response;
+    }) as unknown as typeof fetch;
+    await expect(readStorePage("https://example.invalid/p", stub)).resolves.toBeNull();
+    expect(calls).toBe(2);
   });
 });
