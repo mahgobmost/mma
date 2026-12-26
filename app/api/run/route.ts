@@ -210,7 +210,10 @@ export async function POST(request: Request) {
     // A rejected stage has no usable output, so the chain stops on it — and it must be
     // retryable, otherwise a run can die with no way forward from the screen. A flagged
     // stage is retryable too; skipping stays a choice that only makes sense for flagged.
-    const retryableStatuses = action === "retry" ? ["flagged", "rejected"] : ["flagged"];
+    // Only when no specific stage was named. A named stage is handled by its own block below, and
+    // letting this branch run too is what flipped a `flagged` stage to `rejected` with no model call:
+    // it picks "the first rejected stage, or the first stage" and marks it refused.
+    const retryableStatuses = action === "retry" && body.stageNo === undefined ? ["flagged", "rejected"] : ["flagged"];
     const candidates = await sb
       .from("run_stages")
       .select("id,stage_no,agent_key,status")

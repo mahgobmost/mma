@@ -122,9 +122,13 @@ function RunDetail() {
                     <span className="text-xs text-muted">محاولات: {stage.rounds}</span>
                     <span className="text-xs text-muted">توكنز: {stage.tokens_in ?? "—"} إدخال · {stage.tokens_out ?? "—"} إخراج</span>
                     <span className="text-xs text-muted">
-                      {stage.started_at ? `بدأ ${new Date(stage.started_at).toLocaleTimeString("ar-EG")}` : "مفيش وقت بداية"}
+                      {stage.started_at ? `بدأ ${new Date(stage.started_at).toLocaleTimeString("ar-EG")}` : "مفيش وقت بداية مسجّل"}
                       {" · "}
-                      {stage.finished_at ? `خلص ${new Date(stage.finished_at).toLocaleTimeString("ar-EG")}` : "لسه"}
+                      {stage.finished_at
+                        ? `خلص ${new Date(stage.finished_at).toLocaleTimeString("ar-EG")}`
+                        : stage.status === "pending" || stage.status === "running"
+                          ? "لسه"
+                          : "خلص من غير وقت مسجّل"}
                     </span>
                   </div>
 
