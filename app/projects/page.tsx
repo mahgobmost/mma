@@ -72,6 +72,7 @@ function ProjectsPage() {
                 </span>
                 <Link href={`/brand/?id=${project.id}`} className="btn btn-quiet" style={{ fontSize: 12 }}>البراند برين</Link>
                 <Link href={`/landing/?id=${project.id}`} className="btn btn-quiet" style={{ fontSize: 12 }}>اللاندنج</Link>
+                <Link href={`/studio/?id=${project.id}`} className="btn btn-quiet" style={{ fontSize: 12 }}>الإديتور</Link>
               </div>
             ))}
           </div>
