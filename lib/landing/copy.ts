@@ -95,7 +95,7 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "hero.prev", group: "hero", label: "زر السابق في السلايدر", value: "السابق" },
   { key: "hero.next", group: "hero", label: "زر التالي في السلايدر", value: "التالي" },
   { key: "hero.slide", group: "hero", label: "وصف السلايد للقارئ الشاشي", value: "سلايد {n}" },
-  { key: "hero.rating", group: "hero", label: "سطر التقييم", value: "⭐ {value} من {count} تقييمات على المتجر" },
+  { key: "hero.rating", group: "hero", label: "سطر التقييم", value: "⭐ {value} من ٥ · {count} تقييمات على المتجر" },
   { key: "hero.stock", group: "hero", label: "سطر المخزون", value: "فاضل {stock} قطعة" },
   { key: "features.title", group: "features", label: "عنوان المميزات", value: "ليه {name}" },
   { key: "features.box_title", group: "features", label: "عنوان قسم العلبة", value: "إيه اللي بتاخديه" },

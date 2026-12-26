@@ -22,7 +22,9 @@ export type ProductFacts = {
   freeShipping: boolean;
   cod: boolean;
   returnDays: number;
-  warranty: string;
+  warranty?: string | null;
+  /** Where the warranty claim came from. A page claim is the shop's word, not an invented one. */
+  warrantySource?: "product_page" | "settings" | "merchant";
   rating?: { value: number; count: number } | null;
   whatsapp?: string | null;
   coupon?: { code: string; value: number } | null;
@@ -191,7 +193,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
     <h1>${esc(copy.headline)}</h1>
     <p class="sub">${esc(copy.subhead)}</p>
     <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم ${off}%</span>` : ""}</div>
-    ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</div>` : ""}
+    ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
     <p class="trustline">${esc(facts.trust.slice(0, 3).join(" · "))}</p>
   </div>
@@ -221,7 +223,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
   ${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}
 </section>
 
-${variants.proof === "quote" ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? copy.headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>` : ""}
+${variants.proof === "quote" ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? copy.headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>` : ""}
 ${facts.rating && variants.proof === "rating" ? `<section>
   <h2>تقييمات المتجر</h2>
   <div class="card reviews">

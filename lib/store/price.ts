@@ -28,30 +28,41 @@ export function parseStorePage(html: string): StoreFacts {
   const high = html.match(/"priceSpecification"[^}]*"price"\s*:\s*"?([\d.]+)"?/) || html.match(/"compareAtPrice"\s*:\s*"?([\d.]+)"?/);
   const ratingValue = html.match(/"ratingValue"\s*:\s*"?([\d.]+)"?/);
   const reviewCount = html.match(/"reviewCount"\s*:\s*"?([\d]+)"?/);
-  if (offer) out.price = Number(offer[1]);
-  if (high) out.wasPrice = Number(high[1]);
-  if (ratingValue) out.rating = { value: Number(ratingValue[1]), count: reviewCount ? Number(reviewCount[1]) : 0 };
-
+  // The page as the customer reads it wins over the page's own structured data. On this store the two
+  // disagree: the markup said 5 stars while the page said 4.7 (3), and the offers block said 699 while
+  // the page said 649. A landing that repeats the higher of two numbers is overstating the shop.
   const heading = text.match(/#?\s*([A-Za-z][A-Za-z0-9 \-]{2,60})\s+(\d\.\d)\s*\((\d+)\)/);
-  if (heading && !out.rating) {
+  if (heading) {
     out.name = heading[1]!.trim();
     out.rating = { value: Number(heading[2]), count: Number(heading[3]) };
-  } else if (!out.rating) {
-    const rating = text.match(/(\d\.\d)\s*\(\s*(\d+)\s*\)/);
-    out.rating = rating ? { value: Number(rating[1]), count: Number(rating[2]) } : null;
+  } else {
+    const visible = text.match(/(\d\.\d)\s*\(\s*(\d+)\s*\)/);
+    out.rating = visible
+      ? { value: Number(visible[1]), count: Number(visible[2]) }
+      : ratingValue
+        ? { value: Number(ratingValue[1]), count: reviewCount ? Number(reviewCount[1]) : 0 }
+        : null;
   }
 
-  // Prices appear as "1,300 ج.م 649 ج.م" — the struck-through price first, the live price second.
-  const prices = [...text.matchAll(/([\d][\d,\.]{1,12})\s*(?:ج\.م|EGP|جنيه)/g)]
-    .map((m) => Number(m[1]!.replace(/,/g, "")))
-    .filter((n) => Number.isFinite(n) && n > 0);
-  if (prices.length >= 2) {
-    if (out.wasPrice === undefined) out.wasPrice = Math.max(prices[0]!, prices[1]!);
-    if (out.price === undefined) out.price = Math.min(prices[0]!, prices[1]!);
-  } else if (prices.length === 1 && out.price === undefined) {
-    out.price = prices[0];
-  }
+  // The price belongs to the product this page is about, and the page's own offers block says which
+  // product that is. The first price in the text is not it: on 26 December the text led with 649,
+  // the price of a hidden product shown elsewhere on the page, while the offers block said 699 —
+  // and 699 is what the dashboard and the visitor's page both charge. So the structured offer wins,
+  // and the text pair is only the fallback for a page that publishes no offers block.
+  if (offer) out.price = Number(offer[1]);
+  if (high) out.wasPrice = Number(high[1]);
 
+  if (out.price === undefined) {
+    const prices = [...text.matchAll(/([\d][\d,\.]{1,12})\s*(?:ج\.م|EGP|جنيه)/g)]
+      .map((m) => Number(m[1]!.replace(/,/g, "")))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (prices.length >= 2) {
+      out.price = Math.min(prices[0]!, prices[1]!);
+      if (out.wasPrice === undefined) out.wasPrice = Math.max(prices[0]!, prices[1]!);
+    } else if (prices.length === 1) {
+      out.price = prices[0];
+    }
+  }
   return out;
 }
 

@@ -133,8 +133,12 @@ export function cleanText(text: string, dropped: Set<string>): string {
   return bad.replace(/\s+/g, " ").replace(/\s+([،.!؟])/g, "$1").trim();
 }
 
-const esc = (t: string): string => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const money = (v: number, c: string): string => `${v.toLocaleString("en-US")} ${c}`;
+// A field the store does not state arrives as null. Escaping it as empty keeps the page standing
+// instead of taking the whole render down on a `.replace` of null.
+const esc = (t: string | null | undefined): string => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// An unknown price prints as nothing. The merchant's rule is that a number without a source is not
+// published, and a landing that says «null ج.م» is worse than one that says nothing.
+const money = (v: number | null | undefined, c: string): string => (v === null || v === undefined || !Number.isFinite(v) ? "" : `${v.toLocaleString("en-US")} ${c}`);
 
 const THEME_CSS: Record<string, { vars: string; head: string }> = {
   a: { vars: "--radius:16px;--panel:#ffffff;--soft:#f6f7f9;--line:#e5e8ee;--muted:#5a6472;", head: "section{padding:40px 0}h1{font-weight:700;letter-spacing:-0.2px}h2{font-weight:700}" },
@@ -246,13 +250,15 @@ export function renderLanding(
     formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(submitLabel)}</button>`;
   }
 
+  // A policy line the store does not state is dropped, not printed empty: a product without a
+  // warranty used to reach `.replace` as null and take the whole page down with it.
   const policyLines = [
     T("header.shipping_line"),
     T("header.delivery_line"),
     T("header.cod_line"),
     T("header.return_line"),
     facts.warranty,
-  ];
+  ].filter((line): line is string => typeof line === "string" && line.trim().length > 0);
   const policySection =
     o.policy === "accordion"
       ? `<section><h2>${esc(T("shipping.policy_title"))}</h2>${policyLines.map((l, i) => `<details class="faq"${i === 0 ? " open" : ""}><summary>${esc(l.replace(/\.$/, ""))}</summary><p>${esc(l)}</p></details>`).join("")}</section>`
@@ -302,7 +308,7 @@ export function renderLanding(
   <div class="hero-copy">
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
-    <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>
+    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false || !facts.wasPrice ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم ${off}%</span>` : ""}</div>` : ""}
     ${facts.rating && showRating ? `<div class="rating">${esc(T("hero.rating", { value: facts.rating.value, count: facts.rating.count }))}</div>` : ""}
     ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
     ${o.showCountdown !== false && o.offerEndsAt && new Date(o.offerEndsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(o.offerEndsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
@@ -326,7 +332,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
     specs: `<section><h2>${esc(T("features.specs_title"))}</h2><table class="specs"><tbody>${facts.specs.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.value)}</td></tr>`).join("")}</tbody></table>${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}</section>`,
     proof:
       o.proof === "quote"
-        ? `<section><h2>${esc(T("proof.quote_title"))}</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">${esc(T("proof.empty"))}</p>`}</section>`
+        ? `<section><h2>${esc(T("proof.quote_title"))}</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">${esc(T("proof.empty"))}</p>`}</section>`
         : facts.rating && showRating
           ? `<section><h2>${esc(T("proof.reviews_title"))}</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
           : `<section><h2>${esc(T("proof.reviews_title"))}</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
@@ -378,7 +384,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
 
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(facts.name)} — ${esc(money(facts.price, facts.currency))} بدل ${esc(money(facts.wasPrice, facts.currency))}</title>
+<title>${esc(facts.name)}${facts.price ? ` — ${esc(money(facts.price, facts.currency))}` : ""}${facts.price && facts.wasPrice ? ` بدل ${esc(money(facts.wasPrice, facts.currency))}` : ""}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?${font.href}&display=swap" rel="stylesheet">
 <meta name="description" content="${esc(subhead || facts.name)}">
@@ -560,7 +566,7 @@ ${o.order.map((key) => (key === "hero" ? sections.hero + videoSection : sections
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>
-<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
+<div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}>${facts.price ? `<div class="p">${esc(money(facts.price, facts.currency))} ${facts.wasPrice ? `<small>${esc(money(facts.wasPrice, facts.currency))}</small>` : ""}</div>` : ""}${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
 ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<footer${o.footer === "wide" ? ' class="wide"' : ""}>${esc(facts.brand)} · ${esc(trust.join(" · "))}</footer>
 <script>
 (function () {
@@ -628,7 +634,7 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
   function currentBundle() {
     var radio = form.querySelector('input[name="bundle"]:checked');
     if (radio) return Number(radio.value);
-    return bundle ? Number(bundle.value || 0) : ${facts.price};
+    return bundle ? Number(bundle.value || 0) : ${Number.isFinite(facts.price) ? facts.price : 0};
   }
   var cd = document.getElementById("cd");
   if (cd) {
