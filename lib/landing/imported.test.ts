@@ -51,4 +51,24 @@ describe("imported platform catalogue", () => {
       if (row.support === "pending") expect(row.field + row.reason).toBe("");
     }
   });
+
+  it("decides every section setting too: live, or closed with its reason", () => {
+    // Wave 2: the section settings. A section we do not draw (a product page, a collection, a blog)
+    // is closed by name; the sections we do draw keep only the knobs our page really has.
+    let decided = 0;
+    for (const group of IMPORTED) {
+      if (group.platform !== "shopify" || !group.group.startsWith("section_")) continue;
+      for (const setting of group.settings) {
+        if (setting.type === "header" || setting.type === "paragraph") continue;
+        decided += 1;
+        const fate = fateFor(group, setting.label);
+        expect(fate, `${group.group}/${setting.label}`).not.toBeNull();
+        if (fate && fate.support === "closed") expect(fate.reason.length, setting.label).toBeGreaterThan(12);
+      }
+    }
+    expect(decided).toBe(460);
+    const stats = importedStats();
+    expect(stats.live).toBeGreaterThanOrEqual(90);
+    expect(stats.pending).toBeLessThan(300);
+  });
 });

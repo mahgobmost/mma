@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderLanding, type RenderOptions } from "./render-options";
 import { CHECKOUTS } from "./options";
-import { IMPORTED, mappingFor } from "./imported";
+import { importedCatalogue } from "./imported";
 import type { LandingCopy, ProductFacts } from "./product";
 
 const facts: ProductFacts = {
@@ -169,18 +169,25 @@ describe("every field the imported catalogue calls live changes the page", () =>
     radius: 4,
     buttonSize: "xl",
     buttonRadius: "pill",
+    featuresColumns: 3,
+    showSticky: false,
+    video: "https://example.invalid/clip.mp4",
+    videoPoster: "https://example.invalid/poster.jpg",
   };
   const fields = new Set(
-    IMPORTED.flatMap((group) => group.settings)
-      .map((setting) => mappingFor(setting.label))
-      .filter((field) => field.length > 0),
+    importedCatalogue()
+      .flatMap((group) => group.settings)
+      .filter((setting) => setting.support === "live")
+      .map((setting) => setting.field),
   );
 
   for (const field of fields) {
     it(`${field} changes the html`, () => {
       const base = renderLanding(facts, copy, bank, {}).html;
       expect(samples[field], `no sample value for ${field}`).toBeDefined();
-      const changed = renderLanding(facts, copy, bank, { [field]: samples[field] } as Partial<RenderOptions>).html;
+      // A poster only exists inside a video: the field is the cover of the clip, so the clip comes too.
+      const change = field === "videoPoster" ? { video: samples.video, videoPoster: samples.videoPoster } : { [field]: samples[field] };
+      const changed = renderLanding(facts, copy, bank, change as Partial<RenderOptions>).html;
       expect(changed).not.toBe(base);
     });
   }

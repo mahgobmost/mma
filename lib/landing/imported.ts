@@ -48,6 +48,60 @@ const THEME_LIVE: Record<string, Record<string, string>> = {
   badges: { "Sale badge color scheme": "badgeColor" },
 };
 
+/**
+ * Wave 2, the Shopify section settings. Only the sections our page actually draws can decide
+ * anything; a setting that belongs to a product page or a collection page is closed by name.
+ */
+const OUR_SECTIONS = new Set([
+  "section_announcement_bar",
+  "section_header",
+  "section_image_banner",
+  "section_slideshow",
+  "section_rich_text",
+  "section_multicolumn",
+  "section_multirow",
+  "section_collapsible_content",
+  "section_image_with_text",
+  "section_footer",
+  "section_video",
+  "section_disclosures",
+  "section_collage",
+]);
+
+/** Padding and columns are the two section knobs our page has a page-wide version of. */
+const SECTION_LIVE: Record<string, string> = {
+  Top: "sectionPad",
+  Bottom: "sectionPad",
+  "Top margin": "sectionPad",
+  Columns: "featuresColumns",
+};
+
+const HERO_SECTIONS = new Set(["section_image_banner", "section_slideshow"]);
+
+const SECTION_CONTENT = /^(heading|text|caption|subheading|subtext|description|label|link|row content|row content from page|content)$/i;
+const SECTION_IMAGE = /^(image|image 1|image 2|cover image|icon)$/i;
+const SECTION_COLOUR = /(color scheme|secondary background)/i;
+
+function sectionReason(label: string, group: string): string {
+  if (SECTION_CONTENT.test(label)) return "محتوى القسم — نصوص صفحتنا كلها في «نصوص الصفحة»";
+  if (SECTION_IMAGE.test(label)) return "صور القسم بتيجي من صور المنتج — مفيش رفع صور في صفحتنا";
+  if (SECTION_COLOUR.test(label)) return "ألوان قسم واحد — صفحتنا بلوحة ألوان واحدة في «الألوان»";
+  return `خاص بقسم «${group.replace("section_", "")}» ومالوش مقابل في صفحتنا`;
+}
+
+function sectionFate(group: string, label: string): Fate {
+  if (!OUR_SECTIONS.has(group)) {
+    return { support: "closed", reason: "قسم في صفحة تانية (منتج أو كولكشن أو مدونة أو بحث) — صفحتنا صفحة عرض واحدة" };
+  }
+  const field = SECTION_LIVE[label];
+  if (field) return { support: "live", field };
+  if (group === "section_header" && label === "Sticky header") return { support: "live", field: "showSticky" };
+  if (group === "section_video" && label === "URL") return { support: "live", field: "video" };
+  if (group === "section_video" && label === "Cover image") return { support: "live", field: "videoPoster" };
+  if (HERO_SECTIONS.has(group) && /^(alignment|content alignment)$/i.test(label)) return { support: "live", field: "heroAlign" };
+  return { support: "closed", reason: sectionReason(label, group) };
+}
+
 /** The parts of a storefront our page has no version of: cards, inputs, dropdowns, a cart. */
 const NO_EQUIVALENT = /^(product_cards|collection_cards|blog_cards|media|variant_pills|inputs|dropdowns_and_pop_ups|cart|search|menu)$/;
 
@@ -138,6 +192,7 @@ export function reasonFor(label: string): string {
 /** Live, closed with a reason, or still undecided. Wave 1 (the Shopify theme group) has no pending. */
 export function fateFor(group: { platform: string; group: string; subgroup: string | null }, label: string): Fate | null {
   if (group.platform === "shopify" && group.group === "theme") return themeFate(group.subgroup, label);
+  if (group.platform === "shopify" && group.group.startsWith("section_")) return sectionFate(group.group, label);
   const field = mappingFor(label);
   if (field) return { support: "live", field };
   const reason = reasonFor(label);
