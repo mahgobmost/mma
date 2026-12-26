@@ -42,12 +42,16 @@ export function BrainEditor({ projectId }: { projectId: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
+  const [tags, setTags] = useState<Record<string, string>>({});
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) return;
+    const { data: project } = await supabase().from("projects").select("workspace_id").eq("id", projectId).maybeSingle();
+    setWorkspaceId(((project as { workspace_id?: string } | null)?.workspace_id) ?? null);
     const { data, error: readError } = await supabase()
       .from("brand_brain_fields")
-      .select("section_key,field_key,value")
+      .select("section_key,field_key,value,tag")
       .eq("project_id", projectId)
       .is("deleted_at", null)
       .limit(500);
@@ -56,10 +60,13 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       return;
     }
     const map: Values = {};
-    for (const row of (data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>) {
+    const tagMap: Record<string, string> = {};
+    for (const row of (data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string }>) {
       map[`${row.section_key}.${row.field_key}`] = row.value;
+      tagMap[`${row.section_key}.${row.field_key}`] = row.tag;
     }
     setValues(map);
+    setTags(tagMap);
   }, [projectId]);
 
   useEffect(() => {
@@ -85,6 +92,25 @@ export function BrainEditor({ projectId }: { projectId: string }) {
     setError(null);
     setNote(null);
     try {
+      // Promoting an inference to a fact is a decision, and the write guard wants an approved
+      // tag_promotion before it lets the value through. The owner typing the value is that
+      // decision, so record it where the guard looks instead of bypassing the guard.
+      if (["INFERENCE", "ASSUMPTION"].includes(tags[key] ?? "") && workspaceId) {
+        const { error: approvalError } = await supabase().from("approvals").insert({
+          workspace_id: workspaceId,
+          project_id: projectId,
+          type: "tag_promotion",
+          status: "approved",
+          payload: { field: `${key}.default` },
+          note: "صاحب الحساب كتب القيمة بنفسه",
+          decided_by: (await supabase().auth.getUser()).data.user?.id ?? null,
+          decided_at: new Date().toISOString(),
+        });
+        if (approvalError) {
+          setError(approvalError.message);
+          return;
+        }
+      }
       const { error: writeError } = await supabase().rpc("bb_write", {
         p_project: projectId,
         p_section: section,

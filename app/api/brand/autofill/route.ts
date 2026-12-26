@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
-  let body: { projectId?: string; url?: string; productName?: string; withSearch?: boolean };
+  let body: { projectId?: string; url?: string; productName?: string; withSearch?: boolean; text?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -41,16 +41,24 @@ export async function POST(request: Request) {
   }
   const projectId = body.projectId?.trim();
   const rawUrl = body.url?.trim();
+  const pasted = (body.text ?? "").trim();
   if (!projectId) return fail(400, "missing_project", "مفيش projectId في الطلب.");
-  if (!rawUrl) return fail(400, "missing_url", "مفيش لينك الموقع في الطلب.");
-
-  let url = rawUrl;
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
-  try {
-    new URL(url);
-  } catch {
-    return fail(400, "bad_url", "اللينك مش صالح.");
+  if (!rawUrl && pasted.length < 40) {
+    return fail(400, "missing_source", "مفيش لينك ولا نص كفاية في الطلب — الصق كلام صفحة المنتج أو حط اللينك.");
   }
+
+  let url = rawUrl ?? "";
+  if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+  if (url) {
+    try {
+      new URL(url);
+    } catch {
+      return fail(400, "bad_url", "اللينك مش صالح.");
+    }
+  }
+  // Pasted text is the owner's own words about the product, not a page. It goes through the same
+  // reader as a page so a price or a guarantee is still quoted, and its source says so.
+  const pastedSource = pasted && !url ? "نص ملصوق من صاحب الحساب" : null;
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -70,13 +78,28 @@ export async function POST(request: Request) {
 
   // The page itself. A page that will not load is a fact to report, not a reason to invent.
   let html = "";
-  try {
-    const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html,*/*" }, redirect: "follow" });
-    if (!res.ok) return fail(422, "page_unreachable", `الموقع رجّع ${res.status} — مفيش صفحة نقراها.`);
-    html = await res.text();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return fail(422, "page_unreachable", `مقدرناش نفتح الموقع: ${message.slice(0, 160)}`);
+  if (pastedSource) {
+    const escaped = pasted
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    const paragraphs = escaped
+      .split(/\n{1,}/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => `<p>${line}</p>`)
+      .join("");
+    html = `<html dir="rtl"><head><title>${body.productName ?? ""}</title></head><body>${paragraphs}</body></html>`;
+    url = "https://pasted.local/";
+  } else {
+    try {
+      const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html,*/*" }, redirect: "follow" });
+      if (!res.ok) return fail(422, "page_unreachable", `الموقع رجّع ${res.status} — مفيش صفحة نقراها.`);
+      html = await res.text();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return fail(422, "page_unreachable", `مقدرناش نفتح الموقع: ${message.slice(0, 160)}`);
+    }
   }
 
   const facts = parseHtml(html, url);
@@ -165,7 +188,7 @@ export async function POST(request: Request) {
         p_item: "default",
         p_value: p.value,
         p_tag: p.tag,
-        p_source: `${p.sourceUrl} — «${(p.quote ?? "").slice(0, 300)}»`,
+        p_source: `${pastedSource ?? p.sourceUrl} — «${(p.quote ?? "").slice(0, 300)}»`,
         p_confidence: "high",
         p_reason: "اقتباس حرفي من صفحة البراند — اعتماد تلقائي",
         p_author: "autofill:site",
@@ -186,7 +209,7 @@ export async function POST(request: Request) {
       field: p.field,
       value: p.value,
       tag: p.tag,
-      source: p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null,
+      source: pastedSource ?? (p.sourceUrl ? `${p.sourceUrl}${p.quote ? ` — «${p.quote.slice(0, 200)}»` : ""}` : null),
       rationale: p.tag === "INFERENCE" ? `استنتاج من كوبي الصفحة: «${(p.quote ?? "").slice(0, 160)}»` : null,
       proposed_by: "autofill:site",
       status,
@@ -198,7 +221,8 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    url,
+    url: pastedSource ? null : url,
+    fromPastedText: Boolean(pastedSource),
     written,
     autoApproved,
     pendingReview: proposals.length - autoApproved,

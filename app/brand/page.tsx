@@ -25,7 +25,7 @@ type Proposal = {
   rationale: string | null;
   status: string;
 };
-type FillReport = { percent: number; filled: number; missing: number; written: number; autoApproved?: number; pendingReview?: number; missingFields: Array<{ field: string; reason: string | null }> };
+type FillReport = { fromPastedText?: boolean; percent: number; filled: number; missing: number; written: number; autoApproved?: number; pendingReview?: number; missingFields: Array<{ field: string; reason: string | null }> };
 
 const LABELS = new Map(BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => [`${s.key}.${f.key}`, `${s.label} · ${f.label}`])));
 
@@ -55,6 +55,7 @@ function BrandBrain() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FillReport | null>(null);
   const [showAuto, setShowAuto] = useState(false);
+  const [pastedText, setPastedText] = useState("");
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -76,7 +77,7 @@ function BrandBrain() {
   useEffect(() => { void load(); }, [load]);
 
   async function pull() {
-    if (!projectId || !url) return;
+    if (!projectId || (!url && pastedText.trim().length < 40)) return;
     setBusy("pull"); setError(null); setNotice(null); setReport(null);
     try {
       const sb = supabase();
@@ -86,12 +87,16 @@ function BrandBrain() {
       const res = await fetch("/api/brand/autofill", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ projectId, url, productName }),
+        body: JSON.stringify({ projectId, url: url || undefined, text: pastedText.trim() || undefined, productName }),
       });
       const body = (await res.json()) as FillReport & { ok?: boolean; message?: string };
       if (!res.ok || !body.ok) { setError(body.message ?? "السحب من الموقع فشل."); return; }
       setReport(body);
-      setNotice(`اتسحب من الصفحة ${body.written} مقترح. ${body.missing} حقل الصفحة مش بتقوله — مكتوبين تحت.`);
+      setNotice(
+        body.fromPastedText
+          ? `اتسحب من النص اللي لصقته ${body.written} مقترح. ${body.missing} حقل النص مش بيقوله — مكتوبين تحت.`
+          : `اتسحب من الصفحة ${body.written} مقترح. ${body.missing} حقل الصفحة مش بتقوله — مكتوبين تحت.`,
+      );
       await load();
     } finally {
       setBusy(null);
@@ -175,8 +180,17 @@ function BrandBrain() {
           <label className="flex-1 text-xs">اسم المنتج
             <input className="mt-1 w-full border border-line px-2 py-1" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="ساعة T Ultra" />
           </label>
-          <button onClick={pull} disabled={busy !== null || !url} className="btn btn-primary">{busy === "pull" ? "بيسحب…" : "اسحب من الموقع"}</button>
+          <button onClick={pull} disabled={busy !== null || (!url && pastedText.trim().length < 40)} className="btn btn-primary">{busy === "pull" ? "بيسحب…" : "اسحب"}</button>
         </div>
+        <label className="mt-3 block text-xs">أو الصقي كلام صفحة المنتج هنا (بدل اللينك)
+          <textarea
+            className="mt-1 w-full border border-line px-2 py-1"
+            rows={4}
+            value={pastedText}
+            onChange={(e) => setPastedText(e.target.value)}
+            placeholder="اسم المنتج، السعر، العرض، الضمان، الشحن… زي ما هو مكتوب عندك"
+          />
+        </label>
         {report && (
           <div className="mt-3 text-xs">
             <div className="mb-1 flex flex-wrap gap-3">
