@@ -480,7 +480,6 @@ ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${es
 ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
 <div class="wrap">
 ${o.order.map((key) => (key === "hero" ? sections.hero + videoSection : sections[key])).join("\n")}
-${videoSection}
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <div class="sticky" id="sticky"${o.showSticky === false ? ' style="display:none!important"' : ""}><div class="p">${esc(money(facts.price, facts.currency))} <small>${esc(money(facts.wasPrice, facts.currency))}</small></div>${facts.whatsapp ? `<a class="wa-inline" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener" style="display:none;align-items:center;height:44px;padding:0 12px;border-radius:999px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap">واتساب</a>` : ""}<a class="btn" href="#order">${cta(0)}</a></div>
