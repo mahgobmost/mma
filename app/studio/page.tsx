@@ -151,7 +151,14 @@ export default function StudioPage() {
   const [width, setWidth] = useState(390);
   const [publishing, setPublishing] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
-  const [nonce, setNonce] = useState(0);
+  // The preview keeps the frame she is looking at on screen while the next one loads, so an edit
+  // never turns the preview into a white rectangle: `shownSrc` is the last page that finished
+  // loading, `target` is the one being loaded on top of it.
+  const [shownSrc, setShownSrc] = useState<string | null>(null);
+  const [target, setTarget] = useState("");
+  const [targetReady, setTargetReady] = useState(false);
+  const targetRef = useRef("");
+  const firstAsk = useRef(true);
   const [saved, setSaved] = useState<string | null>(null);
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; activity: string | null; options: Values }>>([]);
   const [tplName, setTplName] = useState("");
@@ -388,7 +395,16 @@ export default function StudioPage() {
   }, [sourceId, values]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setNonce((n) => n + 1), 300);
+    // The first page is asked for at once; after that she gets to stop typing first. Until the next
+    // page arrives the frame she is looking at stays up.
+    const delay = firstAsk.current ? 0 : 300;
+    firstAsk.current = false;
+    const timer = setTimeout(() => {
+      if (targetRef.current === query) return;
+      targetRef.current = query;
+      setTargetReady(false);
+      setTarget(query);
+    }, delay);
     return () => clearTimeout(timer);
   }, [query]);
 
@@ -903,14 +919,39 @@ export default function StudioPage() {
           {(() => {
             const frameHeight = 760;
             const scale = boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
+            // The frame on top is the page as it is now: it stays transparent until its own document
+            // has loaded, and the frame underneath is the last one that did. A slow preview therefore
+            // shows the previous page instead of a white rectangle.
+            const frame = {
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width,
+              height: frameHeight,
+              border: 0,
+              background: "#fff",
+              display: "block",
+              transform: `scale(${scale})`,
+              transformOrigin: "top left",
+            } as const;
             return (
-              <div style={{ width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid #e5e8ee", background: "#fff" }}>
-                <iframe
-                  key={nonce}
-                  src={`/api/landing/preview?${query}`}
-                  title="معاينة"
-                  style={{ width, height: frameHeight, border: 0, background: "#fff", display: "block", transform: `scale(${scale})`, transformOrigin: "top left" }}
-                />
+              <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid #e5e8ee", background: "#fff" }}>
+                {shownSrc ? (
+                  <iframe src={`/api/landing/preview?${shownSrc}`} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
+                ) : (
+                  <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#5a6472", fontSize: 12 }}>بنجهّز المعاينة…</div>
+                )}
+                {target ? (
+                  <iframe
+                    src={`/api/landing/preview?${target}`}
+                    title="معاينة"
+                    onLoad={() => {
+                      setShownSrc(target);
+                      setTargetReady(true);
+                    }}
+                    style={{ ...frame, opacity: targetReady ? 1 : 0, transition: "opacity .18s ease" }}
+                  />
+                ) : null}
               </div>
             );
           })()}
