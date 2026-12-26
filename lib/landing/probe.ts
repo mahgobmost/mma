@@ -27,6 +27,10 @@ export function alternativeFor(field: Field, current: Value): Value {
       return current === field.max ? (field.min ?? 0) : (field.max ?? current);
     case "toggle":
       return !current;
+    case "entity":
+      // The guard's catalogue holds this row, so the field moves the page by picking a real product
+      // instead of by breaking the pick.
+      return "store-product-1";
     case "color":
       return "#123456";
     case "order": {

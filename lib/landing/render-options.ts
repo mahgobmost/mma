@@ -6,6 +6,7 @@ import type { ProductFacts, LandingCopy } from "./product";
 import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
+import { pickUpsell, type StoreProduct } from "./store-products";
 import { TYPE_ELEMENTS } from "./schema";
 import { THEME_CSS } from "./theme";
 import { toIsoDate } from "./datetime";
@@ -153,6 +154,11 @@ export type RenderOptions = {
   videoLayout?: "cinema" | "split";
   /** The upsell: a second product the merchant names, prices and links herself. */
   upsellName?: string; upsellPrice?: string; upsellHref?: string;
+  /** The store's product the merchant picked; empty means she typed the three lines herself. */
+  upsellProduct?: string;
+  /** The catalogue the pick is resolved against — read for her workspace at render time, never stored
+   *  in the page, so a price change in the store lands on the page without her touching anything. */
+  products?: StoreProduct[];
   /** The demo marker: shown unless the merchant turned it off. */
   showDemoBadge?: boolean;
   /** The merchant's shipping table, governorate → price. A governorate missing here is free. */
@@ -320,9 +326,19 @@ export function renderLanding(
   // The upsell block is the merchant's own second product: a name, a price she states and a link.
   // Missing any of the name or a safe link means no block at all — the page never guesses what else
   // the shop sells, and a `javascript:` link is not a link.
-  const upsellName = String(o.upsellName ?? "").trim();
-  const upsellPrice = String(o.upsellPrice ?? "").trim();
-  const rawUpsellHref = String(o.upsellHref ?? "").trim();
+  // A picked product wins over the typed lines, and an unavailable one prints nothing: the page never
+  // sells at a price the shop does not state.
+  const upsellPick = pickUpsell(o.upsellProduct, o.products);
+  const upsellName = upsellPick.state === "picked" ? upsellPick.name : upsellPick.state === "manual" ? String(o.upsellName ?? "").trim() : "";
+  const upsellPrice =
+    upsellPick.state === "picked"
+      ? upsellPick.price === null
+        ? ""
+        : money(upsellPick.price, facts.currency)
+      : upsellPick.state === "manual"
+        ? String(o.upsellPrice ?? "").trim()
+        : "";
+  const rawUpsellHref = upsellPick.state === "picked" ? upsellPick.href : upsellPick.state === "manual" ? String(o.upsellHref ?? "").trim() : "";
   const upsellHref = /^(https?:\/\/|\/)/i.test(rawUpsellHref) ? rawUpsellHref : "";
   // The comparison table: one row per way to buy, the single piece first. Every number is the store's
   // own price divided by its own quantity — nothing is compared against a product we do not have, and

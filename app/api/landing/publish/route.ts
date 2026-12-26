@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
+import { productFromRow, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
@@ -57,6 +58,20 @@ export async function POST(request: Request) {
   // the store charges today, and the page stores its own copy of the numbers it was built with.
   const rates = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", row.workspace_id);
   if (!rates.error) options.shipping = rateMap(rates.data as ShippingRow[] | null);
+  // A picked product is read from the store's own table at publish time, for the same reason the
+  // shipping rates are: the page must carry the price the shop charges today, not the price it charged
+  // when the merchant last opened the editor. A product that has since left the store drops the block.
+  const pickedId = String(options.upsellProduct ?? "").trim();
+  if (pickedId) {
+    const picked = await sb
+      .from("store_products")
+      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+      .eq("workspace_id", row.workspace_id)
+      .eq("external_id", pickedId)
+      .maybeSingle();
+    const product = picked.data ? productFromRow(picked.data as StoreProductRow) : null;
+    if (product) options.products = [product];
+  }
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
   const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);

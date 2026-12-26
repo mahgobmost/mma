@@ -5,7 +5,7 @@ import { PAGE_TEXTS, PAGE_TEXT_GROUPS } from "./copy";
 import { CHECKOUTS, FONTS, GALLERIES, HEROES, ORDER_PRESETS, PALETTES, POLICIES, SECTION_KEYS } from "./options";
 import { ACTIVITIES } from "./activities";
 
-export type FieldType = "select" | "range" | "color" | "toggle" | "text" | "order";
+export type FieldType = "select" | "range" | "color" | "toggle" | "text" | "order" | "entity";
 
 export type Field = {
   key: string;
@@ -18,6 +18,9 @@ export type Field = {
   step?: number;
   unit?: string;
   value: string | number | boolean | string[];
+  /** The table an `entity` field picks a row from. Its options are read for the merchant's workspace
+   *  at the moment the panel opens — a list typed into this file would go stale in silence. */
+  entity?: "store_products";
   help?: string;
 };
 
@@ -182,6 +185,9 @@ export const FIELDS: Field[] = [
   { key: "videoPoster", label: "صورة الغلاف قبل تشغيل الفيديو", group: "hero", type: "text", value: "", help: "اختياري — لو فاضي أول إطار من الفيديو" },
   // The upsell: a second product the merchant names herself. No name or no link means no section —
   // the page never guesses what else the shop sells.
+  // The picker first, the typed lines after it: a product the store already lists carries its own
+  // name, price and link, so the page follows the store instead of a copy of it.
+  { key: "upsellProduct", label: "منتج الترقية من المتجر", group: "blocks", type: "entity", entity: "store_products", value: "", help: "منتجات متجرك — اللي تختاريه بياخد اسمه وسعره ولينكه من المتجر، ولو مخفي القسم مش بيظهر" },
   { key: "upsellName", label: "اسم المنتج التاني في الترقية", group: "blocks", type: "text", value: "", help: "لو فاضي مفيش قسم ترقية خالص" },
   { key: "upsellPrice", label: "سعره (زي ما هو مكتوب في المتجر)", group: "blocks", type: "text", value: "", help: "اختياري — لو فاضي السعر مش بيظهر" },
   { key: "upsellHref", label: "لينك المنتج التاني", group: "blocks", type: "text", value: "", help: "لازم مع الاسم — من غيره القسم مش بيظهر" },

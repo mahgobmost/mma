@@ -8,6 +8,7 @@ import { applyCopyOverrides, bankFromSlots } from "./copy";
 import { FIELDS, schemaDefaults, type Field } from "./schema";
 import type { LandingCopy, ProductFacts } from "./product";
 import { alternativeFor, describeProbe, type Value } from "./probe";
+import type { StoreProduct } from "./store-products";
 
 const facts: ProductFacts = {
   name: "سيروم فيتامين سي",
@@ -43,6 +44,11 @@ const copy: LandingCopy = {
   ctas: ["اطلبي دلوقتي"],
   closing: "اطلبيها النهاردة",
 };
+
+// The catalogue the picker is measured against: one row, with the id `alternativeFor` returns.
+const CATALOGUE: StoreProduct[] = [
+  { id: "store-product-1", name: "ساعة T Ultra حريمي بالهدايا", price: 1300, salePrice: 699, displayedPrice: 699, currency: "EGP", imageUrl: "https://example.invalid/watch.png", productUrl: "https://example.invalid/watch", active: true },
+];
 
 // A control that only shows up when something else is set: the precondition is that something.
 const PRECONDITION: Record<string, Record<string, string | number | boolean | string[]>> = {
@@ -107,7 +113,13 @@ describe("every control on the screen moves the page", () => {
 
     for (const field of FIELDS) {
       if (ALLOWED[field.key]) continue;
-      const base = { ...defaults, ...(PRECONDITION[field.key] ?? {}) };
+      // The product picker only means something with a catalogue in front of it: the guard supplies
+      // the shop's own row and a typed line to move away from, so a pick that changes nothing fails.
+      const base = {
+        ...defaults,
+        ...(PRECONDITION[field.key] ?? {}),
+        ...(field.key === "upsellProduct" ? { upsellName: "منتج الترقية", upsellHref: "https://example.invalid/other", products: CATALOGUE } : {}),
+      };
       const factsFor = WITHOUT[field.key] ? noRating : facts;
       const current: Value = base[field.key] ?? field.value;
       const tried = VALUE_ALTERNATIVE[field.key] ?? alternativeFor(field, current);

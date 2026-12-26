@@ -10,6 +10,7 @@ import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy"
 import { settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { TYPE_ELEMENTS } from "../../../../lib/landing/schema";
 import { publicReader } from "../../../../lib/landing/public-reader";
+import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +76,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     upsellName: params.get("upsellName") ?? "",
     upsellPrice: params.get("upsellPrice") ?? "",
     upsellHref: params.get("upsellHref") ?? "",
+    upsellProduct: params.get("upsellProduct") ?? "",
     offerLayout: (["card", "save"].includes(params.get("offerLayout") ?? "") ? params.get("offerLayout") : "wide") as RenderOptions["offerLayout"],
     videoLayout: (params.get("videoLayout") === "split" ? "split" : "cinema") as RenderOptions["videoLayout"],
     specsLayout: (params.get("specsLayout") === "cards" ? "cards" : "table") as RenderOptions["specsLayout"],
@@ -169,11 +171,29 @@ export async function GET(request: Request) {
     if (!rates.error) shipping = rateMap(rates.data as ShippingRow[] | null);
   }
 
+  // A product the merchant picked from her store is read here, on the server, from the store's own
+  // table: the page prints the store's current price, and the link she shares carries one id instead
+  // of a copy of the price. A product that left the store comes back inactive, and the block drops.
+  const pickedId = (url.searchParams.get("upsellProduct") ?? "").trim();
+  let products: StoreProduct[] | undefined;
+  if (pickedId && page?.workspace_id) {
+    const picked = await sb
+      .from("store_products")
+      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+      .eq("workspace_id", page.workspace_id)
+      .eq("external_id", pickedId)
+      .maybeSingle();
+    if (picked.data) {
+      const product = productFromRow(picked.data as StoreProductRow);
+      if (product) products = [product];
+    }
+  }
+
   // A headline typed into the field wins over the variant slider, the same way the editor settles it:
   // one reading of the rule, on both sides of the preview.
   const params = settleHeadlineIndex(Object.fromEntries(url.searchParams.entries()));
   const slots = applyCopyOverrides(body.slots, params);
-  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...optionsFromParams(new URLSearchParams(params)), shipping });
+  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...optionsFromParams(new URLSearchParams(params)), shipping, products });
   const failed = gates.filter((g) => !g.ok);
   return new Response(html, {
     headers: {
