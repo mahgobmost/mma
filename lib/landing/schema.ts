@@ -236,6 +236,9 @@ export const FIELDS: Field[] = [
   { key: "trustLayout", label: "شكل الثقة والضمان", group: "blocks", type: "select", options: [{ value: "strip", label: "سطر واحد" }, { value: "grid", label: "شبكة بعلامات" }], value: "strip" },
   { key: "boxLayout", label: "شكل «إيه في العلبة»", group: "blocks", type: "select", options: [{ value: "columns", label: "كارتين جنب بعض" }, { value: "checklist", label: "قائمة بعلامات" }], value: "columns" },
   { key: "offerLayout", label: "شكل العرض والسعر", group: "blocks", type: "select", options: [{ value: "wide", label: "سعر عريض لوحده" }, { value: "card", label: "كارت بشارة خصم" }, { value: "save", label: "سطر «وفّر كذا»" }], value: "wide", help: "الشكل اللي العين بتقع عليه بعد الهيرو" },
+  // The description's own blocks in a shape that keeps a long page readable: stacked, an accordion,
+  // or tabs. A block with nothing to say is dropped before any of the three is drawn.
+  { key: "descLayout", label: "شكل الوصف", group: "blocks", type: "select", options: [{ value: "stack", label: "سطور" }, { value: "accordion", label: "أكورديون" }, { value: "tabs", label: "تابس" }], value: "stack", help: "التابس بتحط المميزات وإزاي بياخده والعلبة والضمان في شريط واحد — والتاب الفاضي مش بيظهر" },
   { key: "compareColumn", label: "عمود المقارنة", group: "blocks", type: "select", options: [{ value: "unit", label: "سعر القطعة" }, { value: "discount", label: "الخصم مقابل القطعة" }], value: "unit", help: "سعر القطعة هو اللي بيبيع — الخصم بديل لو الباقات قريبة" },
   { key: "showSinglePiece", label: "ضم القطعة الواحدة للمقارنة", group: "blocks", type: "toggle", value: true, help: "لو قفلتها المقارنة بتبقى بين الباقات بس" },
 

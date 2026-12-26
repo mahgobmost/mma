@@ -81,6 +81,7 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     trustLayout: (params.get("trustLayout") === "grid" ? "grid" : "strip") as RenderOptions["trustLayout"],
     stripShape: (["slider", "marquee"].includes(params.get("stripShape") ?? "") ? params.get("stripShape") : "static") as RenderOptions["stripShape"],
     boxLayout: (params.get("boxLayout") === "checklist" ? "checklist" : "columns") as RenderOptions["boxLayout"],
+    descLayout: (["accordion", "tabs"].includes(params.get("descLayout") ?? "") ? params.get("descLayout") : "stack") as RenderOptions["descLayout"],
     compareColumn: (params.get("compareColumn") === "discount" ? "discount" : "unit") as RenderOptions["compareColumn"],
     showSinglePiece: bool("showSinglePiece", true),
     // Per-element typography travels as its own keys, so the preview shows exactly what publish

@@ -130,6 +130,8 @@ export type RenderOptions = {
   showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
   /** Counters: the offer's own end time, set by the merchant; nothing is counted from thin air. */
   offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
+  /** How the description's own blocks read: stacked, an accordion, or tabs. */
+  descLayout?: "stack" | "accordion" | "tabs";
   /** The comparison: the shop's own packages against each other, never a competitor. */
   /**
    * The activity preset she picked. It travels with the options because it shapes the page: the
@@ -455,6 +457,84 @@ export function renderLanding(
 </script>`
     : "";
 
+  // The description's own blocks. Each one carries the words it prints, and a block with nothing to
+  // say is dropped before any shape is chosen: an empty tab is a dead end the shopper opens and closes,
+  // and an empty accordion row is the same. The words are the merchant's, the list is the store's.
+  const detailParts: Array<{ key: string; title: string; body: string }> = [];
+  if (copy.benefits.length) {
+    detailParts.push({
+      key: "what",
+      title: T("details.what_title"),
+      body: `<div class="dcards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="dcard"><span class="dnum">${String(i + 1).padStart(2, "0")}</span><p>${esc(clean(b))}</p></div>`).join("")}</div>`,
+    });
+  }
+  if (howto.length) {
+    detailParts.push({ key: "how", title: T("details.how_title"), body: `<ol class="dsteps">${howto.map((line) => `<li>${esc(line)}</li>`).join("")}</ol>` });
+  }
+  if (facts.inBox.length) {
+    detailParts.push({ key: "box", title: T("details.box_title"), body: `<ul class="dlist">${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` });
+  }
+  const warrantyLines = [T("header.return_line"), T("header.cod_line")].filter((line) => line.trim().length > 0);
+  if ((facts.warranty ?? "").trim().length > 0 || warrantyLines.length) {
+    detailParts.push({
+      key: "warranty",
+      title: T("details.warranty_title"),
+      body: `${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}`,
+    });
+  }
+  // Three shapes over the same blocks. The stacked one is the page as it ships, byte for byte; the
+  // other two are the same content in a shape that keeps a long description readable on a phone.
+  const detailShapes = (ctaLine: string): string => {
+    // A page whose store gave nothing to describe gets no section at all: an empty tab strip is the
+    // same dead end as an empty tab, only louder.
+    if (!detailParts.length) return "";
+    if (o.descLayout === "accordion") {
+      return `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
+${detailParts.map((part, index) => `  <details class="dblock"${index === 0 ? " open" : ""}><summary>${esc(part.title)}</summary>${part.body}</details>`).join("\n")}
+${ctaLine}
+</section>`;
+    }
+    if (o.descLayout === "tabs") {
+      const tabs = detailParts
+        .map((part, index) => `<button type="button" role="tab" id="dtab-${part.key}" aria-controls="dpanel-${part.key}" aria-selected="${index === 0 ? "true" : "false"}" tabindex="${index === 0 ? "0" : "-1"}">${esc(part.title)}</button>`)
+        .join("");
+      const panels = detailParts
+        .map((part, index) => `<div class="dpanel" role="tabpanel" id="dpanel-${part.key}" aria-labelledby="dtab-${part.key}"${index === 0 ? "" : " hidden"}>${part.body}</div>`)
+        .join("");
+      return `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
+  <div class="dtabs" role="tablist" aria-label="${esc(T("features.title", { name: facts.name }))}">${tabs}</div>
+  ${panels}
+${ctaLine}
+<script>
+(function(){
+  var list=document.querySelector(".details .dtabs"); if(!list) return;
+  var tabs=[].slice.call(list.querySelectorAll('[role="tab"]'));
+  function pick(tab){
+    tabs.forEach(function(t){
+      var on=t===tab;
+      t.setAttribute("aria-selected",on?"true":"false");
+      t.setAttribute("tabindex",on?"0":"-1");
+      var panel=document.getElementById(t.getAttribute("aria-controls"));
+      if(panel) panel.hidden=!on;
+    });
+  }
+  tabs.forEach(function(tab,index){
+    tab.addEventListener("click",function(){ pick(tab); });
+    tab.addEventListener("keydown",function(e){
+      var step=e.key==="ArrowLeft"||e.key==="ArrowUp"?-1:e.key==="ArrowRight"||e.key==="ArrowDown"?1:0;
+      if(!step) return;
+      e.preventDefault();
+      var next=tabs[(index+step+tabs.length)%tabs.length];
+      if(next){ next.focus(); pick(next); }
+    });
+  });
+})();
+</script>
+</section>`;
+    }
+    return "";
+  };
+
   const sections: Record<SectionKey, string> = {
     hero: (() => {
       const html = `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}${o.hero === "overlay" ? " hero-overlay" : ""}${o.hero === "none" ? " hero-none" : ""}">
@@ -514,15 +594,20 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       // behind a rule the browser would still download them for.
       return o.hero === "none" ? html.replace(/<div class="hero-media">[\s\S]*?(?=<div class="hero-copy">)/, "") : html;
     })(),
-    features: `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
-  <div class="dblock"><h3>${esc(T("details.what_title"))}</h3>
+    features: (() => {
+      const ctaLine = o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : "";
+      // Two shapes of the same blocks; anything else is the page as it ships, byte for byte.
+      if (o.descLayout === "accordion" || o.descLayout === "tabs") return detailShapes(ctaLine);
+      return `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
+  ${copy.benefits.length ? `<div class="dblock"><h3>${esc(T("details.what_title"))}</h3>
     <div class="dcards">${copy.benefits.slice(0, 6).map((b, i) => `<div class="dcard"><span class="dnum">${String(i + 1).padStart(2, "0")}</span><p>${esc(clean(b))}</p></div>`).join("")}</div>
-  </div>
+  </div>` : ""}
   ${howto.length ? `<div class="dblock"><h3>${esc(T("details.how_title"))}</h3><ol class="dsteps">${howto.map((line) => `<li>${esc(line)}</li>`).join("")}</ol></div>` : ""}
-  <div class="dblock"><h3>${esc(T("details.box_title"))}</h3><ul class="dlist">${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul></div>
-  <div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3><p style="margin:0 0 6px">${esc(facts.warranty)}</p><ul class="dlist">${[T("header.return_line"), T("header.cod_line")].map((line) => `<li>${esc(line)}</li>`).join("")}</ul></div>
+  ${facts.inBox.length ? `<div class="dblock"><h3>${esc(T("details.box_title"))}</h3><ul class="dlist">${facts.inBox.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>` : ""}
+  ${(facts.warranty ?? "").trim() || warrantyLines.length ? `<div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3>${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</div>` : ""}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
-</section>`,
+</section>`;
+    })(),
     box:
       o.boxLayout === "checklist"
         ? `<section><h2>${esc(T("features.box_title"))}</h2><ul class="boxlist">${facts.inBox.map((i) => `<li><span aria-hidden="true">✓</span>${esc(i)}</li>`).join("") || "<li>—</li>"}</ul>${trust.length ? `<p class="trustline">${esc(trust.join(" · "))}</p>` : ""}</section>`
@@ -789,6 +874,14 @@ html{scroll-behavior:smooth}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.floatcta{transition:none}.floatcta.show{animation:none}}
 body.form-in-view .floatcta{opacity:0!important;transform:translateY(14px)!important;pointer-events:none!important;animation:none!important}
 @media(max-width:760px){.floatcta{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom, 0px) + 12px);height:54px;font-size:16px}}
+/* The tabbed description: a row that scrolls sideways on a phone instead of squeezing four labels
+   into one line, and a 44px target so one thumb opens the tab it aimed at. */
+.dtabs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--line)}
+.dtabs button{flex:0 0 auto;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--cardBg);color:var(--ink);font:inherit;font-weight:700;font-size:14px;white-space:nowrap;scroll-snap-align:start;cursor:pointer}
+.dtabs button[aria-selected="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.dpanel[hidden]{display:none}
+.dpanel{margin:0 0 12px}
+.dblock summary{cursor:pointer;font-weight:800;font-size:17px}
 .details .dblock{margin:18px 0}
 .details h3{font-size:17px;margin:0 0 8px}
 .dcards{display:grid;gap:10px;grid-template-columns:1fr 1fr}

@@ -78,7 +78,7 @@ export const BLOCKS: Block[] = [
     key: "features",
     label: "المميزات",
     controls: ["t_b1", "t_b2", "t_b3"],
-    advanced: ["t_b4", "t_b5", "t_b6", "cta", "x_header_cod_line", "x_header_return_line", "x_features_title", "x_details_what_title", "x_details_how_title", "x_details_howto", "x_details_box_title", "x_details_warranty_title"],
+    advanced: ["t_b4", "t_b5", "t_b6", "cta", "x_header_cod_line", "x_header_return_line", "x_features_title", "x_details_what_title", "x_details_how_title", "x_details_howto", "x_details_box_title", "x_details_warranty_title", "descLayout"],
     suggestions: [
       { label: "عنوان «المميزات»", set: { x_features_title: "المميزات" } },
       { label: "عنوان «إيه اللي بيميّزه»", set: { x_features_title: "إيه اللي بيميّزه" } },
