@@ -60,7 +60,13 @@ export type RenderOptions = {
   buttonRadius: ButtonRadius;
   buttonTone: ButtonTone;
   policy: PolicyKey;
-  order: SectionKey[];
+  /**
+   * The page's sections, in order. An entry is a section key (`hero`), or a copy of one (`hero#2`):
+   * a copy renders the same builders with its own settings, so editing it leaves the original alone.
+   */
+  order: string[];
+  /** What a copy changes. Keyed by the copy's own id (`hero#2`), never by the section key. */
+  instances?: Record<string, Partial<Omit<RenderOptions, "order" | "instances">>>;
   palette: string;
   headlineIndex: number;
   subheadIndex: number;
@@ -251,15 +257,34 @@ const money = (v: number | null | undefined, c: string): string => (v === null |
 const BTN_HEIGHT: Record<ButtonSize, string> = { md: "46px", lg: "52px", xl: "58px" };
 const BTN_RADIUS: Record<ButtonRadius, string> = { sharp: "6px", soft: "12px", pill: "999px" };
 
-/** Sections in the order the caller asked for, ignoring unknown keys and duplicates. */
-export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
-  const seen = new Set<SectionKey>();
-  const out: SectionKey[] = [];
-  for (const key of order ?? []) {
-    if (SECTION_KEYS.includes(key) && !seen.has(key)) {
-      seen.add(key);
-      out.push(key);
-    }
+/** The section a key names: `hero#2` is a copy of `hero`, and `hero` is itself. */
+export function baseSection(key: string): SectionKey {
+  return String(key).split("#")[0] as SectionKey;
+}
+
+/** The id a copy of a section gets: the first free `hero#2`, `hero#3`, … */
+export function nextCopyId(key: string, order: string[] | undefined): string {
+  const base = baseSection(key);
+  const taken = new Set((order ?? []).map(String));
+  for (let n = 2; n < 1000; n += 1) {
+    const id = `${base}#${n}`;
+    if (!taken.has(id)) return id;
+  }
+  return `${base}#1000`;
+}
+
+/**
+ * Sections in the order the caller asked for, ignoring unknown keys and repeated ids. A copy
+ * (`hero#2`) is a section of its own here: it is not the duplicate that gets dropped, `hero` twice is.
+ */
+export function normalizeOrder(order: string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of order ?? []) {
+    const id = String(raw).trim();
+    if (!SECTION_KEYS.includes(baseSection(id)) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
   }
   // Only what the caller asked for: a section left out of the order stays off the page.
   return out;
@@ -275,7 +300,7 @@ export function renderLanding(
   bank: Record<"headline" | "subhead" | "offer" | "cta" | "trust" | "closing", string[]>,
   options: Partial<RenderOptions> = {},
 ): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }>; contrastWarnings: Issue[] } {
-  const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder((options.order ?? DEFAULT_OPTIONS.order) as SectionKey[]) };
+  const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder(options.order ?? DEFAULT_OPTIONS.order) };
   const SHIPPING = shippingRows(o.shipping);
   const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
   // One reader for every page word: the merchant's own text when she wrote it, the shipped string otherwise.
@@ -551,7 +576,10 @@ ${ctaLine}
     return "";
   };
 
-  const sections: Record<SectionKey, string> = {
+  // The same builders, callable twice: a copied section renders with its own options, and the page
+  // keeps the original. The parameter shadows the outer `o` on purpose — every builder already reads
+  // `o`, so one function is all that separates a section from a copy of it.
+  const buildSections = (o: RenderOptions): Record<SectionKey, string> => ({
     hero: (() => {
       const html = `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}${o.hero === "overlay" ? " hero-overlay" : ""}${o.hero === "none" ? " hero-none" : ""}">
   <div class="hero-media">
@@ -717,7 +745,8 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   <a class="btn" href="${esc(upsellHref)}" rel="nofollow">${esc(T("upsell.cta"))}</a></div>
 </section>`
       : "",
-  };
+  });
+  const sections = buildSections(o);
 
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1066,7 +1095,19 @@ ${(() => {
 })()}
 <header class="top" data-block="header"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px" href="#order">${headerCta}</a></header>
 <div class="wrap">
-${o.order.map((key) => (key === "hero" ? withBlock("hero", sections.hero) + (o.order.includes("video") ? "" : withBlock("video", videoSection)) : withBlock(key, sections[key]))).join("\n")}
+${o.order
+  .map((id) => {
+    const base = baseSection(id);
+    // A copy renders the same builders with its own settings; everything it did not override stays
+    // the page's. `sections` is the page's own render, so the original never moves.
+    const overrides = o.instances?.[id];
+    const own = overrides ? buildSections({ ...o, ...overrides, order: o.order, instances: o.instances }) : sections;
+    const html = own[base] ?? "";
+    if (base !== "hero") return withBlock(id, html);
+    const videoOnPage = o.order.some((entry) => baseSection(entry) === "video");
+    return withBlock(id, html) + (videoOnPage ? "" : withBlock("video", videoSection));
+  })
+  .join("\n")}
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
 <a class="floatcta" id="floatcta" href="#order">${esc(T("float.cta"))}</a>
