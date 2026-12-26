@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderLanding, type RenderOptions } from "./render-options";
 import { CHECKOUTS } from "./options";
+import { IMPORTED, mappingFor } from "./imported";
 import type { LandingCopy, ProductFacts } from "./product";
 
 const facts: ProductFacts = {
@@ -148,4 +149,39 @@ describe("the submit button label", () => {
     const { html } = renderLanding(facts, { ...copy, ctas: [], texts: {} } as LandingCopy, bank, {});
     expect(html).toMatch(/type="submit">اطلبي دلوقتي</);
   });
+});
+
+// A field the catalogue calls "live" has to change the page. A setting that saves and does nothing is
+// worse than a setting that is not there: the merchant edits it and waits for a change that never comes.
+describe("every field the imported catalogue calls live changes the page", () => {
+  const samples: Record<string, unknown> = {
+    palette: "navy-gold",
+    font: "kufi",
+    fontSize: 19,
+    containerWidth: 900,
+    sectionPad: 30,
+    heroAlign: "center",
+    bgColor: "#fafafa",
+    inkColor: "#222222",
+    accentColor: "#123456",
+    badgeColor: "#7a1f1f",
+    h1Color: "#333333",
+    radius: 4,
+    buttonSize: "xl",
+    buttonRadius: "pill",
+  };
+  const fields = new Set(
+    IMPORTED.flatMap((group) => group.settings)
+      .map((setting) => mappingFor(setting.label))
+      .filter((field) => field.length > 0),
+  );
+
+  for (const field of fields) {
+    it(`${field} changes the html`, () => {
+      const base = renderLanding(facts, copy, bank, {}).html;
+      expect(samples[field], `no sample value for ${field}`).toBeDefined();
+      const changed = renderLanding(facts, copy, bank, { [field]: samples[field] } as Partial<RenderOptions>).html;
+      expect(changed).not.toBe(base);
+    });
+  }
 });

@@ -746,7 +746,7 @@ export default function StudioPage() {
         <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
           <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>إعدادات المنصتين (مستوردة)</p>
           <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 6px" }}>
-            {importedStats().settings} خيار في {importedStats().groups} مجموعة · مطبّق هنا: {importedStats().live} · غير مدعوم: {importedStats().unsupported}
+            {importedStats().settings} خيار في {importedStats().groups} مجموعة · مطبّق هنا: {importedStats().live} · مقفول بسببه: {importedStats().closed} · لسه من غير قرار: {importedStats().pending}
             {importedStats().unconfirmed ? ` · ${importedStats().unconfirmed} افتراضي غير مؤكد` : ""}
           </p>
           <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 6px" }}>
@@ -793,13 +793,14 @@ export default function StudioPage() {
                 {(openImported === group.key || settingsQuery.trim().length > 0) && (
                   <ul style={{ listStyle: "none", margin: 0, padding: "0 8px 6px" }}>
                     {group.settings.map((setting, i) => (
-                      <li key={`${group.key}-${i}`} style={{ display: "flex", gap: 6, alignItems: "center", padding: "2px 0", fontSize: 11 }}>
+                      <li key={`${group.key}-${i}`} style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", padding: "2px 0", fontSize: 11 }}>
                         <span style={{ flex: 1, direction: "ltr", textAlign: "right" }}>{setting.label}</span>
                         <span style={{ color: "#5a6472" }}>{setting.type}</span>
-                        <span style={{ borderRadius: 6, padding: "0 6px", background: setting.support === "live" ? "#e7f6ec" : "#f1f2f4", color: setting.support === "live" ? "#0b7a3b" : "#8b95a6" }}>
-                          {setting.support === "live" ? `مطبّق: ${setting.field}` : "غير مدعوم"}
+                        <span style={{ borderRadius: 6, padding: "0 6px", background: setting.support === "live" ? "#e7f6ec" : setting.support === "closed" ? "#fff5e5" : "#f1f2f4", color: setting.support === "live" ? "#0b7a3b" : setting.support === "closed" ? "#8a5a00" : "#8b95a6" }}>
+                          {setting.support === "live" ? `مطبّق: ${setting.field}` : setting.support === "closed" ? "مقفول — ليه سبب" : "لسه من غير قرار"}
                         </span>
                         {setting.unconfirmed && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 6, padding: "0 6px" }}>افتراضي غير مؤكد</span>}
+                        {setting.reason ? <span style={{ flexBasis: "100%", color: "#8a5a00", fontSize: 10 }}>{setting.reason}</span> : null}
                       </li>
                     ))}
                   </ul>
