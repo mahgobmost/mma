@@ -892,9 +892,64 @@ export default function StudioPage() {
     }
   };
 
+  const barButton = (fill: "solid" | "outline"): React.CSSProperties => ({
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 60,
+    padding: "12px 32px",
+    borderRadius: 16,
+    border: fill === "solid" ? "1px solid transparent" : "1px solid #343A40",
+    background: fill === "solid" ? "#343A40" : "#FFFFFF",
+    color: fill === "solid" ? "#FFFFFF" : "#343A40",
+    font: "inherit",
+    fontSize: 18,
+    fontWeight: 600,
+    cursor: "pointer",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+  });
+
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16, padding: 16, direction: "rtl", fontFamily: "Cairo, system-ui, sans-serif", minHeight: "100vh", background: "#f4f6fa" }}>
-      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { background: "#fff", borderRadius: 14, padding: 14, height: "fit-content", maxHeight: "94vh", overflow: "auto", flex: "1 1 320px", minWidth: 0, maxWidth: 380 }}>
+    <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "#131316", background: "#FFFFFF", minHeight: "100vh" }}>
+      {/* The editor's own top bar: save, preview, theme settings, the page being edited, and the two
+          widths. Everything under it keeps the behaviour it had — this is the shell, not a rewrite. */}
+      <header style={{ height: 93, display: "flex", alignItems: "center", gap: 12, padding: "0 24px", background: "#FFFFFF" }}>
+        <button type="button" onClick={() => save()} style={barButton("solid")}>
+          حفظ
+        </button>
+        <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={barButton("outline")}>
+          معاينة
+        </a>
+        <button type="button" onClick={() => { setOpenArea("identity"); setEasyMode(false); if (narrow) setSheetOpen(true); }} style={barButton("outline")}>
+          إعدادات الثيم
+        </button>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 60, padding: "0 16px", borderRadius: 16, border: "1px solid #E1E3E7", background: "#FBFBFB", fontSize: 15, color: "#343A40", whiteSpace: "nowrap" }}>
+          الصفحة
+          <input
+            value={sourceId}
+            onChange={(event) => setSourceId(event.target.value)}
+            aria-label="معرّف الصفحة المصدر"
+            style={{ width: 150, border: "none", background: "transparent", font: "inherit", fontSize: 12, direction: "ltr", color: "#343A40" }}
+          />
+        </label>
+        <div style={{ display: "flex", gap: 8, marginInlineStart: "auto" }}>
+          {[390, 1280].map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setWidth(option)}
+              aria-label={option === 390 ? "عرض موبايل" : "عرض ديسكتوب"}
+              style={{ width: 60, height: 60, borderRadius: 16, border: "1px solid " + (width === option ? "#343A40" : "#E1E3E7"), background: width === option ? "#343A40" : "#FFFFFF", color: width === option ? "#FFFFFF" : "#343A40", font: "inherit", fontSize: 13, cursor: "pointer", direction: "ltr" }}
+            >
+              {option === 390 ? "▯" : "▭"}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 0 }}>
+      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", borderInlineStart: "1px solid #E5E7EB", padding: 16, height: "calc(100vh - 93px)", maxHeight: "calc(100vh - 93px)", overflow: "auto", flex: "0 0 340px", minWidth: 0, maxWidth: 340, position: "sticky", top: 93 }}>
         {narrow ? (
           <button type="button" onClick={() => setSheetOpen((was) => !was)} style={{ width: "100%", minHeight: 44, marginBottom: 8, border: "1px solid #cfd6e4", background: "#f4f6fa", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}>
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
@@ -1596,7 +1651,7 @@ export default function StudioPage() {
               </div>
 </aside>
 
-      <main style={{ flex: "999 1 420px", minWidth: 0, marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 0 }}>
+      <main style={{ order: 2, flex: "1 1 1150px", minWidth: 0, padding: narrow ? 0 : 24, background: "#FFFFFF", marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {(narrow ? [320, 390] : [320, 390, 768, 1280]).map((option) => (
             <button
@@ -1797,7 +1852,13 @@ export default function StudioPage() {
       </main>
 
       {!narrow ? (
-        <section aria-label="شجرة الصفحة" style={{ background: "#fff", borderRadius: 14, padding: 12, width: 270, flex: "0 0 270px", maxHeight: "94vh", overflow: "auto" }}>
+        <section aria-label="شجرة الصفحة" style={{ order: 1, background: "#FFFFFF", borderInlineEnd: "1px solid #E5E7EB", padding: 16, width: 280, flex: "0 0 280px", maxHeight: "calc(100vh - 93px)", overflow: "auto", position: "sticky", top: 93 }}>
+          <SectionLibrary
+            order={orderList()}
+            onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
+            onAdd={(key, defaults) => commit({ ...values, ...defaults, order: [...orderList(), key] })}
+            onRemove={(key) => commit({ ...values, order: orderList().filter((item) => item !== key) })}
+          />
           <PageTree
             order={orderList()}
             values={values}
@@ -1806,6 +1867,7 @@ export default function StudioPage() {
           />
         </section>
       ) : null}
+      </div>
     </div>
   );
 }
