@@ -8,6 +8,7 @@ import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options"
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides } from "../../../../lib/landing/copy";
+import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { bankFromSlots } from "../preview/route";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,11 @@ export async function POST(request: Request) {
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
   const asked = body.activity ?? body.options?.activity ?? "";
   const options = applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Partial<RenderOptions>;
+
+  // The shipping table travels into the page at publish time: the published form has to charge what
+  // the store charges today, and the page stores its own copy of the numbers it was built with.
+  const rates = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", row.workspace_id);
+  if (!rates.error) options.shipping = rateMap(rates.data as ShippingRow[] | null);
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
   const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);

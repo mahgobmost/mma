@@ -1,12 +1,15 @@
 "use client";
 // An order taken on the phone, written the same way the landing form writes one: same fields, same
-// checks, same row. A merchant who takes an order by call must not have to invent a second system.
-import { useState } from "react";
+// checks, same row, and the same arithmetic — the unit price times the quantity, plus the delivery
+// price the merchant set for that governorate. Nothing here guesses a number: an empty unit price
+// leaves the total empty rather than inventing one.
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { GOVERNORATES } from "@/lib/orders/governorates";
+import { orderTotal, rateMap, rateValue, type ShippingRow } from "@/lib/orders/shipping";
 
 type Draft = {
   name: string;
@@ -14,10 +17,11 @@ type Draft = {
   governorate: string;
   address: string;
   quantity: string;
-  total: string;
+  unit: string;
+  notes: string;
 };
 
-const EMPTY: Draft = { name: "", phone: "", governorate: "", address: "", quantity: "1", total: "" };
+const EMPTY: Draft = { name: "", phone: "", governorate: "", address: "", quantity: "1", unit: "", notes: "" };
 
 function isPhone(value: string): boolean {
   return /^01[0125][0-9]{8}$/.test(value.trim());
@@ -27,8 +31,25 @@ function NewOrderPage() {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
+  const [rates, setRates] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const { supabase } = await import("@/lib/supabase");
+      const sb = supabase();
+      const { data: ws } = await sb.from("workspaces").select("id").limit(1).maybeSingle();
+      const workspaceId = (ws as { id?: string } | null)?.id;
+      if (!workspaceId) return;
+      const { data } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", workspaceId);
+      setRates(rateMap(data as ShippingRow[] | null));
+    })();
+  }, []);
+
+  const shipping = draft.governorate ? rateValue(rates[draft.governorate]) : 0;
+  const quantity = Number(draft.quantity);
+  const total = draft.unit.trim() === "" ? null : orderTotal(Number(draft.unit), quantity, shipping);
 
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
@@ -36,10 +57,10 @@ function NewOrderPage() {
     if (!isPhone(draft.phone)) next.phone = "رقم مصري ١١ رقم يبدأ بـ010/011/012/015";
     if (!draft.governorate) next.governorate = "اختار المحافظة";
     if (draft.address.trim().length < 10) next.address = "العنوان ١٠ حروف على الأقل";
-    const qty = Number(draft.quantity);
-    if (!Number.isFinite(qty) || qty < 1) next.quantity = "الكمية ١ على الأقل";
-    const total = Number(draft.total);
-    if (draft.total.trim() !== "" && (!Number.isFinite(total) || total < 0)) next.total = "الإجمالي رقم موجب";
+    if (!Number.isFinite(quantity) || quantity < 1) next.quantity = "الكمية ١ على الأقل";
+    if (draft.unit.trim() !== "" && (!Number.isFinite(Number(draft.unit)) || Number(draft.unit) < 0)) {
+      next.unit = "سعر الوحدة رقم موجب";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -50,8 +71,7 @@ function NewOrderPage() {
     setNote("");
     try {
       const { supabase } = await import("@/lib/supabase");
-      const qty = Number(draft.quantity);
-      const total = draft.total.trim() === "" ? null : Number(draft.total);
+      const qty = Math.floor(quantity);
       const { error } = await supabase().from("landing_orders").insert({
         name: draft.name.trim(),
         phone: draft.phone.trim(),
@@ -60,6 +80,8 @@ function NewOrderPage() {
         bundle: `${qty} عبوة`,
         status: "new",
         total,
+        shipping,
+        ...(draft.notes.trim() ? { notes: draft.notes.trim().slice(0, 500) } : {}),
       });
       if (error) {
         setNote(error.message);
@@ -108,10 +130,24 @@ function NewOrderPage() {
               {errors.quantity && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.quantity}</span>}
             </label>
             <label className="text-xs" style={{ fontWeight: 700, flex: "1 1 120px" }}>
-              الإجمالي (ج.م)
-              <input className="field-input" type="number" min={0} inputMode="numeric" value={draft.total} onChange={(e) => setDraft({ ...draft, total: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-              {errors.total && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.total}</span>}
+              سعر الوحدة (ج.م)
+              <input className="field-input" type="number" min={0} inputMode="decimal" dir="ltr" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
+              {errors.unit && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.unit}</span>}
             </label>
+          </div>
+          <label className="text-xs" style={{ fontWeight: 700 }}>
+            ملاحظات
+            <textarea className="field-input" rows={2} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
+          </label>
+          <div className="card" style={{ padding: 10, fontSize: 13, display: "grid", gap: 4 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span className="text-muted">الشحن{draft.governorate ? ` — ${draft.governorate}` : ""}</span>
+              <span dir="ltr">{draft.governorate ? (shipping === 0 ? "مجاني" : `${shipping} ج.م`) : "اختار المحافظة"}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
+              <span>الإجمالي</span>
+              <span dir="ltr">{total === null ? "اكتب سعر الوحدة" : `${total.toLocaleString("en-US")} ج.م`}</span>
+            </div>
           </div>
           <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "بيسجّل…" : "سجّل الأوردر"}</button>
           {note && <p className="text-xs" style={{ color: "var(--destructive)" }}>{note}</p>}

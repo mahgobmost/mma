@@ -3,7 +3,7 @@
 // shape, the policy shape and the palette are all chosen by the caller. Nothing factual is invented
 // here — the words come from the copy engine, the numbers from the product's own facts.
 import type { ProductFacts, LandingCopy } from "./product";
-import { GOVERNORATES } from "../orders/governorates";
+import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
 import {
@@ -82,6 +82,8 @@ export type RenderOptions = {
   offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
   /** The demo marker: shown unless the merchant turned it off. */
   showDemoBadge?: boolean;
+  /** The merchant's shipping table, governorate → price. A governorate missing here is free. */
+  shipping?: Record<string, number>;
   /** Measurement: the merchant's own pixels, fired only when she set them. */
   metaPixelId?: string; tiktokPixelId?: string; ga4Id?: string;
 };
@@ -151,12 +153,9 @@ export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
   return out;
 }
 
-// The 27 governorates, and what the store charges to each. The storefront says "free shipping to
-// every governorate", so every rate is zero until the merchant's real shipping table arrives; the
-// form reads this table rather than inventing a number.
-
-const SHIPPING: Array<[string, number]> = GOVERNORATES.map((g) => [g, 0]);
-const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
+// The 27 governorates, and what this store charges to each. The rates come from the merchant's own
+// table (`shipping_rates`, handed in through the options); a governorate she never priced is zero,
+// which the form prints as free shipping rather than inventing a number.
 
 export function renderLanding(
   facts: ProductFacts,
@@ -165,6 +164,8 @@ export function renderLanding(
   options: Partial<RenderOptions> = {},
 ): { html: string; gates: Array<{ gate: string; ok: boolean; note: string }> } {
   const o: RenderOptions = { ...DEFAULT_OPTIONS, ...options, order: normalizeOrder((options.order ?? DEFAULT_OPTIONS.order) as SectionKey[]) };
+  const SHIPPING = shippingRows(o.shipping);
+  const SHIP_MAP: Record<string, number> = Object.fromEntries(SHIPPING);
   // One reader for every page word: the merchant's own text when she wrote it, the shipped string otherwise.
   const T = (key: string, vars?: Record<string, string | number>) => pageText(copy, key, vars);
   const skin = THEME_CSS[o.theme] ?? THEME_CSS.a!;

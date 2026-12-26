@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { GOVERNORATES } from "./governorates";
+import { orderTotal, rateMap, rateValue, shippingRows } from "./shipping";
+
+describe("shipping", () => {
+  it("keeps a real rate and refuses a negative or unreadable one", () => {
+    expect(rateValue(45)).toBe(45);
+    expect(rateValue("45")).toBe(45);
+    expect(rateValue(-10)).toBe(0);
+    expect(rateValue(undefined)).toBe(0);
+    expect(rateValue("abc")).toBe(0);
+  });
+
+  it("maps rows by governorate", () => {
+    const map = rateMap([
+      { governorate: "القاهرة", price: 40 },
+      { governorate: "أسوان", price: 75 },
+    ]);
+    expect(map["القاهرة"]).toBe(40);
+    expect(map["أسوان"]).toBe(75);
+    expect(rateMap(null)).toEqual({});
+  });
+
+  it("lists every governorate, zero where the merchant set nothing", () => {
+    const rows = shippingRows({ القاهرة: 40 });
+    expect(rows).toHaveLength(GOVERNORATES.length);
+    expect(rows[0]).toEqual(["القاهرة", 40]);
+    expect(rows[1]).toEqual([GOVERNORATES[1], 0]);
+  });
+
+  it("adds the bundle price times quantity to the governorate's shipping", () => {
+    expect(orderTotal(699, 2, 45)).toBe(1443);
+    expect(orderTotal(699, 1, 0)).toBe(699);
+    expect(orderTotal(699, 0, 45)).toBe(744);
+  });
+});

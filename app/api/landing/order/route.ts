@@ -22,6 +22,11 @@ export async function POST(request: Request) {
   const landingId = String(body.landingId ?? "").trim();
   const orderId = String(body.orderId ?? "").trim();
   const total = Number(body.total ?? 0);
+  // The customer's own note, and the delivery amount that was added into `total`. Both are optional;
+  // an order that did not carry them keeps null rather than a zero that would read as "free".
+  const notes = String(body.notes ?? "").trim().slice(0, 500);
+  const shippingRaw = Number(body.shipping);
+  const shipping = body.shipping != null && Number.isFinite(shippingRaw) && shippingRaw >= 0 ? Math.round(shippingRaw) : null;
   if (!name || !phone || !governorate || !address) {
     return NextResponse.json({ ok: false, code: "missing_fields", message: "الاسم والموبايل والمحافظة والعنوان مطلوبين." }, { status: 400 });
   }
@@ -59,6 +64,8 @@ export async function POST(request: Request) {
       address,
       bundle,
       total: Number.isFinite(total) ? Math.round(total) : null,
+      ...(notes ? { notes } : {}),
+      ...(shipping === null ? {} : { shipping }),
     });
     if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
     return NextResponse.json({

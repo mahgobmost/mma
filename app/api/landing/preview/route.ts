@@ -7,6 +7,7 @@ import { renderLanding, type RenderOptions } from "../../../../lib/landing/rende
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides } from "../../../../lib/landing/copy";
+import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
 
@@ -107,11 +108,25 @@ export async function GET(request: Request) {
   const id = url.searchParams.get("id");
   if (!id) return new Response("missing id", { status: 400 });
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const read = await sb.from("landing_pages").select("body").eq("id", id).maybeSingle();
-  const body = (read.data as { body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null)?.body;
+  const read = await sb.from("landing_pages").select("workspace_id,body").eq("id", id).maybeSingle();
+  const page = read.data as { workspace_id?: string; body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null;
+  const body = page?.body;
   if (!body?.slots || !body?.facts) return new Response("source page not found", { status: 404 });
+
+  // The shipping table the form will show. The preview is opened by anyone holding the page id, so the
+  // rates are read with the service key when the environment has one — a preview must not disagree with
+  // the published page about what delivery costs. Without the key the rates stay at the page's own
+  // published numbers, which is what the merchant already saw.
+  const serviceKey = (process.env.SUPABASE_SERVICE_KEY ?? "").trim();
+  const reader = serviceKey ? createClient(SUPABASE_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) : sb;
+  let shipping: Record<string, number> | undefined;
+  if (page?.workspace_id) {
+    const rates = await reader.from("shipping_rates").select("governorate,price").eq("workspace_id", page.workspace_id);
+    if (!rates.error) shipping = rateMap(rates.data as ShippingRow[] | null);
+  }
+
   const slots = applyCopyOverrides(body.slots, Object.fromEntries(url.searchParams.entries()));
-  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), optionsFromParams(url.searchParams));
+  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...optionsFromParams(url.searchParams), shipping });
   const failed = gates.filter((g) => !g.ok);
   return new Response(html, {
     headers: {

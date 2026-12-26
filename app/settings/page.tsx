@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { GOVERNORATES } from "@/lib/orders/governorates";
+import { rateValue, type ShippingRow } from "@/lib/orders/shipping";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -17,6 +19,8 @@ function Settings() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // One price per governorate, as typed. Empty means zero, which the storefront prints as free.
+  const [ship, setShip] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +39,14 @@ function Settings() {
       if (r.value && typeof r.value.value === "number") map[r.key] = String(r.value.value);
     }
     setValues(map);
+
+    const { data: rates, error: rateErr } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", ws.id);
+    if (rateErr) setError(rateErr.message);
+    const shipMap: Record<string, string> = {};
+    for (const row of (rates ?? []) as ShippingRow[]) {
+      if (row?.governorate) shipMap[row.governorate] = String(rateValue(row.price));
+    }
+    setShip(shipMap);
     setLoading(false);
   }, []);
 
@@ -55,6 +67,15 @@ function Settings() {
         .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num } }, { onConflict: "workspace_id,key" });
       if (error) { setError(error.message); return; }
     }
+    const rows = GOVERNORATES.map((governorate) => ({
+      workspace_id: workspaceId,
+      governorate,
+      price: rateValue(ship[governorate] === "" || ship[governorate] === undefined ? 0 : ship[governorate]),
+      updated_at: new Date().toISOString(),
+    }));
+    const { error: shipErr } = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
+    if (shipErr) { setError(shipErr.message); return; }
+
     setNotice("اتحفظت الإعدادات.");
     load();
   }
@@ -82,6 +103,28 @@ function Settings() {
                   <input className="field-input mt-1" inputMode="numeric" dir="ltr" value={values[item.key] ?? ""}
                     onChange={(e) => setValues({ ...values, [item.key]: e.target.value })} />
                   <span className="mt-1 block text-xs text-muted">{item.hint}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2 className="mb-1">الشحن لكل محافظة</h2>
+            <p className="mb-3 text-xs text-muted">
+              السعر اللي بيتحسب على الأوردر حسب محافظة العميل. صفر معناها شحن مجاني، وتظهر كده في اللاندنج.
+              الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة.
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+              {GOVERNORATES.map((governorate) => (
+                <label key={governorate} className="text-sm">
+                  {governorate}
+                  <input
+                    className="field-input mt-1"
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={ship[governorate] ?? "0"}
+                    onChange={(e) => setShip({ ...ship, [governorate]: e.target.value })}
+                  />
                 </label>
               ))}
             </div>

@@ -18,6 +18,8 @@ type Order = {
   status: string;
   created_at: string;
   total: number | null;
+  shipping: number | null;
+  notes: string | null;
 };
 
 function OrderPage() {
@@ -33,7 +35,7 @@ function OrderPage() {
     const { supabase } = await import("@/lib/supabase");
     const { data, error: readError } = await supabase()
       .from("landing_orders")
-      .select("id,name,phone,governorate,address,bundle,status,created_at,total")
+      .select("id,name,phone,governorate,address,bundle,status,created_at,total,shipping,notes")
       .eq("id", id)
       .maybeSingle();
     if (readError) {
@@ -94,10 +96,13 @@ function OrderPage() {
                 <dd style={{ margin: 0 }}>{order.address}</dd>
                 <dt className="text-muted">العرض</dt>
                 <dd style={{ margin: 0 }}>{order.bundle || "—"}</dd>
+                <dt className="text-muted">الشحن</dt>
+                <dd style={{ margin: 0 }}>{order.shipping === null ? "مش مسجّل" : order.shipping === 0 ? "مجاني" : money(order.shipping)}</dd>
                 <dt className="text-muted">الإجمالي</dt>
                 <dd style={{ margin: 0 }}>{money(order.total)}</dd>
                 <dt className="text-muted">التاريخ</dt>
                 <dd style={{ margin: 0 }}>{new Date(order.created_at).toLocaleString("ar-EG")}</dd>
+                {order.notes && <><dt className="text-muted">ملاحظات</dt><dd style={{ margin: 0 }}>{order.notes}</dd></>}
               </dl>
             </div>
 
