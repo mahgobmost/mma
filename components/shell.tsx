@@ -76,7 +76,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         {STAGES.map((item) => <RailLink key={item.href} item={item} active={isStage(pathname, item.href)} onClick={onNavigate} />)}
       </nav>
       <div className="mt-2 border-t border-line pt-4">
-        <p className="mb-2 px-3 text-[11px] font-semibold text-muted">إعدادات</p>
+        <p className="mb-2 px-3 text-[11px] font-semibold text-muted">الحساب</p>
         <nav className="flex flex-col gap-1" aria-label="الإعدادات">
           {SETTINGS.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
         </nav>

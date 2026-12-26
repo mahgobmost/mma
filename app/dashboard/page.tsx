@@ -149,7 +149,7 @@ export default function DashboardPage() {
 
   return (
     <AuthGuard>
-      <Shell title="الأوردرات">
+      <Shell title="نظرة عامة">
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
         {[7, 30].map((option) => (
           <button key={option} onClick={() => setDays(option)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: days === option ? "#00163A" : "#fff", color: days === option ? "#fff" : "#00163A", font: "inherit", cursor: "pointer" }}>
