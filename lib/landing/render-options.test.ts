@@ -109,3 +109,14 @@ describe("the hero column rule", () => {
     expect(html).toContain(".hero-full>.hero-media>img{max-height:none;height:100%;object-fit:cover}");
   });
 });
+
+// A flex column does not shrink an item below its min-content, so one nowrap line made the hero
+// wider than the phone and the page clipped it. These three rules are what keep it inside.
+describe("the hero cannot be wider than the phone", () => {
+  it("lets the words and the picture shrink, and lets the price wrap", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain(".hero-full .hero-copy{order:1;width:100%;max-width:100%;min-width:0}");
+    expect(html).toContain("min-width:0;background:transparent");
+    expect(html).toContain(".hero-full .hero-copy .price{flex-wrap:wrap");
+  });
+});

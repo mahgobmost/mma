@@ -412,8 +412,12 @@ h2{font-size:22px;margin:0 0 12px}
 @media (min-width:900px){.slider{height:340px}}
 /* Hero: the product photo is the hero, inside a full-width light panel, the words below it. */
 .hero-full{position:relative;display:flex;flex-direction:column;padding:0}
-.hero-full .hero-media{position:relative;width:100%;background:transparent;border:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;order:2}
-.hero-full .hero-copy{order:1}
+/* A flex column will not shrink an item below its own min-content, so a price line that refuses to
+   wrap (nowrap numbers) made both the words and the picture 445px wide inside a 358px column, and the
+   page clipped them. min-width:0 lets them be as narrow as the screen, and the price row wraps. */
+.hero-full .hero-media{position:relative;width:100%;max-width:100%;min-width:0;background:transparent;border:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;order:2}
+.hero-full .hero-copy{order:1;width:100%;max-width:100%;min-width:0}
+.hero-full .hero-copy .price{flex-wrap:wrap;row-gap:4px}
 @media (min-width:900px){
   /* The words keep the wider column and the picture takes the rest, side by side, so the offer, the
      price and the button are all on the first screen of a laptop. A picture that fills the width by
