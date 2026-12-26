@@ -479,7 +479,7 @@ ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${es
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
 ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
 <div class="wrap">
-${o.order.map((key) => sections[key]).join("\n")}
+${o.order.map((key) => (key === "hero" ? sections.hero + videoSection : sections[key])).join("\n")}
 ${videoSection}
 </div>
 ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.me/${esc(facts.whatsapp)}" target="_blank" rel="noopener">${esc(T("footer.whatsapp"))}</a>` : ""}
