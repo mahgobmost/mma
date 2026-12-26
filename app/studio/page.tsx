@@ -18,6 +18,8 @@ function label(text: string) {
 function Control({ field, value, onChange }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
+  const dragBox = useRef<HTMLDivElement | null>(null);
   const [over, setOver] = useState<number | null>(null);
   if (field.type === "select") {
     return (
@@ -66,53 +68,75 @@ function Control({ field, value, onChange }: { field: Field; value: string | num
       next.splice(to, 0, item!);
       onChange(next);
     };
+    // Where the row would land: the slot nearest the finger, so a drop always snaps into a gap
+    // instead of guessing between two rows. The line drawn there is the alignment guide.
+    const slotAt = (y: number) => {
+      const rows = Array.from(dragBox.current?.querySelectorAll<HTMLElement>("[data-order-row]") ?? []);
+      for (let k = 0; k < rows.length; k++) {
+        const rect = rows[k]!.getBoundingClientRect();
+        if (y < rect.top + rect.height / 2) return k;
+      }
+      return rows.length;
+    };
     const labels: Record<string, string> = { hero: "الهيرو", features: "المميزات", box: "إيه في العلبة", specs: "المواصفات", proof: "التقييمات", trust: "الثقة", order: "الفورم", faq: "الأسئلة", policy: "السياسات" };
+    const line = (key: string) => (
+      <div key={key} style={{ height: 3, margin: "1px 0", borderRadius: 2, background: "#00163A", boxShadow: "0 0 0 2px #dfe8ff" }} />
+    );
     return (
-      <div>
+      <div
+        ref={dragBox}
+        onPointerMove={(e) => {
+          if (dragging === null) return;
+          e.preventDefault();
+          setDropAt(slotAt(e.clientY));
+        }}
+        onPointerUp={() => {
+          if (dragging !== null && dropAt !== null) {
+            const to = dropAt > dragging ? dropAt - 1 : dropAt;
+            dragTo(dragging, to);
+          }
+          setDragging(null);
+          setDropAt(null);
+        }}
+        onPointerCancel={() => {
+          setDragging(null);
+          setDropAt(null);
+        }}
+      >
         {list.map((key, i) => (
-          <div
-            key={key}
-            draggable
-            onDragStart={(e) => {
-              setDragging(i);
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", String(i));
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(i);
-            }}
-            onDragLeave={() => setOver((v) => (v === i ? null : v))}
-            onDrop={(e) => {
-              e.preventDefault();
-              const from = dragging ?? Number(e.dataTransfer.getData("text/plain"));
-              dragTo(from, i);
-              setDragging(null);
-              setOver(null);
-            }}
-            onDragEnd={() => {
-              setDragging(null);
-              setOver(null);
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "5px 6px",
-              borderBottom: "1px solid #eef1f6",
-              borderRadius: 8,
-              background: over === i && dragging !== null ? "#eaf1ff" : "#fff",
-              opacity: dragging === i ? 0.45 : 1,
-              cursor: "grab",
-            }}
-          >
-            <span style={{ color: "#8b95a6", fontSize: 14, lineHeight: 1 }} title="اسحبي من هنا">⋮⋮</span>
-            <button onClick={() => move(i, -1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↑</button>
-            <button onClick={() => move(i, 1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↓</button>
-            <span style={{ fontSize: 13 }}>{labels[key] ?? key}</span>
+          <div key={key}>
+            {dragging !== null && dropAt === i && line("line-" + key)}
+            <div
+              data-order-row={key}
+              onPointerDown={(e) => {
+                if ((e.target as HTMLElement).closest("button")) return;
+                (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+                setDragging(i);
+                setDropAt(i);
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "5px 6px",
+                borderBottom: "1px solid #eef1f6",
+                borderRadius: 8,
+                background: dragging === i ? "#eaf1ff" : "#fff",
+                opacity: dragging === i ? 0.55 : 1,
+                cursor: "grab",
+                touchAction: dragging === i ? "none" : "auto",
+                userSelect: "none",
+              }}
+            >
+              <span style={{ color: "#8b95a6", fontSize: 14, lineHeight: 1, touchAction: "none" }} title="اسحبي من هنا">⋮⋮</span>
+              <button onClick={() => move(i, -1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↑</button>
+              <button onClick={() => move(i, 1)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, width: 26, cursor: "pointer" }}>↓</button>
+              <span style={{ fontSize: 13 }}>{labels[key] ?? key}</span>
+            </div>
           </div>
         ))}
-        <small style={{ color: "#5a6472" }}>اسحبي أي سطر وارميه فوق التاني — الترتيب بيتحفظ مع الإعدادات</small>
+        {dragging !== null && dropAt === list.length && line("line-end")}
+        <small style={{ color: "#5a6472" }}>اسحبي أي سطر (باللمس أو بالماوس) وحطيه في المكان اللي عايزاه — الخط الغامق بيوريكي مكان الوقوع بالظبط، والترتيب بيتحفظ مع الإعدادات</small>
       </div>
     );
   }
