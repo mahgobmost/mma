@@ -897,14 +897,14 @@ export default function StudioPage() {
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    height: 60,
-    padding: "12px 32px",
-    borderRadius: 16,
+    height: narrow ? 44 : 60,
+    padding: narrow ? "0 12px" : "12px 32px",
+    borderRadius: narrow ? 12 : 16,
     border: fill === "solid" ? "1px solid transparent" : "1px solid #343A40",
     background: fill === "solid" ? "#343A40" : "#FFFFFF",
     color: fill === "solid" ? "#FFFFFF" : "#343A40",
     font: "inherit",
-    fontSize: 18,
+    fontSize: narrow ? 14 : 18,
     fontWeight: 600,
     cursor: "pointer",
     textDecoration: "none",
@@ -915,7 +915,7 @@ export default function StudioPage() {
     <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "#131316", background: "#FFFFFF", minHeight: "100vh" }}>
       {/* The editor's own top bar: save, preview, theme settings, the page being edited, and the two
           widths. Everything under it keeps the behaviour it had — this is the shell, not a rewrite. */}
-      <header style={{ height: 93, display: "flex", alignItems: "center", gap: 12, padding: "0 24px", background: "#FFFFFF" }}>
+      <header style={{ height: narrow ? 64 : 93, display: "flex", alignItems: "center", gap: narrow ? 6 : 12, padding: narrow ? "0 10px" : "0 24px", background: "#FFFFFF", overflowX: "hidden" }}>
         <button type="button" onClick={() => save()} style={barButton("solid")}>
           حفظ
         </button>
@@ -925,7 +925,7 @@ export default function StudioPage() {
         <button type="button" onClick={() => { setOpenArea("identity"); setEasyMode(false); if (narrow) setSheetOpen(true); }} style={barButton("outline")}>
           إعدادات الثيم
         </button>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 60, padding: "0 16px", borderRadius: 16, border: "1px solid #E1E3E7", background: "#FBFBFB", fontSize: 15, color: "#343A40", whiteSpace: "nowrap" }}>
+        <label style={{ display: narrow ? "none" : "inline-flex", alignItems: "center", gap: 8, height: 60, padding: "0 16px", borderRadius: 16, border: "1px solid #E1E3E7", background: "#FBFBFB", fontSize: 15, color: "#343A40", whiteSpace: "nowrap" }}>
           الصفحة
           <input
             value={sourceId}
@@ -941,7 +941,7 @@ export default function StudioPage() {
               type="button"
               onClick={() => setWidth(option)}
               aria-label={option === 390 ? "عرض موبايل" : "عرض ديسكتوب"}
-              style={{ width: 60, height: 60, borderRadius: 16, border: "1px solid " + (width === option ? "#343A40" : "#E1E3E7"), background: width === option ? "#343A40" : "#FFFFFF", color: width === option ? "#FFFFFF" : "#343A40", font: "inherit", fontSize: 13, cursor: "pointer", direction: "ltr" }}
+              style={{ width: narrow ? 44 : 60, height: narrow ? 44 : 60, borderRadius: narrow ? 12 : 16, border: "1px solid " + (width === option ? "#343A40" : "#E1E3E7"), background: width === option ? "#343A40" : "#FFFFFF", color: width === option ? "#FFFFFF" : "#343A40", font: "inherit", fontSize: 13, cursor: "pointer", direction: "ltr" }}
             >
               {option === 390 ? "▯" : "▭"}
             </button>
