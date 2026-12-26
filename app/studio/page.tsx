@@ -13,6 +13,7 @@ import { TEMPLATES } from "@/lib/landing/templates";
 import { sentence } from "@/lib/ui/messages";
 import { auditFor, describe as say } from "@/lib/landing/a11y";
 import { toIsoDate } from "@/lib/landing/datetime";
+import PageTree from "@/components/studio/PageTree";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
@@ -1468,6 +1469,16 @@ export default function StudioPage() {
         </div>
       </aside>
 
+      {!narrow ? (
+        <section aria-label="شجرة الصفحة" style={{ background: "#fff", borderRadius: 14, padding: 12, width: 270, flex: "0 0 270px", maxHeight: "94vh", overflow: "auto" }}>
+          <PageTree
+            order={orderList()}
+            values={values}
+            onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
+            onMove={moveBlock}
+          />
+        </section>
+      ) : null}
       <main style={{ flex: "999 1 420px", minWidth: 0, marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {(narrow ? [320, 390] : [320, 390, 768, 1280]).map((option) => (
