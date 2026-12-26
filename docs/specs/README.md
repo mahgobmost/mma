@@ -24,7 +24,7 @@
 | `00_MASTER_INSTRUCTIONS` | `lib/runs/execute.ts` (`contractInstruction`) + `lib/runs/stage-orders.ts` | منفّذ: العقد والقواعد في كل مرحلة |
 | `01_SYSTEM_VISION` | `README.md` + `lib/chain/workflow.ts` | منفّذ كنص وكتسلسل ٩ مراحل |
 | `02_SYSTEM_ARCHITECTURE` (٩ محركات) | `lib/runs` · `lib/brain` · `lib/ai` · `lib/dsl` · `lib/jobs` · `lib/gateway` · `lib/obs` | ٧ من ٩ كوحدات مستقلة |
-| `03_DATABASE_SCHEMA` | `supabase/migrations` (٦١ ميجريشن · ٥٧ جدول) | منفّذ |
+| `03_DATABASE_SCHEMA` | `supabase/migrations` (٦٢ ميجريشن · ٥٨ جدول) | منفّذ |
 | `04_BRAND_BRAIN_SPEC` | `lib/brand-brain/catalog.ts` (٩٣ حقل · ١٦ قسم) + `bb_write()` | منفّذ |
 | `05_FRAMEWORK_LIBRARY` | `lib/skills/data/frameworks.json` + `lib/runs/rubrics.ts` | جزئي: المكتبة موجودة كبيانات، والاختيار بسبب لسه مش إلزامي في كل مرحلة |
 | `06_AGENT_CONTRACTS` | `lib/runs/output-contract.ts` + `stage-orders.ts` | منفّذ: ١٣ حقل + ٧ أسئلة تقييم ذاتي (اختيارية) |

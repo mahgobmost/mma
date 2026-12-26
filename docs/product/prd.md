@@ -1,6 +1,6 @@
 # PRD — Mahgoub Marketing Agents
 
-**النسخة:** مطابقة للكود على `main` عند `9ca7b8c` (ميجريشنات `0001`→`0061`، **٥٧** جدول، **٥٣** شاشة، **٢٤** مجموعة مسارات API في ٣٤ ملف راوت).
+**النسخة:** مطابقة للكود على `main` عند `882949d` (ميجريشنات `0001`→`0062`، **٥٨** جدول، **٥٣** شاشة، **٢٤** مجموعة مسارات API في ٣٤ ملف راوت).
 **مبدأ المستند:** كل بند هنا مربوط بحاجة موجودة في الريبو أو مرفوض بسبب مكتوب. مفيش وصف لطموح مش متبني، ومفيش رقم من غير مصدره.
 
 ---
@@ -52,7 +52,7 @@
 
 ## ٦. الموديل
 
-٥٧ جدول في ٦١ ميجريشن. المحاور:
+٥٨ جدول في ٦٢ ميجريشن. المحاور:
 
 - **المنظمة والفريق:** `organizations` · `workspaces` · `memberships` · `roles` · `permissions` · `role_permissions` · `org_members` · `organization_settings` · `organization_api_keys` · `organization_flags`
 - **المعرفة:** `brand_brain_sections` · `brand_brain_fields` · `brand_brain_field_defs` · `brand_brain_versions` · `brand_brain_proposals` · `brand_brain_conflicts` · `frameworks` · `vocab_values` · `ceo_memory` · `playbooks`

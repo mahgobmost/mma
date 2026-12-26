@@ -80,7 +80,7 @@
 | ٦٢ | LEAD SOFTWARE ENGINEER (مفيش prototypes) | تم | `lib/runs/execute.ts` — غياب المفتاح فشل مسمّى (`no_model_key`) |
 | ٦٣ | APP ROUTE TREE | تم | `/clients` و`/onboarding` اتبنوا، والشجرة كلها موجودة في `app/` |
 | ٦٤ | CORE TABLES | تم | `supabase/migrations/0002_enterprise.sql` + `0008_agents_runs.sql` |
-| ٦٥ | RLS EVERYWHERE | تم | `lib/security/checks.test.ts` — بيتأكد آليًا إن كل جدول بيفعّل RLS في نفس الميجريشن |
+| ٦٥ | RLS EVERYWHERE | تم | `lib/security/checks.test.ts` — بيتأكد آليًا إن كل جدول من الـ٥٨ بيفعّل RLS في نفس الميجريشن |
 | ٦٦ | DESIGN LANGUAGE (minimal · premium · fast) | تم | `lib/design/tokens.ts` (مقاييس · أدوار لون · حالات · ١٠ قواعد) + تست انحراف على `globals.css` + `docs/design/language.md`؛ التباين متحكم فيه من قبل |
 | ٦٧ | VISUAL WORKFLOW BUILDER | تم | `app/workflow` — عُقد وسحب وتوصيل، والحكم على الرسمة من `lib/chain/builder.ts` |
 | ٦٨ | AGENT BUILDING STANDARD | تم | `docs/prompts/README.md` + `lib/runs/stage-orders.ts` + `/builder` |

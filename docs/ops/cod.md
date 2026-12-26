@@ -13,6 +13,8 @@
 
 ## الحركة
 
+**تنبيه على مسارين للكتابة:** الانتقالات والتواريخ و`ship_attempts` بيتكتبوا من `POST /api/orders/status` بس. شاشة `/orders/[id]` بتكتب `status` مباشرة على الصف من غير ما تعدّي على المسار ده — يعني من الشاشة ينفع تنقل من `new` لـ`delivered`، والتواريخ و`ship_attempts` مش بتتكتب، فـ«الشحن المكرر» بيفضل `null`. والشاشة بتستخدم `canceled` والمسار بيكتب `cancelled`.
+
 `POST /api/orders/status` بجسم `{ orderId, status, courier?, codCollected? }` وتوكن المستخدم. الأخطاء بتسمّي نفسها: `not_authenticated` · `bad_body` · `missing_order` · `missing_status` · `order_read_failed` · `order_not_found` · `unknown_status` · `unknown_current_status` · `already_in_status` · `illegal_transition` · `status_write_failed` · `status_changed_elsewhere`.
 
 الكتابة مشروطة بالحالة اللي اتقرت (`eq("status", …)`) — لو الأوردر اتحرك من مكان تاني بين القراية والكتابة، الرد `status_changed_elsewhere` بدل ما يكتب فوق حالة أحدث.
