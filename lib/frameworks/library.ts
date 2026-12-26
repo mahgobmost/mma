@@ -124,7 +124,10 @@ export const STRATEGY_FRAMEWORKS: StrategyFramework[] = [
   },
 ];
 
-/** The two sets together: 9 strategy entries written here, 60 copy entries from the owner's file. */
+/** The copy frameworks this module names, exported so a test can state the sum instead of a number. */
+export { COPY_FRAMEWORKS };
+
+/** The two sets together: 9 strategy entries written here, plus every copy framework in the corpus. */
 export const LIBRARY_SIZE = STRATEGY_FRAMEWORKS.length + COPY_FRAMEWORKS.length;
 
 /** The same spelling tolerance the framework reason uses: أ/ا, ة/ه, ى/ي, and case. */

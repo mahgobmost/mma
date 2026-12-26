@@ -25,7 +25,7 @@ import newFrameworks from "../../data/corpus/frameworks.json";
 import newCliches from "../../data/corpus/cliche_blacklist.json";
 import newPlatforms from "../../data/corpus/platform_rules.json";
 
-import { normalizeArabic } from "../skills/library";
+import { normalizeArabic } from "../text/arabic";
 
 export type Hook = {
   id: string;

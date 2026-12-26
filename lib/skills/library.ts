@@ -16,13 +16,12 @@
 // Platform numbers are advisory and change, so they are data with an override: set
 // PLATFORM_RULES_JSON (a JSON object keyed by platform id, e.g. {"pr-instagram":{"note":"..."}})
 // to adjust them without touching code.
-import hooksData from "../../data/corpus/archive-2026-12-25/hooks.json";
-import anglesData from "../../data/corpus/archive-2026-12-25/angles.json";
-import frameworksData from "../../data/corpus/archive-2026-12-25/frameworks.json";
-import segmentsData from "../../data/corpus/archive-2026-12-25/segments.json";
-import objectionsData from "../../data/corpus/archive-2026-12-25/objections.json";
 import platformData from "../../data/corpus/archive-2026-12-25/platform_rules.json";
-import clicheData from "../../data/corpus/archive-2026-12-25/cliche_blacklist.json";
+// The six lists the generator writes from come from the merged corpus, not from one batch of it:
+// the 26 December batch added 300 hooks and 163 clichés that a page could never have used before.
+// The platform rules stay on their own file until their shape is merged too.
+import { normalizeArabic } from "../text/arabic";
+import { ANGLES as CORPUS_ANGLES, CLICHES as CORPUS_CLICHES, FRAMEWORKS as CORPUS_FRAMEWORKS, HOOKS as CORPUS_HOOKS, OBJECTIONS as CORPUS_OBJECTIONS, SEGMENTS as CORPUS_SEGMENTS } from "../corpus";
 
 export type HookItem = {
   id: string;
@@ -119,13 +118,13 @@ export type ClicheItem = {
   when_it_backfires?: string;
 };
 
-export const HOOKS = (hooksData as { items: HookItem[] }).items;
-export const ANGLES = (anglesData as { items: AngleItem[] }).items;
-export const FRAMEWORKS = (frameworksData as { items: FrameworkItem[] }).items;
-export const SEGMENTS = (segmentsData as { items: SegmentItem[] }).items;
-export const OBJECTIONS = (objectionsData as { items: ObjectionItem[] }).items;
+export const HOOKS = CORPUS_HOOKS as unknown as HookItem[];
+export const ANGLES = CORPUS_ANGLES as unknown as AngleItem[];
+export const FRAMEWORKS = CORPUS_FRAMEWORKS as unknown as FrameworkItem[];
+export const SEGMENTS = CORPUS_SEGMENTS as unknown as SegmentItem[];
+export const OBJECTIONS = CORPUS_OBJECTIONS as unknown as ObjectionItem[];
 export const PLATFORMS = (platformData as unknown as { platforms: PlatformItem[] }).platforms;
-export const CLICHES = (clicheData as { items: ClicheItem[] }).items;
+export const CLICHES = CORPUS_CLICHES as unknown as ClicheItem[];
 
 /** Counted from the files themselves, so a claim about the library is always the real number. */
 export const LIBRARY = {
@@ -349,18 +348,9 @@ export function combine(pools: Pools, index: number): Combo {
 }
 
 /** Arabic is written several ways; a cliché has to be caught however it is spelled. */
-export function normalizeArabic(text: string): string {
-  return text
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ؤ/g, "و")
-    .replace(/ئ/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+// The spelling rules live in one place both this library and the corpus can import, so the two
+// modules never import each other. Imported here as well as re-exported: the library uses it itself.
+export { normalizeArabic };
 
 const NORMALIZED_CLICHES = CLICHES.map((c) => ({ item: c, norm: normalizeArabic(c.cliche_ar) })).filter((c) => c.norm.length >= 5);
 

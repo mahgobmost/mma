@@ -1,6 +1,7 @@
 // The framework layer over the owner's own data file: names, lookups, and the switch.
 import { describe, expect, it } from "vitest";
 import {
+  COPY_FRAMEWORKS,
   LIBRARY_SIZE,
   frameworkBrief,
   frameworkByName,
@@ -15,9 +16,13 @@ import {
 import { frameworkChoiceErrors } from "../runs/framework-choice";
 
 describe("the library joins the two sets instead of copying either", () => {
-  it("counts the 9 strategy entries written here plus the owner's 60 copy entries", () => {
+  it("counts the 9 strategy entries written here plus every copy framework in the corpus", () => {
+    // The copy frameworks are the merged corpus (the owner's 25 December file plus the 26 December
+    // batch, deduplicated), so the count follows the data: nine strategies written here, plus
+    // whatever the corpus holds. What must hold is the sum, not a number frozen from one batch.
     expect(STRATEGY_FRAMEWORKS.length).toBe(9);
-    expect(LIBRARY_SIZE).toBe(69);
+    expect(COPY_FRAMEWORKS.length).toBeGreaterThan(0);
+    expect(LIBRARY_SIZE).toBe(STRATEGY_FRAMEWORKS.length + COPY_FRAMEWORKS.length);
     expect(libraryNames()).toContain("SWOT");
     expect(libraryNames()).toContain("JTBD");
     expect(libraryNames()).toContain("AIDA");
@@ -71,8 +76,9 @@ describe("the switch", () => {
 
   it("hands the model every name and the rule that a name outside the list is not a framework", () => {
     const lines = libraryLines().join("\n");
-    expect(lines).toContain("69");
-    expect(lines).toContain("60 كوبي");
+    // The line states the real numbers, whatever they are today: the size and the copy count.
+    expect(lines).toContain(String(LIBRARY_SIZE));
+    expect(lines).toContain(`${COPY_FRAMEWORKS.length} كوبي`);
     expect(lines).toContain("مكتبة الفريموركات");
     expect(lines).toContain("SWOT");
     expect(lines).toContain("missing_information");

@@ -12,7 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
-import { ALLOWED_NUMBERS, consistency, guardCopy, repairCliches, repairNumbers, type Copy } from "../../../lib/copy/guard";
+import { consistency, guardCopy, repairCliches, repairNumbers, type Copy } from "../../../lib/copy/guard";
 import { similarity } from "../../../lib/copy/variety";
 import { SHAPE_SHARE_MAX, clicheShare, fingerprint, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
 import { LIBRARY, combine, platformGuidance, retrieve, type Combo } from "../../../lib/skills/library";
@@ -178,7 +178,9 @@ export async function POST(request: Request) {
         .filter((n) => n.length > 0 && n.length <= 7),
     ),
   );
-  const allowedNumbers = Array.from(new Set([...ALLOWED_NUMBERS, ...brainNumbers]));
+  // Only the numbers the product itself carries. The hardcoded fallback list is gone: it let a copy
+  // say 1949 or 50 with no source, which is exactly the number the owner refuses to publish.
+  const allowedNumbers = brainNumbers;
 
   const productWords = (row.product_name ?? "").match(/[\u0600-\u06FF]+/g) ?? [];
   const gender: Gender = /(ة|ه)$/.test(productWords[0] ?? "") ? "f" : "m";
