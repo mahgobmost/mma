@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const BASE = process.argv[2] ?? "https://mma.mahgobmost.workers.dev";
-const ROUTES = ["/", "/studio", "/l/4df73885-d447-47a2-ae82-4233c42c7c42"];
+const ROUTES = ["/", "/studio", "/l/4df73885-d447-47a2-ae82-4233c42c7c42", "/l/c7c62fe3-1c36-48bd-8a2c-2368297fb252"];
 const WIDTHS = [390, 1280];
 const CRASH = ["الشاشة وقعت", "Minified React error", "Application error"];
 
