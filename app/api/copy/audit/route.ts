@@ -10,7 +10,7 @@ import { consistency, guardCopy } from "../../../../lib/copy/guard";
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
 
 /** Says which code answered, so a stale deploy cannot pass for a fix. */
-const AUDIT_CODE = "audit-2";
+const AUDIT_CODE = "audit-3";
 
 export const dynamic = "force-dynamic";
 
@@ -34,15 +34,23 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb.from("copy_drafts").select("id,hook,body,cta,core_promise,violations").eq("project_id", projectId).limit(500);
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
-  const rows = (read.data ?? []) as Array<{ id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[] }>;
-  if (rows.length === 0) return NextResponse.json({ ok: false, code: "no_copies", message: "مفيش كوبيز متخزنة." }, { status: 409 });
+  // Ids first: reading every stored copy back in one answer is what took this route over the
+  // Worker's CPU limit before it checked a single row. The window's rows are read after the window
+  // is known.
+  const read = await sb.from("copy_drafts").select("id").eq("project_id", projectId).limit(500);
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message, route: AUDIT_CODE }, { status: 400 });
+  const allIds = ((read.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+  if (allIds.length === 0) return NextResponse.json({ ok: false, code: "no_copies", message: "مفيش كوبيز متخزنة.", route: AUDIT_CODE }, { status: 409 });
 
   // 274 stored copies, up to two writes each: the free Worker dies at 50 subrequests and the rest of
   // the catalogue is never re-checked while the route still answers "ok". So a call is a window.
-  const window = batchWindow(rows.length, body.offset ?? 0, body.limit ?? 0);
-  const slice = rows.slice(window.offset, window.offset + window.count);
+  const window = batchWindow(allIds.length, body.offset ?? 0, body.limit ?? 0);
+  const windowIds = allIds.slice(window.offset, window.offset + window.count);
+  const sliceRead = windowIds.length
+    ? await sb.from("copy_drafts").select("id,hook,body,cta,core_promise,violations").in("id", windowIds)
+    : { data: [], error: null };
+  if (sliceRead.error) return NextResponse.json({ ok: false, code: "read_failed", message: sliceRead.error.message, route: AUDIT_CODE }, { status: 400 });
+  const slice = (sliceRead.data ?? []) as Array<{ id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[] }>;
 
   const promiseRead = await sb.from("brand_brain_fields").select("value").eq("project_id", projectId).eq("section_key", "messaging").eq("field_key", "core_message").maybeSingle();
   const corePromise = typeof promiseRead.data?.value === "string" ? promiseRead.data.value : "";
@@ -79,7 +87,7 @@ export async function POST(request: Request) {
     code: AUDIT_CODE,
     offset: window.offset,
     limit: window.limit,
-    total: rows.length,
+    total: allIds.length,
     checked: copies.length,
     done: window.done,
     nextOffset: window.nextOffset,

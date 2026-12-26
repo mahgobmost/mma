@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 /** Bumped whenever this route changes: the response says which code answered, so a deploy that did
  * not reach the route cannot pass for a fixed bug. */
-const SYNC_CODE = "sync-4";
+const SYNC_CODE = "sync-5";
 
 type PriceState = { storeUrl?: string; priceCheckedAt?: string; priceStale?: boolean; priceFailures?: number; priceFailedAt?: string };
 type Body = { facts?: ProductFacts & PriceState; slots?: LandingCopy; options?: Partial<RenderOptions> };
@@ -34,16 +34,22 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const list = await sb.from("landing_pages").select("id,body").order("created_at", { ascending: false }).limit(300);
+  // Ids only. Reading every page's stored HTML back in one answer is what took this route over the
+  // free Worker's CPU limit — it answered 503 before it read a single store page. The window's rows
+  // are fetched after the window is known.
+  const list = await sb.from("landing_pages").select("id").order("created_at", { ascending: false }).limit(300);
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message, route: SYNC_CODE }, { status: 400 });
 
   const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string }> = [];
   const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0 };
-  // Only pages that can be synced count towards the catalogue, so "8 of 35" is a number the merchant
-  // can check, not a number that includes rows the run skips.
-  const catalogue = ((list.data ?? []) as Array<{ id: string; body: Body }>).filter((row) => row.body?.facts && row.body?.slots);
-  const window = batchWindow(catalogue.length, asked.offset ?? 0, asked.limit ?? 0);
-  const batch = catalogue.slice(window.offset, window.offset + window.count);
+  const allIds = ((list.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+  const window = batchWindow(allIds.length, asked.offset ?? 0, asked.limit ?? 0);
+  const windowIds = allIds.slice(window.offset, window.offset + window.count);
+  const bodies = windowIds.length
+    ? await sb.from("landing_pages").select("id,body").in("id", windowIds)
+    : { data: [], error: null };
+  if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: SYNC_CODE }, { status: 400 });
+  const batch = ((bodies.data ?? []) as Array<{ id: string; body: Body }>).filter((row) => row.body?.facts && row.body?.slots);
   for (const row of batch) {
     // The catalogue filter is a runtime fact, not something the compiler can see, so the shape is
     // narrowed once here instead of asserted on every line below.
@@ -117,7 +123,7 @@ export async function POST(request: Request) {
     code: SYNC_CODE,
     offset: window.offset,
     limit: window.limit,
-    total: catalogue.length,
+    total: allIds.length,
     checked: report.length,
     done: window.done,
     nextOffset: window.nextOffset,

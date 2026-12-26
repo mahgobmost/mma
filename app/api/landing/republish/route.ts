@@ -13,7 +13,10 @@ import { applyActivity } from "../../../../lib/landing/activities";
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
 
 /** Says which code answered, so a stale deploy cannot pass for a fix. */
-const REPUBLISH_CODE = "republish-2";
+const REPUBLISH_CODE = "republish-3";
+
+/** A page is rendered here, not just copied: three renders fit the free Worker's CPU budget. */
+const REPUBLISH_BATCH = 3;
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { bankFromSlots } from "../preview/route";
@@ -62,18 +65,25 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  // Every page the caller is allowed to read. Row-level security decides what "every" means here.
+  // Only the ids first. Pulling every page's stored HTML back in one answer is what put this route
+  // over the Worker's CPU limit before it rendered a single page; the ids are cheap and the bodies
+  // are read for the window alone.
   const pages = only.length
-    ? await sb.from("landing_pages").select("id,workspace_id,body").in("id", only).limit(500)
-    : await sb.from("landing_pages").select("id,workspace_id,body").order("created_at", { ascending: true }).limit(500);
-  if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: pages.error.message }, { status: 400 });
+    ? await sb.from("landing_pages").select("id").in("id", only).limit(500)
+    : await sb.from("landing_pages").select("id").order("created_at", { ascending: true }).limit(500);
+  if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: pages.error.message, route: REPUBLISH_CODE }, { status: 400 });
 
-  const allRows = (pages.data ?? []) as Array<{ id: string; workspace_id: string; body: StoredBody | null }>;
+  const allIds = ((pages.data ?? []) as Array<{ id: string }>).map((row) => row.id);
   // A whole-catalogue republish is one write per page: at 500 rows the free Worker dies partway and
   // the pages after the cut keep their old HTML while the route still answers "ok". A call is a
   // window; the caller walks it.
-  const window = batchWindow(allRows.length, asked.offset ?? 0, asked.limit ?? 0);
-  const rows = allRows.slice(window.offset, window.offset + window.count);
+  const window = batchWindow(allIds.length, asked.offset ?? 0, asked.limit ?? REPUBLISH_BATCH);
+  const windowIds = allIds.slice(window.offset, window.offset + window.count);
+  const bodies = windowIds.length
+    ? await sb.from("landing_pages").select("id,workspace_id,body").in("id", windowIds)
+    : { data: [], error: null };
+  if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: REPUBLISH_CODE }, { status: 400 });
+  const rows = (bodies.data ?? []) as Array<{ id: string; workspace_id: string; body: StoredBody | null }>;
   const ratesByWorkspace = new Map<string, Record<string, number>>();
   const skipped: Skipped[] = [];
   const updated: string[] = [];
@@ -149,7 +159,7 @@ export async function POST(request: Request) {
       done: window.done,
       nextOffset: window.nextOffset,
       budget: { subrequests: worstCaseSubrequests(window.count) },
-      catalogue: allRows.length,
+      catalogue: allIds.length,
       total: rows.length,
       stale: stale.length,
       form_only_change: stale.filter((page) => page.content_same).length,
@@ -168,7 +178,7 @@ export async function POST(request: Request) {
     done: window.done,
     nextOffset: window.nextOffset,
     budget: { subrequests: worstCaseSubrequests(window.count) },
-    catalogue: allRows.length,
+    catalogue: allIds.length,
     total: rows.length,
     updated: updated.length,
     updated_ids: updated,
