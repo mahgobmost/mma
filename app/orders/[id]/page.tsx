@@ -216,8 +216,14 @@ function OrderPage() {
               </div>
               {waybillMsg && <p className="text-xs" style={{ marginTop: 8, color: "var(--muted-foreground, #5b6470)" }}>{waybillMsg}</p>}
               <p className="text-xs text-muted" style={{ marginTop: 8 }}>
-                رقم البوليصة اللي بتكتبه هو رقم شركة الشحن. لو لسه مفيش، البوليصة بتطبع رقمنا الداخلي{" "}
-                <span dir="ltr">{order.waybill_no ?? internalReference(order.id)}</span> — ومكتوب عليها إنه رقمنا، مش رقم الشركة.
+                {order.waybill_no ? (
+                  <>الرقم المسجل <span dir="ltr">{order.waybill_no}</span> هو رقم شركة الشحن زي ما كتبته.</>
+                ) : (
+                  <>
+                    لسه مفيش رقم بوليصة من الشركة. البوليصة بتطبع رقمنا الداخلي{" "}
+                    <span dir="ltr">{internalReference(order.id, new Date(order.created_at))}</span> — ومكتوب عليها إنه رقمنا، مش رقم الشركة.
+                  </>
+                )}
               </p>
 
               <strong style={{ fontSize: 13, display: "block", margin: "14px 0 6px" }}>اللي حصل للأوردر ({trail.length})</strong>

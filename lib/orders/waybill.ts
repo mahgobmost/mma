@@ -31,7 +31,7 @@ export function internalReference(orderId: string, at: Date = new Date()): strin
 /** The label as plain text: what the desk copies into the courier's sheet or prints. */
 export function waybillText(order: WaybillOrder): string {
   const lines = [
-    `بوليصة — ${order.waybill_no ?? internalReference(order.id, order.created_at ? new Date(order.created_at) : new Date())}`,
+    `بوليصة — ${order.waybill_no ?? `${internalReference(order.id, order.created_at ? new Date(order.created_at) : new Date())} (رقم مرجعي من عندنا، مش رقم شركة الشحن)`}`,
     `كود الأوردر: ${order.id.slice(0, 8).toUpperCase()}`,
     `الاسم: ${order.name}`,
     `التليفون: ${order.phone}`,
