@@ -146,7 +146,7 @@ export function normalizeOrder(order: SectionKey[] | undefined): SectionKey[] {
       out.push(key);
     }
   }
-  for (const key of SECTION_KEYS) if (!seen.has(key)) out.push(key);
+  // Only what the caller asked for: a section left out of the order stays off the page.
   return out;
 }
 
