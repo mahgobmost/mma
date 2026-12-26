@@ -15,10 +15,13 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", products: [] }, { status: 500 });
-  const workspaceId = await activeWorkspaceId();
-  if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace", products: [] }, { status: 400 });
+  const sb = publicReader();
+  const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  if (wsError || !workspaceId) {
+    return NextResponse.json({ ok: false, code: "no_workspace", products: [], message: wsError ?? "" }, { status: 400 });
+  }
 
-  const read = await publicReader()
+  const read = await sb
     .from("store_products")
     .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
     .eq("workspace_id", workspaceId)

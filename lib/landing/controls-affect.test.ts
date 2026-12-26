@@ -94,7 +94,8 @@ const ALLOWED: Record<string, string> = {
   orderPreset: "بيختار ترتيب ويكتبه في order — اللي بيحرّك الصفحة هو order",
 };
 
-type Values = Record<string, string | number | boolean | string[]>;
+/** A control's value, plus the context a probe needs: the picker's catalogue is not the field's value. */
+type Values = Record<string, string | number | boolean | string[] | StoreProduct[]>;
 
 function render(values: Values, factsFor = facts): string {
   const slots = applyCopyOverrides(copy, values);
@@ -115,13 +116,13 @@ describe("every control on the screen moves the page", () => {
       if (ALLOWED[field.key]) continue;
       // The product picker only means something with a catalogue in front of it: the guard supplies
       // the shop's own row and a typed line to move away from, so a pick that changes nothing fails.
-      const base = {
+      const base: Values = {
         ...defaults,
         ...(PRECONDITION[field.key] ?? {}),
         ...(field.key === "upsellProduct" ? { upsellName: "منتج الترقية", upsellHref: "https://example.invalid/other", products: CATALOGUE } : {}),
       };
       const factsFor = WITHOUT[field.key] ? noRating : facts;
-      const current: Value = base[field.key] ?? field.value;
+      const current: Value = (base[field.key] as Value | undefined) ?? field.value;
       const tried = VALUE_ALTERNATIVE[field.key] ?? alternativeFor(field, current);
       const before = render(base, factsFor);
       const after = render({ ...base, [field.key]: tried }, factsFor);
