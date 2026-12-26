@@ -63,7 +63,7 @@ export function pageOptions(rows: PageRow[] | null | undefined, currentId?: stri
     const id = text(row?.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    options.push({ id, name: pageName(row), currency: pageCurrency(row?.body) });
+    options.push({ id, name: `${pageName(row)} · ${id.slice(0, 4)}`, currency: pageCurrency(row?.body) });
   }
   const current = text(currentId);
   if (current && !seen.has(current)) {
