@@ -618,3 +618,10 @@ select.field-input { padding-inline-end: 28px; }
   }
   .chip { padding-block: 8px; }
 }
+
+/* Printing the waybill: the sheet the courier takes, and nothing else on the page. */
+@media print {
+  body * { visibility: hidden; }
+  .waybill-print, .waybill-print * { visibility: visible; }
+  .waybill-print { display: block !important; position: absolute; inset: 0; padding: 12mm; background: #fff; }
+}

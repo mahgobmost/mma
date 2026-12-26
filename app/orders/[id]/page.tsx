@@ -8,6 +8,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { STATUSES, money, statusOf } from "@/lib/orders/status";
 import { nextStatuses } from "@/lib/cod/lifecycle";
+import { internalReference, waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 
 type Order = {
@@ -22,7 +23,11 @@ type Order = {
   total: number | null;
   shipping: number | null;
   notes: string | null;
+  waybill_no: string | null;
+  courier: string | null;
 };
+
+type TrailEvent = { id: string; status: string | null; note: string | null; happened_at: string };
 
 function OrderPage() {
   const params = useParams<{ id: string }>();
@@ -31,13 +36,18 @@ function OrderPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [trail, setTrail] = useState<TrailEvent[]>([]);
+  const [courier, setCourier] = useState("");
+  const [waybillNo, setWaybillNo] = useState("");
+  const [trailNote, setTrailNote] = useState("");
+  const [waybillMsg, setWaybillMsg] = useState("");
 
   const load = useCallback(async () => {
     if (!id) return;
     const { supabase } = await import("@/lib/supabase");
     const { data, error: readError } = await supabase()
       .from("landing_orders")
-      .select("id,name,phone,governorate,address,bundle,status,created_at,total,shipping,notes")
+      .select("id,name,phone,governorate,address,bundle,status,created_at,total,shipping,notes,waybill_no,courier")
       .eq("id", id)
       .maybeSingle();
     if (readError) {
@@ -45,6 +55,16 @@ function OrderPage() {
       return;
     }
     setOrder((data ?? null) as Order | null);
+    setCourier((current) => current || String((data as Order | null)?.courier ?? ""));
+    setWaybillNo((current) => current || String((data as Order | null)?.waybill_no ?? ""));
+    // The parcel's own trail. A read that fails leaves the list empty and says nothing it does not know.
+    const { data: events } = await supabase()
+      .from("order_tracking_events")
+      .select("id,status,note,happened_at")
+      .eq("order_id", id)
+      .order("happened_at", { ascending: false })
+      .limit(50);
+    setTrail((events ?? []) as TrailEvent[]);
   }, [id]);
 
   useEffect(() => {
@@ -77,6 +97,45 @@ function OrderPage() {
       setNote(String(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveWaybill() {
+    if (!order) return;
+    setBusy(true);
+    setWaybillMsg("");
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const { data: session } = await supabase().auth.getSession();
+      const token = session.session?.access_token ?? "";
+      const res = await fetch("/api/orders/waybill", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ orderId: order.id, waybillNo, courier, note: trailNote }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; code?: string; waybillNo?: string | null; courier?: string | null };
+      if (!json.ok) {
+        setWaybillMsg(sentence(json.code, json.message));
+        return;
+      }
+      setWaybillMsg("اتحفظت البوليصة");
+      setTrailNote("");
+      setOrder({ ...order, waybill_no: json.waybillNo ?? order.waybill_no, courier: json.courier ?? order.courier });
+      await load();
+    } catch (caught) {
+      setWaybillMsg(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyWaybill() {
+    if (!order) return;
+    try {
+      await navigator.clipboard.writeText(waybillText(order));
+      setWaybillMsg("اتنسخت — الصقها عند شركة الشحن");
+    } catch {
+      setWaybillMsg("النسخ مش متاح في المتصفح ده — حدد النص من البوليصة تحت.");
     }
   }
 
@@ -135,6 +194,50 @@ function OrderPage() {
                 {moves.length === 0 && <span className="text-xs text-muted">الحالة نهائية — مفيش خطوة بعدها.</span>}
               </div>
               {note && <p className="text-xs" style={{ marginTop: 8, color: "var(--muted-foreground, #5b6470)" }}>{note}</p>}
+            </div>
+
+            <div className="card" style={{ padding: 14, border: "1px solid var(--border)", borderRadius: 12 }}>
+              <strong style={{ fontSize: 13, display: "block", marginBottom: 8 }}>الشحن والتتبع</strong>
+              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+                <label className="text-xs">شركة الشحن
+                  <input className="field-input mt-1" value={courier} onChange={(e) => setCourier(e.target.value)} placeholder="اسم الشركة اللي هتاخد الأوردر" />
+                </label>
+                <label className="text-xs">رقم البوليصة (من شركة الشحن)
+                  <input className="field-input mt-1" dir="ltr" value={waybillNo} onChange={(e) => setWaybillNo(e.target.value)} placeholder="سيبه فاضي لو لسه مفيش رقم" />
+                </label>
+                <label className="text-xs">إيه اللي حصل؟ (اختياري)
+                  <input className="field-input mt-1" value={trailNote} onChange={(e) => setTrailNote(e.target.value)} placeholder="كلمتها، مش بترد · العنوان غلط" />
+                </label>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                <button className="btn btn-primary" disabled={busy} onClick={() => void saveWaybill()}>احفظ البوليصة</button>
+                <button className="btn btn-quiet" disabled={busy} onClick={() => void copyWaybill()}>انسخ البوليصة</button>
+                <button className="btn btn-quiet" disabled={busy} onClick={() => window.print()}>اطبع البوليصة</button>
+              </div>
+              {waybillMsg && <p className="text-xs" style={{ marginTop: 8, color: "var(--muted-foreground, #5b6470)" }}>{waybillMsg}</p>}
+              <p className="text-xs text-muted" style={{ marginTop: 8 }}>
+                رقم البوليصة اللي بتكتبه هو رقم شركة الشحن. لو لسه مفيش، البوليصة بتطبع رقمنا الداخلي{" "}
+                <span dir="ltr">{order.waybill_no ?? internalReference(order.id)}</span> — ومكتوب عليها إنه رقمنا، مش رقم الشركة.
+              </p>
+
+              <strong style={{ fontSize: 13, display: "block", margin: "14px 0 6px" }}>اللي حصل للأوردر ({trail.length})</strong>
+              {trail.length === 0 ? (
+                <p className="text-xs text-muted">مفيش أحداث مسجلة لسه — التتبع بيبدأ من أول بوليصة أو تغيير حالة.</p>
+              ) : (
+                <ol style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 18 }}>
+                  {trail.map((event) => (
+                    <li key={event.id} className="text-xs">
+                      <strong>{event.status ? statusOf(event.status).label : "—"}</strong>
+                      <span className="text-muted"> · {new Date(event.happened_at).toLocaleString("ar-EG")}</span>
+                      {event.note && <span className="text-muted"> · {event.note}</span>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+
+            <div className="waybill-print" style={{ display: "none" }}>
+              <pre style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: 0 }}>{waybillText(order)}</pre>
             </div>
           </div>
         )}

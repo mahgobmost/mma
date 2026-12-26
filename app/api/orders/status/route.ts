@@ -38,9 +38,9 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb.from("landing_orders").select("id,status,ship_attempts").eq("id", orderId).maybeSingle();
+  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id").eq("id", orderId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: read.error.message }, { status: 400 });
-  const current = read.data as { id: string; status: string; ship_attempts: number | null } | null;
+  const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null } | null;
   if (!current) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
   }
@@ -72,5 +72,22 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch) });
+  // The move goes into the parcel's trail as well as onto its row: the timeline on the order page is
+  // built from these events, and a status with no event behind it is a status nobody can explain.
+  if (current.workspace_id) {
+    const event = await sb.from("order_tracking_events").insert({
+      workspace_id: current.workspace_id,
+      order_id: orderId,
+      status: target,
+      note: typeof body.courier === "string" && body.courier.trim() ? `شركة الشحن: ${body.courier.trim()}` : null,
+    });
+    if (event.error) {
+      return NextResponse.json(
+        { ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: event.error.message },
+        { status: 200 },
+      );
+    }
+  }
+
+  return NextResponse.json({ ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: true });
 }

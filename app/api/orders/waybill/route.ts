@@ -1,0 +1,87 @@
+// Recording a waybill, and the event that goes with it.
+//
+// The desk types the number the courier gave it; we do not invent one. When the number is left empty
+// the order keeps its own reference (`MM-…`) and the row stays honest about which is which — the
+// label prints the reference, never a courier number we made up.
+//
+// Every waybill write also writes a tracking event, so the trail starts at the moment the parcel was
+// handed over instead of at the next status change.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+
+export const dynamic = "force-dynamic";
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  let body: { orderId?: string; waybillNo?: string; courier?: string; note?: string; status?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return fail(400, "bad_body", "الطلب مش JSON صالح.");
+  }
+
+  const orderId = String(body.orderId ?? "").trim();
+  if (!orderId) return fail(400, "missing_order", "مفيش رقم أوردر في الطلب.");
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const read = await sb
+    .from("landing_orders")
+    .select("id,workspace_id,status,waybill_no,courier")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (read.error) return fail(400, "order_read_failed", read.error.message);
+  const current = read.data as { id: string; workspace_id: string | null; status: string; waybill_no: string | null; courier: string | null } | null;
+  if (!current || !current.workspace_id) return fail(404, "order_not_found", "الأوردر مش موجود أو مش من حقك.");
+
+  const waybillNo = String(body.waybillNo ?? "").trim().slice(0, 60);
+  const courier = String(body.courier ?? "").trim().slice(0, 60);
+  const note = String(body.note ?? "").trim().slice(0, 400);
+  const status = String(body.status ?? "").trim().slice(0, 30);
+
+  if (!waybillNo && !courier && !note && !status) return fail(400, "nothing_to_write", "مفيش حاجة تتكتب — اكتب رقم البوليصة أو شركة الشحن.");
+
+  const patch: Record<string, unknown> = {};
+  if (waybillNo && waybillNo !== current.waybill_no) {
+    patch.waybill_no = waybillNo;
+    patch.waybill_at = new Date().toISOString();
+  }
+  if (courier && courier !== current.courier) patch.courier = courier;
+
+  if (Object.keys(patch).length > 0) {
+    const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,waybill_no,waybill_at,courier").maybeSingle();
+    if (write.error) {
+      const duplicate = /duplicate key|unique/i.test(write.error.message);
+      return fail(
+        400,
+        duplicate ? "waybill_taken" : "waybill_write_failed",
+        duplicate ? "رقم البوليصة ده مسجل على أوردر تاني في نفس المساحة — راجع الرقم." : write.error.message,
+      );
+    }
+  }
+
+  // The trail: what changed, when, and by whom. A note with no status is still an event — «كلمتها،
+  // مش بترد» is the sentence the next attempt needs.
+  const event = await sb.from("order_tracking_events").insert({
+    workspace_id: current.workspace_id,
+    order_id: orderId,
+    status: status || current.status,
+    note: note || (waybillNo ? `بوليصة ${waybillNo}${courier ? ` — ${courier}` : ""}` : courier ? `شركة الشحن: ${courier}` : null),
+  });
+  if (event.error) return fail(400, "tracking_write_failed", event.error.message);
+
+  return NextResponse.json({ ok: true, waybillNo: patch.waybill_no ?? current.waybill_no, courier: patch.courier ?? current.courier });
+}
