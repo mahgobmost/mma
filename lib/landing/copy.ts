@@ -122,6 +122,14 @@ export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; valu
   { key: "shipping.policy_title", group: "shipping", label: "عنوان قسم الشحن والسياسات", value: "الشحن والسياسات" },
   { key: "shipping.policy_title_alt", group: "shipping", label: "عنوان قسم «قبل ما تطلبي»", value: "قبل ما تطلبي" },
   { key: "footer.whatsapp", group: "footer", label: "زرار واتساب", value: "واتساب" },
+  { key: "badge.demo", group: "header", label: "شارة النموذج التوضيحي", value: "نموذج توضيحي — مش للبيع" },
+  { key: "form.err_name_phone", group: "form", label: "رسالة: ناقص اسم أو موبايل", value: "اكتبي الاسم والموبايل الأول." },
+  { key: "form.err_all", group: "form", label: "رسالة: ناقص بيانات", value: "كمّلي الاسم والموبايل والمحافظة والعنوان." },
+  { key: "form.sending", group: "form", label: "رسالة: بنبعت الطلب", value: "بنبعت طلبك…" },
+  { key: "form.done_title", group: "form", label: "رسالة: وصلنا طلبك", value: "وصلنا طلبك ✅" },
+  { key: "form.failed", group: "form", label: "رسالة: الطلب فشل", value: "مقدرناش نسجّل الطلب — جرّبي تاني." },
+  { key: "form.offline", group: "form", label: "رسالة: النت واقع", value: "النت واقع عندك — جرّبي تاني بعد شوية." },
+  { key: "form.bundle_default", group: "form", label: "لابل الباقة الافتراضي", value: "باقة" },
 ];
 
 export const pageTextDefaults: Record<string, string> = Object.fromEntries(PAGE_TEXTS.map((item) => [item.key, item.value]));

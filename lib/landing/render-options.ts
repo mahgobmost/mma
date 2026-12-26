@@ -78,11 +78,14 @@ export type RenderOptions = {
   showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
   /** Counters: the offer's own end time, set by the merchant; nothing is counted from thin air. */
   offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
+  /** The demo marker: shown unless the merchant turned it off. */
+  showDemoBadge?: boolean;
   /** Measurement: the merchant's own pixels, fired only when she set them. */
   metaPixelId?: string; tiktokPixelId?: string; ga4Id?: string;
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
+  showDemoBadge: true,
   theme: "b",
   font: "cairo",
   hero: "full",
@@ -412,13 +415,14 @@ h1,h2,.sub,.price .now,.off,.trustline,footer p{max-width:100%;overflow-wrap:any
 .btn{max-width:100%;overflow-wrap:anywhere}
 /* what the merchant set for one element wins, including on a phone */
 ${typeCss}
+.demobadge{position:relative;z-index:3;background:#111;color:#fff;font-size:12px;font-weight:800;text-align:center;padding:7px 10px;letter-spacing:.2px}
 </style>
 ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}
 ${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
 ${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
 </head><body>
 <div class="strip">${esc(trust.slice(0, 3).join(" · "))}</div>
-<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
+${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("badge.demo"))}</div>`}<header class="top"><span class="brand">${esc(facts.brand)}</span><a class="btn" style="width:auto;padding:10px 16px;white-space:nowrap" href="#order">${headerCta}</a></header>
 <div class="wrap">
 ${o.order.map((key) => sections[key]).join("\n")}
 ${videoSection}
@@ -464,6 +468,16 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
   var msg = document.getElementById("order-msg");
   var sticky = document.getElementById("sticky");
   var currency = ${JSON.stringify(facts.currency)};
+  // Every message the form shows is the merchant's own text, escaped into the page as data.
+  var MSG = ${JSON.stringify({
+    need_name_phone: pageText(copy, "form.err_name_phone"),
+    need_all: pageText(copy, "form.err_all"),
+    sending: pageText(copy, "form.sending"),
+    done: pageText(copy, "form.done_title"),
+    failed: pageText(copy, "form.failed"),
+    offline: pageText(copy, "form.offline"),
+    bundle: pageText(copy, "form.bundle_default"),
+  })};
   function currentBundle() {
     var radio = form.querySelector('input[name="bundle"]:checked');
     if (radio) return Number(radio.value);
@@ -503,7 +517,7 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
     var s1 = document.getElementById("step1"), s2 = document.getElementById("step2");
     var name = form.querySelector('[name="name"]').value.trim();
     var phone = form.querySelector('[name="phone"]').value.trim();
-    if (!name || !phone) { alert("اكتبي الاسم والموبايل الأول."); return; }
+    if (!name || !phone) { alert(MSG.need_name_phone); return; }
     var sum = document.getElementById("summary");
     if (sum) sum.textContent = name + " · " + phone;
     s1.hidden = true; s2.hidden = false;
@@ -511,11 +525,11 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     var data = Object.fromEntries(new FormData(form).entries());
-    var label = bundle ? bundle.options[bundle.selectedIndex].text.split(" — ")[0] : "باقة";
+    var label = bundle ? bundle.options[bundle.selectedIndex].text.split(" — ")[0] : MSG.bundle;
     if (!data.name || !data.phone || !data.governorate || !data.address) {
-      msg.hidden = false; msg.className = "msg err"; msg.textContent = "كمّلي الاسم والموبايل والمحافظة والعنوان."; return;
+      msg.hidden = false; msg.className = "msg err"; msg.textContent = MSG.need_all; return;
     }
-    msg.hidden = false; msg.className = "msg"; msg.textContent = "بنبعت طلبك…";
+    msg.hidden = false; msg.className = "msg"; msg.textContent = MSG.sending;
     var orderId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
     try {
       var res = await fetch("/api/landing/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, total: currentBundle(), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address, coupon: data.coupon || null }) });
@@ -527,10 +541,10 @@ ${facts.whatsapp && o.showWhatsapp !== false ? `<a class="wa" href="https://wa.m
           if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
           if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }
         } catch (e) { /* a pixel that cannot fire never blocks the order */ }
-        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">وصلنا طلبك ✅</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام.</p></div>';
+        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام.</p></div>';
         sticky.classList.remove("show");
-      } else { msg.className = "msg err"; msg.textContent = json.message || "مقدرناش نسجّل الطلب — جرّبي تاني."; }
-    } catch (error) { msg.className = "msg err"; msg.textContent = "النت واقع عندك — جرّبي تاني بعد شوية."; }
+      } else { msg.className = "msg err"; msg.textContent = json.message || MSG.failed; }
+    } catch (error) { msg.className = "msg err"; msg.textContent = MSG.offline; }
   });
 })();
 </script>
