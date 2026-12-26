@@ -63,7 +63,10 @@ export function applyCopyOverrides(slots: LandingCopy, source: Record<string, un
   const texts: Record<string, string> = {};
   for (const [key, value] of Object.entries(source)) {
     if (!key.startsWith("x_") || typeof value !== "string" || !value.trim()) continue;
-    texts[key.slice(2).replace(/_/g, ".")] = value.trim();
+    // Only the first underscore separates the group from the key: the rest belong to the key.
+    const raw = key.slice(2);
+    const cut = raw.indexOf("_");
+    texts[cut < 0 ? raw : `${raw.slice(0, cut)}.${raw.slice(cut + 1)}`] = value.trim();
   }
   if (Object.keys(texts).length) next.texts = { ...(next.texts ?? {}), ...texts };
 
