@@ -385,7 +385,7 @@ h2{font-size:22px;margin:0 0 12px}
 .hero-full .hero-media{position:relative;width:100%;background:#f7f3ec;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:4/5}
 .hero-full .hero-media::after{content:none}
 .hero-full .slider{position:absolute;inset:0;max-width:none;height:100%;border-radius:0;background:transparent}
-.hero-full .slide img{width:100%;height:100%;object-fit:contain;object-position:center;padding:16px}
+.hero-full .slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;padding:16px}
 .hero-full .slider figcaption{display:none}
 .hero-full .hero-copy{position:relative;z-index:1;max-width:1000px;margin-inline:auto;padding:20px 16px 6px;color:inherit;text-align:center}
 .hero-full .hero-copy .sub{color:var(--muted)}
