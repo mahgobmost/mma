@@ -23,7 +23,7 @@
 | ٥ | 02_SYSTEM_ARCHITECTURE — تسع محركات | تم | `docs/specs/02_SYSTEM_ARCHITECTURE.md` — جدول التسعة: بيملك إيه · بيقرا/يكتب إيه · مبيعملش إيه، وإزاي بيتكلموا |
 | ٦ | 03_GLOBAL_PROJECT_RULES | تم | قواعد الكود + `lib/repo-invariants.test.ts` |
 | ٧ | 04_BRAND_BRAIN (المصدر الوحيد) | تم | ٩٣ حقل · ١٦ قسم · `lib/brand-brain/catalog.ts` · `brand_brain_versions` |
-| ٨ | FRAMEWORK LIBRARY | تم | ٦٠ فريمورك كوبي كبيانات المالك (`lib/skills/data/frameworks.json`) + ٩ استراتيجية بحقولها في `lib/frameworks/library.ts` (بلا تكرار) + `FRAMEWORK_LIBRARY=on` بيقفل الاسم اللي بره المكتبتين · `docs/specs/05_FRAMEWORK_LIBRARY.md` |
+| ٨ | FRAMEWORK LIBRARY | تم | ٦٠ فريمورك كوبي كبيانات المالك (`data/corpus/archive-2026-12-25/frameworks.json`) + ٩ استراتيجية بحقولها في `lib/frameworks/library.ts` (بلا تكرار) + `FRAMEWORK_LIBRARY=on` بيقفل الاسم اللي بره المكتبتين · `docs/specs/05_FRAMEWORK_LIBRARY.md` |
 | ٩ | وكيل agent_8 — Senior Market Research Director | تم | `agent_8` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
 | ١٠ | وكيل agent_9 — Senior Consumer Psychologist | تم | `agent_9` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
 | ١١ | وكيل agent_10 — Chief Brand Strategist (positioning) | تم | `agent_10` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |

@@ -2,7 +2,7 @@
 //
 // The owner's library arrived as seven JSON files (hooks 300 · angles 120 · frameworks 40 ·
 // segments 60 · objections 80 · platform rules 7 · cliché blacklist 200). They live in
-// lib/skills/data and this module is the only way the rest of the code touches them:
+// data/corpus and this module is the only way the rest of the code touches them:
 //
 //   retrieve()  picks the items that fit this product, audience, channel and awareness stage, and
 //               says why each one was picked — retrieval is mandatory, nothing is generated from
@@ -16,13 +16,13 @@
 // Platform numbers are advisory and change, so they are data with an override: set
 // PLATFORM_RULES_JSON (a JSON object keyed by platform id, e.g. {"pr-instagram":{"note":"..."}})
 // to adjust them without touching code.
-import hooksData from "./data/hooks.json";
-import anglesData from "./data/angles.json";
-import frameworksData from "./data/frameworks.json";
-import segmentsData from "./data/segments.json";
-import objectionsData from "./data/objections.json";
-import platformData from "./data/platform_rules.json";
-import clicheData from "./data/cliche_blacklist.json";
+import hooksData from "../../data/corpus/archive-2026-12-25/hooks.json";
+import anglesData from "../../data/corpus/archive-2026-12-25/angles.json";
+import frameworksData from "../../data/corpus/archive-2026-12-25/frameworks.json";
+import segmentsData from "../../data/corpus/archive-2026-12-25/segments.json";
+import objectionsData from "../../data/corpus/archive-2026-12-25/objections.json";
+import platformData from "../../data/corpus/archive-2026-12-25/platform_rules.json";
+import clicheData from "../../data/corpus/archive-2026-12-25/cliche_blacklist.json";
 
 export type HookItem = {
   id: string;
