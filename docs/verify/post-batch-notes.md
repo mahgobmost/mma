@@ -9,7 +9,8 @@
 | `queue/handler-gate` | `kindProblem` بيقول إن هاندلر `optimization` موجود بس مقفول (`QUEUE_HANDLERS=on`) بدل ما يبان سليم | أيوه — `lib/jobs/cancel.ts` + تستّه | كإصلاح فوق الباتش |
 | `cron/scheduler-tick` | تحقق الـcron (`lib/gateway/cron-auth.ts` + ٧ تستات) + `docs/ops/cron.md` بخطوات التفعيل والرجوع | **ملفات جديدة بس** | لما الـcron يتقرر |
 | `export/storage` @ `80b4460` | شغلانة `export` بتكتب سنابشوت في بَكِت `exports` وترجّع لينك موقّع ساعة + `0058` | ملفات جديدة + سطرين في `app/api/jobs/tick/route.ts` | بعد `plugins/http` |
-| `evidence/market` @ HEAD | دليل مرحلة السوق (`STAGE_EVIDENCE`) + سقف ميزانية المنظمة بيمنع فعلًا (`ORG_BUDGET`) + جدول الـ١٠٤ (`docs/verify/coverage-104.md`) | ملفات جديدة + سطرين في `app/api/run/route.ts` + سطر في `lib/runs/execute.ts` | بعد `export/storage` |
+| `cod-bi-prd-design` @ HEAD | محرك الدفع عند الاستلام (`lib/cod/*` + `/cod` + `POST /api/orders/status` + `0059` + rollback) · كتالوج المقاييس (`lib/bi/metrics.ts` + `/bi`) · `docs/product/prd.md` · لغة التصميم (`lib/design/tokens.ts` + تست + `docs/design/language.md`) | ملفات جديدة + سطرين في `components/shell.tsx` + إضافة ٠٠٥٨/٠٠٥٩ في `docs/migrations/0046-0057.md` | بعد `evidence/market` |
+| `evidence/market` @ `841586c` | دليل مرحلة السوق (`STAGE_EVIDENCE`) + سقف ميزانية المنظمة بيمنع فعلًا (`ORG_BUDGET`) + جدول الـ١٠٤ (`docs/verify/coverage-104.md`) | ملفات جديدة + سطرين في `app/api/run/route.ts` + سطر في `lib/runs/execute.ts` | بعد `export/storage` |
 
 ## قاعدة الإصلاح
 

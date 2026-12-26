@@ -1,0 +1,148 @@
+// The COD numbers: measured from rows, or refused with the missing input named.
+import { describe, expect, it } from "vitest";
+import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "./engine";
+
+const numbers: CodUnitNumbers = { price: 699, cost: 200, shipping: 60, return_cost: 40 };
+
+const order = (status: string, over: Partial<CodOrder> = {}): CodOrder => ({
+  status,
+  total: 700,
+  governorate: "القاهرة",
+  created_at: "2026-12-20T10:00:00Z",
+  ...over,
+});
+
+const funnel: CodOrder[] = [
+  order("new"),
+  order("new"),
+  order("confirmed"),
+  order("confirmed"),
+  order("confirmed"),
+  order("shipped"),
+  order("delivered"),
+  order("delivered"),
+  order("delivered"),
+  order("مرتجع"),
+];
+
+describe("the funnel", () => {
+  it("counts every status, including the Arabic spelling already in the rows", () => {
+    const report = codReport({ orders: funnel, numbers });
+    expect(report.counts).toEqual({ new: 2, confirmed: 3, shipped: 1, delivered: 3, returned: 1, cancelled: 0, unknown: 0 });
+    expect(report.placed).toBe(10);
+  });
+
+  it("measures confirmation over everything placed and delivery over everything that left", () => {
+    const report = codReport({ orders: funnel, numbers });
+    expect(report.rates.confirmation).toBe(80);
+    expect(report.rates.delivery).toBe(60);
+    expect(report.rates.returns).toBe(25);
+  });
+
+  it("says the delivery rate cannot be measured when nothing has shipped, instead of printing zero", () => {
+    const report = codReport({ orders: [order("new"), order("confirmed")], numbers });
+    expect(report.rates.delivery).toBeNull();
+    expect(report.missing.map((m) => m.what)).toContain("نسبة التسليم");
+  });
+
+  it("says there are no orders at all rather than a report full of zeros", () => {
+    const report = codReport({ orders: [], numbers });
+    expect(report.placed).toBe(0);
+    expect(report.rates.confirmation).toBeNull();
+    expect(report.missing.map((m) => m.what)).toContain("نسب التسليم والتأكيد");
+  });
+
+  it("names the statuses it could not read instead of dropping them", () => {
+    const report = codReport({ orders: [order("new"), order("maybe")], numbers });
+    expect(report.counts.unknown).toBe(1);
+    expect(report.placed).toBe(2);
+    const gap = report.missing.find((m) => m.what.includes("حالة مش معروفة"));
+    expect(gap?.reason).toContain("maybe");
+  });
+});
+
+describe("what one delivered parcel costs", () => {
+  it("divides product, shipping and the returns across the parcels that actually arrived", () => {
+    const report = codReport({ orders: funnel, numbers });
+    // (200×3 delivered + 60×3 shipped + 40×1 returned) / 3 delivered
+    expect(report.money.costPerDelivered).toBe(273.33);
+    expect(report.money.deliveredRevenue).toBe(2100);
+    expect(report.money.averageDeliveredOrder).toBe(700);
+    expect(report.money.marginPerDelivered).toBe(426.67);
+  });
+
+  it("prices a placed order at margin × delivery rate, not margin alone", () => {
+    const report = codReport({ orders: funnel, numbers });
+    expect(report.money.breakEvenCpaPerPlacedOrder).toBe(256);
+    // A media buyer reading 426 here would overspend by the whole delivery gap.
+    expect(report.money.breakEvenCpaPerPlacedOrder).toBeLessThan(report.money.marginPerDelivered ?? 0);
+  });
+
+  it("refuses the cost when the brain does not state it, and names the field", () => {
+    const report = codReport({ orders: funnel, numbers: { ...numbers, cost: null } });
+    expect(report.money.costPerDelivered).toBeNull();
+    expect(report.money.marginPerDelivered).toBeNull();
+    const gap = report.missing.find((m) => m.what === "تكلفة الأوردر المتسلّم");
+    expect(gap?.reason).toContain("تكلفة المنتج");
+  });
+
+  it("needs the return cost only when something actually came back", () => {
+    const noReturns = funnel.filter((o) => o.status !== "مرتجع");
+    const report = codReport({ orders: noReturns, numbers: { ...numbers, return_cost: null } });
+    expect(report.money.costPerDelivered).not.toBeNull();
+  });
+
+  it("counts a repeat shipment as money, and says when nobody recorded the attempts", () => {
+    const attempted = funnel.map((o) => (o.status === "delivered" ? { ...o, ship_attempts: 2 } : o));
+    const report = codReport({ orders: attempted, numbers });
+    expect(report.money.repeatShipCost).toBe(180);
+    const blind = codReport({ orders: funnel, numbers });
+    expect(blind.money.repeatShipCost).toBeNull();
+    expect(blind.missing.map((m) => m.what)).toContain("الشحن المكرر");
+  });
+
+  it("says when some delivered orders carry no total, so the revenue is short", () => {
+    const partial = funnel.map((o) => (o.status === "delivered" && o.total === 700 ? { ...o, total: null } : o));
+    const report = codReport({ orders: partial, numbers });
+    const gap = report.missing.find((m) => m.what.includes("قيمة"));
+    expect(gap?.reason).toContain("مجموع");
+  });
+});
+
+describe("the governorates", () => {
+  it("gives each governorate its own rate, with the sample it rests on", () => {
+    const orders = [
+      order("delivered", { governorate: "الإسكندرية" }),
+      order("delivered", { governorate: "الإسكندرية" }),
+      order("مرتجع", { governorate: "الإسكندرية" }),
+      order("delivered", { governorate: "القاهرة" }),
+    ];
+    const report = codReport({ orders, numbers });
+    const alex = report.byGovernorate.find((g) => g.governorate === "الإسكندرية");
+    expect(alex?.deliveryRate).toBe(66.7);
+    expect(alex?.note).toContain("عيّنة صغيرة");
+  });
+
+  it("marks a governorate with nothing arrived yet instead of a zero rate", () => {
+    const report = codReport({ orders: [order("new", { governorate: "أسوان" })], numbers });
+    const aswan = report.byGovernorate.find((g) => g.governorate === "أسوان");
+    expect(aswan?.deliveryRate).toBeNull();
+    expect(aswan?.note).toBe("مفيش أوردر وصل لسه");
+  });
+
+  it("groups an empty governorate under a name, not an empty cell", () => {
+    const report = codReport({ orders: [order("new", { governorate: null })], numbers });
+    expect(report.byGovernorate[0]?.governorate).toBe("غير مذكور");
+  });
+});
+
+describe("the one line a summary reads", () => {
+  it("names the weaker of confirmation and delivery", () => {
+    const report = codReport({ orders: funnel, numbers });
+    expect(weakestStep(report)).toEqual({ step: "التسليم", rate: 60 });
+  });
+
+  it("returns nothing when neither can be measured", () => {
+    expect(weakestStep(codReport({ orders: [], numbers }))).toBeNull();
+  });
+});

@@ -1,0 +1,95 @@
+// The order's life: the states, the moves that are allowed, and the ones that are refused by name.
+import { describe, expect, it } from "vitest";
+import {
+  COD_STATUSES,
+  STATUS_LABELS,
+  isArrived,
+  isCodStatus,
+  isOpen,
+  normalizeStatus,
+  stampField,
+  transitionProblem,
+} from "./lifecycle";
+
+describe("reading a status written before this table existed", () => {
+  it("reads the English and the Arabic spellings the rows already carry", () => {
+    expect(normalizeStatus("new")).toBe("new");
+    expect(normalizeStatus("تم التسليم")).toBe("delivered");
+    expect(normalizeStatus("مسلّم")).toBe("delivered");
+    expect(normalizeStatus("ملغي")).toBe("cancelled");
+    expect(normalizeStatus("canceled")).toBe("cancelled");
+    expect(normalizeStatus("مرتجع")).toBe("returned");
+    expect(normalizeStatus(" Confirmed ")).toBe("confirmed");
+  });
+
+  it("reads a refusal as a return, because the shipping was already paid", () => {
+    expect(normalizeStatus("refused")).toBe("returned");
+    expect(normalizeStatus("مرفوض")).toBe("returned");
+  });
+
+  it("says unknown instead of guessing a status it does not know", () => {
+    expect(normalizeStatus("maybe")).toBeNull();
+    expect(normalizeStatus("")).toBeNull();
+    expect(isCodStatus("delivered")).toBe(true);
+    expect(isCodStatus("maybe")).toBe(false);
+  });
+
+  it("has a label for every status, so no screen prints a bare English word", () => {
+    for (const status of COD_STATUSES) expect(STATUS_LABELS[status].trim()).not.toBe("");
+  });
+});
+
+describe("what may follow what", () => {
+  it("walks the normal path", () => {
+    expect(transitionProblem("new", "confirmed")).toBeNull();
+    expect(transitionProblem("confirmed", "shipped")).toBeNull();
+    expect(transitionProblem("shipped", "delivered")).toBeNull();
+  });
+
+  it("allows a return after delivery and a cancel before shipping", () => {
+    expect(transitionProblem("delivered", "returned")).toBeNull();
+    expect(transitionProblem("new", "cancelled")).toBeNull();
+    expect(transitionProblem("confirmed", "cancelled")).toBeNull();
+  });
+
+  it("refuses a jump and names both ends", () => {
+    const problem = transitionProblem("new", "delivered");
+    expect(problem?.code).toBe("illegal_transition");
+    expect(problem?.message).toContain("جديد");
+    expect(problem?.message).toContain("اتسلّم");
+  });
+
+  it("refuses to move a parcel that has already arrived", () => {
+    expect(transitionProblem("delivered", "shipped")?.code).toBe("illegal_transition");
+    expect(transitionProblem("cancelled", "confirmed")?.code).toBe("illegal_transition");
+  });
+
+  it("refuses a repeat of the status the order is already in", () => {
+    expect(transitionProblem("delivered", "تم التسليم")?.code).toBe("already_in_status");
+  });
+
+  it("names an unknown target and an unreadable current status separately", () => {
+    expect(transitionProblem("new", "teleported")?.code).toBe("unknown_status");
+    expect(transitionProblem("maybe", "delivered")?.code).toBe("unknown_current_status");
+  });
+});
+
+describe("the stamp a move writes", () => {
+  it("writes one timestamp per move, and none for the state an order is born in", () => {
+    expect(stampField("confirmed")).toBe("confirmed_at");
+    expect(stampField("shipped")).toBe("shipped_at");
+    expect(stampField("delivered")).toBe("delivered_at");
+    expect(stampField("returned")).toBe("returned_at");
+    expect(stampField("cancelled")).toBe("cancelled_at");
+    expect(stampField("new")).toBeNull();
+  });
+
+  it("knows which statuses are open and which have arrived", () => {
+    expect(isOpen("new")).toBe(true);
+    expect(isOpen("delivered")).toBe(true);
+    expect(isOpen("returned")).toBe(false);
+    expect(isOpen("cancelled")).toBe(false);
+    expect(isArrived("delivered")).toBe(true);
+    expect(isArrived("shipped")).toBe(false);
+  });
+});

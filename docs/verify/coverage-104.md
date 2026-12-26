@@ -6,8 +6,8 @@
 
 | الحالة | العدد |
 |---|---|
-| تم | 86 |
-| جزئي | 16 |
+| تم | 90 |
+| جزئي | 12 |
 | قرار | 1 |
 | سؤال | 1 |
 | **الإجمالي** | **104** |
@@ -45,7 +45,7 @@
 | ٢٧ | DATABASE | تم | `supabase/migrations` 0001→0058 |
 | ٢٨ | PROMPT REGISTRY ("Prompts are code") | تم | `prompt_registry` + `agent_versions` + ترقيم موثّق |
 | ٢٩ | CONTINUOUS LEARNING ENGINE | جزئي | `lib/agents/version-stats.ts` (`0055`) بيقيس النسخ؛ مفيش حلقة تعلّم من النتايج نفسها |
-| ٣٠ | PRD | جزئي | الوظايف موجودة، مفيش مستند PRD مطابق |
+| ٣٠ | PRD | تم | `docs/product/prd.md` — مربوط بالكود: ٤٤ شاشة · ٢٥ مسار · ٥٦ جدول · القواعد · بره النطاق بقرار |
 | ٣١ | CHIEF DECISION ENGINE | جزئي | `agent_23` + `lib/runs/gates.ts`؛ مفيش محرك قرار مستقل |
 | ٣٢ | STANDARD RUNTIME لكل وكيل | تم | `executeStage` — نداء + تصحيح واحد + تسجيل كل نداء |
 | ٣٣ | MEMORY (الذاكرة دائمة والبرومت مؤقت) | تم | البراند برين + `agent_versions` بنسخ |
@@ -67,9 +67,9 @@
 | ٤٩ | MEMORY SERVICE (الوكلاء مابيملكوش ذاكرة) | تم | كل كتابة عبر `bb_write()`، مفيش وكيل بيكتب ذاكرة بنفسه |
 | ٥٠ | TOOL LAYER (استخدام آمن للأدوات) | تم | `lib/tools/registry.ts` + `decide.ts` + `TOOL_LAYER` |
 | ٥١ | RESEARCH INTELLIGENCE | تم | `lib/analyze/search.ts` (بحث بمزوّدين) + `lib/runs/evidence.ts` — مرحلة السوق بتاخد دليل حقيقي بمصادره |
-| ٥٢ | BUSINESS INTELLIGENCE ENGINE | جزئي | منطق البزنس في الكود والفحوصات، مش محرك مستقل |
+| ٥٢ | BUSINESS INTELLIGENCE ENGINE | تم | `lib/bi/metrics.ts` — كتالوج كل مقياس بمعادلته ومصادره واتجاهه، والقيمة أو سبب نقصها · `/bi` · `docs/ops/metrics.md` |
 | ٥٣ | PROFIT OPTIMIZATION (مش ROAS بس) | جزئي | هامش العرض بيتحسب، مفيش تحسين ربح |
-| ٥٤ | COD INTELLIGENCE | جزئي | قسم COD + سكربت تأكيد + واقع الدفع، مفيش محرك COD |
+| ٥٤ | COD INTELLIGENCE | تم | `lib/cod/lifecycle.ts` (حالات وانتقالات) · `lib/cod/engine.ts` (تأكيد · تسليم · مرتجعات · تكلفة المتسلّم · هامش · أعلى تكلفة إعلان · محافظات) · `POST /api/orders/status` · `/cod` · `0059` (أعمدة + صلاحية تحديث) · `docs/ops/cod.md` |
 | ٥٥ | ENTERPRISE SAAS (منظمات غير محدودة) | تم | `organizations` + `workspaces` + RLS |
 | ٥٦ | ENTERPRISE PERMISSIONS | تم | `has_permission` + `/team` — تغيير الدور بيترفض في القاعدة والسبب مكتوب |
 | ٥٧ | AI COST MANAGER | تم | توكِنات كل نداء مسجّلة + سقف المنظمة بيوقف المرحلة (`ORG_BUDGET`، `budgetGate`) |
@@ -81,7 +81,7 @@
 | ٦٣ | APP ROUTE TREE | تم | `/clients` و`/onboarding` اتبنوا، والشجرة كلها موجودة في `app/` |
 | ٦٤ | CORE TABLES | تم | المنظمات · الأعضاء · المشاريع · المنتجات · البراند برين · الوكلاء · التشغيل |
 | ٦٥ | RLS EVERYWHERE | تم | كل جدول عليه RLS في الميجريشنز |
-| ٦٦ | DESIGN LANGUAGE (minimal · premium · fast) | جزئي | `components/ui` + `/ui` (كتالوج حقيقي)؛ محتاج جولة تصميم مش بناء |
+| ٦٦ | DESIGN LANGUAGE (minimal · premium · fast) | تم | `lib/design/tokens.ts` (مقاييس · أدوار لون · حالات · ١٠ قواعد) + تست انحراف على `globals.css` + `docs/design/language.md`؛ التباين متحكم فيه من قبل |
 | ٦٧ | VISUAL WORKFLOW BUILDER | تم | `app/workflow` — عُقد وسحب وتوصيل، والحكم على الرسمة من `lib/chain/builder.ts` |
 | ٦٨ | AGENT BUILDING STANDARD | تم | `docs/prompts/README.md` + `lib/runs/stage-orders.ts` + `/builder` |
 | ٦٩ | MARKETING DSL | تم | `lib/dsl/marketing.ts` + `/dsl` |

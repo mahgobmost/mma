@@ -1,0 +1,103 @@
+// The metric catalogue: every number has a formula, and every gap has a reason.
+import { describe, expect, it } from "vitest";
+import { METRIC_DEFINITIONS, buildMetrics, byArea, unmeasured, type BiInput } from "./metrics";
+
+const input = (over: Partial<BiInput> = {}): BiInput => ({
+  orders: [
+    { phone: "01000000001", status: "delivered", total: 700, created_at: "2026-12-20T10:00:00Z" },
+    { phone: "01000000001", status: "delivered", total: 700, created_at: "2026-12-21T10:00:00Z" },
+    { phone: "01000000002", status: "delivered", total: 700, created_at: "2026-12-21T11:00:00Z" },
+    { phone: "01000000003", status: "new", total: 600, created_at: "2026-12-22T10:00:00Z" },
+  ],
+  spend: 1000,
+  deliveredRevenue: 2100,
+  deliveredCount: 3,
+  placed: 4,
+  confirmation: 75,
+  delivery: 100,
+  returns: 0,
+  costPerDelivered: 260,
+  marginPerDelivered: 440,
+  breakEvenCpa: 440,
+  ...over,
+});
+
+describe("the catalogue and the builder agree", () => {
+  it("returns one metric per definition, in the catalogue's order", () => {
+    const metrics = buildMetrics(input());
+    expect(metrics.map((m) => m.key)).toEqual(METRIC_DEFINITIONS.map((d) => d.key));
+  });
+
+  it("gives every metric a formula, at least one named input, and a direction", () => {
+    for (const definition of METRIC_DEFINITIONS) {
+      expect(definition.formula.trim(), definition.key).not.toBe("");
+      expect(definition.inputs.length, definition.key).toBeGreaterThan(0);
+      expect(["higher", "lower"], definition.key).toContain(definition.direction);
+    }
+  });
+
+  it("groups every metric under exactly one area", () => {
+    const grouped = byArea(buildMetrics(input()));
+    expect(grouped.flatMap((g) => g.metrics)).toHaveLength(METRIC_DEFINITIONS.length);
+    for (const group of grouped) expect(group.metrics.every((m) => m.area === group.area)).toBe(true);
+  });
+});
+
+describe("the numbers the rows support", () => {
+  it("prices an order and a delivered customer from the spend", () => {
+    const metrics = buildMetrics(input());
+    const value = (key: string) => metrics.find((m) => m.key === key)?.value;
+    expect(value("spend")).toBe(1000);
+    expect(value("cost_per_placed_order")).toBe(250);
+    expect(value("cac_per_delivered")).toBe(333.33);
+    expect(value("mer")).toBe(2.1);
+    expect(value("aov_placed")).toBe(675);
+    expect(value("aov_delivered")).toBe(700);
+    expect(value("revenue_collected")).toBe(2100);
+  });
+
+  it("counts a customer by their phone, so a second order is a repeat and not a second customer", () => {
+    const metrics = buildMetrics(input());
+    const repeat = metrics.find((m) => m.key === "repeat_order_rate");
+    expect(repeat?.value).toBe(33.3);
+    expect(repeat?.note).toContain("1 من 3");
+    expect(metrics.find((m) => m.key === "revenue_per_customer")?.value).toBe(700);
+  });
+
+  it("passes the COD numbers through instead of recomputing them", () => {
+    const metrics = buildMetrics(input());
+    expect(metrics.find((m) => m.key === "cost_per_delivered")?.value).toBe(260);
+    expect(metrics.find((m) => m.key === "break_even_cpa")?.value).toBe(440);
+  });
+});
+
+describe("the numbers the rows cannot support", () => {
+  it("names the missing platform data instead of printing zero", () => {
+    const metrics = buildMetrics(input());
+    for (const key of ["impressions", "ctr"]) {
+      const metric = metrics.find((m) => m.key === key);
+      expect(metric?.value).toBeNull();
+      expect(metric?.note).toContain("مفيش جدول");
+    }
+  });
+
+  it("refuses lifetime value and says what the number on the screen actually is", () => {
+    const ltv = buildMetrics(input()).find((m) => m.key === "ltv");
+    expect(ltv?.value).toBeNull();
+    expect(ltv?.note).toContain("مش قيمة العمر");
+  });
+
+  it("says why the spend-based numbers are missing when the brain has no campaigns", () => {
+    const metrics = buildMetrics(input({ spend: null }));
+    expect(metrics.find((m) => m.key === "cost_per_placed_order")?.value).toBeNull();
+    expect(metrics.find((m) => m.key === "cost_per_placed_order")?.note).toContain("صرف الحملات");
+    expect(metrics.find((m) => m.key === "mer")?.value).toBeNull();
+  });
+
+  it("survives an empty period without inventing a single number", () => {
+    const metrics = buildMetrics(input({ orders: [], placed: 0, deliveredCount: 0, deliveredRevenue: null, confirmation: null, delivery: null, returns: null }));
+    expect(metrics.find((m) => m.key === "placed")?.value).toBe(0);
+    expect(metrics.find((m) => m.key === "repeat_order_rate")?.value).toBeNull();
+    expect(unmeasured(metrics).length).toBeGreaterThanOrEqual(10);
+  });
+});

@@ -1,0 +1,246 @@
+// The COD numbers: what the orders actually did, and what one delivered parcel actually costs.
+//
+// Cash-on-delivery is a different business from prepaid, and the difference is arithmetic: the money
+// only arrives when the courier hands over the parcel, so the delivery rate multiplies every number
+// above it. An ad that looks profitable on placed orders can lose money on delivered ones.
+//
+// Every figure here is either computed from rows that exist, or null with the missing input named.
+// There is no default delivery rate, no assumed return cost and no "industry average": a number this
+// module cannot support is a number it refuses to print.
+
+import { COD_STATUSES, normalizeStatus, type CodStatus } from "./lifecycle";
+
+export type CodOrder = {
+  status: string;
+  total: number | null;
+  governorate: string | null;
+  created_at: string;
+  /** How many times the courier tried. Null on rows written before the column existed. */
+  ship_attempts?: number | null;
+};
+
+/** The owner's own numbers, from the brand brain's product row. Null means the brain does not say. */
+export type CodUnitNumbers = {
+  price: number | null;
+  cost: number | null;
+  shipping: number | null;
+  return_cost: number | null;
+};
+
+export type Counts = Record<CodStatus, number> & { unknown: number };
+
+export type GovernorateLine = {
+  governorate: string;
+  placed: number;
+  arrived: number;
+  delivered: number;
+  deliveryRate: number | null;
+  note: string;
+};
+
+export type CodReport = {
+  counts: Counts;
+  placed: number;
+  rates: { confirmation: number | null; delivery: number | null; returns: number | null };
+  money: {
+    deliveredRevenue: number | null;
+    averageDeliveredOrder: number | null;
+    costPerDelivered: number | null;
+    marginPerDelivered: number | null;
+    breakEvenCpaPerPlacedOrder: number | null;
+    repeatShipCost: number | null;
+  };
+  byGovernorate: GovernorateLine[];
+  missing: Array<{ what: string; reason: string }>;
+};
+
+const EMPTY_COUNTS: Counts = { new: 0, confirmed: 0, shipped: 0, delivered: 0, returned: 0, cancelled: 0, unknown: 0 };
+
+function pct(part: number, whole: number): number | null {
+  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
+  return Math.round((part / whole) * 1000) / 10;
+}
+
+function money(value: number | null): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  return Math.round(value * 100) / 100;
+}
+
+function sum(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0);
+}
+
+function attemptsOf(order: CodOrder): number | null {
+  const raw = order.ship_attempts;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return null;
+  return Math.floor(raw);
+}
+
+/**
+ * The report, from the rows as they are.
+ *
+ * `minSample` is the number below which a governorate's rate is printed but marked as not evidence:
+ * 2 delivered out of 3 is 67%, and saying so without the sample size is how a courier decision gets
+ * made on noise.
+ */
+export function codReport(
+  input: { orders: CodOrder[]; numbers: CodUnitNumbers; minSample?: number },
+  minSample = 10,
+): CodReport {
+  const counts: Counts = { ...EMPTY_COUNTS };
+  const unknownStatuses = new Set<string>();
+  const known: Array<CodOrder & { normalized: CodStatus }> = [];
+  for (const order of input.orders) {
+    const normalized = normalizeStatus(order.status);
+    if (!normalized) {
+      counts.unknown += 1;
+      unknownStatuses.add(order.status);
+      continue;
+    }
+    counts[normalized] += 1;
+    known.push({ ...order, normalized });
+  }
+
+  const placed = input.orders.length;
+  const missing: Array<{ what: string; reason: string }> = [];
+
+  if (placed === 0) missing.push({ what: "نسب التسليم والتأكيد", reason: "مفيش أوردر واحد مسجّل لسه" });
+  if (counts.unknown > 0) {
+    missing.push({
+      what: `${counts.unknown} أوردر بحالة مش معروفة`,
+      reason: `الحالات دي مش من حالات الأوردر: ${[...unknownStatuses].join(" · ")} — محسوبين في الإجمالي، مش في أي خط`,
+    });
+  }
+
+  const pastConfirmation = counts.confirmed + counts.shipped + counts.delivered + counts.returned;
+  const confirmation = placed > 0 ? pct(pastConfirmation, placed) : null;
+
+  const arrivals = counts.shipped + counts.delivered + counts.returned;
+  const delivery = arrivals > 0 ? pct(counts.delivered, arrivals) : null;
+  if (placed > 0 && arrivals === 0) {
+    missing.push({
+      what: "نسبة التسليم",
+      reason: "مفيش أوردر اتشحن لسه — نسبة التسليم محتاجة أوردرات خرجت مع المندوب",
+    });
+  }
+
+  const returnsBase = counts.delivered + counts.returned;
+  const returns = returnsBase > 0 ? pct(counts.returned, returnsBase) : null;
+
+  const deliveredTotals = known
+    .filter((o) => o.normalized === "delivered")
+    .map((o) => o.total)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const deliveredRevenue = money(sum(deliveredTotals));
+  const averageDeliveredOrder = deliveredRevenue !== null && counts.delivered > 0 ? money(deliveredRevenue / counts.delivered) : null;
+
+  if (counts.delivered > 0 && deliveredTotals.length < counts.delivered) {
+    missing.push({
+      what: `قيمة ${counts.delivered - deliveredTotals.length} أوردر متسلّم`,
+      reason: "الأوردرات دي اتسجلت من غير مجموع، فالإيراد المحصّل أقل من الحقيقي",
+    });
+  }
+
+  const withAttempts = known.filter((o) => attemptsOf(o) !== null);
+  const extraAttempts = withAttempts.reduce((total, o) => total + Math.max(0, (attemptsOf(o) ?? 1) - 1), 0);
+  if (placed > 0 && withAttempts.length === 0) {
+    missing.push({
+      what: "الشحن المكرر",
+      reason: "عدد محاولات الشحن مش مسجّل على أي أوردر — الشحن اللي اتدفع مرتين مش محسوب في التكلفة",
+    });
+  }
+
+  const numbers = input.numbers;
+  let costPerDelivered: number | null = null;
+  const costPartsMissing: string[] = [];
+  if (numbers.cost === null) costPartsMissing.push("تكلفة المنتج");
+  if (numbers.shipping === null) costPartsMissing.push("تكلفة الشحن");
+  if (counts.returned > 0 && numbers.return_cost === null) costPartsMissing.push("تكلفة المرتجع");
+
+  if (costPartsMissing.length > 0) {
+    missing.push({ what: "تكلفة الأوردر المتسلّم", reason: `البراند برين مش قايل: ${costPartsMissing.join(" · ")}` });
+  } else if (counts.delivered === 0) {
+    missing.push({ what: "تكلفة الأوردر المتسلّم", reason: "مفيش أوردر متسلّم لسه، فالتكلفة مش بتتقسم على حاجة" });
+  } else if (numbers.cost !== null && numbers.shipping !== null) {
+    const returnShare = counts.returned > 0 ? (numbers.return_cost ?? 0) * counts.returned : 0;
+    const repeatShare = numbers.shipping !== null ? numbers.shipping * extraAttempts : 0;
+    costPerDelivered = money((numbers.cost * counts.delivered + numbers.shipping * counts.delivered + returnShare + repeatShare) / counts.delivered);
+  }
+
+  const marginPerDelivered =
+    averageDeliveredOrder !== null && costPerDelivered !== null ? money(averageDeliveredOrder - costPerDelivered) : null;
+  if (marginPerDelivered === null && deliveredRevenue === null && counts.delivered > 0) {
+    missing.push({ what: "الهامش لكل أوردر متسلّم", reason: "محتاج قيمة الأوردر المتسلّم وتكلفته — واحد منهم على الأقل ناقص" });
+  }
+
+  // The line a media buyer actually needs: what one placed order may cost before the delivery rate
+  // eats the margin. It is margin × delivery rate, not margin alone.
+  const breakEven =
+    marginPerDelivered !== null && delivery !== null ? money(marginPerDelivered * (delivery / 100)) : null;
+  if (marginPerDelivered !== null && delivery === null) {
+    missing.push({ what: "أعلى تكلفة إعلان للأوردر", reason: "محتاجة نسبة تسليم متقاسة — من غيرها الرقم يبقى هامش مش هامش × تسليم" });
+  }
+
+  const repeatShipCost = numbers.shipping !== null && extraAttempts > 0 ? money(numbers.shipping * extraAttempts) : null;
+
+  const byGovernorate = governorateLines(known, minSample);
+
+  return {
+    counts,
+    placed,
+    rates: { confirmation, delivery, returns },
+    money: {
+      deliveredRevenue,
+      averageDeliveredOrder,
+      costPerDelivered,
+      marginPerDelivered,
+      breakEvenCpaPerPlacedOrder: breakEven,
+      repeatShipCost,
+    },
+    byGovernorate,
+    missing,
+  };
+}
+
+function governorateLines(orders: Array<CodOrder & { normalized: CodStatus }>, minSample: number): GovernorateLine[] {
+  const groups = new Map<string, { placed: number; delivered: number; arrived: number }>();
+  for (const order of orders) {
+    const key = (order.governorate ?? "").trim() || "غير مذكور";
+    const current = groups.get(key) ?? { placed: 0, delivered: 0, arrived: 0 };
+    current.placed += 1;
+    if (order.normalized === "delivered") {
+      current.delivered += 1;
+      current.arrived += 1;
+    }
+    if (order.normalized === "returned") current.arrived += 1;
+    groups.set(key, current);
+  }
+  return [...groups.entries()]
+    .map(([governorate, group]) => {
+      const rate = group.arrived > 0 ? pct(group.delivered, group.arrived) : null;
+      const note =
+        group.arrived === 0
+          ? "مفيش أوردر وصل لسه"
+          : group.arrived < minSample
+            ? `عيّنة صغيرة (${group.arrived} وصل) — النسبة دي مش دليل`
+            : `${group.delivered} من ${group.arrived} وصل`;
+      return { governorate, placed: group.placed, arrived: group.arrived, delivered: group.delivered, deliveryRate: rate, note };
+    })
+    .sort((a, b) => b.placed - a.placed || a.governorate.localeCompare(b.governorate));
+}
+
+/** The one line a summary reads: the weakest step, by its own rate, or the reason there is none. */
+export function weakestStep(report: CodReport): { step: string; rate: number } | null {
+  const steps: Array<{ step: string; rate: number | null }> = [
+    { step: "التأكيد", rate: report.rates.confirmation },
+    { step: "التسليم", rate: report.rates.delivery },
+  ];
+  const measured = steps.filter((s): s is { step: string; rate: number } => s.rate !== null);
+  if (measured.length === 0) return null;
+  return measured.reduce((lowest, step) => (step.rate < lowest.rate ? step : lowest));
+}
+
+/** Every status, in the order an order passes through them — for a screen that shows the funnel. */
+export const FUNNEL_ORDER: CodStatus[] = ["new", "confirmed", "shipped", "delivered", "returned", "cancelled"];
+export const ALL_STATUSES = COD_STATUSES;

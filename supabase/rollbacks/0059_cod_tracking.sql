@@ -1,0 +1,12 @@
+begin;
+drop policy if exists landing_orders_update on landing_orders;
+drop index if exists landing_orders_status_idx;
+alter table landing_orders drop column if exists confirmed_at;
+alter table landing_orders drop column if exists shipped_at;
+alter table landing_orders drop column if exists delivered_at;
+alter table landing_orders drop column if exists returned_at;
+alter table landing_orders drop column if exists cancelled_at;
+alter table landing_orders drop column if exists ship_attempts;
+alter table landing_orders drop column if exists courier;
+alter table landing_orders drop column if exists cod_collected;
+commit;

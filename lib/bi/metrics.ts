@@ -1,0 +1,320 @@
+// The definitions behind the numbers a decision rests on.
+//
+// Every dashboard number answers "what is it now". This answers a different question: what is it
+// made of, which rows feed it, and which way is good. That matters because two people can quote the
+// same word and mean two different sums — "الإيراد" over placed orders or over delivered ones is a
+// different business, and "التكلفة" without the returns is a smaller one than the truth.
+//
+// A metric whose inputs are not in the data is not dropped and not defaulted: it is listed with the
+// reason it cannot be measured. A catalogue that hides its gaps teaches people to trust the rest.
+
+export type MetricArea = "acquisition" | "funnel" | "economics" | "retention";
+export type MetricUnit = "money" | "percent" | "count" | "ratio";
+export type Direction = "higher" | "lower";
+
+export type MetricDefinition = {
+  key: string;
+  label: string;
+  area: MetricArea;
+  /** The arithmetic, in words. A reader who disagrees with the number argues with this line. */
+  formula: string;
+  /** The columns it reads. Anything not here is not part of it. */
+  inputs: string[];
+  unit: MetricUnit;
+  direction: Direction;
+};
+
+export const AREA_LABELS: Record<MetricArea, string> = {
+  acquisition: "جذب",
+  funnel: "الخط",
+  economics: "اقتصاديات",
+  retention: "تكرار",
+};
+
+export const METRIC_DEFINITIONS: MetricDefinition[] = [
+  {
+    key: "spend",
+    label: "الصرف على الحملات",
+    area: "acquisition",
+    formula: "مجموع عمود الصرف في صفوف الحملات بالبراند برين",
+    inputs: ["campaigns.campaigns.spend"],
+    unit: "money",
+    direction: "lower",
+  },
+  {
+    key: "cost_per_placed_order",
+    label: "تكلفة الأوردر المسجّل",
+    area: "acquisition",
+    formula: "الصرف ÷ عدد الأوردرات المسجّلة",
+    inputs: ["campaigns.campaigns.spend", "landing_orders"],
+    unit: "money",
+    direction: "lower",
+  },
+  {
+    key: "cac_per_delivered",
+    label: "تكلفة العميل اللي وصل",
+    area: "acquisition",
+    formula: "الصرف ÷ عدد الأوردرات المتسلّمة",
+    inputs: ["campaigns.campaigns.spend", "landing_orders.status"],
+    unit: "money",
+    direction: "lower",
+  },
+  {
+    key: "mer",
+    label: "الإيراد مقابل الصرف",
+    area: "acquisition",
+    formula: "الإيراد المحصّل ÷ الصرف — أقل من ١ معناه إن اللي دخل أقل من اللي اتصرف",
+    inputs: ["landing_orders.total", "campaigns.campaigns.spend"],
+    unit: "ratio",
+    direction: "higher",
+  },
+  {
+    key: "impressions",
+    label: "الظهور",
+    area: "acquisition",
+    formula: "مجموع الظهور من منصة الإعلانات",
+    inputs: ["(مفيش)"],
+    unit: "count",
+    direction: "higher",
+  },
+  {
+    key: "ctr",
+    label: "نسبة النقر",
+    area: "acquisition",
+    formula: "النقرات ÷ الظهور",
+    inputs: ["(مفيش)"],
+    unit: "percent",
+    direction: "higher",
+  },
+  {
+    key: "placed",
+    label: "أوردرات مسجّلة",
+    area: "funnel",
+    formula: "عدد صفوف الأوردرات في الفترة",
+    inputs: ["landing_orders"],
+    unit: "count",
+    direction: "higher",
+  },
+  {
+    key: "confirmation",
+    label: "نسبة التأكيد",
+    area: "funnel",
+    formula: "(مؤكد + اتشحن + اتسلّم + رجع) ÷ كل الأوردرات",
+    inputs: ["landing_orders.status"],
+    unit: "percent",
+    direction: "higher",
+  },
+  {
+    key: "delivery",
+    label: "نسبة التسليم",
+    area: "funnel",
+    formula: "اتسلّم ÷ (اتشحن + اتسلّم + رجع)",
+    inputs: ["landing_orders.status"],
+    unit: "percent",
+    direction: "higher",
+  },
+  {
+    key: "returns",
+    label: "نسبة المرتجعات",
+    area: "funnel",
+    formula: "رجع ÷ (اتسلّم + رجع)",
+    inputs: ["landing_orders.status"],
+    unit: "percent",
+    direction: "lower",
+  },
+  {
+    key: "aov_placed",
+    label: "متوسط الأوردر المسجّل",
+    area: "economics",
+    formula: "مجموع قيم الأوردرات المسجّلة ÷ عددها",
+    inputs: ["landing_orders.total"],
+    unit: "money",
+    direction: "higher",
+  },
+  {
+    key: "aov_delivered",
+    label: "متوسط الأوردر المتسلّم",
+    area: "economics",
+    formula: "الإيراد المحصّل ÷ عدد الأوردرات المتسلّمة",
+    inputs: ["landing_orders.total", "landing_orders.status"],
+    unit: "money",
+    direction: "higher",
+  },
+  {
+    key: "revenue_collected",
+    label: "الإيراد المحصّل",
+    area: "economics",
+    formula: "مجموع قيم الأوردرات اللي حالتها اتسلّم",
+    inputs: ["landing_orders.total", "landing_orders.status"],
+    unit: "money",
+    direction: "higher",
+  },
+  {
+    key: "cost_per_delivered",
+    label: "تكلفة الأوردر المتسلّم",
+    area: "economics",
+    formula: "منقول من تقرير الدفع عند الاستلام: (منتج + شحن) × المتسلّم + مرتجع × الراجع + شحن مكرر، ÷ المتسلّم",
+    inputs: ["products.products.cost", "products.products.shipping", "products.products.return_cost", "landing_orders"],
+    unit: "money",
+    direction: "lower",
+  },
+  {
+    key: "margin_per_delivered",
+    label: "هامش الأوردر المتسلّم",
+    area: "economics",
+    formula: "متوسط الأوردر المتسلّم − تكلفته",
+    inputs: ["landing_orders.total", "products.products.cost"],
+    unit: "money",
+    direction: "higher",
+  },
+  {
+    key: "break_even_cpa",
+    label: "أعلى تكلفة إعلان للأوردر",
+    area: "economics",
+    formula: "الهامش لكل أوردر متسلّم × نسبة التسليم — السقف اللي فوقه الإعلان بيخسر",
+    inputs: ["landing_orders", "products.products"],
+    unit: "money",
+    direction: "higher",
+  },
+  {
+    key: "repeat_order_rate",
+    label: "نسبة العملاء اللي طلبوا تاني",
+    area: "retention",
+    formula: "عدد أرقام الموبايل اللي ليها أكتر من أوردر ÷ عدد الأرقام اللي ليها أوردر",
+    inputs: ["landing_orders.phone"],
+    unit: "percent",
+    direction: "higher",
+  },
+  {
+    key: "revenue_per_customer",
+    label: "الإيراد لكل عميل",
+    area: "retention",
+    formula: "الإيراد المحصّل ÷ عدد أرقام الموبايل المختلفة اللي ليها أوردر",
+    inputs: ["landing_orders.total", "landing_orders.phone"],
+    unit: "money",
+    direction: "higher",
+  },
+  {
+    key: "ltv",
+    label: "قيمة العميل على عمره",
+    area: "retention",
+    formula: "محتاجة إيراد كل عميل على مدى تاريخه — مش على نافذة ٩٠ يوم",
+    inputs: ["(مفيش)"],
+    unit: "money",
+    direction: "higher",
+  },
+];
+
+export type BiInput = {
+  orders: Array<{ phone: string | null; status: string; total: number | null; created_at: string }>;
+  /** Sum of the campaigns' spend column, or null when the brain has no campaign rows. */
+  spend: number | null;
+  /** The COD report's own numbers, passed in rather than recomputed: one formula, one place. */
+  deliveredRevenue: number | null;
+  deliveredCount: number;
+  placed: number;
+  confirmation: number | null;
+  delivery: number | null;
+  returns: number | null;
+  costPerDelivered: number | null;
+  marginPerDelivered: number | null;
+  breakEvenCpa: number | null;
+};
+
+export type Metric = MetricDefinition & { value: number | null; note: string };
+
+function pct(part: number, whole: number): number | null {
+  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
+  return Math.round((part / whole) * 1000) / 10;
+}
+
+function money(value: number | null): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  return Math.round(value * 100) / 100;
+}
+
+function ratio(part: number | null, whole: number | null): number | null {
+  if (part === null || whole === null || !Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
+  return Math.round((part / whole) * 100) / 100;
+}
+
+const NOT_IN_DATA = "البيانات مش موجودة: مفيش جدول ظهور ونقرات متوصل، فالرقم ده مش مقاس — مش صفر";
+
+/** The catalogue, with a value where the data supports one and the reason where it does not. */
+export function buildMetrics(input: BiInput): Metric[] {
+  const phones = new Map<string, number>();
+  for (const order of input.orders) {
+    const phone = (order.phone ?? "").replace(/[^\d]/g, "");
+    if (!phone) continue;
+    phones.set(phone, (phones.get(phone) ?? 0) + 1);
+  }
+  const customers = phones.size;
+  const repeatCustomers = [...phones.values()].filter((count) => count > 1).length;
+
+  const placedTotals = input.orders.map((o) => o.total).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const placedRevenue = placedTotals.length ? placedTotals.reduce((a, b) => a + b, 0) : null;
+
+  const value: Record<string, { value: number | null; note: string }> = {
+    spend: { value: money(input.spend), note: input.spend === null ? "البراند برين مفيهوش صفوف حملات فيها صرف" : "مجموع صرف الحملات" },
+    cost_per_placed_order: {
+      value: input.spend !== null && input.placed > 0 ? money(input.spend / input.placed) : null,
+      note: input.spend === null ? "محتاج صرف الحملات" : input.placed === 0 ? "مفيش أوردرات في الفترة" : `${input.placed} أوردر`,
+    },
+    cac_per_delivered: {
+      value: input.spend !== null && input.deliveredCount > 0 ? money(input.spend / input.deliveredCount) : null,
+      note: input.deliveredCount === 0 ? "مفيش أوردر اتسلّم في الفترة" : `${input.deliveredCount} أوردر وصل`,
+    },
+    mer: {
+      value: ratio(input.deliveredRevenue, input.spend),
+      note:
+        input.deliveredRevenue === null
+          ? "الإيراد المحصّل مش متقاس (مفيش أوردر متسلّم بقيمة)"
+          : input.spend === null
+            ? "محتاج صرف الحملات"
+            : "إيراد محصّل ÷ صرف",
+    },
+    impressions: { value: null, note: NOT_IN_DATA },
+    ctr: { value: null, note: NOT_IN_DATA },
+    placed: { value: input.placed, note: "أوردرات الفترة" },
+    confirmation: { value: input.confirmation, note: input.confirmation === null ? "مفيش أوردرات" : "من تقرير الدفع عند الاستلام" },
+    delivery: { value: input.delivery, note: input.delivery === null ? "مفيش أوردر خرج مع مندوب" : "من تقرير الدفع عند الاستلام" },
+    returns: { value: input.returns, note: input.returns === null ? "مفيش أوردر وصل" : "من تقرير الدفع عند الاستلام" },
+    aov_placed: {
+      value: placedRevenue !== null && input.placed > 0 ? money(placedRevenue / input.placed) : null,
+      note: placedRevenue === null ? "مفيش أوردر بقيمة مسجّلة" : `${placedTotals.length} أوردر بقيمة`,
+    },
+    aov_delivered: {
+      value: input.deliveredRevenue !== null && input.deliveredCount > 0 ? money(input.deliveredRevenue / input.deliveredCount) : null,
+      note: input.deliveredCount === 0 ? "مفيش أوردر اتسلّم" : "على الأوردرات المتسلّمة بس",
+    },
+    revenue_collected: { value: money(input.deliveredRevenue), note: input.deliveredRevenue === null ? "مفيش أوردر متسلّم بقيمة" : "الفلوس اللي دخلت فعلًا" },
+    cost_per_delivered: { value: money(input.costPerDelivered), note: input.costPerDelivered === null ? "ناقص رقم في البراند برين — السبب في شاشة الدفع عند الاستلام" : "من تقرير الدفع عند الاستلام" },
+    margin_per_delivered: { value: money(input.marginPerDelivered), note: input.marginPerDelivered === null ? "محتاج القيمة والتكلفة" : "قيمة − تكلفة" },
+    break_even_cpa: { value: money(input.breakEvenCpa), note: input.breakEvenCpa === null ? "محتاج نسبة تسليم متقاسة" : "هامش × تسليم" },
+    repeat_order_rate: {
+      value: pct(repeatCustomers, customers),
+      note: customers === 0 ? "مفيش أرقام موبايل مسجّلة" : `${repeatCustomers} من ${customers} رقم`,
+    },
+    revenue_per_customer: {
+      value: input.deliveredRevenue !== null && customers > 0 ? money(input.deliveredRevenue / customers) : null,
+      note: customers === 0 ? "مفيش عملاء" : `${customers} رقم مختلف`,
+    },
+    ltv: { value: null, note: "مش مقاس: محتاج تاريخ كل عميل على مدى أطول من نافذة الشاشة — الرقم اللي فوق إيراد الفترة، مش قيمة العمر" },
+  };
+
+  return METRIC_DEFINITIONS.map((definition) => {
+    const found = value[definition.key];
+    return { ...definition, value: found ? found.value : null, note: found ? found.note : "مش محسوب" };
+  });
+}
+
+/** Grouped by area, in the catalogue's own order — for a screen that reads top to bottom. */
+export function byArea(metrics: Metric[]): Array<{ area: MetricArea; label: string; metrics: Metric[] }> {
+  const areas: MetricArea[] = ["acquisition", "funnel", "economics", "retention"];
+  return areas.map((area) => ({ area, label: AREA_LABELS[area], metrics: metrics.filter((m) => m.area === area) }));
+}
+
+/** The metrics that could not be measured, named — the list a data owner works from. */
+export function unmeasured(metrics: Metric[]): Metric[] {
+  return metrics.filter((metric) => metric.value === null);
+}

@@ -23,7 +23,12 @@ const WORK = [
   { href: "/ab", label: "الاختبارات" },
 ];
 
-const NUMBERS = [{ href: "/ceo", label: "نظرة المدير" }, { href: "/kpi", label: "مؤشرات الأداء" }];
+const NUMBERS = [
+  { href: "/ceo", label: "نظرة المدير" },
+  { href: "/cod", label: "الدفع عند الاستلام" },
+  { href: "/bi", label: "المقاييس" },
+  { href: "/kpi", label: "مؤشرات الأداء" },
+];
 
 function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
   return (
