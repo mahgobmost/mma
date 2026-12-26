@@ -13,6 +13,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
+import { BrainEditor } from "@/components/brain-editor";
 
 type Project = { id: string; product_name: string; website: string | null };
 type Proposal = {
@@ -161,6 +162,8 @@ function BrandBrain() {
       {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
       {notice && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{notice}</p>}
+
+      {projectId && <BrainEditor projectId={projectId} />}
 
       <section className="mb-6 border border-line p-4">
         <h2 className="mb-1 text-sm font-semibold">املا البرين من موقع البراند</h2>

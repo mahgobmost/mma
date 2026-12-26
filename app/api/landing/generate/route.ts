@@ -121,6 +121,31 @@ export async function POST(request: Request) {
   const price = digits(firstProduct?.price);
   const wasPrice = digits(firstProduct?.was_price ?? firstProduct?.compare_at);
 
+  // The price the customer pays is `products.products.price`; `was_price` is what it was before. A
+  // second number in the offers section that disagrees with it is a brain that says two prices, and
+  // a page built on either one would be a guess. The merchant is asked to fix it instead.
+  const offersText = [findField("offers.pricing_rules"), findField("offers.bundles")]
+    .map((value) => asText(value))
+    .join(" · ");
+  const offerNumbers = [...offersText.matchAll(/(\d[\d.,]*)/g)]
+    .map((match) => Number((match[1] ?? "").replace(/[,\s]/g, "")))
+    .filter((value) => Number.isFinite(value) && value >= 10);
+  const priceConflict =
+    Number.isFinite(price) && price > 0 && offerNumbers.length > 0 && !offerNumbers.includes(price)
+      ? offerNumbers[0]
+      : null;
+  if (priceConflict !== null) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "price_conflict",
+        projectId,
+        message: `السعر في البراند برين مش متسق: المنتج ${price} والعروض ${priceConflict} — صحّح السعر قبل بناء اللاندنج.`,
+      },
+      { status: 409 },
+    );
+  }
+
   const missing: string[] = [];
   if (!productName) missing.push("اسم المنتج");
   if (!Number.isFinite(price) || price <= 0) missing.push("السعر");

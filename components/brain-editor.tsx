@@ -1,0 +1,162 @@
+"use client";
+// Writing the brand brain by hand.
+//
+// The brain is what every screen reads, and until now it could only be filled by pulling a live site
+// or approving a proposal — there was no way to type a value in. The ten fields that decide whether a
+// page can be built at all come first; the rest of the catalogue is behind «متقدم». Every write goes
+// through `bb_write`, the one sanctioned path, tagged as written by the owner.
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
+
+type Values = Record<string, unknown>;
+
+const CORE: Array<{ key: string; label: string; hint: string; multiline?: boolean }> = [
+  { key: "company.brand_name", label: "اسم البراند", hint: "الاسم اللي بيظهر للعميل" },
+  { key: "company.website", label: "رابط المتجر", hint: "اللينك اللي بيشتري منه" },
+  { key: "products.products", label: "المنتج والسعر", hint: "JSON: [{\"name\":\"…\",\"price\":\"699\",\"was_price\":\"1300\"}]", multiline: true },
+  { key: "audience.persona", label: "الجمهور", hint: "مين العميل الأساسي بسلوكه", multiline: true },
+  { key: "audience.pains", label: "أكبر الآلام", hint: "أهم ٥ آلام، واحد في كل سطر", multiline: true },
+  { key: "offers.offers", label: "العرض", hint: "العرض اللي بيتباع فعلًا", multiline: true },
+  { key: "offers.guarantees", label: "الضمان", hint: "استبدال، إرجاع، ضمان" },
+  { key: "market.logistics_reality", label: "الشحن", hint: "بيتشحن إزاي، بكام، وفي كام يوم" },
+  { key: "messaging.core_message", label: "الرسالة الأساسية", hint: "الوعد اللي الصفحة لازم تقوله", multiline: true },
+  { key: "strategy.brand_promise", label: "وعد البراند", hint: "الوعد اللي تقدر تنفذه دايمًا" },
+];
+
+const ALL_FIELDS = BRAND_BRAIN_SECTIONS.flatMap((section) =>
+  section.fields.map((field) => ({ key: `${section.key}.${field.key}`, label: `${section.label} · ${field.label}`, type: field.type })),
+);
+const CORE_KEYS = new Set(CORE.map((field) => field.key));
+
+function asInput(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value, null, 2);
+}
+
+export function BrainEditor({ projectId }: { projectId: string }) {
+  const [values, setValues] = useState<Values>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!projectId) return;
+    const { data, error: readError } = await supabase()
+      .from("brand_brain_fields")
+      .select("section_key,field_key,value")
+      .eq("project_id", projectId)
+      .is("deleted_at", null)
+      .limit(500);
+    if (readError) {
+      setError(readError.message);
+      return;
+    }
+    const map: Values = {};
+    for (const row of (data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>) {
+      map[`${row.section_key}.${row.field_key}`] = row.value;
+    }
+    setValues(map);
+  }, [projectId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function write(key: string) {
+    const raw = drafts[key];
+    if (raw === undefined) return;
+    const [section, ...rest] = key.split(".");
+    const field = rest.join(".");
+    const definition = ALL_FIELDS.find((entry) => entry.key === key);
+    let value: unknown = raw.trim();
+    if (definition?.type === "list") {
+      try {
+        value = raw.trim() ? JSON.parse(raw) : [];
+      } catch {
+        setError(`«${key}» لازم يكون JSON صالح.`);
+        return;
+      }
+    }
+    setBusy(key);
+    setError(null);
+    setNote(null);
+    try {
+      const { error: writeError } = await supabase().rpc("bb_write", {
+        p_project: projectId,
+        p_section: section,
+        p_field: field,
+        p_item: "default",
+        p_value: value,
+        p_tag: "FACT",
+        p_source: "كتبها صاحب الحساب",
+        p_confidence: "high",
+        p_reason: "إدخال يدوي في شاشة البراند برين",
+        p_author: "owner",
+      });
+      if (writeError) {
+        setError(writeError.message);
+        return;
+      }
+      setNote(`اتحفظ: ${key}`);
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const field = (key: string, label: string, hint: string, multiline?: boolean) => {
+    const current = drafts[key] ?? asInput(values[key]);
+    return (
+      <div key={key} style={{ display: "grid", gap: 4 }}>
+        <label className="text-xs" style={{ fontWeight: 700 }}>
+          {label}
+          <span className="text-muted" style={{ fontWeight: 400 }}> — {hint}</span>
+        </label>
+        {multiline ? (
+          <textarea className="field-input" rows={3} dir={key === "products.products" ? "ltr" : undefined} value={current} onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })} />
+        ) : (
+          <input className="field-input" dir={key === "company.website" ? "ltr" : undefined} value={current} onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })} />
+        )}
+        <div>
+          <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy === key || drafts[key] === undefined} onClick={() => void write(key)}>
+            {busy === key ? "بيحفظ…" : "احفظ"}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <section className="mb-6 border border-line p-4">
+      <h2 className="mb-1 text-sm font-semibold">الحقول الأساسية</h2>
+      <p className="mb-3 text-xs text-muted">
+        العشرة دول اللي بيوقفوا بناء اللاندنج لو ناقصين. الباقي في «متقدم» — مش مطلوب عشان تبدأ.
+      </p>
+      {error && <p className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
+      {note && <p className="mb-2 text-xs" style={{ color: "var(--success, #0a7a3d)" }}>{note}</p>}
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        {CORE.map((entry) => field(entry.key, entry.label, entry.hint, entry.multiline))}
+      </div>
+
+      <button className="btn btn-quiet mt-4" style={{ fontSize: 12 }} onClick={() => setAdvanced((value) => !value)}>
+        {advanced ? "اقفل المتقدم" : `متقدم — باقي الحقول (${ALL_FIELDS.length - CORE_KEYS.size})`}
+      </button>
+      {advanced && (
+        <div className="mt-3" style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+          {ALL_FIELDS.filter((entry) => !CORE_KEYS.has(entry.key)).map((entry) =>
+            field(entry.key, entry.label, entry.type === "list" ? "JSON" : "نص", entry.type !== "text"),
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
