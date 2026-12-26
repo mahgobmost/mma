@@ -606,3 +606,15 @@ select.field-input { padding-inline-end: 28px; }
   }
 }
 .auth-form { width: 100%; max-width: 400px; }
+
+/* Touch first on a phone: nothing the finger has to hit is smaller than 44px tall. */
+@media (max-width: 760px) {
+  button,
+  .btn,
+  .chip,
+  a[role="button"],
+  [role="button"] {
+    min-height: 44px;
+  }
+  .chip { padding-block: 8px; }
+}
