@@ -98,6 +98,8 @@ export async function POST(request: Request) {
     cta: "اطلبيه دلوقتي",
     benefits,
     faqs,
+    ctas: ["اطلبيه دلوقتي"],
+    closing: "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.",
   };
 
   // The id comes from here: asking the insert to return the row needs a select policy the member
