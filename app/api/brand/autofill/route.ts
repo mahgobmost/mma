@@ -161,7 +161,18 @@ export async function POST(request: Request) {
   // page says it, the quote proves it. Those are written straight through bb_write() and land
   // as approved. An INFERENCE — a tone read off the copy — is a judgement, and it waits for him.
   const autoApprove = (p: (typeof plan.proposals)[number]) => p.tag === "FACT" && Boolean(p.quote);
-  const proposals = plan.proposals.filter((p) => p.tag !== "MISSING" && validFields.has(p.field));
+  const proposals = plan.proposals.filter((p) => {
+    if (p.tag === "MISSING" || !validFields.has(p.field)) return false;
+    // Pasted text has no URL, and the reader needs a base to parse against. That base is ours, not
+    // the brand's, so anything carrying it is dropped rather than written into the brain as if the
+    // merchant had a site at that address.
+    if (pastedSource) {
+      if (p.field === "company.website") return false;
+      if (JSON.stringify(p.value ?? "").includes("pasted.local")) return false;
+      if ((p.sourceUrl ?? "").includes("pasted.local")) return false;
+    }
+    return true;
+  });
 
   // The automatic batch replaces itself: a second pull must not stack copies. Approved rows
   // stay, because they are now part of the brain's history.
