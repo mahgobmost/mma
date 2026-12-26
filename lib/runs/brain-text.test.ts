@@ -74,3 +74,12 @@ describe("a value that is a JSON string is read as JSON and written as text", ()
     expect(readableValue("شحن مجاني | دفع عند الاستلام")).toBe("شحن مجاني | دفع عند الاستلام");
   });
 });
+
+describe("a text that mixes a JSON line with prose", () => {
+  it("unwraps the JSON line and keeps the prose", () => {
+    const text = readableValue('{"name":"T Ultra","price":"699"}\nالشحن مجاني لكل المحافظات');
+    expect(text).toContain("name: T Ultra");
+    expect(text).toContain("الشحن مجاني لكل المحافظات");
+    expect(text).not.toContain('"');
+  });
+});

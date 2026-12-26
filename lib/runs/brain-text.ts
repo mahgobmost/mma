@@ -42,26 +42,30 @@ export function readableValue(value: unknown): string {
  * the caller can keep the original word for word.
  */
 function unwrapJsonString(text: string): string | null {
-  if (!text.startsWith("{") && !text.startsWith("[")) {
-    // Several JSON objects, one per line, is the shape a list field is saved in.
-    const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-    if (lines.length < 2) return null;
-    if (!lines.every((line) => line.startsWith("{") || line.startsWith("["))) return null;
-    const parts: string[] = [];
-    for (const line of lines) {
-      const one = unwrapJsonString(line);
-      if (one === null) return null;
-      if (one.length > 0) parts.push(one);
+  // One object, whole string.
+  if (text.startsWith("{") || text.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed !== null && typeof parsed === "object") return readableValue(parsed);
+    } catch {
+      // Not one object: it may be one object per line, which is the shape a list field is
+      // saved in — the products field at the customer's project is exactly this.
     }
-    return parts.join("\n");
   }
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed === null || typeof parsed !== "object") return null;
-    return readableValue(parsed);
-  } catch {
-    return null;
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+  const parts: string[] = [];
+  let unwrappedAny = false;
+  for (const line of lines) {
+    const one = line.startsWith("{") || line.startsWith("[") ? unwrapJsonString(line) : null;
+    if (one === null) {
+      parts.push(line);
+      continue;
+    }
+    unwrappedAny = true;
+    if (one.length > 0) parts.push(one);
   }
+  return unwrappedAny ? parts.join("\n") : null;
 }
 
 /** One brand-brain field as a prompt line: «- field [TAG]: value». */
