@@ -185,10 +185,11 @@ export function renderLanding(
   const ctas = (copy.ctas.length ? copy.ctas : [pick(bank.cta, o.ctaIndex)]).map((c) => clean(c));
   // One primary action, one wording: the same button repeated is what a shopper learns to press.
   const cta = (_i: number): string => esc(ctas[0]!);
-  // The submit label: the merchant's own words when she wrote any, the CTA bank's otherwise.
-  // Defined before the header button, which is the same action in the first screen.
+  // The submit label: the merchant's own words when she wrote any, the CTA bank's otherwise. It is
+  // the button that sends the form and nothing else — the header link and the sticky bar are the
+  // page's own call to action, and renaming the submit must not rename them.
   const submitLabel = (T("form.submit") || "").trim() || pick(bank.cta, o.ctaIndex);
-  const headerCta = esc(submitLabel);
+  const headerCta = esc(pick(bank.cta, o.ctaIndex));
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
   const trust = (facts.trust.length ? facts.trust : [pick(bank.trust, o.trustIndex)]).map((t) => clean(t));

@@ -136,6 +136,14 @@ describe("the submit button label", () => {
     expect(html).toMatch(/type="submit">كمّلي طلبك</);
   });
 
+  it("leaves the header and the sticky bar on the bank's words", () => {
+    const { html } = renderLanding(facts, withWords, bank, {});
+    // Renaming the submit button is not renaming the page's call to action: the header link and the
+    // sticky bar still say what the CTA bank says.
+    expect(html).toMatch(/href="#order">اطلبي دلوقتي<\/a><\/header>/);
+    expect(html).toMatch(/<div class="sticky"[^>]*>.*?href="#order">اطلبي دلوقتي<\/a><\/div>/);
+  });
+
   it("keeps the CTA bank's label when the field is empty", () => {
     const { html } = renderLanding(facts, { ...copy, ctas: [], texts: {} } as LandingCopy, bank, {});
     expect(html).toMatch(/type="submit">اطلبي دلوقتي</);
