@@ -100,8 +100,22 @@ export async function POST(request: Request) {
   // the page is not built at all — a page with another shop's name on it is worse than no page.
   const findField = (key: string) => brain.find((b) => `${b.section_key}.${b.field_key}` === key)?.value;
   const brandName = asText(findField("company.brand_name")).trim();
-  const productList = findField("products.products");
-  const firstProduct = Array.isArray(productList) ? (productList[0] as Record<string, unknown> | undefined) : undefined;
+  // The brain stores a list field as an array *or* as the JSON text of one, depending on how it was
+  // written; both are the same answer, so both are read here instead of only the array.
+  const firstOf = (value: unknown): Record<string, unknown> | undefined => {
+    let parsed: unknown = value;
+    if (typeof parsed === "string") {
+      try {
+        parsed = JSON.parse(parsed);
+      } catch {
+        return undefined;
+      }
+    }
+    if (Array.isArray(parsed)) return (parsed[0] as Record<string, unknown> | undefined) ?? undefined;
+    if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+    return undefined;
+  };
+  const firstProduct = firstOf(findField("products.products"));
   const productName = String(firstProduct?.name ?? row.product_name ?? "").trim();
   const digits = (value: unknown) => Number(String(value ?? "").replace(/[^\d.]/g, ""));
   const price = digits(firstProduct?.price);
