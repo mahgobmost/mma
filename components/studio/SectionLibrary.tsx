@@ -45,7 +45,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <p style={{ margin: 0, fontSize: 12, color: "#5a6472" }}>
-        {SECTION_CATALOG.length + FIXED.length} نوع قسم · {on.size} على الصفحة · {FIXED.length} ثابتين
+        {SECTION_CATALOG.length + FIXED.length} نوع قسم · {on.size} على الصفحة · {FIXED.length} ثابتين · اختر أو اسحب
       </p>
       <div>
         <p style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 800, color: "#0b1220" }}>ثابت على كل صفحة</p>
@@ -75,7 +75,18 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
               {entries.map((entry) => {
                 const present = on.has(entry.key);
                 return (
-                  <div key={entry.key} style={card}>
+                  <div
+                    key={entry.key}
+                    draggable
+                    onDragStart={(event) => {
+                      // The key is the payload: the canvas reads it and adds the section with its own
+                      // defaults, so a drop and a press of the same card end in the same page.
+                      event.dataTransfer.setData("text/section", entry.key);
+                      event.dataTransfer.effectAllowed = "copy";
+                    }}
+                    title="اسحبيها على الكانفس أو اضغطيها تضيفها"
+                    style={{ ...card, cursor: "grab" }}
+                  >
                     <SectionSquare sectionKey={entry.key} group={entry.group} label={entry.label} />
                     <button type="button" onClick={() => onOpen(entry.key)} style={{ ...action, flex: 1, textAlign: "start", border: "none", padding: 0 }}>
                       {entry.label}

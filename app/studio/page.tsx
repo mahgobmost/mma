@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIELDS, GROUPS, TYPE_ELEMENTS, schemaCount, schemaDefaults, type Field } from "@/lib/landing/schema";
 import { BLOCK_BY_KEY } from "@/lib/landing/blocks";
+import { SECTION_CATALOG } from "@/lib/landing/catalog";
 import { upsellUnavailableNote, type StoreProduct } from "@/lib/landing/store-products";
 import { STORE_PRESET, suggestionsFor } from "@/lib/landing/storePreset";
 import { FONTS, ORDER_PRESETS } from "@/lib/landing/options";
@@ -379,6 +380,9 @@ export default function StudioPage() {
   shownLandingId = sourceId;
   // The pages this workspace can open. The picker names them; it never shows an id.
   const [pages, setPages] = useState<Array<{ id: string; name: string; currency: string | null }>>([]);
+  // Which edge of the canvas a dragged section is hovering, so the target it will land on is the one
+  // that lights up — a drop zone that does not answer the drag is a decoration.
+  const [dropEdge, setDropEdge] = useState<"start" | "end" | null>(null);
   const [values, setValues] = useState<Values>(() => schemaDefaults());
   const [openGroup, setOpenGroup] = useState("identity");
   // The per-element panel: one element open at a time, because eleven open rows is a pile again.
@@ -727,10 +731,53 @@ export default function StudioPage() {
     return () => query.removeEventListener("change", apply);
   }, []);
 
+  // A dashed target that takes a section dragged out of the library. The label says what it does, and
+  // the colour is the reference's: a place to drop is a place, not a warning.
+  const dropZone = (edge: "start" | "end", title: string) => {
+    const active = dropEdge === edge;
+    return (
+      <div
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("text/section")) return;
+          event.preventDefault();
+          setDropEdge(edge);
+        }}
+        onDragLeave={() => setDropEdge((was) => (was === edge ? null : was))}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDropEdge(null);
+          addAtEdge(event.dataTransfer.getData("text/section"), edge);
+        }}
+        style={{
+          border: `2px dashed ${active ? "#0ABB45" : "#E5E7EB"}`,
+          background: active ? "#E8F8EE" : "#EFF6FF",
+          borderRadius: 8,
+          padding: "12px 16px",
+          margin: narrow ? "0 8px 10px" : "0 0 10px",
+          textAlign: "center",
+          transition: "background .12s ease, border-color .12s ease",
+        }}
+      >
+        <div style={{ fontSize: 16, fontWeight: 500, color: "#111827" }}>{title}</div>
+        <div style={{ fontSize: 14, color: "#6B7280" }}>اسحبي أي قسم من مكتبة الأقسام على الشريط ده</div>
+      </div>
+    );
+  };
+
   const orderList = (): string[] => {
     const raw = values.order;
     if (Array.isArray(raw)) return raw.map(String);
     return String(raw ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  };
+
+  // A section dragged out of the library and dropped on the canvas: it arrives with the settings it
+  // ships with, exactly as if she had pressed its card, and it lands where she dropped it.
+  const addAtEdge = (key: string, edge: "start" | "end") => {
+    if (!key) return;
+    const entry = SECTION_CATALOG.find((item) => item.key === key);
+    if (!entry) return;
+    const rest = orderList().filter((item) => item !== key);
+    commit({ ...values, ...entry.defaults, order: edge === "start" ? [key, ...rest] : [...rest, key] });
   };
 
   const moveBlock = (key: string, step: number) => {
@@ -1670,6 +1717,17 @@ export default function StudioPage() {
         )}
         </div>
               </div>
+        {/* The second save is here because this is where the settings are read: the top bar's is a
+            shortcut, this one is where the merchant's eyes are when she finishes a panel. */}
+        <div style={{ position: "sticky", bottom: -16, marginTop: 12, paddingTop: 10, paddingBottom: 2, background: "linear-gradient(180deg, rgba(255,255,255,0), #fff 30%)" }}>
+          <button
+            type="button"
+            onClick={() => save()}
+            style={{ width: "100%", height: 44, borderRadius: 14, border: "none", background: "#22C55E", color: "#fff", font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
+          >
+            حفظ
+          </button>
+        </div>
 </aside>
 
       <main style={{ order: 2, flex: "1 1 0", minWidth: 0, padding: narrow ? 0 : 24, background: "#FFFFFF", marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 24 }}>
@@ -1689,6 +1747,13 @@ export default function StudioPage() {
           <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
           <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A", display: "inline-flex", alignItems: "center", minHeight: 44, paddingInline: 8 }}>افتح المعاينة في تاب</a>
         </div>
+        {/* Where the page starts: the reference editor names it, and offers the two places a section
+            can be dropped straight into without opening a menu. */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 8px", flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0, fontSize: narrow ? 20 : 32, fontWeight: 700, color: "#0ABB45" }}>محتوى الصفحة الرئيسية</h2>
+          <span style={{ fontSize: 12, color: "#6B7280" }}>{orderList().length} قسم · اسحبي قسم من اليمين وحطيه هنا</span>
+        </div>
+        {dropZone("start", "أضف قسمًا ثابت أعلى الهيدر")}
         <div
           ref={previewRef}
           style={{ background: "#fff", borderRadius: 14, padding: narrow ? 0 : 10, overflowX: narrow || frozenScale ? "auto" : "hidden", overflowY: "hidden" }}
@@ -1758,6 +1823,7 @@ export default function StudioPage() {
             );
           })()}
         </div>
+        {dropZone("end", "أضف قسمًا ثابت أسفل الهيدر")}
         {drawerBlock ? (() => {
           // The drawer opens small on purpose: three controls and three chips, and everything else
           // the block really has stays folded under «متقدم».
