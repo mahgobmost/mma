@@ -2,6 +2,7 @@
 // The dashboard reads the orders that actually landed. A number that does not exist yet shows a dash,
 // never a zero dressed up as data.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { STATUSES, money } from "@/lib/orders/status";
 
 type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
 
@@ -203,6 +204,52 @@ export default function DashboardPage() {
           ) : (
             <p style={{ color: "#5a6472" }}>مفيش أوردرات في الفترة دي — الأرقام هتظهر أول ما يوصل أول أوردر حقيقي.</p>
           )}
+
+          {/* The last few orders, so whoever opens the board sees their actual work and not only totals. */}
+          <div style={{ background: "#fff", borderRadius: 14, padding: 12, border: "1px solid #e5e8ee", marginTop: 14, overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
+              <strong style={{ fontSize: 14 }}>آخر الأوردرات</strong>
+              <a href="/orders" style={{ fontSize: 12, color: "#0b63ce", marginInlineStart: "auto" }}>كل الأوردرات →</a>
+            </div>
+            {orders.length === 0 ? (
+              <p style={{ color: "#5a6472", fontSize: 13, margin: 0 }}>مفيش أوردرات لسه.</p>
+            ) : (
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr style={{ color: "#5a6472", textAlign: "right" }}>
+                    <th style={{ padding: 8 }}>التاريخ</th>
+                    <th style={{ padding: 8 }}>العميل</th>
+                    <th style={{ padding: 8 }}>المحافظة</th>
+                    <th style={{ padding: 8 }}>الإجمالي</th>
+                    <th style={{ padding: 8 }}>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.slice(0, 8).map((order) => {
+                    const status = STATUSES.find((item) => item.key === order.status);
+                    return (
+                      <tr key={order.id} style={{ borderTop: "1px solid #eef1f6" }}>
+                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>
+                          {new Date(order.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}
+                        </td>
+                        <td style={{ padding: 8 }}>
+                          <a href={`/orders/${order.id}`} style={{ color: "#00163A", fontWeight: 700 }}>{order.name}</a>
+                          <div style={{ direction: "ltr", textAlign: "right", fontSize: 11, color: "#5a6472" }}>{order.phone}</div>
+                        </td>
+                        <td style={{ padding: 8 }}>{order.governorate}</td>
+                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>{money(order.total ?? null)}</td>
+                        <td style={{ padding: 8 }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, color: status?.tone ?? "#5a6472", border: `1px solid ${status?.tone ?? "#cfd6e4"}` }}>
+                            {status?.label ?? order.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
         </>
       )}
     </div>
