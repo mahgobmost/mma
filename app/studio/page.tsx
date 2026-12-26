@@ -18,9 +18,11 @@ import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
+import { baseSection, nextCopyId } from "@/lib/landing/render-options";
 
 type Values = Record<string, string | number | boolean | string[]>;
 const STORAGE_KEY = "brandmind.studio.settings.v1";
+const INSTANCES_KEY = "brandmind.studio.instances.v1";
 
 // The merchant's own map of the editor: six things she came to change, not twelve modules she has to
 // learn. Every area holds the real controls; the imported settings that are closed live behind one
@@ -389,6 +391,9 @@ export default function StudioPage() {
   const gripRef = useRef<string | null>(null);
   const hoverRef = useRef<{ key: string } | null>(null);
   const [values, setValues] = useState<Values>(() => schemaDefaults());
+  // What each copy of a section changes. The page's own settings stay in `values`; a copy keeps only
+  // its differences here, so editing the copy cannot reach back into the original.
+  const [instances, setInstances] = useState<Record<string, Values>>({});
   const [openGroup, setOpenGroup] = useState("identity");
   // The per-element panel: one element open at a time, because eleven open rows is a pile again.
   const [openElement, setOpenElement] = useState("h1");
@@ -705,6 +710,41 @@ export default function StudioPage() {
     });
   };
 
+  // A control belongs to the page, unless the section open in the drawer is a copy: then it belongs
+  // to that copy alone. One reader and one writer, so no panel can quietly edit the original.
+  const readAt = (blockId: string, control: string): string | number | boolean | string[] | undefined => {
+    const own = blockId.includes("#") ? instances[blockId]?.[control] : undefined;
+    return own ?? values[control];
+  };
+  const writeAt = (blockId: string, control: string, value: string | number | boolean | string[]) => {
+    if (!blockId.includes("#")) {
+      set(control, value);
+      return;
+    }
+    setInstances((was) => ({ ...was, [blockId]: { ...(was[blockId] ?? {}), [control]: value } }));
+  };
+
+  // Copying a section freezes what it looks like now into its own settings and puts it right after
+  // the original. From that moment the two are separate: a control moved on one leaves the other.
+  const copyBlock = (key: string) => {
+    const base = baseSection(key);
+    const block = BLOCK_BY_KEY[base];
+    const list = orderList();
+    const at = list.indexOf(key);
+    if (!block || at < 0) return;
+    const id = nextCopyId(base, list);
+    const snapshot: Values = {};
+    for (const control of [...block.controls, ...block.advanced]) {
+      const current = readAt(key, control);
+      if (current !== undefined) snapshot[control] = current;
+    }
+    setInstances((was) => ({ ...was, [id]: snapshot }));
+    const next = [...list];
+    next.splice(at + 1, 0, id);
+    commit({ ...values, order: next });
+    showToast(`اتعملت نسخة من «${block.label}» — تعديلها مش بيغيّر الأصل`);
+  };
+
   const set = (key: string, value: string | number | boolean | string[]) => {
     if (key === "orderPreset") {
       // A ready-made order is a shortcut for the list, not a setting of its own: picking it writes the
@@ -815,6 +855,13 @@ export default function StudioPage() {
 
   const dropBlock = (key: string) => {
     commit({ ...values, order: orderList().filter((item) => item !== key) });
+    if (key.includes("#")) {
+      setInstances((was) => {
+        const next = { ...was };
+        delete next[key];
+        return next;
+      });
+    }
     setDrawerBlock((open) => (open === key ? null : open));
   };
 
@@ -892,6 +939,16 @@ export default function StudioPage() {
 
   useEffect(() => {
     try {
+      const raw = localStorage.getItem(INSTANCES_KEY);
+      const parsed = raw ? (JSON.parse(raw) as Record<string, Values>) : null;
+      if (parsed && typeof parsed === "object") setInstances(parsed);
+    } catch {
+      /* a broken copy map costs the copies, not the page */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
       setPublishedSig(localStorage.getItem(`brandmind.studio.published.${sourceId}`));
     } catch {
       setPublishedSig(null);
@@ -902,8 +959,9 @@ export default function StudioPage() {
     const params = new URLSearchParams();
     params.set("id", sourceId);
     for (const [k, v] of Object.entries(values)) params.set(k, Array.isArray(v) ? v.join(",") : String(v));
+    if (Object.keys(instances).length) params.set("instances", JSON.stringify(instances));
     return params.toString();
-  }, [sourceId, values]);
+  }, [sourceId, values, instances]);
 
   useEffect(() => {
     // The first page is asked for at once; after that she gets to stop typing first. Until the next
@@ -962,6 +1020,11 @@ export default function StudioPage() {
 
   const save = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+    try {
+      localStorage.setItem(INSTANCES_KEY, JSON.stringify(instances));
+    } catch {
+      /* a full quota costs the copies, never the page's own settings */
+    }
     setSaved(new Date().toLocaleTimeString("ar-EG"));
     showToast("اتحفظت الإعدادات");
   };
@@ -980,7 +1043,7 @@ export default function StudioPage() {
       const res = await fetch("/api/landing/publish", {
         method: "POST",
         headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ sourceId, options: values }),
+        body: JSON.stringify({ sourceId, options: { ...values, instances } }),
       });
       const json = (await res.json()) as { ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
       if (json.ok) {
@@ -1851,7 +1914,7 @@ export default function StudioPage() {
                 {hoverBlock && hoverBlock.key ? (() => {
                   // The bar sits on the block it belongs to: five things the merchant does to a
                   // section, and nothing else. Hover only - it never takes space of its own.
-                  const block = BLOCK_BY_KEY[hoverBlock.key];
+                  const block = BLOCK_BY_KEY[baseSection(hoverBlock.key)];
                   const at = orderList().indexOf(hoverBlock.key);
                   // The section's own toolbar: 54 high, white, one hairline border, and 28px icon
                   // buttons — the reference's shape. The grip is the only thing that starts a drag.
@@ -1873,9 +1936,10 @@ export default function StudioPage() {
                       >
                         ⠿
                       </button>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", padding: "0 6px", whiteSpace: "nowrap" }}>{block?.label ?? hoverBlock.key}</span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", padding: "0 6px", whiteSpace: "nowrap" }}>{block?.label ?? hoverBlock.key}{hoverBlock.key.includes("#") ? " · نسخة" : ""}</span>
                       <button type="button" style={bar} title="تحريك لأعلى" aria-label="تحريك لأعلى" onClick={() => moveBlock(hoverBlock.key, -1)} disabled={at <= 0}>▲</button>
                       <button type="button" style={bar} title="تحريك لأسفل" aria-label="تحريك لأسفل" onClick={() => moveBlock(hoverBlock.key, 1)}>▼</button>
+                      <button type="button" style={bar} title="نسخ القسم" aria-label="نسخ القسم" onClick={() => copyBlock(hoverBlock.key)}>⧉</button>
                       <button type="button" style={{ ...bar, fontSize: 15 }} title="تعديل القسم" aria-label="تعديل القسم" onClick={() => { setFrozenScale(fitScale); setDrawerBlock(hoverBlock.key); }}>✎</button>
                       <button type="button" style={{ ...bar, color: "#DC2626" }} title="حذف القسم" aria-label="حذف القسم" onClick={() => dropBlock(hoverBlock.key)}>✕</button>
                     </div>
@@ -1889,14 +1953,14 @@ export default function StudioPage() {
         {drawerBlock ? (() => {
           // The drawer opens small on purpose: three controls and three chips, and everything else
           // the block really has stays folded under «متقدم».
-          const block = BLOCK_BY_KEY[drawerBlock];
+          const block = BLOCK_BY_KEY[baseSection(drawerBlock)];
           if (!block) return null;
           const fieldOf = (key: string) => FIELDS.find((field) => field.key === key);
           const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 13, padding: "8px 12px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
           return (
             <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
-                <strong style={{ fontSize: 15 }}>{block.label}</strong>
+                <strong style={{ fontSize: 15 }}>{block.label}{drawerBlock.includes("#") ? ` · نسخة ${drawerBlock.split("#")[1]}` : ""}</strong>
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
               </header>
               <div style={{ overflow: "auto", padding: "12px 14px", display: "grid", gap: 14 }}>
@@ -1906,7 +1970,7 @@ export default function StudioPage() {
                   return (
                     <label key={key} style={{ fontSize: 13, display: "block" }}>
                       {label(field.label)}
-                      <Control field={field} value={values[key] ?? field.value} onChange={(value) => set(key, value)} />
+                      <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} />
                     </label>
                   );
                 })}
@@ -1929,7 +1993,7 @@ export default function StudioPage() {
                       return (
                         <label key={key} style={{ fontSize: 13, display: "block", marginTop: 10 }}>
                           {label(field.label)}
-                          <Control field={field} value={values[key] ?? field.value} onChange={(value) => set(key, value)} />
+                          <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} />
                         </label>
                       );
                     })}
