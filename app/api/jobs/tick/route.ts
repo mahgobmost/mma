@@ -9,6 +9,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { afterFailure, nextJob, type Job } from "../../../../lib/jobs/queue";
 import { notify } from "../../../../lib/notify/notify";
 import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
+import { buildExport, serialise } from "../../../../lib/exports/pack";
+import { exportEnabled, exportKey, serviceKey, signExport, storeExport } from "../../../../lib/exports/store";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +123,74 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>
       body: findings.map((finding) => `• ${finding.text}`).join("\n"),
     });
     return optimizeSummary(findings);
+  },
+  // export: a snapshot of the project's rows, written into the private exports bucket and handed back
+  // as a signed link that dies after an hour. Off unless EXPORT_ENABLED=on, and it refuses when the
+  // service key is not in the environment rather than falling back to a key that cannot write.
+  export: async (job, sb) => {
+    if (!exportEnabled()) throw new Error("export_disabled: EXPORT_ENABLED مش on");
+    const key = serviceKey();
+    if (!key.ok) throw new Error(key.reason);
+    if (!job.project_id) throw new Error("no_project_on_job");
+
+    const admin = createClient(SUPABASE_URL, key.key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    const brain = await admin
+      .from("brand_brain_fields")
+      .select("section_key,field_key,item_key,value,tag,source")
+      .eq("project_id", job.project_id)
+      .is("deleted_at", null)
+      .limit(2000);
+    if (brain.error) throw new Error(brain.error.message);
+
+    const run = await admin.from("runs").select("id").eq("project_id", job.project_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (run.error) throw new Error(run.error.message);
+    const runId = (run.data as { id: string } | null)?.id ?? null;
+
+    let stages: { id: string; stage_no: number; agent_key: string; status: string; score: number | null }[] = [];
+    let outputs: { run_stage_id: string; body: string | null; missing: string[] | null }[] = [];
+    if (runId) {
+      const stageRows = await admin.from("run_stages").select("id,stage_no,agent_key,status,score").eq("run_id", runId).limit(200);
+      if (stageRows.error) throw new Error(stageRows.error.message);
+      stages = (stageRows.data ?? []) as typeof stages;
+      if (stages.length) {
+        const outputRows = await admin.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", stages.map((row) => row.id)).limit(200);
+        if (outputRows.error) throw new Error(outputRows.error.message);
+        outputs = (outputRows.data ?? []) as typeof outputs;
+      }
+    }
+
+    const stageIdByRunStageId: Record<string, number> = {};
+    for (const stage of stages) stageIdByRunStageId[stage.id] = stage.stage_no;
+
+    const doc = buildExport({
+      projectId: job.project_id,
+      generatedAt: new Date(),
+      brain: (brain.data ?? []) as Parameters<typeof buildExport>[0]["brain"],
+      stages: stages.map((stage) => ({ stage_no: stage.stage_no, agent_key: stage.agent_key, status: stage.status, score: stage.score })),
+      outputs,
+      stageIdByRunStageId,
+    });
+
+    const storage = admin as unknown as Parameters<typeof storeExport>[0];
+    const path = exportKey(job.workspace_id, job.project_id, new Date(doc.generated_at));
+    const put = await storeExport(storage, path, serialise(doc));
+    if (!put.ok) throw new Error(`export_upload_failed: ${put.error ?? "بلا سبب"}`);
+
+    const link = await signExport(storage, path);
+    if (!link.ok || !link.url) throw new Error(`export_sign_failed: ${link.error ?? "بلا رابط"}`);
+
+    await notify(sb as unknown as Parameters<typeof notify>[0], {
+      workspaceId: job.workspace_id,
+      organizationId: job.organization_id,
+      projectId: job.project_id,
+      userId: null,
+      event: "run_finished",
+      title: "تصدير المشروع جاهز",
+      body: `${doc.counts.brain_fields} حقل · ${doc.counts.stages} مرحلة · ${doc.counts.with_output} مخرج. اللينك صالح ساعة: ${link.url}`,
+    });
+
+    return `export: ${doc.counts.brain_fields} حقل · ${doc.counts.stages} مرحلة · لينك ساعة`;
   },
 };
 

@@ -12,7 +12,7 @@
 | S4 | فحص الحقائق والمصادر | تم | `lib/runs/source-quality.ts` |
 | S5 | المنظمات (إعدادات · مفاتيح · ميزانيات · قوالب) | جزئي | `0049` + `/org`؛ **الميزانيات والقوالب مش موجودين** |
 | S6 | الـworkspace (أصول · تحليلات · ذاكرة · نسخ) | تم | `/assets` + `lib/workspace/assets.ts` + `brand_brain_versions` |
-| S7 | الطابور (٩ أنواع) | جزئي | `report_generation` · `analytics_refresh` · `brand_health` · `optimization`؛ `export` محتاج بَكِت، و`research`/`strategy`/`assets` مراحل مش شغل طابور |
+| S7 | الطابور (٩ أنواع) | تم | `report_generation` · `analytics_refresh` · `brand_health` · `optimization` · `export` (بَكِت `exports` + لينك موقّع ساعة، `0058`)؛ `research`/`strategy`/`assets` مراحل من `/run` مش شغل طابور |
 | S8 | الجدولة | جزئي | `lib/jobs/schedule.ts` + `/schedules`؛ cron على الـWorker على فرع لوحده |
 | S9 | الإشعارات | تم | `notifications` + `lib/notify` + `/notifications` |
 | S10 | التدقيق (مستخدم · وكيل · برومت · قرار · اعتماد · حذف · نسخة) | تم | `audit_log` + `/audit` + `auditRow`/`versionRow` في `app/api/agents/route.ts` |
@@ -37,10 +37,9 @@
 | S29 | أمر لكل مرحلة | تم | ٢٠ مرحلة × أمر + فيكستشر |
 | S30 | تحليل السوق والمنافسين | جزئي | `/api/analyze` حيّ؛ مراحل السوق والمنافسين محتاجة مصدر بيانات |
 
-## الفاضل فعلًا — ٣ بنود
+## الفاضل فعلًا — بندان
 
 1. **موصّلات الإضافات** (S13): محتاجة اعتمادات Meta/GA4/Shopify… — قرار ومفاتيح من المالك.
-2. **`export` كشغلانة طابور** (S7): محتاج مكان تخزين يختاره المالك.
 3. **cron على الـWorker** (S8): التحقق جاهز على فرع `cron/scheduler-tick`، والتفعيل قرار نشر.
 **اتعمل:** حقول العقد لكل وكيل (`0056` + `0057` + `agentContractLines`).
 

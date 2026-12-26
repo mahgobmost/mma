@@ -29,7 +29,10 @@ describe("cancelling a job", () => {
 
   it("says which kinds have a handler and which will fail", () => {
     expect(kindProblem("report")).toBeNull();
-    expect(kindProblem("export")).toContain("مفيش هاندلر");
+    // export has a handler now, so it reports the setting it needs instead of a missing handler; research
+  // is still a run stage rather than queue work, and says why.
+  expect(kindProblem("export")).toContain("EXPORT_ENABLED=on");
+  expect(kindProblem("research")).toContain("مفيش هاندلر");
     expect(kindProblem("optimization")).toContain("QUEUE_HANDLERS=on");
     expect(kindProblem("ghost")).toContain("مش معروف");
     expect(JOB_KINDS.filter((k) => k.handled).length).toBeGreaterThan(0);

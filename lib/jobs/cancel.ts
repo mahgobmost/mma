@@ -40,7 +40,7 @@ export function afterCancel(job: Pick<Job, "status" | "attempts">, now: Date, by
  */
 export const JOB_KINDS: { kind: string; title: string; handled: boolean; needs?: string; requires?: string }[] = [
   { kind: "report", title: "تقرير المشروع", handled: true },
-  { kind: "export", title: "تصدير بيانات", handled: false, needs: "مكان تخزين للملف (بَكِت) قبل ما الشغلانة تبقى تصدير حقيقي — قرار المهندس/المالك" },
+  { kind: "export", title: "تصدير بيانات", handled: true, requires: "EXPORT_ENABLED" },
   { kind: "research", title: "بحث", handled: false, needs: "ده شغل مرحلة (agent_8) بيتنفّذ من /run — مش شغلانة طابور" },
   { kind: "strategy", title: "استراتيجية", handled: false, needs: "ده شغل مرحلة (agent_10) بيتنفّذ من /run — مش شغلانة طابور" },
   { kind: "assets", title: "أصول تسويقية", handled: false, needs: "ده شغل مراحل الميديا بيتنفّذ من /run — مش شغلانة طابور" },
