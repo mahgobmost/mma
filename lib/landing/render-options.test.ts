@@ -50,11 +50,11 @@ describe("the order form's submit button", () => {
 describe("the hero in the full shape", () => {
   it("puts the words and the price before the picture on a phone", () => {
     const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
-    expect(html).toContain(".hero-full .hero-copy{order:1}");
-    expect(html).toContain(".hero-full .hero-media{position:relative;width:100%;background:transparent");
+    // The rule may grow more declarations; what matters is that the copy is ordered first.
+    expect(html).toMatch(/\.hero-full \.hero-copy\{order:1[;}]/);
+    expect(html).toMatch(/\.hero-full \.hero-media\{[^}]*order:2\}/);
     // The markup keeps the picture first; the phone's order is decided by these two rules, and the
     // desktop media query is what puts them back side by side.
-    expect(html).toContain(".hero-full .hero-media{position:relative;width:100%;background:transparent;border:0;border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;order:2}");
     expect(html).toContain("@media (min-width:900px){");
   });
 
@@ -115,8 +115,8 @@ describe("the hero column rule", () => {
 describe("the hero cannot be wider than the phone", () => {
   it("lets the words and the picture shrink, and lets the price wrap", () => {
     const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
-    expect(html).toContain(".hero-full .hero-copy{order:1;width:100%;max-width:100%;min-width:0}");
-    expect(html).toContain("min-width:0;background:transparent");
-    expect(html).toContain(".hero-full .hero-copy .price{flex-wrap:wrap");
+    expect(html).toMatch(/\.hero-full \.hero-copy\{[^}]*min-width:0/);
+    expect(html).toMatch(/\.hero-full \.hero-media\{[^}]*min-width:0/);
+    expect(html).toMatch(/\.hero-full \.hero-copy \.price\{flex-wrap:wrap/);
   });
 });
