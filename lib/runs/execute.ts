@@ -15,6 +15,7 @@ import { passesQualityGate } from "./scoring";
 import { extractJson } from "./json";
 import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
+import { brainLine } from "./brain-text";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
 import { normalizeValue, valueTokens } from "./proposals";
 import { MSA_MARKERS, normalizeOutputText, textQualityErrors } from "./text-quality";
@@ -622,7 +623,7 @@ export function buildSystemPrompt(input: StageInput): string {
 export function buildUserPrompt(input: StageInput): string {
   const brain = input.brandBrain.length
     ? input.brandBrain
-        .map((f) => `- ${f.field} [${f.tag}${f.confidence ? `/${f.confidence}` : ""}]: ${typeof f.value === "string" ? f.value : JSON.stringify(f.value)}`)
+        .map((f) => brainLine(f.field, f.tag, f.value, f.confidence))
         .join("\n")
     : "(البراند برين فاضي: كل حقل محتاجه هيظهر في missing_information)";
   const parts = [

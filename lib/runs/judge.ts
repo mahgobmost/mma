@@ -6,6 +6,7 @@
 // own `quality_score` is stored next to it so the two can be compared later.
 import type { ModelProvider } from "../ai/provider";
 import { extractJson } from "./json";
+import { brainLine } from "./brain-text";
 import { SCORE_DIMENSIONS, type ScoreKey } from "./scoring";
 import { DIMENSIONS, rubricForAgent, type DimensionKey, type RubricProfile } from "./rubrics";
 
@@ -67,7 +68,7 @@ export function judgeInstruction(profile: RubricProfile): string {
 
 export function judgeUserPrompt(output: unknown, brandBrain: Array<{ field: string; value: unknown; tag: string }>): string {
   const brain = brandBrain.length
-    ? brandBrain.map((f) => `- ${f.field} [${f.tag}]: ${typeof f.value === "string" ? f.value : JSON.stringify(f.value)}`).join("\n")
+    ? brandBrain.map((f) => brainLine(f.field, f.tag, f.value)).join("\n")
     : "(البراند برين فاضي)";
   return [
     "البراند برين (المرجع الوحيد للحقيقة):",
