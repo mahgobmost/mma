@@ -63,6 +63,9 @@ const PRECONDITION: Record<string, Record<string, string | number | boolean | st
   videoPoster: { video: "https://example.invalid/clip.mp4" },
   // The video shape only exists once there is a clip to shape, so the guard has to supply one.
   videoLayout: { video: "https://example.invalid/clip.mp4" },
+  // Same precondition: the gallery only carries a video when the store has a clip. This line was lost
+  // when the file was rewritten from a tree that never had it, and the guard went red on main.
+  galleryVideo: { video: "https://example.invalid/clip.mp4" },
   upsellName: { upsellHref: "https://example.invalid/other" },
   upsellPrice: { upsellName: "منتج تاني", upsellHref: "https://example.invalid/other" },
   upsellHref: { upsellName: "منتج تاني" },
