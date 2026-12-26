@@ -168,9 +168,10 @@ export async function POST(request: Request) {
     // the brand's, so anything carrying it is dropped rather than written into the brain as if the
     // merchant had a site at that address.
     if (pastedSource) {
+      // Only the address is ours. Every proposal read from pasted text carries that base as its
+      // `sourceUrl`, so filtering on the base itself would throw away the whole run — which it did.
       if (p.field === "company.website") return false;
       if (JSON.stringify(p.value ?? "").includes("pasted.local")) return false;
-      if ((p.sourceUrl ?? "").includes("pasted.local")) return false;
     }
     return true;
   });
