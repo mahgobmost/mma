@@ -24,6 +24,13 @@ What runs today, and what each part waits on.
 2. `GET /api/report?project=<id>` with the user's session token returns the finished HTML; print it to PDF. The `/run` screen does the same with its button.
 3. The report opens with every flagged stage, by name and reason, then the seven sections, then the open fields as questions, then the numbers.
 
+**Screens added after the first deploy**
+- Orders and cash on delivery: `/orders` · `/orders/new` · `/orders/[id]` · `/cod` — the order's status is a state machine (`lib/cod/lifecycle.ts`), and the COD report measures confirmation, delivery, returns and the cost of a delivered parcel instead of assuming them.
+- Numbers: `/bi` (every metric with its formula and its named gaps) and `/decisions` (price ladder, experiment sample size, option ranking).
+- Trust: `/security` (the controls it has, the ones that are partial, the ones missing) and `/learning` (what the run history says should change, as proposals a person applies).
+
+**Feature switches** — all off by default, listed with where each is read in `docs/ops/settings.md`: `GATEWAY_GUARD` · `PEER_REVIEW` · `APPROVAL_GATES` · `FRAMEWORK_REASON` · `FRAMEWORK_LIBRARY` · `TOOL_LAYER` · `QUEUE_HANDLERS` · `PLAYBOOK_SCOPING` · `CACHE` · `EXPORT_ENABLED` · `PLUGIN_HTTP` · `STAGE_EVIDENCE` · `ORG_BUDGET`.
+
 **Known limits**
 - Rows written before `0028` have no `reasoning` or `recommendations`, and the report names them instead of pretending it read them.
 - Only three stages get an independent judge (`agent_27`, `agent_15`, `agent_26`); every other stage's percentage is the model's own `quality_score`, and the report says which is which. The run screen says it too: the stage table marks a self-scored row, the output card names the source, and a row written before the flag existed says «مصدر السكور مش مسجّل» instead of guessing.

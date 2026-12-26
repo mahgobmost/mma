@@ -20,7 +20,7 @@
 | `ORG_BUDGET` | مقفول | `app/api/run/route.ts` · `lib/org/settings.ts` | سقف المنظمة بيوقف المرحلة قبل ما الموديل يتنده (`org_budget_exceeded` بالأرقام) | مراحل هتترفض لحد ما السقف يتزوّد أو عدّاد الشهر يتصفّر |
 | `FRAMEWORK_LIBRARY` | مقفول | `lib/runs/framework-choice.ts` · `lib/frameworks/library.ts` | البرومت بياخد قايمة المكتبتين (٦٩ فريمورك)، واسم بره المكتبتين بيرجع `framework_not_in_library` | مراحل هتترفض لو الموديل سمّى فريمورك مش في المكتبة؛ مستقّل عن `FRAMEWORK_REASON` |
 
-**ملاحظة على `CRON_ENABLED` / `CRON_SECRET`:** مش موجودين في الباتش ده — شغلهم على فرع `cron/scheduler-tick` لوحده لحد ما يتقرر التفعيل.
+**ملاحظة على `CRON_ENABLED` / `CRON_SECRET`:** **التحقق موجود ومقفول** — `lib/gateway/cron-auth.ts` بيقرا `CRON_ENABLED` (وبيرفض كل حاجة وهو مقفول) ويقارن `CRON_SECRET` بمقارنة ثابتة الوقت. اللي **مش** موجود هو **راوت الـcron** نفسه: شغله على فرع `cron/scheduler-tick` لوحده لحد ما يتقرر التفعيل. يعني «اللي بيتحقق» موجود، و«اللي بينده» مش موجود.
 
 ## مفاتيح المزوّدين (مش مفاتيح ميزات)
 

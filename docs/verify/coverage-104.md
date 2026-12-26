@@ -1,13 +1,13 @@
 # الـ١٠٤ وثيقة — جدول واحد وحالة كل واحدة
 
-الجدول ده بيجمع الطويلة (٧٤) والقصيرة (٣٠) في مكان واحد. **إزاي اتبنى:** كل صف اتأكد من **وجود مساره في الريبو دلوقتي** (أمر `ls`/`rg` على الملف المذكور)، مش من الحصر القديم — الحصر القديم (`prompt-inventory.md`) كان بيعلّم ١٤ وثيقة بـ✗ وهي اتبنت بعد كده (محرك التخطيط · الجراف · A/B · KPI · الـDSL · الـcompiler · باني السير …). الصفوف اللي لسه **جزئي** هي اللي مفيش لها مسار جديد اتأكد، أو اللي ناقصها حاجة مسمّاة في خانة الدليل. **ماقرأتش الـ١٠٤ رسالة تاني** — الحالة مبنية على الكود الحالي + الحصر بالاقتباسات في `docs/verify/prompt-inventory-104.md`.
+الجدول ده بيجمع الطويلة (٧٤) والقصيرة (٣٠) في مكان واحد. **إزاي اتبنى:** كل صف في العمود الأخير جنبه **مسار اتأكد وجوده** في الريبو (بأمر `ls`/`rg` على الملف المذكور) — و**مش كل الصفوف** ليها مسار: ٤ صفوف حالتها **جزئي** لأن الناقص اتسمّى بالاسم، وصف واحد (رقم ٧٤) سؤال مش أمر فمالوش مسار. اللي مش متأكد منه مايتكتبش «تم». الحصر القديم (`prompt-inventory.md`) كان بيعلّم ١٤ وثيقة بـ✗ وهي اتبنت بعد كده (محرك التخطيط · الجراف · A/B · KPI · الـDSL · الـcompiler · باني السير …). **ماقرأتش الـ١٠٤ رسالة تاني** — الحالة مبنية على الكود الحالي + الحصر بالاقتباسات في `docs/verify/prompt-inventory-104.md`.
 
 ## العدّاد
 
 | الحالة | العدد |
 |---|---|
-| تم | 100 |
-| جزئي | 2 |
+| تم | 98 |
+| جزئي | 4 |
 | قرار | 1 |
 | سؤال | 1 |
 | **الإجمالي** | **104** |
@@ -41,21 +41,21 @@
 | ٢٣ | وكيل agent_22 — Chief Growth Optimizer | تم | `agent_22` + أمر مكتوب في `lib/runs/stage-orders.ts` + فيكستشر |
 | ٢٤ | Universal AI Reasoning Engine | تم | `lib/runs/reasoning.ts` + `/reasoning` |
 | ٢٥ | Workflow Orchestrator | تم | `app/workflow` + `lib/chain/builder.ts` + `lib/runs/dependencies.ts` |
-| ٢٦ | Context Distribution Engine | تم | `STAGE_READS` + `stagesToFeed` |
+| ٢٦ | Context Distribution Engine | تم | `lib/runs/dependencies.ts` (`STAGE_READS` + `stagesToFeed`) |
 | ٢٧ | DATABASE | تم | `supabase/migrations` 0001→0058 |
-| ٢٨ | PROMPT REGISTRY ("Prompts are code") | تم | `prompt_registry` + `agent_versions` + ترقيم موثّق |
+| ٢٨ | PROMPT REGISTRY ("Prompts are code") | تم | `supabase/migrations/0011_frameworks_prompt_registry.sql` (`prompt_registry` + `agent_versions`) |
 | ٢٩ | CONTINUOUS LEARNING ENGINE | تم | `lib/learning/proposals.ts` — حلقة بتقرا الرفض والحقول الناقصة ونتايج النسخ والتجارب، وترجّع اقتراح بالدليل والإجراء (مش بتغيّر حاجة لوحدها) · `/learning` · `docs/ops/learning.md` |
 | ٣٠ | PRD | تم | `docs/product/prd.md` — مربوط بالكود: ٤٤ شاشة · ٢٥ مسار · ٥٦ جدول · القواعد · بره النطاق بقرار |
 | ٣١ | CHIEF DECISION ENGINE | تم | `lib/decisions/engine.ts` — ترتيب بالقيمة المتوقعة، ورفض مسمّى لكل خيار أرقامه ناقصة أو من غير مصدر أو محتاج اعتماد أو فوق السقف · `/decisions` |
-| ٣٢ | STANDARD RUNTIME لكل وكيل | تم | `executeStage` — نداء + تصحيح واحد + تسجيل كل نداء |
-| ٣٣ | MEMORY (الذاكرة دائمة والبرومت مؤقت) | تم | البراند برين + `agent_versions` بنسخ |
+| ٣٢ | STANDARD RUNTIME لكل وكيل | تم | `lib/runs/execute.ts` (`executeStage`) |
+| ٣٣ | MEMORY (الذاكرة دائمة والبرومت مؤقت) | تم | `supabase/migrations/0008_agents_runs.sql` — البراند برين + `agent_versions` بنسخ |
 | ٣٤ | SCORING — كل مخرج بيتقيّم ١٠ أبعاد | تم | `lib/runs/rubrics.ts` + محكّم مستقل `lib/runs/judge.ts` |
 | ٣٥ | ممنوع الاختراع (أرقام · مراجعات · منافسين · أسعار) | تم | `lib/runs/tagging.ts` + `lib/runs/text-quality.ts` + `lib/runs/source-quality.ts` |
-| ٣٦ | SELF-TEST لكل وكيل | تم | `validateOutput` + `selfTest` + فيكستشرات المراحل |
+| ٣٦ | SELF-TEST لكل وكيل | تم | `lib/runs/output-contract.ts` (`validateOutput` + `selfTest`) + فيكستشرات المراحل |
 | ٣٧ | AI PLANNING ENGINE | تم | `lib/plan/plan.ts` + `/plan` — الخطة قبل أي تنفيذ، والناقص بيتكتب ناقص |
-| ٣٨ | AGENT COMMUNICATION PROTOCOL | تم | العقد الموحّد (`OUTPUT_FIELDS`) + `0056`/`0057` |
-| ٣٩ | NEVER RELY ON LLM MEMORY | تم | كل حاجة من القاعدة، والبرومت مش بيحمل ذاكرة |
-| ٤٠ | CONTEXT IS EXPENSIVE | تم | `stagesToFeed` — مش بنبعت الـrun كله لكل مرحلة |
+| ٣٨ | AGENT COMMUNICATION PROTOCOL | تم | `lib/runs/output-contract.ts` (`OUTPUT_FIELDS`) + `0056`/`0057` |
+| ٣٩ | NEVER RELY ON LLM MEMORY | تم | `lib/runs/execute.ts` (`buildUserPrompt`) — السياق كله من صفوف القاعدة |
+| ٤٠ | CONTEXT IS EXPENSIVE | تم | `lib/runs/dependencies.ts` (`stagesToFeed`) |
 | ٤١ | KNOWLEDGE GRAPH (علاقات) | تم | `lib/graph/entities.ts` + `/graph` — العلاقة بترسم لما الداتا تقولها بس |
 | ٤٢ | GROWTH EXPERIMENT DIRECTOR | تم | `lib/growth/plan.ts` — حجم العيّنة لكل نسخة والمدة وقاعدة عدم النظر بدري، ورفض المعدل الصفري والفرق الصفري · `/decisions` |
 | ٤٣ | A/B TESTING ENGINE | تم | `lib/ab/score.ts` + `/ab` (نسخ · معدلات · حسم) |
@@ -63,24 +63,24 @@
 | ٤٥ | CEO DASHBOARD (widgets) | تم | `/ceo` — ذاكرة الإدارة والأرقام من القاعدة |
 | ٤٦ | AI MODEL ROUTER (موديل لكل مهمة) | تم | `lib/ai/router.ts` — `providerFor("judge" | …)` |
 | ٤٧ | PROMPT COMPILER | تم | `lib/dsl/prompt.ts` + `lib/dsl/compile.ts` |
-| ٤٨ | CONTEXT CONSTRUCTOR | تم | `buildUserPrompt` + `stagesToFeed` + `playbooksForStage` |
-| ٤٩ | MEMORY SERVICE (الوكلاء مابيملكوش ذاكرة) | تم | كل كتابة عبر `bb_write()`، مفيش وكيل بيكتب ذاكرة بنفسه |
+| ٤٨ | CONTEXT CONSTRUCTOR | تم | `lib/runs/execute.ts` (`buildUserPrompt`) + `lib/runs/dependencies.ts` + `lib/playbooks/scope.ts` |
+| ٤٩ | MEMORY SERVICE (الوكلاء مابيملكوش ذاكرة) | تم | `bb_write()` في `app/api/brain/generate/route.ts` و`app/api/brand/autofill/route.ts` |
 | ٥٠ | TOOL LAYER (استخدام آمن للأدوات) | تم | `lib/tools/registry.ts` + `decide.ts` + `TOOL_LAYER` |
 | ٥١ | RESEARCH INTELLIGENCE | تم | `lib/analyze/search.ts` (بحث بمزوّدين) + `lib/runs/evidence.ts` — مرحلة السوق بتاخد دليل حقيقي بمصادره |
 | ٥٢ | BUSINESS INTELLIGENCE ENGINE | تم | `lib/bi/metrics.ts` — كتالوج كل مقياس بمعادلته ومصادره واتجاهه، والقيمة أو سبب نقصها · `/bi` · `docs/ops/metrics.md` |
 | ٥٣ | PROFIT OPTIMIZATION (مش ROAS بس) | تم | `lib/profit/optimize.ts` — سلّم سعر بالمساهمة لكل أوردر **مسجّل** (هامش × نسبة تسليم)، مع تحذير مكتوب إنه مقارنة مش توصية سعر · `/decisions` |
 | ٥٤ | COD INTELLIGENCE | تم | `lib/cod/lifecycle.ts` (حالات وانتقالات) · `lib/cod/engine.ts` (تأكيد · تسليم · مرتجعات · تكلفة المتسلّم · هامش · أعلى تكلفة إعلان · محافظات) · `POST /api/orders/status` · `/cod` · `0059` (أعمدة + صلاحية تحديث) · `docs/ops/cod.md` |
-| ٥٥ | ENTERPRISE SAAS (منظمات غير محدودة) | تم | `organizations` + `workspaces` + RLS |
+| ٥٥ | ENTERPRISE SAAS (منظمات غير محدودة) | تم | `supabase/migrations/0002_enterprise.sql` — `organizations` + `workspaces` + RLS |
 | ٥٦ | ENTERPRISE PERMISSIONS | تم | `has_permission` + `/team` — تغيير الدور بيترفض في القاعدة والسبب مكتوب |
-| ٥٧ | AI COST MANAGER | تم | توكِنات كل نداء مسجّلة + سقف المنظمة بيوقف المرحلة (`ORG_BUDGET`، `budgetGate`) |
+| ٥٧ | AI COST MANAGER | تم | `lib/org/settings.ts` (`budgetGate`) + `app/api/run/route.ts` |
 | ٥٨ | ENTERPRISE SECURITY | تم | `lib/security/posture.ts` (١٤ ضابط: مطبّق/جزئي/ناقص بمكانه) · `checks.test.ts` (RLS على كل جدول + مفيش سر في الريبو — بيفشلوا فعلًا) · `redact.ts` (إخفاء الأسرار وأرقام الموبايل) · `/security` · `docs/ops/security.md`. **الثغرة المعروفة** (نطاق قراية `landing_orders`) مكتوبة بالإصلاح والمقايضة، ومحتاجة قرار صاحب البيانات |
-| ٥٩ | PERMANENT BEHAVIOR لكل وكيل | تم | نص كل وكيل مفعّل ومقفول بالنسخ |
+| ٥٩ | PERMANENT BEHAVIOR لكل وكيل | تم | `agent_versions` (`supabase/migrations/0008_agents_runs.sql`) + النسخة المفعّلة بتتقرا في `app/api/run/route.ts` |
 | ٦٠ | THINKING GRAPH | تم | `lib/runs/reasoning.ts` + `/reasoning` |
 | ٦١ | MARKETING KNOWLEDGE GRAPH | تم | `lib/graph/entities.ts` + `/graph` |
-| ٦٢ | LEAD SOFTWARE ENGINEER (مفيش prototypes) | تم | مفيش mock في المسار الحقيقي؛ غياب المفتاح فشل مسمّى |
+| ٦٢ | LEAD SOFTWARE ENGINEER (مفيش prototypes) | تم | `lib/runs/execute.ts` — غياب المفتاح فشل مسمّى (`no_model_key`) |
 | ٦٣ | APP ROUTE TREE | تم | `/clients` و`/onboarding` اتبنوا، والشجرة كلها موجودة في `app/` |
-| ٦٤ | CORE TABLES | تم | المنظمات · الأعضاء · المشاريع · المنتجات · البراند برين · الوكلاء · التشغيل |
-| ٦٥ | RLS EVERYWHERE | تم | كل جدول عليه RLS في الميجريشنز |
+| ٦٤ | CORE TABLES | تم | `supabase/migrations/0002_enterprise.sql` + `0008_agents_runs.sql` |
+| ٦٥ | RLS EVERYWHERE | تم | `lib/security/checks.test.ts` — بيتأكد آليًا إن كل جدول بيفعّل RLS في نفس الميجريشن |
 | ٦٦ | DESIGN LANGUAGE (minimal · premium · fast) | تم | `lib/design/tokens.ts` (مقاييس · أدوار لون · حالات · ١٠ قواعد) + تست انحراف على `globals.css` + `docs/design/language.md`؛ التباين متحكم فيه من قبل |
 | ٦٧ | VISUAL WORKFLOW BUILDER | تم | `app/workflow` — عُقد وسحب وتوصيل، والحكم على الرسمة من `lib/chain/builder.ts` |
 | ٦٨ | AGENT BUILDING STANDARD | تم | `docs/prompts/README.md` + `lib/runs/stage-orders.ts` + `/builder` |
@@ -89,19 +89,19 @@
 | ٧١ | EXECUTION COMPILER | تم | `lib/dsl/compile.ts` |
 | ٧٢ | MARKETING ENTITY GRAPH | تم | `lib/graph/entities.ts` |
 | ٧٣ | سؤال ٢٣ ديسمبر: «فيه Content Creator؟» | قرار | وكيل المحتوى الإضافي مرفوض بقرار مكتوب؛ الموجود `agent_13` (محتوى) و`agent_15` (كوبي) |
-| ٧٤ | سؤال ٢٣ ديسمبر: «Marketing + Strategic Thinking» | سؤال | سؤال مش أمر — مفيش بند يتنفّذ |
+| ٧٤ | سؤال ٢٣ ديسمبر: «Marketing + Strategic Thinking» | سؤال | سؤال مش أمر — مفيش بند يتنفّذ، فمالوش مسار |
 
 ## القصيرة — ٣٠ وثيقة
 
 | # | الوثيقة | الحالة | الدليل / اللي ناقص |
 |---|---|---|---|
 | S1 | عقد الوكيل (٢١ حقل) | تم | `lib/runs/output-contract.ts` + `agentContractLines` + `0056`/`0057` |
-| S2 | مخرجات استراتيجي الرسائل (شعار · إليفيتور · CTA · FAQ · اعتراضات) | تم | `messaging.elevator_pitch` · `messaging.cta_library` · `audience.objections` |
-| S3 | JSON schema للمخرج | تم | `OUTPUT_FIELDS` + `validateOutput` |
+| S2 | مخرجات استراتيجي الرسائل (شعار · إليفيتور · مكتبة CTA · FAQ · اعتراضات) | جزئي | الموجود: `messaging.core_message` · `messaging.elevator_pitch` · `audience.objections` · `creative.winning_ctas` في `lib/brand-brain/catalog.ts`. **الناقص: Tagline · مكتبة CTA · FAQ messaging** — و`messaging.cta_library` اللي كان مكتوب هنا **مش موجود** في الكتالوج؛ `winning_ctas` سجلّ اللي كسب مش مكتبة تختار منها |
+| S3 | JSON schema للمخرج | تم | `lib/runs/output-contract.ts` (`OUTPUT_FIELDS` + `validateOutput`) |
 | S4 | فحص الحقائق والمصادر | تم | `lib/runs/source-quality.ts` |
 | S5 | المنظمات (إعدادات · مفاتيح · ميزانيات · قوالب) | تم | `0049` + `/org` + `budgetGate` (`ORG_BUDGET`)؛ **المفتاح لسه مش بيتقبل على راوت** — قرار |
 | S6 | الـworkspace (أصول · تحليلات · ذاكرة · نسخ) | تم | `/assets` + `lib/workspace/assets.ts` + `brand_brain_versions` |
-| S7 | الطابور (٩ أنواع) | تم | `report_generation` · `analytics_refresh` · `brand_health` · `optimization` · `export` (`0058`) |
+| S7 | الطابور (٩ أنواع) | تم | `lib/jobs/cancel.ts` (`JOB_KINDS` فيها ٩ بالظبط) + `0058` |
 | S8 | الجدولة | جزئي | `lib/jobs/schedule.ts` + `/schedules`؛ cron على الـWorker على فرع لوحده — قرار تفعيل |
 | S9 | الإشعارات | تم | `notifications` + `lib/notify` + `/notifications` |
 | S10 | التدقيق (مستخدم · وكيل · برومت · قرار · اعتماد · حذف · نسخة) | تم | `audit_log` + `/audit` |
@@ -112,8 +112,8 @@
 | S15 | البوابة (حدود · كاش · تتبع · إصدار · REST · webhooks) | تم | `lib/gateway/*` + `0049`؛ GraphQL مرفوض بقرار |
 | S16 | شجرة التفكير | تم | `lib/runs/reasoning.ts` + `/reasoning` |
 | S17 | ذاكرة الإدارة | تم | `ceo_memory` + `/ceo` |
-| S18 | البلاي بوكس | تم | `playbooks` + `0054` |
-| S19 | النقد الذاتي (٧ أسئلة) | تم | `SELF_CRITIQUE_QUESTIONS` |
+| S18 | البلاي بوكس | تم | `lib/playbooks/scope.ts` + `0054` |
+| S19 | النقد الذاتي (٧ أسئلة) | تم | `lib/runs/output-contract.ts` (`SELF_CRITIQUE_QUESTIONS`) |
 | S20 | مراجعة الندّ للندّ | تم | `lib/runs/peer.ts` + `0052` + `/peers` |
 | S21 | البوابات (٧) | تم | `lib/runs/gates.ts` |
 | S22 | التحسين الذاتي (قياس النسخ) | تم | `0055` + `lib/agents/version-stats.ts` |
@@ -122,8 +122,8 @@
 | S25 | الـplayground | تم | `/playground` + `lib/ai/*` |
 | S26 | المقارنات (benchmarks) | تم | `lib/bench/scoring.ts` + `/benchmarks` |
 | S27 | تنفيذ البرومت بالحرف | تم | `lib/runs/stage-orders.ts` |
-| S28 | إلغاء البحث والتقديمات | تم | — |
-| S29 | أمر لكل مرحلة | تم | ٢٠ مرحلة × أمر + فيكستشر |
+| S28 | إلغاء البحث والتقديمات | جزئي | `lib/jobs/cancel.ts` بيلغي **شغلانات الطابور** بس، و`JOB_KINDS` نفسها بتقول إن `research`/`strategy`/`assets` شغل مراحل من `/run` مش شغل طابور. **إلغاء تشغيل جاري مالوش مسار** |
+| S29 | أمر لكل مرحلة | تم | `lib/runs/stage-orders.ts` — ٢٠ مرحلة، لكل واحدة أمر وفيكستشر |
 | S30 | تحليل السوق والمنافسين | تم | `/api/analyze` + `/api/competitors` + `STAGE_EVIDENCE` (دليل بمصادره) |
 
 ## اللي فاضل فعلًا — بندان بقرار، ومفيش شغل كود

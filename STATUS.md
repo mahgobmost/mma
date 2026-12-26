@@ -1,19 +1,20 @@
 # STATUS — فرع `spec/plan-engine`
 
-آخر تحديث: ٢٦ ديسمبر ٢٠٢٦ · آخر كوميت كود: `e8d5aea` · فوق upstream main `508ee37`
-العدد: 56 كوميت فوق main `508ee37`
+آخر تحديث: ٢٦ ديسمبر ٢٠٢٦ · آخر كوميت على `main`: **`9ca7b8c`**
+العدد: مش مقاس من هنا — الأرشيف اللي وصلني ملفات بس من غير تاريخ git، فمش هخمّن رقم. اللي بيتقاس: **٦١ ميجريشن · ٥٧ جدول · ٥٣ شاشة · ٣٤ ملف راوت · ١١٠٣ تست في ١٠٩ ملف**.
 
 ## القاعدة اللي ماشية على كل حاجة
 
-- كل حاجة جديدة **مقفولة افتراضيًا**: `GATEWAY_GUARD` · `PEER_REVIEW` · `APPROVAL_GATES` · `FRAMEWORK_REASON` · `TOOL_LAYER` · `QUEUE_HANDLERS` · `PLAYBOOK_SCOPING` · `WEBHOOK_SIGNING` · `CACHE` —
-  من غيرها السلوك هو نفسه بالحرف، وده مُثبت باختبار لكل واحدة.
+- كل حاجة جديدة **مقفولة افتراضيًا**: `GATEWAY_GUARD` · `PEER_REVIEW` · `APPROVAL_GATES` · `FRAMEWORK_REASON` · `TOOL_LAYER` · `QUEUE_HANDLERS` · `PLAYBOOK_SCOPING` · `CACHE` · `EXPORT_ENABLED` · `PLUGIN_HTTP` · `STAGE_EVIDENCE` · `ORG_BUDGET` · `FRAMEWORK_LIBRARY` —
+  من غيرها السلوك هو نفسه بالحرف، وده مُثبت باختبار لكل واحدة. (`WEBHOOK_SIGNING` اتشال: كان تكرار لـ`lib/gateway/webhooks.ts` الموجود.)
+  القايمة الكاملة بأماكن القراءة في `docs/ops/settings.md`.
 - مفيش تغيير في أي رد API بدون إعداد صريح.
 - `app/studio` · `lib/landing` · `components/landing` **مش ملموسة** (شغل وكيل تاني).
 - `/dashboard` فضل داشبورد الطلبات على طريقة EasyOrders. داشبورد المدير في `/ceo`.
 
 ## للمهندس
 
-- `docs/migrations/0046-0055.md` — الميجريشنات بالترتيب وطريقة الرجوع.
+- `docs/migrations/0046-0057.md` — الميجريشنات `0046→0061` بالترتيب وطريقة الرجوع (اسم الملف قديم، ومحتواه محدّث).
 - `docs/verify/branch-checklist.md` — كل بند جديد: رابطه · تعمل إيه · صح لو · مشكلة لو.
 - `docs/verify/live-check-2026-12-26.md` — اللي الموقع اللايف أكّده واللي مقدرتش أقرره.
 
@@ -22,7 +23,10 @@
 `/plan` `/ceo` `/reasoning` `/workflow` `/dsl` `/ui` `/queue` `/org` `/assets` `/schedules` `/flags`
 `/obs` `/agents` `/clients` `/team` `/onboarding` `/peers` `/plugins` · و`/api/version` · وشاشة الاختبارات كانت موجودة أصلًا على `/ab`
 
-## الميجريشنات المضافة (لسه **مش** متطبّقة على قاعدة الإنتاج)
+**الدفعات اللي بعدها:** `/cod` (الدفع عند الاستلام) · `/bi` (كتالوج المقاييس) · `/security` (وضع الأمان) · `/learning` (حلقة التعلّم) · `/decisions` (سلّم السعر وخطة التجربة وترتيب الخيارات) · `/orders` و`/orders/new` و`/orders/[id]` (داشبورد الأوردرات) · `/experiments`.
+**والسموك بقى بيكتشف المسارات من الشجرة** (`scripts/smoke-routes.mjs`): ٨٥ مسار بيتقاسوا و٢ مسار متغيّر مكتوب إنه مش بيتقاس وسببه.
+
+## الميجريشنات المضافة (`0046→0061`؛ شوف `docs/migrations/0046-0057.md` للترتيب والرجوع)
 
 | رقم | إيه فيه |
 |---|---|
@@ -36,6 +40,12 @@
 | 0053 | `stage_outputs.tool_decisions` — الأدوات اللي كل مرحلة طلبتها وتفويضها جاء منين |
 | 0054 | `playbooks.stage_keys` — البلاي بوك بيخص أنهي مراحل (فاضي = الكل) |
 | 0055 | `stage_calls.agent_version_id` — أنهي نسخة برومت طلّعت كل نداء |
+| 0056 | `agent_versions.memory` · `validation` · `tests` — حقول العقد على النسخة |
+| 0057 | `agent_versions.retry` · `approval` · `escalation` — باقي حقول العقد |
+| 0058 | بَكِت `exports` **خاص** + سياسة صاحبه — شغلانة التصدير بتكتب فيه وترجّع لينك سوقّع ساعة |
+| 0059 | تتبّع الدفع عند الاستلام: تواريخ كل حركة · `ship_attempts` · `courier` · `cod_collected` + صلاحية تحديث للأعضاء |
+| 0060 | بَكِت `landing-media` عام القراية، والكتابة للمسجّل بس وبمسار أول جزء فيه `workspace_id` |
+| 0061 | `landing_orders.workspace_id` + عدّاد التشغيل + قراية وتحديث محصورين في الـworkspace (بيقفل تسريب بين المنظمات) |
 
 ## آخر الكوميتات
 

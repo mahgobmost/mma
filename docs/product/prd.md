@@ -1,6 +1,6 @@
 # PRD — Mahgoub Marketing Agents
 
-**النسخة:** مطابقة للكود على الفرع الحالي (ميجريشنات `0001`→`0059`، ٥٦ جدول، ٤٤ شاشة، ٢٥ مسار API).
+**النسخة:** مطابقة للكود على `main` عند `9ca7b8c` (ميجريشنات `0001`→`0061`، **٥٧** جدول، **٥٣** شاشة، **٢٤** مجموعة مسارات API في ٣٤ ملف راوت).
 **مبدأ المستند:** كل بند هنا مربوط بحاجة موجودة في الريبو أو مرفوض بسبب مكتوب. مفيش وصف لطموح مش متبني، ومفيش رقم من غير مصدره.
 
 ---
@@ -32,18 +32,19 @@
 7. **كل حاجة ليها أثر** — كل نداء موديل وكل قرار أداة وكل تغيير حالة في `stage_calls` · `audit_log` · `tool_decisions`.
 8. **النشر مش تلقائي** — اللاندنج بيتولد، بس اللي بيوصل للعميل بيتقرر بعد اعتماد.
 
-## ٤. الشاشات (٤٤)
+## ٤. الشاشات (٥٣)
 
 | المجموعة | الشاشات |
 |---|---|
 | المدخل | `/login` · `/signup` · `/onboarding` |
-| الشغل اليومي | `/dashboard` (المشاريع والأوردرات) · `/project` · `/brand` · `/ask` · `/plan` · `/run` · `/outputs` · `/approvals` |
+| الشغل اليومي | `/dashboard` (المشاريع) · `/project` · `/brand` · `/ask` · `/plan` · `/run` · `/outputs` · `/approvals` |
+| الأوردرات | `/orders` · `/orders/[id]` · `/orders/new` · `/cod` |
 | الإنتاج | `/chain` · `/copy` · `/landing` · `/studio` · `/assets` · `/campaign` · `/company` · `/clients` |
-| الأرقام | `/ceo` · `/cod` · `/bi` · `/kpi` · `/ab` · `/report` · `/graph` |
-| النظام | `/agents` · `/builder` · `/playground` · `/benchmarks` · `/workflow` · `/dsl` · `/reasoning` · `/queue` · `/schedules` · `/plugins` · `/flags` · `/obs` · `/audit` · `/notifications` · `/settings` · `/org` · `/team` · `/ui` |
+| الأرقام | `/ceo` · `/bi` · `/kpi` · `/ab` · `/experiments` · `/report` · `/graph` · `/decisions` |
+| النظام | `/agents` · `/builder` · `/playground` · `/benchmarks` · `/workflow` · `/dsl` · `/reasoning` · `/queue` · `/schedules` · `/plugins` · `/flags` · `/obs` · `/audit` · `/notifications` · `/settings` · `/org` · `/team` · `/ui` · `/security` · `/learning` |
 | عام | `/` · `/l/[slug]` (اللاندنج المنشورة) |
 
-## ٥. المسارات (٢٥)
+## ٥. المسارات (٢٤ مجموعة · ٣٤ ملف راوت)
 
 `agents` · `analyze` · `benchmark` · `brain` · `brand` · `campaign` · `chain` · `competitors` · `copy` · `jobs` · `landing` · `layers` · `library` · `model` · `orders` · `playground` · `plugins` · `products` · `report` · `run` · `schedules` · `search` · `social` · `version`
 
@@ -51,7 +52,7 @@
 
 ## ٦. الموديل
 
-٥٦ جدول في ٥٩ ميجريشن. المحاور:
+٥٧ جدول في ٦١ ميجريشن. المحاور:
 
 - **المنظمة والفريق:** `organizations` · `workspaces` · `memberships` · `roles` · `permissions` · `role_permissions` · `org_members` · `organization_settings` · `organization_api_keys` · `organization_flags`
 - **المعرفة:** `brand_brain_sections` · `brand_brain_fields` · `brand_brain_field_defs` · `brand_brain_versions` · `brand_brain_proposals` · `brand_brain_conflicts` · `frameworks` · `vocab_values` · `ceo_memory` · `playbooks`
