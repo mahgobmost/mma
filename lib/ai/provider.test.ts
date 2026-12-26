@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChainProvider, createProvider, isModelConfigured, isProviderRejection, NoModelKeyError, type ModelProvider } from "./provider";
+import { ChainProvider, createProvider, isModelConfigured, isProviderRejection, NoModelKeyError, providerCandidates, type ModelProvider } from "./provider";
 
 describe("model boundary", () => {
   it("reports the model as unconfigured when there is no key", () => {
@@ -165,5 +165,30 @@ describe("a provider that refuses its key", () => {
     expect(createProvider(env, undefined, undefined, "groq").key).toBe("groq");
     expect(createProvider(env, undefined, undefined, "claude").key).toBe("claude");
     expect(createProvider(env, undefined, undefined, "not_a_provider").key).toBe("openai_compatible");
+  });
+});
+
+// The check endpoint asks each provider on its own, so the list it walks has to be the same list
+// the chain is built from, in the same order, with each provider named.
+describe("every configured provider, listed on its own", () => {
+  const binding = {
+    async run() {
+      return { response: "ok" };
+    },
+  };
+
+  it("lists one provider per configured key, in the chain's order", () => {
+    const list = providerCandidates({ AI_API_KEY: "g", GROQ_API_KEY: "q" }, binding);
+    expect(list.map((p) => p.key)).toEqual(["openai_compatible", "groq", "cloudflare_ai"]);
+  });
+
+  it("lists only what is configured", () => {
+    expect(providerCandidates({}).map((p) => p.key)).toEqual([]);
+    expect(providerCandidates({ GROQ_API_KEY: "q" }).map((p) => p.key)).toEqual(["groq"]);
+    expect(providerCandidates({}, binding).map((p) => p.key)).toEqual(["cloudflare_ai"]);
+  });
+
+  it("ignores a key that is only whitespace", () => {
+    expect(providerCandidates({ AI_API_KEY: "   ", GROQ_API_KEY: "q" }).map((p) => p.key)).toEqual(["groq"]);
   });
 });

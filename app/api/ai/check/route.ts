@@ -1,0 +1,83 @@
+// What each provider answers, on its own.
+//
+// The chain hides a dead key: when Gemini refuses and Groq answers, the stage succeeds and nobody
+// learns that half the calls are being paid for by the backup. This endpoint asks every configured
+// provider separately with the smallest possible request and reports what came back, in the
+// provider's own words. It is a diagnostic, not a feature: nothing is written and nothing is spent
+// beyond one short call per provider.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { providerCandidates, type CloudflareAiBinding } from "../../../../lib/ai/provider";
+
+export const dynamic = "force-dynamic";
+
+type Check = { provider: string; model: string; ok: boolean; ms: number; answer?: string; error?: string };
+
+function modelName(provider: string, env: Record<string, string | undefined>): string {
+  if (provider === "openai_compatible") return env.AI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  if (provider === "groq") return env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
+  if (provider === "cloudflare_ai") return env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+  if (provider === "claude") return "claude";
+  return "—";
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+
+  // The caller has to be a real signed-in person; the check spends a model call per provider.
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const me = await sb.auth.getUser(token);
+  if (me.error || !me.data.user) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
+  }
+
+  // The Workers AI binding is only reachable from the runtime, exactly as the run route reads it.
+  let cfAi: CloudflareAiBinding | undefined;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const ctx = getCloudflareContext();
+    const binding = ctx?.env?.AI;
+    if (binding && typeof binding.run === "function") cfAi = binding;
+  } catch {
+    cfAi = undefined;
+  }
+
+  const candidates = providerCandidates(process.env, cfAi);
+  if (candidates.length === 0) {
+    return NextResponse.json({ ok: false, code: "no_provider", message: "مفيش أي مزوّد متظبط: مفيش مفتاح ولا Workers AI." }, { status: 409 });
+  }
+
+  const checks: Check[] = [];
+  for (const provider of candidates) {
+    const started = Date.now();
+    try {
+      const out = await provider.generate({ system: "أجب بكلمة واحدة فقط.", prompt: "قول: تم" });
+      checks.push({
+        provider: provider.key,
+        model: modelName(provider.key, process.env),
+        ok: out.text.trim().length > 0,
+        ms: Date.now() - started,
+        answer: out.text.trim().slice(0, 60),
+      });
+    } catch (err) {
+      checks.push({
+        provider: provider.key,
+        model: modelName(provider.key, process.env),
+        ok: false,
+        ms: Date.now() - started,
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 400),
+      });
+    }
+  }
+
+  const working = checks.filter((c) => c.ok).map((c) => c.provider);
+  return NextResponse.json({ ok: working.length > 0, checked: checks.length, working, checks });
+}

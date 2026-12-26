@@ -261,14 +261,16 @@ export class ChainProvider implements ModelProvider {
   }
 }
 
-export function createProvider(
+/**
+ * Every provider this deployment could use, each on its own. The chain is built from this list,
+ * and the check endpoint asks each one separately: «the chain answered» does not say which key is
+ * dead, and a dead key the chain hides is a failure nobody notices.
+ */
+export function providerCandidates(
   env: Record<string, string | undefined> = process.env,
   cloudflareAi?: CloudflareAiBinding,
-  /** Overrides the configured model for this one provider — the router's way in. */
   model?: string,
-  /** The provider to try first, by its key name, from the workspace's settings. */
-  preferred?: string,
-): ModelProvider {
+): ModelProvider[] {
   // Any OpenAI-compatible provider works through the same three variables: Groq, OpenRouter,
   // Gemini's compatibility endpoint, Cerebras, Mistral. The generic names are read first so a
   // Gemini key does not have to be called GROQ_API_KEY to be used, and the older names keep
@@ -299,6 +301,19 @@ export function createProvider(
   if (cloudflareAi) {
     candidates.push(new CloudflareAiProvider(cloudflareAi, env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast"));
   }
+
+  return candidates;
+}
+
+export function createProvider(
+  env: Record<string, string | undefined> = process.env,
+  cloudflareAi?: CloudflareAiBinding,
+  /** Overrides the configured model for this one provider — the router's way in. */
+  model?: string,
+  /** The provider to try first, by its key name, from the workspace's settings. */
+  preferred?: string,
+): ModelProvider {
+  const candidates = providerCandidates(env, cloudflareAi, model);
 
   if (candidates.length === 0) return new MissingKeyProvider();
   // Which provider answers first is the owner's choice, and it is a setting, not a deploy: the
