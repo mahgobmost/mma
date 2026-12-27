@@ -115,10 +115,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <p style={{ margin: 0, fontSize: 12, color: "#5a6472" }}>
-        {SECTION_CATALOG.length + FIXED.length} نوع قسم · {on.size} على الصفحة · {FIXED.length} ثابتين · اختر أو اسحب
-      </p>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: 256, maxWidth: "100%" }}>
 
       <div>
         <button type="button" onClick={() => setFolded((was) => ({ ...was, fixed: !isOpen("fixed", true) }))} style={shelf} aria-expanded={isOpen("fixed", true)}>
