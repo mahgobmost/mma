@@ -111,6 +111,18 @@ function OrdersDesk() {
     void load();
   }, [load]);
 
+  // A desk taking a phone call types a number and expects the list to move. Waiting for Enter lost
+  // those keystrokes: nothing happened, so the search looked broken. Now the box filters as it is
+  // typed, a third of a second after the last key, and an empty box is the full list again.
+  useEffect(() => {
+    const typed = searchDraft.trim();
+    const timer = setTimeout(() => {
+      setSearch(typed);
+      setPage(0);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchDraft]);
+
   // A row that leaves the page cannot stay ticked: the bulk bar acts on what is on screen.
   useEffect(() => {
     setPicked(new Set());
@@ -276,27 +288,16 @@ function OrdersDesk() {
                   className="eo-input"
                   value={searchDraft}
                   placeholder="اسم · موبايل · عنوان · عرض · رقم أوردر"
+                  autoFocus
                   onChange={(event) => setSearchDraft(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
-                    setSearch(searchDraft);
-                    setPage(0);
-                    setMenu(null);
+                    // Enter no longer applies anything — it already applied as you typed. It closes the
+                    // box so the desk can see the list it just filtered.
+                    if (event.key === "Enter") setMenu(null);
                   }}
                 />
               </label>
               <div className="eo-pop-actions">
-                <button
-                  type="button"
-                  className="eo-btn eo-btn-dark"
-                  onClick={() => {
-                    setSearch(searchDraft);
-                    setPage(0);
-                    setMenu(null);
-                  }}
-                >
-                  طبّق
-                </button>
                 <button
                   type="button"
                   className="eo-btn eo-btn-ghost"
