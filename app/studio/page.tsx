@@ -1177,6 +1177,7 @@ export default function StudioPage() {
           </div>
         ) : null}
         {narrow && tab === "sections" ? (
+          <>
           <BriefGenerator onApply={applyBriefPage} />
           <SectionLibrary
             order={orderList()}
@@ -1184,6 +1185,7 @@ export default function StudioPage() {
             onAdd={(key, defaults) => commit({ ...values, ...defaults, order: [...orderList(), key] })}
             onRemove={(key) => commit({ ...values, order: orderList().filter((item) => item !== key) })}
           />
+          </>
         ) : null}
         {narrow && tab === "page" ? (
           <PageTree
