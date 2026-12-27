@@ -100,49 +100,75 @@ export const BLOCKS: Block[] = [
     label: "الفئات",
     controls: ["categoriesText", "h2Size", "sectionPad"],
     advanced: [],
-    suggestions: [],
+    suggestions: [
+      { label: "حواف أنعم", set: { radius: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "products",
     label: "شبكة المنتجات",
     controls: ["productsTitle", "h2Size", "sectionPad"],
     advanced: [],
-    suggestions: [{ label: "عنوان «منتجاتنا»", set: { productsTitle: "منتجاتنا" } }],
+    suggestions: [
+      { label: "عنوان «منتجاتنا»", set: { productsTitle: "منتجاتنا" } },
+      { label: "حواف أنعم", set: { radius: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "productList",
     label: "قائمة المنتجات",
     controls: ["productsTitle", "h2Size", "sectionPad"],
     advanced: [],
-    suggestions: [{ label: "عنوان «كل المنتجات»", set: { productsTitle: "كل المنتجات" } }],
+    suggestions: [
+      { label: "عنوان «كل المنتجات»", set: { productsTitle: "كل المنتجات" } },
+      { label: "حواف أنعم", set: { radius: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "featured",
     label: "المنتجات المميزة",
     controls: ["productsTitle", "h2Size", "sectionPad"],
     advanced: [],
-    suggestions: [{ label: "عنوان «مختارين لك»", set: { productsTitle: "مختارين لك" } }],
+    suggestions: [
+      { label: "عنوان «مختارين لك»", set: { productsTitle: "مختارين لك" } },
+      { label: "حواف أنعم", set: { radius: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "html",
     label: "كود HTML",
     controls: ["htmlCode", "sectionPad", "fontSize"],
     advanced: [],
-    suggestions: [],
+    suggestions: [
+      { label: "خط أكبر", set: { fontSize: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "slider",
     label: "سلايدر",
     controls: ["sliderUrls", "sliderCaptions", "radius"],
     advanced: [],
-    suggestions: [],
+    suggestions: [
+      { label: "حواف أنعم", set: { radius: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "image",
     label: "صورة",
     controls: ["imageUrl", "imageCaption", "imageAlt"],
     advanced: [],
-    suggestions: [],
+    // Presentation only: a suggestion that typed a caption would be putting words in the merchant's
+    // mouth, which is the one thing a one-press change must never do.
+    suggestions: [
+      { label: "حواف أنعم", set: { radius: 18 } },
+      { label: "مسافات أوسع", set: { sectionPad: 40 } },
+    ],
   },
   {
     key: "text",
