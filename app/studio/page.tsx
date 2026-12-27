@@ -2144,8 +2144,15 @@ export default function StudioPage() {
             role="status"
             style={{
               position: "fixed",
-              insetInlineStart: 20,
-              bottom: 20,
+              // Both insets, so the box can never run past the viewport, and a max width that
+              // leaves the same 16px on either side at 390. A long refusal wraps onto a second
+              // line instead of sliding off the right edge, and the safe area keeps it clear of
+              // the home bar on a phone.
+              insetInlineStart: 16,
+              insetInlineEnd: 16,
+              bottom: "calc(16px + env(safe-area-inset-bottom))",
+              maxWidth: "min(420px, calc(100vw - 32px))",
+              marginInlineEnd: "auto",
               zIndex: 80,
               background: toast.tone === "ok" ? "#0b7a3b" : "#a11",
               color: "#fff",
@@ -2153,6 +2160,10 @@ export default function StudioPage() {
               borderRadius: 10,
               fontWeight: 800,
               fontSize: 13,
+              lineHeight: 1.5,
+              whiteSpace: "normal",
+              overflowWrap: "anywhere",
+              textAlign: "start",
               boxShadow: "0 10px 30px rgba(0,0,0,.18)",
             }}
           >
