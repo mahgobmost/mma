@@ -68,6 +68,8 @@ function OrdersDesk() {
   const [total, setTotal] = useState(0);
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(0);
+  // Newest first is what the desk opens on; the date column flips it, the way the reference's does.
+  const [sort, setSort] = useState<"desc" | "asc">("desc");
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
   const [loading, setLoading] = useState(true);
@@ -86,6 +88,7 @@ function OrdersDesk() {
         p_search: search.trim(),
         p_limit: PAGE_SIZE,
         p_offset: page * PAGE_SIZE,
+        p_sort: sort,
       });
       if (readError) {
         setError(readError.message);
@@ -102,7 +105,7 @@ function OrdersDesk() {
     } finally {
       setLoading(false);
     }
-  }, [tab, search, page]);
+  }, [tab, search, page, sort]);
 
   useEffect(() => {
     void load();
@@ -111,7 +114,7 @@ function OrdersDesk() {
   // A row that leaves the page cannot stay ticked: the bulk bar acts on what is on screen.
   useEffect(() => {
     setPicked(new Set());
-  }, [tab, page, search]);
+  }, [tab, page, search, sort]);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1;
@@ -366,7 +369,19 @@ function OrdersDesk() {
                 <th className="eo-c-pay">حالة الدفع</th>
                 <th className="eo-c-status">حالة الطلب</th>
                 <th className="eo-c-ip">IP Country</th>
-                <th className="eo-c-date">تاريخ الطلب ↓</th>
+                <th className="eo-c-date">
+                  <button
+                    type="button"
+                    className="eo-sort"
+                    onClick={() => {
+                      setSort(sort === "desc" ? "asc" : "desc");
+                      setPage(0);
+                    }}
+                    aria-label={sort === "desc" ? "رتّب من الأقدم للأحدث" : "رتّب من الأحدث للأقدم"}
+                  >
+                    تاريخ الطلب <span aria-hidden>{sort === "desc" ? "↓" : "↑"}</span>
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -377,7 +392,9 @@ function OrdersDesk() {
               )}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="eo-empty">مفيش طلبات في «{activeTab.label}».</td>
+                  <td colSpan={9} className="eo-empty">
+                    {search ? `مفيش نتايج لـ«${search}».` : `مفيش طلبات في «${activeTab.label}».`}
+                  </td>
                 </tr>
               )}
               {!loading &&
@@ -619,6 +636,7 @@ const EO_CSS = `
 .eo-error { margin: 0; color: #BD1F13; font-size: 13px; }
 .eo-tablewrap { overflow-x: auto; }
 .eo-table { width: 100%; min-width: 1216px; border-collapse: collapse; table-layout: fixed; }
+.eo-sort { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; padding: 0; display: inline-flex; align-items: center; gap: 4px; }
 .eo-table thead th { background: #F7F9FB; color: #616161; font-size: 12px; font-weight: 600; height: 35px; padding: 6px 12px; text-align: right; border-bottom: 1px solid #E3E8EF; white-space: nowrap; }
 .eo-table tbody td { height: 60px; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #E3E8EF; vertical-align: middle; }
 .eo-table tbody tr:hover { background: #FBFCFE; }
