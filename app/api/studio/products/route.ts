@@ -6,8 +6,8 @@
 //   * the read goes through the server-side reader, because the panel is a browser page and the
 //     catalogue's policy is "the workspace's members read", not "anyone holding the key reads".
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { isConfigured } from "../../../../lib/config";
+import { callerOf, forbiddenWorkspace, ownsWorkspace } from "../../../../lib/api/workspace-guard";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { pickerWorkspace, productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { pageCurrency } from "../../../../lib/landing/pages-list";
@@ -16,28 +16,13 @@ import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/wo
 
 export const dynamic = "force-dynamic";
 
-/**
- * The session, or nothing. The catalogue belongs to a merchant's store, and this route reads it with
- * the server's key, so the session is the gate: without one it answered anyone with whatever
- * workspace it picked, which is the whole catalogue the day the store has products.
- */
-async function sessionOf(request: Request) {
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return null;
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const who = await sb.auth.getUser();
-  return who.error || !who.data.user ? null : who.data.user.id;
-}
-
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", products: [] }, { status: 500 });
-  if (!(await sessionOf(request))) {
+  const who = await callerOf(request);
+  if (!who.ok) {
     return NextResponse.json({ ok: false, code: "not_authenticated", products: [] }, { status: 401 });
   }
+  const caller = who.caller;
   const sb = publicReader();
 
   // The picker opens inside a page, so the page decides which store is read — the same workspace the
@@ -59,15 +44,21 @@ export async function GET(request: Request) {
   let wsError: string | null = null;
   if (!pageWorkspace) {
     const { rows, error } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    // Same rule as the page picker: the fallback comes from the caller's own workspaces, so the
+    // cookie can never point the read at a store that is not theirs.
+    const mine = (rows ?? []).filter((row) => ownsWorkspace(caller, row.id));
     const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
     wsError = error;
-    cookieWorkspace = error ? null : pickActive(rows, chosen);
+    cookieWorkspace = error ? null : pickActive(mine, chosen);
   }
   const picked = pickerWorkspace(pageWorkspace, cookieWorkspace);
   const workspaceId = picked.workspaceId;
   if (!workspaceId) {
     return NextResponse.json({ ok: false, code: "no_workspace", products: [], workspaceId: null, source: picked.source, message: wsError ?? "" }, { status: 400 });
   }
+  // The page id in the query string and the studio's cookie both come from the caller: the catalogue
+  // is read with the server's key, so membership is the only thing that says this store is theirs.
+  if (!ownsWorkspace(caller, workspaceId)) return forbiddenWorkspace();
 
   const read = await sb
     .from("store_products")
