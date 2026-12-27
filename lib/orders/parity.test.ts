@@ -143,7 +143,7 @@ describe("what the table prints", () => {
 
   it("prints the session rows the way the reference prints them", () => {
     expect(sessionStamp("2026-12-27T09:25:00+02:00", "Africa/Cairo")).toBe("Dec 27, 2026 at 09:25 am");
-    expect(sessionStamp("2026-12-05T11:56:00+02:00", "Africa/Cairo")).toBe("Dec 5, 2026 at 11:56 am");
+    expect(sessionStamp("2026-12-05T11:56:00+02:00", "Africa/Cairo")).toBe("Dec 05, 2026 at 11:56 am");
     expect(sessionStamp(null)).toBe("");
     expect(sessionStamp("not a date")).toBe("");
   });

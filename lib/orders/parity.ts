@@ -210,9 +210,10 @@ export function stampParts(iso: string | null | undefined, timeZone?: string): {
 }
 
 /**
- * The session rows on the order page, in the reference's own words: «Dec 27, 2026 at 09:25 am».
- * English month, a comma, zero-padded clock and lower-case am/pm — the reference prints it exactly
- * like that, next to the Arabic label.
+ * The session rows on the order page, in the reference's own words: «Dec 05, 2026 at 11:56 am».
+ * English month, a comma, zero-padded day and clock, lower-case am/pm — the reference prints it
+ * exactly like that, next to the Arabic label. Note the drawer pads the day even though the list
+ * column does not: a 5 December order reads «12/5/2026» in the list and «Dec 05, 2026» in the drawer.
  */
 export function sessionStamp(iso: string | null | undefined, timeZone?: string): string {
   if (!iso) return "";
@@ -221,7 +222,7 @@ export function sessionStamp(iso: string | null | undefined, timeZone?: string):
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     month: "short",
-    day: "numeric",
+    day: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
