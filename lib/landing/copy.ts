@@ -101,10 +101,10 @@ export const PAGE_TEXT_GROUPS: Array<{ key: string; label: string }> = [
 ];
 
 export const PAGE_TEXTS: Array<{ key: string; group: string; label: string; value: string }> = [
-  { key: "header.shipping_line", group: "header", label: "سطر الشحن في الهيدر", value: "شحن مجاني لكل المحافظات." },
-  { key: "header.delivery_line", group: "header", label: "سطر التوصيل", value: "التوصيل في ٢–٥ أيام عمل." },
-  { key: "header.cod_line", group: "header", label: "سطر الدفع عند الاستلام", value: "الدفع عند الاستلام والمعاينة قبل الدفع." },
-  { key: "header.return_line", group: "header", label: "سطر الاستبدال", value: "استبدال واسترجاع خلال ١٤ يوم من الاستلام." },
+  { key: "header.shipping_line", group: "header", label: "سطر الشحن في الهيدر", value: "" },
+  { key: "header.delivery_line", group: "header", label: "سطر التوصيل", value: "" },
+  { key: "header.cod_line", group: "header", label: "سطر الدفع عند الاستلام", value: "" },
+  { key: "header.return_line", group: "header", label: "سطر الاستبدال", value: "" },
   { key: "hero.prev", group: "hero", label: "زر السابق في السلايدر", value: "السابق" },
   { key: "hero.next", group: "hero", label: "زر التالي في السلايدر", value: "التالي" },
   { key: "hero.slide", group: "hero", label: "وصف السلايد للقارئ الشاشي", value: "سلايد {n}" },

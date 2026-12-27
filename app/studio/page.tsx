@@ -19,7 +19,7 @@ import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
 import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
-import { COPY_LIBRARY_NOTICE, copiesForSection, insertCopy, type SectionCopy } from "@/lib/landing/copy-library";
+import { COPY_LIBRARY_NOTICE, copiesForSection, copiesOf, insertCopy, mergeCopies, saveCopy, sectionsWithCopy, type SectionCopy, type SectionKey } from "@/lib/landing/copy-library";
 import { mediaKindOfField } from "@/lib/landing/media";
 import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
@@ -497,6 +497,13 @@ export default function StudioPage() {
   // every filled field hers, which is the safe way round.
   const [copyFrom, setCopyFrom] = useState<Record<string, string>>({});
   const [copyField, setCopyField] = useState<Record<string, string>>({});
+  // The words she saved for herself, per section, and the section the save block is pointing at.
+  const [savedCopies, setSavedCopies] = useState<SectionCopy[]>([]);
+  const [saveSection, setSaveSection] = useState<Record<string, string>>({});
+  // Which field the drawer's undo button acts on. It appears after the first pick and stays until the
+  // drawer closes: the button is the visible half of the same stack Ctrl+Z pops.
+  const [undoField, setUndoField] = useState<string | null>(null);
+  const workspaceRef = useRef<string>("local");
   // Where the caret is in each field, what she has typed but the page has not been told yet, and one
   // step of undo per field. Refs on purpose: the caret moves on every arrow key and none of that
   // should re-render the page.
@@ -736,8 +743,15 @@ export default function StudioPage() {
       if (!access) return;
       fetch(`/api/studio/pages${sourceId ? `?landing=${encodeURIComponent(sourceId)}` : ""}`, { headers: { authorization: `Bearer ${access}` } })
         .then((response) => response.json())
-        .then((data: { pages?: Array<{ id: string; name: string; currency: string | null }> }) => {
+        .then((data: { pages?: Array<{ id: string; name: string; currency: string | null }>; workspaceId?: string }) => {
           if (Array.isArray(data.pages)) setPages(data.pages);
+          if (data.workspaceId) workspaceRef.current = data.workspaceId;
+          try {
+            const stored = localStorage.getItem(`mma:copies:${workspaceRef.current}`);
+            if (stored) setSavedCopies(JSON.parse(stored) as SectionCopy[]);
+          } catch {
+            /* a broken list costs her the saved copies, never the page */
+          }
         })
         .catch(() => {
           // A failed read leaves the picker on the page it already names; it never empties it.
@@ -1148,19 +1162,21 @@ export default function StudioPage() {
     }
   };
 
+  // Tadfuq's language, from the mock the owner approved: one green accent, a dark bar, and secondary
+  // buttons that are outlines rather than a second colour.
   const barButton = (fill: "solid" | "outline"): React.CSSProperties => ({
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    height: narrow ? 44 : 60,
-    padding: narrow ? "0 12px" : "12px 32px",
-    borderRadius: narrow ? 12 : 16,
-    border: fill === "solid" ? "1px solid transparent" : "1px solid #343A40",
-    background: fill === "solid" ? "#343A40" : "#FFFFFF",
-    color: fill === "solid" ? "#FFFFFF" : "#343A40",
+    height: narrow ? 44 : 48,
+    padding: narrow ? "0 12px" : "0 20px",
+    borderRadius: narrow ? 12 : 14,
+    border: fill === "solid" ? "1px solid transparent" : "1px solid rgba(255,255,255,.35)",
+    background: fill === "solid" ? "#0E7C4A" : "transparent",
+    color: "#FFFFFF",
     font: "inherit",
-    fontSize: narrow ? 14 : 18,
+    fontSize: narrow ? 14 : 15,
     fontWeight: 600,
     cursor: "pointer",
     textDecoration: "none",
@@ -1168,10 +1184,10 @@ export default function StudioPage() {
   });
 
   return (
-    <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "#131316", background: "#FFFFFF", minHeight: "100vh" }}>
+    <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "#101828", background: "#F4F7F5", minHeight: "100vh" }}>
       {/* The editor's own top bar: save, preview, theme settings, the page being edited, and the two
           widths. Everything under it keeps the behaviour it had — this is the shell, not a rewrite. */}
-      <header style={{ height: narrow ? 64 : 93, display: "flex", alignItems: "center", gap: narrow ? 6 : 12, padding: narrow ? "0 10px" : "0 24px", background: "#FFFFFF", overflowX: "hidden" }}>
+      <header style={{ height: narrow ? 64 : 72, display: "flex", alignItems: "center", gap: narrow ? 6 : 12, padding: narrow ? "0 12px" : "0 24px", background: "#0F3A2B", color: "#FFFFFF", overflowX: "hidden" }}>
         <button type="button" onClick={() => save()} style={barButton("solid")}>
           حفظ
         </button>
@@ -1236,7 +1252,7 @@ export default function StudioPage() {
         </div>
       ) : null}
       <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: 0 }}>
-      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", borderInlineStart: "1px solid #E5E7EB", padding: 16, height: "calc(100vh - 93px)", maxHeight: "calc(100vh - 93px)", overflow: "auto", flex: "0 0 340px", minWidth: 0, maxWidth: 340, position: "sticky", top: 93 }}>
+      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", border: "1px solid #E3E7EE", borderRadius: 16, margin: "16px 0 16px 16px", padding: 16, height: "calc(100vh - 104px)", maxHeight: "calc(100vh - 104px)", overflow: "auto", flex: "0 0 320px", minWidth: 0, maxWidth: 320, position: "sticky", top: 88 }}>
         {narrow ? (
           <button type="button" onClick={() => setSheetOpen((was) => !was)} style={{ width: "100%", minHeight: 44, marginBottom: 8, border: "1px solid #cfd6e4", background: "#f4f6fa", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}>
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
@@ -1965,7 +1981,7 @@ export default function StudioPage() {
         </div>
 </aside>
 
-      <main style={{ order: 2, flex: "1 1 0", minWidth: 0, padding: narrow ? 0 : 24, background: "#FFFFFF", marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 24 }}>
+      <main style={{ order: 2, flex: "1 1 0", minWidth: 0, padding: narrow ? 0 : 16, background: "#F4F7F5", marginLeft: drawerBlock && !narrow ? "min(340px, 40vw)" : 0, paddingBottom: narrow ? (sheetOpen ? "54vh" : 84) : 16 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center", flexWrap: "wrap" }}>
           {(narrow ? [320, 390] : [320, 390, 768, 1280]).map((option) => (
             <button
@@ -2106,34 +2122,52 @@ export default function StudioPage() {
           // The suggested copies for this section type. A copy is a suggestion and never the shop's
           // words: it lands in the field the merchant picks, keeps a gap as a gap, and refuses to
           // replace words she has already made her own.
-          const copies = copiesForSection(baseSection(drawerBlock));
+          // Her saved copies first, then ours: what she wrote for herself is what she looks for.
+          const sectionKey = baseSection(drawerBlock) as SectionKey;
+          const copies = mergeCopies(copiesForSection(sectionKey), copiesOf(savedCopies, sectionKey));
           const textFields = [...block.controls, ...block.advanced]
             .map((control) => fieldOf(control))
             .filter((field): field is Field => field !== undefined && field.type === "text");
           const copyTarget = copyField[drawerBlock] ?? textFields[0]?.key ?? "";
-          const pickCopy = (copy: SectionCopy) => {
+          const persistCopies = (list: SectionCopy[]) => {
+            setSavedCopies(list);
+            try {
+              localStorage.setItem(`mma:copies:${workspaceRef.current}`, JSON.stringify(list));
+            } catch {
+              /* a full quota costs the saved copy, never the page */
+            }
+          };
+          // Both buttons write through here. «حط عند المؤشر» keeps her sentence and lands at the
+          // caret; «استبدل» puts the copy in its place, and the words it replaced go on the stack so
+          // one press takes them back.
+          const pickCopy = (copy: SectionCopy, mode: "insert" | "replace") => {
             const field = copyTarget;
             if (!field) return;
-            // The pick goes in where she was typing: her sentence stays, and the whole pick is one
-            // press of Ctrl+Z away.
             const base = liveText.current[field] ?? String(readAt(drawerBlock, field) ?? "");
-            const inserted = insertCopy(base, copy, carets.current[field] ?? null);
-            if (inserted.value === base) {
-              setToast({ text: "النسخة دي موجودة في الخانة", tone: "bad" });
-              return;
+            const caret = carets.current[field] ?? null;
+            if (mode === "replace") {
+              if (base.trim() !== "") (undos.current[field] ??= []).push(base);
+              liveText.current[field] = copy.text;
+              writeAt(drawerBlock, field, copy.text);
+            } else {
+              const inserted = insertCopy(base, copy, caret);
+              if (inserted.value === base) {
+                setToast({ text: "النسخة دي موجودة في الخانة", tone: "bad" });
+                return;
+              }
+              if (base.trim() !== "") (undos.current[field] ??= []).push(base);
+              liveText.current[field] = inserted.value;
+              carets.current[field] = inserted.caret;
+              writeAt(drawerBlock, field, inserted.value);
             }
-            (undos.current[field] ??= []).push(base);
-            liveText.current[field] = inserted.value;
-            carets.current[field] = inserted.caret;
-            writeAt(drawerBlock, field, inserted.value);
             setCopyFrom((was) => ({ ...was, [field]: copy.id }));
+            setUndoField(field);
             // A question brings its answer with it: the pair sits beside it in the same drawer.
             if (copy.answer !== undefined && field.endsWith("q")) {
               const answerField = `${field.slice(0, -1)}a`;
               if (fieldOf(answerField) && copy.answer) {
                 const answerBase = liveText.current[answerField] ?? String(readAt(drawerBlock, answerField) ?? "");
                 if (answerBase.trim() === "") {
-                  (undos.current[answerField] ??= []).push(answerBase);
                   liveText.current[answerField] = copy.answer;
                   writeAt(drawerBlock, answerField, copy.answer);
                 }
@@ -2141,6 +2175,20 @@ export default function StudioPage() {
             }
             setToast({ text: "اتحطت — عدّليها زي ما تحبي", tone: "ok" });
           };
+          // What the field holds right now, exactly as typed: no digit conversion, no trimming.
+          const fieldText = (key: string) => liveText.current[key] ?? String(readAt(drawerBlock, key) ?? "");
+          const keepInLibrary = () => {
+            const text = fieldText(copyTarget);
+            const target = (saveSection[drawerBlock] ?? sectionKey) as SectionKey;
+            const out = saveCopy(savedCopies, { text, section: target });
+            if (!out.ok) {
+              setToast({ text: out.reason === "empty" ? "الخانة فاضية — اكتبي حاجة الأول" : out.reason === "duplicate" ? "النص ده محفوظ عندك خلاص" : "النص طويل — قصّريه شوية", tone: "bad" });
+              return;
+            }
+            persistCopies(out.list);
+            setToast({ text: "اتحفظ في المكتبة — هتلاقيه في أول القايمة", tone: "ok" });
+          };
+          const undoStack = undoField ? (undos.current[undoField] ?? []) : [];
           return (
             <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
@@ -2149,15 +2197,16 @@ export default function StudioPage() {
               </header>
               <div style={{ overflow: "auto", padding: "12px 14px", display: "grid", gap: 14 }}>
                 {copies.length > 0 && textFields.length > 0 ? (
-                  <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 8, border: "1px solid #eef1f6", borderRadius: 12, padding: "10px 12px", background: "#fbfcfe" }}>
-                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: "#5a6472" }}>{COPY_LIBRARY_NOTICE}</p>
+                  <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 10, border: "1px solid #E3E7EE", borderRadius: 16, padding: 12, background: "#FBFCFE" }}>
+                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472", whiteSpace: "normal", overflowWrap: "anywhere" }}>{COPY_LIBRARY_NOTICE}</p>
                     {textFields.length > 1 ? (
                       <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4 }}>
                         الخانة
                         <select
+                          aria-label="الخانة"
                           value={copyTarget}
                           onChange={(event) => setCopyField((was) => ({ ...was, [drawerBlock]: event.target.value }))}
-                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff" }}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff" }}
                         >
                           {textFields.map((field) => (
                             <option key={field.key} value={field.key}>{label(field.label)}</option>
@@ -2165,18 +2214,54 @@ export default function StudioPage() {
                         </select>
                       </label>
                     ) : null}
-                    <div style={{ display: "grid", gap: 6 }}>
+                    <div style={{ display: "grid", gap: 8 }}>
                       {copies.map((copy) => (
-                        <button
-                          key={copy.id}
-                          type="button"
-                          onClick={() => pickCopy(copy)}
-                          style={{ textAlign: "start", font: "inherit", fontSize: 13, lineHeight: 1.7, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}
-                        >
-                          {copy.text}
-                          {copy.answer ? <span style={{ display: "block", color: "#5a6472", fontSize: 12 }}>{copy.answer}</span> : null}
-                        </button>
+                        <div key={copy.id} style={{ display: "grid", gap: 8, border: "1px solid #E3E7EE", borderRadius: 12, background: "#fff", padding: "10px 12px" }}>
+                          <div style={{ fontSize: 13, lineHeight: 1.7, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                            {copy.text}
+                            {copy.answer ? <span style={{ display: "block", color: "#5A6472", fontSize: 12 }}>{copy.answer}</span> : null}
+                          </div>
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                              type="button"
+                              onClick={() => pickCopy(copy, "insert")}
+                              style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid #0E7C4A", background: "#0E7C4A", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                            >
+                              حط عند المؤشر
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => pickCopy(copy, "replace")}
+                              style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", color: "#101828", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                            >
+                              استبدل
+                            </button>
+                          </div>
+                        </div>
                       ))}
+                    </div>
+                    <div style={{ borderTop: "1px dashed #E3E7EE", paddingTop: 10, display: "grid", gap: 8 }}>
+                      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472" }}>كتبتي حاجة عجبتك؟ احفظيها في المكتبة وترجعي لها بعدين.</p>
+                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4 }}>
+                        القسم اللي هتتحفظ فيه
+                        <select
+                          aria-label="القسم اللي هتتحفظ فيه"
+                          value={saveSection[drawerBlock] ?? sectionKey}
+                          onChange={(event) => setSaveSection((was) => ({ ...was, [drawerBlock]: event.target.value }))}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff" }}
+                        >
+                          {sectionsWithCopy().map((key) => (
+                            <option key={key} value={key}>{BLOCK_BY_KEY[key]?.label ?? key}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => keepInLibrary()}
+                        style={{ minHeight: 44, borderRadius: 10, border: "1px solid #0E7C4A", background: "#0E7C4A", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                      >
+                        احفظ في المكتبة
+                      </button>
                     </div>
                   </section>
                 ) : null}
@@ -2248,6 +2333,25 @@ export default function StudioPage() {
                   </details>
                 ) : null}
               </div>
+              {undoField ? (
+                <div style={{ borderTop: "1px solid #E3E7EE", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))", display: "flex", gap: 8, background: "#fff" }}>
+                  <button
+                    type="button"
+                    aria-label="تراجع"
+                    disabled={undoStack.length === 0}
+                    onClick={() => {
+                      const previous = undoStack.pop();
+                      if (previous === undefined) return;
+                      liveText.current[undoField] = previous;
+                      writeAt(drawerBlock, undoField, previous);
+                      setToast({ text: "رجعت الخطوة اللي فاتت", tone: "ok" });
+                    }}
+                    style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #E3E7EE", background: "#fff", color: "#101828", font: "inherit", fontSize: 14, fontWeight: 700, cursor: undoStack.length === 0 ? "default" : "pointer", opacity: undoStack.length === 0 ? 0.5 : 1 }}
+                  >
+                    تراجع
+                  </button>
+                </div>
+              ) : null}
             </aside>
           );
         })() : null}

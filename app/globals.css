@@ -625,3 +625,10 @@ select.field-input { padding-inline-end: 28px; }
   .waybill-print, .waybill-print * { visibility: visible; }
   .waybill-print { display: block !important; position: absolute; inset: 0; padding: 12mm; background: #fff; }
 }
+
+
+/* The section cards carry a «تعديل القسم» button for the phone, where the canvas has no floating bar
+   to open the drawer from. On a wide screen that bar is the way in, so the button goes away. */
+@media (min-width: 701px) {
+  .edit-section-btn { display: none !important; }
+}
