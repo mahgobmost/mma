@@ -233,13 +233,57 @@ export function sessionStamp(iso: string | null | undefined, timeZone?: string):
 }
 
 /** The line under the order number: «تم الطلب في ٢٦ ديسمبر ٢٠٢٦ في ٦:٤٣ م». */
-export function orderedAtLine(iso: string | null | undefined): string {
+export function orderedAtLine(iso: string | null | undefined, timeZone?: string): string {
+  const stamp = arabicStamp(iso, timeZone);
+  return stamp ? `تم الطلب في ${stamp}` : "";
+}
+
+/** The Arabic month names, in order, as this page writes them: «ديسمبر», not «12». */
+const ARABIC_MONTHS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+
+const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+const arabicDigits = (text: string) => text.replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)] ?? digit);
+
+/**
+ * A moment the way this page says it in Arabic: «٢٧ ديسمبر ٢٠٢٦ في ٤:٤١ م».
+ *
+ * The shape is written out here — month name from the list above, digits mapped by hand — instead of
+ * coming from `toLocaleString("ar-EG")`. The locale route follows the runtime's ICU data, so the same
+ * code can start printing different Arabic when the runtime changes; this cannot drift. The zone is
+ * the reader's unless a caller names one.
+ */
+export function arabicStamp(iso: string | null | undefined, timeZone?: string): string {
   if (!iso) return "";
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  const date = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(at);
-  const time = new Intl.DateTimeFormat("ar-EG", { hour: "numeric", minute: "2-digit" }).format(at);
-  return `تم الطلب في ${date} في ${time}`;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(at);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const month = ARABIC_MONTHS[Number(pick("month")) - 1];
+  if (!month) return "";
+  const period = pick("dayPeriod").toUpperCase() === "AM" ? "ص" : "م";
+  return `${arabicDigits(pick("day"))} ${month} ${arabicDigits(pick("year"))} في ${arabicDigits(pick("hour"))}:${arabicDigits(pick("minute"))} ${period}`;
 }
 
 /** How long a visitor spent before ordering, as the session card prints it: `03:21`. */

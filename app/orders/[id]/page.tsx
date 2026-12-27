@@ -20,6 +20,7 @@ import {
   durationLabel,
   formatAmount,
   orderStateOf,
+  arabicStamp,
   orderedAtLine,
   paymentStateOf,
   sessionStamp,
@@ -460,7 +461,7 @@ function OrderPage() {
                         {trail.map((event) => (
                           <li key={event.id}>
                             <b>{event.status ? orderStateOf(event.status).label : "—"}</b>
-                            <span> · {new Date(event.happened_at).toLocaleString("ar-EG")}</span>
+                            <span> · {arabicStamp(event.happened_at)}</span>
                             {event.note && <span> · {event.note}</span>}
                           </li>
                         ))}

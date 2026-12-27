@@ -12,6 +12,7 @@ import {
   matchesTab,
   normalizeOrderState,
   orderStateOf,
+  arabicStamp,
   orderedAtLine,
   paymentStateOf,
   riskOf,
@@ -155,6 +156,16 @@ describe("what the table prints", () => {
   });
 
   it("writes the line under the order number in Arabic", () => {
-    expect(orderedAtLine("2026-12-26T18:43:00+02:00")).toContain("تم الطلب في");
+    expect(orderedAtLine("2026-12-26T18:43:00+02:00", "Africa/Cairo")).toBe("تم الطلب في ٢٦ ديسمبر ٢٠٢٦ في ٦:٤٣ م");
+  });
+
+  it("writes a moment in Arabic without leaning on the locale", () => {
+    expect(arabicStamp("2026-12-27T16:41:00+02:00", "Africa/Cairo")).toBe("٢٧ ديسمبر ٢٠٢٦ في ٤:٤١ م");
+    expect(arabicStamp("2026-12-05T09:05:00+02:00", "Africa/Cairo")).toBe("٥ ديسمبر ٢٠٢٦ في ٩:٠٥ ص");
+    expect(arabicStamp("2026-01-01T00:05:00+02:00", "Africa/Cairo")).toBe("١ يناير ٢٠٢٦ في ١٢:٠٥ ص");
+    // Cairo keeps UTC+2 in winter and UTC+3 in summer, so a December noon is noon here.
+    expect(arabicStamp("2026-12-30T12:00:00+02:00", "Africa/Cairo")).toBe("٣٠ ديسمبر ٢٠٢٦ في ١٢:٠٠ م");
+    expect(arabicStamp(null)).toBe("");
+    expect(arabicStamp("not a date")).toBe("");
   });
 });
