@@ -272,7 +272,7 @@ function OrdersDesk() {
                 <input
                   className="eo-input"
                   value={searchDraft}
-                  placeholder="اسم · موبايل · عنوان · عرض"
+                  placeholder="اسم · موبايل · عنوان · عرض · رقم أوردر"
                   onChange={(event) => setSearchDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter") return;

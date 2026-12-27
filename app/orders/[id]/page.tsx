@@ -475,12 +475,12 @@ function OrderPage() {
                     </header>
                     <div className="eo-d-cust">
                       <div className="eo-d-field">
-                        <span className="eo-d-icon" aria-hidden>👤</span>
+                        <span className="eo-d-icon" aria-hidden><PersonIcon /></span>
                         <span className="eo-d-strong">{order.name}</span>
                       </div>
                       <p className="eo-d-label">بيانات التواصل</p>
                       <div className="eo-d-field">
-                        <span className="eo-d-icon" aria-hidden>📞</span>
+                        <span className="eo-d-icon" aria-hidden><PhoneIcon /></span>
                         <a className="eo-d-phone" href={`tel:${order.phone}`} dir="ltr">{order.phone}</a>
                       </div>
                       <div className="eo-d-riskrow">
@@ -494,7 +494,7 @@ function OrderPage() {
                       </span>
                       <p className="eo-d-label">عنوان الشحن</p>
                       <div className="eo-d-field">
-                        <span className="eo-d-icon" aria-hidden>📍</span>
+                        <span className="eo-d-icon" aria-hidden><PinIcon /></span>
                         <span>
                           <span className="eo-d-block">{order.address}</span>
                           <span className="eo-d-block">{order.governorate}</span>
@@ -571,6 +571,32 @@ function tint(hex: string): string {
   const g = parseInt(value.slice(2, 4), 16);
   const b = parseInt(value.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, 0.1)`;
+}
+
+// The three marks the customer card wears, drawn as lines like the reference's, not as emoji: an emoji
+// carries its own colour and size and cannot follow the row it sits in.
+function PersonIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <circle cx="12" cy="8" r="3.4" />
+      <path d="M5 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6" />
+    </svg>
+  );
+}
+function PhoneIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path d="M6.5 3h3l1.5 4-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.2 2 2 0 0 1 6.5 3Z" />
+    </svg>
+  );
+}
+function PinIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path d="M12 21s6.5-6.1 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z" />
+      <circle cx="12" cy="10.2" r="2.3" />
+    </svg>
+  );
 }
 
 function ClockIcon() {
@@ -651,7 +677,7 @@ const DETAIL_CSS = `
 .eo-d-flags .eo-d-btn { flex: 1; justify-content: center; font-size: 12.5px; padding: 5px 8px; }
 .eo-d-blocked { margin: 0; font-size: 12px; color: #BD1F13; background: rgba(189, 31, 19, 0.07); border-radius: 8px; padding: 8px 10px; }
 .eo-d-field { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
-.eo-d-icon { width: 16px; color: #98A2B3; flex: 0 0 auto; }
+.eo-d-icon { width: 16px; color: #98A2B3; flex: 0 0 auto; display: inline-flex; align-items: center; }
 .eo-d-strong { font-weight: 600; }
 .eo-d-phone { color: #0ABB45; font-weight: 600; text-decoration: none; font-size: 13px; }
 .eo-d-label { margin: 0; font-size: 12px; font-weight: 600; color: #616161; }
