@@ -69,9 +69,11 @@ describe("the description in three shapes", () => {
   });
 
   it("draws one tab per block that has something to say, and none for the empty ones", () => {
-    // المميزات + العلبة + الضمان. «إزاي بياخده» فاضي في هذه الصفحة فما بيظهرش.
+    // المميزات + العلبة. «إزاي بياخده» فاضي، وسطر الاستبدال بقى فاضي في القالب: الصفحة ما بتدّعيش
+    // سياسة المتجر من عندها، فمافيش تاب ضمان لحد ما التاجر يكتب السطر بنفسه.
+    // الضمان موجود هنا لأن المنتج نفسه عنده «ضمان سنة» في بياناته، مش لأن القالب بيدّعي سياسة.
     expect(tabButtons(details(page({ descLayout: "tabs" })))).toEqual(["المميزات", "إيه اللي في العلبة", "الضمان والاستبدال"]);
-    // وبعد ما التاجر يكتب الخطوات، بيبقى تاب رابع في مكانه الصح.
+    // وبعد ما التاجر يكتب الخطوات، بيبقى تاب تالت في مكانه الصح.
     const withHow = tabButtons(details(page({ descLayout: "tabs", x_details_howto: "خطوة أولى\nخطوة تانية" })));
     expect(withHow).toEqual(["المميزات", "إزاي بياخده", "إيه اللي في العلبة", "الضمان والاستبدال"]);
   });
@@ -116,20 +118,20 @@ describe("the description in three shapes", () => {
       const html = details(page({ descLayout: shape }, empty, emptyCopy));
       expect(html, shape).not.toContain(">إيه اللي في العلبة<");
       expect(html, shape).not.toContain(">المميزات<");
-      expect(html, shape).toContain(">الضمان والاستبدال<");
-      if (shape === "tabs") expect(tabButtons(html)).toEqual(["الضمان والاستبدال"]);
+      // ومفيش تاب ضمان كمان: السطر الافتراضي بقى فاضي، فمفيش ادعاء سياسة من غير ما المتجر يقولها.
+      expect(html, shape).not.toContain(">الضمان والاستبدال<");
+      if (shape === "tabs") expect(tabButtons(html)).toEqual([]);
     }
   });
 
   it("never prints a tab strip with nothing behind it", () => {
-    // متجر لسه ما دخلش حاجة: مفيش ميزات ولا علبة. الضمان بيفضل لأن سطرين «استبدال واسترجاع» و«الدفع
-    // عند الاستلام» نصوص الصفحة نفسها (والخانة الفاضية بترجّع الافتراضي مش بتفضي السطر)، فبيبقى تاب
-    // واحد بمحتوى حقيقي — مش شريط فاضي. والقسم كله ما بيرسمش لو مفيش أي بلوك (الحارس في الريندرر).
+    // متجر لسه ما دخلش حاجة: مفيش ميزات ولا علبة ولا ضمان، وسطور السياسة في القالب بقت فاضية عشان
+    // الصفحة ما تدّعيش سياسة المتجر. فالنتيجة شريط تابات فاضي — واللي ما بيتطبعش خالص.
     const bare: ProductFacts = { ...facts, inBox: [], warranty: null };
     const bareCopy: LandingCopy = { ...copy, benefits: [] };
     const tabs = details(page({ descLayout: "tabs" }, bare, bareCopy));
-    expect(tabButtons(tabs)).toEqual(["الضمان والاستبدال"]);
-    expect(tabs).toContain('role="tablist"');
+    expect(tabButtons(tabs)).toEqual([]);
+    expect(tabs).not.toContain('role="tablist"');
     expect(tabs).not.toMatch(/<div class="dpanel"[^>]*>\s*<\/div>/);
   });
 

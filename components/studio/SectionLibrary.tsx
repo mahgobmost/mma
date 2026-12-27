@@ -27,9 +27,9 @@ const card: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 6,
-  padding: 8,
-  border: "1px solid #EEF1F6",
-  borderRadius: 10,
+  padding: 10,
+  border: "1px solid #E3E7EE",
+  borderRadius: 16,
   background: "#fff",
   cursor: "grab",
   minWidth: 0,
@@ -120,8 +120,19 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen, templat
       style={card}
     >
       <Schematic group={group} />
-      <button type="button" onClick={() => onOpen(key)} style={{ border: "none", background: "transparent", font: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start", padding: 0, cursor: "pointer", color: "#111827" }}>
+      <button type="button" onClick={() => onOpen(key)} style={{ border: "none", background: "transparent", font: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start", padding: 0, cursor: "pointer", color: "#101828" }}>
         {label}
+      </button>
+      {/* On a phone there is no floating bar over the canvas to press, so the card says out loud
+          that it opens: 44px, its own label, and hidden on a wide screen by the stylesheet. */}
+      <button
+        type="button"
+        className="edit-section-btn"
+        aria-label="تعديل القسم"
+        onClick={() => onOpen(key)}
+        style={{ minHeight: 44, minWidth: 44, borderRadius: 12, border: "1px solid #E3E7EE", background: "#fff", font: "inherit", fontSize: 12, fontWeight: 700, color: "#101828", cursor: "pointer" }}
+      >
+        تعديل القسم
       </button>
       {reference === "extra" ? (
         // Their library has no section like this one. Saying so on the card is cheaper than a merchant
@@ -133,7 +144,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen, templat
           على الصفحة · شيله
         </button>
       ) : (
-        <button type="button" onClick={() => onAdd(key, defaults)} style={{ ...action, background: "#00163A", color: "#fff", borderColor: "#00163A" }}>
+        <button type="button" onClick={() => onAdd(key, defaults)} style={{ ...action, background: "#0E7C4A", color: "#fff", borderColor: "#0E7C4A" }}>
           اختر أو اسحب
         </button>
       )}

@@ -12,6 +12,10 @@ import {
   applyAnswerSuggestion,
   applySuggestion,
   copyById,
+  insertCopy,
+  mergeCopies,
+  saveCopy,
+  copiesOf,
   copiesForSection,
   sectionsWithCopy,
 } from "./copy-library";
@@ -59,7 +63,7 @@ describe("the library covers the page", () => {
 describe("every row says what it is", () => {
   it("is marked a suggestion, and editable, on every single row", () => {
     for (const entry of ALL_SECTION_COPIES) {
-      expect(entry.origin).toBe("suggested");
+      expect(["suggested", "saved"]).toContain(entry.origin);
       expect(entry.editable).toBe(true);
     }
   });
@@ -255,5 +259,115 @@ describe("a section only offers copies it can actually put somewhere", () => {
       const copies = SECTION_COPY_LIBRARY[key as keyof typeof SECTION_COPY_LIBRARY].length;
       expect({ section: key, copies }).toEqual({ section: key, copies: 0 });
     }
+  });
+});
+
+describe("a copy goes in where the caret is, and her sentence stays", () => {
+  const copy = SECTION_COPY_LIBRARY.hero[0]!;
+
+  it("fills an empty field and leaves the caret after the words", () => {
+    const out = insertCopy("", copy);
+    expect(out.value).toBe(copy.text);
+    expect(out.caret).toEqual({ start: copy.text.length, end: copy.text.length });
+  });
+
+  it("inserts in the middle instead of replacing the field", () => {
+    const out = insertCopy("سيروم للبشرة", copy, { start: 5, end: 5 });
+    expect(out.value.startsWith("سيرو")).toBe(true);
+    expect(out.value).toContain(copy.text);
+    expect(out.value.endsWith("للبشرة")).toBe(true);
+    // One space joins her word to the copy; the space she already had stays after it.
+    expect(out.value.length).toBe("سيروم للبشرة".length + copy.text.length + 1);
+  });
+
+  it("adds a space only where the copy would run into a word", () => {
+    const atStart = insertCopy("كلام", copy, { start: 0, end: 0 });
+    expect(atStart.value.endsWith(" كلام")).toBe(true);
+    const atEnd = insertCopy("كلام", copy, { start: 4, end: 4 });
+    expect(atEnd.value.startsWith("كلام ")).toBe(true);
+  });
+
+  it("replaces a selection the way typing over it would", () => {
+    const out = insertCopy("واحد اتنين", copy, { start: 0, end: 4 });
+    expect(out.value.startsWith(copy.text)).toBe(true);
+    expect(out.value).not.toContain("واحد");
+    expect(out.value.endsWith("اتنين")).toBe(true);
+  });
+
+  it("puts the caret after the copy, never past the end of the field", () => {
+    const out = insertCopy("كلام", copy, { start: 99, end: 99 });
+    expect(out.caret.start).toBe(out.value.length);
+    expect(out.value.startsWith("كلام")).toBe(true);
+  });
+
+  it("keeps a gap a gap, and still adds no digit", () => {
+    const withGap = ALL_SECTION_COPIES.find((entry) => entry.fillIn && entry.kind === "line")!;
+    const out = insertCopy("", withGap);
+    expect(out.value).toContain(FILL_IN);
+    expect(out.value).not.toMatch(/[0-9\u0660-\u0669]/);
+  });
+});
+
+describe("her own sentence, saved for later", () => {
+  const base = ALL_SECTION_COPIES;
+
+  it("keeps the words by the letter, Arabic-Indic digits included", () => {
+    const typed = "الاستبدال خلال ١٤ يوم من الاستلام، والضمان ٣ شهور";
+    const out = saveCopy(base, { text: typed, section: "policy" });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.copy.text).toBe(typed);
+    // The page turns Arabic-Indic digits into Latin when it renders. The library must not do it too.
+    expect(out.copy.text).toContain("١٤");
+    expect(out.copy.text).not.toContain("14");
+  });
+
+  it("keeps her sentence whole, and only drops the spaces at the two ends", () => {
+    const out = saveCopy(base, { text: "  كلامها هي  ", section: "hero" });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.copy.text).toBe("كلامها هي");
+  });
+
+  it("marks it as hers, editable, with an id that cannot collide", () => {
+    const first = saveCopy(base, { text: "نص أول", section: "text" });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.copy.origin).toBe("saved");
+    expect(first.copy.editable).toBe(true);
+    expect(first.copy.id).toBe("text.saved.1");
+    const second = saveCopy(first.list, { text: "نص تاني", section: "text" });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.copy.id).toBe("text.saved.2");
+    expect(new Set(second.list.map((entry) => entry.id)).size).toBe(second.list.length);
+  });
+
+  it("refuses an empty text, a text pasted twice, and a wall of text", () => {
+    expect(saveCopy(base, { text: "   ", section: "hero" })).toEqual({ ok: false, reason: "empty" });
+    const once = saveCopy(base, { text: "نفس الكلام", section: "hero" });
+    expect(once.ok).toBe(true);
+    if (!once.ok) return;
+    expect(saveCopy(once.list, { text: "نفس الكلام", section: "hero" })).toEqual({ ok: false, reason: "duplicate" });
+    // The same sentence in another section is a different copy, not a duplicate.
+    expect(saveCopy(once.list, { text: "نفس الكلام", section: "faq" }).ok).toBe(true);
+    expect(saveCopy(base, { text: "ا".repeat(401), section: "hero" })).toEqual({ ok: false, reason: "too_long" });
+  });
+
+  it("shows her saved copies before the suggestions, and only in their own section", () => {
+    const saved = saveCopy([], { text: "جملتها", section: "hero" });
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    const merged = mergeCopies(SECTION_COPY_LIBRARY.hero, copiesOf(saved.list, "hero"));
+    expect(merged[0]!.text).toBe("جملتها");
+    expect(merged.length).toBe(SECTION_COPY_LIBRARY.hero.length + 1);
+    expect(copiesOf(saved.list, "faq")).toEqual([]);
+  });
+
+  it("flags a saved copy that carries a gap, so the editor still shows it as a gap", () => {
+    const out = saveCopy(base, { text: `الاستبدال خلال ${FILL_IN} يوم`, section: "policy" });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.copy.fillIn).toBe(true);
   });
 });
