@@ -96,6 +96,20 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "html",
+    label: "كود HTML",
+    controls: ["htmlCode"],
+    advanced: [],
+    suggestions: [],
+  },
+  {
+    key: "slider",
+    label: "سلايدر",
+    controls: ["sliderUrls", "sliderCaptions"],
+    advanced: [],
+    suggestions: [],
+  },
+  {
     key: "image",
     label: "صورة",
     controls: ["imageUrl", "imageCaption", "imageAlt"],

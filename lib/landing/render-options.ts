@@ -3,6 +3,7 @@
 // shape, the policy shape and the palette are all chosen by the caller. Nothing factual is invented
 // here — the words come from the copy engine, the numbers from the product's own facts.
 import type { ProductFacts, LandingCopy } from "./product";
+import { sanitizeHtml } from "./html";
 import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
 import { pageText } from "./copy";
@@ -76,6 +77,11 @@ export type RenderOptions = {
   closingIndex: number;
   video?: string | null;
   videoPoster?: string | null;
+  /** The merchant's own HTML, cleaned before it reaches the page. Empty means no block at all. */
+  htmlCode?: string | null;
+  /** The slider: one URL per line, and one caption per line. Empty falls back to the product's photos. */
+  sliderUrls?: string | null;
+  sliderCaptions?: string | null;
   /** A picture on its own, with its own caption. Empty means no block at all. */
   imageUrl?: string | null;
   imageAlt?: string | null;
@@ -230,6 +236,9 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   closingIndex: 0,
   video: null,
   videoPoster: null,
+  htmlCode: null,
+  sliderUrls: null,
+  sliderCaptions: null,
   imageUrl: null,
   imageAlt: null,
   imageCaption: null,
@@ -652,6 +661,35 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   ${(facts.warranty ?? "").trim() || warrantyLines.length ? `<div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3>${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</div>` : ""}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`;
+    })(),
+    html: (() => {
+      const raw = String(o.htmlCode ?? "").trim();
+      if (!raw) return "";
+      // The same cleaning the API route uses: one function, so a preview and a published page can
+      // never disagree about what is allowed through.
+      const { html } = sanitizeHtml(raw);
+      if (!html.trim()) return "";
+      return `<section class="htmlblock"><div class="wrap">${html}</div></section>`;
+    })(),
+    slider: (() => {
+      const typed = String(o.sliderUrls ?? "")
+        .split(/\n|,/)
+        .map((row) => row.trim())
+        .filter(Boolean);
+      const shots = typed.length ? typed : facts.images.filter(Boolean);
+      if (!shots.length) return "";
+      const captions = String(o.sliderCaptions ?? "")
+        .split(/\n/)
+        .map((row) => row.trim());
+      const slides = shots
+        .map((src, i) => {
+          const caption = captions[i] ? `<figcaption>${esc(captions[i]!)}</figcaption>` : "";
+          return `<figure class="ss"><img src="${esc(src)}" alt="${esc(facts.name)}" loading="${i === 0 ? "eager" : "lazy"}" decoding="async">${caption}</figure>`;
+        })
+        .join("");
+      // Native scroll with snap: a phone swipes it, a desktop scrolls it, and no script is needed to
+      // make it move — which is also why it cannot break on a page that ships without JS.
+      return `<section class="sliderblock"><div class="ss-track" role="region" aria-label="معرض الصور" tabindex="0">${slides}</div></section>`;
     })(),
     image: (() => {
       const src = String(o.imageUrl ?? "").trim();
@@ -1094,6 +1132,17 @@ ${typeCss}
 .upsell .upprice{font-weight:800;color:var(--priceNow)}
 .upsell .btn{margin:0}
 @media(min-width:760px){.upsell .upcard{flex-direction:row;align-items:center;justify-content:space-between}.upsell .btn{width:auto;padding:0 18px}}
+.htmlblock{padding:24px 0}
+.htmlblock img{max-width:100%;height:auto}
+.htmlblock table{width:100%;border-collapse:collapse}
+.htmlblock th,.htmlblock td{border:1px solid var(--line);padding:8px;text-align:start}
+.sliderblock{padding:28px 0}
+.ss-track{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:0 16px 6px;scrollbar-width:thin}
+.ss-track:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ss{flex:0 0 86%;max-width:520px;margin:0;scroll-snap-align:center}
+.ss img{display:block;width:100%;height:auto;border-radius:var(--radius);object-fit:cover}
+.ss figcaption{margin-top:6px;font-size:.88em;color:var(--muted);text-align:center}
+@media (min-width:760px){.ss{flex-basis:48%}}
 .imageblock{padding:28px 0}
 .imageblock figure{margin:0}
 .imageblock img{display:block;width:100%;height:auto;border-radius:var(--radius);object-fit:cover}

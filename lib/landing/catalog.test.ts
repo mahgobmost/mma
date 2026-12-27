@@ -79,6 +79,8 @@ describe("the section catalogue the editor's library reads", () => {
       // A block that only exists once the merchant wrote something in it: the free text block draws
       // nothing when it is empty, so the test hands it its own words the way the merchant would.
       imageUrl: "https://example.invalid/pic.jpg",
+      htmlCode: "<p>كود المتجر</p>",
+      sliderUrls: "https://example.invalid/a.jpg\nhttps://example.invalid/b.jpg",
       textTitle: "عنوان",
       textBody: "فقرة أولى\n\nفقرة ثانية",
     }).html;

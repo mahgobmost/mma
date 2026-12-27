@@ -216,9 +216,16 @@ export const FIELDS: Field[] = [
   { key: "t_closing", label: "سطر الإغلاق قبل الفوتر", group: "text", type: "text", value: "" },
   // The free text block: the merchant's own words, in his own paragraphs, with nothing generated.
   // A picture on its own, with its own words under it — not the hero's gallery.
+  // The slider: the merchant's own pictures, one per line, in the order she wants them. Empty falls
+  // back to the product's own photos — never to stock pictures.
+  { key: "sliderUrls", label: "صور السلايدر (رابط في كل سطر)", group: "hero", type: "text", value: "", help: "لو فاضي بيستخدم صور المنتج" },
+  { key: "sliderCaptions", label: "تعليقات السلايدر (سطر لكل صورة)", group: "hero", type: "text", value: "" },
   { key: "imageUrl", label: "الصورة", group: "hero", type: "text", media: "image", value: "", help: "ارفع صورة من جهازك أو حط لينك" },
   { key: "imageAlt", label: "وصف الصورة (للقارئ الشاشي)", group: "hero", type: "text", value: "" },
   { key: "imageCaption", label: "تعليق تحت الصورة", group: "hero", type: "text", value: "" },
+  // The merchant's own HTML. It is cleaned on the way into the page (lib/landing/html.ts), not trusted
+  // because it came from the editor.
+  { key: "htmlCode", label: "كود HTML (بيتنقّى قبل النشر)", group: "text", type: "text", value: "", help: "سكربتات وستايلات وأي كود بيشغّل حاجة بيتشال — الكلمات والجداول واللينكات بتفضل" },
   { key: "textTitle", label: "عنوان قسم النص", group: "text", type: "text", value: "" },
   { key: "textBody", label: "نص القسم (سطر فاضي بين الفقرات)", group: "text", type: "text", value: "" },
   { key: "showDemoBadge", label: "إظهار شارة «نموذج توضيحي»", group: "text", type: "toggle", value: true },
