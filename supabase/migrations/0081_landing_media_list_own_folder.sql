@@ -14,10 +14,9 @@ create policy "landing media read own folder" on storage.objects
   for select to authenticated
   using (
     bucket_id = 'landing-media'
-    and (storage.foldername(name))[1] = (
+    and (storage.foldername(name))[1] in (
       select m.workspace_id::text from memberships m
       where m.user_id = auth.uid() and m.deleted_at is null
-      limit 1
     )
   );
 
