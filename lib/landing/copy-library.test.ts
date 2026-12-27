@@ -17,9 +17,11 @@ import {
 } from "./copy-library";
 import type { CopyEdits } from "./copy-library";
 import { SECTION_META_KEYS } from "./section-meta";
+import { BLOCK_BY_KEY } from "./blocks";
+import { FIELDS } from "./schema";
 
-/** The one section that carries no copies: the merchant's own code, where a suggestion would be a claim. */
-const NO_COPY = ["html"];
+/** The sections that carry no copies: the merchant's own code, and the block with no text field of its own. */
+const NO_COPY = ["offer", "html"];
 
 const digits = /[0-9\u0660-\u0669\u06F0-\u06F9]/;
 const arabic = /[\u0621-\u064A]/;
@@ -232,5 +234,26 @@ describe("a suggestion never overwrites her own words", () => {
     expect(withAnswer.edits.values.t_faq1a).toBe(qa.answer);
     expect(withAnswer.edits.from.t_faq1a).toBe(qa.id);
     expect(applyAnswerSuggestion(empty, "t_faq1a", first).applied).toBe(false);
+  });
+});
+
+describe("a section only offers copies it can actually put somewhere", () => {
+  it("gives every section with copies at least one text field in its own drawer", () => {
+    for (const key of sectionsWithCopy()) {
+      const block = BLOCK_BY_KEY[key];
+      expect({ section: key, hasBlock: Boolean(block) }).toEqual({ section: key, hasBlock: true });
+      if (!block) continue;
+      const keys = [...block.controls, ...block.advanced];
+      const textFields = keys.filter((control) => FIELDS.find((field) => field.key === control && field.type === "text"));
+      // A copy with no field to land in is a button that does nothing, which is worse than no button.
+      expect({ section: key, textFields: textFields.length > 0 }).toEqual({ section: key, textFields: true });
+    }
+  });
+
+  it("keeps the two sections without copies out of the drawer's offer", () => {
+    for (const key of NO_COPY) {
+      const copies = SECTION_COPY_LIBRARY[key as keyof typeof SECTION_COPY_LIBRARY].length;
+      expect({ section: key, copies }).toEqual({ section: key, copies: 0 });
+    }
   });
 });

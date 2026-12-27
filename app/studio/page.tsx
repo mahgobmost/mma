@@ -19,6 +19,7 @@ import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
 import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
+import { COPY_LIBRARY_NOTICE, applyAnswerSuggestion, applySuggestion, copiesForSection, type SectionCopy } from "@/lib/landing/copy-library";
 import { mediaKindOfField } from "@/lib/landing/media";
 import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
@@ -464,6 +465,11 @@ export default function StudioPage() {
   const [openArea, setOpenArea] = useState("identity");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
+  // Which suggestion each field's words started as, and which field the merchant picked in a drawer.
+  // Kept in the session on purpose: the words on the page are the source of truth, so a reload makes
+  // every filled field hers, which is the safe way round.
+  const [copyFrom, setCopyFrom] = useState<Record<string, string>>({});
+  const [copyField, setCopyField] = useState<Record<string, string>>({});
   const showToast = (text: string, tone: "ok" | "bad" = "ok") => {
     setToast({ text, tone });
     setTimeout(() => setToast((current) => (current && current.text === text ? null : current)), 3200);
@@ -2023,6 +2029,38 @@ export default function StudioPage() {
           if (!block) return null;
           const fieldOf = (key: string) => FIELDS.find((field) => field.key === key);
           const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 13, padding: "8px 12px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
+          // The suggested copies for this section type. A copy is a suggestion and never the shop's
+          // words: it lands in the field the merchant picks, keeps a gap as a gap, and refuses to
+          // replace words she has already made her own.
+          const copies = copiesForSection(baseSection(drawerBlock));
+          const textFields = [...block.controls, ...block.advanced]
+            .map((control) => fieldOf(control))
+            .filter((field): field is Field => field !== undefined && field.type === "text");
+          const copyTarget = copyField[drawerBlock] ?? textFields[0]?.key ?? "";
+          const pickCopy = (copy: SectionCopy) => {
+            const field = copyTarget;
+            if (!field) return;
+            const edits = { values: { [field]: String(readAt(drawerBlock, field) ?? "") }, from: copyFrom };
+            const out = applySuggestion(edits, field, copy);
+            if (!out.applied) {
+              setToast({ text: out.reason === "already" ? "النسخة دي موجودة في الخانة" : "الخانة فيها كلامك — مش هغيّره", tone: "bad" });
+              return;
+            }
+            writeAt(drawerBlock, field, out.edits.values[field] ?? copy.text);
+            setCopyFrom(out.edits.from);
+            // A question brings its answer with it: the pair sits beside it in the same drawer.
+            if (copy.answer !== undefined && field.endsWith("q")) {
+              const answerField = `${field.slice(0, -1)}a`;
+              if (fieldOf(answerField)) {
+                const answerOut = applyAnswerSuggestion(out.edits, answerField, copy);
+                if (answerOut.applied) {
+                  writeAt(drawerBlock, answerField, answerOut.edits.values[answerField] ?? "");
+                  setCopyFrom(answerOut.edits.from);
+                }
+              }
+            }
+            setToast({ text: "اتحطت — عدّليها زي ما تحبي", tone: "ok" });
+          };
           return (
             <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
@@ -2030,6 +2068,38 @@ export default function StudioPage() {
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
               </header>
               <div style={{ overflow: "auto", padding: "12px 14px", display: "grid", gap: 14 }}>
+                {copies.length > 0 && textFields.length > 0 ? (
+                  <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 8, border: "1px solid #eef1f6", borderRadius: 12, padding: "10px 12px", background: "#fbfcfe" }}>
+                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: "#5a6472" }}>{COPY_LIBRARY_NOTICE}</p>
+                    {textFields.length > 1 ? (
+                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4 }}>
+                        الخانة
+                        <select
+                          value={copyTarget}
+                          onChange={(event) => setCopyField((was) => ({ ...was, [drawerBlock]: event.target.value }))}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff" }}
+                        >
+                          {textFields.map((field) => (
+                            <option key={field.key} value={field.key}>{label(field.label)}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
+                    <div style={{ display: "grid", gap: 6 }}>
+                      {copies.map((copy) => (
+                        <button
+                          key={copy.id}
+                          type="button"
+                          onClick={() => pickCopy(copy)}
+                          style={{ textAlign: "start", font: "inherit", fontSize: 13, lineHeight: 1.6, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer" }}
+                        >
+                          {copy.text}
+                          {copy.answer ? <span style={{ display: "block", color: "#5a6472", fontSize: 12 }}>{copy.answer}</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
                 {block.controls.map((key) => {
                   const field = fieldOf(key);
                   if (!field) return null;
