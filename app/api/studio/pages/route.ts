@@ -7,8 +7,8 @@
 // Nothing here decides what a page is called — `lib/landing/pages-list` owns that rule, and it reads
 // the same `facts` the renderer reads, so the name in the picker and the name on the page agree.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { isConfigured } from "../../../../lib/config";
+import { callerOf, forbiddenWorkspace, ownsWorkspace } from "../../../../lib/api/workspace-guard";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { pageOptions, type PageRow } from "../../../../lib/landing/pages-list";
 import { cookies } from "next/headers";
@@ -16,28 +16,13 @@ import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/wo
 
 export const dynamic = "force-dynamic";
 
-/**
- * The session, or a 401. The picker lists a merchant's pages, so it answers only a caller who has a
- * session: this route reads with the server's own key, and a service-key read with no session check
- * is a list of every page on the deployment for anyone who asks for it.
- */
-async function sessionOf(request: Request) {
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return null;
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const who = await sb.auth.getUser();
-  return who.error || !who.data.user ? null : who.data.user.id;
-}
-
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", pages: [] }, { status: 500 });
-  if (!(await sessionOf(request))) {
+  const who = await callerOf(request);
+  if (!who.ok) {
     return NextResponse.json({ ok: false, code: "not_authenticated", pages: [] }, { status: 401 });
   }
+  const caller = who.caller;
   const sb = publicReader();
   const currentId = (new URL(request.url).searchParams.get("landing") ?? "").trim();
 
@@ -50,13 +35,19 @@ export async function GET(request: Request) {
   }
   if (!workspaceId) {
     const { rows, error } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    // The fallback is the caller's own workspace, so a pick that is not theirs cannot become the
+    // answer and then fail the check below as if the account had no workspace at all.
+    const mine = (rows ?? []).filter((row) => ownsWorkspace(caller, row.id));
     const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
-    workspaceId = error ? null : pickActive(rows, chosen);
+    workspaceId = error ? null : pickActive(mine, chosen);
     source = workspaceId ? "cookie" : "none";
   }
   if (!workspaceId) {
     return NextResponse.json({ ok: false, code: "no_workspace", pages: [], workspaceId: null, source }, { status: 400 });
   }
+  // The page, the cookie and the fallback all name a workspace the request supplied or the server
+  // guessed; only the caller's own memberships decide whether it may be read.
+  if (!ownsWorkspace(caller, workspaceId)) return forbiddenWorkspace();
 
   // Ids first, then the window's rows. A page body is the whole landing; thirty-six of them came back
   // as 1.79 MB once and the free Worker answered 503 before doing any work. The picker needs the

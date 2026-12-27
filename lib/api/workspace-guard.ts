@@ -1,0 +1,36 @@
+// Who is asking, and which workspaces are theirs.
+//
+// The studio's pickers read with the server's own key, so a session on its own is not enough: the
+// workspace they read has to be one the caller belongs to. Without that check a member of one
+// workspace reads another merchant's catalogue by putting that page's id in `?landing=` — the key
+// does what the request says, and the request is the caller's to write.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
+import type { Caller } from "./workspace-ownership";
+
+export type { Caller };
+export { ownsWorkspace } from "./workspace-ownership";
+
+/** The caller's id and workspaces, or the response that ends the request. */
+export async function callerOf(request: Request): Promise<{ ok: true; caller: Caller } | { ok: false; response: NextResponse }> {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
+  const rows = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null);
+  const workspaceIds = ((rows.data ?? []) as Array<{ workspace_id?: string | null }>)
+    .map((row) => String(row.workspace_id ?? ""))
+    .filter(Boolean);
+  return { ok: true, caller: { userId: who.data.user.id, workspaceIds } };
+}
+
+/** 403 for a workspace the caller is not a member of — the same answer whichever route asks. */
+export function forbiddenWorkspace(): NextResponse {
+  return NextResponse.json({ ok: false, code: "workspace_forbidden", message: "الصفحة دي مش في مساحة عمل تابعة لحسابك." }, { status: 403 });
+}
