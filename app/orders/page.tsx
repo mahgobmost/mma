@@ -792,7 +792,7 @@ const EO_CSS = `
 .eo-pop-filter .eo-input { width: 100%; box-sizing: border-box; background: #fff; }
 .eo-pop-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .eo-pop-dates .eo-input { text-align: right; padding: 0 14px; }
-.eo-input-bad, .eo-input-bad:focus { border-color: #BD1F13; }
+.eo-pop-dates .eo-input-bad, .eo-pop-dates .eo-input-bad:focus { border-color: #BD1F13; }
 .eo-pop-error { margin: 0; font-size: 11.5px; color: #BD1F13; }
 .eo-input { border: 1px solid #CDD5DF; border-radius: 8px; height: 32px; padding: 0 10px; font-size: 13px; font-family: inherit; }
 .eo-card { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); overflow: hidden; }
