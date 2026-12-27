@@ -15,6 +15,7 @@ import { Shell } from "@/components/shell";
 import { badgesOf } from "@/lib/orders/blocklist";
 import {
   NOT_RECORDED,
+  PAYMENT_STATES,
   TABS,
   amountCell,
   orderStateOf,
@@ -75,7 +76,11 @@ function OrdersDesk() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [menu, setMenu] = useState<"filter" | "status" | null>(null);
+  const [menu, setMenu] = useState<"status" | "filter" | null>(null);
+  // The panel's own draft, applied only when «طبّق» is pressed: a filter that applied on every keystroke
+  // in a date field would fire a request per digit typed.
+  const [draft, setDraft] = useState({ status: "", payment: "", from: "", to: "" });
+  const [filters, setFilters] = useState({ status: "", payment: "", from: "", to: "" });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -89,6 +94,10 @@ function OrdersDesk() {
         p_limit: PAGE_SIZE,
         p_offset: page * PAGE_SIZE,
         p_sort: sort,
+        p_status: filters.status || null,
+        p_payment: filters.payment || null,
+        p_from: filters.from || null,
+        p_to: filters.to || null,
       });
       if (readError) {
         setError(readError.message);
@@ -105,7 +114,7 @@ function OrdersDesk() {
     } finally {
       setLoading(false);
     }
-  }, [tab, search, page, sort]);
+  }, [tab, search, page, sort, filters]);
 
   useEffect(() => {
     void load();
@@ -126,7 +135,7 @@ function OrdersDesk() {
   // A row that leaves the page cannot stay ticked: the bulk bar acts on what is on screen.
   useEffect(() => {
     setPicked(new Set());
-  }, [tab, page, search, sort]);
+  }, [tab, page, search, sort, filters]);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1;
@@ -276,46 +285,155 @@ function OrdersDesk() {
             </button>
           ))}
         </div>
+        {/* The reference puts a search icon in its own top bar and a «إضافة فلتر» button at this end of
+            the row. The desk's most-reached field is search while a customer is on the phone, so the box
+            stands here permanently, and the button keeps its reference job: a panel of filters that stack
+            on top of the tab and the search. Each applied filter leaves a chip, so a short list can always
+            be explained. */}
         <div className="eo-filter">
+          <span className="eo-search">
+            <SearchIcon />
+            <input
+              className="eo-search-input"
+              value={searchDraft}
+              placeholder="بحث: اسم · موبايل · عنوان · رقم أوردر"
+              aria-label="بحث في الطلبات"
+              onChange={(event) => setSearchDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setSearchDraft("");
+                  setSearch("");
+                  setPage(0);
+                }
+              }}
+            />
+            {(searchDraft || search) && (
+              <button
+                type="button"
+                className="eo-search-clear"
+                aria-label="امسح البحث"
+                onClick={() => {
+                  setSearchDraft("");
+                  setSearch("");
+                  setPage(0);
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </span>
+
           <button type="button" className="eo-filter-btn" onClick={() => setMenu(menu === "filter" ? null : "filter")}>
             <PlusIcon /> إضافة فلتر
           </button>
+
           {menu === "filter" && (
-            <div className="eo-pop" role="dialog" aria-label="فلتر">
+            <div className="eo-pop eo-pop-filter" role="dialog" aria-label="فلتر الطلبات">
               <label className="eo-pop-label">
-                بحث
-                <input
+                حالة الطلب
+                <select
                   className="eo-input"
-                  value={searchDraft}
-                  placeholder="اسم · موبايل · عنوان · عرض · رقم أوردر"
-                  autoFocus
-                  onChange={(event) => setSearchDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    // Enter no longer applies anything — it already applied as you typed. It closes the
-                    // box so the desk can see the list it just filtered.
-                    if (event.key === "Enter") setMenu(null);
-                  }}
-                />
+                  value={draft.status}
+                  onChange={(event) => setDraft({ ...draft, status: event.target.value })}
+                >
+                  <option value="">كل الحالات</option>
+                  {MOVE_TARGETS.map((target) => (
+                    <option key={target.key} value={target.key}>{target.label}</option>
+                  ))}
+                </select>
               </label>
+              <label className="eo-pop-label">
+                حالة الدفع
+                <select
+                  className="eo-input"
+                  value={draft.payment}
+                  onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
+                >
+                  <option value="">كل حالات الدفع</option>
+                  {PAYMENT_STATES.map((state) => (
+                    <option key={state.key} value={state.key}>{state.label}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="eo-pop-dates">
+                <label className="eo-pop-label">
+                  من تاريخ
+                  <input
+                    type="date"
+                    className="eo-input"
+                    value={draft.from}
+                    onChange={(event) => setDraft({ ...draft, from: event.target.value })}
+                  />
+                </label>
+                <label className="eo-pop-label">
+                  إلى تاريخ
+                  <input
+                    type="date"
+                    className="eo-input"
+                    value={draft.to}
+                    onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+                  />
+                </label>
+              </div>
               <div className="eo-pop-actions">
                 <button
                   type="button"
-                  className="eo-btn eo-btn-ghost"
+                  className="eo-btn eo-btn-dark"
                   onClick={() => {
-                    setSearchDraft("");
-                    setSearch("");
+                    setFilters(draft);
                     setPage(0);
                     setMenu(null);
                   }}
                 >
-                  امسح
+                  طبّق
+                </button>
+                <button
+                  type="button"
+                  className="eo-btn eo-btn-ghost"
+                  onClick={() => {
+                    const empty = { status: "", payment: "", from: "", to: "" };
+                    setDraft(empty);
+                    setFilters(empty);
+                    setPage(0);
+                    setMenu(null);
+                  }}
+                >
+                  امسح الفلاتر
                 </button>
               </div>
             </div>
           )}
+
           {search && (
             <button type="button" className="eo-chip-on" onClick={() => { setSearch(""); setSearchDraft(""); setPage(0); }}>
               «{search}» ✕
+            </button>
+          )}
+          {filters.status && (
+            <button
+              type="button"
+              className="eo-chip-on"
+              onClick={() => { const next = { ...filters, status: "" }; setFilters(next); setDraft(next); setPage(0); }}
+            >
+              {orderStateOf(filters.status).label} ✕
+            </button>
+          )}
+          {filters.payment && (
+            <button
+              type="button"
+              className="eo-chip-on"
+              onClick={() => { const next = { ...filters, payment: "" }; setFilters(next); setDraft(next); setPage(0); }}
+            >
+              {paymentStateOf(filters.payment).label} ✕
+            </button>
+          )}
+          {(filters.from || filters.to) && (
+            <button
+              type="button"
+              className="eo-chip-on"
+              onClick={() => { const next = { ...filters, from: "", to: "" }; setFilters(next); setDraft(next); setPage(0); }}
+            >
+              {filters.from || "البداية"} ← {filters.to || "النهاية"} ✕
             </button>
           )}
         </div>
@@ -588,6 +706,15 @@ function SendIcon() {
     </svg>
   );
 }
+function SearchIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </svg>
+  );
+}
+
 function ClockIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
@@ -619,11 +746,18 @@ const EO_CSS = `
 .eo-tab { border: 0; background: transparent; color: #616161; font-size: 13px; font-weight: 500; height: 30px; padding: 4px 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
 .eo-tab.is-on { background: #F1F4F8; color: #303030; font-weight: 600; }
 .eo-filter { position: relative; display: flex; align-items: center; gap: 6px; }
-.eo-filter-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: #303030; font-size: 12.5px; font-weight: 600; height: 30px; padding: 3px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.eo-search { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #CDD5DF; border-radius: 8px; background: #fff; color: #616161; min-width: 232px; }
+.eo-search:focus-within { border-color: #98A2B3; }
+.eo-search-input { border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 12.5px; color: #303030; width: 100%; height: 30px; }
+.eo-search-input::placeholder { color: #98A2B3; }
+.eo-search-clear { border: 0; background: transparent; color: #98A2B3; cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; }
 .eo-chip-on { border: 1px solid #CDD5DF; background: #F7F9FB; border-radius: 8px; font-size: 12px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
 .eo-pop { position: absolute; top: 34px; left: 0; z-index: 30; background: #fff; border: 1px solid #E3E8EF; border-radius: 10px; box-shadow: 0 12px 28px rgba(16,24,40,0.12); padding: 12px; width: 260px; }
 .eo-pop-label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #616161; }
 .eo-pop-actions { display: flex; gap: 8px; margin-top: 10px; }
+.eo-pop-filter { width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.eo-pop-filter .eo-input { width: 100%; box-sizing: border-box; background: #fff; }
+.eo-pop-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .eo-input { border: 1px solid #CDD5DF; border-radius: 8px; height: 32px; padding: 0 10px; font-size: 13px; font-family: inherit; }
 .eo-card { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); overflow: hidden; }
 .eo-bulk { position: relative; background: #EDFAF2; border-radius: 12px; margin: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -687,6 +821,9 @@ const EO_CSS = `
 }
 @media (max-width: 720px) {
   .eo-head { flex-direction: column; }
+  .eo-tabcard { flex-wrap: wrap; }
+  .eo-filter { order: 2; width: 100%; }
+  .eo-search { flex: 1; min-width: 0; }
   .eo-head-actions { width: 100%; }
   .eo-table { min-width: 980px; }
 }
