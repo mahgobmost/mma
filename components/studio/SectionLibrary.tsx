@@ -47,16 +47,20 @@ const action: React.CSSProperties = {
   padding: "0 8px",
 };
 
+// The shelf row is the reference editor's card: 60 tall, 10 radius, 16px label, white on the panel.
 const shelf: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
   width: "100%",
-  minHeight: 44,
-  padding: "4px 2px",
-  border: "none",
-  background: "transparent",
+  minHeight: 60,
+  padding: "0 12px",
+  border: "1px solid #E5E7EB",
+  borderRadius: 10,
+  background: "#fff",
   font: "inherit",
+  fontSize: 16,
+  fontWeight: 400,
   cursor: "pointer",
   textAlign: "start",
 };
@@ -76,10 +80,10 @@ function Schematic({ group }: { group: string }) {
 
 export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props) {
   const on = new Set(order);
-  // A shelf starts folded: twelve open sections are a second page to scroll before the page itself.
-  // The shelf that holds something on the page starts open, because that is what she is looking for.
+  // Every shelf starts open, the way the reference editor's library does: the cards are the first
+  // thing a merchant sees, not something to go looking for. A shelf she folds stays folded.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
-  const isOpen = (group: string, holdsOnPage: boolean): boolean => folded[group] ?? holdsOnPage;
+  const isOpen = (group: string, _holdsOnPage: boolean): boolean => folded[group] ?? true;
 
   const section = (key: string, group: string, label: string, defaults: Record<string, string | number | boolean | string[]>, present: boolean) => (
     <div
@@ -104,17 +108,14 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
         </button>
       ) : (
         <button type="button" onClick={() => onAdd(key, defaults)} style={{ ...action, background: "#00163A", color: "#fff", borderColor: "#00163A" }}>
-          ضيفيه
+          اختر أو اسحب
         </button>
       )}
     </div>
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <p style={{ margin: 0, fontSize: 12, color: "#5a6472" }}>
-        {SECTION_CATALOG.length + FIXED.length} نوع قسم · {on.size} على الصفحة · {FIXED.length} ثابتين · اختر أو اسحب
-      </p>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: 256, maxWidth: "100%" }}>
 
       <div>
         <button type="button" onClick={() => setFolded((was) => ({ ...was, fixed: !isOpen("fixed", true) }))} style={shelf} aria-expanded={isOpen("fixed", true)}>
