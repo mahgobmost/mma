@@ -215,6 +215,10 @@ export const FIELDS: Field[] = [
   { key: "t_faq4a", label: "جواب ٤", group: "text", type: "text", value: "" },
   { key: "t_closing", label: "سطر الإغلاق قبل الفوتر", group: "text", type: "text", value: "" },
   // The free text block: the merchant's own words, in his own paragraphs, with nothing generated.
+  // A picture on its own, with its own words under it — not the hero's gallery.
+  { key: "imageUrl", label: "الصورة", group: "hero", type: "text", media: "image", value: "", help: "ارفع صورة من جهازك أو حط لينك" },
+  { key: "imageAlt", label: "وصف الصورة (للقارئ الشاشي)", group: "hero", type: "text", value: "" },
+  { key: "imageCaption", label: "تعليق تحت الصورة", group: "hero", type: "text", value: "" },
   { key: "textTitle", label: "عنوان قسم النص", group: "text", type: "text", value: "" },
   { key: "textBody", label: "نص القسم (سطر فاضي بين الفقرات)", group: "text", type: "text", value: "" },
   { key: "showDemoBadge", label: "إظهار شارة «نموذج توضيحي»", group: "text", type: "toggle", value: true },

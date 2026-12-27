@@ -76,6 +76,10 @@ export type RenderOptions = {
   closingIndex: number;
   video?: string | null;
   videoPoster?: string | null;
+  /** A picture on its own, with its own caption. Empty means no block at all. */
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+  imageCaption?: string | null;
   /** The free text block: the merchant's own title and paragraphs. Empty means no block at all. */
   textTitle?: string | null;
   textBody?: string | null;
@@ -226,6 +230,9 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   closingIndex: 0,
   video: null,
   videoPoster: null,
+  imageUrl: null,
+  imageAlt: null,
+  imageCaption: null,
   textTitle: null,
   textBody: null,
   offerLayout: "wide",
@@ -645,6 +652,14 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   ${(facts.warranty ?? "").trim() || warrantyLines.length ? `<div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3>${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</div>` : ""}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`;
+    })(),
+    image: (() => {
+      const src = String(o.imageUrl ?? "").trim();
+      // No picture, no block: an empty frame on a live page is a hole, not a section.
+      if (!src) return "";
+      const caption = String(o.imageCaption ?? "").trim();
+      const alt = String(o.imageAlt ?? "").trim() || facts.name;
+      return `<section class="imageblock"><div class="wrap"><figure><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ""}</figure></div></section>`;
     })(),
     text: (() => {
       const title = String(o.textTitle ?? "").trim();
@@ -1079,6 +1094,10 @@ ${typeCss}
 .upsell .upprice{font-weight:800;color:var(--priceNow)}
 .upsell .btn{margin:0}
 @media(min-width:760px){.upsell .upcard{flex-direction:row;align-items:center;justify-content:space-between}.upsell .btn{width:auto;padding:0 18px}}
+.imageblock{padding:28px 0}
+.imageblock figure{margin:0}
+.imageblock img{display:block;width:100%;height:auto;border-radius:var(--radius);object-fit:cover}
+.imageblock figcaption{margin-top:8px;font-size:.9em;color:var(--muted);text-align:center}
 .textblock{padding:34px 0;border-top:1px solid var(--line)}
 .textblock h2{font-size:1.35em;line-height:1.5;margin:0 0 12px;color:var(--ink)}
 .textblock p{margin:0 0 12px;color:var(--ink)}

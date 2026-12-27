@@ -96,6 +96,13 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "image",
+    label: "صورة",
+    controls: ["imageUrl", "imageCaption", "imageAlt"],
+    advanced: [],
+    suggestions: [],
+  },
+  {
     key: "text",
     label: "نص متقدم",
     controls: ["textTitle", "textBody", "h2Size"],
