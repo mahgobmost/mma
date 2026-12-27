@@ -96,6 +96,13 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "categories",
+    label: "الفئات",
+    controls: ["categoriesText"],
+    advanced: [],
+    suggestions: [],
+  },
+  {
     key: "products",
     label: "شبكة المنتجات",
     controls: ["productsTitle", "h2Size"],

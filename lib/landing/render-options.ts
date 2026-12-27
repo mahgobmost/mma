@@ -77,6 +77,8 @@ export type RenderOptions = {
   closingIndex: number;
   video?: string | null;
   videoPoster?: string | null;
+  /** The categories the merchant typed: `name | image | link`, one per line. */
+  categoriesText?: string | null;
   /** A heading for the store's product sections. Empty means no heading, not an empty one. */
   productsTitle?: string | null;
   /** The merchant's own HTML, cleaned before it reaches the page. Empty means no block at all. */
@@ -238,6 +240,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   closingIndex: 0,
   video: null,
   videoPoster: null,
+  categoriesText: null,
   productsTitle: null,
   htmlCode: null,
   sliderUrls: null,
@@ -594,6 +597,7 @@ ${ctaLine}
   // `o`, so one function is all that separates a section from a copy of it.
   // The store's own products, as the route read them from the store's table. A card with no price
   // prints no price rather than a made-up one, and a product that left the store is not printed.
+  const SAFE_HREF = /^(https?:\/\/|\/)/i;
   const productCards = (): Array<{ name: string; href: string; price: string; image: string }> => {
     const rows = (o.products ?? []).filter((row) => row.active && row.name && row.productUrl);
     return rows.map((row) => {
@@ -678,6 +682,23 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   ${(facts.warranty ?? "").trim() || warrantyLines.length ? `<div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3>${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</div>` : ""}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`;
+    })(),
+    categories: (() => {
+      const rows = String(o.categoriesText ?? "")
+        .split(/\n/)
+        .map((row) => row.split("|").map((part) => part.trim()))
+        .filter((parts) => (parts[0] ?? "") !== "");
+      if (!rows.length) return "";
+      const tiles = rows
+        .map((parts) => {
+          const [name = "", image = "", href = ""] = parts;
+          const inner = `${image ? `<img src="${esc(image)}" alt="${esc(name)}" loading="lazy" decoding="async">` : ""}<span class="cat-name">${esc(name)}</span>`;
+          return SAFE_HREF.test(href)
+            ? `<a class="cat-tile" href="${esc(href)}" rel="nofollow">${inner}</a>`
+            : `<div class="cat-tile">${inner}</div>`;
+        })
+        .join("");
+      return `<section class="categoriesblock"><div class="cat-grid">${tiles}</div></section>`;
     })(),
     products: (() => {
       const cards = productCards();
@@ -1173,6 +1194,11 @@ ${typeCss}
 .upsell .upprice{font-weight:800;color:var(--priceNow)}
 .upsell .btn{margin:0}
 @media(min-width:760px){.upsell .upcard{flex-direction:row;align-items:center;justify-content:space-between}.upsell .btn{width:auto;padding:0 18px}}
+.categoriesblock{padding:28px 0}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.cat-tile{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);border:1px solid var(--cardBorder);border-radius:var(--radius);background:var(--cardBg);padding:10px;text-align:center}
+.cat-tile img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;display:block}
+.cat-name{font-size:.92em;font-weight:700}
 .productsgrid,.productslist,.productsfeatured{padding:28px 0}
 .pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .pg-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:var(--radius);overflow:hidden;padding-bottom:8px}

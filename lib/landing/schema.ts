@@ -227,6 +227,9 @@ export const FIELDS: Field[] = [
   // because it came from the editor.
   // The store's own products, read on the server from the store's table: the page prints the shop's
   // current prices and links, never a copy typed here.
+  // The categories the merchant names herself: name | image | link, one per line. Nothing here is
+  // read from the store, so the page never pretends these came from the shop's own catalogue.
+  { key: "categoriesText", label: "الفئات (اسم | صورة | لينك — سطر لكل فئة)", group: "text", type: "text", value: "", help: "مكتوبة بيدك، مش مقروءة من المتجر" },
   { key: "productsTitle", label: "عنوان قسم المنتجات", group: "text", type: "text", value: "", help: "اختياري — سيبيه فاضي ومفيش عنوان" },
   { key: "htmlCode", label: "كود HTML (بيتنقّى قبل النشر)", group: "text", type: "text", value: "", help: "سكربتات وستايلات وأي كود بيشغّل حاجة بيتشال — الكلمات والجداول واللينكات بتفضل" },
   { key: "textTitle", label: "عنوان قسم النص", group: "text", type: "text", value: "" },
