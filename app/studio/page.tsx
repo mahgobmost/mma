@@ -19,7 +19,7 @@ import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
 import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
-import { COPY_LIBRARY_NOTICE, applyAnswerSuggestion, applySuggestion, copiesForSection, type SectionCopy } from "@/lib/landing/copy-library";
+import { COPY_LIBRARY_NOTICE, copiesForSection, insertCopy, type SectionCopy } from "@/lib/landing/copy-library";
 import { mediaKindOfField } from "@/lib/landing/media";
 import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
@@ -225,7 +225,7 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
   );
 }
 
-function Control({ field, value, onChange, placeholder, where }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void; placeholder?: string; where?: string }) {
+function Control({ field, value, onChange, placeholder, where, onCaret, onLive, onUndo }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void; placeholder?: string; where?: string; onCaret?: (caret: { start: number; end: number }) => void; onLive?: (text: string) => void; onUndo?: () => boolean }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -289,6 +289,7 @@ function Control({ field, value, onChange, placeholder, where }: { field: Field;
     const shown = draft ?? String(value);
     const type = (next: string) => {
       setDraft(next);
+      onLive?.(next);
       if (pending.current) window.clearTimeout(pending.current);
       pending.current = window.setTimeout(() => onChange(next), 300);
     };
@@ -304,7 +305,21 @@ function Control({ field, value, onChange, placeholder, where }: { field: Field;
     const hint = dateHint(field.key, shown);
     return (
       <div>
-        <input value={shown} placeholder={placeholder} onChange={(e) => type(e.target.value)} onBlur={flush} style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid #cfd6e4", font: "inherit" }} />
+        <textarea
+          value={shown}
+          placeholder={placeholder}
+          rows={Math.min(8, Math.max(1, Math.ceil(shown.length / 42)))}
+          onChange={(e) => type(e.target.value)}
+          onBlur={flush}
+          onSelect={(e) => onCaret?.({ start: e.currentTarget.selectionStart ?? 0, end: e.currentTarget.selectionEnd ?? 0 })}
+          onKeyUp={(e) => onCaret?.({ start: e.currentTarget.selectionStart ?? 0, end: e.currentTarget.selectionEnd ?? 0 })}
+          onKeyDown={(e) => {
+            // One press of Ctrl+Z takes back the whole pick. With nothing of ours to undo, the browser
+            // keeps its own undo for what she typed.
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z") && onUndo?.()) e.preventDefault();
+          }}
+          style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid #cfd6e4", font: "inherit", lineHeight: 1.7, resize: "vertical", boxSizing: "border-box" }}
+        />
         {!shown && placeholder ? <small style={{ display: "block", marginTop: 4, color: "#5a6472" }}>فاضي → هيطلع: «{placeholder}»</small> : null}
         {hint ? <small style={{ display: "block", marginTop: 4, color: hint.tone === "bad" ? "#a11" : "#5a6472" }}>{hint.text}</small> : null}
       </div>
@@ -482,6 +497,12 @@ export default function StudioPage() {
   // every filled field hers, which is the safe way round.
   const [copyFrom, setCopyFrom] = useState<Record<string, string>>({});
   const [copyField, setCopyField] = useState<Record<string, string>>({});
+  // Where the caret is in each field, what she has typed but the page has not been told yet, and one
+  // step of undo per field. Refs on purpose: the caret moves on every arrow key and none of that
+  // should re-render the page.
+  const carets = useRef<Record<string, { start: number; end: number }>>({});
+  const liveText = useRef<Record<string, string>>({});
+  const undos = useRef<Record<string, string[]>>({});
   const showToast = (text: string, tone: "ok" | "bad" = "ok") => {
     setToast({ text, tone });
     setTimeout(() => setToast((current) => (current && current.text === text ? null : current)), 3200);
@@ -2093,22 +2114,28 @@ export default function StudioPage() {
           const pickCopy = (copy: SectionCopy) => {
             const field = copyTarget;
             if (!field) return;
-            const edits = { values: { [field]: String(readAt(drawerBlock, field) ?? "") }, from: copyFrom };
-            const out = applySuggestion(edits, field, copy);
-            if (!out.applied) {
-              setToast({ text: out.reason === "already" ? "النسخة دي موجودة في الخانة" : "الخانة فيها كلامك — مش هغيّره", tone: "bad" });
+            // The pick goes in where she was typing: her sentence stays, and the whole pick is one
+            // press of Ctrl+Z away.
+            const base = liveText.current[field] ?? String(readAt(drawerBlock, field) ?? "");
+            const inserted = insertCopy(base, copy, carets.current[field] ?? null);
+            if (inserted.value === base) {
+              setToast({ text: "النسخة دي موجودة في الخانة", tone: "bad" });
               return;
             }
-            writeAt(drawerBlock, field, out.edits.values[field] ?? copy.text);
-            setCopyFrom(out.edits.from);
+            (undos.current[field] ??= []).push(base);
+            liveText.current[field] = inserted.value;
+            carets.current[field] = inserted.caret;
+            writeAt(drawerBlock, field, inserted.value);
+            setCopyFrom((was) => ({ ...was, [field]: copy.id }));
             // A question brings its answer with it: the pair sits beside it in the same drawer.
             if (copy.answer !== undefined && field.endsWith("q")) {
               const answerField = `${field.slice(0, -1)}a`;
-              if (fieldOf(answerField)) {
-                const answerOut = applyAnswerSuggestion(out.edits, answerField, copy);
-                if (answerOut.applied) {
-                  writeAt(drawerBlock, answerField, answerOut.edits.values[answerField] ?? "");
-                  setCopyFrom(answerOut.edits.from);
+              if (fieldOf(answerField) && copy.answer) {
+                const answerBase = liveText.current[answerField] ?? String(readAt(drawerBlock, answerField) ?? "");
+                if (answerBase.trim() === "") {
+                  (undos.current[answerField] ??= []).push(answerBase);
+                  liveText.current[answerField] = copy.answer;
+                  writeAt(drawerBlock, answerField, copy.answer);
                 }
               }
             }
@@ -2144,7 +2171,7 @@ export default function StudioPage() {
                           key={copy.id}
                           type="button"
                           onClick={() => pickCopy(copy)}
-                          style={{ textAlign: "start", font: "inherit", fontSize: 13, lineHeight: 1.6, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer" }}
+                          style={{ textAlign: "start", font: "inherit", fontSize: 13, lineHeight: 1.7, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}
                         >
                           {copy.text}
                           {copy.answer ? <span style={{ display: "block", color: "#5a6472", fontSize: 12 }}>{copy.answer}</span> : null}
@@ -2159,7 +2186,23 @@ export default function StudioPage() {
                   return (
                     <label key={key} style={{ fontSize: 13, display: "block" }}>
                       {label(field.label)}
-                      <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock}`} />
+                      <Control
+                        field={field}
+                        value={readAt(drawerBlock, key) ?? field.value}
+                        onChange={(value) => writeAt(drawerBlock, key, value)}
+                        where={`${sourceId}:${drawerBlock}`}
+                        onCaret={(caret) => { carets.current[key] = caret; }}
+                        onLive={(text) => { liveText.current[key] = text; }}
+                        onUndo={() => {
+                          const stack = undos.current[key];
+                          if (!stack || stack.length === 0) return false;
+                          const previous = stack.pop() as string;
+                          liveText.current[key] = previous;
+                          writeAt(drawerBlock, key, previous);
+                          setToast({ text: "رجعت الخطوة اللي فاتت", tone: "ok" });
+                          return true;
+                        }}
+                      />
                     </label>
                   );
                 })}
@@ -2182,7 +2225,23 @@ export default function StudioPage() {
                       return (
                         <label key={key} style={{ fontSize: 13, display: "block", marginTop: 10 }}>
                           {label(field.label)}
-                          <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock}`} />
+                          <Control
+                            field={field}
+                            value={readAt(drawerBlock, key) ?? field.value}
+                            onChange={(value) => writeAt(drawerBlock, key, value)}
+                            where={`${sourceId}:${drawerBlock}`}
+                            onCaret={(caret) => { carets.current[key] = caret; }}
+                            onLive={(text) => { liveText.current[key] = text; }}
+                            onUndo={() => {
+                              const stack = undos.current[key];
+                              if (!stack || stack.length === 0) return false;
+                              const previous = stack.pop() as string;
+                              liveText.current[key] = previous;
+                              writeAt(drawerBlock, key, previous);
+                              setToast({ text: "رجعت الخطوة اللي فاتت", tone: "ok" });
+                              return true;
+                            }}
+                          />
                         </label>
                       );
                     })}

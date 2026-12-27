@@ -12,6 +12,7 @@ import {
   applyAnswerSuggestion,
   applySuggestion,
   copyById,
+  insertCopy,
   copiesForSection,
   sectionsWithCopy,
 } from "./copy-library";
@@ -255,5 +256,51 @@ describe("a section only offers copies it can actually put somewhere", () => {
       const copies = SECTION_COPY_LIBRARY[key as keyof typeof SECTION_COPY_LIBRARY].length;
       expect({ section: key, copies }).toEqual({ section: key, copies: 0 });
     }
+  });
+});
+
+describe("a copy goes in where the caret is, and her sentence stays", () => {
+  const copy = SECTION_COPY_LIBRARY.hero[0]!;
+
+  it("fills an empty field and leaves the caret after the words", () => {
+    const out = insertCopy("", copy);
+    expect(out.value).toBe(copy.text);
+    expect(out.caret).toEqual({ start: copy.text.length, end: copy.text.length });
+  });
+
+  it("inserts in the middle instead of replacing the field", () => {
+    const out = insertCopy("سيروم للبشرة", copy, { start: 5, end: 5 });
+    expect(out.value.startsWith("سيرو")).toBe(true);
+    expect(out.value).toContain(copy.text);
+    expect(out.value.endsWith("للبشرة")).toBe(true);
+    // One space joins her word to the copy; the space she already had stays after it.
+    expect(out.value.length).toBe("سيروم للبشرة".length + copy.text.length + 1);
+  });
+
+  it("adds a space only where the copy would run into a word", () => {
+    const atStart = insertCopy("كلام", copy, { start: 0, end: 0 });
+    expect(atStart.value.endsWith(" كلام")).toBe(true);
+    const atEnd = insertCopy("كلام", copy, { start: 4, end: 4 });
+    expect(atEnd.value.startsWith("كلام ")).toBe(true);
+  });
+
+  it("replaces a selection the way typing over it would", () => {
+    const out = insertCopy("واحد اتنين", copy, { start: 0, end: 4 });
+    expect(out.value.startsWith(copy.text)).toBe(true);
+    expect(out.value).not.toContain("واحد");
+    expect(out.value.endsWith("اتنين")).toBe(true);
+  });
+
+  it("puts the caret after the copy, never past the end of the field", () => {
+    const out = insertCopy("كلام", copy, { start: 99, end: 99 });
+    expect(out.caret.start).toBe(out.value.length);
+    expect(out.value.startsWith("كلام")).toBe(true);
+  });
+
+  it("keeps a gap a gap, and still adds no digit", () => {
+    const withGap = ALL_SECTION_COPIES.find((entry) => entry.fillIn && entry.kind === "line")!;
+    const out = insertCopy("", withGap);
+    expect(out.value).toContain(FILL_IN);
+    expect(out.value).not.toMatch(/[0-9\u0660-\u0669]/);
   });
 });

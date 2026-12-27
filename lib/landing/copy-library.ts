@@ -330,3 +330,27 @@ export function applyAnswerSuggestion(edits: CopyEdits, fieldKey: string, sugges
     applied: true,
   };
 }
+
+/** Where the caret is in a field: the two ends of a selection, equal when nothing is selected. */
+export type Caret = { start: number; end: number };
+
+/**
+ * Put a copy into a field at the caret, keeping every word that was already there.
+ *
+ * A pick is an insertion, not a replacement: the sentence she wrote stays, the suggestion lands where
+ * she was typing, and a selection is replaced by the copy the way typing over it would. A space is
+ * added only where the copy would otherwise run into a word, so two sentences do not fuse.
+ */
+export function insertCopy(value: string, copy: SectionCopy, caret?: Caret | null): { value: string; caret: Caret } {
+  const base = String(value ?? "");
+  const start = Math.max(0, Math.min(caret?.start ?? base.length, base.length));
+  const end = Math.max(start, Math.min(caret?.end ?? start, base.length));
+  const before = base.slice(0, start);
+  const after = base.slice(end);
+  const lead = before !== "" && !/\s$/.test(before) ? " " : "";
+  const trail = after !== "" && !/^\s/.test(after) ? " " : "";
+  const inserted = `${lead}${copy.text}${trail}`;
+  const next = `${before}${inserted}${after}`;
+  const at = start + inserted.length - trail.length;
+  return { value: next, caret: { start: at, end: at } };
+}
