@@ -5,10 +5,12 @@
 -- back because its customer's number is 01099999999. The desk typed a number to find one order, and got
 -- a list.
 --
--- This makes the rule explicit: a query that is nothing but digits, up to nine of them, searches the
--- order number and nothing else. Longer digit strings are phone numbers (an Egyptian mobile is eleven
--- digits), and those keep searching the customer's fields the way they always did. A query with any
--- letter in it is unchanged.
+-- This makes the rule explicit and narrow: only a query that is *nothing but* a number — optionally
+-- with a leading «#», one to nine digits, after trimming spaces — searches the order number, and then
+-- it searches only the order number. Everything else keeps the search it had:
+--   · «#9», «9»        → order 9, and nothing else
+--   · «01099999999»    → the customer fields, as before (ten-plus digits is a phone, not an order)
+--   · «abc1», «9 ش»    → the customer fields, as before (a mixed query is not an order number)
 begin;
 
 create or replace function orders_page(
@@ -41,19 +43,15 @@ create or replace function orders_page(
       or (p_tab = 'risk:moderate' and risk = 'moderate')
       or (p_tab = 'risk:high' and risk = 'high')
   ), typed as (
-    select
-      regexp_replace(coalesce(p_search, ''), '[^0-9]', '', 'g') as digits,
-      coalesce(p_search, '') as raw
+    select btrim(coalesce(p_search, '')) as raw
   ), searched as (
     select f.* from filtered f, typed t
     where t.raw = ''
       or (
         case
-          -- «#9», «9»: the order number, compared whole, and nothing else.
-          when t.digits <> '' and length(t.digits) <= 9
-            then f.order_no = t.digits::bigint
-          -- A longer run of digits is a phone number, and a query with letters is a name, an address
-          -- or an offer: both keep the search they had.
+          -- The whole query is one order number: «#9» or «9», nothing else in it.
+          when t.raw ~ '^#?[0-9]{1,9}$'
+            then f.order_no = regexp_replace(t.raw, '[^0-9]', '', 'g')::bigint
           else
             f.name ilike '%' || t.raw || '%'
             or f.phone ilike '%' || t.raw || '%'
