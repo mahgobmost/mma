@@ -13,6 +13,7 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { badgesOf } from "@/lib/orders/blocklist";
+import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -81,6 +82,7 @@ function OrdersDesk() {
   // in a date field would fire a request per digit typed.
   const [draft, setDraft] = useState({ status: "", payment: "", from: "", to: "" });
   const [filters, setFilters] = useState({ status: "", payment: "", from: "", to: "" });
+  const [badDays, setBadDays] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -96,8 +98,8 @@ function OrdersDesk() {
         p_sort: sort,
         p_status: filters.status || null,
         p_payment: filters.payment || null,
-        p_from: filters.from || null,
-        p_to: filters.to || null,
+        p_from: parseDayInput(filters.from),
+        p_to: parseDayInput(filters.to),
       });
       if (readError) {
         setError(readError.message);
@@ -355,12 +357,17 @@ function OrdersDesk() {
                   ))}
                 </select>
               </label>
+              {/* A native date field prints its format from the browser's locale, so an Arabic page on an
+                  English browser asked for mm/dd/yyyy. These two read يوم/شهر/سنة and only become an ISO day
+                  when «طبّق» is pressed. */}
               <div className="eo-pop-dates">
                 <label className="eo-pop-label">
                   من تاريخ
                   <input
-                    type="date"
                     className="eo-input"
+                    dir="ltr"
+                    inputMode="numeric"
+                    placeholder="يوم/شهر/سنة"
                     value={draft.from}
                     onChange={(event) => setDraft({ ...draft, from: event.target.value })}
                   />
@@ -368,19 +375,34 @@ function OrdersDesk() {
                 <label className="eo-pop-label">
                   إلى تاريخ
                   <input
-                    type="date"
                     className="eo-input"
+                    dir="ltr"
+                    inputMode="numeric"
+                    placeholder="يوم/شهر/سنة"
                     value={draft.to}
                     onChange={(event) => setDraft({ ...draft, to: event.target.value })}
                   />
                 </label>
               </div>
+              {badDays && <p className="eo-pop-error">{badDays}</p>}
               <div className="eo-pop-actions">
                 <button
                   type="button"
                   className="eo-btn eo-btn-dark"
                   onClick={() => {
-                    setFilters(draft);
+                    const from = draft.from.trim() ? parseDayInput(draft.from) : null;
+                    const to = draft.to.trim() ? parseDayInput(draft.to) : null;
+                    if ((draft.from.trim() && !from) || (draft.to.trim() && !to)) {
+                      setBadDays("التاريخ مش مقروء، اكتبه يوم/شهر/سنة زي 26/12/2026.");
+                      return;
+                    }
+                    setBadDays("");
+                    setFilters({
+                      status: draft.status,
+                      payment: draft.payment,
+                      from: from ? formatDayInput(from) : "",
+                      to: to ? formatDayInput(to) : "",
+                    });
                     setPage(0);
                     setMenu(null);
                   }}
@@ -394,6 +416,7 @@ function OrdersDesk() {
                     const empty = { status: "", payment: "", from: "", to: "" };
                     setDraft(empty);
                     setFilters(empty);
+                    setBadDays("");
                     setPage(0);
                     setMenu(null);
                   }}
@@ -758,6 +781,8 @@ const EO_CSS = `
 .eo-pop-filter { width: 300px; display: flex; flex-direction: column; gap: 10px; }
 .eo-pop-filter .eo-input { width: 100%; box-sizing: border-box; background: #fff; }
 .eo-pop-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.eo-pop-dates .eo-input { text-align: right; }
+.eo-pop-error { margin: 0; font-size: 11.5px; color: #BD1F13; }
 .eo-input { border: 1px solid #CDD5DF; border-radius: 8px; height: 32px; padding: 0 10px; font-size: 13px; font-family: inherit; }
 .eo-card { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); overflow: hidden; }
 .eo-bulk { position: relative; background: #EDFAF2; border-radius: 12px; margin: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
