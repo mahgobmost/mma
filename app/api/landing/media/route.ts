@@ -1,27 +1,48 @@
-// A merchant's own photo, from her phone, into the landing page she is writing.
+// A merchant's own photo or video, from her phone, into the landing page she is writing.
 //
 // The file goes to the public `landing-media` bucket under her workspace id, and the answer is the
 // URL to paste into the page. Nothing here trusts the client's idea of who she is: the token is the
 // session's, and the storage policy checks the workspace folder against the profile row.
+//
+// GET lists what the workspace already uploaded, so a file is uploaded once and reused — and so a
+// page that was refreshed in the middle of an upload can find the file that finished without her.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { checkMedia, kindOfPath } from "../../../../lib/landing/media";
 
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 8 * 1024 * 1024;
-const TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/avif": "avif",
-};
+const BUCKET = "landing-media";
+
+/** The session's token, or null. Both verbs need it: reading a library is reading her workspace. */
+async function workspaceOf(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return { error: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) } as const;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return { error: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) } as const;
+  const member = await sb
+    .from("memberships")
+    .select("workspace_id")
+    .eq("user_id", who.data.user.id)
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
+  if (!workspaceId) return { error: NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 }) } as const;
+  return { sb, workspaceId } as const;
+}
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const auth = await workspaceOf(request);
+  if ("error" in auth) return auth.error;
+  const { sb, workspaceId } = auth;
 
   let form: FormData;
   try {
@@ -30,27 +51,72 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   const file = form.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ ok: false, code: "no_file" }, { status: 400 });
-  if (file.size === 0) return NextResponse.json({ ok: false, code: "empty_file" }, { status: 400 });
-  if (file.size > MAX_BYTES) return NextResponse.json({ ok: false, code: "too_large", message: "أكبر من ٨ ميجا" }, { status: 413 });
-  const ext = TYPES[file.type];
-  if (!ext) return NextResponse.json({ ok: false, code: "bad_type", message: "الصور بس: jpg أو png أو webp أو avif" }, { status: 415 });
+  if (!(file instanceof File)) return NextResponse.json({ ok: false, code: "no_file", message: "مفيش ملف في الطلب" }, { status: 400 });
 
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+  // One rule for the phone and the server: the same type list and the same size ceiling.
+  const wantedRaw = String(form.get("kind") ?? "both");
+  const wanted = wantedRaw === "image" || wantedRaw === "video" ? wantedRaw : "both";
+  const checked = checkMedia({ type: file.type, name: file.name, size: file.size }, wanted);
+  if (!checked.ok) {
+    return NextResponse.json({ ok: false, code: checked.code, message: checked.message }, { status: checked.code === "too_large" ? 413 : 415 });
+  }
+
+  const name = `${workspaceId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${checked.ext}`;
+  const put = await sb.storage.from(BUCKET).upload(name, file, { contentType: checked.mime, upsert: false });
+  if (put.error) {
+    // The bucket's own ceiling is the platform's; a file under our limit can still be over it.
+    const overBucket = /size|too large|exceeded|maximum/i.test(put.error.message);
+    return NextResponse.json(
+      {
+        ok: false,
+        code: overBucket ? "too_large" : "upload_failed",
+        message: overBucket ? "الملف أكبر من الحد المسموح للتخزين — صغّره وارفع تاني" : `الرفع فشل: ${put.error.message}`,
+      },
+      { status: 400 },
+    );
+  }
+
+  const pub = sb.storage.from(BUCKET).getPublicUrl(name);
+  return NextResponse.json({
+    ok: true,
+    url: pub.data.publicUrl,
+    path: name,
+    bytes: file.size,
+    kind: checked.kind,
+    type: checked.mime,
   });
+}
 
-  const who = await sb.auth.getUser();
-  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
-  const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
-  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
-  if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 });
+export async function GET(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = await workspaceOf(request);
+  if ("error" in auth) return auth.error;
+  const { sb, workspaceId } = auth;
 
-  const name = `${workspaceId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const put = await sb.storage.from("landing-media").upload(name, file, { contentType: file.type, upsert: false });
-  if (put.error) return NextResponse.json({ ok: false, code: "upload_failed", message: put.error.message }, { status: 400 });
+  const url = new URL(request.url);
+  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") ?? 100)));
+  const listed = await sb.storage.from(BUCKET).list(workspaceId, {
+    limit,
+    sortBy: { column: "created_at", order: "desc" },
+  });
+  if (listed.error) return NextResponse.json({ ok: false, code: "list_failed", message: listed.error.message }, { status: 400 });
 
-  const pub = sb.storage.from("landing-media").getPublicUrl(name);
-  return NextResponse.json({ ok: true, url: pub.data.publicUrl, bytes: file.size });
+  const items = (listed.data ?? [])
+    .filter((row) => row.name && !row.name.endsWith("/"))
+    .map((row) => {
+      const path = `${workspaceId}/${row.name}`;
+      const meta = (row.metadata ?? {}) as { size?: number; mimetype?: string };
+      return {
+        path,
+        name: row.name,
+        url: sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl,
+        bytes: Number(meta.size ?? 0),
+        type: meta.mimetype ?? "",
+        kind: kindOfPath(row.name),
+        createdAt: row.created_at ?? row.updated_at ?? null,
+      };
+    })
+    .filter((row) => row.kind !== null);
+
+  return NextResponse.json({ ok: true, items });
 }

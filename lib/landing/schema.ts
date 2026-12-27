@@ -21,6 +21,8 @@ export type Field = {
   /** The table an `entity` field picks a row from. Its options are read for the merchant's workspace
    *  at the moment the panel opens — a list typed into this file would go stale in silence. */
   entity?: "store_products";
+  /** A field whose value is a media URL: the editor gives it the uploader, the library and a URL box. */
+  media?: "image" | "video";
   help?: string;
 };
 
@@ -181,8 +183,8 @@ export const FIELDS: Field[] = [
   { key: "showRating", label: "إظهار التقييم", group: "hero", type: "toggle", value: true },
   // The clip: a link the merchant owns and a still for the first frame. Empty means no section, not
   // an empty player — a video nobody chose is worse than no video.
-  { key: "video", label: "رابط الفيديو (mp4)", group: "hero", type: "text", value: "", help: "لو فاضي مفيش قسم فيديو خالص — لينك .mp4 بس" },
-  { key: "videoPoster", label: "صورة الغلاف قبل تشغيل الفيديو", group: "hero", type: "text", value: "", help: "اختياري — لو فاضي أول إطار من الفيديو" },
+  { key: "video", label: "الفيديو", group: "hero", type: "text", media: "video", value: "", help: "لو فاضي مفيش قسم فيديو خالص — ارفع فيديو من جهازك أو حط لينك .mp4" },
+  { key: "videoPoster", label: "صورة الغلاف قبل تشغيل الفيديو", group: "hero", type: "text", media: "image", value: "", help: "اختياري — ارفع صورة أو حط لينك، ولو فاضي أول إطار من الفيديو" },
   // The upsell: a second product the merchant names herself. No name or no link means no section —
   // the page never guesses what else the shop sells.
   // The picker first, the typed lines after it: a product the store already lists carries its own

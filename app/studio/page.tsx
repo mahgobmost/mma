@@ -17,6 +17,8 @@ import { auditFor, describe as say } from "@/lib/landing/a11y";
 import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
+import MediaField from "@/components/studio/MediaField";
+import { mediaKindOfField } from "@/lib/landing/media";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
 import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 
@@ -206,7 +208,7 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
   );
 }
 
-function Control({ field, value, onChange, placeholder }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void; placeholder?: string }) {
+function Control({ field, value, onChange, placeholder, where }: { field: Field; value: string | number | boolean | string[]; onChange: (v: string | number | boolean | string[]) => void; placeholder?: string; where?: string }) {
   // Drag state lives at the top of the control so the hook order never depends on the field type.
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -227,6 +229,12 @@ function Control({ field, value, onChange, placeholder }: { field: Field; value:
   }
   if (field.key === "font") {
     return <FontPicker value={String(value)} onChange={onChange} />;
+  }
+  // An image or a video: the same uploader everywhere, so a section's own picture field takes a file
+  // from the phone, a file already uploaded, or a link — and says why when it takes neither.
+  const media = mediaKindOfField(field);
+  if (media) {
+    return <MediaField value={String(value ?? "")} onChange={(next) => onChange(next)} kind={media} storageKey={`${where ?? "studio"}:${field.key}`} compact />;
   }
   if (field.type === "select") {
     return (
@@ -1592,7 +1600,7 @@ export default function StudioPage() {
                         // is worse than one that says why it is closed.
                         <small style={{ display: "block", marginTop: 4, color: "#5a6472", fontWeight: 400 }}>في هيرو «overlay» العنوان والسعر أبيض على لوح غامق — اللون مقفول هنا عشان يفضل مقروء</small>
                       ) : (
-                        <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} />
+                        <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} where={sourceId} />
                       )}
                       {field.help && <small style={{ color: "#5a6472", fontWeight: 400 }}>{field.help}</small>}
                     </label>
@@ -1970,7 +1978,7 @@ export default function StudioPage() {
                   return (
                     <label key={key} style={{ fontSize: 13, display: "block" }}>
                       {label(field.label)}
-                      <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} />
+                      <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock.id}`} />
                     </label>
                   );
                 })}
@@ -1993,7 +2001,7 @@ export default function StudioPage() {
                       return (
                         <label key={key} style={{ fontSize: 13, display: "block", marginTop: 10 }}>
                           {label(field.label)}
-                          <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} />
+                          <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock.id}`} />
                         </label>
                       );
                     })}
