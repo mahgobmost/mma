@@ -48,8 +48,8 @@ export type SectionCopy = {
   text: string;
   /** The answer, for a `faq` copy only. A question without one is not a copy a merchant can paste. */
   answer?: string;
-  /** Always `suggested`: nothing here is the store's own copy, and the editor says so. */
-  origin: "suggested";
+  /** `suggested` is ours; `saved` is her own sentence kept for reuse. Both are editable. */
+  origin: "suggested" | "saved";
   /** Always true: every copy is the merchant's to change. */
   editable: true;
   /** True when the copy carries `FILL_IN` and cannot be published until she fills it. */
@@ -353,4 +353,51 @@ export function insertCopy(value: string, copy: SectionCopy, caret?: Caret | nul
   const next = `${before}${inserted}${after}`;
   const at = start + inserted.length - trail.length;
   return { value: next, caret: { start: at, end: at } };
+}
+
+/** A text the merchant wrote, on its way into the library. */
+export type SavedCopyDraft = { text: string; section: SectionKey; kind?: CopyKind };
+
+export type SaveCopyResult =
+  | { ok: true; list: SectionCopy[]; copy: SectionCopy }
+  | { ok: false; reason: "empty" | "duplicate" | "too_long" };
+
+/**
+ * Her own sentence, saved as a copy she can pick again later.
+ *
+ * The words go in **as she typed them**: no digit is turned from Arabic-Indic to Latin, nothing is
+ * reworded and nothing is trimmed from the inside. Only the spaces at the two ends go, because they
+ * are not part of the sentence. The copy is marked `saved` so the editor can show it as hers, and the
+ * same sentence saved twice into the same section is refused instead of piling up.
+ */
+export function saveCopy(list: SectionCopy[], draft: SavedCopyDraft): SaveCopyResult {
+  const text = String(draft.text ?? "").trim();
+  if (text === "") return { ok: false, reason: "empty" };
+  if (text.length > 400) return { ok: false, reason: "too_long" };
+  const section = draft.section;
+  const taken = new Set(list.filter((entry) => entry.section === section).map((entry) => entry.text));
+  if (taken.has(text)) return { ok: false, reason: "duplicate" };
+  let index = 1;
+  while (list.some((entry) => entry.id === `${section}.saved.${index}`)) index += 1;
+  const copy: SectionCopy = {
+    id: `${section}.saved.${index}`,
+    section,
+    kind: draft.kind ?? "line",
+    label: text.length > 28 ? `${text.slice(0, 28)}…` : text,
+    text,
+    origin: "saved",
+    editable: true,
+    fillIn: text.includes(FILL_IN),
+  };
+  return { ok: true, list: [...list, copy], copy };
+}
+
+/** Her saved copies first, then the suggestions: the words she chose to keep lead the list. */
+export function mergeCopies(base: SectionCopy[], saved: SectionCopy[]): SectionCopy[] {
+  return [...saved, ...base];
+}
+
+/** The section a saved copy belongs to, for a list that spans more than one section. */
+export function copiesOf(list: SectionCopy[], section: string): SectionCopy[] {
+  return list.filter((entry) => entry.section === section);
 }
