@@ -9,7 +9,6 @@
 // schematic is the section's own shape, drawn from the catalogue.
 import { useState } from "react";
 import { SECTION_CATALOG, SECTION_GROUPS } from "@/lib/landing/catalog";
-import { TEMPLATES } from "@/lib/landing/templates";
 import { BLOCKS } from "@/lib/landing/blocks";
 import SectionSquare from "./SectionSquare";
 
@@ -93,7 +92,7 @@ function Schematic({ group }: { group: string }) {
   );
 }
 
-export default function SectionLibrary({ order, onAdd, onRemove, onOpen, onTemplate }: Props & { onTemplate?: (templateId: string) => void }) {
+export default function SectionLibrary({ order, onAdd, onRemove, onOpen, templates, onTemplate }: Props & { templates?: Array<{ id: string; name: string }>; onTemplate?: (templateId: string) => void }) {
   const on = new Set(order);
   // Every shelf starts open, the way the reference editor's library does: the cards are the first
   // thing a merchant sees, not something to go looking for. A shelf she folds stays folded.
@@ -191,7 +190,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen, onTempl
         </button>
         {isOpen("storeFeatures", true) ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "4px 0 8px" }}>
-            {TEMPLATES.slice(0, 8).map((template) => (
+            {(templates ?? []).slice(0, 8).map((template) => (
               <button
                 key={template.id}
                 type="button"

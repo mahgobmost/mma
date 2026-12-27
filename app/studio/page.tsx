@@ -2136,6 +2136,7 @@ export default function StudioPage() {
             onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
             onAdd={(key, defaults) => commit({ ...values, ...defaults, order: [...orderList(), key] })}
             onRemove={(key) => commit({ ...values, order: orderList().filter((item) => item !== key) })}
+            templates={TEMPLATES.map((template) => ({ id: template.id, name: template.name }))}
             onTemplate={(id) => {
               const template = TEMPLATES.find((entry) => entry.id === id);
               if (template) setValues((was) => ({ ...was, ...(template.options as Values) }));

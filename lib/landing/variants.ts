@@ -248,4 +248,17 @@ export function pageVariant(key: string): PageVariant | undefined {
 }
 
 /** The sections a variant cannot switch on by itself: they need a file or a link only the merchant has. */
-export const VARIANT_NEEDS_MERCHANT_DATA: SectionKey[] = ["video", "upsell"];
+export const VARIANT_NEEDS_MERCHANT_DATA: SectionKey[] = [
+  // A variant is settings and words. These sections print something only the merchant has: his own
+  // clip, his second product, his pictures, his store's catalogue, his HTML, his categories, his words.
+  "video",
+  "upsell",
+  "products",
+  "productList",
+  "featured",
+  "categories",
+  "image",
+  "slider",
+  "html",
+  "text",
+];
