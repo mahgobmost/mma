@@ -9,6 +9,7 @@
 // schematic is the section's own shape, drawn from the catalogue.
 import { useState } from "react";
 import { SECTION_CATALOG, SECTION_GROUPS } from "@/lib/landing/catalog";
+import { TEMPLATES } from "@/lib/landing/templates";
 import { BLOCKS } from "@/lib/landing/blocks";
 import SectionSquare from "./SectionSquare";
 
@@ -34,6 +35,20 @@ const card: React.CSSProperties = {
   cursor: "grab",
   minWidth: 0,
 };
+
+/**
+ * The reference editor's last two shelves are cards, not section types: one shelf of prebuilt store
+ * features, one of theme elements. Theirs carry English names; these carry the Arabic name of the
+ * same job, so the structure matches and the interface stays Arabic.
+ */
+const THEME_ELEMENTS: Array<{ label: string; key: string; defaults: Record<string, string | number | boolean | string[]> }> = [
+  { label: "سلايدر فيديو", key: "video", defaults: {} },
+  { label: "وعود الثقة", key: "trust", defaults: {} },
+  { label: "شريط متحرك", key: "header", defaults: { stripShape: "marquee" } },
+  { label: "لافتة ترويجية", key: "offer", defaults: {} },
+  { label: "سلايدر تقييمات", key: "proof", defaults: { proof: "quote" } },
+  { label: "أسئلة شائعة", key: "faq", defaults: {} },
+];
 
 const action: React.CSSProperties = {
   minHeight: 32,
@@ -78,7 +93,7 @@ function Schematic({ group }: { group: string }) {
   );
 }
 
-export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props) {
+export default function SectionLibrary({ order, onAdd, onRemove, onOpen, onTemplate }: Props & { onTemplate?: (templateId: string) => void }) {
   const on = new Set(order);
   // Every shelf starts open, the way the reference editor's library does: the cards are the first
   // thing a merchant sees, not something to go looking for. A shelf she folds stays folded.
@@ -167,6 +182,52 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
           </div>
         );
       })}
+
+      <div>
+        <button type="button" onClick={() => setFolded((was) => ({ ...was, storeFeatures: !isOpen("storeFeatures", true) }))} style={shelf} aria-expanded={isOpen("storeFeatures", true)}>
+          <SectionSquare sectionKey="features" group="commerce" label="مميزات المتجر" size={26} />
+          <strong style={{ fontSize: 13, flex: 1 }}>مميزات المتجر</strong>
+          <span aria-hidden style={{ color: "#9CA3AF" }}>{isOpen("storeFeatures", true) ? "▾" : "▸"}</span>
+        </button>
+        {isOpen("storeFeatures", true) ? (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "4px 0 8px" }}>
+            {TEMPLATES.slice(0, 8).map((template) => (
+              <button
+                key={template.id}
+                type="button"
+                onClick={() => onTemplate?.(template.id)}
+                title="قالب جاهز — بيحط إعدادات الصفحة كلها مرة واحدة"
+                style={{ ...action, minHeight: 44, textAlign: "start", lineHeight: 1.4 }}
+              >
+                {template.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div>
+        <button type="button" onClick={() => setFolded((was) => ({ ...was, themeElements: !isOpen("themeElements", true) }))} style={shelf} aria-expanded={isOpen("themeElements", true)}>
+          <SectionSquare sectionKey="html" group="other" label="عناصر الثيم" size={26} />
+          <strong style={{ fontSize: 13, flex: 1 }}>عناصر الثيم</strong>
+          <span aria-hidden style={{ color: "#9CA3AF" }}>{isOpen("themeElements", true) ? "▾" : "▸"}</span>
+        </button>
+        {isOpen("themeElements", true) ? (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "4px 0 8px" }}>
+            {THEME_ELEMENTS.map((element) => (
+              <button
+                key={element.label}
+                type="button"
+                onClick={() => onAdd(element.key, element.defaults)}
+                title="بيضيف القسم بإعداداته الجاهزة"
+                style={{ ...action, minHeight: 44, textAlign: "start", lineHeight: 1.4 }}
+              >
+                {element.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

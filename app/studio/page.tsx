@@ -2122,6 +2122,10 @@ export default function StudioPage() {
             onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
             onAdd={(key, defaults) => commit({ ...values, ...defaults, order: [...orderList(), key] })}
             onRemove={(key) => commit({ ...values, order: orderList().filter((item) => item !== key) })}
+            onTemplate={(id) => {
+              const template = TEMPLATES.find((entry) => entry.id === id);
+              if (template) setValues((was) => ({ ...was, ...(template.options as Values) }));
+            }}
           />
           <PageTree
             order={orderList()}
