@@ -20,6 +20,7 @@ import SectionLibrary from "@/components/studio/SectionLibrary";
 import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
 import { mediaKindOfField } from "@/lib/landing/media";
+import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
 import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 
@@ -1623,6 +1624,19 @@ export default function StudioPage() {
                         <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} where={sourceId} />
                       )}
                       {field.help && <small style={{ color: "#5a6472", fontWeight: 400 }}>{field.help}</small>}
+                      {field.key === "htmlCode" && String(values[field.key] ?? field.value).trim() ? (
+                        // The same function the page uses, run here so the merchant sees what will be
+                        // removed before he publishes — not after.
+                        (() => {
+                          const { removed } = sanitizeHtml(String(values[field.key] ?? field.value));
+                          return removed.length ? (
+                            <small style={{ display: "block", color: "#a11", fontWeight: 400 }}>
+                              هيتشال قبل النشر: {removed.slice(0, 6).join(" · ")}
+                              {removed.length > 6 ? ` و${removed.length - 6} غيرها` : ""}
+                            </small>
+                          ) : null;
+                        })()
+                      ) : null}
                     </label>
                   ))}
                 </div>
