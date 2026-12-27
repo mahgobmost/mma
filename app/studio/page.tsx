@@ -2065,7 +2065,7 @@ export default function StudioPage() {
       </main>
 
       {!narrow ? (
-        <section aria-label="شجرة الصفحة" style={{ order: 1, background: "#FFFFFF", borderInlineEnd: "1px solid #E5E7EB", padding: 16, width: 280, flex: "0 0 280px", maxHeight: "calc(100vh - 93px)", overflow: "auto", position: "sticky", top: 93 }}>
+        <section aria-label="شجرة الصفحة" style={{ order: 1, background: "#FFFFFF", borderInlineEnd: "1px solid #E5E7EB", padding: "16px 8px", width: 280, flex: "0 0 280px", maxHeight: "calc(100vh - 93px)", overflow: "auto", position: "sticky", top: 93 }}>
           <SectionLibrary
             order={orderList()}
             onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
