@@ -37,17 +37,15 @@ create policy landing_brief_generations_own on landing_brief_generations
   for all
   to authenticated
   using (
-    workspace_id = (
+    workspace_id in (
       select m.workspace_id from memberships m
       where m.user_id = auth.uid() and m.deleted_at is null
-      limit 1
     )
   )
   with check (
-    workspace_id = (
+    workspace_id in (
       select m.workspace_id from memberships m
       where m.user_id = auth.uid() and m.deleted_at is null
-      limit 1
     )
   );
 
