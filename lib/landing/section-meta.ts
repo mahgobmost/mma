@@ -10,11 +10,14 @@ export const SECTION_META_KEYS = ["hero", "offer", "video", "features", "box", "
 export type SectionKey = (typeof SECTION_META_KEYS)[number];
 
 /** The four shelves of the library, in the editor's own words. */
+// The four shelves carry the reference editor's own names, read from its live library: نص ·
+// الصور والميديا · التجارة الالكترونية · عناصر أخرى. A merchant who learned one editor reads the
+// other without translating in his head.
 export const SECTION_META_GROUPS: Array<{ key: "texts" | "images" | "commerce" | "other"; label: string }> = [
-  { key: "texts", label: "نصوص" },
-  { key: "images", label: "صور" },
-  { key: "commerce", label: "تجارة" },
-  { key: "other", label: "أخرى" },
+  { key: "texts", label: "نص" },
+  { key: "images", label: "الصور والميديا" },
+  { key: "commerce", label: "التجارة الالكترونية" },
+  { key: "other", label: "عناصر أخرى" },
 ];
 
 export type SectionGroup = "texts" | "images" | "commerce" | "other";
