@@ -12,6 +12,8 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { isQuotaError } from "../../../../lib/ai/limits";
 import { buildLandingPrompt, checkCampaignAgreement, parseSlots, type Campaign } from "../../../../lib/landing/build";
 import { renderLanding, visibleSlotLabels } from "../../../../lib/landing/render";
+import { assemblePage, briefCacheKey, buildBriefPrompt, mergeAnswer, parseBriefAnswer, validateBrief, type Brief } from "../../../../lib/landing/brief";
+import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../../lib/ai/limits";
 
 export const dynamic = "force-dynamic";
 
@@ -21,19 +23,26 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { projectId?: string; ctaHref?: string; imageUrl?: string };
+  let body: { projectId?: string; ctaHref?: string; imageUrl?: string; mode?: string; brief?: Partial<Brief> };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
-  const projectId = String(body.projectId ?? "").trim();
-  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
-
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
+
+  // The second way into this route: a page assembled from a brief the merchant typed, rather than
+  // from a campaign in the brain. Same route, same provider, same quota, same error vocabulary —
+  // a second route would have meant a second quota and a second set of messages.
+  if (String(body.mode ?? "") === "from-brief") {
+    return generateFromBrief(sb, body.brief ?? {}, String(body.imageUrl ?? ""));
+  }
+
+  const projectId = String(body.projectId ?? "").trim();
+  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
 
   const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
   if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
@@ -205,5 +214,183 @@ export async function POST(request: Request) {
     questions: page.questions,
     model: provider.key,
     headline: slots.headline ?? "",
+  });
+}
+
+/**
+ * The brief mode: a draft page, on demand, cached, and counted against the same daily allowance as
+ * every other model call. The structure and the copy are built here from the brief and the corpus;
+ * the model is asked only to phrase the slots the brief left empty, and its lines are refused when
+ * they carry a number the brief never mentioned.
+ */
+async function generateFromBrief(
+  sb: ReturnType<typeof createClient>,
+  briefInput: Partial<Brief>,
+  imageUrl: string,
+): Promise<Response> {
+  const check = validateBrief(briefInput);
+  if (!check.ok) {
+    return NextResponse.json(
+      { ok: false, code: "brief_incomplete", missing: check.missing, message: `البريف ناقص: ${check.missing.join(" · ")} — لازم يتكتبوا قبل التوليد.` },
+      { status: 400 },
+    );
+  }
+  const brief: Brief = {
+    productName: String(briefInput.productName ?? "").trim(),
+    price: Number(briefInput.price ?? 0),
+    wasPrice: Number(briefInput.wasPrice ?? 0) || undefined,
+    audience: String(briefInput.audience ?? "").trim() || undefined,
+    angle: String(briefInput.angle ?? "").trim() || undefined,
+    awareness: String(briefInput.awareness ?? "").trim() || undefined,
+    offer: {
+      shipping: String(briefInput.offer?.shipping ?? "").trim(),
+      cod: typeof briefInput.offer?.cod === "boolean" ? briefInput.offer.cod : String(briefInput.offer?.cod ?? "").trim(),
+      returns: String(briefInput.offer?.returns ?? "").trim(),
+      warranty: String(briefInput.offer?.warranty ?? "").trim(),
+    },
+    imageUrl: /^https?:\/\//.test(imageUrl) ? imageUrl : undefined,
+  };
+
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
+  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
+  if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 });
+
+  const cacheKey = briefCacheKey(brief);
+  const cached = await sb
+    .from("landing_brief_generations")
+    .select("options,placeholders,sources,notes,model,created_at")
+    .eq("workspace_id", workspaceId)
+    .eq("cache_key", cacheKey)
+    .maybeSingle();
+  if (cached.data) {
+    const row = cached.data as { options: unknown; placeholders: unknown; sources: unknown; notes: unknown; model: string | null; created_at: string };
+    return NextResponse.json({
+      ok: true,
+      cached: true,
+      cached_at: row.created_at,
+      page: row.options,
+      placeholders: row.placeholders,
+      sources: row.sources,
+      notes: row.notes,
+      model: row.model,
+    });
+  }
+
+  // The allowance is read before the model is asked, so a merchant who is out of quota gets a
+  // sentence instead of a 429 from a provider he never chose.
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const used = await sb
+    .from("landing_brief_generations")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId)
+    .gte("created_at", dayStart.toISOString());
+  const state = dailyLimitState(used.count ?? 0, DAILY_REQUEST_LIMIT);
+  if (state.exhausted) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "quota_exhausted",
+        used: state.used,
+        limit: state.limit,
+        message: `الحصة اليومية للمولّد خلصت (${state.used}/${state.limit}). ${QUOTA_MESSAGE}`,
+      },
+      { status: 409 },
+    );
+  }
+
+  const assembly = assemblePage(brief);
+
+  let cfAi: CloudflareAiBinding | undefined;
+  try {
+    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
+    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
+  } catch {
+    cfAi = undefined;
+  }
+
+  // The page exists before the model is asked, so a provider that is down or out of quota costs the
+  // merchant the phrasing, not the page: what the brief and the library could say is still returned.
+  let provider: ReturnType<typeof createProvider>;
+  try {
+    provider = createProvider(process.env, cfAi);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json(
+      {
+        ok: false,
+        code: err instanceof NoModelKeyError ? "no_model_key" : "provider_error",
+        message: message.slice(0, 300),
+        page: { order: assembly.order, values: assembly.values, instances: assembly.instances },
+        placeholders: assembly.placeholders,
+        sources: assembly.sources,
+        notes: assembly.notes,
+        model: null,
+      },
+      { status: err instanceof NoModelKeyError ? 400 : 502 },
+    );
+  }
+
+  const { system, prompt } = buildBriefPrompt(brief, assembly);
+  let final = assembly;
+  let model: string | null = null;
+  let modelNote: string | null = null;
+  try {
+    const result = await provider.generate({ system, prompt, maxTokens: 700 });
+    model = provider.key;
+    const answer = parseBriefAnswer(result.text.trim());
+    if (answer) {
+      final = mergeAnswer(assembly, answer, brief);
+    } else {
+      modelNote = "الموديل مرجّعش JSON مفهوم — الصفحة اتبنت من البريف والمكتبة بس، والخانات الفاضية زي ما هي.";
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (isQuotaError(message)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "quota_exhausted",
+          message: `حصة المزوّد خلصت. ${QUOTA_MESSAGE}`,
+          page: { order: assembly.order, values: assembly.values, instances: assembly.instances },
+          placeholders: assembly.placeholders,
+          sources: assembly.sources,
+          notes: assembly.notes,
+          model: null,
+        },
+        { status: 409 },
+      );
+    }
+    modelNote = `صياغة الموديل فشلت (${message.slice(0, 160)}) — الصفحة اتبنت من البريف والمكتبة.`;
+  }
+
+  const notes = modelNote ? [...final.notes, modelNote] : final.notes;
+  const options = { order: final.order, values: final.values, instances: final.instances };
+
+  const stored = await sb.from("landing_brief_generations").insert({
+    workspace_id: workspaceId,
+    cache_key: cacheKey,
+    options,
+    placeholders: final.placeholders,
+    sources: final.sources,
+    notes,
+    model,
+  });
+  if (stored.error) {
+    // A cache that cannot be written costs a repeat, never the page.
+    notes.push(`الصفحة اتولدت بس ماتخزنتش في الكاش: ${stored.error.message}`);
+  }
+
+  return NextResponse.json({
+    ok: true,
+    cached: false,
+    page: options,
+    placeholders: final.placeholders,
+    sources: final.sources,
+    notes,
+    model,
+    quota: { used: state.used + 1, limit: state.limit },
   });
 }

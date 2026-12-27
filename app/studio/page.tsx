@@ -17,6 +17,7 @@ import { auditFor, describe as say } from "@/lib/landing/a11y";
 import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
+import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
 import { mediaKindOfField } from "@/lib/landing/media";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
@@ -1026,6 +1027,19 @@ export default function StudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
+  // A generated page is a draft on the canvas: the same values and instances a hand-built page has,
+  // so every section can be edited, moved or removed, and nothing is published by generating it.
+  const applyBriefPage = (page: { order: string[]; values: Values; instances: Record<string, Values> }, placeholders: Array<{ label: string }>) => {
+    setValues((was) => ({ ...was, ...page.values, order: page.order }));
+    setInstances(page.instances);
+    setSaved(null);
+    showToast(
+      placeholders.length
+        ? `اتعملت مسودة الصفحة — ${placeholders.length} خانة فاضية محتاجة تتكتب قبل النشر`
+        : "اتعملت مسودة الصفحة — راجعها وعدّل زي أي صفحة بتعملها بإيدك",
+    );
+  };
+
   const save = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
     try {
@@ -1157,6 +1171,7 @@ export default function StudioPage() {
           </div>
         ) : null}
         {narrow && tab === "sections" ? (
+          <BriefGenerator onApply={applyBriefPage} />
           <SectionLibrary
             order={orderList()}
             onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
@@ -2074,6 +2089,7 @@ export default function StudioPage() {
 
       {!narrow ? (
         <section aria-label="شجرة الصفحة" style={{ order: 1, background: "#FFFFFF", borderInlineEnd: "1px solid #E5E7EB", padding: "16px 8px", width: 280, flex: "0 0 280px", maxHeight: "calc(100vh - 93px)", overflow: "auto", position: "sticky", top: 93 }}>
+          <BriefGenerator onApply={applyBriefPage} />
           <SectionLibrary
             order={orderList()}
             onOpen={(key) => { setFrozenScale(null); setDrawerBlock(key); }}
