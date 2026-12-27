@@ -56,8 +56,26 @@ describe("what may follow what", () => {
   it("refuses a jump and names both ends", () => {
     const problem = transitionProblem("new", "delivered");
     expect(problem?.code).toBe("illegal_transition");
-    expect(problem?.message).toContain("جديد");
-    expect(problem?.message).toContain("اتسلّم");
+    // Both ends are named with the desk's own words, the ones the orders table shows.
+    expect(problem?.message).toContain("تحت المراجعة");
+    expect(problem?.message).toContain("تم التوصيل");
+  });
+
+  it("walks the reference's longer path, one step at a time", () => {
+    expect(transitionProblem("confirmed", "preparing")).toBeNull();
+    expect(transitionProblem("preparing", "awaiting_shipment")).toBeNull();
+    expect(transitionProblem("awaiting_shipment", "shipped")).toBeNull();
+    expect(transitionProblem("shipped", "shipment_returned")).toBeNull();
+    expect(transitionProblem("shipment_returned", "shipped")).toBeNull();
+    expect(transitionProblem("shipment_returned", "returned")).toBeNull();
+    expect(transitionProblem("shipped", "return_requested")).toBeNull();
+    expect(transitionProblem("return_requested", "returning")).toBeNull();
+    expect(transitionProblem("returning", "returned")).toBeNull();
+  });
+
+  it("refuses to skip the courier: an order waiting for shipping cannot be called delivered", () => {
+    expect(transitionProblem("awaiting_shipment", "delivered")?.code).toBe("illegal_transition");
+    expect(transitionProblem("preparing", "delivered")?.code).toBe("illegal_transition");
   });
 
   it("refuses to move a parcel that has already arrived", () => {
@@ -95,8 +113,8 @@ describe("the stamp a move writes", () => {
   });
 
   it("offers only the moves the machine allows from here", () => {
-    expect(nextStatuses("new")).toEqual(["confirmed", "shipped", "cancelled"]);
-    expect(nextStatuses("shipped")).toEqual(["delivered", "returned"]);
+    expect(nextStatuses("new")).toEqual(["confirmed", "preparing", "cancelled"]);
+    expect(nextStatuses("shipped")).toEqual(["delivered", "shipment_returned", "return_requested"]);
     expect(nextStatuses("delivered")).toEqual(["returned"]);
     expect(nextStatuses("canceled")).toEqual([]);
     expect(nextStatuses("مفيش")).toEqual([]);

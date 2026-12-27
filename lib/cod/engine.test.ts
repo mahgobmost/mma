@@ -28,7 +28,20 @@ const funnel: CodOrder[] = [
 describe("the funnel", () => {
   it("counts every status, including the Arabic spelling already in the rows", () => {
     const report = codReport({ orders: funnel, numbers });
-    expect(report.counts).toEqual({ new: 2, confirmed: 3, shipped: 1, delivered: 3, returned: 1, cancelled: 0, unknown: 0 });
+    expect(report.counts).toEqual({
+      new: 2,
+      confirmed: 3,
+      preparing: 0,
+      awaiting_shipment: 0,
+      shipped: 1,
+      delivered: 3,
+      cancelled: 0,
+      shipment_returned: 0,
+      return_requested: 0,
+      returning: 0,
+      returned: 1,
+      unknown: 0,
+    });
     expect(report.placed).toBe(10);
   });
 

@@ -516,7 +516,7 @@ function pageWindow(current: number, count: number): (number | null)[] {
 export default function Page() {
   return (
     <AuthGuard>
-      <Shell title="الطلبات">
+      <Shell title="الأوردرات">
         <OrdersDesk />
       </Shell>
     </AuthGuard>

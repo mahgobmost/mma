@@ -598,3 +598,7 @@ const DETAIL_CSS = `
   .eo-d-grid { grid-template-columns: minmax(0, 1fr); }
 }
 `;
+
+export default function Page() {
+  return <OrderPage />;
+}
