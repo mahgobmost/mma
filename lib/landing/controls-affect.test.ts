@@ -51,7 +51,7 @@ const CATALOGUE: StoreProduct[] = [
 ];
 
 // A control that only shows up when something else is set: the precondition is that something.
-const PRECONDITION: Record<string, Record<string, string | number | boolean | string[]>> = {
+const PRECONDITION: Record<string, Record<string, string | number | boolean | string[] | StoreProduct[]>> = {
   showCountdown: { offerEndsAt: "2027-01-10T21:00:00.000Z" },
   offerEndsAt: { showCountdown: true },
   x_details_how_title: { x_details_howto: "خطوة أولى\nخطوة تانية" },

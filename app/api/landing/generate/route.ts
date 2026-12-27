@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { aiBinding } from "../../../../lib/ai/binding";
 import { priceConflict, priceNumber } from "../../../../lib/landing/price-conflict";
 import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
@@ -221,7 +222,7 @@ export async function POST(request: Request) {
  * they carry a number the brief never mentioned.
  */
 async function generateFromBrief(
-  sb: ReturnType<typeof createClient>,
+  sb: SupabaseClient<any, "public", "public", any, any>,
   briefInput: Partial<Brief>,
   imageUrl: string,
 ): Promise<Response> {

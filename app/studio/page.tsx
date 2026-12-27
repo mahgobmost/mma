@@ -2036,7 +2036,7 @@ export default function StudioPage() {
                   return (
                     <label key={key} style={{ fontSize: 13, display: "block" }}>
                       {label(field.label)}
-                      <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock.id}`} />
+                      <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock}`} />
                     </label>
                   );
                 })}
@@ -2059,7 +2059,7 @@ export default function StudioPage() {
                       return (
                         <label key={key} style={{ fontSize: 13, display: "block", marginTop: 10 }}>
                           {label(field.label)}
-                          <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock.id}`} />
+                          <Control field={field} value={readAt(drawerBlock, key) ?? field.value} onChange={(value) => writeAt(drawerBlock, key, value)} where={`${sourceId}:${drawerBlock}`} />
                         </label>
                       );
                     })}

@@ -218,7 +218,7 @@ function OrdersDesk() {
     URL.revokeObjectURL(url);
   }
 
-  const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0], [tab]);
+  const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0]!, [tab]);
   const pickedRows = useMemo(() => rows.filter((row) => picked.has(row.id)), [rows, picked]);
 
   return (

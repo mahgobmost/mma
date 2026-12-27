@@ -22,7 +22,7 @@ import {
 
 describe("the strip", () => {
   it("has every order and every state, in the reference's order", () => {
-    expect(TABS[0].label).toBe("كل الطلبات");
+    expect(TABS[0]!.label).toBe("كل الطلبات");
     expect(TABS.filter((tab) => tab.kind === "status").map((tab) => tab.label)).toEqual([
       "تحت المراجعة",
       "تم التأكيد",

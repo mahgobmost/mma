@@ -220,6 +220,7 @@ export function mergeAnswer(assembly: Assembly, answer: { benefits: string[]; fa
   answer.benefits.slice(0, benefitSlots.length).forEach((text, i) => {
     if (addsNumber(text)) return;
     const key = benefitSlots[i];
+    if (!key) return;
     values[key] = text.trim();
     sources.push({ key, from: "default", detail: "صياغة الموديل من فاكت متورّد" });
     const at = placeholders.findIndex((p) => p.key === key);
@@ -240,6 +241,7 @@ export function mergeAnswer(assembly: Assembly, answer: { benefits: string[]; fa
     if (asked.has(row.q.trim())) return;
     asked.add(row.q.trim());
     const key = faqSlots[i];
+    if (!key) return;
     values[key] = row.a.trim();
     const qKey = key.replace(/a$/, "q");
     if (!values[qKey]) values[qKey] = row.q.trim();
