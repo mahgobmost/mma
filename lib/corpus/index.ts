@@ -27,6 +27,25 @@ import newPlatforms from "../../data/corpus/platform_rules.json";
 
 import { normalizeArabic } from "../text/arabic";
 
+/**
+ * `normalizeArabic` runs a chain of regexes over the text, and `pickHook` normalises the whole
+ * library on every filter pass — plus a lookup that walks all of it for every hook already used in
+ * the batch. One pick of a fifty-copy batch costs tens of thousands of those calls: measured at
+ * ~2.4s for the batch, which is what timed out the corpus test on CI while passing on a faster box.
+ * A hook's text never changes after this module loads, so the normalised form of a string is
+ * memoised the first time it is asked for. Keyed on the exact string: a library rebuilt at runtime
+ * would arrive as new strings and be normalised fresh, so the cache cannot go stale.
+ */
+const NORMALISED = new Map<string, string>();
+function normOf(text: string): string {
+  let value = NORMALISED.get(text);
+  if (value === undefined) {
+    value = normalizeArabic(text);
+    NORMALISED.set(text, value);
+  }
+  return value;
+}
+
 export type Hook = {
   id: string;
   category: string;
@@ -361,8 +380,8 @@ export function pickHook(input: {
   segment?: string;
   used?: string[];
 }): HookPick {
-  const used = new Set((input.used ?? []).map((t) => normalizeArabic(t)));
-  const fresh = (rows: Hook[]) => rows.filter((h) => !used.has(normalizeArabic(h.text_ar)));
+  const used = new Set((input.used ?? []).map((t) => normOf(t)));
+  const fresh = (rows: Hook[]) => rows.filter((h) => !used.has(normOf(h.text_ar)));
 
   const byProduct = (rows: Hook[]) =>
     rows.filter((h) => {
@@ -374,7 +393,7 @@ export function pickHook(input: {
   // banned: it appears, and no category appears more than twice in the same batch.
   const usedCategories = new Map<string, number>();
   for (const text of input.used ?? []) {
-    const hook = HOOKS.find((h) => normalizeArabic(h.text_ar) === normalizeArabic(text));
+    const hook = HOOKS.find((h) => normOf(h.text_ar) === normOf(text));
     if (hook) usedCategories.set(hook.category, (usedCategories.get(hook.category) ?? 0) + 1);
   }
   const underCap = (rows: Hook[]) => rows.filter((h) => (usedCategories.get(h.category) ?? 0) < MAX_PER_CATEGORY);
