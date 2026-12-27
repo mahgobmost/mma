@@ -96,6 +96,27 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "products",
+    label: "شبكة المنتجات",
+    controls: ["productsTitle", "h2Size"],
+    advanced: [],
+    suggestions: [{ label: "عنوان «منتجاتنا»", set: { productsTitle: "منتجاتنا" } }],
+  },
+  {
+    key: "productList",
+    label: "قائمة المنتجات",
+    controls: ["productsTitle"],
+    advanced: [],
+    suggestions: [{ label: "عنوان «كل المنتجات»", set: { productsTitle: "كل المنتجات" } }],
+  },
+  {
+    key: "featured",
+    label: "المنتجات المميزة",
+    controls: ["productsTitle"],
+    advanced: [],
+    suggestions: [{ label: "عنوان «مختارين لك»", set: { productsTitle: "مختارين لك" } }],
+  },
+  {
     key: "html",
     label: "كود HTML",
     controls: ["htmlCode"],

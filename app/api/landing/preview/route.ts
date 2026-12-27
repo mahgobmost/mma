@@ -206,7 +206,25 @@ export async function GET(request: Request) {
   // one reading of the rule, on both sides of the preview.
   const params = settleHeadlineIndex(Object.fromEntries(url.searchParams.entries()));
   const slots = applyCopyOverrides(body.slots, params);
-  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...optionsFromParams(new URLSearchParams(params)), shipping, products });
+  const previewOptions = optionsFromParams(new URLSearchParams(params));
+  // The sections that show the store's products read them here, from the store's own table, so the
+  // preview prints the same names and prices the published page will.
+  const wantsProducts = (previewOptions.order ?? []).some((key) => ["products", "productList", "featured"].includes(String(key).split("#")[0] ?? ""));
+  if (wantsProducts && page?.workspace_id) {
+    const listed = await sb
+      .from("store_products")
+      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+      .eq("workspace_id", page.workspace_id)
+      .eq("active", true)
+      .limit(12);
+    if (!listed.error) {
+      const rows = (listed.data ?? [])
+        .map((entry) => productFromRow(entry as StoreProductRow))
+        .filter((entry): entry is StoreProduct => Boolean(entry));
+      if (rows.length) products = rows;
+    }
+  }
+  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...previewOptions, shipping, products });
   const failed = gates.filter((g) => !g.ok);
   return new Response(html, {
     headers: {

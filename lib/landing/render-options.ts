@@ -77,6 +77,8 @@ export type RenderOptions = {
   closingIndex: number;
   video?: string | null;
   videoPoster?: string | null;
+  /** A heading for the store's product sections. Empty means no heading, not an empty one. */
+  productsTitle?: string | null;
   /** The merchant's own HTML, cleaned before it reaches the page. Empty means no block at all. */
   htmlCode?: string | null;
   /** The slider: one URL per line, and one caption per line. Empty falls back to the product's photos. */
@@ -236,6 +238,7 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   closingIndex: 0,
   video: null,
   videoPoster: null,
+  productsTitle: null,
   htmlCode: null,
   sliderUrls: null,
   sliderCaptions: null,
@@ -589,6 +592,20 @@ ${ctaLine}
   // The same builders, callable twice: a copied section renders with its own options, and the page
   // keeps the original. The parameter shadows the outer `o` on purpose — every builder already reads
   // `o`, so one function is all that separates a section from a copy of it.
+  // The store's own products, as the route read them from the store's table. A card with no price
+  // prints no price rather than a made-up one, and a product that left the store is not printed.
+  const productCards = (): Array<{ name: string; href: string; price: string; image: string }> => {
+    const rows = (o.products ?? []).filter((row) => row.active && row.name && row.productUrl);
+    return rows.map((row) => {
+      const amount = row.displayedPrice ?? row.salePrice ?? row.price;
+      const price = amount && amount > 0 ? `${Math.round(amount).toLocaleString("en-US")} ${row.currency ?? ""}`.trim() : "";
+      const image = row.imageUrl
+        ? `<img src="${esc(row.imageUrl)}" alt="${esc(row.name)}" loading="lazy" decoding="async">`
+        : "";
+      return { name: row.name, href: row.productUrl, price, image };
+    });
+  };
+
   const buildSections = (o: RenderOptions): Record<SectionKey, string> => ({
     hero: (() => {
       const html = `<section class="hero${o.hero === "full" ? " hero-full" : ""}${o.hero === "stacked" ? " hero-stacked" : ""}${o.hero === "overlay" ? " hero-overlay" : ""}${o.hero === "none" ? " hero-none" : ""}">
@@ -661,6 +678,30 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   ${(facts.warranty ?? "").trim() || warrantyLines.length ? `<div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3>${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</div>` : ""}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`;
+    })(),
+    products: (() => {
+      const cards = productCards();
+      if (!cards.length) return "";
+      const title = String(o.productsTitle ?? "").trim();
+      return `<section class="productsgrid">${title ? `<h2>${esc(title)}</h2>` : ""}<div class="pg-grid">${cards
+        .map((card) => `<a class="pg-card" href="${esc(card.href)}" rel="nofollow">${card.image}<span class="pg-name">${esc(card.name)}</span>${card.price ? `<span class="pg-price">${esc(card.price)}</span>` : ""}</a>`)
+        .join("")}</div></section>`;
+    })(),
+    productList: (() => {
+      const cards = productCards();
+      if (!cards.length) return "";
+      const title = String(o.productsTitle ?? "").trim();
+      return `<section class="productslist">${title ? `<h2>${esc(title)}</h2>` : ""}<div class="pl-rows">${cards
+        .map((card) => `<a class="pl-row" href="${esc(card.href)}" rel="nofollow"><span class="pl-thumb">${card.image}</span><span class="pl-name">${esc(card.name)}</span>${card.price ? `<span class="pl-price">${esc(card.price)}</span>` : ""}</a>`)
+        .join("")}</div></section>`;
+    })(),
+    featured: (() => {
+      const cards = productCards().slice(0, 3);
+      if (!cards.length) return "";
+      const title = String(o.productsTitle ?? "").trim();
+      return `<section class="productsfeatured">${title ? `<h2>${esc(title)}</h2>` : ""}<div class="pf-row">${cards
+        .map((card) => `<a class="pf-card" href="${esc(card.href)}" rel="nofollow">${card.image}<span class="pg-name">${esc(card.name)}</span>${card.price ? `<span class="pg-price">${esc(card.price)}</span>` : ""}</a>`)
+        .join("")}</div></section>`;
     })(),
     html: (() => {
       const raw = String(o.htmlCode ?? "").trim();
@@ -1132,6 +1173,20 @@ ${typeCss}
 .upsell .upprice{font-weight:800;color:var(--priceNow)}
 .upsell .btn{margin:0}
 @media(min-width:760px){.upsell .upcard{flex-direction:row;align-items:center;justify-content:space-between}.upsell .btn{width:auto;padding:0 18px}}
+.productsgrid,.productslist,.productsfeatured{padding:28px 0}
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pg-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);background:var(--cardBg);border:1px solid var(--cardBorder);border-radius:var(--radius);overflow:hidden;padding-bottom:8px}
+.pg-card img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+.pg-name{font-size:.95em;padding:0 8px}
+.pg-price{font-weight:800;padding:0 8px}
+.pl-rows{display:flex;flex-direction:column;gap:10px}
+.pl-row{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);border:1px solid var(--cardBorder);border-radius:var(--radius);padding:8px}
+.pl-thumb img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.pl-name{flex:1}
+.pl-price{font-weight:800}
+.pf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.pf-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);border:1px solid var(--cardBorder);border-radius:var(--radius);overflow:hidden;background:var(--cardBg);padding-bottom:10px}
+.pf-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
 .htmlblock{padding:24px 0}
 .htmlblock img{max-width:100%;height:auto}
 .htmlblock table{width:100%;border-collapse:collapse}

@@ -225,6 +225,9 @@ export const FIELDS: Field[] = [
   { key: "imageCaption", label: "تعليق تحت الصورة", group: "hero", type: "text", value: "" },
   // The merchant's own HTML. It is cleaned on the way into the page (lib/landing/html.ts), not trusted
   // because it came from the editor.
+  // The store's own products, read on the server from the store's table: the page prints the shop's
+  // current prices and links, never a copy typed here.
+  { key: "productsTitle", label: "عنوان قسم المنتجات", group: "text", type: "text", value: "", help: "اختياري — سيبيه فاضي ومفيش عنوان" },
   { key: "htmlCode", label: "كود HTML (بيتنقّى قبل النشر)", group: "text", type: "text", value: "", help: "سكربتات وستايلات وأي كود بيشغّل حاجة بيتشال — الكلمات والجداول واللينكات بتفضل" },
   { key: "textTitle", label: "عنوان قسم النص", group: "text", type: "text", value: "" },
   { key: "textBody", label: "نص القسم (سطر فاضي بين الفقرات)", group: "text", type: "text", value: "" },

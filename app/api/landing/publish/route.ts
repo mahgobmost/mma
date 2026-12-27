@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
-import { productFromRow, type StoreProductRow } from "../../../../lib/landing/store-products";
+import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
@@ -73,6 +73,23 @@ export async function POST(request: Request) {
     if (product) options.products = [product];
   }
   if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
+  // The store's own products for the sections that show them: read here, at publish time, so the page
+  // prints today's names, prices and links. A store with no products keeps the sections off the page.
+  const wantsProducts = (options.order ?? []).some((key) => ["products", "productList", "featured"].includes(String(key).split("#")[0] ?? ""));
+  if (wantsProducts) {
+    const listed = await sb
+      .from("store_products")
+      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+      .eq("workspace_id", row.workspace_id)
+      .eq("active", true)
+      .limit(12);
+    if (!listed.error) {
+      const rows = (listed.data ?? [])
+        .map((entry) => productFromRow(entry as StoreProductRow))
+        .filter((entry): entry is StoreProduct => Boolean(entry));
+      if (rows.length) options.products = rows;
+    }
+  }
   const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
   const failed = gates.filter((g) => !g.ok);
