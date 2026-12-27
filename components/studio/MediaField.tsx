@@ -31,6 +31,9 @@ export default function MediaField({
   const [library, setLibrary] = useState<Item[] | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [over, setOver] = useState(false);
+  // Which file is one press away from being deleted. A delete asks once, in place, and says what it
+  // is about to remove: an × that removes a file on the first touch is how a merchant loses a photo.
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [typed, setTyped] = useState(value);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const xhr = useRef<XMLHttpRequest | null>(null);
@@ -142,6 +145,33 @@ export default function MediaField({
     } finally {
       xhr.current = null;
       setBusy(false);
+    }
+  }
+
+  async function remove(item: Item) {
+    setBad(null);
+    setNote("بيمسح…");
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token ?? "";
+      const res = await fetch("/api/landing/media", {
+        method: "DELETE",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ paths: [item.path] }),
+      });
+      const out = (await res.json()) as { ok?: boolean; message?: string; code?: string; deleted?: string[] };
+      if (!res.ok || !out.ok) {
+        setBad(out.message ?? out.code ?? "الحذف فشل");
+        return;
+      }
+      setLibrary((was) => (was ?? []).filter((row) => row.path !== item.path));
+      if (value === item.url) onChange("");
+      setNote("اتمسح من المكتبة");
+    } catch (error) {
+      setBad(error instanceof Error ? error.message : "الحذف فشل");
+    } finally {
+      setConfirmDelete(null);
     }
   }
 
@@ -263,24 +293,44 @@ export default function MediaField({
             {library
               .filter((item) => kind === "both" || item.kind === kind)
               .map((item) => (
-                <button
-                  key={item.path}
-                  type="button"
-                  title={`${item.name} · ${humanBytes(item.bytes)}`}
-                  onClick={() => {
-                    onChange(item.url);
-                    setLibraryOpen(false);
-                    setNote("اتحط من المكتبة");
-                  }}
-                  style={{ padding: 0, border: item.url === value ? "2px solid #00163A" : "1px solid #e6ebf3", borderRadius: 8, overflow: "hidden", background: "#fff", cursor: "pointer", height: 56 }}
-                >
-                  {item.kind === "video" ? (
-                    <video src={item.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <div key={item.path} style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    title={`${item.name} · ${humanBytes(item.bytes)}`}
+                    onClick={() => {
+                      onChange(item.url);
+                      setLibraryOpen(false);
+                      setNote("اتحط من المكتبة");
+                    }}
+                    style={{ width: "100%", padding: 0, border: item.url === value ? "2px solid #00163A" : "1px solid #e6ebf3", borderRadius: 8, overflow: "hidden", background: "#fff", cursor: "pointer", height: 56 }}
+                  >
+                    {item.kind === "video" ? (
+                      <video src={item.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    )}
+                  </button>
+                  {confirmDelete === item.path ? (
+                    <button
+                      type="button"
+                      onClick={() => void remove(item)}
+                      style={{ position: "absolute", inset: 0, borderRadius: 8, border: "1px solid #a11", background: "rgba(255,255,255,.94)", color: "#a11", font: "inherit", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                    >
+                      امسح؟ اضغط تاني
+                    </button>
                   ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <button
+                      type="button"
+                      aria-label={`امسح ${item.name}`}
+                      title="امسح من المكتبة"
+                      onClick={() => setConfirmDelete(item.path)}
+                      style={{ position: "absolute", top: 2, insetInlineStart: 2, width: 20, height: 20, borderRadius: 6, border: "1px solid #e6ebf3", background: "#fff", color: "#a11", fontSize: 12, lineHeight: 1, cursor: "pointer", padding: 0 }}
+                    >
+                      ×
+                    </button>
                   )}
-                </button>
+                </div>
               ))}
           </div>
         )}

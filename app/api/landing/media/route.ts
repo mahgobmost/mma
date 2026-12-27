@@ -120,3 +120,46 @@ export async function GET(request: Request) {
 
   return NextResponse.json({ ok: true, items });
 }
+
+export async function DELETE(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = await workspaceOf(request);
+  if ("error" in auth) return auth.error;
+  const { sb, workspaceId } = auth;
+
+  let body: { paths?: unknown };
+  try {
+    body = (await request.json()) as { paths?: unknown };
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+  }
+  const asked = Array.isArray(body.paths) ? body.paths.filter((row): row is string => typeof row === "string") : [];
+  if (!asked.length) return NextResponse.json({ ok: false, code: "no_paths", message: "مفيش ملفات محددة" }, { status: 400 });
+
+  // Only inside the caller's own folder. A path from another workspace is refused by name, not
+  // silently skipped: a delete that quietly did nothing is worse than one that says no.
+  const prefix = `${workspaceId}/`;
+  const foreign = asked.filter((path) => !path.startsWith(prefix) || path.includes(".."));
+  if (foreign.length) {
+    return NextResponse.json({ ok: false, code: "outside_workspace", message: "ملفات مش بتاعت المتجر ده", paths: foreign.slice(0, 10) }, { status: 403 });
+  }
+  const names = asked.map((path) => path.slice(prefix.length));
+
+  const removed = await sb.storage.from(BUCKET).remove(names.map((name) => `${workspaceId}/${name}`));
+  if (removed.error) {
+    return NextResponse.json({ ok: false, code: "delete_failed", message: removed.error.message }, { status: 400 });
+  }
+
+  // What storage says it removed is not the same as what is gone: the list is read again, and only a
+  // file that is absent from it counts as deleted.
+  const after = await sb.storage.from(BUCKET).list(workspaceId, { limit: 1000 });
+  if (after.error) {
+    return NextResponse.json({ ok: false, code: "confirm_failed", message: after.error.message }, { status: 400 });
+  }
+  const still = new Set((after.data ?? []).map((row) => row.name));
+  const left = names.filter((name) => still.has(name));
+  if (left.length) {
+    return NextResponse.json({ ok: false, code: "still_there", message: "الملف لسه موجود بعد الحذف", paths: left.map((name) => `${prefix}${name}`) }, { status: 409 });
+  }
+  return NextResponse.json({ ok: true, deleted: names.map((name) => `${prefix}${name}`) });
+}
