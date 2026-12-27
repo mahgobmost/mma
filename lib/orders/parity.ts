@@ -185,6 +185,9 @@ const pad = (value: number) => String(value).padStart(2, "0");
  * The date column prints the day and the clock on two lines, in the reference's own order. The zone
  * is the reader's by default (a desk reads its own clock); a caller that must print one zone — a
  * test, or a report pinned to the store's time — passes it.
+ *
+ * The reference does not pad the day: its column reads «12/5/2026 11:56 AM», not «12/05/2026». The
+ * clock is padded the other way, «08:09 AM», so the two halves are formatted separately.
  */
 export function stampParts(iso: string | null | undefined, timeZone?: string): { date: string; time: string } {
   if (!iso) return { date: "—", time: "" };
@@ -192,8 +195,8 @@ export function stampParts(iso: string | null | undefined, timeZone?: string): {
   if (Number.isNaN(at.getTime())) return { date: "—", time: "" };
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
-    month: "2-digit",
-    day: "2-digit",
+    month: "numeric",
+    day: "numeric",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
@@ -204,6 +207,28 @@ export function stampParts(iso: string | null | undefined, timeZone?: string): {
     date: `${pick("month")}/${pick("day")}/${pick("year")}`,
     time: `${pick("hour")}:${pick("minute")} ${pick("dayPeriod").toUpperCase()}`,
   };
+}
+
+/**
+ * The session rows on the order page, in the reference's own words: «Dec 27, 2026 at 09:25 am».
+ * English month, a comma, zero-padded clock and lower-case am/pm — the reference prints it exactly
+ * like that, next to the Arabic label.
+ */
+export function sessionStamp(iso: string | null | undefined, timeZone?: string): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(at);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${pick("month")} ${pick("day")}, ${pick("year")} at ${pick("hour")}:${pick("minute")} ${pick("dayPeriod").toLowerCase()}`;
 }
 
 /** The line under the order number: «تم الطلب في ٢٦ ديسمبر ٢٠٢٦ في ٦:٤٣ م». */

@@ -22,6 +22,7 @@ import {
   orderStateOf,
   orderedAtLine,
   paymentStateOf,
+  sessionStamp,
   stampParts,
   riskOf,
 } from "@/lib/orders/parity";
@@ -539,8 +540,8 @@ function OrderPage() {
                       </div>
                       <div className="eo-d-row"><span className="eo-d-k">الوقت المستغرق في الشراء</span><span className="eo-d-v">{durationLabel(order.session_seconds)}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">عدد الجلسات</span><span className="eo-d-v">{order.sessions ?? NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">اول زيارة في</span><span className="eo-d-v" dir="ltr">{order.first_seen_at ? `${stampParts(order.first_seen_at).date} ${stampParts(order.first_seen_at).time}` : NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">اول طلب في</span><span className="eo-d-v" dir="ltr">{`${stampParts(order.created_at).date} ${stampParts(order.created_at).time}`}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اول زيارة في</span><span className="eo-d-v" dir="ltr">{order.first_seen_at ? sessionStamp(order.first_seen_at) : NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اول طلب في</span><span className="eo-d-v" dir="ltr">{sessionStamp(order.created_at)}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">الصفحات التي زارها</span><span className="eo-d-v">{NOT_RECORDED}</span></div>
                     </div>
                   </section>

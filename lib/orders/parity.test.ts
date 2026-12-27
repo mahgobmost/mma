@@ -16,6 +16,7 @@ import {
   paymentStateOf,
   riskOf,
   riskTabOf,
+  sessionStamp,
   stampParts,
   tabCounts,
 } from "./parity";
@@ -132,6 +133,19 @@ describe("what the table prints", () => {
     const parts = stampParts("2026-12-26T18:43:00+02:00", "Africa/Cairo");
     expect(parts.date).toBe("12/26/2026");
     expect(parts.time).toBe("06:43 PM");
+  });
+
+  it("does not pad the day, the way the reference does not pad it", () => {
+    const parts = stampParts("2026-12-05T11:56:00+02:00", "Africa/Cairo");
+    expect(parts.date).toBe("12/5/2026");
+    expect(parts.time).toBe("11:56 AM");
+  });
+
+  it("prints the session rows the way the reference prints them", () => {
+    expect(sessionStamp("2026-12-27T09:25:00+02:00", "Africa/Cairo")).toBe("Dec 27, 2026 at 09:25 am");
+    expect(sessionStamp("2026-12-05T11:56:00+02:00", "Africa/Cairo")).toBe("Dec 5, 2026 at 11:56 am");
+    expect(sessionStamp(null)).toBe("");
+    expect(sessionStamp("not a date")).toBe("");
   });
 
   it("prints a session length as minutes and seconds", () => {
