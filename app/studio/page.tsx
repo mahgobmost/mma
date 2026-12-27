@@ -490,6 +490,9 @@ export default function StudioPage() {
   const [copied, setCopied] = useState(false);
   // Seven decisions first. The full editor is one press away, not the place a merchant starts.
   const [easyMode, setEasyMode] = useState(true);
+  // One row of the seven is open at a time, and the first one starts open: the panel reads as a list
+  // of settings with their current values, not as seven controls stacked on top of each other.
+  const [openSetting, setOpenSetting] = useState<string>("theme");
   const [openArea, setOpenArea] = useState("identity");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
@@ -504,6 +507,9 @@ export default function StudioPage() {
   // Which field the drawer's undo button acts on. It appears after the first pick and stays until the
   // drawer closes: the button is the visible half of the same stack Ctrl+Z pops.
   const [undoField, setUndoField] = useState<string | null>(null);
+  // The copy list folds away like every other group in the drawer. It starts open, because it is the
+  // reason the drawer was opened on this section.
+  const [copyFolded, setCopyFolded] = useState<Record<string, boolean>>({});
   const workspaceRef = useRef<string>("local");
   // Where the caret is in each field, what she has typed but the page has not been told yet, and one
   // step of undo per field. Refs on purpose: the caret moves on every arrow key and none of that
@@ -1165,6 +1171,19 @@ export default function StudioPage() {
 
   // Tadfuq's language, from the mock the owner approved: one green accent, a dark bar, and secondary
   // buttons that are outlines rather than a second colour.
+  // What a setting is set to, in words: an option's own label for a select, a switch's state for a
+  // boolean, and the number with its unit for a size.
+  const valueLabelOf = (field: Field, value: string | number | boolean | string[]): string => {
+    if (typeof value === "boolean") return value ? "مفتوح" : "مقفول";
+    const raw = String(Array.isArray(value) ? value.join(" · ") : value);
+    const option = field.options?.find((item) => String(item.value) === raw);
+    if (option) return option.label;
+    if (field.type === "color") return raw || "افتراضي";
+    if (field.key === "fontSize") return `${raw} px`;
+    if (raw === "") return "افتراضي";
+    return raw.length > 24 ? `${raw.slice(0, 24)}…` : raw;
+  };
+
   const barButton = (fill: "solid" | "outline"): React.CSSProperties => ({
     display: "inline-flex",
     alignItems: "center",
@@ -1320,11 +1339,29 @@ export default function StudioPage() {
             ] as Array<[keyof Values, string]>).map(([key, label]) => {
               const field = FIELDS.find((item) => item.key === key);
               if (!field) return null;
+              const open = openSetting === key;
               return (
-                <label key={key} style={{ display: "block", margin: "10px 0", fontSize: 13, fontWeight: 700 }}>
-                  {label}
-                  <Control field={field} value={values[key] ?? field.value} onChange={(v) => set(field.key, v)} />
-                </label>
+                <div key={key}>
+                  {/* The row states the setting and what it is set to, so the panel can be read with
+                      every row closed: «الستايل · بلوكات جريئة» is the whole answer. */}
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpenSetting(open ? "" : key)}
+                    style={{ width: "100%", minHeight: 48, display: "flex", alignItems: "center", gap: 8, padding: "0 4px", background: "transparent", border: "none", borderBottom: "1px solid #EEF1F4", font: "inherit", cursor: "pointer", textAlign: "start" }}
+                  >
+                    <span style={{ fontSize: 13, fontWeight: 700, color: "#101828" }}>{label}</span>
+                    <span style={{ marginInlineStart: "auto", fontSize: 12, color: "#6B7280", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {valueLabelOf(field, values[key] ?? field.value)}
+                    </span>
+                    <span aria-hidden style={{ fontSize: 11, color: "#6B7280", transform: open ? "rotate(180deg)" : "none", transition: "transform .18s ease" }}>⌄</span>
+                  </button>
+                  <div style={{ display: "grid", gridTemplateRows: open ? "1fr" : "0fr", transition: "grid-template-rows .18s ease", overflow: "hidden" }}>
+                    <div style={{ minHeight: 0, padding: open ? "10px 4px 12px" : 0 }}>
+                      <Control field={field} value={values[key] ?? field.value} onChange={(v) => set(field.key, v)} />
+                    </div>
+                  </div>
+                </div>
               );
             })}
             <button
@@ -2215,7 +2252,17 @@ export default function StudioPage() {
                         </select>
                       </label>
                     ) : null}
-                    <div style={{ display: "grid", gap: 8 }}>
+                    <button
+                      type="button"
+                      aria-expanded={!copyFolded[drawerBlock]}
+                      onClick={() => setCopyFolded((was) => ({ ...was, [drawerBlock]: !was[drawerBlock] }))}
+                      style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 2px", background: "transparent", border: "none", font: "inherit", cursor: "pointer", textAlign: "start" }}
+                    >
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "#101828" }}>النسخ ({copies.length})</span>
+                      <span aria-hidden style={{ marginInlineStart: "auto", fontSize: 11, color: "#6B7280", transform: copyFolded[drawerBlock] ? "none" : "rotate(180deg)", transition: "transform .18s ease" }}>⌄</span>
+                    </button>
+                    <div style={{ display: "grid", gridTemplateRows: copyFolded[drawerBlock] ? "0fr" : "1fr", transition: "grid-template-rows .18s ease", overflow: "hidden" }}>
+                    <div style={{ display: "grid", gap: 8, minHeight: 0 }}>
                       {copies.map((copy) => (
                         <div key={copy.id} style={{ display: "grid", gap: 8, border: "1px solid #E3E7EE", borderRadius: 12, background: "#fff", padding: "10px 12px" }}>
                           <div style={{ fontSize: 13, lineHeight: 1.7, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}>
@@ -2240,6 +2287,7 @@ export default function StudioPage() {
                           </div>
                         </div>
                       ))}
+                    </div>
                     </div>
                     <div style={{ borderTop: "1px dashed #E3E7EE", paddingTop: 10, display: "grid", gap: 8 }}>
                       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472" }}>كتبتي حاجة عجبتك؟ احفظيها في المكتبة وترجعي لها بعدين.</p>
