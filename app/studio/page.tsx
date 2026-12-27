@@ -2196,18 +2196,18 @@ export default function StudioPage() {
                 <strong style={{ fontSize: 15 }}>{block.label}{drawerBlock.includes("#") ? ` · نسخة ${drawerBlock.split("#")[1]}` : ""}</strong>
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
               </header>
-              <div style={{ overflow: "auto", padding: "12px 14px", display: "grid", gap: 14 }}>
+              <div style={{ overflowY: "auto", overflowX: "hidden", padding: "12px 14px", display: "grid", gap: 14, minWidth: 0 }}>
                 {copies.length > 0 && textFields.length > 0 ? (
                   <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 10, border: "1px solid #E3E7EE", borderRadius: 16, padding: 12, background: "#FBFCFE" }}>
                     <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472", whiteSpace: "normal", overflowWrap: "anywhere" }}>{COPY_LIBRARY_NOTICE}</p>
                     {textFields.length > 1 ? (
-                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4 }}>
+                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4, minWidth: 0 }}>
                         الخانة
                         <select
                           aria-label="الخانة"
                           value={copyTarget}
                           onChange={(event) => setCopyField((was) => ({ ...was, [drawerBlock]: event.target.value }))}
-                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff" }}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
                         >
                           {textFields.map((field) => (
                             <option key={field.key} value={field.key}>{label(field.label)}</option>
@@ -2243,13 +2243,13 @@ export default function StudioPage() {
                     </div>
                     <div style={{ borderTop: "1px dashed #E3E7EE", paddingTop: 10, display: "grid", gap: 8 }}>
                       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472" }}>كتبتي حاجة عجبتك؟ احفظيها في المكتبة وترجعي لها بعدين.</p>
-                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4 }}>
+                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4, minWidth: 0 }}>
                         القسم اللي هتتحفظ فيه
                         <select
                           aria-label="القسم اللي هتتحفظ فيه"
                           value={saveSection[drawerBlock] ?? sectionKey}
                           onChange={(event) => setSaveSection((was) => ({ ...was, [drawerBlock]: event.target.value }))}
-                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff" }}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
                         >
                           {sectionsWithCopy().map((key) => (
                             <option key={key} value={key}>{BLOCK_BY_KEY[key]?.label ?? key}</option>
