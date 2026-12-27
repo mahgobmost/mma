@@ -198,7 +198,7 @@ export const FIELDS: Field[] = [
   { key: "headlineIndex", label: "الهيدلاين", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
   { key: "t_headline", label: "العنوان الرئيسي (الهيدلاين)", group: "text", type: "text", value: "" },
   { key: "t_subhead", label: "السطر الفرعي تحت العنوان", group: "text", type: "text", value: "" },
-  { key: "t_cta", label: "نص زر الطلب (CTA)", group: "text", type: "text", value: "" },
+  { key: "t_cta", label: "نص الزرار", group: "text", type: "text", value: "" },
   { key: "t_b1", label: "ميزة ١", group: "text", type: "text", value: "" },
   { key: "t_b2", label: "ميزة ٢", group: "text", type: "text", value: "" },
   { key: "t_b3", label: "ميزة ٣", group: "text", type: "text", value: "" },

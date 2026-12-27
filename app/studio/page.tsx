@@ -279,10 +279,46 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
     return <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} style={{ width: 18, height: 18 }} />;
   }
   if (field.type === "color") {
+    // An empty colour is «not set», and a native colour input cannot show that: with no value it
+    // paints black, which read as «the accent is black» while the field was really empty. Unset is a
+    // checkered swatch with no colour in it, and the hex box says so instead of pretending.
+    const raw = String(value ?? "").trim();
+    const set = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw);
     return (
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <input type="color" value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: 44, height: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: 2 }} />
-        <input value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ flex: 1, padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", font: "inherit" }} />
+        <label
+          style={{
+            position: "relative",
+            width: 44,
+            height: 32,
+            borderRadius: 8,
+            border: "1px solid #cfd6e4",
+            overflow: "hidden",
+            cursor: "pointer",
+            background: set ? raw : "repeating-conic-gradient(#e6eaf1 0% 25%, #ffffff 0% 50%) 50% / 10px 10px",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
+          <input
+            type="color"
+            aria-label="اختيار اللون"
+            value={set ? raw : "#ffffff"}
+            onChange={(e) => onChange(e.target.value)}
+            style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }}
+          />
+        </label>
+        <input
+          value={raw}
+          placeholder="مفيش لون محدد"
+          onChange={(e) => onChange(e.target.value)}
+          style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", font: "inherit" }}
+        />
+        {set ? (
+          <button type="button" onClick={() => onChange("")} style={{ minHeight: 32, padding: "0 10px", borderRadius: 8, border: "1px solid #E3E7EE", background: "#fff", font: "inherit", fontSize: 12, cursor: "pointer" }}>
+            مسح
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -2008,7 +2044,7 @@ export default function StudioPage() {
               </div>
         {/* The second save is here because this is where the settings are read: the top bar's is a
             shortcut, this one is where the merchant's eyes are when she finishes a panel. */}
-        <div style={{ position: "sticky", bottom: -16, marginTop: 12, paddingTop: 10, paddingBottom: 2, background: "linear-gradient(180deg, rgba(255,255,255,0), #fff 30%)" }}>
+        <div style={{ display: narrow && tab !== "settings" ? "none" : "block", position: "sticky", bottom: -16, marginTop: 12, paddingTop: 10, paddingBottom: 2, background: "linear-gradient(180deg, rgba(255,255,255,0), #fff 30%)" }}>
           <button
             type="button"
             onClick={() => save()}
@@ -2217,7 +2253,10 @@ export default function StudioPage() {
           const fieldText = (key: string) => liveText.current[key] ?? String(readAt(drawerBlock, key) ?? "");
           const keepInLibrary = () => {
             const text = fieldText(copyTarget);
-            const target = (saveSection[drawerBlock] ?? sectionKey) as SectionKey;
+            // A drawer without copies of its own (the header) saves into a section that can hold a
+            // copy, and the picker above says which one.
+            const fallback = sectionsWithCopy().includes(sectionKey) ? sectionKey : sectionsWithCopy()[0];
+            const target = (saveSection[drawerBlock] ?? fallback) as SectionKey;
             const out = saveCopy(savedCopies, { text, section: target });
             if (!out.ok) {
               setToast({ text: out.reason === "empty" ? "الخانة فاضية — اكتبي حاجة الأول" : out.reason === "duplicate" ? "النص ده محفوظ عندك خلاص" : "النص طويل — قصّريه شوية", tone: "bad" });
@@ -2234,10 +2273,12 @@ export default function StudioPage() {
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
               </header>
               <div style={{ overflowY: "auto", overflowX: "hidden", padding: "12px 14px", display: "grid", gap: 14, minWidth: 0 }}>
-                {copies.length > 0 && textFields.length > 0 ? (
+                {textFields.length > 0 ? (
                   <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 10, border: "1px solid #E3E7EE", borderRadius: 16, padding: 12, background: "#FBFCFE" }}>
-                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472", whiteSpace: "normal", overflowWrap: "anywhere" }}>{COPY_LIBRARY_NOTICE}</p>
-                    {textFields.length > 1 ? (
+                    {copies.length > 0 ? (
+                      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472", whiteSpace: "normal", overflowWrap: "anywhere" }}>{COPY_LIBRARY_NOTICE}</p>
+                    ) : null}
+                    {copies.length > 0 && textFields.length > 1 ? (
                       <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4, minWidth: 0 }}>
                         الخانة
                         <select
@@ -2252,6 +2293,8 @@ export default function StudioPage() {
                         </select>
                       </label>
                     ) : null}
+                    {copies.length > 0 ? (
+                    <>
                     <button
                       type="button"
                       aria-expanded={!copyFolded[drawerBlock]}
@@ -2289,13 +2332,15 @@ export default function StudioPage() {
                       ))}
                     </div>
                     </div>
-                    <div style={{ borderTop: "1px dashed #E3E7EE", paddingTop: 10, display: "grid", gap: 8 }}>
+                    </>
+                    ) : null}
+                    <div style={{ borderTop: copies.length > 0 ? "1px dashed #E3E7EE" : "none", paddingTop: 10, display: "grid", gap: 8 }}>
                       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472" }}>كتبتي حاجة عجبتك؟ احفظيها في المكتبة وترجعي لها بعدين.</p>
                       <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4, minWidth: 0 }}>
                         القسم اللي هتتحفظ فيه
                         <select
                           aria-label="القسم اللي هتتحفظ فيه"
-                          value={saveSection[drawerBlock] ?? sectionKey}
+                          value={saveSection[drawerBlock] ?? (sectionsWithCopy().includes(sectionKey) ? sectionKey : sectionsWithCopy()[0])}
                           onChange={(event) => setSaveSection((was) => ({ ...was, [drawerBlock]: event.target.value }))}
                           style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
                         >
