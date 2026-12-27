@@ -5,6 +5,7 @@
 // look there, but a refused brain write no longer decides whether the layer counted. Asking for
 // a layer before its predecessors exist is still refused by name.
 import { NextResponse } from "next/server";
+import { aiBinding } from "../../../lib/ai/binding";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
@@ -71,12 +72,8 @@ export async function POST(request: Request) {
     .map((l) => ({ layer: l.key, text: latest.get(l.key)!.text }));
 
   let cfAi: CloudflareAiBinding | undefined;
-  try {
-    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
-    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
-  } catch {
-    cfAi = undefined;
-  }
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
 
   const provider = createProvider(process.env, cfAi);
   const { system, prompt } = buildLayerPrompt(layer, evidence, brain, String((project.data as { product_name: string | null }).product_name ?? ""));

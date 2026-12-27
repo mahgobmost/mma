@@ -8,6 +8,7 @@
 // a blacklisted cliché is not stored, and the answer says what was asked for, written, dropped and
 // stored — plus what was retrieved and how many distinct combinations the batch actually used.
 import { NextResponse } from "next/server";
+import { aiBinding } from "../../../lib/ai/binding";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
@@ -186,12 +187,8 @@ export async function POST(request: Request) {
   const gender: Gender = /(ة|ه)$/.test(productWords[0] ?? "") ? "f" : "m";
 
   let cfAi: CloudflareAiBinding | undefined;
-  try {
-    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
-    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
-  } catch {
-    cfAi = undefined;
-  }
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
   const provider = createProvider(process.env, cfAi);
 
   /** One model call, trimmed: the idea pass and the copy pass both go through here. */

@@ -5,6 +5,7 @@
 // model will not stand behind comes back empty with the reason, and nothing is ever asked of
 // the person in order for the chain to run.
 import { NextResponse } from "next/server";
+import { aiBinding } from "../../../../lib/ai/binding";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
@@ -58,12 +59,8 @@ export async function POST(request: Request) {
   if (missing.length === 0) return NextResponse.json({ ok: true, generated: 0, message: "مفيش حقل مدخلات ناقص." });
 
   let cfAi: CloudflareAiBinding | undefined;
-  try {
-    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
-    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
-  } catch {
-    cfAi = undefined;
-  }
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
 
   const provider = createProvider(process.env, cfAi);
 

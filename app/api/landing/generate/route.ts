@@ -5,6 +5,7 @@
 // slots. The page is stored with the promise it was built from, whether it matched, and the
 // violations found — a page that cannot be stored is a failure carrying its text, not a success.
 import { NextResponse } from "next/server";
+import { aiBinding } from "../../../../lib/ai/binding";
 import { priceConflict, priceNumber } from "../../../../lib/landing/price-conflict";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -69,12 +70,8 @@ export async function POST(request: Request) {
   const campaign: Campaign = { promise, hooks, offerTerms: [], openConflicts: conflicts.length ? conflicts : ["الشحن"] };
 
   let cfAi: CloudflareAiBinding | undefined;
-  try {
-    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
-    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
-  } catch {
-    cfAi = undefined;
-  }
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
   // A provider that cannot be created is a sentence for the merchant, not an empty 500: this threw
   // outside the try below, so the screen showed nothing at all when no model key was configured.
   let provider: ReturnType<typeof createProvider>;
@@ -304,12 +301,8 @@ async function generateFromBrief(
   const assembly = assemblePage(brief);
 
   let cfAi: CloudflareAiBinding | undefined;
-  try {
-    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
-    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
-  } catch {
-    cfAi = undefined;
-  }
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
 
   // The page exists before the model is asked, so a provider that is down or out of quota costs the
   // merchant the phrasing, not the page: what the brief and the library could say is still returned.

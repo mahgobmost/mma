@@ -4,6 +4,7 @@
 // critiqued, the critique must name a weakness and the changes that answer it, and the text that
 // gets stored is the rewrite — v2 — with the critique and improvements kept beside it.
 import { NextResponse } from "next/server";
+import { aiBinding } from "../../../lib/ai/binding";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
@@ -63,12 +64,8 @@ export async function POST(request: Request) {
     .filter((b) => b.value.trim() && b.value !== "null");
 
   let cfAi: CloudflareAiBinding | undefined;
-  try {
-    const ctx = (globalThis as unknown as { __env__?: { AI?: CloudflareAiBinding } }).__env__;
-    if (ctx?.AI && typeof ctx.AI.run === "function") cfAi = ctx.AI;
-  } catch {
-    cfAi = undefined;
-  }
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
   const provider = createProvider(process.env, cfAi);
   const call = async (system: string, prompt: string, maxTokens: number): Promise<string> => {
     const result = await provider.generate({ system, prompt, maxTokens });
