@@ -6,7 +6,8 @@
 //   * the read goes through the server-side reader, because the panel is a browser page and the
 //     catalogue's policy is "the workspace's members read", not "anyone holding the key reads".
 import { NextResponse } from "next/server";
-import { isConfigured } from "../../../../lib/config";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { pickerWorkspace, productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { pageCurrency } from "../../../../lib/landing/pages-list";
@@ -15,8 +16,28 @@ import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/wo
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The session, or nothing. The catalogue belongs to a merchant's store, and this route reads it with
+ * the server's key, so the session is the gate: without one it answered anyone with whatever
+ * workspace it picked, which is the whole catalogue the day the store has products.
+ */
+async function sessionOf(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return null;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const who = await sb.auth.getUser();
+  return who.error || !who.data.user ? null : who.data.user.id;
+}
+
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", products: [] }, { status: 500 });
+  if (!(await sessionOf(request))) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", products: [] }, { status: 401 });
+  }
   const sb = publicReader();
 
   // The picker opens inside a page, so the page decides which store is read — the same workspace the
