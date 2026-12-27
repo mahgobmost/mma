@@ -320,35 +320,35 @@ function OrdersDesk() {
       {error && <p className="eo-error">{error}</p>}
 
       <section className="eo-card">
-        {picked.size > 0 && (
-          <div className="eo-bulk">
-            <span className="eo-bulk-count">{picked.size} العناصر المحددة</span>
-            <div className="eo-bulk-actions">
-              <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => setMenu(menu === "status" ? null : "status")}>
-                <CogIcon /> تحديث حالة الطلب
-              </button>
-              <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={printSelected}>
-                <PrintIcon /> طباعة الطلبات المحددة
-              </button>
-              <button type="button" className="eo-btn eo-btn-outline" disabled title="مفيش ويب هوك متظبط على الأوردرات في الشغل ده">
-                <SendIcon /> اعادة ارسال الطلبات للويب هوك
-              </button>
-              <button type="button" className="eo-btn eo-btn-danger" disabled={busy} onClick={() => void deleteSelected()}>
-                حذف
-              </button>
-            </div>
-            {menu === "status" && (
-              <div className="eo-pop eo-pop-status" role="menu" aria-label="حالة جديدة">
-                {MOVE_TARGETS.map((target) => (
-                  <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>
-                    <span className="eo-dot" style={{ background: orderStateOf(target.key).tone }} />
-                    {target.label}
-                  </button>
-                ))}
-              </div>
-            )}
+        {/* The bar is always there, the way the reference has it: at zero it says so and every action is
+            disabled, so the desk knows what a selection would offer before it makes one. */}
+        <div className="eo-bulk">
+          <span className="eo-bulk-count">العناصر المحددة: {picked.size}</span>
+          <div className="eo-bulk-actions">
+            <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={() => setMenu(menu === "status" ? null : "status")}>
+              <CogIcon /> تحديث حالة الطلب
+            </button>
+            <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={printSelected}>
+              <PrintIcon /> طباعة الطلبات المحددة
+            </button>
+            <button type="button" className="eo-btn eo-btn-outline" disabled title="مفيش ويب هوك متظبط على الأوردرات في الشغل ده">
+              <SendIcon /> اعادة ارسال الطلبات للويب هوك
+            </button>
+            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || picked.size === 0} onClick={() => void deleteSelected()}>
+              حذف
+            </button>
           </div>
-        )}
+          {menu === "status" && (
+            <div className="eo-pop eo-pop-status" role="menu" aria-label="حالة جديدة">
+              {MOVE_TARGETS.map((target) => (
+                <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>
+                  <span className="eo-dot" style={{ background: orderStateOf(target.key).tone }} />
+                  {target.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {note && <p className="eo-note">{note}</p>}
 
