@@ -24,6 +24,8 @@ import { settleHeadlineIndex } from "@/lib/landing/copy";
 import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 
 type Values = Record<string, string | number | boolean | string[]>;
+/** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
+const ZOOM_STEPS = [50, 67, 75, 90, 100, 110, 125, 150, 200];
 const STORAGE_KEY = "brandmind.studio.settings.v1";
 const INSTANCES_KEY = "brandmind.studio.instances.v1";
 
@@ -441,6 +443,9 @@ export default function StudioPage() {
   // canvas must not shrink with it: shrinking is what turns 14px text into something she cannot read
   // while she is editing it.
   const [frozenScale, setFrozenScale] = useState<number | null>(null);
+  // Zoom is the merchant's own choice, and it outranks the automatic fit: a page judged at 67% is a
+  // page nobody looked at properly. `null` means "fit", which is where the editor starts.
+  const [zoom, setZoom] = useState<number | null>(null);
   // A phone is an editor too. Below this width the settings become a sheet at the bottom of the
   // screen and the canvas keeps the top: the preview must never be a full scroll away.
   const [narrow, setNarrow] = useState(false);
@@ -1875,9 +1880,31 @@ export default function StudioPage() {
               {option}
             </button>
           ))}
-          <span style={{ fontSize: 11, color: "#5a6472" }}>
-            {boxWidth ? `معروض ${Math.round((narrow ? 1 : Math.min(1, (boxWidth - 24) / width)) * 100)}%` : ""}
-          </span>
+          {(() => {
+            const fitPercent = boxWidth ? Math.round((narrow ? 1 : Math.min(1, (boxWidth - 24) / width)) * 100) : 100;
+            const shown = zoom ?? fitPercent;
+            const step = (direction: 1 | -1) => {
+              const at = ZOOM_STEPS.findIndex((value) => value >= shown);
+              const from = at === -1 ? ZOOM_STEPS.length - 1 : at;
+              const next = ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, from + direction))];
+              setZoom(next ?? shown);
+            };
+            return (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 2, border: "1px solid #cfd6e4", borderRadius: 8, padding: 2 }} role="group" aria-label="تكبير المعاينة">
+                <button type="button" onClick={() => step(-1)} aria-label="تصغير" title="تصغير" style={{ width: 30, height: 30, border: "none", background: "#fff", borderRadius: 6, font: "inherit", fontSize: 16, cursor: "pointer" }}>−</button>
+                <span style={{ minWidth: 44, textAlign: "center", fontSize: 12, color: "#343A40", direction: "ltr" }}>{shown}%</span>
+                <button type="button" onClick={() => step(1)} aria-label="تكبير" title="تكبير" style={{ width: 30, height: 30, border: "none", background: "#fff", borderRadius: 6, font: "inherit", fontSize: 16, cursor: "pointer" }}>+</button>
+                <button
+                  type="button"
+                  onClick={() => setZoom(null)}
+                  aria-pressed={zoom === null}
+                  style={{ padding: "0 8px", height: 30, border: "none", borderRadius: 6, background: zoom === null ? "#EEF4FF" : "#fff", color: "#00163A", font: "inherit", fontSize: 12, cursor: "pointer" }}
+                >
+                  ملاءمة
+                </button>
+              </div>
+            );
+          })()}
           <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
           <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "#00163A", display: "inline-flex", alignItems: "center", minHeight: 44, paddingInline: 8 }}>افتح المعاينة في تاب</a>
         </div>
@@ -1890,14 +1917,14 @@ export default function StudioPage() {
         {dropZone("start", "أضف قسمًا ثابت أعلى الهيدر")}
         <div
           ref={previewRef}
-          style={{ background: "#fff", borderRadius: 14, padding: narrow ? 0 : 10, overflowX: narrow || frozenScale ? "auto" : "hidden", overflowY: "hidden" }}
+          style={{ background: "#fff", borderRadius: 14, padding: narrow ? 0 : 10, overflowX: narrow || frozenScale || zoom !== null ? "auto" : "hidden", overflowY: "hidden" }}
         >
           {(() => {
             const frameHeight = 760;
             // A phone shows the page at its real size: shrinking a 390 page to 86% turns 13px into
             // 11px and the merchant is judging a page nobody will see. Desktop still fits the frame.
             const fitScale = narrow ? 1 : boxWidth ? Math.min(1, (boxWidth - 24) / width) : 1;
-            const scale = frozenScale ?? fitScale;
+            const scale = zoom !== null ? zoom / 100 : (frozenScale ?? fitScale);
             // The frame on top is the page as it is now: it stays transparent until its own document
             // has loaded, and the frame underneath is the last one that did. A slow preview therefore
             // shows the previous page instead of a white rectangle.
