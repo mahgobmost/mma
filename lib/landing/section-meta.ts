@@ -28,6 +28,13 @@ export type SectionMeta = {
   group: SectionGroup;
   icon: string;
   /**
+   * How this section stands against the reference editor's library, as measured on their live
+   * editor: `match` is the same section under their own name, `partial` covers part of one of theirs,
+   * and `extra` is a section they do not have at all. It decides the name and the small badge on the
+   * card, so a merchant is never told he has a product grid he does not have.
+   */
+  reference: "match" | "partial" | "extra";
+  /**
    * The settings this section ships with, in the schema's own keys. A section with no control of its
    * own carries an empty object rather than a borrowed one: the settings that shape it are the
    * merchant's text fields, and pretending otherwise would put a dead control on the card.
@@ -40,6 +47,7 @@ export const SECTION_META: SectionMeta[] = [
     key: "hero",
     label: "أول شاشة",
     group: "images",
+    reference: "partial",
     icon: "🖼",
     defaults: { hero: "full", gallery: "thumbs", heroImage: 0, heroAlign: "right", showRating: true, showWasPrice: true, showTrustLine: true, showCountdown: true, showStock: true, offerEndsAt: "" },
   },
@@ -47,6 +55,7 @@ export const SECTION_META: SectionMeta[] = [
     key: "offer",
     label: "العرض والسعر",
     group: "commerce",
+    reference: "partial",
     icon: "🏷",
     defaults: { showStock: true, showCountdown: true, showBadge: true },
   },
@@ -54,6 +63,7 @@ export const SECTION_META: SectionMeta[] = [
     key: "video",
     label: "فيديو المنتج",
     group: "images",
+    reference: "extra",
     icon: "🎬",
     defaults: { video: "", videoPoster: "" },
   },
@@ -61,31 +71,35 @@ export const SECTION_META: SectionMeta[] = [
     key: "features",
     label: "المميزات",
     group: "texts",
+    reference: "partial",
     icon: "✦",
     defaults: { featuresColumns: 2, cta: "sticky" },
   },
-  { key: "box", label: "إيه اللي في العلبة", group: "texts", icon: "📦", defaults: {} },
-  { key: "specs", label: "المواصفات", group: "texts", icon: "📋", defaults: {} },
+  { key: "box", label: "إيه اللي في العلبة", group: "texts", reference: "partial", icon: "📦", defaults: {} },
+  { key: "specs", label: "المواصفات", group: "texts", reference: "partial", icon: "📋", defaults: {} },
   {
     key: "proof",
     label: "الدليل والتقييمات",
     group: "texts",
+    reference: "extra",
     icon: "⭐",
     defaults: { proof: "rating", showRating: true },
   },
-  { key: "trust", label: "الضمان والثقة", group: "texts", icon: "🛡", defaults: {} },
+  { key: "trust", label: "الضمان والثقة", group: "texts", reference: "extra", icon: "🛡", defaults: {} },
   {
     key: "order",
     label: "فورم الطلب",
     group: "commerce",
+    reference: "extra",
     icon: "🛒",
     defaults: { checkout: "one", askAddress: true },
   },
-  { key: "faq", label: "الأسئلة", group: "texts", icon: "❓", defaults: { faq: "accordion" } },
+  { key: "faq", label: "الأسئلة الشائعة", group: "texts", reference: "match", icon: "❓", defaults: { faq: "accordion" } },
   {
     key: "upsell",
     label: "ترقية وعرض إضافي",
     group: "commerce",
+    reference: "extra",
     icon: "➕",
     defaults: { upsellName: "", upsellPrice: "", upsellHref: "" },
   },
@@ -93,10 +107,11 @@ export const SECTION_META: SectionMeta[] = [
     key: "compare",
     label: "مقارنة الباقات",
     group: "commerce",
+    reference: "extra",
     icon: "⚖",
     defaults: { compareColumn: "unit", showSinglePiece: true },
   },
-  { key: "policy", label: "الشحن والسياسات", group: "texts", icon: "📄", defaults: { policy: "accordion" } },
+  { key: "policy", label: "الشحن والسياسات", group: "texts", reference: "extra", icon: "📄", defaults: { policy: "accordion" } },
 ];
 
 export const SECTION_META_MAP: Record<string, SectionMeta> = Object.fromEntries(SECTION_META.map((entry) => [entry.key, entry]));

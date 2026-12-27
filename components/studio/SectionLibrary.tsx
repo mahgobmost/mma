@@ -85,7 +85,14 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const isOpen = (group: string, _holdsOnPage: boolean): boolean => folded[group] ?? true;
 
-  const section = (key: string, group: string, label: string, defaults: Record<string, string | number | boolean | string[]>, present: boolean) => (
+  const section = (
+    key: string,
+    group: string,
+    label: string,
+    defaults: Record<string, string | number | boolean | string[]>,
+    present: boolean,
+    reference?: "match" | "partial" | "extra",
+  ) => (
     <div
       key={key}
       draggable
@@ -102,6 +109,11 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
       <button type="button" onClick={() => onOpen(key)} style={{ border: "none", background: "transparent", font: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start", padding: 0, cursor: "pointer", color: "#111827" }}>
         {label}
       </button>
+      {reference === "extra" ? (
+        // Their library has no section like this one. Saying so on the card is cheaper than a merchant
+        // looking for it there and concluding one of the two editors is broken.
+        <span style={{ fontSize: 10, color: "#8892a4", lineHeight: 1.3 }}>مش موجود عند إيزي أوردر</span>
+      ) : null}
       {present ? (
         <button type="button" aria-label={`شيل ${label}`} onClick={() => onRemove(key)} style={{ ...action, color: "#0b7a3b", borderColor: "#BBE9CB" }}>
           على الصفحة · شيله
@@ -149,7 +161,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen }: Props
             </button>
             {open ? (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "4px 0 8px" }}>
-                {entries.map((entry) => section(entry.key, entry.group, entry.label, entry.defaults, on.has(entry.key)))}
+                {entries.map((entry) => section(entry.key, entry.group, entry.label, entry.defaults, on.has(entry.key), entry.reference))}
               </div>
             ) : null}
           </div>
