@@ -94,14 +94,9 @@ export const SECTION_COPY_LIBRARY: Record<SectionKey, SectionCopy[]> = {
     line("سطر: طلب سهل", "اكتبي اسمك ورقمك وهنكلمك نأكد الطلب"),
     line("سطر: اختيارك", "اختاري اللي يناسبك وإحنا نوصله لحد باب البيت"),
   ]),
-  offer: build("offer", [
-    title("عنوان: اختاري الكمية", "اختاري الكمية اللي تناسبك"),
-    line("سطر: القطعة الواحدة", "القطعة الواحدة"),
-    line("سطر: قطعتين", "قطعتين"),
-    line("سطر: تلات قطع", "تلات قطع"),
-    line("سطر: السعر بيتحسب", "السعر بيتحسب على طول مع كل اختيار"),
-    line("سطر: الشحن حسب المحافظة", "الشحن بيتحسب حسب المحافظة"),
-  ]),
+  // The offer block owns no text field: its labels come from the merchant's own packages and their
+  // prices, so a suggested sentence here would be a control with nowhere to go. No copies.
+  offer: [],
   products: build("products", [
     title("عنوان: منتجات تانية", "منتجات تانية"),
     title("عنوان: الأكثر طلبًا", "الأكثر طلبًا"),
