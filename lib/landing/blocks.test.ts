@@ -59,6 +59,13 @@ const PRECONDITION: Record<string, Values> = {
   hero: { offerEndsAt: "2099-12-31" },
   offer: { offerEndsAt: "2099-12-31" },
   upsell: { upsellName: "منتج تاني", upsellHref: "https://example.invalid/other" },
+  // The new sections draw nothing until they are given something, so their second control is measured
+  // with the first one already filled: a caption needs a picture, a list needs a product.
+  image: { imageUrl: "https://example.invalid/pic.jpg" },
+  slider: { sliderUrls: "https://example.invalid/a.jpg" },
+  products: { products: [{ id: "p1", name: "منتج", price: 100, salePrice: null, displayedPrice: 100, currency: "EGP", imageUrl: "https://example.invalid/p.jpg", productUrl: "https://example.invalid/p", active: true }] as unknown as string[] },
+  productList: { products: [{ id: "p1", name: "منتج", price: 100, salePrice: null, displayedPrice: 100, currency: "EGP", imageUrl: "https://example.invalid/p.jpg", productUrl: "https://example.invalid/p", active: true }] as unknown as string[] },
+  featured: { products: [{ id: "p1", name: "منتج", price: 100, salePrice: null, displayedPrice: 100, currency: "EGP", imageUrl: "https://example.invalid/p.jpg", productUrl: "https://example.invalid/p", active: true }] as unknown as string[] },
 };
 
 const baseFor = (key: string): Values => ({ ...defaults, ...(PRECONDITION[key] ?? {}) });
