@@ -67,7 +67,7 @@ const ALLOWED: Record<CodStatus, CodStatus[]> = {
   // `new → shipped` is real: a desk that never makes the confirmation call still hands the parcel to
   // the courier, and a waybill recorded on a fresh order has to be able to say so. It is not a
   // shortcut around `confirmed` — the row simply never had one.
-  new: ["confirmed", "preparing", "cancelled"],
+  new: ["confirmed", "preparing", "shipped", "cancelled"],
   confirmed: ["preparing", "awaiting_shipment", "shipped", "cancelled"],
   preparing: ["awaiting_shipment", "shipped", "cancelled"],
   awaiting_shipment: ["shipped", "shipment_returned", "cancelled"],

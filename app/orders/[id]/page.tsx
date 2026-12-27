@@ -528,7 +528,10 @@ function WhatsIcon() {
 // border, 13.5px/600 section titles, 12.5px grey labels beside 13px values.
 const DETAIL_CSS = `
 .eo-d { display: flex; flex-direction: column; gap: 12px; color: #303030; }
-.eo-d-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* The reference puts the order number and its two states on the right and the three actions on the
+   left. The markup keeps the title first (it is what the page is about); row-reverse puts the title on
+   the right where the reference has it. */
+.eo-d-top { display: flex; flex-direction: row-reverse; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .eo-d-actions { display: flex; gap: 8px; align-items: center; }
 .eo-d-more { position: relative; }
 .eo-d-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid #CDD5DF; background: #fff; color: #303030; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; font-family: inherit; }

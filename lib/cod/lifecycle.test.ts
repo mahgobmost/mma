@@ -112,8 +112,16 @@ describe("the stamp a move writes", () => {
     expect(isArrived("shipped")).toBe(false);
   });
 
+  it("still lets a desk hand a fresh order to the courier without the confirmation call", () => {
+    // The state the order is born in can go straight to the courier: a desk that never makes the
+    // confirmation call still ships, and a waybill recorded on a fresh order has to be able to say so.
+    // This move existed before the vocabulary grew to eleven states, and it must not disappear again.
+    expect(transitionProblem("new", "shipped")).toBeNull();
+    expect(nextStatuses("new")).toContain("shipped");
+  });
+
   it("offers only the moves the machine allows from here", () => {
-    expect(nextStatuses("new")).toEqual(["confirmed", "preparing", "cancelled"]);
+    expect(nextStatuses("new")).toEqual(["confirmed", "preparing", "shipped", "cancelled"]);
     expect(nextStatuses("shipped")).toEqual(["delivered", "shipment_returned", "return_requested"]);
     expect(nextStatuses("delivered")).toEqual(["returned"]);
     expect(nextStatuses("canceled")).toEqual([]);
