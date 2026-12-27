@@ -96,6 +96,16 @@ export const BLOCKS: Block[] = [
     ],
   },
   {
+    key: "text",
+    label: "نص متقدم",
+    controls: ["textTitle", "textBody", "h2Size"],
+    advanced: [],
+    suggestions: [
+      { label: "عنوان «تفاصيل المنتج»", set: { textTitle: "تفاصيل المنتج" } },
+      { label: "عنوان «ليه ده مناسب لك»", set: { textTitle: "ليه ده مناسب لك" } },
+    ],
+  },
+  {
     key: "specs",
     label: "المواصفات",
     controls: ["x_features_specs_title", "h2Size", "h2Color"],

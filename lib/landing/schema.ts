@@ -214,6 +214,9 @@ export const FIELDS: Field[] = [
   { key: "t_faq4q", label: "سؤال ٤", group: "text", type: "text", value: "" },
   { key: "t_faq4a", label: "جواب ٤", group: "text", type: "text", value: "" },
   { key: "t_closing", label: "سطر الإغلاق قبل الفوتر", group: "text", type: "text", value: "" },
+  // The free text block: the merchant's own words, in his own paragraphs, with nothing generated.
+  { key: "textTitle", label: "عنوان قسم النص", group: "text", type: "text", value: "" },
+  { key: "textBody", label: "نص القسم (سطر فاضي بين الفقرات)", group: "text", type: "text", value: "" },
   { key: "showDemoBadge", label: "إظهار شارة «نموذج توضيحي»", group: "text", type: "toggle", value: true },
   { key: "subheadIndex", label: "السطر الفرعي", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },
   { key: "offerIndex", label: "وصف العرض", group: "content", type: "range", min: 0, max: 5, step: 1, unit: "نسخة", value: 0 },

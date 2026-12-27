@@ -71,7 +71,16 @@ describe("the section catalogue the editor's library reads", () => {
 
   it("names a section that is actually on the page, once it is in the order", () => {
     const slots = copy;
-    const html = renderLanding(facts, slots, bankFromSlots(slots, facts), { order: [...SECTION_KEYS], video: "https://example.invalid/clip.mp4", upsellName: "منتج تاني", upsellHref: "https://example.invalid/other" }).html;
+    const html = renderLanding(facts, slots, bankFromSlots(slots, facts), {
+      order: [...SECTION_KEYS],
+      video: "https://example.invalid/clip.mp4",
+      upsellName: "منتج تاني",
+      upsellHref: "https://example.invalid/other",
+      // A block that only exists once the merchant wrote something in it: the free text block draws
+      // nothing when it is empty, so the test hands it its own words the way the merchant would.
+      textTitle: "عنوان",
+      textBody: "فقرة أولى\n\nفقرة ثانية",
+    }).html;
     for (const entry of SECTION_CATALOG) {
       // The page marks every block it draws with its section key; a catalogue row whose key never
       // reaches the page is a card that would drop nothing.

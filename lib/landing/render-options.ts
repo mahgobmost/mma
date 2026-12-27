@@ -76,6 +76,9 @@ export type RenderOptions = {
   closingIndex: number;
   video?: string | null;
   videoPoster?: string | null;
+  /** The free text block: the merchant's own title and paragraphs. Empty means no block at all. */
+  textTitle?: string | null;
+  textBody?: string | null;
   fontSize?: number;
   radius?: number;
   bgColor?: string;
@@ -223,6 +226,8 @@ export const DEFAULT_OPTIONS: RenderOptions = {
   closingIndex: 0,
   video: null,
   videoPoster: null,
+  textTitle: null,
+  textBody: null,
   offerLayout: "wide",
   specsLayout: "table",
   trustLayout: "strip",
@@ -640,6 +645,19 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
   ${(facts.warranty ?? "").trim() || warrantyLines.length ? `<div class="dblock"><h3>${esc(T("details.warranty_title"))}</h3>${(facts.warranty ?? "").trim() ? `<p style="margin:0 0 6px">${esc(facts.warranty)}</p>` : ""}${warrantyLines.length ? `<ul class="dlist">${warrantyLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</div>` : ""}
   ${o.cta === "repeated" ? `<p style="margin-top:14px"><a class="btn" href="#order">${cta(2)}</a></p>` : ""}
 </section>`;
+    })(),
+    text: (() => {
+      const title = String(o.textTitle ?? "").trim();
+      const body = String(o.textBody ?? "").trim();
+      // An empty block is no block: a section with nothing in it is a hole in the page, not a section.
+      if (!title && !body) return "";
+      const paras = body
+        .split(/\n\s*\n/)
+        .map((para) => para.trim())
+        .filter(Boolean)
+        .map((para) => `<p>${esc(para).replace(/\n/g, "<br>")}</p>`)
+        .join("");
+      return `<section class="textblock"><div class="wrap">${title ? `<h2>${esc(title)}</h2>` : ""}${paras}</div></section>`;
     })(),
     box:
       o.boxLayout === "checklist"
@@ -1061,6 +1079,10 @@ ${typeCss}
 .upsell .upprice{font-weight:800;color:var(--priceNow)}
 .upsell .btn{margin:0}
 @media(min-width:760px){.upsell .upcard{flex-direction:row;align-items:center;justify-content:space-between}.upsell .btn{width:auto;padding:0 18px}}
+.textblock{padding:34px 0;border-top:1px solid var(--line)}
+.textblock h2{font-size:1.35em;line-height:1.5;margin:0 0 12px;color:var(--ink)}
+.textblock p{margin:0 0 12px;color:var(--ink)}
+.textblock p:last-child{margin-bottom:0}
 .demobadge{position:relative;z-index:3;background:transparent;color:var(--demobadgeInk);font-size:11px;font-weight:600;text-align:center;padding:6px 10px;letter-spacing:.2px}
 </style>
 ${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}

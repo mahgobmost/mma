@@ -5,7 +5,7 @@
 // browser pulling the page builder in behind them. `SECTION_KEYS`, `SECTION_CATALOG` and the renderer
 // all come from here.
 
-export const SECTION_META_KEYS = ["hero", "offer", "video", "features", "box", "specs", "proof", "trust", "order", "faq", "upsell", "compare", "policy"] as const;
+export const SECTION_META_KEYS = ["hero", "offer", "video", "features", "text", "box", "specs", "proof", "trust", "order", "faq", "upsell", "compare", "policy"] as const;
 
 export type SectionKey = (typeof SECTION_META_KEYS)[number];
 
@@ -74,6 +74,14 @@ export const SECTION_META: SectionMeta[] = [
     reference: "partial",
     icon: "✦",
     defaults: { featuresColumns: 2, cta: "sticky" },
+  },
+  {
+    key: "text",
+    label: "نص متقدم",
+    group: "texts",
+    icon: "✍",
+    reference: "match",
+    defaults: { textTitle: "", textBody: "" },
   },
   { key: "box", label: "إيه اللي في العلبة", group: "texts", reference: "partial", icon: "📦", defaults: {} },
   { key: "specs", label: "المواصفات", group: "texts", reference: "partial", icon: "📋", defaults: {} },
