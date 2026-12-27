@@ -14,6 +14,19 @@ import { LAYERS, buildLayerPrompt, missingPrerequisites, type LayerKey } from ".
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The newest row per layer is that layer's current output: a layer can be re-run, and the chain
+ * should read the latest thinking, not the first attempt. It is a pure index, and it lives outside
+ * the handler so the handler reads as what it does: read, ask the model, write.
+ */
+function latestPerLayer(rows: Array<{ layer: LayerKey; body: string; created_at: string }>): Map<LayerKey, { text: string; at: string }> {
+  const latest = new Map<LayerKey, { text: string; at: string }>();
+  for (const row of rows) {
+    if (!latest.has(row.layer) && String(row.body ?? "").trim()) latest.set(row.layer, { text: row.body, at: row.created_at });
+  }
+  return latest;
+}
+
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
@@ -49,12 +62,7 @@ export async function POST(request: Request) {
   if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: brainRead.error.message }, { status: 400 });
   if (layerRead.error) return NextResponse.json({ ok: false, code: "layers_read_failed", message: layerRead.error.message }, { status: 400 });
 
-  // The newest row per layer is that layer's current output: a layer can be re-run, and the
-  // chain should read the latest thinking, not the first attempt.
-  const latest = new Map<LayerKey, { text: string; at: string }>();
-  for (const row of (layerRead.data ?? []) as Array<{ layer: LayerKey; body: string; created_at: string }>) {
-    if (!latest.has(row.layer) && String(row.body ?? "").trim()) latest.set(row.layer, { text: row.body, at: row.created_at });
-  }
+  const latest = latestPerLayer((layerRead.data ?? []) as Array<{ layer: LayerKey; body: string; created_at: string }>);
   const done = Array.from(latest.keys());
   const missing = missingPrerequisites(layer, done);
   if (missing.length) {
