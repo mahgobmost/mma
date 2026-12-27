@@ -99,6 +99,21 @@ export async function POST(request: Request) {
 
   const total = Math.round(unit * quantity + rate.price);
 
+  // What the visit itself tells us, so the order's detail page can say where it came from instead of
+  // leaving four rows blank. The country and the address come from the edge the request landed on;
+  // the referrer is the only honest source for "came from". Nothing here is inferred when the header
+  // is absent — the column stays null and the screen says «مش متسجل».
+  const header = (name: string) => (request.headers.get(name) ?? "").trim();
+  const country = header("cf-ipcountry").toLowerCase();
+  const clientIp = header("cf-connecting-ip") || (header("x-forwarded-for").split(",")[0] ?? "").trim();
+  let referrerHost = "";
+  try {
+    const referrer = header("referer");
+    if (referrer) referrerHost = new URL(referrer).host;
+  } catch {
+    referrerHost = "";
+  }
+
   // No returning clause: reading the row back needs a select policy, and a visitor placing an order
   // has no business reading orders. The insert alone is the proof the order landed.
   const written = await sb.from("landing_orders").insert({
@@ -113,6 +128,10 @@ export async function POST(request: Request) {
     total,
     ...(notes ? { notes } : {}),
     ...(rate.recorded ? { shipping: Math.round(rate.price) } : {}),
+    ...(country ? { ip_country: country } : {}),
+    ...(clientIp ? { ip: clientIp } : {}),
+    ...(referrerHost ? { session_source: referrerHost } : {}),
+    first_seen_at: new Date().toISOString(),
   });
   if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
 

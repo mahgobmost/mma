@@ -10,26 +10,56 @@
 // - `returned` is the parcel coming back, whether it was refused at the door or returned later.
 //   A refusal is a return, not a cancellation: the shipping was already paid for.
 
-export const COD_STATUSES = ["new", "confirmed", "shipped", "delivered", "returned", "cancelled"] as const;
+// The states are the ones the reference platform shows in its orders strip, in its order: an order
+// is under review, confirmed, being prepared, waiting for the courier, on its way, delivered, or it
+// ended as a cancellation, a return from shipping, a customer-requested return, a return in
+// progress, or a completed return. Six of those are new here; the labels are the reference's own.
+export const COD_STATUSES = [
+  "new",
+  "confirmed",
+  "preparing",
+  "awaiting_shipment",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "shipment_returned",
+  "return_requested",
+  "returning",
+  "returned",
+] as const;
 export type CodStatus = (typeof COD_STATUSES)[number];
 
 export const STATUS_LABELS: Record<CodStatus, string> = {
-  new: "جديد",
-  confirmed: "مؤكد",
-  shipped: "اتشحن",
-  delivered: "اتسلّم",
-  returned: "رجع",
-  cancelled: "ملغي",
+  new: "تحت المراجعة",
+  confirmed: "تم التأكيد",
+  preparing: "قيد التجهيز للشحن",
+  awaiting_shipment: "بانتظار الشحن",
+  shipped: "قيد التوصيل",
+  delivered: "تم التوصيل",
+  cancelled: "تم الغاء الطلب",
+  shipment_returned: "مرتجع من الشحن",
+  return_requested: "العميل طلب الارجاع",
+  returning: "جاري الارجاع",
+  returned: "تم الارجاع",
 };
 
-/** Where a move into this status is recorded. `new` is the state an order is born in, so it has none. */
+/**
+ * Where a move into this status is recorded on the order row. `new` is the state an order is born
+ * in, so it has none; the four states the row has no column for are recorded in the parcel's trail
+ * (`order_tracking_events`) by the route, which is the only history that ever claimed to be complete.
+ */
 const STAMP_FIELD: Record<CodStatus, string | null> = {
   new: null,
   confirmed: "confirmed_at",
+  preparing: null,
+  awaiting_shipment: null,
   shipped: "shipped_at",
   delivered: "delivered_at",
-  returned: "returned_at",
   cancelled: "cancelled_at",
+  shipment_returned: null,
+  return_requested: null,
+  returning: null,
+  returned: "returned_at",
 };
 
 /** What may follow what. A move not listed is refused with both ends named. */
@@ -37,9 +67,16 @@ const ALLOWED: Record<CodStatus, CodStatus[]> = {
   // `new → shipped` is real: a desk that never makes the confirmation call still hands the parcel to
   // the courier, and a waybill recorded on a fresh order has to be able to say so. It is not a
   // shortcut around `confirmed` — the row simply never had one.
-  new: ["confirmed", "shipped", "cancelled"],
-  confirmed: ["shipped", "cancelled"],
-  shipped: ["delivered", "returned"],
+  new: ["confirmed", "preparing", "cancelled"],
+  confirmed: ["preparing", "awaiting_shipment", "shipped", "cancelled"],
+  preparing: ["awaiting_shipment", "shipped", "cancelled"],
+  awaiting_shipment: ["shipped", "shipment_returned", "cancelled"],
+  // A parcel the courier brings back is either re-sent or closed as a return; a return the customer
+  // asked for starts a return in progress, and a delivery can still end as a return later.
+  shipped: ["delivered", "shipment_returned", "return_requested"],
+  shipment_returned: ["shipped", "returned"],
+  return_requested: ["returning", "delivered"],
+  returning: ["returned"],
   delivered: ["returned"],
   returned: [],
   cancelled: [],
@@ -53,23 +90,38 @@ const ALLOWED: Record<CodStatus, CodStatus[]> = {
 const ALIASES: Record<string, CodStatus> = {
   new: "new",
   جديد: "new",
+  "تحت المراجعة": "new",
   confirmed: "confirmed",
   مؤكد: "confirmed",
   "تم التأكيد": "confirmed",
+  preparing: "preparing",
+  "قيد التجهيز للشحن": "preparing",
+  awaiting_shipment: "awaiting_shipment",
+  "بانتظار الشحن": "awaiting_shipment",
   shipped: "shipped",
   "تم الشحن": "shipped",
+  "قيد التوصيل": "shipped",
   delivered: "delivered",
   "تم التسليم": "delivered",
+  "تم التوصيل": "delivered",
   "مسلّم": "delivered",
   "مسلم": "delivered",
   returned: "returned",
   "مرتجع": "returned",
+  "تم الارجاع": "returned",
   refused: "returned",
   "مرفوض": "returned",
   cancelled: "cancelled",
   canceled: "cancelled",
   "ملغي": "cancelled",
   "ملغى": "cancelled",
+  "تم الغاء الطلب": "cancelled",
+  shipment_returned: "shipment_returned",
+  "مرتجع من الشحن": "shipment_returned",
+  return_requested: "return_requested",
+  "العميل طلب الارجاع": "return_requested",
+  returning: "returning",
+  "جاري الارجاع": "returning",
 };
 
 export function normalizeStatus(raw: string): CodStatus | null {
@@ -116,9 +168,9 @@ export function isOpen(status: CodStatus): boolean {
   return ALLOWED[status].length > 0;
 }
 
-/** The statuses a shipped parcel can end in — the denominator of the delivery rate. */
+/** The statuses a parcel that left the desk can end in — the denominator of the delivery rate. */
 export function isArrivalPending(status: CodStatus): boolean {
-  return status === "shipped";
+  return status === "shipped" || status === "awaiting_shipment" || status === "preparing" || status === "shipment_returned";
 }
 
 export function isArrived(status: CodStatus): boolean {

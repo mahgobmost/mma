@@ -8,7 +8,7 @@ import { Shell } from "@/components/shell";
 import { Card, Stat } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
-import { STATUS_LABELS } from "@/lib/cod/lifecycle";
+import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 
 type OrderRow = CodOrder & { id: string };
 
@@ -103,18 +103,22 @@ function CodPage() {
             >
               <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
                 <Stat label="أوردرات مسجّلة" value={show(report.placed, "count")} hint="آخر ٩٠ يوم" />
-                <Stat label="اتأكدت" value={show(report.rates.confirmation, "percent")} hint={`${report.counts.confirmed + report.counts.shipped + report.counts.delivered + report.counts.returned} أوردر`} />
+                <Stat
+                  label="اتأكدت"
+                  value={show(report.rates.confirmation, "percent")}
+                  hint={`${report.counts.confirmed + report.counts.preparing + report.counts.awaiting_shipment + report.counts.shipped + report.counts.delivered + report.counts.shipment_returned + report.counts.return_requested + report.counts.returning + report.counts.returned} أوردر`}
+                />
                 <Stat
                   label="اتسلّمت"
                   value={show(report.rates.delivery, "percent")}
-                  hint={`${report.counts.delivered} من ${report.counts.shipped + report.counts.delivered + report.counts.returned} خرجوا`}
+                  hint={`${report.counts.delivered} من ${report.counts.shipped + report.counts.delivered + report.counts.returned + report.counts.shipment_returned} خرجوا`}
                   tone={report.rates.delivery !== null && report.rates.delivery < 60 ? "bad" : undefined}
                 />
                 <Stat label="رجعت" value={show(report.rates.returns, "percent")} hint={`${report.counts.returned} أوردر رجع`} tone={report.rates.returns !== null && report.rates.returns > 20 ? "warn" : undefined} />
                 {weakest && <Stat label="أضعف خط" value={`${weakest.rate}%`} hint={weakest.step} tone="warn" />}
               </div>
               <div style={{ display: "grid", gap: 6, marginTop: 12, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>
-                {(["new", "confirmed", "shipped", "delivered", "returned", "cancelled"] as const).map((status) => (
+                {COD_STATUSES.map((status) => (
                   <div key={status} className="text-sm" style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--surface)" }}>
                     <span>{STATUS_LABELS[status]}</span>
                     <strong>{report.counts[status]}</strong>

@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
-  let body: { orderId?: string; status?: string; courier?: string; codCollected?: number };
+  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -30,8 +30,13 @@ export async function POST(request: Request) {
 
   const orderId = String(body.orderId ?? "").trim();
   const requested = String(body.status ?? "").trim();
+  const requestedPayment = String(body.paymentStatus ?? "").trim();
   if (!orderId) return NextResponse.json({ ok: false, code: "missing_order", message: "محتاج رقم الأوردر." }, { status: 400 });
-  if (!requested) return NextResponse.json({ ok: false, code: "missing_status", message: "محتاج الحالة الجديدة." }, { status: 400 });
+  // A payment state and an order state are two different questions about the same order. A call may
+  // ask one, the other, or both; a call that asks neither is a mistake and is named as one.
+  if (!requested && !requestedPayment) {
+    return NextResponse.json({ ok: false, code: "missing_status", message: "محتاج الحالة الجديدة." }, { status: 400 });
+  }
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -45,6 +50,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
   }
 
+  // The money side. Its five states are the reference's own, and a value outside them is refused here
+  // as well as at the database, so a typo cannot invent a sixth state no tab would ever show.
+  const PAYMENT_STATES = ["unpaid", "paid", "payment_failed", "refund_pending", "refunded"];
+  if (requestedPayment && !PAYMENT_STATES.includes(requestedPayment)) {
+    return NextResponse.json(
+      { ok: false, code: "unknown_payment_status", message: `حالة الدفع «${requestedPayment}» مش معروفة. الحالات: ${PAYMENT_STATES.join(" · ")}` },
+      { status: 400 },
+    );
+  }
+  if (!requested) {
+    const payWrite = await sb.from("landing_orders").update({ payment_status: requestedPayment }).eq("id", orderId).select("id,payment_status");
+    if (payWrite.error) return NextResponse.json({ ok: false, code: "payment_write_failed", message: payWrite.error.message }, { status: 400 });
+    if (!payWrite.data || payWrite.data.length === 0) {
+      return NextResponse.json({ ok: false, code: "order_not_found", message: "مفيش أوردر بالرقم ده، أو مش من حقك تعدله." }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, orderId, paymentStatus: requestedPayment });
+  }
+
   const problem = transitionProblem(current.status, requested);
   if (problem) return NextResponse.json({ ok: false, ...problem, from: current.status, to: requested }, { status: 409 });
 
@@ -52,6 +75,7 @@ export async function POST(request: Request) {
   if (!target) return NextResponse.json({ ok: false, code: "unknown_status", message: requested }, { status: 400 });
 
   const patch: Record<string, unknown> = { status: target };
+  if (requestedPayment) patch.payment_status = requestedPayment;
   const stamp = stampField(target);
   if (stamp) patch[stamp] = new Date().toISOString();
   // Every shipping is an attempt: the second one costs a second shipping fee, and that is exactly
@@ -89,5 +113,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: true });
+  return NextResponse.json({ ok: true, orderId, from: current.status, to: target, paymentStatus: requestedPayment || undefined, wrote: Object.keys(patch), tracking: true });
 }

@@ -54,7 +54,20 @@ export type CodReport = {
   missing: Array<{ what: string; reason: string }>;
 };
 
-const EMPTY_COUNTS: Counts = { new: 0, confirmed: 0, shipped: 0, delivered: 0, returned: 0, cancelled: 0, unknown: 0 };
+const EMPTY_COUNTS: Counts = {
+  new: 0,
+  confirmed: 0,
+  preparing: 0,
+  awaiting_shipment: 0,
+  shipped: 0,
+  delivered: 0,
+  cancelled: 0,
+  shipment_returned: 0,
+  return_requested: 0,
+  returning: 0,
+  returned: 0,
+  unknown: 0,
+};
 
 function pct(part: number, whole: number): number | null {
   if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
@@ -113,10 +126,23 @@ export function codReport(
     });
   }
 
-  const pastConfirmation = counts.confirmed + counts.shipped + counts.delivered + counts.returned;
+  // Everything that got past the confirmation call, in the vocabulary the desk uses now: preparing,
+  // waiting for the courier, on its way, delivered, and every way a parcel comes back.
+  const pastConfirmation =
+    counts.confirmed +
+    counts.preparing +
+    counts.awaiting_shipment +
+    counts.shipped +
+    counts.delivered +
+    counts.shipment_returned +
+    counts.return_requested +
+    counts.returning +
+    counts.returned;
   const confirmation = placed > 0 ? pct(pastConfirmation, placed) : null;
 
-  const arrivals = counts.shipped + counts.delivered + counts.returned;
+  // A parcel that left the desk and ended either way. One that came back from shipping is an arrival
+  // that failed, so it belongs in the denominator, not in the in-flight pile.
+  const arrivals = counts.shipped + counts.delivered + counts.returned + counts.shipment_returned;
   const delivery = arrivals > 0 ? pct(counts.delivered, arrivals) : null;
   if (placed > 0 && arrivals === 0) {
     missing.push({
@@ -125,7 +151,7 @@ export function codReport(
     });
   }
 
-  const returnsBase = counts.delivered + counts.returned;
+  const returnsBase = counts.delivered + counts.returned + counts.shipment_returned;
   const returns = returnsBase > 0 ? pct(counts.returned, returnsBase) : null;
 
   const deliveredTotals = known

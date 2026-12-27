@@ -1,30 +1,60 @@
 "use client";
-// One order, the way the desk needs it: who, where, how much, and the one thing you do next — change
-// its status. Every field is the row's own; nothing here is computed from a guess.
-import { useCallback, useEffect, useState } from "react";
+// One order, in the reference's own arrangement: the number and its two states at the top right, the
+// three actions at the top left, then a wide column (products · payment · notes) beside a narrow one
+// (customer · source · session). The owner asked to open an order and find the same details in the
+// same order, so the cards and their rows follow that screen rather than this project's taste.
+//
+// What the row does not hold is printed as «مش متسجل». The reference shows a campaign, an IP and a
+// session for every order because its storefront records them; an order taken before we recorded
+// them has none, and a zero there would be a lie.
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { STATUSES, money, statusOf } from "@/lib/orders/status";
 import { nextStatuses } from "@/lib/cod/lifecycle";
-import { internalReference, waybillText } from "@/lib/orders/waybill";
+import {
+  NOT_RECORDED,
+  PAYMENT_STATES,
+  amountCell,
+  durationLabel,
+  formatAmount,
+  orderStateOf,
+  orderedAtLine,
+  paymentStateOf,
+  stampParts,
+  riskOf,
+} from "@/lib/orders/parity";
+import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 
 type Order = {
   id: string;
+  workspace_id: string | null;
+  order_no: number | null;
   name: string;
   phone: string;
   governorate: string;
   address: string;
   bundle: string | null;
   status: string;
-  created_at: string;
+  payment_status: string | null;
   total: number | null;
   shipping: number | null;
   notes: string | null;
+  notes_shared: boolean | null;
   waybill_no: string | null;
   courier: string | null;
+  created_at: string;
+  viewed_at: string | null;
+  ip: string | null;
+  ip_country: string | null;
+  campaign_source: string | null;
+  campaign_name: string | null;
+  session_source: string | null;
+  session_seconds: number | null;
+  sessions: number | null;
+  first_seen_at: string | null;
 };
 
 type TrailEvent = { id: string; status: string | null; note: string | null; happened_at: string };
@@ -33,57 +63,79 @@ function OrderPage() {
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
   const [order, setOrder] = useState<Order | null>(null);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [trail, setTrail] = useState<TrailEvent[]>([]);
-  const [courier, setCourier] = useState("");
-  const [waybillNo, setWaybillNo] = useState("");
-  const [trailNote, setTrailNote] = useState("");
-  const [waybillMsg, setWaybillMsg] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [draft, setDraft] = useState("");
+  const [share, setShare] = useState(false);
+  const [menu, setMenu] = useState<"status" | "payment" | "more" | null>(null);
+  const [risk, setRisk] = useState({ delivered: 0, returned: 0 });
 
   const load = useCallback(async () => {
     if (!id) return;
     const { supabase } = await import("@/lib/supabase");
-    const { data, error: readError } = await supabase()
+    const client = supabase();
+    const { data, error: readError } = await client
       .from("landing_orders")
-      .select("id,name,phone,governorate,address,bundle,status,created_at,total,shipping,notes,waybill_no,courier")
+      .select(
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,notes,notes_shared,waybill_no,courier,created_at,viewed_at,ip,ip_country,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+      )
       .eq("id", id)
       .maybeSingle();
     if (readError) {
       setError(readError.message);
       return;
     }
-    setOrder((data ?? null) as Order | null);
-    setCourier((current) => current || String((data as Order | null)?.courier ?? ""));
-    setWaybillNo((current) => current || String((data as Order | null)?.waybill_no ?? ""));
-    // The parcel's own trail. A read that fails leaves the list empty and says nothing it does not know.
-    const { data: events } = await supabase()
+    const row = (data ?? null) as Order | null;
+    setOrder(row);
+    setDraft(row?.notes ?? "");
+    setShare(Boolean(row?.notes_shared));
+    // Opening an order is what turns «جديد» into «تمت المشاهدة» on the desk. Recorded once, and only
+    // when it was never recorded — a second open must not move the time it was first read.
+    if (row && !row.viewed_at) {
+      const stamp = new Date().toISOString();
+      await client.from("landing_orders").update({ viewed_at: stamp }).eq("id", id).is("viewed_at", null);
+      setOrder({ ...row, viewed_at: stamp });
+    }
+    const { data: events } = await client
       .from("order_tracking_events")
       .select("id,status,note,happened_at")
       .eq("order_id", id)
       .order("happened_at", { ascending: false })
       .limit(50);
     setTrail((events ?? []) as TrailEvent[]);
+    if (row) {
+      const { data: history } = await client
+        .from("order_phone_history")
+        .select("delivered,returned")
+        .eq("phone", row.phone)
+        .eq("workspace_id", row.workspace_id ?? "")
+        .maybeSingle();
+      const found = (history ?? null) as { delivered: number; returned: number } | null;
+      setRisk({ delivered: Number(found?.delivered ?? 0), returned: Number(found?.returned ?? 0) });
+    }
   }, [id]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // The move is made by the route, not written onto the row from here: the route is where the state
-  // machine lives, and it is what stamps `confirmed_at` / `shipped_at` and counts shipping attempts.
+  async function bearer(): Promise<string> {
+    const { supabase } = await import("@/lib/supabase");
+    const { data } = await supabase().auth.getSession();
+    return data.session?.access_token ?? "";
+  }
+
   async function setStatus(next: string) {
     if (!order) return;
     setBusy(true);
+    setMenu(null);
     setNote("");
     try {
-      const { supabase } = await import("@/lib/supabase");
-      const { data: session } = await supabase().auth.getSession();
-      const token = session.session?.access_token ?? "";
       const res = await fetch("/api/orders/status", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
         body: JSON.stringify({ orderId: order.id, status: next }),
       });
       const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string };
@@ -93,6 +145,7 @@ function OrderPage() {
       }
       setOrder({ ...order, status: json.to ?? next });
       setNote("اتغيّرت الحالة");
+      await load();
     } catch (caught) {
       setNote(String(caught));
     } finally {
@@ -100,30 +153,47 @@ function OrderPage() {
     }
   }
 
-  async function saveWaybill() {
+  async function setPayment(next: string) {
     if (!order) return;
     setBusy(true);
-    setWaybillMsg("");
+    setMenu(null);
+    setNote("");
     try {
-      const { supabase } = await import("@/lib/supabase");
-      const { data: session } = await supabase().auth.getSession();
-      const token = session.session?.access_token ?? "";
-      const res = await fetch("/api/orders/waybill", {
+      const res = await fetch("/api/orders/status", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ orderId: order.id, waybillNo, courier, note: trailNote }),
+        headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
+        body: JSON.stringify({ orderId: order.id, paymentStatus: next }),
       });
-      const json = (await res.json()) as { ok?: boolean; message?: string; code?: string; waybillNo?: string | null; courier?: string | null };
+      const json = (await res.json()) as { ok?: boolean; message?: string; code?: string };
       if (!json.ok) {
-        setWaybillMsg(sentence(json.code, json.message));
+        setNote(sentence(json.code, json.message));
         return;
       }
-      setWaybillMsg("اتحفظت البوليصة");
-      setTrailNote("");
-      setOrder({ ...order, waybill_no: json.waybillNo ?? order.waybill_no, courier: json.courier ?? order.courier });
-      await load();
+      setOrder({ ...order, payment_status: next });
+      setNote("اتغيّرت حالة الدفع");
     } catch (caught) {
-      setWaybillMsg(String(caught));
+      setNote(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveNote() {
+    if (!order) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const { error: writeError } = await supabase()
+        .from("landing_orders")
+        .update({ notes: draft, notes_shared: share })
+        .eq("id", order.id);
+      if (writeError) {
+        setNote(writeError.message);
+        return;
+      }
+      setOrder({ ...order, notes: draft, notes_shared: share });
+      setNote("اتحفظت الملاحظة");
     } finally {
       setBusy(false);
     }
@@ -133,125 +203,398 @@ function OrderPage() {
     if (!order) return;
     try {
       await navigator.clipboard.writeText(waybillText(order));
-      setWaybillMsg("اتنسخت — الصقها عند شركة الشحن");
+      setNote("اتنسخ نص البوليصة");
     } catch {
-      setWaybillMsg("النسخ مش متاح في المتصفح ده — حدد النص من البوليصة تحت.");
+      setNote("النسخ مش متاح في المتصفح ده.");
     }
+    setMenu(null);
   }
 
-  const badge = order ? statusOf(order.status) : null;
-  // Only the moves the machine allows: a terminal order offers no button at all.
+  const state = order ? orderStateOf(order.status) : null;
+  const pay = order ? paymentStateOf(order.payment_status) : null;
   const moves = order ? nextStatuses(order.status) : [];
+  const riskNow = useMemo(() => riskOf(risk), [risk]);
+
+  // The subtotal is only arithmetic on two recorded numbers. When the shipping was never recorded the
+  // split is unknown, so the products line shows the total and the shipping row says so.
+  const subtotal = order && order.total !== null && order.shipping !== null ? order.total - order.shipping : order?.total ?? null;
+  const itemCount = order?.bundle ? 1 : order ? 1 : 0;
 
   return (
     <AuthGuard>
       <Shell title="أوردر">
-        <Link href="/orders" className="text-xs" style={{ display: "inline-block", marginBottom: 10 }}>→ كل الأوردرات</Link>
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {!order && !error && <p className="text-sm text-muted">بيحمّل…</p>}
-        {order && (
-          <div style={{ display: "grid", gap: 12 }}>
-            <div className="card" style={{ padding: 14, border: "1px solid var(--border)", borderRadius: 12 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
-                <strong style={{ fontSize: 16 }}>{order.name}</strong>
-                {badge && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, color: badge.tone, border: `1px solid ${badge.tone}` }}>
-                    {badge.label}
-                  </span>
-                )}
-                <span className="text-xs text-muted" style={{ marginInlineStart: "auto" }} dir="ltr">{order.id.slice(0, 8).toUpperCase()}</span>
-              </div>
-              <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", fontSize: 13, margin: 0 }}>
-                <dt className="text-muted">التليفون</dt>
-                <dd style={{ margin: 0, textAlign: "start" }}><a href={`tel:${order.phone}`} dir="ltr" style={{ display: "inline-block" }}>{order.phone}</a></dd>
-                <dt className="text-muted">المحافظة</dt>
-                <dd style={{ margin: 0 }}>{order.governorate}</dd>
-                <dt className="text-muted">العنوان</dt>
-                <dd style={{ margin: 0 }}>{order.address}</dd>
-                <dt className="text-muted">العرض</dt>
-                <dd style={{ margin: 0 }}>{order.bundle || "—"}</dd>
-                <dt className="text-muted">الشحن</dt>
-                <dd style={{ margin: 0 }}>{order.shipping === null ? "مش مسجّل" : order.shipping === 0 ? "مجاني" : money(order.shipping)}</dd>
-                <dt className="text-muted">الإجمالي</dt>
-                <dd style={{ margin: 0 }}>{money(order.total)}</dd>
-                <dt className="text-muted">التاريخ</dt>
-                <dd style={{ margin: 0 }}>{new Date(order.created_at).toLocaleString("ar-EG")}</dd>
-                {order.notes && <><dt className="text-muted">ملاحظات</dt><dd style={{ margin: 0 }}>{order.notes}</dd></>}
-              </dl>
-            </div>
+        <div className="eo-d">
+          <style>{DETAIL_CSS}</style>
+          {error && <p className="eo-d-error">{error}</p>}
+          {!order && !error && <p className="eo-d-muted">بيحمّل…</p>}
 
-            <div className="card" style={{ padding: 14, border: "1px solid var(--border)", borderRadius: 12 }}>
-              <strong style={{ fontSize: 13, display: "block", marginBottom: 8 }}>غيّر الحالة</strong>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {moves.map((key) => {
-                  const item = STATUSES.find((entry) => entry.key === key);
-                  return (
-                    <button key={key} className="chip" disabled={busy} onClick={() => void setStatus(key)} style={{ fontWeight: 600 }}>
-                      {item?.label ?? key}
+          {order && state && pay && (
+            <>
+              <div className="eo-d-top">
+                <div className="eo-d-actions">
+                  <div className="eo-d-more">
+                    <button type="button" className="eo-d-btn" onClick={() => setMenu(menu === "more" ? null : "more")}>
+                      إجراءات أخرى ▾
                     </button>
-                  );
-                })}
-                {moves.length === 0 && <span className="text-xs text-muted">الحالة نهائية — مفيش خطوة بعدها.</span>}
-              </div>
-              {note && <p className="text-xs" style={{ marginTop: 8, color: "var(--muted-foreground, #5b6470)" }}>{note}</p>}
-            </div>
+                    {menu === "more" && (
+                      <div className="eo-d-pop" role="menu">
+                        <button type="button" onClick={() => { setMenu(null); window.print(); }}>طباعة الطلب</button>
+                        <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>
+                        <Link href={`/orders/${order.id}/edit/`}>تعديل بيانات الطلب</Link>
+                        <button
+                          type="button"
+                          className="is-danger"
+                          onClick={async () => {
+                            if (!window.confirm("هتحذف الأوردر نهائيًا. مفيش رجوع. تأكد؟")) return;
+                            const { supabase } = await import("@/lib/supabase");
+                            const { error: deleteError } = await supabase().from("landing_orders").delete().eq("id", order.id);
+                            if (deleteError) setNote(deleteError.message);
+                            else window.location.href = "/orders/";
+                          }}
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <Link href={`/orders/${order.id}/edit/`} className="eo-d-btn">تعديل الطلب</Link>
+                  <a
+                    className="eo-d-btn eo-d-btn-dark"
+                    href={`https://wa.me/${order.phone.replace(/[^0-9]/g, "").replace(/^0/, "20")}?text=${encodeURIComponent(
+                      `أهلاً ${order.name}، بنأكد أوردر #${order.order_no ?? ""} — ${order.bundle ?? ""} بإجمالي ${formatAmount(order.total)}. تحب نأكد الشحن؟`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <WhatsIcon /> التاكيد عبر واتساب
+                  </a>
+                </div>
 
-            <div className="card" style={{ padding: 14, border: "1px solid var(--border)", borderRadius: 12 }}>
-              <strong style={{ fontSize: 13, display: "block", marginBottom: 8 }}>الشحن والتتبع</strong>
-              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-                <label className="text-xs">شركة الشحن
-                  <input className="field-input mt-1" value={courier} onChange={(e) => setCourier(e.target.value)} placeholder="اسم الشركة اللي هتاخد الأوردر" />
-                </label>
-                <label className="text-xs">رقم البوليصة (من شركة الشحن)
-                  <input className="field-input mt-1" dir="ltr" value={waybillNo} onChange={(e) => setWaybillNo(e.target.value)} placeholder="سيبه فاضي لو لسه مفيش رقم" />
-                </label>
-                <label className="text-xs">إيه اللي حصل؟ (اختياري)
-                  <input className="field-input mt-1" value={trailNote} onChange={(e) => setTrailNote(e.target.value)} placeholder="كلمتها، مش بترد · العنوان غلط" />
-                </label>
+                <div className="eo-d-head">
+                  <div className="eo-d-title">
+                    <h1>#{order.order_no ?? NOT_RECORDED}</h1>
+                    <div className="eo-d-chips">
+                      <div className="eo-d-chipwrap">
+                        <button
+                          type="button"
+                          className="eo-d-chip"
+                          style={{ background: tint(state.tone), color: state.tone }}
+                          onClick={() => setMenu(menu === "status" ? null : "status")}
+                          disabled={busy}
+                        >
+                          <ClockIcon /> {state.label}
+                        </button>
+                        {menu === "status" && (
+                          <div className="eo-d-pop" role="menu" aria-label="حالة الطلب">
+                            {moves.length === 0 && <p className="eo-d-pop-empty">الحالة نهائية — مفيش خطوة بعدها.</p>}
+                            {moves.map((key) => {
+                              const next = orderStateOf(key);
+                              return (
+                                <button key={key} type="button" onClick={() => void setStatus(key)}>
+                                  <span className="eo-d-dot" style={{ background: next.tone }} /> {next.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <div className="eo-d-chipwrap">
+                        <button
+                          type="button"
+                          className="eo-d-chip"
+                          style={{ background: tint(pay.tone), color: pay.tone }}
+                          onClick={() => setMenu(menu === "payment" ? null : "payment")}
+                          disabled={busy}
+                        >
+                          <ClockIcon /> {pay.label}
+                        </button>
+                        {menu === "payment" && (
+                          <div className="eo-d-pop" role="menu" aria-label="حالة الدفع">
+                            {PAYMENT_STATES.map((item) => (
+                              <button key={item.key} type="button" onClick={() => void setPayment(item.key)}>
+                                <span className="eo-d-dot" style={{ background: item.tone }} /> {item.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="eo-d-when">{orderedAtLine(order.created_at)}</p>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-                <button className="btn btn-primary" disabled={busy} onClick={() => void saveWaybill()}>احفظ البوليصة</button>
-                <button className="btn btn-quiet" disabled={busy} onClick={() => void copyWaybill()}>انسخ البوليصة</button>
-                <button className="btn btn-quiet" disabled={busy} onClick={() => window.print()}>اطبع البوليصة</button>
+
+              {note && <p className="eo-d-note">{note}</p>}
+
+              <div className="eo-d-grid">
+                <div className="eo-d-main">
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>المنتجات · {itemCount}</h3>
+                    </header>
+                    <div className="eo-d-line">
+                      <span className="eo-d-thumb" aria-hidden />
+                      <span className="eo-d-line-name">{order.bundle || "طلب من صفحة الهبوط"}</span>
+                      <span className="eo-d-line-qty">1 × {amountCell(subtotal)}</span>
+                      <span className="eo-d-line-total">{amountCell(order.total)}</span>
+                    </div>
+                  </section>
+
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>الدفع</h3>
+                      <span className="eo-d-tag">Cod</span>
+                    </header>
+                    <div className="eo-d-rows">
+                      <div className="eo-d-row">
+                        <span className="eo-d-k">المجموع الفرعي</span>
+                        <span className="eo-d-m">{itemCount} المنتجات</span>
+                        <span className="eo-d-v">{amountCell(subtotal)}</span>
+                      </div>
+                      <div className="eo-d-row">
+                        <span className="eo-d-k">رسوم التوصيل</span>
+                        <span className="eo-d-m">{order.shipping === null ? NOT_RECORDED : order.shipping === 0 ? "شحن مجاني" : ""}</span>
+                        <span className="eo-d-v">{order.shipping === null ? "" : amountCell(order.shipping)}</span>
+                      </div>
+                      <div className="eo-d-row">
+                        <span className="eo-d-k">الخصم</span>
+                        <span className="eo-d-m">لا يوجد كوبون</span>
+                        <span className="eo-d-v">لا يوجد خصم</span>
+                      </div>
+                      <div className="eo-d-row eo-d-total">
+                        <span className="eo-d-k">الاجمالي</span>
+                        <span className="eo-d-m" />
+                        <span className="eo-d-v">{amountCell(order.total)}</span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>ملاحظات الطلب</h3>
+                    </header>
+                    <div className="eo-d-notes">
+                      <textarea
+                        className="eo-d-area"
+                        value={draft}
+                        onChange={(event) => setDraft(event.target.value)}
+                        placeholder="اكتب ملاحظة…"
+                        rows={3}
+                      />
+                      <div className="eo-d-notes-foot">
+                        <label className="eo-d-switch">
+                          <input type="checkbox" checked={share} onChange={(event) => setShare(event.target.checked)} />
+                          <span>اظهار الملاحظة للعميل</span>
+                        </label>
+                        <button type="button" className="eo-d-btn" disabled={busy} onClick={() => void saveNote()}>نشر</button>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>سجل الأوردر ({trail.length})</h3>
+                    </header>
+                    {trail.length === 0 ? (
+                      <p className="eo-d-muted eo-d-pad">مفيش أحداث مسجلة لسه — التتبع بيبدأ من أول تغيير حالة أو بوليصة.</p>
+                    ) : (
+                      <ol className="eo-d-trail">
+                        {trail.map((event) => (
+                          <li key={event.id}>
+                            <b>{event.status ? orderStateOf(event.status).label : "—"}</b>
+                            <span> · {new Date(event.happened_at).toLocaleString("ar-EG")}</span>
+                            {event.note && <span> · {event.note}</span>}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                </div>
+
+                <div className="eo-d-side">
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>بيانات العميل</h3>
+                    </header>
+                    <div className="eo-d-cust">
+                      <div className="eo-d-field">
+                        <span className="eo-d-icon" aria-hidden>👤</span>
+                        <span className="eo-d-strong">{order.name}</span>
+                      </div>
+                      <p className="eo-d-label">بيانات التواصل</p>
+                      <div className="eo-d-field">
+                        <span className="eo-d-icon" aria-hidden>📞</span>
+                        <a className="eo-d-phone" href={`tel:${order.phone}`} dir="ltr">{order.phone}</a>
+                      </div>
+                      <div className="eo-d-riskrow">
+                        <span className="eo-d-label" style={{ margin: 0 }}>نسبة التسليم للعميل</span>
+                        <span className="eo-d-risk" style={{ color: riskNow.tone }}>{riskNow.label}</span>
+                      </div>
+                      <span className="eo-d-dashes">
+                        {[0, 1, 2, 3, 4].map((index) => (
+                          <i key={index} style={{ background: index < dashes(riskNow.level) ? riskNow.tone : "#E3E8EF" }} />
+                        ))}
+                      </span>
+                      <p className="eo-d-label">عنوان الشحن</p>
+                      <div className="eo-d-field">
+                        <span className="eo-d-icon" aria-hidden>📍</span>
+                        <span>
+                          <span className="eo-d-block">{order.address}</span>
+                          <span className="eo-d-block">{order.governorate}</span>
+                          <span className="eo-d-block" dir="ltr">{order.phone}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>مصدر الطلب</h3>
+                    </header>
+                    <div className="eo-d-rows eo-d-rows-side">
+                      <div className="eo-d-row"><span className="eo-d-k">مصدر الحملة</span><span className="eo-d-v">{order.campaign_source || NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اسم الحملة</span><span className="eo-d-v">{order.campaign_name || NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">IP</span><span className="eo-d-v" dir="ltr">{order.ip || NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">IP Country</span><span className="eo-d-v">{order.ip_country ? order.ip_country.toUpperCase() : NOT_RECORDED}</span></div>
+                    </div>
+                  </section>
+
+                  <section className="eo-d-card">
+                    <header>
+                      <h3>تفاصيل الجلسة</h3>
+                    </header>
+                    <div className="eo-d-rows eo-d-rows-side">
+                      <div className="eo-d-row">
+                        <span className="eo-d-k">زيارة متجرك من</span>
+                        <span className="eo-d-v">
+                          {order.session_source ? <span className="eo-d-link">{order.session_source}</span> : NOT_RECORDED}
+                        </span>
+                      </div>
+                      <div className="eo-d-row"><span className="eo-d-k">الوقت المستغرق في الشراء</span><span className="eo-d-v">{durationLabel(order.session_seconds)}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">عدد الجلسات</span><span className="eo-d-v">{order.sessions ?? NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اول زيارة في</span><span className="eo-d-v" dir="ltr">{order.first_seen_at ? `${stampParts(order.first_seen_at).date} ${stampParts(order.first_seen_at).time}` : NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اول طلب في</span><span className="eo-d-v" dir="ltr">{`${stampParts(order.created_at).date} ${stampParts(order.created_at).time}`}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">الصفحات التي زارها</span><span className="eo-d-v">{NOT_RECORDED}</span></div>
+                    </div>
+                  </section>
+                </div>
               </div>
-              {waybillMsg && <p className="text-xs" style={{ marginTop: 8, color: "var(--muted-foreground, #5b6470)" }}>{waybillMsg}</p>}
-              <p className="text-xs text-muted" style={{ marginTop: 8 }}>
-                {order.waybill_no ? (
-                  <>الرقم المسجل <span dir="ltr">{order.waybill_no}</span> هو رقم شركة الشحن زي ما كتبته.</>
-                ) : (
-                  <>
-                    لسه مفيش رقم بوليصة من الشركة. البوليصة بتطبع رقمنا الداخلي{" "}
-                    <span dir="ltr">{internalReference(order.id, new Date(order.created_at))}</span> — ومكتوب عليها إنه رقمنا، مش رقم الشركة.
-                  </>
-                )}
-              </p>
 
-              <strong style={{ fontSize: 13, display: "block", margin: "14px 0 6px" }}>اللي حصل للأوردر ({trail.length})</strong>
-              {trail.length === 0 ? (
-                <p className="text-xs text-muted">مفيش أحداث مسجلة لسه — التتبع بيبدأ من أول بوليصة أو تغيير حالة.</p>
-              ) : (
-                <ol style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 18 }}>
-                  {trail.map((event) => (
-                    <li key={event.id} className="text-xs">
-                      <strong>{event.status ? statusOf(event.status).label : "—"}</strong>
-                      <span className="text-muted"> · {new Date(event.happened_at).toLocaleString("ar-EG")}</span>
-                      {event.note && <span className="text-muted"> · {event.note}</span>}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-
-            <div className="waybill-print" style={{ display: "none" }}>
-              <pre style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: 0 }}>{waybillText(order)}</pre>
-            </div>
-          </div>
-        )}
+              <div className="eo-d-print">
+                <pre style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: 0 }}>{waybillText(order)}</pre>
+              </div>
+            </>
+          )}
+        </div>
       </Shell>
     </AuthGuard>
   );
 }
 
-export default function Page() {
-  return <OrderPage />;
+function dashes(level: string): number {
+  if (level === "low") return 5;
+  if (level === "moderate") return 3;
+  if (level === "high") return 1;
+  return 0;
 }
+
+function tint(hex: string): string {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, 0.1)`;
+}
+
+function ClockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+function WhatsIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <path d="M21 12a9 9 0 1 1-4.2-7.6L21 3l-1.4 4.2A8.9 8.9 0 0 1 21 12Z" />
+      <path d="M8.5 9.5c0 3 2 5 5 5 .6 0 1.4-.6 1.4-1.2l-1.7-.9-.9.9c-1-.4-1.7-1.1-2.1-2.1l.9-.9-.9-1.7c-.6 0-1.2.8-1.2 1.4Z" />
+    </svg>
+  );
+}
+
+// The reference's detail measurements: 606px wide column, 320px side column, 12px cards on the same
+// border, 13.5px/600 section titles, 12.5px grey labels beside 13px values.
+const DETAIL_CSS = `
+.eo-d { display: flex; flex-direction: column; gap: 12px; color: #303030; }
+.eo-d-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.eo-d-actions { display: flex; gap: 8px; align-items: center; }
+.eo-d-more { position: relative; }
+.eo-d-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid #CDD5DF; background: #fff; color: #303030; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; font-family: inherit; }
+.eo-d-btn-dark { background: #303030; color: #fff; border-color: #303030; }
+.eo-d-btn:disabled { opacity: .5; cursor: not-allowed; }
+.eo-d-pop { position: absolute; top: 38px; right: 0; z-index: 40; background: #fff; border: 1px solid #E3E8EF; border-radius: 10px; box-shadow: 0 12px 28px rgba(16,24,40,0.14); padding: 6px; min-width: 200px; }
+.eo-d-pop button, .eo-d-pop a { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-family: inherit; color: #303030; text-align: right; cursor: pointer; text-decoration: none; }
+.eo-d-pop button:hover, .eo-d-pop a:hover { background: #F7F9FB; }
+.eo-d-pop .is-danger { color: #D72C0D; }
+.eo-d-pop-empty { margin: 0; padding: 8px 10px; font-size: 12.5px; color: #616161; }
+.eo-d-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.eo-d-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.eo-d-title { display: flex; align-items: center; gap: 8px; }
+.eo-d-title h1 { font-size: 20px; font-weight: 700; margin: 0; }
+.eo-d-chips { display: flex; gap: 6px; }
+.eo-d-chipwrap { position: relative; }
+.eo-d-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit; }
+.eo-d-when { margin: 0; font-size: 12.5px; color: #616161; }
+.eo-d-note { margin: 0; font-size: 12.5px; color: #616161; }
+.eo-d-error { margin: 0; font-size: 13px; color: #BD1F13; }
+.eo-d-muted { color: #616161; font-size: 13px; margin: 0; }
+.eo-d-pad { padding: 12px 16px; }
+.eo-d-grid { display: grid; grid-template-columns: minmax(0, 606px) 320px; gap: 16px; align-items: start; }
+.eo-d-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.eo-d-side { display: flex; flex-direction: column; gap: 12px; }
+.eo-d-card { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
+.eo-d-card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #E3E8EF; }
+.eo-d-card > header h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+.eo-d-tag { border: 1px solid #CDD5DF; border-radius: 6px; font-size: 11px; padding: 2px 8px; color: #303030; }
+.eo-d-line { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.eo-d-thumb { width: 48px; height: 48px; border-radius: 8px; background: #F1F4F8; flex: 0 0 auto; }
+.eo-d-line-name { font-size: 13px; flex: 1; min-width: 0; }
+.eo-d-line-qty { font-size: 13px; color: #616161; }
+.eo-d-line-total { font-size: 13px; font-weight: 600; }
+.eo-d-rows { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.eo-d-rows-side { padding: 12px 16px; }
+.eo-d-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: 13px; }
+.eo-d-rows-side .eo-d-row { grid-template-columns: 1fr auto; }
+.eo-d-k { color: #303030; }
+.eo-d-m { color: #616161; font-size: 12.5px; }
+.eo-d-v { color: #303030; font-weight: 500; }
+.eo-d-total { border-top: 1px solid #E3E8EF; padding-top: 10px; margin-top: 2px; }
+.eo-d-total .eo-d-k, .eo-d-total .eo-d-v { font-size: 14px; font-weight: 700; }
+.eo-d-notes { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.eo-d-area { border: 1px solid #E3E8EF; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 13px; resize: vertical; }
+.eo-d-notes-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eo-d-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #616161; }
+.eo-d-cust { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.eo-d-field { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.eo-d-icon { width: 16px; color: #98A2B3; flex: 0 0 auto; }
+.eo-d-strong { font-weight: 600; }
+.eo-d-phone { color: #0ABB45; font-weight: 600; text-decoration: none; font-size: 13px; }
+.eo-d-label { margin: 0; font-size: 12px; font-weight: 600; color: #616161; }
+.eo-d-riskrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eo-d-risk { font-size: 12px; font-weight: 500; }
+.eo-d-dashes { display: inline-flex; gap: 3px; }
+.eo-d-dashes i { width: 24px; height: 4px; border-radius: 2px; display: inline-block; }
+.eo-d-block { display: block; font-size: 13px; }
+.eo-d-link { background: rgba(36,99,235,0.08); color: #2463EB; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
+.eo-d-trail { margin: 0; padding: 12px 16px 14px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #616161; }
+.eo-d-print { display: none; }
+@media print {
+  .eo-d-top, .eo-d-grid { display: none !important; }
+  .eo-d-print { display: block; }
+}
+@media (max-width: 1100px) {
+  .eo-d-grid { grid-template-columns: minmax(0, 1fr); }
+}
+`;

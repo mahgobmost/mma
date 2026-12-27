@@ -1,179 +1,665 @@
 "use client";
-// The orders desk: one row per order the landing pages took, the way a COD merchant reads them.
-// Filters and counts come from the rows themselves, so the page never shows a number it did not read.
+// The orders desk, laid out the way the reference platform lays it out: one strip of tabs across the
+// eleven states an order can be in, the five payment states and the two risk bands; then one table
+// with the same nine columns in the same order; then the bulk bar that only appears once a row is
+// ticked. The owner asked for this screen to match that one 100%, so the column order, the tab
+// order, the labels and the measurements are taken from it rather than re-designed.
+//
+// Every number on the row is the row's own. A field the order never recorded prints «مش متسجل» —
+// never a zero dressed as data. The paging, the tab filter and the search run in the database
+// (`orders_page`), so the total in the pager is the real total and not the length of what loaded.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { STATUSES, money, statusOf } from "@/lib/orders/status";
+import {
+  NOT_RECORDED,
+  TABS,
+  amountCell,
+  orderStateOf,
+  paymentStateOf,
+  stampParts,
+  type Risk,
+} from "@/lib/orders/parity";
 
-type Order = {
+type OrderRow = {
   id: string;
+  order_no: number | null;
   name: string;
   phone: string;
   governorate: string;
   address: string;
   bundle: string | null;
   status: string;
-  created_at: string;
+  payment_status: string | null;
   total: number | null;
+  created_at: string;
+  viewed_at: string | null;
+  ip_country: string | null;
+  risk?: string | null;
 };
 
-function OrdersPage() {
-  const [rows, setRows] = useState<Order[]>([]);
+const PAGE_SIZE = 25;
+
+// The eleven order states the bulk menu offers, in the strip's own order.
+const MOVE_TARGETS = TABS.filter((tab) => tab.kind === "status").map((tab) => ({
+  key: tab.id.split(":")[1] ?? "",
+  label: tab.label,
+}));
+
+function riskOfRow(row: OrderRow): Risk {
+  const level = row.risk ?? "new";
+  if (level === "low") return { level: "low", label: "مرتفعة", tone: "#0ABB45" };
+  if (level === "moderate") return { level: "moderate", label: "متوسطة", tone: "#F5A700" };
+  if (level === "high") return { level: "high", label: "منخفضة", tone: "#BD1F13" };
+  return { level: "new", label: "عميل جديد (لا توجد طلبات)", tone: "#98A2B3" };
+}
+
+function initial(name: string): string {
+  const clean = (name ?? "").trim();
+  return clean.charAt(0) || "؟";
+}
+
+function OrdersDesk() {
+  const [rows, setRows] = useState<OrderRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [tab, setTab] = useState("all");
+  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState("");
+  const [searchDraft, setSearchDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [gov, setGov] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [menu, setMenu] = useState<"filter" | "status" | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const { supabase } = await import("@/lib/supabase");
-      const { data, error: readError } = await supabase()
-        .from("landing_orders")
-        .select("id,name,phone,governorate,address,bundle,status,created_at,total")
-        .order("created_at", { ascending: false })
-        .limit(300);
+      const { data, error: readError } = await supabase().rpc("orders_page", {
+        p_tab: tab,
+        p_search: search.trim(),
+        p_limit: PAGE_SIZE,
+        p_offset: page * PAGE_SIZE,
+      });
       if (readError) {
         setError(readError.message);
         setRows([]);
+        setTotal(0);
         return;
       }
+      const body = (data ?? {}) as { total?: number; rows?: OrderRow[] };
       setError("");
-      setRows((data ?? []) as Order[]);
+      setRows(body.rows ?? []);
+      setTotal(body.total ?? 0);
+    } catch (caught) {
+      setError(String(caught));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tab, search, page]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const governorates = useMemo(() => {
-    const seen = new Set<string>();
-    for (const row of rows) if (row.governorate) seen.add(row.governorate);
-    return [...seen].sort((a, b) => a.localeCompare(b, "ar"));
-  }, [rows]);
+  // A row that leaves the page cannot stay ticked: the bulk bar acts on what is on screen.
+  useEffect(() => {
+    setPicked(new Set());
+  }, [tab, page, search]);
 
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (status && row.status !== status) return false;
-      if (gov && row.governorate !== gov) return false;
-      if (!needle) return true;
-      return row.name.toLowerCase().includes(needle) || row.phone.includes(needle) || row.address.toLowerCase().includes(needle);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const lastShown = Math.min(total, (page + 1) * PAGE_SIZE);
+  const allPicked = rows.length > 0 && rows.every((row) => picked.has(row.id));
+
+  function toggle(id: string) {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
-  }, [rows, q, status, gov]);
+  }
 
-  const counts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const row of rows) map.set(row.status, (map.get(row.status) ?? 0) + 1);
-    return map;
-  }, [rows]);
+  function toggleAll() {
+    setPicked((current) => {
+      if (rows.every((row) => current.has(row.id))) return new Set();
+      return new Set(rows.map((row) => row.id));
+    });
+  }
+
+  async function token(): Promise<string> {
+    const { supabase } = await import("@/lib/supabase");
+    const { data } = await supabase().auth.getSession();
+    return data.session?.access_token ?? "";
+  }
+
+  // One order at a time, each one refused by the route by name: a bulk move that half-worked must be
+  // able to say which orders moved and why the rest did not.
+  async function moveSelected(next: string) {
+    if (picked.size === 0) return;
+    setBusy(true);
+    setMenu(null);
+    let moved = 0;
+    const refused: string[] = [];
+    try {
+      const bearer = await token();
+      for (const id of picked) {
+        const res = await fetch("/api/orders/status", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+          body: JSON.stringify({ orderId: id, status: next }),
+        });
+        const json = (await res.json()) as { ok?: boolean; message?: string };
+        if (json.ok) moved += 1;
+        else refused.push(json.message ?? "مرفوض");
+      }
+      const label = MOVE_TARGETS.find((target) => target.key === next)?.label ?? next;
+      setNote(
+        refused.length === 0
+          ? `اتنقل ${moved} أوردر لـ«${label}».`
+          : `اتنقل ${moved}، و${refused.length} اترفضوا: ${[...new Set(refused)].join(" · ")}`,
+      );
+      setPicked(new Set());
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSelected() {
+    if (picked.size === 0) return;
+    const confirmed = window.confirm(`هتحذف ${picked.size} أوردر نهائيًا. مفيش رجوع. تأكد؟`);
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const ids = [...picked];
+      const { error: deleteError } = await supabase().from("landing_orders").delete().in("id", ids);
+      setNote(deleteError ? `الحذف فشل: ${deleteError.message}` : `اتحذف ${ids.length} أوردر.`);
+      setPicked(new Set());
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function printSelected() {
+    if (picked.size === 0) return;
+    setNote(`الطباعة جاهزة لـ${picked.size} أوردر — اضغط طباعة في نافذة المتصفح.`);
+    window.print();
+  }
+
+  function exportCsv() {
+    if (rows.length === 0) return;
+    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "حالة الدفع", "حالة الطلب", "الدولة", "التاريخ"];
+    const body = rows.map((row) => [
+      row.order_no ?? "",
+      row.name,
+      row.phone,
+      row.address,
+      row.governorate,
+      row.total ?? "",
+      paymentStateOf(row.payment_status).label,
+      orderStateOf(row.status).label,
+      row.ip_country ?? "",
+      new Date(row.created_at).toISOString(),
+    ]);
+    const csv = [header, ...body].map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0], [tab]);
+  const pickedRows = useMemo(() => rows.filter((row) => picked.has(row.id)), [rows, picked]);
 
   return (
-    <AuthGuard>
-      <Shell title="الأوردرات">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
+    <div className="eo">
+      <style>{EO_CSS}</style>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
-          <input
-            className="field-input"
-            placeholder="دوّر بالاسم أو التليفون أو العنوان"
-            value={q}
-            onChange={(event) => setQ(event.target.value)}
-            style={{ minWidth: 220 }}
-          />
-          <select className="field-input" value={gov} onChange={(event) => setGov(event.target.value)} style={{ minWidth: 160 }}>
-            <option value="">كل المحافظات</option>
-            {governorates.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-          <button className="btn btn-quiet" onClick={() => void load()}>{loading ? "بيحمّل…" : "حدّث"}</button>
-          <Link href="/orders/new" className="btn">أوردر جديد</Link>
-          <span className="text-xs text-muted">{shown.length} من {rows.length}</span>
+      <header className="eo-head">
+        <div className="eo-head-text">
+          <h1>الطلبات</h1>
+          <p>يمكنك التحكم في طلباتك وفلترتها حسب الحالة و يمكنك عرض اي طلب بالضغط عليه وتعديل حالته.</p>
         </div>
-
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-          <button
-            className="chip"
-            onClick={() => setStatus("")}
-            style={{ fontWeight: status === "" ? 800 : 500, borderColor: status === "" ? "var(--primary)" : undefined }}
-          >
-            الكل ({rows.length})
+        <div className="eo-head-actions">
+          <button type="button" className="eo-btn eo-btn-ghost" onClick={exportCsv} disabled={rows.length === 0}>
+            <ExportIcon /> تصدير
           </button>
-          {STATUSES.map((item) => (
+          <Link href="/orders/new" className="eo-btn eo-btn-dark">
+            <PlusIcon /> أنشاء طلب
+          </Link>
+        </div>
+      </header>
+
+      <section className="eo-tabcard">
+        <div className="eo-tabs" role="tablist" aria-label="حالات الطلبات">
+          {TABS.map((item) => (
             <button
-              key={item.key}
-              className="chip"
-              onClick={() => setStatus(item.key)}
-              style={{
-                fontWeight: status === item.key ? 800 : 500,
-                borderColor: status === item.key ? item.tone : undefined,
-                color: status === item.key ? item.tone : undefined,
+              key={item.id}
+              role="tab"
+              type="button"
+              aria-selected={tab === item.id}
+              className={`eo-tab${tab === item.id ? " is-on" : ""}`}
+              onClick={() => {
+                setTab(item.id);
+                setPage(0);
               }}
             >
-              {item.label} ({counts.get(item.key) ?? 0})
+              {item.label}
             </button>
           ))}
         </div>
-
-        {!loading && shown.length === 0 && <p className="text-sm text-muted">مفيش أوردرات بالفلتر ده.</p>}
-
-        <div style={{ display: "grid", gap: 8 }}>
-          {shown.map((row) => {
-            const badge = statusOf(row.status);
-            return (
-              <Link
-                key={row.id}
-                href={`/orders/${row.id}`}
-                style={{
-                  display: "grid",
-                  gap: 6,
-                  padding: 12,
-                  borderRadius: 12,
-                  border: "1px solid var(--border)",
-                  background: "var(--card, #fff)",
-                  textDecoration: "none",
-                  color: "inherit",
-                }}
-              >
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: 14 }}>{row.name}</strong>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 800,
-                      padding: "2px 8px",
-                      borderRadius: 999,
-                      color: badge.tone,
-                      border: `1px solid ${badge.tone}`,
-                    }}
-                  >
-                    {badge.label}
-                  </span>
-                  <span className="text-xs text-muted" style={{ marginInlineStart: "auto" }}>{money(row.total)}</span>
-                </div>
-                <div className="text-xs text-muted" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <span dir="ltr">{row.phone}</span>
-                  <span>{row.governorate}</span>
-                  <span>{new Date(row.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</span>
-                  {row.bundle && <span>{row.bundle}</span>}
-                </div>
-                <div className="text-xs" style={{ color: "var(--muted-foreground, #5b6470)" }}>{row.address}</div>
-              </Link>
-            );
-          })}
+        <div className="eo-filter">
+          <button type="button" className="eo-filter-btn" onClick={() => setMenu(menu === "filter" ? null : "filter")}>
+            <PlusIcon /> إضافة فلتر
+          </button>
+          {menu === "filter" && (
+            <div className="eo-pop" role="dialog" aria-label="فلتر">
+              <label className="eo-pop-label">
+                بحث
+                <input
+                  className="eo-input"
+                  value={searchDraft}
+                  placeholder="اسم · موبايل · عنوان · عرض"
+                  onChange={(event) => setSearchDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    setSearch(searchDraft);
+                    setPage(0);
+                    setMenu(null);
+                  }}
+                />
+              </label>
+              <div className="eo-pop-actions">
+                <button
+                  type="button"
+                  className="eo-btn eo-btn-dark"
+                  onClick={() => {
+                    setSearch(searchDraft);
+                    setPage(0);
+                    setMenu(null);
+                  }}
+                >
+                  طبّق
+                </button>
+                <button
+                  type="button"
+                  className="eo-btn eo-btn-ghost"
+                  onClick={() => {
+                    setSearchDraft("");
+                    setSearch("");
+                    setPage(0);
+                    setMenu(null);
+                  }}
+                >
+                  امسح
+                </button>
+              </div>
+            </div>
+          )}
+          {search && (
+            <button type="button" className="eo-chip-on" onClick={() => { setSearch(""); setSearchDraft(""); setPage(0); }}>
+              «{search}» ✕
+            </button>
+          )}
         </div>
+      </section>
+
+      {error && <p className="eo-error">{error}</p>}
+
+      <section className="eo-card">
+        {picked.size > 0 && (
+          <div className="eo-bulk">
+            <span className="eo-bulk-count">{picked.size} العناصر المحددة</span>
+            <div className="eo-bulk-actions">
+              <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => setMenu(menu === "status" ? null : "status")}>
+                <CogIcon /> تحديث حالة الطلب
+              </button>
+              <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={printSelected}>
+                <PrintIcon /> طباعة الطلبات المحددة
+              </button>
+              <button type="button" className="eo-btn eo-btn-outline" disabled title="مفيش ويب هوك متظبط على الأوردرات في الشغل ده">
+                <SendIcon /> اعادة ارسال الطلبات للويب هوك
+              </button>
+              <button type="button" className="eo-btn eo-btn-danger" disabled={busy} onClick={() => void deleteSelected()}>
+                حذف
+              </button>
+            </div>
+            {menu === "status" && (
+              <div className="eo-pop eo-pop-status" role="menu" aria-label="حالة جديدة">
+                {MOVE_TARGETS.map((target) => (
+                  <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>
+                    <span className="eo-dot" style={{ background: orderStateOf(target.key).tone }} />
+                    {target.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {note && <p className="eo-note">{note}</p>}
+
+        <div className="eo-tablewrap">
+          <table className="eo-table">
+            <thead>
+              <tr>
+                <th className="eo-c-check">
+                  <input type="checkbox" aria-label="اختيار الكل" checked={allPicked} onChange={toggleAll} />
+                </th>
+                <th className="eo-c-id">المعرف</th>
+                <th className="eo-c-client">العميل</th>
+                <th className="eo-c-addr">العنوان</th>
+                <th className="eo-c-total">المبلغ الاجمالي</th>
+                <th className="eo-c-pay">حالة الدفع</th>
+                <th className="eo-c-status">حالة الطلب</th>
+                <th className="eo-c-ip">IP Country</th>
+                <th className="eo-c-date">تاريخ الطلب ↓</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr>
+                  <td colSpan={9} className="eo-empty">بيحمّل…</td>
+                </tr>
+              )}
+              {!loading && rows.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="eo-empty">مفيش طلبات في «{activeTab.label}».</td>
+                </tr>
+              )}
+              {!loading &&
+                rows.map((row) => {
+                  const state = orderStateOf(row.status);
+                  const pay = paymentStateOf(row.payment_status);
+                  const risk = riskOfRow(row);
+                  const stamp = stampParts(row.created_at);
+                  const fresh = !row.viewed_at;
+                  return (
+                    <tr key={row.id} className={picked.has(row.id) ? "is-picked" : undefined}>
+                      <td className="eo-c-check">
+                        <input type="checkbox" aria-label="اختيار صف" checked={picked.has(row.id)} onChange={() => toggle(row.id)} />
+                      </td>
+                      <td className="eo-c-id">
+                        <Link href={`/orders/${row.id}/`} className="eo-id">
+                          #{row.order_no ?? NOT_RECORDED}
+                        </Link>
+                        <span className={`eo-view ${fresh ? "is-new" : ""}`}>
+                          <span className="eo-view-dot" />
+                          {fresh ? "جديد" : "تمت المشاهدة"}
+                        </span>
+                      </td>
+                      <td className="eo-c-client">
+                        <span className="eo-avatar">{initial(row.name)}</span>
+                        <span className="eo-client">
+                          <span className="eo-name" title={row.name}>{row.name}</span>
+                          <span className="eo-phone" dir="ltr">{row.phone}</span>
+                          <span className="eo-risk" aria-label={`نسبة التسليم للعميل: ${risk.label}`}>
+                            <span className="eo-dashes">
+                              {[0, 1, 2, 3, 4].map((index) => (
+                                <i key={index} style={{ background: index < bars(risk) ? risk.tone : "#E3E8EF" }} />
+                              ))}
+                            </span>
+                            <b style={{ color: risk.tone }}>{risk.label}</b>
+                          </span>
+                        </span>
+                      </td>
+                      <td className="eo-c-addr">
+                        <span className="eo-addr" title={row.address}>{row.address}</span>
+                      </td>
+                      <td className="eo-c-total">{amountCell(row.total)}</td>
+                      <td className="eo-c-pay">
+                        <span className="eo-pill" style={{ background: tint(pay.tone), color: pay.tone }}>
+                          <ClockIcon /> {pay.label}
+                        </span>
+                      </td>
+                      <td className="eo-c-status">
+                        <span className="eo-pill" style={{ background: tint(state.tone), color: state.tone }}>
+                          <ClockIcon /> {state.label}
+                        </span>
+                      </td>
+                      <td className="eo-c-ip">{(row.ip_country ?? "").toUpperCase() || NOT_RECORDED}</td>
+                      <td className="eo-c-date">
+                        <span className="eo-date">{stamp.date}</span>
+                        <span className="eo-time">{stamp.time}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="eo-pager">
+          <span className="eo-pager-text">
+            الصفوف لكل صفحة: {PAGE_SIZE}
+          </span>
+          <span className="eo-pager-text">
+            {firstShown}-{lastShown} من {total}
+          </span>
+          <div className="eo-pages">
+            <button type="button" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>
+            {pageWindow(page, pages).map((item, index) =>
+              item === null ? (
+                <span key={`gap-${index}`} className="eo-gap">…</span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={item === page ? "is-on" : ""}
+                  onClick={() => setPage(item)}
+                >
+                  {item + 1}
+                </button>
+              ),
+            )}
+            <button type="button" disabled={page >= pages - 1} onClick={() => setPage((value) => Math.min(pages - 1, value + 1))}>›</button>
+          </div>
+        </div>
+      </section>
+
+      {/* What the browser prints: only the ticked orders, one block each. Hidden on screen. */}
+      <div className="eo-print">
+        {pickedRows.map((row) => (
+          <div key={row.id} className="eo-print-sheet">
+            <h2>#{row.order_no ?? NOT_RECORDED}</h2>
+            <p>{row.name} · <span dir="ltr">{row.phone}</span></p>
+            <p>{row.governorate} — {row.address}</p>
+            <p>{row.bundle ?? "—"} · {amountCell(row.total)}</p>
+            <p>{orderStateOf(row.status).label} · {paymentStateOf(row.payment_status).label}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** How many of the five dashes are lit: a new customer lights none, a high rate lights all five. */
+function bars(risk: Risk): number {
+  if (risk.level === "low") return 5;
+  if (risk.level === "moderate") return 3;
+  if (risk.level === "high") return 1;
+  return 0;
+}
+
+/** The pill's fill: the state's own hue at 10%, the way the reference fills it. */
+function tint(hex: string): string {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, 0.1)`;
+}
+
+/** Five page buttons around the current one, with the gaps the pager shows as an ellipsis. */
+function pageWindow(current: number, count: number): (number | null)[] {
+  if (count <= 7) return Array.from({ length: count }, (_, index) => index);
+  const out: (number | null)[] = [0];
+  const start = Math.max(1, current - 1);
+  const end = Math.min(count - 2, current + 1);
+  if (start > 1) out.push(null);
+  for (let index = start; index <= end; index += 1) out.push(index);
+  if (end < count - 2) out.push(null);
+  out.push(count - 1);
+  return out;
+}
+
+export default function Page() {
+  return (
+    <AuthGuard>
+      <Shell title="الطلبات">
+        <OrdersDesk />
       </Shell>
     </AuthGuard>
   );
 }
 
-export default function Page() {
-  return <OrdersPage />;
+// The small marks the reference puts inside its buttons and pills. Inline SVG, no icon package: a new
+// dependency for six glyphs is not a trade this screen needs.
+function ExportIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <path d="M12 16V4M8 8l4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+    </svg>
+  );
 }
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+function CogIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a1.7 1.7 0 0 0-1.6-1H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 3 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1Z" />
+    </svg>
+  );
+}
+function PrintIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <path d="M7 9V4h10v5M7 18H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2" />
+      <path d="M7 14h10v6H7z" />
+    </svg>
+  );
+}
+function SendIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <path d="M21 3 3 10l7 3 3 7 8-17Z" />
+    </svg>
+  );
+}
+function ClockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+// The reference's own measurements, taken from its live screen: a 12px-radius white card on a
+// #FAFBFC canvas, a 35px header row on #F7F9FB with 12px/600 grey labels, 60px rows, 13px text, and
+// pills at 26px with an 8px radius and the state's hue at 10%. Written here rather than in
+// globals.css so this screen carries its own look and cannot repaint another one.
+const EO_CSS = `
+.eo { display: flex; flex-direction: column; gap: 12px; color: #303030; }
+.eo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.eo-head-text h1 { font-size: 20px; font-weight: 700; margin: 0; }
+.eo-head-text p { margin: 6px 0 0; font-size: 12.5px; color: #616161; }
+.eo-head-actions { display: flex; gap: 8px; align-items: center; }
+.eo-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; font-weight: 600; cursor: pointer; border: 1px solid transparent; text-decoration: none; }
+.eo-btn-dark { background: #303030; color: #fff; font-size: 12.5px; height: 28px; padding: 3px 10px; }
+.eo-btn-ghost { background: #fff; color: #303030; border-color: #CDD5DF; font-size: 13px; height: 32px; padding: 5px 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.08); }
+.eo-btn-outline { background: #fff; color: #303030; border-color: #CDD5DF; font-size: 13px; height: 32px; padding: 5px 12px; }
+.eo-btn-danger { background: transparent; color: #D72C0D; font-size: 12.5px; height: 32px; padding: 3px 10px; }
+.eo-btn:disabled { opacity: .45; cursor: not-allowed; }
+.eo-tabcard { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
+.eo-tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.eo-tabs::-webkit-scrollbar { display: none; }
+.eo-tab { border: 0; background: transparent; color: #616161; font-size: 13px; font-weight: 500; height: 30px; padding: 4px 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
+.eo-tab.is-on { background: #F1F4F8; color: #303030; font-weight: 600; }
+.eo-filter { position: relative; display: flex; align-items: center; gap: 6px; }
+.eo-filter-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: #303030; font-size: 12.5px; font-weight: 600; height: 30px; padding: 3px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.eo-chip-on { border: 1px solid #CDD5DF; background: #F7F9FB; border-radius: 8px; font-size: 12px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+.eo-pop { position: absolute; top: 34px; left: 0; z-index: 30; background: #fff; border: 1px solid #E3E8EF; border-radius: 10px; box-shadow: 0 12px 28px rgba(16,24,40,0.12); padding: 12px; width: 260px; }
+.eo-pop-label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #616161; }
+.eo-pop-actions { display: flex; gap: 8px; margin-top: 10px; }
+.eo-input { border: 1px solid #CDD5DF; border-radius: 8px; height: 32px; padding: 0 10px; font-size: 13px; font-family: inherit; }
+.eo-card { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); overflow: hidden; }
+.eo-bulk { position: relative; background: #EDFAF2; border-radius: 12px; margin: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.eo-bulk-count { font-size: 14px; }
+.eo-bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.eo-pop-status { top: 48px; right: 12px; left: auto; width: 220px; padding: 6px; }
+.eo-pop-status button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-family: inherit; text-align: right; cursor: pointer; }
+.eo-pop-status button:hover { background: #F7F9FB; }
+.eo-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.eo-note { margin: 0; padding: 8px 12px; font-size: 12.5px; color: #616161; }
+.eo-error { margin: 0; color: #BD1F13; font-size: 13px; }
+.eo-tablewrap { overflow-x: auto; }
+.eo-table { width: 100%; min-width: 1216px; border-collapse: collapse; table-layout: fixed; }
+.eo-table thead th { background: #F7F9FB; color: #616161; font-size: 12px; font-weight: 600; height: 35px; padding: 6px 12px; text-align: right; border-bottom: 1px solid #E3E8EF; white-space: nowrap; }
+.eo-table tbody td { height: 60px; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #E3E8EF; vertical-align: middle; }
+.eo-table tbody tr:hover { background: #FBFCFE; }
+.eo-table tbody tr.is-picked { background: #F5FBF7; }
+.eo-c-check { width: 54px; }
+.eo-c-id { width: 101px; }
+.eo-c-client { width: 266px; }
+.eo-c-addr { width: 244px; }
+.eo-c-total { width: 92px; font-weight: 600; }
+.eo-c-pay { width: 136px; }
+.eo-c-status { width: 135px; }
+.eo-c-ip { width: 84px; }
+.eo-c-date { width: 104px; }
+.eo-c-client { display: flex; gap: 8px; align-items: center; }
+.eo-avatar { width: 30px; height: 30px; border-radius: 50%; background: rgba(14,164,79,0.1); color: #0EA44F; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
+.eo-client { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eo-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-phone { font-size: 12px; color: #616161; }
+.eo-risk { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
+.eo-risk b { font-weight: 500; font-size: 11px; }
+.eo-dashes { display: inline-flex; gap: 2px; }
+.eo-dashes i { width: 8px; height: 3px; border-radius: 2px; display: inline-block; }
+.eo-id { font-weight: 600; color: #303030; text-decoration: none; display: block; }
+.eo-view { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #98A2B3; margin-top: 2px; }
+.eo-view.is-new { color: #0ABB45; }
+.eo-view-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.eo-addr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #303030; }
+.eo-pill { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.eo-date { display: block; font-size: 12.5px; }
+.eo-time { display: block; font-size: 12px; color: #616161; }
+.eo-empty { text-align: center; color: #616161; font-size: 13px; height: 120px; }
+.eo-pager { display: flex; align-items: center; justify-content: flex-start; gap: 16px; padding: 12px 16px; font-size: 13px; color: #616161; flex-wrap: wrap; }
+.eo-pager-text { font-size: 12.5px; }
+.eo-pages { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.eo-pages button { min-width: 30px; height: 30px; border: 1px solid transparent; background: transparent; border-radius: 8px; font-size: 12.5px; color: #303030; cursor: pointer; }
+.eo-pages button.is-on { background: #F1F4F8; font-weight: 600; }
+.eo-pages button:disabled { opacity: .4; cursor: not-allowed; }
+.eo-gap { color: #98A2B3; }
+.eo-print { display: none; }
+@media print {
+  .eo-head, .eo-tabcard, .eo-pager, .eo-bulk, .eo-tablewrap { display: none !important; }
+  .eo-print { display: block; }
+  .eo-print-sheet { border-bottom: 1px dashed #999; padding: 10px 0; font-size: 13px; }
+  .eo-print-sheet h2 { font-size: 15px; margin: 0 0 4px; }
+  .eo-print-sheet p { margin: 2px 0; }
+}
+@media (max-width: 720px) {
+  .eo-head { flex-direction: column; }
+  .eo-head-actions { width: 100%; }
+  .eo-table { min-width: 980px; }
+}
+`;
