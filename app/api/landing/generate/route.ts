@@ -5,6 +5,7 @@
 // slots. The page is stored with the promise it was built from, whether it matched, and the
 // violations found — a page that cannot be stored is a failure carrying its text, not a success.
 import { NextResponse } from "next/server";
+import { priceConflict, priceNumber } from "../../../../lib/landing/price-conflict";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
@@ -117,9 +118,10 @@ export async function POST(request: Request) {
   };
   const firstProduct = firstOf(findField("products.products"));
   const productName = String(firstProduct?.name ?? row.product_name ?? "").trim();
-  const digits = (value: unknown) => Number(String(value ?? "").replace(/[^\d.]/g, ""));
-  const price = digits(firstProduct?.price);
-  const wasPrice = digits(firstProduct?.was_price ?? firstProduct?.compare_at);
+  // One reader for "what number is this", shared with the renderer: it understands the Arabic-Indic
+  // digits the merchant actually types.
+  const price = priceNumber(firstProduct?.price);
+  const wasPrice = priceNumber(firstProduct?.was_price ?? firstProduct?.compare_at);
 
   // The price the customer pays is `products.products.price`; `was_price` is what it was before. A
   // second number in the offers section that disagrees with it is a brain that says two prices, and
@@ -127,20 +129,14 @@ export async function POST(request: Request) {
   const offersText = [findField("offers.pricing_rules"), findField("offers.bundles")]
     .map((value) => asText(value))
     .join(" · ");
-  const offerNumbers = [...offersText.matchAll(/(\d[\d.,]*)/g)]
-    .map((match) => Number((match[1] ?? "").replace(/[,\s]/g, "")))
-    .filter((value) => Number.isFinite(value) && value >= 10);
-  const priceConflict =
-    Number.isFinite(price) && price > 0 && offerNumbers.length > 0 && !offerNumbers.includes(price)
-      ? offerNumbers[0]
-      : null;
-  if (priceConflict !== null) {
+  const conflict = priceConflict(price, offersText);
+  if (conflict !== null) {
     return NextResponse.json(
       {
         ok: false,
         code: "price_conflict",
         projectId,
-        message: `السعر في البراند برين مش متسق: المنتج ${price} والعروض ${priceConflict} — صحّح السعر قبل بناء اللاندنج.`,
+        message: `السعر في البراند برين مش متسق: المنتج ${price} والعروض ${conflict} — صحّح السعر قبل بناء اللاندنج.`,
       },
       { status: 409 },
     );
