@@ -158,7 +158,18 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
   const [showHidden, setShowHidden] = useState(false);
   const load = () => {
     setFailed("");
-    fetch(`/api/studio/products${shownLandingId ? `?landing=${encodeURIComponent(shownLandingId)}` : ""}`)
+    // The catalogue is the merchant's, and its route answers a session only. Without one the picker
+    // says so instead of drawing an empty list that reads like an empty store.
+    void (async () => {
+      const { supabase } = await import("@/lib/supabase");
+      const { data } = await supabase().auth.getSession();
+      const access = data.session?.access_token ?? "";
+      if (!access) {
+        setRows([]);
+        setFailed("سجّلي الدخول تشوفي منتجات المتجر");
+        return;
+      }
+      fetch(`/api/studio/products${shownLandingId ? `?landing=${encodeURIComponent(shownLandingId)}` : ""}`, { headers: { authorization: `Bearer ${access}` } })
       .then((response) => response.json())
       .then((data: { products?: StoreProduct[]; code?: string; currency?: string | null }) => {
         if (Array.isArray(data.products)) {
@@ -173,6 +184,7 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
         setRows([]);
         setFailed("مش قادر أقرا منتجات المتجر دلوقتي");
       });
+    })();
   };
   useEffect(() => {
     load();
@@ -533,6 +545,17 @@ export default function StudioPage() {
     return data.session?.access_token ?? null;
   };
 
+  // Whether anyone is signed in. A visitor can still open the editor as a demo, and «حفظ» still keeps
+  // the words in this browser, but the strip below says which of the two is happening: the screen said
+  // «حفظ» and «نشر» with no session and read like a live page being edited.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    void token()
+      .then((value) => setSignedIn(Boolean(value)))
+      .catch(() => setSignedIn(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -685,14 +708,20 @@ export default function StudioPage() {
   useEffect(() => {
     void loadTemplates(sourceId);
     void loadPriceState(sourceId);
-    fetch(`/api/studio/pages${sourceId ? `?landing=${encodeURIComponent(sourceId)}` : ""}`)
-      .then((response) => response.json())
-      .then((data: { pages?: Array<{ id: string; name: string; currency: string | null }> }) => {
-        if (Array.isArray(data.pages)) setPages(data.pages);
-      })
-      .catch(() => {
-        // A failed read leaves the picker on the page it already names; it never empties it.
-      });
+    // The page list is the merchant's, and its route answers a session only: a visitor's studio keeps
+    // the demo page it was opened with rather than asking for someone else's pages.
+    void (async () => {
+      const access = await token();
+      if (!access) return;
+      fetch(`/api/studio/pages${sourceId ? `?landing=${encodeURIComponent(sourceId)}` : ""}`, { headers: { authorization: `Bearer ${access}` } })
+        .then((response) => response.json())
+        .then((data: { pages?: Array<{ id: string; name: string; currency: string | null }> }) => {
+          if (Array.isArray(data.pages)) setPages(data.pages);
+        })
+        .catch(() => {
+          // A failed read leaves the picker on the page it already names; it never empties it.
+        });
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
 
@@ -1161,6 +1190,30 @@ export default function StudioPage() {
           ))}
         </div>
       </header>
+      {signedIn === false ? (
+        <div
+          role="status"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            minHeight: 48,
+            padding: narrow ? "8px 12px" : "10px 24px",
+            background: "#FFF7E6",
+            borderBottom: "1px solid #F0D9A8",
+            color: "#6B4A00",
+            fontSize: narrow ? 13 : 14,
+            fontWeight: 700,
+            lineHeight: 1.5,
+          }}
+        >
+          <span aria-hidden style={{ fontSize: 16 }}>⚠️</span>
+          <span>نسخة تجريبية — التعديلات في المتصفح ده بس ومش بتنشر</span>
+          <a href="/login" style={{ marginInlineStart: "auto", color: "#6B4A00", textDecoration: "underline", whiteSpace: "nowrap" }}>
+            تسجيل الدخول
+          </a>
+        </div>
+      ) : null}
       <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: 0 }}>
       <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", borderInlineStart: "1px solid #E5E7EB", padding: 16, height: "calc(100vh - 93px)", maxHeight: "calc(100vh - 93px)", overflow: "auto", flex: "0 0 340px", minWidth: 0, maxWidth: 340, position: "sticky", top: 93 }}>
         {narrow ? (

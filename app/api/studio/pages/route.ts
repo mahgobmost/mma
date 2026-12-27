@@ -7,7 +7,8 @@
 // Nothing here decides what a page is called — `lib/landing/pages-list` owns that rule, and it reads
 // the same `facts` the renderer reads, so the name in the picker and the name on the page agree.
 import { NextResponse } from "next/server";
-import { isConfigured } from "../../../../lib/config";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { pageOptions, type PageRow } from "../../../../lib/landing/pages-list";
 import { cookies } from "next/headers";
@@ -15,8 +16,28 @@ import { WORKSPACE_COOKIE, listWorkspaces, pickActive } from "../../../../lib/wo
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The session, or a 401. The picker lists a merchant's pages, so it answers only a caller who has a
+ * session: this route reads with the server's own key, and a service-key read with no session check
+ * is a list of every page on the deployment for anyone who asks for it.
+ */
+async function sessionOf(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return null;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const who = await sb.auth.getUser();
+  return who.error || !who.data.user ? null : who.data.user.id;
+}
+
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", pages: [] }, { status: 500 });
+  if (!(await sessionOf(request))) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", pages: [] }, { status: 401 });
+  }
   const sb = publicReader();
   const currentId = (new URL(request.url).searchParams.get("landing") ?? "").trim();
 
