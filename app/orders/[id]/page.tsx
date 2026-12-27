@@ -25,6 +25,7 @@ import {
   stampParts,
   riskOf,
 } from "@/lib/orders/parity";
+import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type BlockAction, type CustomerFlags } from "@/lib/orders/blocklist";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 
@@ -43,6 +44,7 @@ type Order = {
   shipping: number | null;
   notes: string | null;
   notes_shared: boolean | null;
+  spam_at: string | null;
   waybill_no: string | null;
   courier: string | null;
   created_at: string;
@@ -71,6 +73,7 @@ function OrderPage() {
   const [share, setShare] = useState(false);
   const [menu, setMenu] = useState<"status" | "payment" | "more" | null>(null);
   const [risk, setRisk] = useState({ delivered: 0, returned: 0 });
+  const [flags, setFlags] = useState<CustomerFlags>({ blocked: false, spam: false });
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -79,7 +82,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,notes,notes_shared,waybill_no,courier,created_at,viewed_at,ip,ip_country,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -114,6 +117,17 @@ function OrderPage() {
         .maybeSingle();
       const found = (history ?? null) as { delivered: number; returned: number } | null;
       setRisk({ delivered: Number(found?.delivered ?? 0), returned: Number(found?.returned ?? 0) });
+
+      // The two marks this screen sets. Read, never written by opening the page: a block is a fact
+      // about the number, a spam report is a fact about the order, and neither is assumed.
+      const phone = normalizePhone(row.phone);
+      const { data: blockedRows } = await client
+        .from("blocked_phones")
+        .select("id")
+        .eq("workspace_id", row.workspace_id ?? "")
+        .eq("phone", phone)
+        .limit(1);
+      setFlags({ blocked: (blockedRows ?? []).length > 0, spam: Boolean(row.spam_at) });
     }
   }, [id]);
 
@@ -199,6 +213,43 @@ function OrderPage() {
     }
   }
 
+  // One call, one mark. The route writes a flag and nothing else; the reply says so, and this screen
+  // re-reads the order afterwards so what it shows is what the row holds.
+  async function setFlag(action: BlockAction) {
+    if (!order) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const res = await fetch("/api/orders/block", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
+        body: JSON.stringify({ orderId: order.id, action }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; code?: string; blocked?: boolean };
+      if (!json.ok) {
+        setNote(sentence(json.code, json.message));
+        return;
+      }
+      const next: CustomerFlags =
+        action === "block" ? { ...flags, blocked: true } : action === "unblock" ? { ...flags, blocked: false } : action === "spam" ? { ...flags, spam: true } : { ...flags, spam: false };
+      setFlags(next);
+      setNote(
+        action === "block"
+          ? "الرقم اتحظر — الأوردر نفسه زي ما هو، ومفيش حاجة اتلغت."
+          : action === "unblock"
+            ? "الحظر اتشال عن الرقم."
+            : action === "spam"
+              ? "الأوردر اتعلّم spam."
+              : "علامة spam اتشالت.",
+      );
+      await load();
+    } catch (caught) {
+      setNote(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copyWaybill() {
     if (!order) return;
     try {
@@ -214,6 +265,7 @@ function OrderPage() {
   const pay = order ? paymentStateOf(order.payment_status) : null;
   const moves = order ? nextStatuses(order.status) : [];
   const riskNow = useMemo(() => riskOf(risk), [risk]);
+  const actions = actionsFor(flags);
 
   // The subtotal is only arithmetic on two recorded numbers. When the shipping was never recorded the
   // split is unknown, so the products line shows the total and the shipping row says so.
@@ -318,6 +370,11 @@ function OrderPage() {
                           </div>
                         )}
                       </div>
+                      {badgesOf(flags).map((badge) => (
+                        <span key={badge.key} className="eo-d-chip" style={{ background: badge.background, color: badge.tone }}>
+                          {badge.label}
+                        </span>
+                      ))}
                     </div>
                   </div>
                   <p className="eo-d-when">{orderedAtLine(order.created_at)}</p>
@@ -444,6 +501,16 @@ function OrderPage() {
                           <span className="eo-d-block" dir="ltr">{order.phone}</span>
                         </span>
                       </div>
+
+                      <div className="eo-d-flags">
+                        <button type="button" className="eo-d-btn" disabled={busy} onClick={() => void setFlag(actions.spam)}>
+                          {ACTION_LABEL[actions.spam]}
+                        </button>
+                        <button type="button" className="eo-d-btn" disabled={busy} onClick={() => void setFlag(actions.block)}>
+                          {ACTION_LABEL[actions.block]}
+                        </button>
+                      </div>
+                      {blockedNotice(flags) && <p className="eo-d-blocked">{blockedNotice(flags)}</p>}
                     </div>
                   </section>
 
@@ -580,6 +647,9 @@ const DETAIL_CSS = `
 .eo-d-notes-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .eo-d-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #616161; }
 .eo-d-cust { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.eo-d-flags { display: flex; gap: 8px; margin-top: 6px; }
+.eo-d-flags .eo-d-btn { flex: 1; justify-content: center; font-size: 12.5px; padding: 5px 8px; }
+.eo-d-blocked { margin: 0; font-size: 12px; color: #BD1F13; background: rgba(189, 31, 19, 0.07); border-radius: 8px; padding: 8px 10px; }
 .eo-d-field { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .eo-d-icon { width: 16px; color: #98A2B3; flex: 0 0 auto; }
 .eo-d-strong { font-weight: 600; }

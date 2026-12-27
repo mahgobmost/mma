@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { badgesOf } from "@/lib/orders/blocklist";
 import {
   NOT_RECORDED,
   TABS,
@@ -36,6 +37,8 @@ type OrderRow = {
   created_at: string;
   viewed_at: string | null;
   ip_country: string | null;
+  spam_at?: string | null;
+  blocked?: boolean | null;
   risk?: string | null;
 };
 
@@ -397,6 +400,11 @@ function OrdersDesk() {
                           <span className="eo-view-dot" />
                           {fresh ? "جديد" : "تمت المشاهدة"}
                         </span>
+                        {badgesOf({ blocked: Boolean(row.blocked), spam: Boolean(row.spam_at) }).map((badge) => (
+                          <span key={badge.key} className="eo-flag" style={{ background: badge.background, color: badge.tone }}>
+                            {badge.label}
+                          </span>
+                        ))}
                       </td>
                       <td className="eo-c-client">
                         <span className="eo-avatar">{initial(row.name)}</span>
@@ -637,6 +645,7 @@ const EO_CSS = `
 .eo-view { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #98A2B3; margin-top: 2px; }
 .eo-view.is-new { color: #0ABB45; }
 .eo-view-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.eo-flag { display: inline-block; margin-top: 2px; margin-inline-end: 4px; border-radius: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 600; }
 .eo-addr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #303030; }
 .eo-pill { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .eo-date { display: block; font-size: 12.5px; }
