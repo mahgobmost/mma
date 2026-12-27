@@ -8,7 +8,7 @@ import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product"
 import { presetDefaults } from "../../../../lib/landing/activities";
 import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
 import { settleHeadlineIndex } from "../../../../lib/landing/copy";
-import { TYPE_ELEMENTS } from "../../../../lib/landing/schema";
+import { FIELDS, TYPE_ELEMENTS } from "../../../../lib/landing/schema";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
@@ -161,6 +161,15 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
   for (const [key, value] of Object.entries(preset)) {
     if (!params.has(key)) (out as Record<string, unknown>)[key] = value;
   }
+  // Every plain text setting the schema shows travels as itself. Without this loop a new field (the
+  // free text block, the picture, the slider, the HTML block, the categories) reached the editor and
+  // never reached the page the merchant was looking at.
+  for (const field of FIELDS) {
+    if (field.type !== "text" || /^(t_|x_)/.test(field.key)) continue;
+    const raw = params.get(field.key);
+    if (raw !== null && !(field.key in out)) (out as Record<string, unknown>)[field.key] = raw;
+  }
+
   return out;
 }
 

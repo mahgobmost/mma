@@ -107,6 +107,11 @@ describe("the protected folders stay protected", () => {
       "lib/landing/a11y.ts",
       // section names and copy ids: strings only, no renderer
       "lib/landing/section-keys.ts",
+      // what the editor accepts and what it strips: no renderer, no server import, nothing to leak
+      "lib/landing/media.ts",
+      "lib/landing/html.ts",
+      // the ready-made templates the library's last two shelves list
+      "lib/landing/templates.ts",
     ]);
     const specifiers = (file: string): string[] => {
       const source = readFileSync(join(root, file), "utf8");
