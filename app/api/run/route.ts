@@ -490,19 +490,23 @@ export async function POST(request: Request) {
   // Every stage is handed what its own order says it reads — not the whole run, and not nothing.
   // Before this, only the critic received earlier outputs: every other stage wrote as if it had
   // seen the positioning, the angles and the offer, and invented what it had not been given.
-  let priorOutputs: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }> | undefined;
+  let priorOutputs: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[]; recommendations: string[] }> | undefined;
   const fed = stagesToFeed(pending.agent_key, ordered.filter((s) => s.stage_no < pending.stage_no));
   if (fed.length) {
     const ids = fed.map((s) => s.id);
-    const outputs = await sb.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids);
+    const outputs = await sb.from("stage_outputs").select("run_stage_id,body,missing,recommendations").in("run_stage_id", ids);
     if (outputs.error) return fail(400, "stage_outputs_read_failed", outputs.error.message);
-    const byStage = new Map<string, { body: string | null; missing: string[] }>();
-    for (const row of (outputs.data ?? []) as Array<{ run_stage_id: string; body: string | null; missing: string[] }>) {
-      byStage.set(row.run_stage_id, { body: row.body, missing: Array.isArray(row.missing) ? row.missing : [] });
+    const byStage = new Map<string, { body: string | null; missing: string[]; recommendations: string[] }>();
+    for (const row of (outputs.data ?? []) as Array<{ run_stage_id: string; body: string | null; missing: string[]; recommendations: string[] | null }>) {
+      byStage.set(row.run_stage_id, {
+        body: row.body,
+        missing: Array.isArray(row.missing) ? row.missing : [],
+        recommendations: Array.isArray(row.recommendations) ? row.recommendations : [],
+      });
     }
     priorOutputs = fed.map((s) => {
       const row = byStage.get(s.id);
-      return { stageNo: s.stage_no, agentKey: s.agent_key, status: s.status, body: row?.body ?? null, missing: row?.missing ?? [] };
+      return { stageNo: s.stage_no, agentKey: s.agent_key, status: s.status, body: row?.body ?? null, missing: row?.missing ?? [], recommendations: row?.recommendations ?? [] };
     });
   }
 
@@ -583,7 +587,14 @@ export async function POST(request: Request) {
   // for whoever runs with a service key. The load itself is written beside the stage's own output
   // below, where a member can read it: a load nobody can see is a load nobody can judge.
   const skillsRecord = loaded.length
-    ? { kind: "skills", ids: skillIds(loaded), names: loaded.map((entry) => entry.skill.name) }
+    ? {
+        kind: "skills",
+        ids: skillIds(loaded),
+        names: loaded.map((entry) => entry.skill.name),
+        // What the stage was actually handed, so the claim «it built on the matrix» can be checked
+        // against a number instead of taken on trust.
+        fed: (priorOutputs ?? []).map((prior) => ({ stage: prior.stageNo, agent: prior.agentKey, records: (prior.recommendations ?? []).length })),
+      }
     : null;
   if (loaded.length) {
     await sb.from("audit_log").insert({

@@ -46,7 +46,7 @@ export type StageInput = {
    * them. Only this run's rows are ever passed: a critic that could read another run's
    * outputs would judge an asset against a different brand's work.
    */
-  priorOutputs?: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[] }>;
+  priorOutputs?: Array<{ stageNo: number; agentKey: string; status: string; body: string | null; missing: string[]; recommendations?: string[] }>;
   /** Stages earlier in this run that are flagged: this output is built on them. */
   builtOnFlagged?: string[];
   /**
@@ -779,9 +779,22 @@ export function buildUserPrompt(input: StageInput): string {
   }
 
   if (input.priorOutputs && input.priorOutputs.length) {
+    // A stage is handed the earlier stage's records, not only its summary. The cap is stated in the
+    // prompt rather than applied silently: a stage told «there are 40 rows, here are the first 30»
+    // knows what it is missing, and one that is quietly truncated does not.
+    const ROW_CAP = 40;
     const lines = input.priorOutputs.map((o) => {
       const body = o.body && o.body.trim() ? o.body.trim().slice(0, 800) : "(مفيش مخرج)";
-      return `- المرحلة ${o.stageNo} · ${o.agentKey} · ${o.status}: ${body}`;
+      const rows = (o.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean);
+      const shown = rows.slice(0, ROW_CAP);
+      const records = shown.length
+        ? [
+            "",
+            `  سجلات المرحلة (${rows.length} إجمالي${rows.length > shown.length ? `، دول أول ${shown.length}` : ""}):`,
+            ...shown.map((row, i) => `  ${i + 1}. ${row}`),
+          ].join("\n")
+        : "";
+      return `- المرحلة ${o.stageNo} · ${o.agentKey} · ${o.status}: ${body}${records}`;
     });
     parts.push(
       "",
@@ -938,15 +951,25 @@ export async function executeStage(
   const quota = input.agentKey ? ARTEFACT_QUOTA[input.agentKey] : undefined;
   if (parsed !== null && quota && !errors.includes("unparseable")) {
     const batch = 5;
+    // The slots come from the matrix the run actually built, passed down as records.
+    const matrixRows = (input.priorOutputs ?? []).find((prior) => prior.agentKey === "agent_12")?.recommendations ?? [];
+    const objectionRows = (input.priorOutputs ?? []).find((prior) => prior.agentKey === "agent_18")?.recommendations ?? [];
+    const slots = input.agentKey === "agent_15" ? slotsFromMatrix(matrixRows.map(String), objectionRows.map((row) => String(row).split("←")[0] ?? ""), quota.min) : [];
     let rows = ((parsed as AgentOutput).recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean);
     for (let round = 0; round < 5; round += 1) {
       const complete = rows.filter((row) => cellsOf(row) >= quota.cells);
       const missing = quota.min - complete.length;
       if (missing <= 0) break;
+      // Each record is written for one slot of the plan. The variety is then the brand's own plan
+      // instead of a request the model can answer by changing the hook and keeping the body.
+      const slot = slots[complete.length];
       const ask = [
         contractInstruction(input.agentKey),
         "",
         "---",
+        slot
+          ? `إنت بتكتب السطر ده لـ: قناة ${slot.channel} · مرحلة الوعي ${slot.journey}${slot.objection ? ` · الاعتراض ${slot.objection}` : ""}. اكتبه لكده بالتحديد، وسيب آخر السطر الوسم [خانة: ${slot.ref}].`
+          : "",
         complete.length ? "السطور اللي كتبتها بالفعل — ممنوع تكرار أي واحد منهم أو أي جسم منهم:" : "",
         ...complete.map((row) => `- ${row}`),
         "",

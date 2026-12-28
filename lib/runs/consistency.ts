@@ -17,6 +17,12 @@ export type PriorOutput = {
   status: string;
   body: string | null;
   missing: string[];
+  /**
+   * The records the stage actually produced, in order. A summary tells the next stage what happened;
+   * the records are what it can build on. The copy stage was handed the matrix's summary and no
+   * matrix, so it invented angles — the data existed and never travelled.
+   */
+  recommendations?: string[];
 };
 
 /**
