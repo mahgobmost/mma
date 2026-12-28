@@ -63,6 +63,18 @@ export type StageLike = { stage_no: number; status: StageStatus };
 // output stays absent and the run reports it as unfinished work, not as done.
 export const CLEARED_STAGE_STATUSES = ["done", "flagged", "needs_user"] as const;
 
+/**
+ * Whether a run's status forbids walking it further. A stopped run is history: the row says
+ * canceled, and without this check the screen's own loop kept calling `next` and the chain
+ * walked on past the cancel — the cancel existed in the data and nowhere in the path.
+ */
+export function advanceRefusal(status: string): { refuse: boolean; code?: string; message?: string } {
+  if (status === "canceled") {
+    return { refuse: true, code: "run_canceled", message: "الرن ده اتوقف — اللي خلص محفوظ. ابدأ رن جديد لو عايز تكمّل." };
+  }
+  return { refuse: false };
+}
+
 export function firstStageToRun<T extends { stage_no: number; status: string }>(stages: T[]): T | undefined {
   const cleared: readonly string[] = CLEARED_STAGE_STATUSES;
   return [...stages].sort((a, b) => a.stage_no - b.stage_no).find((s) => !cleared.includes(s.status));

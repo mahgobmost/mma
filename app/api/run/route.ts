@@ -26,7 +26,7 @@ import { eventForStage, notify, titleFor } from "../../../lib/notify/notify";
 import { proposalsFromOutput } from "../../../lib/runs/proposals";
 import { tagCoverage } from "../../../lib/runs/output-contract";
 import { tagOutput } from "../../../lib/runs/tagging";
-import { canRetryStage, firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
+import { advanceRefusal, canRetryStage, firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
 import { agentsWithoutActivePrompt } from "../../../lib/agents/readiness";
 import { resolveRunOrder } from "../../../lib/runs/workflow-order";
 import { blockingGateFor } from "../../../lib/runs/gates";
@@ -326,6 +326,10 @@ export async function POST(request: Request) {
   if (runRow.data.status === "paused_approval") {
     return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
   }
+  // A stopped run stays stopped. The stop action writes `canceled`; this is what makes the row
+  // mean something — otherwise the next press walked the chain on as if nothing was cancelled.
+  const refusal = advanceRefusal(runRow.data.status);
+  if (refusal.refuse) return fail(409, refusal.code ?? "run_canceled", refusal.message ?? "الرن اتوقف.");
 
   // Putting one parked stage back in the queue, from the run screen. Only a `needs_user` stage can be
   // sent back this way: it is the state a person owns, and the ordinary run path then picks it up in

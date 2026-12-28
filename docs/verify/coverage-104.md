@@ -6,8 +6,8 @@
 
 | الحالة | العدد |
 |---|---|
-| تم | 98 |
-| جزئي | 4 |
+| تم | 99 |
+| جزئي | 3 |
 | قرار | 1 |
 | سؤال | 1 |
 | **الإجمالي** | **104** |
@@ -122,7 +122,7 @@
 | S25 | الـplayground | تم | `/playground` + `lib/ai/*` |
 | S26 | المقارنات (benchmarks) | تم | `lib/bench/scoring.ts` + `/benchmarks` |
 | S27 | تنفيذ البرومت بالحرف | تم | `lib/runs/stage-orders.ts` |
-| S28 | إلغاء البحث والتقديمات | جزئي | `lib/jobs/cancel.ts` بيلغي **شغلانات الطابور** بس، و`JOB_KINDS` نفسها بتقول إن `research`/`strategy`/`assets` شغل مراحل من `/run` مش شغل طابور. **إلغاء تشغيل جاري مالوش مسار** |
+| S28 | إلغاء البحث والتقديمات | تم | إلغاء الشغلانة: `lib/jobs/cancel.ts` · إلغاء الرن: أكشن `stop` في `app/api/run/route.ts` (بيرفض لو مرحلة شغالة، وبيحوّل الرن لـ`canceled`) + **`advanceRefusal` في `lib/runs/state-machine.ts`** بيرفض `next`/`retry`/`skip` على رن ملغي بـ409 `run_canceled` — الحارس ده هو اللي كان ناقص: الإلغاء كان مكتوب في الصف ومش في المسار. اختبار: `lib/runs/cancel-path.test.ts` |
 | S29 | أمر لكل مرحلة | تم | `lib/runs/stage-orders.ts` — ٢٠ مرحلة، لكل واحدة أمر وفيكستشر |
 | S30 | تحليل السوق والمنافسين | تم | `/api/analyze` + `/api/competitors` + `STAGE_EVIDENCE` (دليل بمصادره) |
 
