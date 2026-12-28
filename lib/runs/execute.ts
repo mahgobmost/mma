@@ -986,7 +986,14 @@ export async function executeStage(
         if (!extra) break;
         const before = complete.length;
         rows = [...new Set([...rows, ...(extra.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean)])];
-        parsed = { ...(parsed as AgentOutput), ...extra, recommendations: rows, skills_used: (extra.skills_used ?? (parsed as AgentOutput).skills_used) };
+        // Only the records and the skill list come from a batch answer. Spreading the whole object
+        // let an empty `reasoning` from the batch wipe the one the first answer wrote, and the stage
+        // was then refused for empty_reasoning — a defect this merge created, not the model.
+        parsed = {
+          ...(parsed as AgentOutput),
+          recommendations: rows,
+          skills_used: (extra.skills_used ?? (parsed as AgentOutput).skills_used),
+        };
         text = JSON.stringify(parsed);
         const grown = rows.filter((row) => cellsOf(row) >= quota.cells).length;
         if (grown <= before) break; // a batch that adds nothing is the model's answer: stop asking.
