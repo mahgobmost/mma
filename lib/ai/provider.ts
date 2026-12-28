@@ -139,6 +139,11 @@ export class OpenAICompatProvider implements ModelProvider {
         model: this.model,
         max_tokens: req.maxTokens ?? 2048,
         ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
+        // Every caller of this provider asks for one JSON object (stage output, judge verdict,
+        // repair). Saying so to the endpoint is the difference between a model that answers in
+        // prose and a refusal we have to retry: an unparseable answer was 10 of 28 calls in the
+        // first full run. Gemini's compatibility layer understands the same field.
+        response_format: { type: "json_object" },
         messages: [
           { role: "system", content: req.system },
           { role: "user", content: req.prompt },
