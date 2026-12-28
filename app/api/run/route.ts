@@ -799,7 +799,9 @@ export async function POST(request: Request) {
       kind: "writer",
       round: (pending.rounds ?? 0) + 1,
       model: provider.key,
-      outcome: "parse_error",
+      // 0090 added the value: a refused answer is a content rejection, not the model breaking JSON,
+      // and labelling it parse_error made every stats view blame the provider for a contract miss.
+      outcome: "rejected",
       error_text: `rejected: ${reasons}`.slice(0, 900) + (raw ? `\n--- raw ---\n${raw.slice(0, 3500)}` : ""),
     }]);
     if (logged.error) callsError = logged.error.message;
