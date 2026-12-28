@@ -345,11 +345,14 @@ export async function POST(request: Request) {
       .update({ status: "pending", rounds: 0, finished_at: null })
       .eq("run_id", runRow.data.id)
       .eq("stage_no", body.stageNo)
-      .eq("status", "needs_user")
+      // A flagged stage is carried forward but still re-runnable by name: a person who wants the
+      // stage redone should not have to start a new run. The earlier branch searched only
+      // flagged/rejected and the later one only needs_user, so neither could do it.
+      .in("status", ["needs_user", "flagged"])
       .select("id,stage_no");
     const row = (requeued.data ?? [])[0] as { stage_no?: number } | undefined;
     if (requeued.error || !row) {
-      return fail(409, "stage_not_requeued", `المرحلة ${body.stageNo} مش في حالة «محتاجة تدخل منك»، فمش هتترجع للطابور.`);
+      return fail(409, "stage_not_requeued", `المرحلة ${body.stageNo} مش في حالة تسمح بإعادتها (محتاجة تدخل منك أو معلّمة للمراجعة).`);
     }
     return NextResponse.json({ ok: true, action: "retry", requeued: true, stage: row.stage_no, message: `المرحلة ${row.stage_no} رجعت للطابور.` });
   }
