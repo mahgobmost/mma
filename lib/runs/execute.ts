@@ -26,7 +26,7 @@ import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
 import { evidenceBlock, type EvidencePack } from "./evidence";
 import { selectSkills, skillsBlock, skillsForStage, type Picked } from "../skills/agent-skills";
-import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, skillsUsedErrors } from "./artifact";
+import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, cellsOf, skillsUsedErrors } from "./artifact";
 
 export { extractJson };
 
@@ -925,6 +925,48 @@ export async function executeStage(
       const message = err instanceof Error ? err.message : String(err);
       calls.push({ kind: "repair", round: 2, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - repairStart, outcome: "http_error", errorText: message.slice(0, 500) });
       errors = errors.length ? errors : ["retry_failed"];
+    }
+  }
+
+  // A stage that owes twenty records often delivers ten: the answer runs out before the work does.
+  // One top-up call asks for exactly the missing records, and the merged list is what gets checked —
+  // never the halves separately, so a short half cannot pass as a whole. One call, not a loop.
+  const quota = input.agentKey ? ARTEFACT_QUOTA[input.agentKey] : undefined;
+  if (parsed !== null && quota && !errors.includes("unparseable")) {
+    const first = parsed as AgentOutput;
+    const rows = (first.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean);
+    const complete = rows.filter((row) => cellsOf(row) >= quota.cells);
+    const missing = quota.min - complete.length;
+    if (missing > 0 && complete.length > 0) {
+      const topUpStart = Date.now();
+      const ask = [
+        contractInstruction(input.agentKey),
+        "",
+        "---",
+        "السطور اللي كتبتها بالفعل:",
+        ...complete.map((row) => `- ${row}`),
+        "",
+        `اكتب ${missing} ${quota.unit} جديد زيادة، كل سطر ${quota.cells} خانات مفصولة بـ«|»، مش مكرر من اللي فوق.`,
+        "رجّع نفس الكائن كامل، وrecommendations فيه القديم والجديد مع بعض.",
+      ].join("\n");
+      try {
+        const more = await deps.provider.generate({ system: ask, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
+        tokensIn += more.tokensIn;
+        tokensOut += more.tokensOut;
+        const extra = extractJson(more.text) as AgentOutput | null;
+        calls.push({ kind: "writer", round: 3, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - topUpStart, outcome: extra ? "ok" : "parse_error", errorText: extra ? null : "top_up_unparseable" });
+        if (extra) {
+          const merged = [...new Set([...rows, ...(extra.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean)])];
+          parsed = { ...first, ...extra, recommendations: merged, skills_used: extra.skills_used ?? first.skills_used };
+          text = JSON.stringify(parsed);
+          const v3 = validateOutput(parsed);
+          const t3 = selfTest(parsed);
+          errors = !v3.ok || !t3.passed ? [...v3.errors, ...t3.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        calls.push({ kind: "writer", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - topUpStart, outcome: "http_error", errorText: message.slice(0, 300) });
+      }
     }
   }
 

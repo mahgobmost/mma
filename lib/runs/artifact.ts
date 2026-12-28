@@ -31,7 +31,7 @@ export const ARTEFACT_QUOTA: Record<string, ArtefactQuota> = {
 /** A sentence that announces the work instead of being it. */
 const ANNOUNCEMENT = /^(تم\s|تمّ\s|فيما يلي|في السطور (ال)?تالية|هقوم|سنقوم|سيتم|جاري\s|إليك|اليك|دى خطة|هذه خطة)/;
 
-const cellsOf = (line: string): number => {
+export const cellsOf = (line: string): number => {
   const bare = String(line).replace(/\[[^\]]*\]/g, " ");
   const pipes = (bare.match(/\|/g) ?? []).length;
   if (pipes > 0) return pipes + 1;
