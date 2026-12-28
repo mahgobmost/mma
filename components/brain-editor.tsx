@@ -316,13 +316,17 @@ export function BrainEditor({ projectId }: { projectId: string }) {
         {current.map((row, index) => (
           <div key={index} className="brain-row">
             {field.columns.map((column) => (
-              <input
-                key={column.key}
-                className="field-input"
-                aria-label={`${field.label} — ${column.label}`}
-                value={row[column.key] ?? ""}
-                onChange={(event) => setCell(index, column.key, event.target.value)}
-              />
+              // On a phone the header row is hidden and each cell carries its own column name:
+              // four labels stacked above four stacked inputs is a form nobody can read.
+              <label key={column.key} style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                <span className="brain-cell-label text-xs text-muted">{column.label}</span>
+                <input
+                  className="field-input"
+                  aria-label={`${field.label} — ${column.label}`}
+                  value={row[column.key] ?? ""}
+                  onChange={(event) => setCell(index, column.key, event.target.value)}
+                />
+              </label>
             ))}
           </div>
         ))}
@@ -367,6 +371,8 @@ export function BrainEditor({ projectId }: { projectId: string }) {
         .brain-field input,.brain-field textarea,.brain-field .field-input{max-width:100%;box-sizing:border-box}
         .brain-row{display:grid;gap:6px;grid-template-columns:1fr;min-width:0}
         .brain-row-head span{padding:0 2px}
+        .brain-cell-label{display:none}
+        @media(max-width:619px){.brain-row-head{display:none}.brain-cell-label{display:block}}
         @media(min-width:620px){.brain-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}}
       `}</style>
       <h2 className="mb-1 text-sm font-semibold">الحقول الأساسية</h2>
