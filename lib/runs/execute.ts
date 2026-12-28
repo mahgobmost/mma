@@ -623,10 +623,13 @@ export function stageErrors(
     ...sourceQualityErrors(output),
     ...frameworkChoiceErrors(output),
     ...artefactErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
+    // What a person reads as the deliverable: the summary and the records. reasoning is the stage
+    // thinking out loud, and a stage that says «تم تحليل البيانات» there is narrating its own work,
+    // not passing a description off as the artefact — refusing it stopped stage 8 three times and
+    // the chain never reached the copy stage.
     ...announcementErrors([
       ["summary", output.summary],
       ["business_goal", output.business_goal],
-      ["reasoning", output.reasoning],
     ]),
     ...skillsUsedErrors(output.skills_used, (id) => known.has(id)),
   ];
