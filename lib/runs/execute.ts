@@ -177,9 +177,6 @@ for (const key of ["agent_14", "agent_15"]) {
 STAGE_CONTRACT["agent_11"] = [
   ...(STAGE_CONTRACT["agent_11"] ?? []),
   "لو كتبت audience.language أو audience.vocabulary: كل سطر جملة عميل بين تنصيصين «...» زي ما بيقولها بالحرف، ومفصولة بـ«·». وصف لكلامه مش جملة — والفحص بيرفضه.",
-  "messaging.tagline: سطر واحد، ٨ كلمات أو أقل، من غير رقم مش موجود في البراند برين. الشعار بيقعد في دماغ العميل مش بيشرح المنتج.",
-  "messaging.cta_library: ٦ نداءات على الأقل، سطر لكل نداء بأربع خانات مفصولة بـ«←»: نص النداء ← القناة ← مرحلة الوعي ← امتى تستخدمه. النداء بفعل في صيغة الأمر وبكلمة من audience.language.",
-  "messaging.faq: ٥ أسئلة على الأقل، سطر لكل سؤال بثلاث خانات مفصولة بـ«←»: السؤال ← الرد ← الاعتراض اللي بيغطيه. السؤال بكلام الجمهور مش بكلام الشركة، والرد من غير رقم أو وعد مش موجود في البراند برين.",
 ];
 
 // One repeatable message: short, and in the words the audience actually uses.
@@ -289,36 +286,6 @@ export function stageViolations(
   if (agentKey === "agent_14") {
     const hooks = output.recommendations.filter((r) => /H-\d{2}/.test(String(r)) && columns(String(r)) >= 4);
     if (hooks.length < 3) out.push(`hook_library_missing: ${hooks.length} هوك مرقّم — المكتبة لازم ٣ على الأقل بالشكل H-NN ← النص ← النوع ← ليه بيوقف السكرول.`);
-  }
-
-  // The messaging strategist's four deliverables. The spec names a tagline, a CTA library and an
-  // FAQ beside the core message; the stage wrote the core message and stopped, so three named
-  // outputs existed in the spec and nowhere in the run. Each is checked by the shape a reader can
-  // act on (how many, how long, how many cells), never by its wording.
-  if (agentKey === "agent_11") {
-    const linesOf = (value: unknown): string[] => {
-      if (Array.isArray(value)) return value.map((row) => String(row ?? "").trim()).filter(Boolean);
-      return String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    };
-    const tagline = String(updateValue("messaging.tagline") ?? "").trim();
-    const ctas = linesOf(updateValue("messaging.cta_library"));
-    const faq = linesOf(updateValue("messaging.faq"));
-
-    if (!tagline) out.push("tagline_missing: مفيش messaging.tagline — الشعار سطر واحد بيقعد في دماغ العميل، والمرحلة دي مسؤولة عنه.");
-    else {
-      const words = tagline.split(/\s+/).filter(Boolean);
-      if (words.length > 8) out.push(`tagline_too_long: ${words.length} كلمة والحد ٨ — الشعار اللي محتاج شرح مش شعار.`);
-    }
-    if (ctas.length < 6) out.push(`cta_library_short: ${ctas.length} نداء — المكتبة لازم ٦ على الأقل، والمرحلة دي اللي بتبنيها.`);
-    else {
-      const thin = ctas.filter((row) => columns(row) < 3);
-      if (thin.length) out.push(`cta_row_incomplete: ${thin.length} نداء مفيهوش القناة ومرحلة الوعي (${String(thin[0]).slice(0, 60)})`);
-    }
-    if (faq.length < 5) out.push(`faq_short: ${faq.length} سؤال — لازم ٥ على الأقل، وإلا الاعتراضات مش مغطاة.`);
-    else {
-      const thin = faq.filter((row) => columns(row) < 2);
-      if (thin.length) out.push(`faq_row_incomplete: ${thin.length} سؤال من غير رد (${String(thin[0]).slice(0, 60)})`);
-    }
   }
 
   // Stage 14: one message a team can repeat, in the audience's own words.

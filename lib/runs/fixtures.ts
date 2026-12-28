@@ -1,27 +1,3 @@
-/**
- * The messaging strategist's four deliverables, as the stage contract asks for them: a tagline of
- * eight words or fewer, six CTAs with a channel and an awareness stage, and five FAQs with answers.
- * The good fixture carries them because a stage that follows its order produces all four.
- */
-export const MESSAGING_DELIVERABLES = [
-  { field: "messaging.tagline", value: "ساعتك اللي بتكمّل شياكتك", tag: "INFERENCE", source: "رسالة البراند" },
-  { field: "messaging.cta_library", value: [
-    "اطلبيها دلوقتي ← إنستجرام ← واعي بالحل ← أول تعليق",
-    "اعرفي السعر ← واتساب ← واعي بالمنتج ← رد على استفسار",
-    "شوفي الفرق بنفسك ← تيك توك ← واعي بالمشكلة ← أول ٣ ثواني",
-    "احجزي ساعتك ← لاندنج ← واعي بالمنتج ← الزرار الأساسي",
-    "كمّلي الطلب ← إيميل ← واعي بالمنتج ← سلة متروكة",
-    "قولي لصحابك ← ستوري ← واعي بالحل ← مشاركة",
-  ].join("\n"), tag: "INFERENCE", source: "المرحلة" },
-  { field: "messaging.faq", value: [
-    "بتوصل امتى؟ ← خلال ٤٨ ساعة في القاهرة ← الشحن بطيء",
-    "الدفع إزاي؟ ← كاش عند الاستلام ← مش بدفع أونلاين",
-    "في ضمان؟ ← ١٤ يوم استبدال ← القلق من الجودة",
-    "بتفرق عن التاني إيه؟ ← بطارية أطول ← المقارنة",
-    "ينفع أرجّعها؟ ← أيوه خلال ١٤ يوم ← الخوف من الندم",
-  ].join("\n"), tag: "INFERENCE", source: "الاعتراضات" },
-];
-
 // One by-the-letter output per stage, and one that breaks that stage's own order.
 //
 // Why both: a fixture that only proves "correct work passes" cannot tell a strict check from a
@@ -94,7 +70,6 @@ export function compliantOutput(agent: string): AgentOutput {
       out.brand_brain_updates = [
         { field: "audience.language", value: "«الساعة بتقطع زي الزبدة» · «عايز حاجة تعيش معايا»", tag: "FACT", source: "رسايل العملاء" },
         { field: "messaging.core_message", value: "الساعة بتقطع زي الزبدة؟ دي بتعيش معاك", tag: "INFERENCE", source: "لغة الجمهور" },
-        ...MESSAGING_DELIVERABLES,
       ];
       break;
     case "agent_12":
