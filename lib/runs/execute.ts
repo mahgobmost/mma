@@ -647,6 +647,19 @@ export function artefactInstruction(agentKey: string): string[] {
   ];
 }
 
+/**
+ * Which ids the stage may cite. A stage told only «say which skills you used» invents plausible
+ * ones — the first run after the rule shipped answered SKILL_ORCHESTRATE, which the library has
+ * never had. The ids it may cite are named here, and nowhere else.
+ */
+export function skillsUsedInstruction(agentKey: string): string[] {
+  const ids = skillsForStage(agentKey).map((skill) => skill.id);
+  if (!ids.length) return [];
+  return [
+    `skills_used: مصفوفة ids من دول بالحرف — ${ids.join(" · ")}. ممنوع تخترع id مش في القايمة، ومخرج من غيرها مرفوض.`,
+  ];
+}
+
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
@@ -690,7 +703,7 @@ export function contractInstruction(agentKey?: string): string {
     ...(frameworkLibraryInstruction() ? [frameworkLibraryInstruction()] : []),
     ...(agentKey && COPY_STAGES.has(agentKey) ? ["", ...COPY_VOICE_RULES] : []),
     ...(agentKey && ARTEFACT_QUOTA[agentKey] ? ["", ...artefactInstruction(agentKey)] : []),
-    "skills_used: مصفوفة ids للسكيلز اللي اشتغلت بيها من اللي فوق. مخرج من غيرها مرفوض.",
+    ...(agentKey ? skillsUsedInstruction(agentKey) : []),
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
 }
