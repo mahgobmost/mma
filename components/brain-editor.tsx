@@ -62,6 +62,22 @@ function toRows(value: unknown, columns: Array<{ key: string }>): Row[] {
     : value;
   if (Array.isArray(parsed)) items = parsed;
   else if (parsed && typeof parsed === "object") items = [parsed];
+  else if (typeof value === "string" && value.trim()) {
+    // A list saved as text is still a list: one row per line, one cell per column, split on the
+    // arrow the stage contracts write. Reading it as "no rows" showed an empty table over a value
+    // that existed — the screen lying about the brain.
+    const keys = columns.map((column) => column.key);
+    items = value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const cells = line.split("\u2190").map((cell) => cell.trim());
+        const row: Record<string, string> = {};
+        keys.forEach((key, index) => { row[key] = cells[index] ?? ""; });
+        return row;
+      });
+  }
   const rows = items
     .filter((item) => item && typeof item === "object")
     .map((item) => {
@@ -240,7 +256,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
   const textField = (key: string, label: string, hint: string, multiline?: boolean) => {
     const current = drafts[key] ?? asInput(values[key]);
     return (
-      <div key={key} style={{ display: "grid", gap: 4 }}>
+      <div key={key} className={multiline ? "brain-field brain-field-wide" : "brain-field"} style={{ display: "grid", gap: 4 }}>
         <label className="text-xs" style={{ fontWeight: 700 }}>
           {label}
           <span className="text-muted" style={{ fontWeight: 400 }}> — {hint}</span>
@@ -279,10 +295,10 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       void write(field.key, items);
     };
     return (
-      <div key={field.key} style={{ display: "grid", gap: 6, gridColumn: "1 / -1" }}>
+      <div key={field.key} className="brain-field brain-field-wide" style={{ display: "grid", gap: 6 }}>
         <strong className="text-xs">{field.label}</strong>
         {current.map((row, index) => (
-          <div key={index} style={{ display: "grid", gap: 6, gridTemplateColumns: `repeat(${field.columns.length}, minmax(120px, 1fr))` }}>
+          <div key={index} className="brain-row">
             {field.columns.map((column) => (
               <label key={column.key} className="text-xs">
                 {column.label}
@@ -308,14 +324,24 @@ export function BrainEditor({ projectId }: { projectId: string }) {
   };
 
   return (
-    <section className="mb-6 border border-line p-4">
+    <section className="mb-6 border border-line p-4" style={{ maxWidth: "100%", minWidth: 0, overflowX: "hidden" }}>
+      <style>{`
+        .brain-grid{display:grid;gap:12px;grid-template-columns:1fr;min-width:0}
+        @media(min-width:900px){.brain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        .brain-grid > *{min-width:0;max-width:100%}
+        .brain-field{min-width:0;max-width:100%}
+        .brain-field-wide{grid-column:1/-1}
+        .brain-field input,.brain-field textarea,.brain-field .field-input{max-width:100%;box-sizing:border-box}
+        .brain-row{display:grid;gap:6px;grid-template-columns:1fr;min-width:0}
+        @media(min-width:620px){.brain-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}}
+      `}</style>
       <h2 className="mb-1 text-sm font-semibold">الحقول الأساسية</h2>
       <p className="mb-3 text-xs text-muted">
         العشرة دول اللي بيوقفوا بناء اللاندنج لو ناقصين. الباقي في «متقدم» — مش مطلوب عشان تبدأ.
       </p>
       {error && <p className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="mb-2 text-xs" style={{ color: "var(--success, #0a7a3d)" }}>{note}</p>}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+      <div className="brain-grid">
         {CORE.slice(0, 2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
         {listField(PRODUCTS_FIELD)}
         {CORE.slice(2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
@@ -324,7 +350,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       {catalogue.map((section) => (
         <div key={section.key} className="mt-5" data-section={section.key}>
           <h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
-          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+          <div className="brain-grid">
             {section.fields.map((field) =>
               field.type === "list"
                 ? listField({ key: field.key, label: field.label, columns: field.columns })
