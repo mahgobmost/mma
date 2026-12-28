@@ -70,13 +70,16 @@ function base(): AgentOutput {
 /** A pass, written to the stage's order by hand. */
 
 /** A neutral record for a stage that owes a quota: real cells, no claim the brand brain does not hold. */
+const PAD_WORDS = ["البطارية", "الشاشة", "الوزن", "اللون", "الضمان", "الشحن", "العلبة", "الاستيك", "المقاومة", "النوم", "الرياضة", "الشغل", "السفر", "المكالمات", "الخط", "الزجاج", "المعدن", "السوار", "الشاحن", "الهدية"];
+
 function paddedRow(agent: string, i: number): string {
   const tags = `[قناة: إنستجرام] [رحلة: واعي بالمشكلة]`;
+  const word = PAD_WORDS[i % PAD_WORDS.length];
   switch (agent) {
     case "agent_14":
-      return `H-${String(10 + i)} ← «جربتها ${i + 2} أيام من غير شاحن» ← وعد قابل للتجربة ← وعد محدد بيتقاس ← وسم INFERENCE ${tags}`;
+      return `H-${String(10 + i)} ← «فكرة عن ${word}» ← زاوية ${i + 1} ← بيقول حاجة ${i + 1} مختلفة ← وسم INFERENCE ${tags}`;
     case "agent_15":
-      return `هوك ${i + 1} | جسم ${i + 1} بيقول الفايدة | ضمان ١٤ يوم استبدال | اطلبيها دلوقتي | إنستجرام | واعي بالمشكلة | ريلز ${tags}`;
+      return `هوك ${i + 1} | كلام مختلف عن ${word} | دليل ${i + 1} | اطلبيها دلوقتي | إنستجرام | واعي بالمشكلة | ريلز ${tags}`;
     case "agent_16":
       return `عرض ${i + 1} ← ساعة + استيك ← ٦٩٩ جنيه ← استبدال ١٤ يوم ← شرط: الكمية محدودة ${tags}`;
     case "agent_17":

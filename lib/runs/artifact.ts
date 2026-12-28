@@ -82,3 +82,61 @@ export function skillsUsedErrors(value: unknown, known: (id: string) => boolean)
   if (unknown.length) return [`unknown_skill: ${unknown.slice(0, 3).join(" · ")} — الـid ده مش في مكتبة المرحلة.`];
   return [];
 }
+
+/** The words of a cell, comparable: no tags, no digits-as-different, no punctuation. */
+const words = (cell: string): string[] =>
+  String(cell)
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/[«»"'“”\u064B-\u0652]/g, "")
+    .split(/[\s|←،,.!?؟:;()\-–—]+/)
+    .map((w) => w.trim())
+    .filter(Boolean);
+
+/** How much of two cells is the same words, 0..1. */
+function overlap(a: string, b: string): number {
+  const left = new Set(words(a));
+  const right = new Set(words(b));
+  if (!left.size || !right.size) return 0;
+  let shared = 0;
+  for (const w of left) if (right.has(w)) shared += 1;
+  return shared / Math.max(left.size, right.size);
+}
+
+/**
+ * Two records that say the same thing are one record.
+ *
+ * The copy stage returned four lines whose hook changed and whose body was the same sentence four
+ * times: «ساعة T Ultra بـ٦٩٩ بدل ١٢٩٠». Counted as four, it passed nothing a merchant can run —
+ * twenty hooks over one body is one ad in twenty costumes. A record is compared to the ones before
+ * it by its hook cell and by its body cell, on the words rather than the punctuation.
+ */
+export const DUPLICATE_COLUMNS: Record<string, { hook: number; body: number }> = {
+  agent_15: { hook: 0, body: 1 },
+  agent_14: { hook: 0, body: 1 },
+};
+
+export function duplicateErrors(agentKey: string, rows: string[]): string[] {
+  const columns = DUPLICATE_COLUMNS[agentKey];
+  if (!columns) return [];
+  const cell = (row: string, index: number): string => {
+    const bare = String(row).replace(/\[[^\]]*\]/g, " ");
+    const parts = bare.includes("|") ? bare.split("|") : bare.split("←");
+    return String(parts[index] ?? "").trim();
+  };
+  const out: string[] = [];
+  const seenHooks: string[] = [];
+  const seenBodies: string[] = [];
+  const dupHooks: string[] = [];
+  const dupBodies: string[] = [];
+  for (const row of rows) {
+    const hook = cell(row, columns.hook);
+    const body = cell(row, columns.body);
+    if (hook && seenHooks.some((other) => overlap(other, hook) >= 0.8)) dupHooks.push(hook);
+    if (body && seenBodies.some((other) => overlap(other, body) >= 0.8)) dupBodies.push(body);
+    if (hook) seenHooks.push(hook);
+    if (body) seenBodies.push(body);
+  }
+  if (dupHooks.length) out.push(`duplicate_hook: ${dupHooks.length} سطر هوكه مكرر أو قريب جدًا من سطر قبله (${(dupHooks[0] ?? "").slice(0, 60)}) — الهوك المتكرر مش زاوية جديدة.`);
+  if (dupBodies.length) out.push(`duplicate_body: ${dupBodies.length} سطر جسمه هو نفس جسم سطر قبله (${(dupBodies[0] ?? "").slice(0, 60)}) — نفس الجملة بهوك مختلف مش كوبي جديد.`);
+  return out;
+}

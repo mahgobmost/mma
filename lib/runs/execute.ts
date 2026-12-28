@@ -26,7 +26,7 @@ import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
 import { evidenceBlock, type EvidencePack } from "./evidence";
 import { selectSkills, skillsBlock, skillsForStage, type Picked } from "../skills/agent-skills";
-import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, cellsOf, skillsUsedErrors } from "./artifact";
+import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, cellsOf, duplicateErrors, skillsUsedErrors } from "./artifact";
 
 export { extractJson };
 
@@ -623,6 +623,7 @@ export function stageErrors(
     ...sourceQualityErrors(output),
     ...frameworkChoiceErrors(output),
     ...artefactErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
+    ...duplicateErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
     // What a person reads as the deliverable: the summary and the records. reasoning is the stage
     // thinking out loud, and a stage that says «تم تحليل البيانات» there is narrating its own work,
     // not passing a description off as the artefact — refusing it stopped stage 8 three times and
@@ -928,45 +929,52 @@ export async function executeStage(
     }
   }
 
-  // A stage that owes twenty records often delivers ten: the answer runs out before the work does.
-  // One top-up call asks for exactly the missing records, and the merged list is what gets checked —
-  // never the halves separately, so a short half cannot pass as a whole. One call, not a loop.
+  // A stage that owes twenty records delivers a handful: the model stops before the work does.
+  // It is asked in small batches instead — five records a call, up to five calls — and each call is
+  // shown the records already written so it cannot repeat them. The check runs on the merged list,
+  // never on a batch, so five short batches cannot pass as one full artefact.
   const quota = input.agentKey ? ARTEFACT_QUOTA[input.agentKey] : undefined;
   if (parsed !== null && quota && !errors.includes("unparseable")) {
-    const first = parsed as AgentOutput;
-    const rows = (first.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean);
-    const complete = rows.filter((row) => cellsOf(row) >= quota.cells);
-    const missing = quota.min - complete.length;
-    if (missing > 0 && complete.length > 0) {
-      const topUpStart = Date.now();
+    const batch = 5;
+    let rows = ((parsed as AgentOutput).recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean);
+    for (let round = 0; round < 5; round += 1) {
+      const complete = rows.filter((row) => cellsOf(row) >= quota.cells);
+      const missing = quota.min - complete.length;
+      if (missing <= 0) break;
       const ask = [
         contractInstruction(input.agentKey),
         "",
         "---",
-        "السطور اللي كتبتها بالفعل:",
+        complete.length ? "السطور اللي كتبتها بالفعل — ممنوع تكرار أي واحد منهم أو أي جسم منهم:" : "",
         ...complete.map((row) => `- ${row}`),
         "",
-        `اكتب ${missing} ${quota.unit} جديد زيادة، كل سطر ${quota.cells} خانات مفصولة بـ«|»، مش مكرر من اللي فوق.`,
+        `اكتب ${Math.min(batch, missing)} ${quota.unit} جديد، كل سطر ${quota.cells} خانات مفصولة بـ«|»، كل واحد بزاوية وجسم مختلف عن اللي فوق.`,
         "رجّع نفس الكائن كامل، وrecommendations فيه القديم والجديد مع بعض.",
-      ].join("\n");
+      ].filter((line) => line !== "").join("\n");
+      const start = Date.now();
       try {
         const more = await deps.provider.generate({ system: ask, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
         tokensIn += more.tokensIn;
         tokensOut += more.tokensOut;
         const extra = extractJson(more.text) as AgentOutput | null;
-        calls.push({ kind: "writer", round: 3, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - topUpStart, outcome: extra ? "ok" : "parse_error", errorText: extra ? null : "top_up_unparseable" });
-        if (extra) {
-          const merged = [...new Set([...rows, ...(extra.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean)])];
-          parsed = { ...first, ...extra, recommendations: merged, skills_used: extra.skills_used ?? first.skills_used };
-          text = JSON.stringify(parsed);
-          const v3 = validateOutput(parsed);
-          const t3 = selfTest(parsed);
-          errors = !v3.ok || !t3.passed ? [...v3.errors, ...t3.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
-        }
+        calls.push({ kind: "writer", round: round + 3, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - start, outcome: extra ? "ok" : "parse_error", errorText: extra ? null : "batch_unparseable" });
+        if (!extra) break;
+        const before = complete.length;
+        rows = [...new Set([...rows, ...(extra.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean)])];
+        parsed = { ...(parsed as AgentOutput), ...extra, recommendations: rows, skills_used: (extra.skills_used ?? (parsed as AgentOutput).skills_used) };
+        text = JSON.stringify(parsed);
+        const grown = rows.filter((row) => cellsOf(row) >= quota.cells).length;
+        if (grown <= before) break; // a batch that adds nothing is the model's answer: stop asking.
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        calls.push({ kind: "writer", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - topUpStart, outcome: "http_error", errorText: message.slice(0, 300) });
+        calls.push({ kind: "writer", round: round + 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - start, outcome: "http_error", errorText: message.slice(0, 300) });
+        break;
       }
+    }
+    if (rows.length) {
+      const v3 = validateOutput(parsed);
+      const t3 = selfTest(parsed);
+      errors = !v3.ok || !t3.passed ? [...v3.errors, ...t3.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
     }
   }
 
