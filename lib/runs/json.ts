@@ -55,8 +55,12 @@ export function extractJson(text: string): unknown | null {
  */
 export function lenientJson(slice: string): unknown | null {
   const cleaned = slice
-    .replace(/[\u201c\u201d\u201e]/g, '"')
-    .replace(/[\u2018\u2019]/g, "'")
+    // A curly quote becomes the Arabic one, not a straight quote: a straight quote inside a JSON
+    // string ends the string, which is the fault being repaired in the first place.
+    .replace(/[\u201c\u201e]/g, "«")
+    .replace(/[\u201d]/g, "»")
+    .replace(/[\u2018]/g, "‹")
+    .replace(/[\u2019]/g, "›")
     .replace(/,\s*([}\]])/g, "$1")
     // A raw newline or tab inside a string is invalid JSON; escaped, it is the same text.
     .replace(/[\u0000-\u001f]+/g, " ");

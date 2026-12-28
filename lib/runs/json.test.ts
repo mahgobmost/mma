@@ -15,7 +15,7 @@ describe("a brace inside a copy line", () => {
 describe("lenient parsing", () => {
   it("reads an object with a smart quote and a trailing comma", () => {
     const text = '{"summary":"ساعة “تعيش” معاك","recommendations":["أ","ب",],}';
-    expect(lenientJson(text)).toEqual({ summary: 'ساعة "تعيش" معاك', recommendations: ["أ", "ب"] });
+    expect(lenientJson(text)).toEqual({ summary: "ساعة «تعيش» معاك", recommendations: ["أ", "ب"] });
   });
   it("returns null rather than throwing on real damage", () => {
     expect(lenientJson("{\"a\": ")).toBeNull();
