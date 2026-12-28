@@ -29,6 +29,8 @@ export const MESSAGING_DELIVERABLES = [
 // exactly one rule — the rule the stage's order names. If a check ever stops firing, this file
 // is where it shows.
 import type { AgentOutput } from "./output-contract";
+import { ARTEFACT_QUOTA } from "./artifact";
+import { skillsForStage } from "../skills/agent-skills";
 
 export const TAGS = "[قناة: إنستجرام] [رحلة: واعي بالمشكلة]";
 
@@ -66,6 +68,46 @@ function base(): AgentOutput {
 }
 
 /** A pass, written to the stage's order by hand. */
+
+/** A neutral record for a stage that owes a quota: real cells, no claim the brand brain does not hold. */
+function paddedRow(agent: string, i: number): string {
+  const tags = `[قناة: إنستجرام] [رحلة: واعي بالمشكلة]`;
+  switch (agent) {
+    case "agent_14":
+      return `H-${String(10 + i)} ← «جربتها ${i + 2} أيام من غير شاحن» ← وعد قابل للتجربة ← وعد محدد بيتقاس ← وسم INFERENCE ${tags}`;
+    case "agent_15":
+      return `هوك ${i + 1} | جسم ${i + 1} بيقول الفايدة | ضمان ١٤ يوم استبدال | اطلبيها دلوقتي | إنستجرام | واعي بالمشكلة | ريلز ${tags}`;
+    case "agent_16":
+      return `عرض ${i + 1} ← ساعة + استيك ← ٦٩٩ جنيه ← استبدال ١٤ يوم ← شرط: الكمية محدودة ${tags}`;
+    case "agent_17":
+      return `قسم ${i + 1} ← الهدف: تقليل القلق ← العنوان: الدفع عند الاستلام ← النص: بتدفعي لما توصلك ← الزرار: اطلبيها ${tags}`;
+    case "agent_18":
+      return `غالي ← «٦٩٩ مقابل بطارية تعيش سنين» ← الدفع عند الاستلام ${tags}`;
+    case "agent_19":
+      return `تدفق ${i + 1} ← واتساب ← سلة متروكة ← رسالة واحدة ← بعد ٢٤ ساعة ← يخرج لما يشتري ${tags}`;
+    case "agent_20":
+      return `نزوّد ميزانية إنستجرام ← ٦٩٩ جنيه ← أعلى تحويل ← نحكم بعد ١٤ يوم ${tags}`;
+    default:
+      return `سطر ${i + 1} ${tags}`;
+  }
+}
+
+/** Fills the stage's quota with neutral records, so a fixture tests its own rule and not the count. */
+function padToQuota(agent: string, out: AgentOutput): void {
+  const quota = ARTEFACT_QUOTA[agent];
+  if (!quota) return;
+  const cells = (row: string): number => {
+    const bare = row.replace(/\[[^\]]*\]/g, " ");
+    const pipes = (bare.match(/\|/g) ?? []).length;
+    return pipes > 0 ? pipes + 1 : (bare.match(/←/g) ?? []).length + 1;
+  };
+  // A thin row is not a record: the quota counts rows the stage filled, so a fixture that pads
+  // around a two-cell line would pass a stage the check refuses.
+  const rows = out.recommendations.filter((row) => String(row ?? "").trim() && cells(String(row)) >= quota.cells);
+  for (let i = rows.length; i < quota.min; i += 1) rows.push(paddedRow(agent, i));
+  out.recommendations = rows;
+}
+
 export function compliantOutput(agent: string): AgentOutput {
   const out = base();
   switch (agent) {
@@ -179,6 +221,8 @@ export function compliantOutput(agent: string): AgentOutput {
     default:
       break;
   }
+  out.skills_used = skillsForStage(agent).slice(0, 1).map((skill) => skill.id);
+  padToQuota(agent, out);
   return out;
 }
 

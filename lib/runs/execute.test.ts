@@ -4,6 +4,7 @@ import { createProvider } from "../ai/provider";
 import { dailyLimitState } from "../ai/limits";
 import { buildSystemPrompt, buildUserPrompt, contractInstruction, executeStage, extractJson, stageViolations, type StageInput } from "./execute";
 import { MESSAGING_DELIVERABLES } from "./fixtures";
+import { skillsForStage } from "../skills/agent-skills";
 
 const input: StageInput = {
   runId: "run-1",
@@ -28,6 +29,7 @@ const validOutput = {
   brand_brain_updates: [],
   quality_score: 9,
   sources: [],
+  skills_used: [skillsForStage("agent_8")[0]!.id],
 };
 
 function stub(text: string, key = "stub"): ModelProvider {

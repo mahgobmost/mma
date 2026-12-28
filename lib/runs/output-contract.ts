@@ -90,6 +90,11 @@ export type AgentOutput = {
   self_critique?: SelfCritique;
   /** Optional: why these frameworks for this stage. Required only when FRAMEWORK_REASON=on. */
   framework_reason?: string;
+  /**
+   * The skill ids this answer was built with, from the stage's own library. Required by the check,
+   * optional here so a run stored before the field existed still validates and still reports.
+   */
+  skills_used?: string[];
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>

@@ -25,7 +25,8 @@ import { decideToolCalls, type ToolDecision } from "../tools/decide";
 import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
 import { evidenceBlock, type EvidencePack } from "./evidence";
-import { selectSkills, skillsBlock, type Picked } from "../skills/agent-skills";
+import { selectSkills, skillsBlock, skillsForStage, type Picked } from "../skills/agent-skills";
+import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, skillsUsedErrors } from "./artifact";
 
 export { extractJson };
 
@@ -598,6 +599,48 @@ const COPY_VOICE_RULES = [
   "- مثال سطر كامل: بتدوري على هدية؟ | ساعة T Ultra بـ٦٩٩ بدل ١٣٠٠ | ضمان سنة واستبدال ١٤ يوم | اطلبيها دلوقتي | ميتا | واعي بالحل | إعلان قصير [قناة: ميتا] [رحلة: واعي بالحل]",
 ];
 
+/**
+ * Every check a parsed answer has to pass, in one list. The artefact rules sit beside the shape
+ * rules on purpose: an answer can be a valid object with the right voice and still be a summary of
+ * the work instead of the work, and that is the failure the merchant pays for.
+ */
+export function stageErrors(
+  agentKey: string,
+  output: AgentOutput,
+  brandBrain: StageInput["brandBrain"],
+  priorOutputs: StageInput["priorOutputs"] = [],
+): string[] {
+  const known = new Set(skillsForStage(agentKey).map((skill) => skill.id));
+  return [
+    ...allViolations(agentKey, output, brandBrain, priorOutputs),
+    ...textQualityErrors(agentKey, output),
+    ...sourceQualityErrors(output),
+    ...frameworkChoiceErrors(output),
+    ...artefactErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
+    ...announcementErrors([
+      ["summary", output.summary],
+      ["business_goal", output.business_goal],
+      ["reasoning", output.reasoning],
+    ]),
+    ...skillsUsedErrors(output.skills_used, (id) => known.has(id)),
+  ];
+}
+
+/**
+ * How many records this stage owes, said in the prompt. A quota that lives only in the check is a
+ * trap: the model writes a paragraph, the check refuses it, and the retry has to guess the number.
+ */
+export function artefactInstruction(agentKey: string): string[] {
+  const quota = ARTEFACT_QUOTA[agentKey];
+  if (!quota) return [];
+  return [
+    "المرحلة دي بتسلّم أرتيفاكت، مش وصف ليه:",
+    `- ${quota.min} ${quota.unit} على الأقل في recommendations — كل سطر ${quota.cells} خانات مفصولة بـ«|».`,
+    "- سطر بوصف زي «تم كتابة الإعلانات» مرفوض: العدد بيتعدّ، والوصف مش سطر.",
+    "- كل رقم أو ادعاء جوه أي سطر لازم يكون موجود في البراند برين أو في مخرج مرحلة سابقة، وإلا يتحط في missing_information.",
+  ];
+}
+
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
@@ -640,6 +683,8 @@ export function contractInstruction(agentKey?: string): string {
     // check being on, and vice versa.
     ...(frameworkLibraryInstruction() ? [frameworkLibraryInstruction()] : []),
     ...(agentKey && COPY_STAGES.has(agentKey) ? ["", ...COPY_VOICE_RULES] : []),
+    ...(agentKey && ARTEFACT_QUOTA[agentKey] ? ["", ...artefactInstruction(agentKey)] : []),
+    "skills_used: مصفوفة ids للسكيلز اللي اشتغلت بيها من اللي فوق. مخرج من غيرها مرفوض.",
     ...(agentKey && STAGE_CONTRACT[agentKey] ? ["", ...STAGE_CONTRACT[agentKey]] : []),
   ].join("\n");
 }
@@ -805,12 +850,7 @@ export async function executeStage(
     const test = selfTest(parsed);
     if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
     else
-      errors = [
-        ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
-        ...textQualityErrors(input.agentKey, parsed as AgentOutput),
-        ...sourceQualityErrors(parsed as AgentOutput),
-        ...frameworkChoiceErrors(parsed as AgentOutput),
-      ];
+      errors = stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
   }
 
 
@@ -847,12 +887,7 @@ export async function executeStage(
         const t2 = selfTest(parsed);
         if (!v2.ok || !t2.passed) errors = [...v2.errors, ...t2.failures];
         else
-          errors = [
-            ...allViolations(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []),
-            ...textQualityErrors(input.agentKey, parsed as AgentOutput),
-            ...sourceQualityErrors(parsed as AgentOutput),
-            ...frameworkChoiceErrors(parsed as AgentOutput),
-          ];
+          errors = stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
