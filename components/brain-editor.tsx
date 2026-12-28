@@ -46,6 +46,17 @@ function asInput(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
+/** What a stored value means as list items, so a draft can be compared with it. */
+function toItems(value: unknown): unknown[] {
+  const parsed = typeof value === "string" && (value.trim().startsWith("[") || value.trim().startsWith("{"))
+    ? (() => { try { return JSON.parse(value) as unknown; } catch { return null; } })()
+    : value;
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object") return [parsed];
+  if (typeof value === "string" && value.trim()) return value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return [];
+}
+
 function toRows(value: unknown, columns: Array<{ key: string }>): Row[] {
   // The brain stores a list as an array, as the JSON text of one, or as a single object when the
   // merchant only ever filled one product. All three are one row on this screen; showing empty cells
@@ -266,48 +277,56 @@ export function BrainEditor({ projectId }: { projectId: string }) {
         ) : (
           <input className="field-input" dir={key === "company.website" ? "ltr" : undefined} value={current} onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })} />
         )}
-        <div>
-          <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy === key || drafts[key] === undefined} onClick={() => void write(key, (drafts[key] ?? "").trim())}>
-            {busy === key ? "بيحفظ…" : "احفظ"}
-          </button>
-        </div>
       </div>
     );
   };
 
+  const rowsOf = (field: ListField) => rows[field.key] ?? [Object.fromEntries(field.columns.map((column) => [column.key, ""]))];
+
+  /** The rows as the brain stores them: every filled cell kept, empty rows dropped. */
+  const itemsOf = (field: ListField) =>
+    rowsOf(field)
+      .map((row) => {
+        const item: Record<string, string> = {};
+        for (const [column, cell] of Object.entries(row)) {
+          if (String(cell).trim()) item[column] = String(cell).trim();
+        }
+        return item;
+      })
+      .filter((item) => Object.keys(item).length > 0);
+
+  const listDirty = (field: ListField) => JSON.stringify(itemsOf(field)) !== JSON.stringify(toItems(values[field.key]));
+
   const listField = (field: ListField) => {
-    const current = rows[field.key] ?? [Object.fromEntries(field.columns.map((column) => [column.key, ""]))];
+    const current = rowsOf(field);
     const setCell = (index: number, column: string, cell: string) => {
       const next = current.map((row, i) => (i === index ? { ...row, [column]: cell } : row));
       setRows({ ...rows, [field.key]: next });
     };
-    const save = () => {
-      // Every column the row already had is kept; the merchant only sees the ones she fills.
-      const items = current
-        .map((row) => {
-          const item: Record<string, string> = {};
-          for (const [column, cell] of Object.entries(row)) {
-            if (String(cell).trim()) item[column] = String(cell).trim();
-          }
-          return item;
-        })
-        .filter((item) => Object.keys(item).length > 0);
-      void write(field.key, items);
-    };
     return (
       <div key={field.key} className="brain-field brain-field-wide" style={{ display: "grid", gap: 6 }}>
         <strong className="text-xs">{field.label}</strong>
+        {/* One header for the table. A header repeated over every row is six tables pretending to
+            be one, and the merchant reads the labels instead of the values. */}
+        <div className="brain-row brain-row-head text-xs text-muted">
+          {field.columns.map((column) => (
+            <span key={column.key}>{column.label}</span>
+          ))}
+        </div>
         {current.map((row, index) => (
           <div key={index} className="brain-row">
             {field.columns.map((column) => (
-              <label key={column.key} className="text-xs">
-                {column.label}
-                <input className="field-input mt-1" value={row[column.key] ?? ""} onChange={(event) => setCell(index, column.key, event.target.value)} />
-              </label>
+              <input
+                key={column.key}
+                className="field-input"
+                aria-label={`${field.label} — ${column.label}`}
+                value={row[column.key] ?? ""}
+                onChange={(event) => setCell(index, column.key, event.target.value)}
+              />
             ))}
           </div>
         ))}
-        <div style={{ display: "flex", gap: 6 }}>
+        <div>
           <button
             className="btn btn-quiet"
             style={{ fontSize: 12 }}
@@ -315,12 +334,26 @@ export function BrainEditor({ projectId }: { projectId: string }) {
           >
             + صف كمان
           </button>
-          <button className="btn btn-primary" style={{ fontSize: 12 }} disabled={busy === field.key} onClick={save}>
-            {busy === field.key ? "بيحفظ…" : "احفظ"}
-          </button>
         </div>
       </div>
     );
+  };
+
+  /** Everything changed in one section, written in one press. */
+  const saveSection = async (section: Catalogue[number]) => {
+    setBusy(`section:${section.key}`);
+    try {
+      for (const field of section.fields) {
+        if (field.type === "list") {
+          if (listDirty(field as unknown as ListField)) await write(field.key, itemsOf(field as unknown as ListField));
+        } else {
+          const draft = drafts[field.key];
+          if (draft !== undefined && draft !== asInput(values[field.key])) await write(field.key, draft.trim());
+        }
+      }
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -333,6 +366,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
         .brain-field-wide{grid-column:1/-1}
         .brain-field input,.brain-field textarea,.brain-field .field-input{max-width:100%;box-sizing:border-box}
         .brain-row{display:grid;gap:6px;grid-template-columns:1fr;min-width:0}
+        .brain-row-head span{padding:0 2px}
         @media(min-width:620px){.brain-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}}
       `}</style>
       <h2 className="mb-1 text-sm font-semibold">الحقول الأساسية</h2>
@@ -346,10 +380,34 @@ export function BrainEditor({ projectId }: { projectId: string }) {
         {listField(PRODUCTS_FIELD)}
         {CORE.slice(2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
       </div>
+      <div className="mt-3">
+        <button
+          className="btn btn-primary"
+          style={{ fontSize: 12 }}
+          disabled={busy !== null}
+          onClick={() => void saveSection({
+            key: "core",
+            label: "الحقول الأساسية",
+            fields: [...CORE.map((entry) => ({ key: entry.key, label: entry.label, type: entry.multiline ? "longtext" : "text", question: entry.hint, columns: [] })), PRODUCTS_FIELD as unknown as CatalogueField],
+          })}
+        >
+          {busy === "section:core" ? "بيحفظ…" : "احفظ الحقول الأساسية"}
+        </button>
+      </div>
 
       {catalogue.map((section) => (
         <div key={section.key} className="mt-5" data-section={section.key}>
-          <h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <h3 className="text-sm font-semibold">{section.label}</h3>
+            <button
+              className="btn btn-primary"
+              style={{ fontSize: 12 }}
+              disabled={busy !== null}
+              onClick={() => void saveSection(section)}
+            >
+              {busy === `section:${section.key}` ? "بيحفظ…" : "احفظ القسم"}
+            </button>
+          </div>
           <div className="brain-grid">
             {section.fields.map((field) =>
               field.type === "list"

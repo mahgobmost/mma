@@ -117,7 +117,14 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                 >
                   ☰
                 </button>
-                <h1 className="truncate text-lg font-bold">{title}</h1>
+                <h1
+                  className="text-lg font-bold"
+                  // Two lines, then a cut. One line with an ellipsis turned a page name into
+                  // «البراند برين — …uct» on a phone, which tells the reader nothing.
+                  style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}
+                >
+                  {title}
+                </h1>
               </div>
               <div className="flex items-center gap-2">
                 <WorkspaceSwitcher />
