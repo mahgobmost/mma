@@ -191,6 +191,7 @@ export type RenderOptions = {
 };
 
 export const DEFAULT_OPTIONS: RenderOptions = {
+  subColor: "",
   stripBg: "",
   stripInk: "",
   headerBg: "",
@@ -333,7 +334,7 @@ export function renderLanding(
   const picked = fontByKey(o.font) ?? FONT_CATALOG[0]!;
   // The colour controls: every one of them is a variable some rule draws with, so a picker that
   // changes nothing cannot exist. The default is today's page.
-  const colorVars = `--stripBg:${o.stripBg || "var(--accent)"};--stripInk:${o.stripInk || "#fff"};--headerBg:${o.headerBg || "transparent"};--headerInk:${o.headerInk || "var(--ink)"};--footerBg:${o.footerBg || "transparent"};--footerInk:${o.footerInk || "var(--muted)"};--btnBg:${o.btnBg || "var(--accent)"};--btnInk:${o.btnInk || "#fff"};--btnHoverBg:${o.btnHoverBg || "var(--accent)"};--priceNow:${o.priceNow || "var(--ink)"};--priceWas:${o.priceWas || "var(--muted)"};--offBg:${o.offBg || "var(--badge)"};--offInk:${o.offInk || "#fff"};--ratingInk:${o.ratingInk || "var(--muted)"};--cardBg:${o.cardBg || "var(--panel)"};--cardBorder:${o.cardBorder || "var(--line)"};--inputBg:${o.inputBg || "#ffffff"};--inputInk:${o.inputInk || "var(--ink)"};--inputBorder:${o.inputBorder || "var(--line)"};--shadowInk:${o.shadowInk || "rgba(0,0,0,.12)"};--demobadgeInk:${o.demobadgeInk || "var(--muted)"};--trustInk:${o.trustInk || "var(--muted)"};--faqInk:${o.faqInk || "var(--ink)"};--stickyBg:${o.stickyBg || "#ffffff"};`;
+  const colorVars = `--subInk:${o.subColor || "var(--muted)"};--stripBg:${o.stripBg || "var(--accent)"};--stripInk:${o.stripInk || "#fff"};--headerBg:${o.headerBg || "transparent"};--headerInk:${o.headerInk || "var(--ink)"};--footerBg:${o.footerBg || "transparent"};--footerInk:${o.footerInk || "var(--muted)"};--btnBg:${o.btnBg || "var(--accent)"};--btnInk:${o.btnInk || "#fff"};--btnHoverBg:${o.btnHoverBg || "var(--accent)"};--priceNow:${o.priceNow || "var(--ink)"};--priceWas:${o.priceWas || "var(--muted)"};--offBg:${o.offBg || "var(--badge)"};--offInk:${o.offInk || "#fff"};--ratingInk:${o.ratingInk || "var(--muted)"};--cardBg:${o.cardBg || "var(--panel)"};--cardBorder:${o.cardBorder || "var(--line)"};--inputBg:${o.inputBg || "#ffffff"};--inputInk:${o.inputInk || "var(--ink)"};--inputBorder:${o.inputBorder || "var(--line)"};--shadowInk:${o.shadowInk || "rgba(0,0,0,.12)"};--demobadgeInk:${o.demobadgeInk || "var(--muted)"};--trustInk:${o.trustInk || "var(--muted)"};--faqInk:${o.faqInk || "var(--ink)"};--stickyBg:${o.stickyBg || "#ffffff"};`;
   const font = { key: o.font, label: picked.family, href: fontHref(picked), family: `"${picked.family}"`, script: picked.arabic ? "ar" : "la" } as const;
   const off = discountPercent(facts.price, facts.wasPrice);
   // The clock runs off one reading of the merchant's date, so the hero and the offer block can never
@@ -969,7 +970,7 @@ h2{font-size:22px;margin:0 0 12px}
 
 .hero-full .slider figcaption{display:none}
 .hero-full .hero-copy{position:relative;z-index:1;max-width:1000px;margin-inline:auto;padding:20px 16px 6px;color:inherit;text-align:center}
-.hero-full .hero-copy .sub{color:var(--muted)}
+.hero-full .hero-copy .sub{color:var(--subInk,var(--muted))}
 .hero-full .hero-copy .price{justify-content:center}
 .hero-full .hero-copy .btn{display:block;max-width:420px;margin:14px auto 0}
 .hero-full .slider .snav{width:44px;height:44px;z-index:3;background:rgba(255,255,255,.92);color:#00163A}
@@ -979,7 +980,7 @@ h2{font-size:22px;margin:0 0 12px}
 @media(min-width:900px){.hero-full .hero-media{aspect-ratio:16/9}.hero-full .hero-copy{padding:24px 24px 8px}}
 @media(max-width:760px){.hero-full .hero-copy{padding:16px 14px 4px}}
 .clip{max-width:1000px;margin-inline:auto}
-.clip .sub{color:var(--muted);margin:0 0 14px}
+.clip .sub{color:var(--subInk,var(--muted));margin:0 0 14px}
 .clipbox{position:relative;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);aspect-ratio:4/5;background:#0b0f14}
 @media(min-width:900px){.clipbox{aspect-ratio:21/9}}
 /* The clip beside its words: on a wide screen the clip keeps the bigger half and the title sits next
