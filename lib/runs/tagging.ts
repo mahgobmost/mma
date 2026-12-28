@@ -123,7 +123,11 @@ export function tagOutput<T extends { summary: string; reasoning: string; recomm
       recommendations: recommendations.map((r) => r.text),
     },
     added: summary.added + reasoning.added + recommendations.reduce((n, r) => n + r.added, 0),
-    leftBare: summary.leftBare + reasoning.leftBare + recommendations.reduce((n, r) => n + r.leftBare, 0),
+    // A record row is not a sentence of prose: it carries its own provenance in tags ([قناة:]،
+    // [رحلة:]، [خانة:]) and a copy line with a source tag on it reads like a machine wrote it.
+    // The bare-sentence count therefore covers the prose — summary and reasoning — and the rows are
+    // still tagged where a tag can be added, they just do not count against the stage.
+    leftBare: summary.leftBare + reasoning.leftBare,
     sentences: summary.sentences + reasoning.sentences + recommendations.reduce((n, r) => n + r.sentences, 0),
   };
 }

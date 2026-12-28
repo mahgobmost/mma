@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tagProse, tagSentence } from "./tagging";
+import { tagOutput, tagProse, tagSentence } from "./tagging";
 
 const facts = [{ text: "الشحن بياخد ٢–٥ أيام عمل", tag: "FACT", source: "صفحة المتجر" }];
 const assumptions = [{ text: "الطلب بيزيد في رمضان", tag: "ASSUMPTION", confidence: 60 }];
@@ -58,5 +58,18 @@ describe("tagging prose counts what it did", () => {
 
   it("does nothing to empty text", () => {
     expect(tagProse("", facts, assumptions)).toEqual({ text: "", added: 0, leftBare: 0, sentences: 0 });
+  });
+});
+
+describe("a record row is not a bare sentence", () => {
+  it("does not count copy rows against the stage", () => {
+    const result = tagOutput({
+      summary: "المصفوفة فيها ٢٠ خانة [FACT: matrix].",
+      reasoning: "اخترنا القنوات اللي بتشتغل [INFERENCE].",
+      recommendations: ["هوك | جسم | دليل | اطلبيها | ميتا | واعي | إعلان [قناة: ميتا] [رحلة: واعي]"],
+      facts: [{ text: "المصفوفة فيها ٢٠ خانة", tag: "FACT", source: "matrix" }],
+      assumptions: [],
+    });
+    expect(result.leftBare).toBe(0);
   });
 });
