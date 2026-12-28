@@ -6,8 +6,8 @@
 
 | الحالة | العدد |
 |---|---|
-| تم | 99 |
-| جزئي | 3 |
+| تم | 100 |
+| جزئي | 2 |
 | قرار | 1 |
 | سؤال | 1 |
 | **الإجمالي** | **104** |
@@ -96,7 +96,7 @@
 | # | الوثيقة | الحالة | الدليل / اللي ناقص |
 |---|---|---|---|
 | S1 | عقد الوكيل (٢١ حقل) | تم | `lib/runs/output-contract.ts` + `agentContractLines` + `0056`/`0057` |
-| S2 | مخرجات استراتيجي الرسائل (شعار · إليفيتور · مكتبة CTA · FAQ · اعتراضات) | جزئي | الموجود: `messaging.core_message` · `messaging.elevator_pitch` · `audience.objections` · `creative.winning_ctas` في `lib/brand-brain/catalog.ts`. **الناقص: Tagline · مكتبة CTA · FAQ messaging** — و`messaging.cta_library` اللي كان مكتوب هنا **مش موجود** في الكتالوج؛ `winning_ctas` سجلّ اللي كسب مش مكتبة تختار منها |
+| S2 | مخرجات استراتيجي الرسائل (شعار · إليفيتور · مكتبة CTA · FAQ · اعتراضات) | تم | إليفيتور: `messaging.elevator_pitch` · الاعتراضات: `audience.objections` · **والناقص قبل كده اتضاف**: `messaging.tagline` · `messaging.cta_library` · `messaging.faq` في `lib/brand-brain/catalog.ts`، مع قواعد في `STAGE_CONTRACT["agent_11"]` (شكل كل مخرج قبل ما يكتبه) وفحص في `stageViolations` (٨ كلمات للشعار · ٦ نداءات كل واحد بقناته ومرحلة وعيه · ٥ أسئلة كل واحد برده). اختبار: `lib/runs/messaging-outputs.test.ts` |
 | S3 | JSON schema للمخرج | تم | `lib/runs/output-contract.ts` (`OUTPUT_FIELDS` + `validateOutput`) |
 | S4 | فحص الحقائق والمصادر | تم | `lib/runs/source-quality.ts` |
 | S5 | المنظمات (إعدادات · مفاتيح · ميزانيات · قوالب) | تم | `0049` + `/org` + `budgetGate` (`ORG_BUDGET`)؛ **المفتاح لسه مش بيتقبل على راوت** — قرار |
