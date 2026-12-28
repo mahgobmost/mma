@@ -1031,6 +1031,9 @@ export async function executeStage(
               "اكتب سطر واحد لكل خانة من دول بالترتيب، ومفيش سطر زيادة:",
               ...slotLines,
               `كل سطر ${quota.cells} خانات مفصولة بـ«|» — مش جملة واحدة ومش فقرة — وبعدها وسم خانته زي ما هو مكتوب.`,
+              // A literal row, because «seven cells» is a rule and a row is a picture: the batch
+              // answered with a sentence per slot twice while the rule was in front of it.
+              "مثال الشكل بالحرف: هوك قصير | جسم بفايدة ورقم | دليل من البراند برين | اطلبيها دلوقتي | إنستجرام | واعي بالمشكلة | إعلان قصير [خانة: إنستجرام / واعي بالمشكلة]",
             ].join("\n")
           : "",
         complete.length ? "السطور اللي كتبتها بالفعل — ممنوع تكرار أي واحد منهم أو أي جسم منهم:" : "",
