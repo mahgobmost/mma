@@ -12,7 +12,7 @@ import { NoModelKeyError } from "../ai/provider";
 import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
-import { extractJson } from "./json";
+import { extractJson, lenientJson } from "./json";
 import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
 import { brainLine } from "./brain-text";
@@ -905,7 +905,7 @@ export async function executeStage(
     return { status: "failed", reason: "model_error", error: message, tokensIn: 0, tokensOut: 0, calls };
   }
 
-  let parsed = extractJson(text);
+  let parsed = extractJson(text) ?? lenientJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   let errors: string[] = [];
   if (parsed === null) {
     errors = ["unparseable"];
@@ -956,7 +956,7 @@ export async function executeStage(
       tokensOut += second.tokensOut;
       calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
       text = second.text;
-      parsed = extractJson(second.text);
+      parsed = extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1));
       errors = [];
       if (parsed === null) {
         errors = ["unparseable"];

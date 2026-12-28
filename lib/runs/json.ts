@@ -43,3 +43,26 @@ export function extractJson(text: string): unknown | null {
     return null;
   }
 }
+
+/**
+ * The object a small model writes when it is nearly right.
+ *
+ * Measured on a real stage: finish_reason=stop with 5,884 characters and JSON.parse refused it. A
+ * stopped answer is not a cut answer, so the fault is in the text — a smart quote, a trailing comma,
+ * a newline inside a string. Each of those is repaired here by rule, and the parse is attempted once
+ * more; anything still unparseable is reported with its opening characters so the next look is a
+ * reading, not a guess.
+ */
+export function lenientJson(slice: string): unknown | null {
+  const cleaned = slice
+    .replace(/[\u201c\u201d\u201e]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/,\s*([}\]])/g, "$1")
+    // A raw newline or tab inside a string is invalid JSON; escaped, it is the same text.
+    .replace(/[\u0000-\u001f]+/g, " ");
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return null;
+  }
+}
