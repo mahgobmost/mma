@@ -939,7 +939,15 @@ export async function executeStage(
     const wordingNote = errors.some((e) => e.startsWith("raw_json") || e.startsWith("msa_wording"))
       ? "\nقواعد النص: كل حقل نصي لازم يكون نص عادي جاهز للقراءة — ممنوع تحط كائن JSON جوه أي حقل. والكوبي بالعامية المصرية: ممنوع «اكتشفي/استمتعي/أناقتك/فورًا/يمكنك/خلي إطلالتك»، واستخدم «خدي/اطلبي/بتدوري/دلوقتي»."
       : "";
-    const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}${wordingNote}${rowRepairNote(parsed, errors)}\nReturn the corrected JSON object only.`;
+    // The repair carries the contract and the errors, not the whole stage prompt again: the first
+    // call already had it, and a repair prompt that doubles the length is where the unparseable
+    // answers were coming from. The stage's own rows come back with the errors instead.
+    const corrective = [
+      "المهمة نفسها اللي فوق، بس الرد اتّرفض. صلّح اللي مكتوب في الأخطاء وارجع نفس الكائن.",
+      contractInstruction(input.agentKey),
+      shapeNote + wordingNote + rowRepairNote(parsed, errors),
+      "Return the corrected JSON object only.",
+    ].filter(Boolean).join("\n\n");
     const repairStart = Date.now();
     try {
       const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
