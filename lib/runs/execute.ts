@@ -683,6 +683,19 @@ function skillIdsOf(input: StageInput): string[] {
   return skillsFor(input).map((entry) => entry.skill.id);
 }
 
+/**
+ * The skill load is the code's fact, not the model's echo. It is attached to every parsed object —
+ * first answer and repair answer alike — before any check reads it, because a repair answer that
+ * omitted the list was refused for a fact the code already knew.
+ */
+function withLoadedSkills(parsed: unknown, input: StageInput): unknown {
+  if (parsed === null || typeof parsed !== "object") return parsed;
+  const current = parsed as AgentOutput;
+  if (Array.isArray(current.skills_used) && current.skills_used.length > 0) return parsed;
+  const loaded = skillIdsOf(input);
+  return loaded.length ? { ...current, skills_used: loaded } : parsed;
+}
+
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
@@ -909,13 +922,7 @@ export async function executeStage(
   // Which skills this stage loaded is a fact the code owns: the same list goes into the prompt and
   // into the log. It is filled the moment the object exists — before any check reads it — because a
   // stage was refused for skills_not_declared on every attempt while the load was known exactly.
-  if (parsed !== null) {
-    const current = parsed as AgentOutput;
-    if (!Array.isArray(current.skills_used) || current.skills_used.length === 0) {
-      const loaded = skillIdsOf(input);
-      if (loaded.length) parsed = { ...current, skills_used: loaded };
-    }
-  }
+  parsed = withLoadedSkills(parsed, input);
   let errors: string[] = [];
   if (parsed === null) {
     errors = ["unparseable"];
@@ -966,7 +973,7 @@ export async function executeStage(
       tokensOut += second.tokensOut;
       calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
       text = second.text;
-      parsed = extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1));
+      parsed = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)), input);
       errors = [];
       if (parsed === null) {
         errors = ["unparseable"];
