@@ -30,15 +30,6 @@ const CORE: Array<{ key: string; label: string; hint: string; multiline?: boolea
   { key: "strategy.brand_promise", label: "وعد البراند", hint: "الوعد اللي تقدر تنفذه دايمًا" },
 ];
 
-const ALL_FIELDS = BRAND_BRAIN_SECTIONS.flatMap((section) =>
-  section.fields.map((field) => ({
-    key: `${section.key}.${field.key}`,
-    label: `${section.label} · ${field.label}`,
-    type: field.type,
-    columns: field.columns ?? [],
-  })),
-);
-
 /** The product row a merchant actually fills: what it is, what it costs, what it cost before. */
 const PRODUCT_COLUMNS = [
   { key: "name", label: "اسم المنتج" },
@@ -46,13 +37,8 @@ const PRODUCT_COLUMNS = [
   { key: "was_price", label: "قبل الخصم" },
 ];
 
-const LIST_FIELDS: ListField[] = ALL_FIELDS.filter((field) => field.type === "list").map((field) => ({
-  key: field.key,
-  label: field.label,
-  columns: field.key === "products.products" ? PRODUCT_COLUMNS : field.columns,
-}));
-
-const CORE_KEYS = new Set(CORE.map((field) => field.key));
+/** The one list field that sits with the key fields: the product row itself. */
+const PRODUCTS_FIELD: ListField = { key: "products.products", label: "المنتجات", columns: PRODUCT_COLUMNS };
 
 function asInput(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -87,6 +73,59 @@ function toRows(value: unknown, columns: Array<{ key: string }>): Row[] {
   return rows.length ? rows : [Object.fromEntries(columns.map((column) => [column.key, ""]))];
 }
 
+type SectionRow = { key: string; label: string; order_no: number };
+type DefRow = {
+  section_key: string;
+  field_key: string;
+  label: string;
+  field_type: string;
+  missing_question: string;
+  columns: Array<{ key: string; label: string }> | null;
+  order_no: number;
+};
+export type CatalogueField = {
+  key: string;
+  label: string;
+  type: string;
+  question: string;
+  columns: Array<{ key: string; label: string }>;
+};
+export type Catalogue = Array<{ key: string; label: string; fields: CatalogueField[] }>;
+
+/** The same shape the screen draws, built from the database rows. */
+export function buildCatalogue(sections: SectionRow[], defs: DefRow[]): Catalogue {
+  return [...sections]
+    .sort((a, b) => a.order_no - b.order_no)
+    .map((section) => ({
+      key: section.key,
+      label: section.label,
+      fields: defs
+        .filter((def) => def.section_key === section.key)
+        .sort((a, b) => a.order_no - b.order_no)
+        .map((def) => ({
+          key: `${def.section_key}.${def.field_key}`,
+          label: def.label,
+          type: def.field_type,
+          question: def.missing_question,
+          columns: def.field_key === "products" ? PRODUCT_COLUMNS : (def.columns ?? []),
+        })),
+    }))
+    .filter((section) => section.fields.length > 0);
+}
+
+/** What the screen draws when the catalogue read fails: the same sections the code carries. */
+const FALLBACK_CATALOGUE: Catalogue = BRAND_BRAIN_SECTIONS.map((section) => ({
+  key: section.key,
+  label: section.label,
+  fields: section.fields.map((field) => ({
+    key: `${section.key}.${field.key}`,
+    label: field.label,
+    type: field.type,
+    question: field.question,
+    columns: field.key === "products" ? PRODUCT_COLUMNS : (field.columns ?? []),
+  })),
+}));
+
 export function BrainEditor({ projectId }: { projectId: string }) {
   const [values, setValues] = useState<Values>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -96,11 +135,23 @@ export function BrainEditor({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [advanced, setAdvanced] = useState(false);
+  // The catalogue the screen draws comes from the database, not from a list in this file: a field
+  // added by a migration has to appear here without anyone remembering to edit two places. The
+  // TypeScript catalogue is the fallback for a read that fails, so the screen never goes blank.
+  const [catalogue, setCatalogue] = useState<Catalogue>(FALLBACK_CATALOGUE);
 
   const load = useCallback(async () => {
     if (!projectId) return;
     const { data: project } = await supabase().from("projects").select("workspace_id").eq("id", projectId).maybeSingle();
+    const [sectionRows, defRows] = await Promise.all([
+      supabase().from("brand_brain_sections").select("key,label,order_no").order("order_no"),
+      supabase().from("brand_brain_field_defs").select("section_key,field_key,label,field_type,missing_question,columns,order_no").order("order_no"),
+    ]);
+    let drawn: Catalogue = FALLBACK_CATALOGUE;
+    if (!sectionRows.error && !defRows.error && (sectionRows.data ?? []).length) {
+      drawn = buildCatalogue((sectionRows.data ?? []) as SectionRow[], (defRows.data ?? []) as DefRow[]);
+      setCatalogue(drawn);
+    }
     setWorkspaceId(((project as { workspace_id?: string } | null)?.workspace_id) ?? null);
     const { data, error: readError } = await supabase()
       .from("brand_brain_fields")
@@ -122,7 +173,9 @@ export function BrainEditor({ projectId }: { projectId: string }) {
     setValues(map);
     setTags(tagMap);
     const nextRows: Rows = {};
-    for (const field of LIST_FIELDS) nextRows[field.key] = toRows(map[field.key], field.columns);
+    for (const field of drawn.flatMap((section) => section.fields).filter((entry) => entry.type === "list")) {
+      nextRows[field.key] = toRows(map[field.key], field.columns);
+    }
     setRows(nextRows);
   }, [projectId]);
 
@@ -264,21 +317,29 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       {note && <p className="mb-2 text-xs" style={{ color: "var(--success, #0a7a3d)" }}>{note}</p>}
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
         {CORE.slice(0, 2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
-        {LIST_FIELDS.filter((field) => field.key === "products.products").map((field) => listField(field))}
+        {listField(PRODUCTS_FIELD)}
         {CORE.slice(2).map((entry) => textField(entry.key, entry.label, entry.hint, entry.multiline))}
       </div>
 
-      <button className="btn btn-quiet mt-4" style={{ fontSize: 12 }} onClick={() => setAdvanced((value) => !value)}>
-        {advanced ? "اقفل المتقدم" : "متقدم — باقي الحقول"}
-      </button>
-      {advanced && (
-        <div className="mt-3" style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-          {ALL_FIELDS.filter((entry) => !CORE_KEYS.has(entry.key) && entry.type !== "list").map((entry) =>
-            textField(entry.key, entry.label, entry.type === "longtext" ? "نص طويل" : "نص", entry.type !== "text"),
-          )}
-          {LIST_FIELDS.filter((field) => field.key !== "products.products").map((field) => listField(field))}
+      {catalogue.map((section) => (
+        <div key={section.key} className="mt-5" data-section={section.key}>
+          <h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+            {section.fields.map((field) =>
+              field.type === "list"
+                ? listField({ key: field.key, label: field.label, columns: field.columns })
+                : textField(
+                    field.key,
+                    field.label,
+                    // An empty field shows the question it is waiting for. A field that hides until it
+                    // is filled is a field nobody knows is missing.
+                    asInput(values[field.key]).trim() ? "" : field.question,
+                    field.type !== "text",
+                  ),
+            )}
+          </div>
         </div>
-      )}
+      ))}
     </section>
   );
 }
