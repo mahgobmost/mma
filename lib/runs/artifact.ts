@@ -19,6 +19,9 @@ export type ArtefactQuota = {
 };
 
 export const ARTEFACT_QUOTA: Record<string, ArtefactQuota> = {
+  // The matrix is the plan the copy stage builds its slots from: twenty rows means twenty distinct
+  // channel × journey cells to write against, so the copy stage never has to invent an angle.
+  agent_12: { min: 20, unit: "خانة في المصفوفة", cells: 2 },
   agent_14: { min: 10, unit: "أنجل", cells: 4 },
   agent_15: { min: 20, unit: "كوبي", cells: 7 },
   agent_16: { min: 3, unit: "عرض", cells: 4 },
