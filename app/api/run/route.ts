@@ -575,6 +575,12 @@ export async function POST(request: Request) {
   // Which skills this stage loaded, written before the call: a load nobody can see is a load nobody
   // can judge, and the log has to survive a call that fails.
   const loaded = skillsFor(stageInput);
+  // audit_log is closed to the client by RLS (no insert policy), so this row is a best-effort record
+  // for whoever runs with a service key. The load itself is written beside the stage's own output
+  // below, where a member can read it: a load nobody can see is a load nobody can judge.
+  const skillsRecord = loaded.length
+    ? { kind: "skills", ids: skillIds(loaded), names: loaded.map((entry) => entry.skill.name) }
+    : null;
   if (loaded.length) {
     await sb.from("audit_log").insert({
       workspace_id: proj.workspace_id,
@@ -736,7 +742,7 @@ export async function POST(request: Request) {
       self_score: write.row.self_score,
       next_action: write.row.next_action,
       // Empty when the tool layer is off, so a run recorded without it stores [] and reads the same.
-      tool_decisions: (result.status === "done" ? result.toolDecisions ?? [] : []),
+      tool_decisions: [...(result.status === "done" ? result.toolDecisions ?? [] : []), ...(skillsRecord ? [skillsRecord] : [])],
     }, { onConflict: "run_stage_id" });
     if (stored.error) return releaseStage(`stage_output_write_failed: ${stored.error.message}`);
   }
