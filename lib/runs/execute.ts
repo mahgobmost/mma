@@ -663,6 +663,13 @@ export function skillsUsedInstruction(agentKey: string): string[] {
   ];
 }
 
+/**
+ * Room for a full artefact. Twenty copy rows with seven cells each, tagged, is several thousand
+ * tokens; the provider default of 2048 truncated the object mid-string, and a truncated object
+ * reads as a model that cannot produce JSON.
+ */
+export const STAGE_MAX_TOKENS = 8192;
+
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
@@ -842,7 +849,10 @@ export async function executeStage(
   const calls: StageCall[] = [];
   const startedAt = Date.now();
   try {
-    const result = await deps.provider.generate({ system: buildSystemPrompt(input), prompt: buildUserPrompt(input) });
+    // A stage that owes twenty seven-cell rows needs the room to write them. The default cap is
+    // 2048 tokens, and an answer cut at the cap is not a shorter answer: it is broken JSON, which
+    // is why a copy stage returned "unparseable" and an empty reasoning instead of twenty lines.
+    const result = await deps.provider.generate({ system: buildSystemPrompt(input), prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
     text = result.text;
     tokensIn = result.tokensIn;
     tokensOut = result.tokensOut;
@@ -893,7 +903,7 @@ export async function executeStage(
     const corrective = `${input.promptText.trim()}\n\n---\n${contractInstruction(input.agentKey)}\n\n${shapeNote}${wordingNote}${rowRepairNote(parsed, errors)}\nReturn the corrected JSON object only.`;
     const repairStart = Date.now();
     try {
-      const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input) });
+      const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
       tokensIn += second.tokensIn;
       tokensOut += second.tokensOut;
       calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
