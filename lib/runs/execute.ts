@@ -906,6 +906,16 @@ export async function executeStage(
   }
 
   let parsed = extractJson(text) ?? lenientJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  // Which skills this stage loaded is a fact the code owns: the same list goes into the prompt and
+  // into the log. It is filled the moment the object exists — before any check reads it — because a
+  // stage was refused for skills_not_declared on every attempt while the load was known exactly.
+  if (parsed !== null) {
+    const current = parsed as AgentOutput;
+    if (!Array.isArray(current.skills_used) || current.skills_used.length === 0) {
+      const loaded = skillIdsOf(input);
+      if (loaded.length) parsed = { ...current, skills_used: loaded };
+    }
+  }
   let errors: string[] = [];
   if (parsed === null) {
     errors = ["unparseable"];
@@ -982,18 +992,6 @@ export async function executeStage(
       const message = err instanceof Error ? err.message : String(err);
       calls.push({ kind: "repair", round: 2, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - repairStart, outcome: "http_error", errorText: message.slice(0, 500) });
       errors = errors.length ? errors : ["retry_failed"];
-    }
-  }
-
-  // Which skills this stage loaded is a fact the code owns: the same list goes into the prompt and
-  // into the log. Asking the model to repeat it back added a failure mode and no information — a
-  // stage was refused for skills_not_declared while the load was known exactly. A model that names
-  // its own list keeps it; one that stays silent is recorded with what it was actually given.
-  if (parsed !== null) {
-    const current = parsed as AgentOutput;
-    if (!Array.isArray(current.skills_used) || current.skills_used.length === 0) {
-      const loaded = skillIdsOf(input);
-      if (loaded.length) parsed = { ...current, skills_used: loaded };
     }
   }
 
