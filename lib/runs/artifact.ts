@@ -140,3 +140,28 @@ export function duplicateErrors(agentKey: string, rows: string[]): string[] {
   if (dupBodies.length) out.push(`duplicate_body: ${dupBodies.length} سطر جسمه هو نفس جسم سطر قبله (${(dupBodies[0] ?? "").slice(0, 60)}) — نفس الجملة بهوك مختلف مش كوبي جديد.`);
   return out;
 }
+
+/**
+ * The slot a row says it came from, as a tag: [خانة: إنستجرام / واعي بالمشكلة / السعر].
+ * Twenty records need twenty different slots — the same slot twice is the same ad twice.
+ */
+export function duplicateAngleTagErrors(agentKey: string, rows: string[]): string[] {
+  if (!DUPLICATE_COLUMNS[agentKey]) return [];
+  const refs = rows.map((row) => {
+    const match = String(row).match(/\[خانة:\s*([^\]]+)\]/);
+    return match ? match[1]!.trim() : "";
+  });
+  if (!refs.some(Boolean)) return [];
+  const missing = refs.filter((ref) => !ref).length;
+  const seen = new Set<string>();
+  const repeated = refs.filter((ref) => {
+    if (!ref) return false;
+    if (seen.has(ref)) return true;
+    seen.add(ref);
+    return false;
+  });
+  const out: string[] = [];
+  if (missing) out.push(`angle_ref_missing: ${missing} سطر مش حامل [خانة: …] — كل سطر لازم يقول الخانة اللي اتولد منها.`);
+  if (repeated.length) out.push(`duplicate_angle: ${repeated.length} سطر واخد نفس الخانة (${repeated[0]}) — كل سطر من خانة مختلفة.`);
+  return out;
+}

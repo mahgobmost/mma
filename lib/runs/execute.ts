@@ -26,7 +26,8 @@ import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
 import { evidenceBlock, type EvidencePack } from "./evidence";
 import { selectSkills, skillsBlock, skillsForStage, type Picked } from "../skills/agent-skills";
-import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, cellsOf, duplicateErrors, skillsUsedErrors } from "./artifact";
+import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, cellsOf, duplicateAngleTagErrors, duplicateErrors, skillsUsedErrors } from "./artifact";
+import { slotsFromMatrix } from "./slots";
 
 export { extractJson };
 
@@ -624,6 +625,7 @@ export function stageErrors(
     ...frameworkChoiceErrors(output),
     ...artefactErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
     ...duplicateErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
+    ...duplicateAngleTagErrors(agentKey, (output.recommendations ?? []).map((row) => String(row ?? ""))),
     // What a person reads as the deliverable: the summary and the records. reasoning is the stage
     // thinking out loud, and a stage that says «تم تحليل البيانات» there is narrating its own work,
     // not passing a description off as the artefact — refusing it stopped stage 8 three times and
