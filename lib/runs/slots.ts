@@ -8,9 +8,13 @@
 
 export type Slot = { channel: string; journey: string; objection: string; ref: string };
 
+/** The value a row gives a field, written as a tag or as a plain cell: both are the row saying it. */
 const tagValue = (row: string, tag: string): string => {
-  const match = String(row).match(new RegExp(`\\[${tag}:\\s*([^\\]]+)\\]`));
-  return match ? match[1]!.trim() : "";
+  const text = String(row);
+  const bracketed = text.match(new RegExp(`\\[${tag}\\s*:\\s*([^\\]]+)\\]`));
+  if (bracketed) return bracketed[1]!.trim();
+  const bare = text.match(new RegExp(`${tag}\\s*:\\s*([^|←\\[\\]]+)`));
+  return bare ? bare[1]!.trim() : "";
 };
 
 /**

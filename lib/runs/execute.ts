@@ -457,7 +457,11 @@ export function stageViolations(
 
   // Stage 12: the matrix is channel × journey, so a line with neither is not a matrix row.
   if (agentKey === "agent_12") {
-    const untagged = lines.filter((l) => !(/\[قناة:/.test(String(l)) && /\[رحلة:/.test(String(l))));
+    // A row that names its channel and journey has done its job, whether it wrote them as tags
+    // ([قناة: …]) or as plain cells (قناة: … | رحلة: …). The brackets are a style; the two facts are
+    // the requirement, and stage 12 wrote them in the second form and was refused for it.
+    const tagged = (l: string): boolean => /قناة\s*:/.test(l) && /رحلة\s*:/.test(l);
+    const untagged = lines.filter((l) => !tagged(String(l)));
     if (!lines.length) out.push("matrix_empty: مصفوفة التواصل لازم تطلع أسطر.");
     else if (untagged.length) out.push(`matrix_not_tagged: ${untagged.length} سطر من ${lines.length} من غير [قناة: …] و[رحلة: …].`);
   }

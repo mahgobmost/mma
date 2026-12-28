@@ -33,3 +33,11 @@ describe("angle refs", () => {
     expect(duplicateAngleErrors([{}, {}])).toEqual([]);
   });
 });
+
+describe("a row that names its fields without brackets", () => {
+  it("is still read", () => {
+    const bare = "قناة: تيك توك | رحلة: غير واعي | شوفي الفرق بنفسك";
+    const slots = slotsFromMatrix([bare], [], 1);
+    expect(slots[0]).toMatchObject({ channel: "تيك توك", journey: "غير واعي" });
+  });
+});
