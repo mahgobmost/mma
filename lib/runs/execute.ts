@@ -1015,13 +1015,19 @@ export async function executeStage(
       if (missing <= 0) break;
       // Each record is written for one slot of the plan. The variety is then the brand's own plan
       // instead of a request the model can answer by changing the hook and keeping the body.
-      const slot = slots[complete.length];
+      // Five slots, five rows: each row is written for one cell of the plan and says which, so a
+      // repeated body cannot fill two different slots and the count and the variety move together.
+      const batchSlots = slots.slice(complete.length, complete.length + Math.min(batch, missing));
+      const slotLines = batchSlots.map(
+        (slot, i) =>
+          `  ${i + 1}. قناة ${slot.channel} · مرحلة الوعي ${slot.journey}${slot.objection ? ` · الاعتراض ${slot.objection}` : ""} — الوسم [خانة: ${slot.ref}]`,
+      );
       const ask = [
         contractInstruction(input.agentKey),
         "",
         "---",
-        slot
-          ? `إنت بتكتب السطر ده لـ: قناة ${slot.channel} · مرحلة الوعي ${slot.journey}${slot.objection ? ` · الاعتراض ${slot.objection}` : ""}. اكتبه لكده بالتحديد، وسيب آخر السطر الوسم [خانة: ${slot.ref}].`
+        slotLines.length
+          ? ["اكتب سطر واحد لكل خانة من دول بالترتيب، ومفيش سطر زيادة:", ...slotLines, "كل سطر لازم ينتهي بوسم خانته زي ما هو مكتوب."].join("\n")
           : "",
         complete.length ? "السطور اللي كتبتها بالفعل — ممنوع تكرار أي واحد منهم أو أي جسم منهم:" : "",
         ...complete.map((row) => `- ${row}`),
