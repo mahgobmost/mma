@@ -126,16 +126,33 @@ export function duplicateErrors(agentKey: string, rows: string[]): string[] {
     const parts = bare.includes("|") ? bare.split("|") : bare.split("←");
     return String(parts[index] ?? "").trim();
   };
+  // The body carries the offer, and the offer is one sentence: twenty copies of one product will
+  // repeat it. What must differ is the hook and the slot the row was written for — a repeated body
+  // on two different slots is the same offer said to two different people, which is the point.
+  // A repeated body on the SAME slot is one ad written twice, and that is what this refuses.
+  const slotOf = (row: string): string => {
+    const match = String(row).match(/\[خانة:\s*([^\]]+)\]/);
+    return match ? match[1]!.trim() : "";
+  };
   const out: string[] = [];
   const seenHooks: string[] = [];
   const seenBodies: string[] = [];
+  const bodySlots = new Map<string, Set<string>>();
   const dupHooks: string[] = [];
   const dupBodies: string[] = [];
   for (const row of rows) {
     const hook = cell(row, columns.hook);
     const body = cell(row, columns.body);
     if (hook && seenHooks.some((other) => overlap(other, hook) >= 0.8)) dupHooks.push(hook);
-    if (body && seenBodies.some((other) => overlap(other, body) >= 0.8)) dupBodies.push(body);
+    const slot = slotOf(row);
+    if (body) {
+      const sameBody = seenBodies.filter((other) => overlap(other, body) >= 0.8);
+      const slotsFor = bodySlots.get(body) ?? new Set<string>();
+      const collides = sameBody.length > 0 && (slot === "" || slotsFor.has(slot));
+      if (collides) dupBodies.push(body);
+      slotsFor.add(slot);
+      bodySlots.set(body, slotsFor);
+    }
     if (hook) seenHooks.push(hook);
     if (body) seenBodies.push(body);
   }

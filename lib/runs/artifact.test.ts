@@ -58,3 +58,15 @@ describe("duplicates", () => {
     expect(duplicateErrors("agent_15", rows)).toEqual([]);
   });
 });
+
+describe("the same offer on two different slots", () => {
+  const withSlot = (hook: string, body: string, slot: string) => `${hook} | ${body} | دليل | اطلبيها | ميتا | واعي | إعلان [خانة: ${slot}]`;
+  it("is not a duplicate body", () => {
+    const rows = [withSlot("هدية", "ساعة بـ٦٩٩", "ميتا / واعي بالحل"), withSlot("بطارية", "ساعة بـ٦٩٩", "تيك توك / واعي بالمشكلة")];
+    expect(duplicateErrors("agent_15", rows).join(" ")).not.toContain("duplicate_body");
+  });
+  it("on the same slot is a duplicate", () => {
+    const rows = [withSlot("هدية", "ساعة بـ٦٩٩", "ميتا / واعي بالحل"), withSlot("بطارية", "ساعة بـ٦٩٩", "ميتا / واعي بالحل")];
+    expect(duplicateErrors("agent_15", rows).join(" ")).toContain("duplicate_body");
+  });
+});
