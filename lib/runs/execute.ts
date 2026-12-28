@@ -951,7 +951,15 @@ export async function executeStage(
       errors = [];
       if (parsed === null) {
         errors = ["unparseable"];
-        if (calls.length) { const last = calls[calls.length - 1]; if (last) last.outcome = "parse_error"; }
+        if (calls.length) {
+          const last = calls[calls.length - 1];
+          if (last) {
+            last.outcome = "parse_error";
+            // The repair call is where the unparseable answers actually came from; measuring only
+            // the writer pointed at the wrong call.
+            last.errorText = `unparseable(repair): finish_reason=${second.finishReason ?? "unknown"} raw_len=${second.text.length} prompt_len=${corrective.length + buildUserPrompt(input).length}`;
+          }
+        }
       }
       else {
         const v2 = validateOutput(parsed);

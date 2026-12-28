@@ -58,3 +58,26 @@ describe("loading a stage's skills", () => {
     expect(describeLoad([])).toContain("مفيش مهارات");
   });
 });
+
+describe("the prompt budget", () => {
+  it("keeps every method and drops the examples when the block is over budget", () => {
+    const picked = Array.from({ length: 8 }, (_, i) => ({
+      skill: {
+        id: `s${i}`,
+        stage: "agent_15",
+        name: `مهارة ${i}`,
+        body: "طريقة طويلة ".repeat(80),
+        examples: ["مثال ".repeat(60), "مثال تاني ".repeat(60)],
+        quality_bar: { accept: ["مقبول"], reject: ["مرفوض"] },
+        tags: ["كوبي"],
+        when_to_use: "لما السطر محتاج زاوية",
+      },
+      why: "اختبار",
+    }));
+    const block = skillsBlock(picked);
+    expect(block.length).toBeLessThanOrEqual(6000 + 400);
+    expect(block).toContain("مهارة 0");
+    expect(block).toContain("معيار القبول");
+    expect(block).toContain("اتشالت");
+  });
+});

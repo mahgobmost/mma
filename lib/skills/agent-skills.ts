@@ -18,6 +18,13 @@ export type Skill = {
   examples: string[];
   quality_bar: { accept: string[]; reject: string[] };
   tags: string[];
+  /**
+   * When this method is the right one. A library of three hundred cannot be loaded whole: this line
+   * is what lets the selector choose five, and what a reader uses to know why those five.
+   */
+  when_to_use?: string;
+  /** The field it belongs to, for the coverage count and for reading the library by subject. */
+  domain?: string;
 };
 
 export type Picked = { skill: Skill; why: string };
@@ -33,7 +40,7 @@ export function skillsForStage(stage: string): Skill[] {
  * The skills this stage loads for this run, and why each one was loaded. Deterministic: the same
  * stage and the same context pick the same skills, so a run can be repeated.
  */
-export function selectSkills(stage: string, context: string, limit = 3): Picked[] {
+export function selectSkills(stage: string, context: string, limit = 6): Picked[] {
   const pool = skillsForStage(stage);
   if (!pool.length) return [];
   const words = new Set(normalizeArabic(context).split(/[\s،.:؛!?()«»"'-]+/).filter(Boolean));
@@ -53,16 +60,40 @@ export function selectSkills(stage: string, context: string, limit = 3): Picked[
 }
 
 /** The block the model reads: the method, the worked examples, and the bar it will be judged on. */
+/**
+ * The prompt budget for one stage's skills. Six thousand characters is roughly a tenth of the
+ * prompt: enough for six methods with their bar, and small enough that the contract and the brand
+ * brain still fit. The budget is enforced here, not hoped for.
+ */
+export const SKILL_BLOCK_BUDGET = 6000;
+/** How much of a method's body travels. The steps fit; the essay does not. */
+const BODY_CHARS = 320;
+
 export function skillsBlock(picked: Picked[]): string {
   if (!picked.length) return "";
-  const parts = picked.map(({ skill, why }) => [
-    `### مهارة: ${skill.name} (${skill.id}) — اتختارت لأن ${why}`,
-    skill.body,
-    skill.examples.length ? `أمثلة محلولة:\n${skill.examples.map((example) => `- ${example}`).join("\n")}` : "",
-    `معيار القبول: ${skill.quality_bar.accept.join(" · ")}`,
-    `بيترفض: ${skill.quality_bar.reject.join(" · ")}`,
-  ].filter(Boolean).join("\n"));
-  return ["## المهارات اللي المرحلة دي بتشتغل بيها", "دي طرق تفكير وأمثلة — مش نصوص تتلزق. استخدم الطريقة، واكتب من عندك بكلام البراند والجمهور.", ...parts].join("\n\n");
+  const header = "## المهارات اللي المرحلة دي بتشتغل بيها\n\nدي طرق تفكير وأمثلة — مش نصوص تتلزق. استخدم الطريقة، واكتب من عندك بكلام البراند والجمهور.";
+  const render = (entry: Picked, withExamples: boolean): string => {
+    const { skill, why } = entry;
+    const body = skill.body.length > BODY_CHARS ? `${skill.body.slice(0, BODY_CHARS)}…` : skill.body;
+    return [
+      `### مهارة: ${skill.name} (${skill.id}) — اتختارت لأن ${why}`,
+      skill.when_to_use ? `إمتى تُستخدم: ${skill.when_to_use}` : "",
+      body,
+      withExamples && skill.examples.length ? `أمثلة محلولة:\n${skill.examples.map((example) => `- ${example}`).join("\n")}` : "",
+      `معيار القبول: ${skill.quality_bar.accept.join(" · ")}`,
+      `بيترفض: ${skill.quality_bar.reject.join(" · ")}`,
+    ].filter(Boolean).join("\n");
+  };
+  // Examples first, then the rest: a block over budget keeps every method and its bar, and loses
+  // the worked examples rather than the method. A silent cut is worse than a stated one, so the
+  // block says when examples were dropped.
+  let parts = picked.map((entry) => render(entry, true));
+  let text = [header, ...parts].join("\n\n");
+  if (text.length > SKILL_BLOCK_BUDGET) {
+    parts = picked.map((entry) => render(entry, false));
+    text = [header, ...parts, "", "(الأمثلة المحلولة اتشالت من البلوك ده عشان ميزانية البرومبت — الطريقة والمعيار موجودين.)"].join("\n\n");
+  }
+  return text;
 }
 
 export function skillIds(picked: Picked[]): string[] {
