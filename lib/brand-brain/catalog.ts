@@ -78,7 +78,14 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "elevator_pitch", label: "الإليفيتور بيتش", type: "longtext", question: "الإليفيتور بيتش؟" },
     { key: "tone", label: "نبرة الصوت", type: "text", question: "النبرة إيه؟" },
     { key: "vocabulary", label: "المفردات المسموحة", type: "longtext", question: "إيه المفردات المسموحة؟" },
-    { key: "banned_words", label: "الكلمات الممنوعة", type: "longtext", question: "إيه الكلمات الممنوعة؟ (بتتحقق آليًا)" } ] },
+    { key: "banned_words", label: "الكلمات الممنوعة", type: "longtext", question: "إيه الكلمات الممنوعة؟ (بتتحقق آليًا)" },
+    { key: "tagline", label: "الشعار", type: "text", question: "إيه الشعار اللي بيقعد في دماغ العميل؟ (٨ كلمات أو أقل)" },
+    { key: "cta_library", label: "مكتبة النداءات (CTA)", type: "list", question: "إيه النداءات الجاهزة لكل قناة وكل مرحلة وعي؟", columns: [
+      { key: "text", label: "نص النداء" }, { key: "channel", label: "القناة" },
+      { key: "awareness", label: "مرحلة الوعي" }, { key: "when", label: "امتى تستخدمه" } ] },
+    { key: "faq", label: "الأسئلة الشائعة (رسائل)", type: "list", question: "إيه الأسئلة اللي بتتكرر من الجمهور بكلامه هو؟", columns: [
+      { key: "question", label: "السؤال" }, { key: "answer", label: "الرد" },
+      { key: "objection", label: "الاعتراض اللي بيغطيه" } ] } ] },
   { key: "offers", label: "مكتبة العروض", fields: [
     { key: "offers", label: "العروض", type: "longtext", question: "إيه العروض الحالية؟" },
     { key: "bundles", label: "الباكدجات", type: "longtext", question: "إيه الباكدجات؟" },

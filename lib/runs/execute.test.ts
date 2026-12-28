@@ -3,6 +3,7 @@ import type { ModelProvider } from "../ai/provider";
 import { createProvider } from "../ai/provider";
 import { dailyLimitState } from "../ai/limits";
 import { buildSystemPrompt, buildUserPrompt, contractInstruction, executeStage, extractJson, stageViolations, type StageInput } from "./execute";
+import { MESSAGING_DELIVERABLES } from "./fixtures";
 
 const input: StageInput = {
   runId: "run-1",
@@ -281,7 +282,7 @@ describe("stage contracts are checked, not just described", () => {
   });
 
   it("accepts quoted audience language", () => {
-    const out = { ...validOutput, brand_brain_updates: [{ field: "audience.language", value: "«بتقطع زي الزبدة» · «ماسكة إيدي»", tag: "FACT", source: "العميل" }] };
+    const out = { ...validOutput, brand_brain_updates: [{ field: "audience.language", value: "«بتقطع زي الزبدة» · «ماسكة إيدي»", tag: "FACT", source: "العميل" }, ...MESSAGING_DELIVERABLES] };
     expect(stageViolations("agent_11", out as never, brain)).toHaveLength(0);
   });
 
