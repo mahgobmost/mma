@@ -913,7 +913,7 @@ export async function executeStage(
       const last = calls[calls.length - 1];
       if (last) {
         last.outcome = "parse_error";
-        last.errorText = `unparseable: finish_reason=${lastShape.finish} raw_len=${lastShape.raw} prompt_len=${lastShape.prompt}`;
+        last.errorText = `unparseable: finish_reason=${lastShape.finish} raw_len=${lastShape.raw} prompt_len=${lastShape.prompt} head=${JSON.stringify(text.slice(0, 160))}`;
       }
     }
   }
@@ -966,7 +966,8 @@ export async function executeStage(
             last.outcome = "parse_error";
             // The repair call is where the unparseable answers actually came from; measuring only
             // the writer pointed at the wrong call.
-            last.errorText = `unparseable(repair): finish_reason=${second.finishReason ?? "unknown"} raw_len=${second.text.length} prompt_len=${corrective.length + buildUserPrompt(input).length}`;
+            // The opening characters come with the numbers: a reading beats a second guess.
+            last.errorText = `unparseable(repair): finish_reason=${second.finishReason ?? "unknown"} raw_len=${second.text.length} prompt_len=${corrective.length + buildUserPrompt(input).length} head=${JSON.stringify(second.text.slice(0, 160))}`;
           }
         }
       }
