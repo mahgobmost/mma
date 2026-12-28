@@ -16,7 +16,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/conf
 import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { providerFor } from "../../../lib/ai/router";
 import { canSpendRequest, DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../lib/ai/limits";
-import { executeStage } from "../../../lib/runs/execute";
+import { executeStage, skillsFor } from "../../../lib/runs/execute";
+import { skillIds } from "../../../lib/skills/agent-skills";
 import { stagesToFeed } from "../../../lib/runs/dependencies";
 import { JUDGE_SETTING_KEY, independentJudgeOn, judgeStagesFor } from "../../../lib/runs/judge-policy";
 import { pickRetryTarget } from "../../../lib/runs/retry-target";
@@ -570,11 +571,24 @@ export async function POST(request: Request) {
   if ((started.data ?? []).length === 0) {
     return fail(409, "stage_taken", `المرحلة ${pending.stage_no} اتاخدت من استدعاء تاني — استنى ثانية وحدّث.`);
   }
+  const stageInput = { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory, agentContract, evidence };
+  // Which skills this stage loaded, written before the call: a load nobody can see is a load nobody
+  // can judge, and the log has to survive a call that fails.
+  const loaded = skillsFor(stageInput);
+  if (loaded.length) {
+    await sb.from("audit_log").insert({
+      workspace_id: proj.workspace_id,
+      action: "stage.skills",
+      entity: "run_stage",
+      entity_id: pending.id,
+      after: { stage: pending.stage_no, agent: pending.agent_key, skills: skillIds(loaded), names: loaded.map((entry) => entry.skill.name) },
+    });
+  }
   let result: Awaited<ReturnType<typeof executeStage>>;
   try {
     result = await executeStage(
       // Scoped per stage only when PLAYBOOK_SCOPING=on; with it off this is the same array as before.
-      { runId: runRow.data.id, stageNo: pending.stage_no, agentKey: pending.agent_key, promptText, brandBrain, qualityThreshold: threshold, priorOutputs, playbooks: playbooksForStage(playbooks, pending.agent_key), ceoMemory, agentContract, evidence },
+      stageInput,
       { provider, judge: judgeProvider, limit, judgeStages: judgeStagesFor(judgeEnabled, roster.map((a) => a.key)) },
     );
   } catch (err) {

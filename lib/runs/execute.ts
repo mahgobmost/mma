@@ -25,6 +25,7 @@ import { decideToolCalls, type ToolDecision } from "../tools/decide";
 import { toolInstruction, toolsFor, type Grant } from "../tools/registry";
 import { channelTagLine, journeyTagLine } from "../distribution";
 import { evidenceBlock, type EvidencePack } from "./evidence";
+import { selectSkills, skillsBlock, type Picked } from "../skills/agent-skills";
 
 export { extractJson };
 
@@ -643,6 +644,18 @@ export function contractInstruction(agentKey?: string): string {
   ].join("\n");
 }
 
+/**
+ * The skills this stage loads, picked from the stage's own context. Exported so the route writes the
+ * same list to the log that the prompt carried: a load nobody can see is a load nobody can judge.
+ */
+export function skillsFor(input: StageInput): Picked[] {
+  const context = [
+    input.promptText,
+    ...input.brandBrain.map((field) => `${field.field} ${String(field.value ?? "")}`),
+  ].join(" ");
+  return selectSkills(input.agentKey, context);
+}
+
 export function buildSystemPrompt(input: StageInput): string {
   const flagged = input.builtOnFlagged?.length
     ? [
@@ -653,7 +666,10 @@ export function buildSystemPrompt(input: StageInput): string {
     : "";
   const tools = toolInstruction(toolsFor(input.toolGrants ?? []));
   const own = agentContractLines(input.agentContract).join("\n");
-  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + tools + own + flagged].join("\n");
+  const skills = skillsBlock(skillsFor(input));
+  return [input.promptText.trim(), "", "---", contractInstruction(input.agentKey) + tools + own + flagged, skills]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function buildUserPrompt(input: StageInput): string {
