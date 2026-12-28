@@ -232,7 +232,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, action, runId: run.data.id, stages: inserted.data?.length ?? 0, agents: roster.length, orderSource: runOrder.source, orderReason: runOrder.reason });
   }
 
-  if (action === "retry" || action === "skip") {
+  // A retry that names a stage belongs to the block below, which knows what `needs_user` means.
+  // This branch also matches a named retry, and with a name it looks only for flagged/rejected
+  // stages — so it answered «مفيش مرحلة محتاجة إعادة تشغيل» for a parked stage that the block
+  // below would have requeued, and a person could not put their own parked stage back in the queue.
+  if ((action === "retry" || action === "skip") && !(action === "retry" && typeof body.stageNo === "number")) {
     // A rejected stage has no usable output, so the chain stops on it — and it must be
     // retryable, otherwise a run can die with no way forward from the screen. A flagged
     // stage is retryable too; skipping stays a choice that only makes sense for flagged.
