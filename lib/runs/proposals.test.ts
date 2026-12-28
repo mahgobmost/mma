@@ -161,3 +161,15 @@ describe("a source has to point at evidence, not at another field", () => {
     expect(plan.rows).toHaveLength(1);
   });
 });
+
+describe("stemToken", () => {
+  it("reads the article as part of the same word", async () => {
+    const { stemToken } = await import("./proposals");
+    expect(stemToken("الساعة")).toBe("ساعة");
+    expect(stemToken("وبطارية")).toBe("بطارية");
+  });
+  it("leaves a word with no prefix alone", async () => {
+    const { stemToken } = await import("./proposals");
+    expect(stemToken("زبدة")).toBe("زبدة");
+  });
+});

@@ -17,7 +17,7 @@ import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
 import { brainLine } from "./brain-text";
 import { judgeOutput, weakestDimensions, type JudgeVerdict } from "./judge";
-import { normalizeValue, valueTokens } from "./proposals";
+import { normalizeValue, stemToken, valueTokens } from "./proposals";
 import { MSA_MARKERS, normalizeOutputText, textQualityErrors } from "./text-quality";
 import { sourceQualityErrors } from "./source-quality";
 import { frameworkChoiceErrors, frameworkInstruction, frameworkLibraryInstruction, frameworkReasonEnabled } from "./framework-choice";
@@ -333,7 +333,13 @@ export function stageViolations(
         ...valueTokens(updateValue("audience.language")),
         ...valueTokens(brainValue("audience.language")),
       ]);
-      const usesAudience = words.some((w) => audienceWords.has(normalizeValue(w)));
+      const stems = new Set([...audienceWords].map(stemToken));
+      // The word counts if a reader hears the audience in it: the same token, or the same word
+      // with the article the quote carried and the copy left out.
+      const usesAudience = words.some((w) => {
+        const token = normalizeValue(w);
+        return token.length > 1 && (audienceWords.has(token) || stems.has(stemToken(token)));
+      });
       if (!usesAudience) out.push("core_message_not_in_audience_words: الرسالة الأساسية مفيهاش ولا كلمة من audience.language.");
     }
   }

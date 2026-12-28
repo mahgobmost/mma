@@ -32,6 +32,16 @@ export function normalizeValue(v: unknown): string {
     .toLowerCase();
 }
 
+/**
+ * The same word, however the copy wrote it. Arabic glues its prepositions and its article to the
+ * word: «الساعة» and «ساعة» are one word to a reader and two to a Set, and a core message built
+ * from the audience's own words was refused for writing «ساعة» where the quote said «الساعة».
+ * Only the leading article and the preposition are stripped, never a letter that changes meaning.
+ */
+export function stemToken(word: string): string {
+  return word.replace(/^(وال|بال|كال|فال|ال|و|ب|ل|ف)/, "");
+}
+
 export function valueTokens(v: unknown): string[] {
   return normalizeValue(v).split(" ").filter(Boolean);
 }
