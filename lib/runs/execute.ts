@@ -872,17 +872,25 @@ export async function executeStage(
   let tokensOut = 0;
   let provider = deps.provider.key;
   const calls: StageCall[] = [];
+  // The shape of the last call: finish reason, raw length, prompt length.
+  let lastShape: { finish: string; raw: number; prompt: number } = { finish: "unknown", raw: 0, prompt: 0 };
   const startedAt = Date.now();
   try {
     // A stage that owes twenty seven-cell rows needs the room to write them. The default cap is
     // 2048 tokens, and an answer cut at the cap is not a shorter answer: it is broken JSON, which
     // is why a copy stage returned "unparseable" and an empty reasoning instead of twenty lines.
-    const result = await deps.provider.generate({ system: buildSystemPrompt(input), prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
+    const systemPrompt = buildSystemPrompt(input);
+    const userPrompt = buildUserPrompt(input);
+    const result = await deps.provider.generate({ system: systemPrompt, prompt: userPrompt, maxTokens: STAGE_MAX_TOKENS });
+    // Why the answer is unparseable is a measurement, not a guess: a cut answer and a prose answer
+    // need different fixes, and the difference is in these three numbers.
+    const shape = { finish: result.finishReason ?? "unknown", raw: result.text.length, prompt: systemPrompt.length + userPrompt.length };
     text = result.text;
     tokensIn = result.tokensIn;
     tokensOut = result.tokensOut;
     provider = result.provider;
     calls.push({ kind: "writer", round: 1, model: result.provider ?? null, promptTokens: tokenOrNull(result.tokensIn), completionTokens: tokenOrNull(result.tokensOut), durationMs: Date.now() - startedAt, outcome: "ok", errorText: null });
+    lastShape = shape;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     calls.push({ kind: "writer", round: 1, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - startedAt, outcome: "http_error", errorText: message.slice(0, 500) });
@@ -900,7 +908,13 @@ export async function executeStage(
   let errors: string[] = [];
   if (parsed === null) {
     errors = ["unparseable"];
-    if (calls.length) { const last = calls[calls.length - 1]; if (last) last.outcome = "parse_error"; }
+    if (calls.length) {
+      const last = calls[calls.length - 1];
+      if (last) {
+        last.outcome = "parse_error";
+        last.errorText = `unparseable: finish_reason=${lastShape.finish} raw_len=${lastShape.raw} prompt_len=${lastShape.prompt}`;
+      }
+    }
   }
   else {
     const validation = validateOutput(parsed);

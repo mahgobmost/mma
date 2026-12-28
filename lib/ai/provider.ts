@@ -20,6 +20,12 @@ export type ModelResult = {
   tokensIn: number;
   tokensOut: number;
   provider: string;
+  /**
+   * Why the endpoint stopped generating. `length` means the answer was cut at the token cap — a
+   * different fault from a model that answered in prose, and the two need different fixes. Absent
+   * when the endpoint does not report it.
+   */
+  finishReason?: string;
 };
 
 export interface ModelProvider {
@@ -152,7 +158,7 @@ export class OpenAICompatProvider implements ModelProvider {
     });
     if (!res.ok) throw new Error(`model_request_failed:${res.status}:${await shortBody(res)}`);
     const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
     const text = data.choices?.[0]?.message?.content ?? "";
@@ -161,6 +167,7 @@ export class OpenAICompatProvider implements ModelProvider {
       tokensIn: data.usage?.prompt_tokens ?? 0,
       tokensOut: data.usage?.completion_tokens ?? 0,
       provider: this.key,
+      ...(data.choices?.[0]?.finish_reason ? { finishReason: String(data.choices[0].finish_reason) } : {}),
     };
   }
 }
