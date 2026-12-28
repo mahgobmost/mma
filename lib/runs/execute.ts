@@ -974,6 +974,12 @@ export async function executeStage(
         ...complete.map((row) => `- ${row}`),
         "",
         `اكتب ${Math.min(batch, missing)} ${quota.unit} جديد، كل سطر ${quota.cells} خانات مفصولة بـ«|»، كل واحد بزاوية وجسم مختلف عن اللي فوق.`,
+        // The tags are what the next stage reads the rows by. A batch of twenty plain lines is twenty
+        // lines nobody can route, and the stage was refused for exactly that.
+        DISTRIBUTION_AGENTS.has(String(input.agentKey))
+          ? "كل سطر لازم ينتهي بالوسمين: [قناة: <القناة>] [رحلة: <مرحلة الوعي>] — سطر من غيرهم مرفوض."
+          : "",
+        "ولا تنسى skills_used: مصفوفة ids من اللي فوق.",
         "رجّع نفس الكائن كامل، وrecommendations فيه القديم والجديد مع بعض.",
       ].filter((line) => line !== "").join("\n");
       const start = Date.now();
