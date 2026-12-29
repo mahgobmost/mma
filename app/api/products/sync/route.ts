@@ -172,6 +172,9 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const read = await sb.from("landing_pages").select("body").eq("id", sourceId).maybeSingle();
+  // A failed read is not a missing page: 404 says "this source does not exist", and a database error
+  // must not be dressed up as that.
+  if (read.error) return NextResponse.json({ ok: false, code: "page_read_failed", message: read.error.message }, { status: 500 });
   const facts = (read.data as { body?: Body } | null)?.body?.facts;
   if (!facts) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
   return NextResponse.json({

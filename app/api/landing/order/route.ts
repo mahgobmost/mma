@@ -143,12 +143,15 @@ export async function POST(request: Request) {
   let pushedState = "none";
   let pushedCounts: { considered: number; sent: number } | null = null;
   if (workspaceId) {
-    const organization = await publicReader()
-      .from("workspaces")
-      .select("organization_id")
-      .eq("id", workspaceId)
-      .maybeSingle();
+    // A failed read here is not "there is nobody to notify": it is an alert that will not be written.
+    // One retry, then the response says the read failed instead of reporting "none" — an order that
+    // lands with no alert is the failure this block exists to prevent, and it must not be silent.
+    const readOrganization = () =>
+      publicReader().from("workspaces").select("organization_id").eq("id", workspaceId).maybeSingle();
+    let organization = await readOrganization();
+    if (organization.error) organization = await readOrganization();
     const organizationId = (organization.data as { organization_id?: string } | null)?.organization_id ?? null;
+    if (!organizationId && organization.error) pushedState = "org_read_failed";
     if (organizationId) {
       const alert = await publicReader().from("notifications").insert({
         workspace_id: workspaceId,

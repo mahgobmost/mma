@@ -42,6 +42,12 @@ function ReportView() {
       // A run id in the link: find the project it belongs to and build that project's report.
       if (res.status === 404) {
         const run = await sb.from("runs").select("project_id").eq("id", rawId).is("deleted_at", null).maybeSingle();
+        // A failed read here used to fall through to "the report did not come out", which reads like a
+        // missing report. It is a read that failed, and it says so.
+        if (run.error) {
+          if (alive) setError(`مقدرناش نقرا الرن ده: ${run.error.message}`);
+          return;
+        }
         const found = (run.data as { project_id?: string } | null)?.project_id;
         if (found) {
           if (alive) setProjectId(found);

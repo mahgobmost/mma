@@ -219,6 +219,9 @@ function Runs() {
     const sb = supabase();
     setLoading(true);
     const pRes = await sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle();
+    // Without the project row the screen loses its title and its gates, so a failed read is an error
+    // on the page, not a project that quietly is not there.
+    if (pRes.error) setError(pRes.error.message);
     setProject((pRes.data as Project) ?? null);
 
     const bRes = await sb.from("brand_brain_fields").select("id", { count: "exact", head: true })
