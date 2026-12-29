@@ -41,7 +41,11 @@ export function slugify(text: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .replace(/-{2,}/g, "-");
-  return latin.slice(0, 60).replace(/-+$/g, "");
+  // Cut at a word, not mid-word: «sa3a-t-ultra-bshia» reads better than «sa3a-t-ultra-bsh».
+  if (latin.length <= 40) return latin;
+  const cut = latin.slice(0, 40);
+  const lastDash = cut.lastIndexOf("-");
+  return (lastDash > 12 ? cut.slice(0, lastDash) : cut).replace(/-+$/g, "");
 }
 
 /** The slug a page gets when nobody typed one: its name, and the id's first block when that is empty. */

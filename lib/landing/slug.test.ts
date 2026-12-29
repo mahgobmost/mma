@@ -33,6 +33,13 @@ describe("readable landing links", () => {
     expect(checkSlug("ساعة الترا")).toEqual({ ok: true, slug: "sa3a-altra" });
   });
 
+  it("cuts a long name at a word instead of mid-word", () => {
+    const long = slugify("عشاق الشياكة دوقي الجمال والأناقة مع ساعة الترا العصرية");
+    expect(long.length).toBeLessThanOrEqual(40);
+    expect(long.endsWith("-")).toBe(false);
+    expect(long.startsWith("3shak")).toBe(true);
+  });
+
   it("transliterates digits the merchant actually types", () => {
     expect(transliterate("٣٠")).toBe("30");
   });

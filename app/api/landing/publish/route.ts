@@ -101,7 +101,9 @@ export async function POST(request: Request) {
   // The readable link is worked out before the insert, so the page is born with the address the
   // merchant will share. A slug already taken in this workspace gets a number, never a second page
   // on the same address.
-  const base = slugFor(String(slots.headline ?? facts.name ?? ""), sourceId);
+  // The product name, not the headline: a headline is a sentence, and a sentence makes a 60-letter
+  // address nobody can read out.
+  const base = slugFor(String(facts.name || slots.headline || ""), sourceId);
   const taken = await sb
     .from("landing_pages")
     .select("id,body")
