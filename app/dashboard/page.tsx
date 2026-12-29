@@ -13,6 +13,8 @@ const DASH = "—";
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** When the last quiet poll failed: the numbers stay on screen and are marked as old. */
+  const [staleSince, setStaleSince] = useState<string | null>(null);
   const [days, setDays] = useState(7);
   const [sheetNote, setSheetNote] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -85,7 +87,10 @@ export default function DashboardPage() {
       void (async () => {
         try {
           const { supabase } = await import("@/lib/supabase");
-          const { data } = await supabase().from("landing_orders").select("id,name,governorate,phone,created_at").order("created_at", { ascending: false }).limit(1);
+          const { data, error: pollError } = await supabase().from("landing_orders").select("id,name,governorate,phone,created_at").order("created_at", { ascending: false }).limit(1);
+          // The board keeps its last numbers, but it says so: numbers that stopped updating and look
+          // current are the quiet version of a wrong number.
+          setStaleSince(pollError ? new Date().toISOString() : null);
           const latest = data?.[0];
           if (latest && known.current !== null && latest.id !== known.current) {
             known.current = latest.id;
@@ -93,7 +98,8 @@ export default function DashboardPage() {
             setTick((value) => value + 1);
           }
         } catch {
-          // A quiet poll: the board keeps its last numbers rather than showing a scary error.
+          // The board keeps its last numbers rather than showing a scary error — and marks them stale.
+          setStaleSince(new Date().toISOString());
         }
       })();
     }, 30000);
@@ -172,6 +178,11 @@ export default function DashboardPage() {
       )}
       {error && <p style={{ color: "#a11" }}>{error}</p>}
       {orders === null && !error && <p style={{ color: "#5a6472" }}>بيقرا الأوردرات…</p>}
+      {staleSince && (
+        <p style={{ color: "#8a5a00", background: "#fff6e5", border: "1px solid #f0d9a8", padding: "6px 10px", borderRadius: 6, fontSize: 12 }}>
+          الأرقام اللي تحت من آخر قراية ناجحة — آخر تحديث فشل. أعد تحميل الصفحة قبل ما تقرر عليها.
+        </p>
+      )}
 
       {orders && (
         <>

@@ -68,6 +68,11 @@ function OrderPage() {
   const id = typeof params?.id === "string" ? params.id : "";
   const [order, setOrder] = useState<Order | null>(null);
   const [trail, setTrail] = useState<TrailEvent[]>([]);
+  // A read that failed is not an empty history and not a clean customer. Each one is tracked so the
+  // screen can say "not read" instead of a reassuring zero.
+  const [trailUnknown, setTrailUnknown] = useState(false);
+  const [riskUnknown, setRiskUnknown] = useState(false);
+  const [blockedUnknown, setBlockedUnknown] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -103,15 +108,16 @@ function OrderPage() {
       await client.from("landing_orders").update({ viewed_at: stamp }).eq("id", id).is("viewed_at", null);
       setOrder({ ...row, viewed_at: stamp });
     }
-    const { data: events } = await client
+    const { data: events, error: trailError } = await client
       .from("order_tracking_events")
       .select("id,status,note,happened_at")
       .eq("order_id", id)
       .order("happened_at", { ascending: false })
       .limit(50);
     setTrail((events ?? []) as TrailEvent[]);
+    setTrailUnknown(Boolean(trailError));
     if (row) {
-      const { data: history } = await client
+      const { data: history, error: historyError } = await client
         .from("order_phone_history")
         .select("delivered,returned")
         .eq("phone", row.phone)
@@ -119,17 +125,22 @@ function OrderPage() {
         .maybeSingle();
       const found = (history ?? null) as { delivered: number; returned: number } | null;
       setRisk({ delivered: Number(found?.delivered ?? 0), returned: Number(found?.returned ?? 0) });
+      setRiskUnknown(Boolean(historyError));
 
       // The two marks this screen sets. Read, never written by opening the page: a block is a fact
       // about the number, a spam report is a fact about the order, and neither is assumed.
       const phone = normalizePhone(row.phone);
-      const { data: blockedRows } = await client
+      const { data: blockedRows, error: blockedError } = await client
         .from("blocked_phones")
         .select("id")
         .eq("workspace_id", row.workspace_id ?? "")
         .eq("phone", phone)
         .limit(1);
-      setFlags({ blocked: (blockedRows ?? []).length > 0, spam: Boolean(row.spam_at) });
+      setFlags((current) => ({
+        blocked: blockedError ? current.blocked : (blockedRows ?? []).length > 0,
+        spam: Boolean(row.spam_at),
+      }));
+      setBlockedUnknown(Boolean(blockedError));
     }
   }, [id]);
 
@@ -455,7 +466,11 @@ function OrderPage() {
                       <h3>سجل الأوردر ({trail.length})</h3>
                     </header>
                     {trail.length === 0 ? (
-                      <p className="eo-d-muted eo-d-pad">مفيش أحداث مسجلة لسه — التتبع بيبدأ من أول تغيير حالة أو بوليصة.</p>
+                      <p className="eo-d-muted eo-d-pad">
+                        {trailUnknown
+                          ? "سجل الأوردر مش مقروء دلوقتي — ده مش معناه إن مفيش أحداث. أعد تحميل الصفحة."
+                          : "مفيش أحداث مسجلة لسه — التتبع بيبدأ من أول تغيير حالة أو بوليصة."}
+                      </p>
                     ) : (
                       <ol className="eo-d-trail">
                         {trail.map((event) => (
@@ -487,11 +502,13 @@ function OrderPage() {
                       </div>
                       <div className="eo-d-riskrow">
                         <span className="eo-d-label" style={{ margin: 0 }}>نسبة التسليم للعميل</span>
-                        <span className="eo-d-risk" style={{ color: riskNow.tone }}>{riskNow.label}</span>
+                        <span className="eo-d-risk" style={{ color: riskUnknown ? "#616161" : riskNow.tone }}>
+                          {riskUnknown ? "مش مقروء" : riskNow.label}
+                        </span>
                       </div>
                       <span className="eo-d-dashes">
                         {[0, 1, 2, 3, 4].map((index) => (
-                          <i key={index} style={{ background: index < dashes(riskNow.level) ? riskNow.tone : "#E3E8EF" }} />
+                          <i key={index} style={{ background: !riskUnknown && index < dashes(riskNow.level) ? riskNow.tone : "#E3E8EF" }} />
                         ))}
                       </span>
                       <p className="eo-d-label">عنوان الشحن</p>
@@ -513,6 +530,11 @@ function OrderPage() {
                         </button>
                       </div>
                       {blockedNotice(flags) && <p className="eo-d-blocked">{blockedNotice(flags)}</p>}
+                      {blockedUnknown && (
+                        <p className="eo-d-muted" style={{ fontSize: 11, marginTop: 6 }}>
+                          حالة الحظر مش مقروءة دلوقتي — ده مش معناه إن الرقم مش محظور.
+                        </p>
+                      )}
                     </div>
                   </section>
 

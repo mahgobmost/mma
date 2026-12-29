@@ -64,6 +64,23 @@ describe("an empty project", () => {
   });
 });
 
+describe("a cost the brain does not state", () => {
+  it("refuses the profit instead of reading a missing shipping cost as zero", () => {
+    // cost and return_cost are stated; shipping is not. Zero would inflate the margin and the profit.
+    const partial = { ...brain, "products.products": [{ name: "ساعة", price: 1200, cost: 500, return_cost: 40 }] };
+    const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain: partial });
+    const profit = widgets.find((w) => w.key === "profit")!;
+    expect(profit.value).toBeNull();
+    expect(profit.state).toBe("unknown");
+    expect(profit.note).toContain("تكلفة الشحن");
+  });
+
+  it("still computes it when all three are there", () => {
+    const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain });
+    expect(widgets.find((w) => w.key === "profit")!.value).toBe(2464);
+  });
+});
+
 describe("a project with numbers", () => {
   const widgets = buildCeoWidgets({ orders, variants: [], experiments: [{ status: "running" }], stages, brain });
   const get = (key: string) => widgets.find((w) => w.key === key)!;

@@ -47,10 +47,19 @@ function KpiPage() {
         sb.from("brand_brain_field_defs").select("section_key,field_key").limit(1000),
         sb.from("brand_brain_fields").select("section_key,field_key").eq("project_id", id).limit(2000),
       ]);
-      const have = new Set(((fieldRows.data ?? []) as Array<{ section_key: string; field_key: string }>).map((r) => `${r.section_key}.${r.field_key}`));
-      const states = ((defRows.data ?? []) as Array<{ section_key: string; field_key: string }>).map((d) => ({ section: d.section_key, filled: have.has(`${d.section_key}.${d.field_key}`) }));
-      const split = splitCoverage(states);
-      setCoverage({ inputs: split.inputs, outputs: split.outputs });
+      // A failed read is not "the brain is 0% full". The coverage block disappears and the reason is
+      // on the screen, because a zero here reads as "you have filled nothing" and that is a different
+      // statement from "we could not read it".
+      const coverageRead = defRows.error ?? fieldRows.error;
+      if (coverageRead) {
+        setCoverage(null);
+        setError(coverageRead.message);
+      } else {
+        const have = new Set(((fieldRows.data ?? []) as Array<{ section_key: string; field_key: string }>).map((r) => `${r.section_key}.${r.field_key}`));
+        const states = ((defRows.data ?? []) as Array<{ section_key: string; field_key: string }>).map((d) => ({ section: d.section_key, filled: have.has(`${d.section_key}.${d.field_key}`) }));
+        const split = splitCoverage(states);
+        setCoverage({ inputs: split.inputs, outputs: split.outputs });
+      }
     }
     setBrain({ filled, total: defs.count ?? 0 });
   }, []);
@@ -59,8 +68,12 @@ function KpiPage() {
 
   const latest = runs[0];
   const latestStages = latest ? stages.filter((s) => s.run_id === latest.id) : [];
+  // A call with no token count adds nothing to the sum, and averaging it as zero seconds drags the
+  // average down. Both numbers say how many calls they actually rest on.
+  const tokensCounted = calls.filter((c) => typeof c.prompt_tokens === "number" || typeof c.completion_tokens === "number").length;
   const tokens = calls.reduce((sum, c) => sum + (c.prompt_tokens ?? 0) + (c.completion_tokens ?? 0), 0);
-  const avgMs = calls.length > 0 ? Math.round(calls.reduce((sum, c) => sum + (c.duration_ms ?? 0), 0) / calls.length) : 0;
+  const msCounted = calls.filter((c) => typeof c.duration_ms === "number").length;
+  const avgMs = msCounted > 0 ? Math.round(calls.reduce((sum, c) => sum + (c.duration_ms ?? 0), 0) / msCounted) : 0;
 
   const kpis = useMemo(
     () =>
@@ -115,6 +128,13 @@ function KpiPage() {
             <p className="mt-1 text-xs text-muted">{coverage.outputs.filled} من {coverage.outputs.total} حقل</p>
           </div>
         </section>
+      )}
+      {(tokensCounted < calls.length || msCounted < calls.length) && (
+        <p className="mt-3 text-xs text-muted">
+          {tokensCounted < calls.length && `${calls.length - tokensCounted} نداء من ${calls.length} مالوش توكنات مقاسة — مجموع التوكنات أقل من الحقيقي.`}
+          {tokensCounted < calls.length && msCounted < calls.length ? " " : ""}
+          {msCounted < calls.length && `متوسط الزمن محسوب على ${msCounted} نداء من ${calls.length}.`}
+        </p>
       )}
       <p className="mt-4 text-xs text-muted">
         الأرقام من `runs` · `run_stages` · `stage_calls` · `brand_brain_fields`. اللي مش مقاس بيقول «مفيش داتا» — مش صفر.

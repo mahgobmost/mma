@@ -33,6 +33,9 @@ function NewOrderPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [rates, setRates] = useState<Record<string, number>>({});
+  /** The rates read failed: the prices are unknown, which is not the same as free delivery. */
+  const [ratesError, setRatesError] = useState<string | null>(null);
+  const [ratesAttempt, setRatesAttempt] = useState(0);
   // The order has to belong to a workspace or nobody can see it: the read policy from 0061 hides an
   // order with no owner, so an insert without this writes a row the desk will never show.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
@@ -47,14 +50,24 @@ function NewOrderPage() {
       const { id: owner } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
       if (!owner) return;
       setWorkspaceId(owner);
-      const { data } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", owner);
+      const { data, error: ratesRead } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", owner);
+      // A failed read is not "every governorate is free". The prices are unknown, the order is still
+      // recorded (losing a merchant's order over a failed read is worse), and the row says the shipping
+      // was not recorded instead of storing a zero that reads as free delivery.
+      if (ratesRead) {
+        setRatesError(ratesRead.message);
+        setRates({});
+        return;
+      }
+      setRatesError(null);
       setRates(rateMap(data as ShippingRow[] | null));
     })();
-  }, []);
+  }, [ratesAttempt]);
 
-  const shipping = draft.governorate ? rateValue(rates[draft.governorate]) : 0;
+  // null means "not read", 0 means "the merchant set free shipping". Two different facts.
+  const shipping = ratesError ? null : draft.governorate ? rateValue(rates[draft.governorate]) : 0;
   const quantity = Number(draft.quantity);
-  const total = draft.unit.trim() === "" ? null : orderTotal(Number(draft.unit), quantity, shipping);
+  const total = draft.unit.trim() === "" ? null : orderTotal(Number(draft.unit), quantity, shipping ?? 0);
 
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
@@ -149,10 +162,17 @@ function NewOrderPage() {
             ملاحظات
             <textarea className="field-input" rows={2} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
           </label>
+          {ratesError && (
+            <p className="text-xs" style={{ border: "1px solid var(--warning-line)", background: "var(--warning-soft)", padding: "8px 10px", borderRadius: 6 }}>
+              أسعار الشحن مش مقروءة دلوقتي، فالشحن مش هيتحسب في الإجمالي والأوردر هيتسجل من غير شحن مسجّل — مش بصفر.
+              {" "}
+              <button type="button" className="underline" onClick={() => setRatesAttempt((n) => n + 1)}>جرّب تقراها تاني</button>
+            </p>
+          )}
           <div className="card" style={{ padding: 10, fontSize: 13, display: "grid", gap: 4 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span className="text-muted">الشحن{draft.governorate ? ` — ${draft.governorate}` : ""}</span>
-              <span dir="ltr">{draft.governorate ? (shipping === 0 ? "مجاني" : `${shipping} ج.م`) : "اختار المحافظة"}</span>
+              <span dir="ltr">{!draft.governorate ? "اختار المحافظة" : shipping === null ? "مش مقروء — مش هيتسجل" : shipping === 0 ? "مجاني" : `${shipping} ج.م`}</span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
               <span>الإجمالي</span>

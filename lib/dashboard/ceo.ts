@@ -140,7 +140,18 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   const cost = avg(products, "cost");
   const shipping = avg(products, "shipping");
   const returnCost = avg(products, "return_cost");
-  const unitCost = cost === null ? null : cost + (shipping ?? 0) + (returnCost ?? 0) * (deliveryRate === null ? 0 : (100 - deliveryRate) / 100);
+  // The unit cost needs all three numbers. A missing shipping or return cost is not a zero: it is a
+  // cost the brain does not state, and filling it with zero makes the margin and the profit look
+  // better than they are. Named gaps are what the owner can fix; a silent zero is not.
+  const costGaps = [
+    cost === null ? "تكلفة المنتج" : null,
+    shipping === null ? "تكلفة الشحن" : null,
+    returnCost === null ? "تكلفة المرتجع" : null,
+  ].filter((gap): gap is string => gap !== null);
+  const unitCost =
+    cost !== null && shipping !== null && returnCost !== null
+      ? cost + shipping + returnCost * (deliveryRate === null ? 0 : (100 - deliveryRate) / 100)
+      : null;
   const avgOrder = revenue !== null && orderCount > 0 ? revenue / orderCount : price;
   const marginPercent = avgOrder !== null && unitCost !== null && avgOrder > 0 ? Math.round(((avgOrder - unitCost) / avgOrder) * 1000) / 10 : null;
   const profit = avgOrder !== null && unitCost !== null && orderCount > 0 ? money((avgOrder - unitCost) * orderCount) : null;
@@ -208,7 +219,9 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       state: light(marginPercent, t.margin),
       note:
         profit === null
-          ? "محتاج تكلفة المنتج والشحن وتكلفة المرتجع في البراند برين عشان يتحسب"
+          ? costGaps.length
+            ? `محتاج في البراند برين: ${costGaps.join(" · ")}`
+            : "محتاج أوردرات بقيمة مسجّلة عشان الربح يتحسب"
           : `هامش ${marginPercent}% على متوسط أوردر ${Math.round(avgOrder ?? 0)}`,
       href: "/brand",
       root_cause: "الربح بيتحسب من تكلفة المنتج + الشحن + المرتجع. الحقل الناقص في البراند برين هو السبب.",

@@ -68,16 +68,20 @@ function Runs() {
     setRows((data ?? []) as Total[]);
     const ids = (data ?? []).map((row) => (row as Total).run_id);
     if (ids.length) {
-      const { data: owners } = await sb.from("runs").select("id,project_id").in("id", ids);
+      const { data: owners, error: ownersError } = await sb.from("runs").select("id,project_id").in("id", ids);
+      // A failed read here is not "no project": the names would go blank and the next stage would be
+      // computed from nothing. The list says it could not be read instead.
+      if (ownersError) setError(ownersError.message);
       setProjects(Object.fromEntries(((owners ?? []) as Array<{ id: string; project_id: string | null }>).map((row) => [row.id, row.project_id ?? ""])));
       // The first stage that will actually run: pending, rejected, or running long enough that the
       // route releases it. Counting only pending points one stage late — the same number the run
       // page shows has to come from the same rule.
-      const { data: stageRows } = await sb
+      const { data: stageRows, error: stagesError } = await sb
         .from("run_stages")
         .select("run_id,stage_no,status,started_at")
         .in("run_id", ids)
         .order("stage_no", { ascending: true });
+      if (stagesError) setError(stagesError.message);
       const byRun: Record<string, Array<{ stage_no: number; status: string; started_at: string | null }>> = {};
       for (const row of (stageRows ?? []) as Array<{ run_id: string; stage_no: number; status: string; started_at: string | null }>) {
         byRun[row.run_id] = [...(byRun[row.run_id] ?? []), row];
