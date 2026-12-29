@@ -32,6 +32,8 @@ function tokenOf(request: Request): string {
   return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
 }
 
+type Original = { stage_no: number; agent_key: string; status: string; body: string };
+
 type VersionRow = {
   id: string;
   stage_no: number;
@@ -56,17 +58,31 @@ async function originalsFor(sb: SupabaseClient, projectId: string) {
     .limit(1)
     .maybeSingle();
   const runId = (run.data as { id?: string } | null)?.id ?? null;
-  if (!runId) return { runId: null, originals: [] as Array<{ stage_no: number; agent_key: string; status: string; body: string }> };
+  if (!runId) return { runId: null, originals: [] as Original[], error: null as string | null };
   const stages = await sb
     .from("run_stages")
-    .select("stage_no,agent_key,status,output")
+    .select("id,stage_no,agent_key,status")
     .eq("run_id", runId)
     .order("stage_no");
-  const rows = (stages.data ?? []) as Array<{ stage_no: number; agent_key: string; status: string; output: unknown }>;
+  if (stages.error) return { runId, originals: [] as Original[], error: stages.error.message };
+  const rows = (stages.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string }>;
+  if (!rows.length) return { runId, originals: [] as Original[], error: null };
+  // The text a stage wrote lives on `stage_outputs`, one row per stage. Reading it from the stages
+  // themselves was reading a column that does not exist, and the empty list that came back looked
+  // exactly like a run with nothing in it.
+  const outputs = await sb
+    .from("stage_outputs")
+    .select("run_stage_id,body")
+    .in("run_stage_id", rows.map((row) => row.id));
+  if (outputs.error) return { runId, originals: [] as Original[], error: outputs.error.message };
+  const byStage = new Map<string, string>();
+  for (const row of (outputs.data ?? []) as Array<{ run_stage_id: string; body: string | null }>) {
+    if (row.body && row.body.trim()) byStage.set(row.run_stage_id, row.body);
+  }
   const originals = rows
-    .map((row) => ({ stage_no: row.stage_no, agent_key: row.agent_key, status: row.status, body: textOf(row.output) }))
+    .map((row) => ({ stage_no: row.stage_no, agent_key: row.agent_key, status: row.status, body: byStage.get(row.id) ?? "" }))
     .filter((row) => row.body.trim().length > 0);
-  return { runId, originals };
+  return { runId, originals, error: null as string | null };
 }
 
 /** The stage output as readable text: its own `body`, else the whole object as JSON. */
@@ -102,7 +118,7 @@ export async function GET(request: Request) {
   if (project.error) return fail(400, "project_read_failed", project.error.message);
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
 
-  const { runId, originals } = await originalsFor(sb, projectId);
+  const { runId, originals, error: originalsError } = await originalsFor(sb, projectId);
   // Two reads, because a body is the expensive part. Without a stage, the answer is the metadata the
   // list needs (which stage, which kind, how many) and no bodies; with a stage, it is that stage's
   // versions with their bodies. One call carrying every body for the project is the payload this
@@ -143,6 +159,7 @@ export async function GET(request: Request) {
     project: project.data,
     runId,
     originals,
+    originalsError,
     versions: (versions.data ?? []) as VersionRow[],
     kinds: KINDS,
   });
