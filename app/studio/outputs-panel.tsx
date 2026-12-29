@@ -155,11 +155,13 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
     setError(null);
     setNote(null);
     try {
+      // What is saved is what the box shows: with nothing typed the box is showing the run's own
+      // output, and sending the empty `draft` instead saved nothing and said «النسخة فاضية».
       const out = await call("POST", "/api/outputs", {
         projectId,
         stageNo,
         kind,
-        body: draft,
+        body: draft || baseline,
         sourceVersionId: openVersion?.id ?? null,
       });
       const saved = out.version as Version;
@@ -180,7 +182,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
     setError(null);
     setNote(null);
     try {
-      const out = await call("PUT", "/api/outputs", { id: openVersion.id, body: draft });
+      const out = await call("PUT", "/api/outputs", { id: openVersion.id, body: draft || openVersion.body });
       const saved = out.version as Version;
       setVersions((rows) => rows.map((row) => (row.id === saved.id ? saved : row)));
       setMeta((rows) => rows.map((row) => (row.id === saved.id ? saved : row)));
