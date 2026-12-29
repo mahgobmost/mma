@@ -10,6 +10,7 @@ import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
+import { slugFor } from "../../../../lib/landing/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "gates_failed", gates, failed: failed.map((g) => g.gate) }, { status: 422 });
   }
 
+  // The readable link is worked out before the insert, so the page is born with the address the
+  // merchant will share. A slug already taken in this workspace gets a number, never a second page
+  // on the same address.
+  const base = slugFor(String(slots.headline ?? facts.name ?? ""), sourceId);
+  const taken = await sb
+    .from("landing_pages")
+    .select("id,body")
+    .eq("workspace_id", row.workspace_id)
+    .eq("body->>slug", base)
+    .limit(1)
+    .maybeSingle();
+  const slug = taken.data ? `${base}-${Date.now().toString(36).slice(-4)}` : base;
+
   const stored = await sb
     .from("landing_pages")
     .insert({
@@ -106,7 +120,7 @@ export async function POST(request: Request) {
       campaign_promise: slots.headline,
       headline: (slots.headline || "").slice(0, 300),
       subheadline: (slots.subhead || "").slice(0, 400),
-      body: { html, slots, facts, options },
+      body: { html, slots, facts, options, slug },
       promise_match: true,
       violations: [],
       conflicts: [],
@@ -116,5 +130,5 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (stored.error) return NextResponse.json({ ok: false, code: "store_failed", message: stored.error.message }, { status: 400 });
   const id = (stored.data as { id: string }).id;
-  return NextResponse.json({ ok: true, id, url: `/l/${id}`, gates });
+  return NextResponse.json({ ok: true, id, url: `/l/${slug}`, slug, idUrl: `/l/${id}`, gates });
 }

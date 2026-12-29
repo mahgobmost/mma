@@ -2,6 +2,7 @@
 // who clicks an ad lands on a page, not on a preview box inside the app.
 import { isConfigured } from "../../../lib/config";
 import { publicReader } from "../../../lib/landing/public-reader";
+import { isPageId } from "../../../lib/landing/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -9,16 +10,22 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!isConfigured) return new Response("not configured", { status: 500 });
   const { id } = await context.params;
   const sb = publicReader();
-  const read = await sb.from("landing_pages").select("body").eq("id", id).maybeSingle();
+  // Two ways in: the page id, exactly as before, and the readable slug the merchant shares. A slug
+  // is not a uuid, so which read to make is decided by the shape of the path, not by trying both.
+  const read = isPageId(id)
+    ? await sb.from("landing_pages").select("id,body").eq("id", id).maybeSingle()
+    : await sb.from("landing_pages").select("id,body").eq("body->>slug", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (read.error) return new Response(`read failed: ${read.error.message}`, { status: 500 });
-  const body = (read.data as { body?: { html?: string } } | null)?.body;
+  const row = read.data as { id?: string; body?: { html?: string } } | null;
+  const body = row?.body;
+  const pageId = row?.id ?? id;
   const html = body?.html;
   if (!html) return new Response("not found", { status: 404 });
   // The id goes into the page twice: the assignment the page reads, and the quoted placeholder the
   // product generator leaves behind. Replacing the bare token would corrupt the identifier itself.
   let page = html;
   if (!page.includes("window.__LANDING_ID__ =")) page = page.replace("<script>", `<script>window.__LANDING_ID__ = "__LANDING_ID__";</script><script>`);
-  page = page.split('"__LANDING_ID__"').join(JSON.stringify(id));
+  page = page.split('"__LANDING_ID__"').join(JSON.stringify(pageId));
   return new Response(page, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
   });

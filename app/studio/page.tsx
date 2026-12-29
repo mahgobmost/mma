@@ -478,7 +478,13 @@ export default function StudioPage() {
   const [fontQuery, setFontQuery] = useState("");
   const [width, setWidth] = useState(390);
   const [publishing, setPublishing] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; id?: string; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
+  // The readable address of the published page, and the box the merchant types a new one in. It is a
+  // second way in: the id link keeps working, so changing this never breaks a link already shared.
+  const [slugState, setSlugState] = useState<{ slug: string; idUrl: string; saved: boolean } | null>(null);
+  const [slugDraft, setSlugDraft] = useState("");
+  const [slugNote, setSlugNote] = useState<string | null>(null);
+  const [slugBusy, setSlugBusy] = useState(false);
   // The preview keeps the frame she is looking at on screen while the next one loads, so an edit
   // never turns the preview into a white rectangle: `shownSrc` is the last page that finished
   // loading, `target` is the one being loaded on top of it.
@@ -610,6 +616,49 @@ export default function StudioPage() {
   const [paletteMs, setPaletteMs] = useState<number | null>(null);
   const [metrics, setMetrics] = useState<{ heroRatio: number; ctaTop: number; ctaHeight: number; fold: number; overflow: number } | null>(null);
   const [priceState, setPriceState] = useState<{ price?: number; wasPrice?: number; priceCheckedAt?: string | null; priceStale?: boolean; priceFailures?: number; storeUrl?: string | null } | null>(null);
+
+  useEffect(() => {
+    const pageId = result?.ok ? (result as { id?: string }).id : undefined;
+    if (!pageId) {
+      setSlugState(null);
+      return;
+    }
+    void (async () => {
+      const t = await token();
+      if (!t) return;
+      const res = await fetch(`/api/landing/slug?pageId=${encodeURIComponent(pageId)}`, { headers: { authorization: `Bearer ${t}` } });
+      const out = (await res.json()) as { ok?: boolean; slug?: string; idUrl?: string; saved?: boolean };
+      if (out.ok && out.slug) {
+        setSlugState({ slug: out.slug, idUrl: out.idUrl ?? "", saved: Boolean(out.saved) });
+        setSlugDraft(out.slug);
+      }
+    })();
+  }, [result]);
+
+  async function saveSlug() {
+    const pageId = (result as { id?: string } | null)?.id;
+    if (!pageId) return;
+    setSlugBusy(true);
+    setSlugNote(null);
+    try {
+      const t = await token();
+      if (!t) throw new Error("لازم تسجل دخول الأول.");
+      const res = await fetch("/api/landing/slug", {
+        method: "POST",
+        headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
+        body: JSON.stringify({ pageId, slug: slugDraft }),
+      });
+      const out = (await res.json()) as { ok?: boolean; slug?: string; url?: string; idUrl?: string; message?: string };
+      if (!res.ok || !out.ok || !out.slug) throw new Error(out.message || "اللينك ماتحفظش");
+      setSlugState({ slug: out.slug, idUrl: out.idUrl ?? "", saved: true });
+      setSlugDraft(out.slug);
+      setSlugNote(`اللينك بقى ${out.url}`);
+    } catch (error) {
+      setSlugNote(error instanceof Error ? error.message : "اللينك ماتحفظش");
+    } finally {
+      setSlugBusy(false);
+    }
+  }
 
   const token = async (): Promise<string | null> => {
     const { supabase } = await import("@/lib/supabase");
@@ -1187,7 +1236,7 @@ export default function StudioPage() {
         headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sourceId, options: { ...values, instances } }),
       });
-      const json = (await res.json()) as { ok: boolean; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
+      const json = (await res.json()) as { ok: boolean; id?: string; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
       if (json.ok) {
         // What is live is the settings that were published, not the ones on screen now.
         const sig = JSON.stringify(values);
@@ -1991,6 +2040,25 @@ export default function StudioPage() {
         {result && (
           <div style={{ marginTop: 10, fontSize: 12, color: result.ok ? "#0b7a3b" : "#a11" }}>
             {result.ok ? <a href={result.url} target="_blank" rel="noopener" style={{ color: "#0b7a3b", fontWeight: 800 }}>اتنشرت: {result.url}</a> : <>متنشرتش — {(result.failed ?? []).join(" · ")}</>}
+            {result.ok && slugState ? (
+              <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
+                <label style={{ fontSize: 11, fontWeight: 800, color: "#0b1220" }}>اللينك المقروء</label>
+                <div style={{ display: "flex", gap: 6, direction: "ltr" }}>
+                  <span style={{ fontSize: 11, color: "#5a6472", alignSelf: "center" }}>/l/</span>
+                  <input
+                    value={slugDraft}
+                    onChange={(e) => setSlugDraft(e.target.value)}
+                    placeholder="sa3a-t-ultra"
+                    style={{ flex: 1, minHeight: 34, border: "1px solid #cfd6e4", borderRadius: 8, padding: "0 8px", font: "inherit", fontSize: 12, direction: "ltr" }}
+                  />
+                  <button type="button" onClick={() => void saveSlug()} disabled={slugBusy} style={{ minHeight: 34, padding: "0 10px", borderRadius: 8, border: "1px solid #00163A", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>
+                    {slugBusy ? "بنحفظ…" : "احفظ اللينك"}
+                  </button>
+                </div>
+                <span style={{ fontSize: 11, color: "#5a6472" }}>اللينك بالرقم شغال زي ما هو: <span style={{ direction: "ltr", display: "inline-block" }}>{slugState.idUrl}</span></span>
+                {slugNote ? <span style={{ fontSize: 11, color: slugNote.startsWith("اللينك بقى") ? "#0b7a3b" : "#a11", fontWeight: 700 }}>{slugNote}</span> : null}
+              </div>
+            ) : null}
           </div>
         )}
         {result?.gates && (
