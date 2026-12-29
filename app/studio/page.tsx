@@ -26,7 +26,8 @@ import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
 import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 import OutputsPanel from "./outputs-panel";
-import { applyTheme, parseTheme, pickTheme, themeLabel, type Theme } from "@/lib/landing/theme-copy";
+import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
+import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
 
 type Values = Record<string, string | number | boolean | string[]>;
 /** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
@@ -490,6 +491,9 @@ export default function StudioPage() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [themeText, setThemeText] = useState("");
   const [themeNote, setThemeNote] = useState<string | null>(null);
+  // Which element is open in the per-element panel, and the values in its boxes.
+  const [elementOpen, setElementOpen] = useState(false);
+  const [elementKey, setElementKey] = useState("h1");
   // The preview keeps the frame she is looking at on screen while the next one loads, so an edit
   // never turns the preview into a white rectangle: `shownSrc` is the last page that finished
   // loading, `target` is the one being loaded on top of it.
@@ -663,6 +667,14 @@ export default function StudioPage() {
     } finally {
       setSlugBusy(false);
     }
+  }
+
+  // The per-element overrides live in the settings as a JSON string, so a page's stored settings stay
+  // one flat record of primitives and an old page without them still loads.
+  const elementStyles = normalizeElementStylesOption((values as Record<string, unknown>).elementStyles);
+  function patchElement(patch: ElementStyle) {
+    const next = setElementStyle(elementStyles, elementKey, patch);
+    setValues((current) => ({ ...current, elementStyles: JSON.stringify(next) }) as typeof current);
   }
 
   function copyTheme(part: "all" | "colors" | "type") {
@@ -1407,6 +1419,78 @@ export default function StudioPage() {
               />
               <button type="button" onClick={pasteTheme} disabled={!themeText.trim()} style={{ minHeight: 34, borderRadius: 8, border: "1px solid #0b7a3b", background: "#fff", color: "#0b7a3b", font: "inherit", fontWeight: 800, fontSize: 12, cursor: themeText.trim() ? "pointer" : "not-allowed" }}>طبّقي الثيم على الصفحة دي</button>
               {themeNote ? <span style={{ fontSize: 11, fontWeight: 700, color: themeNote.startsWith("اتطبق") || themeNote.startsWith("جاهز") ? "#0b7a3b" : "#a11" }}>{themeNote}</span> : null}
+            </div>
+          ) : null}
+        </div>
+        <div style={{ border: "1px solid #E3E7EE", borderRadius: 12, padding: 10, marginBottom: 8, background: "#FBFCFE" }}>
+          <button type="button" onClick={() => setElementOpen((was) => !was)} style={{ width: "100%", border: 0, background: "transparent", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", textAlign: "right", padding: 0 }}>
+            {elementOpen ? "تحكم كل عنصر ▾" : "تحكم كل عنصر ▸"}
+          </button>
+          {elementOpen ? (
+            <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {ELEMENT_SLOTS.map((slot) => (
+                  <button key={slot.key} type="button" onClick={() => setElementKey(slot.key)} style={{ minHeight: 32, padding: "0 8px", borderRadius: 8, border: "1px solid " + (elementKey === slot.key ? "#00163A" : "#cfd6e4"), background: elementKey === slot.key ? "#00163A" : "#fff", color: elementKey === slot.key ? "#fff" : "#0b1220", font: "inherit", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
+                    {slot.label}
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const style = elementStyles[elementKey] ?? {};
+                const field = (label: string, property: keyof ElementStyle, placeholder: string, type = "text") => (
+                  <label key={property} style={{ display: "grid", gap: 2, fontSize: 11, fontWeight: 700 }}>
+                    {label}
+                    <input
+                      type={type}
+                      value={style[property] ?? ""}
+                      placeholder={placeholder}
+                      onChange={(e) => patchElement({ [property]: e.target.value } as ElementStyle)}
+                      style={{ minHeight: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: "0 8px", font: "inherit", fontSize: 12, direction: "ltr" }}
+                    />
+                  </label>
+                );
+                return (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                    {field("الحجم", "size", "42px")}
+                    {field("التقل", "weight", "800")}
+                    <label style={{ display: "grid", gap: 2, fontSize: 11, fontWeight: 700 }}>
+                      اللون
+                      <input
+                        type="color"
+                        value={style.color && /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : "#0b1220"}
+                        onChange={(e) => patchElement({ color: e.target.value })}
+                        style={{ minHeight: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: 2, background: "#fff" }}
+                      />
+                    </label>
+                    {field("فوق", "marginTop", "0px")}
+                    {field("تحت", "marginBottom", "12px")}
+                    {field("تباعد الحروف", "letterSpacing", "0px")}
+                    <label style={{ display: "grid", gap: 2, fontSize: 11, fontWeight: 700 }}>
+                      المحاذاة
+                      <select
+                        value={style.align ?? ""}
+                        onChange={(e) => patchElement({ align: e.target.value })}
+                        style={{ minHeight: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: "0 6px", font: "inherit", fontSize: 12 }}
+                      >
+                        <option value="">افتراضي</option>
+                        <option value="right">يمين</option>
+                        <option value="center">وسط</option>
+                        <option value="left">شمال</option>
+                        <option value="justify">ضبط</option>
+                      </select>
+                    </label>
+                  </div>
+                );
+              })()}
+              <span style={{ fontSize: 11, color: "#5b6577" }}>{describeElementStyle(elementStyles[elementKey])}</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" onClick={() => setValues((current) => ({ ...current, elementStyles: JSON.stringify(setElementStyle(elementStyles, elementKey, {})) }) as typeof current)} style={{ flex: 1, minHeight: 32, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>
+                  شيل تعديل العنصر
+                </button>
+                <button type="button" onClick={() => setValues((current) => ({ ...current, elementStyles: "" }) as typeof current)} style={{ flex: 1, minHeight: 32, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>
+                  شيل كل التعديلات
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

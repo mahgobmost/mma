@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanElementStyles, cssForElementStyles, describeElementStyle, setElementStyle } from "./element-styles";
+import { cleanElementStyles, cssForElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle } from "./element-styles";
 
 describe("per-element control", () => {
   it("writes one rule for the element that was changed and nothing else", () => {
@@ -43,5 +43,14 @@ describe("per-element control", () => {
   it("says what is set on an element in one line", () => {
     expect(describeElementStyle({ size: "42px", color: "#7a1f2b" })).toBe("حجم 42px · #7a1f2b");
     expect(describeElementStyle(undefined)).toBe("مفيش تغيير على العنصر ده");
+  });
+});
+
+describe("per-element overrides reaching the page", () => {
+  it("reads a JSON string from a settings record, and ignores junk", () => {
+    expect(normalizeElementStylesOption('{"h1":{"size":"42px"}}')).toEqual({ h1: { size: "42px" } });
+    expect(normalizeElementStylesOption("{oops")).toEqual({});
+    expect(normalizeElementStylesOption("")).toEqual({});
+    expect(normalizeElementStylesOption({ btn: { color: "#ffffff" } })).toEqual({ btn: { color: "#ffffff" } });
   });
 });

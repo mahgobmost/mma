@@ -99,6 +99,22 @@ export function cssForElementStyles(styles: ElementStyles): string {
   return rules.join("");
 }
 
+/**
+ * The overrides as they arrive from the editor or from a stored page: a JSON string in a settings
+ * record, or an object. Anything else is nothing, not an error — a page must still render.
+ */
+export function normalizeElementStylesOption(raw: unknown): ElementStyles {
+  if (typeof raw === "string") {
+    if (!raw.trim()) return {};
+    try {
+      return cleanElementStyles(JSON.parse(raw));
+    } catch {
+      return {};
+    }
+  }
+  return cleanElementStyles(raw);
+}
+
 /** One line the editor shows under the controls: what is set on this element right now. */
 export function describeElementStyle(style: ElementStyle | undefined): string {
   if (!style || !Object.keys(style).length) return "مفيش تغيير على العنصر ده";

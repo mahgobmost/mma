@@ -11,6 +11,7 @@ import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product"
 import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { slugFor } from "../../../../lib/landing/slug";
+import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,10 @@ export async function POST(request: Request) {
     }
   }
   const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
-  const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), options);
+  const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), {
+    ...options,
+    elementStyles: normalizeElementStylesOption((options as { elementStyles?: unknown }).elementStyles),
+  });
   const failed = gates.filter((g) => !g.ok);
   if (failed.length) {
     return NextResponse.json({ ok: false, code: "gates_failed", gates, failed: failed.map((g) => g.gate) }, { status: 422 });

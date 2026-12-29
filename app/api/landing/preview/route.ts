@@ -2,6 +2,7 @@
 // page's own facts and words with a different set of options, and never stored.
 import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
+import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS } from "../../../../lib/landing/options";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
@@ -233,7 +234,12 @@ export async function GET(request: Request) {
       if (rows.length) products = rows;
     }
   }
-  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), { ...previewOptions, shipping, products });
+  const { html, gates } = renderLanding(body.facts, slots, bankFromSlots(slots, body.facts), {
+    ...previewOptions,
+    shipping,
+    products,
+    elementStyles: normalizeElementStylesOption((previewOptions as { elementStyles?: unknown }).elementStyles),
+  });
   const failed = gates.filter((g) => !g.ok);
   return new Response(html, {
     headers: {
