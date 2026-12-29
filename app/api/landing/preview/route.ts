@@ -36,7 +36,11 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     return raw !== "false";
   };
   const order = params.get("order");
+  // The per-element overrides ride in one parameter as JSON. They are read here, where every other
+  // option is read, so the preview shows exactly what a publish would write.
+  const elementStyles = params.get("elementStyles");
   const out: Partial<RenderOptions> = {
+    ...(elementStyles ? { elementStyles: normalizeElementStylesOption(elementStyles) } : {}),
     theme: str("theme", "b") as RenderOptions["theme"],
     font: str("font", "cairo") as RenderOptions["font"],
     hero: str("hero", "full") as RenderOptions["hero"],
