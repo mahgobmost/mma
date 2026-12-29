@@ -26,6 +26,7 @@ import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
 import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 import OutputsPanel from "./outputs-panel";
+import { applyTheme, parseTheme, pickTheme, themeLabel, type Theme } from "@/lib/landing/theme-copy";
 
 type Values = Record<string, string | number | boolean | string[]>;
 /** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
@@ -485,6 +486,10 @@ export default function StudioPage() {
   const [slugDraft, setSlugDraft] = useState("");
   const [slugNote, setSlugNote] = useState<string | null>(null);
   const [slugBusy, setSlugBusy] = useState(false);
+  // Copying the look from this page to the next one: the pasted text, and what happened.
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [themeText, setThemeText] = useState("");
+  const [themeNote, setThemeNote] = useState<string | null>(null);
   // The preview keeps the frame she is looking at on screen while the next one loads, so an edit
   // never turns the preview into a white rectangle: `shownSrc` is the last page that finished
   // loading, `target` is the one being loaded on top of it.
@@ -658,6 +663,24 @@ export default function StudioPage() {
     } finally {
       setSlugBusy(false);
     }
+  }
+
+  function copyTheme(part: "all" | "colors" | "type") {
+    const theme = pickTheme(values as Record<string, unknown>, part);
+    const text = JSON.stringify(theme, null, 0);
+    setThemeText(text);
+    setThemeNote(`جاهز: ${themeLabel(theme)} — النص في الصندوق، انسخيه لصفحة تانية.`);
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+  }
+
+  function pasteTheme() {
+    const parsed = parseTheme(themeText);
+    if (!parsed.ok) {
+      setThemeNote(parsed.message);
+      return;
+    }
+    setValues((current) => applyTheme(current as Record<string, unknown>, parsed.theme) as typeof current);
+    setThemeNote(`اتطبق: ${themeLabel(parsed.theme)}`);
   }
 
   const token = async (): Promise<string | null> => {
@@ -1365,6 +1388,28 @@ export default function StudioPage() {
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
           </button>
         ) : null}
+        <div style={{ border: "1px solid #E3E7EE", borderRadius: 12, padding: 10, marginBottom: 8, background: "#FBFCFE" }}>
+          <button type="button" onClick={() => setThemeOpen((was) => !was)} style={{ width: "100%", border: 0, background: "transparent", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", textAlign: "right", padding: 0 }}>
+            {themeOpen ? "نسخ الثيم ▾" : "نسخ الثيم ▸"}
+          </button>
+          {themeOpen ? (
+            <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button type="button" onClick={() => copyTheme("all")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid #00163A", background: "#00163A", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الثيم كامل</button>
+                <button type="button" onClick={() => copyTheme("type")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الخط والحجم</button>
+                <button type="button" onClick={() => copyTheme("colors")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الألوان</button>
+              </div>
+              <textarea
+                value={themeText}
+                onChange={(e) => setThemeText(e.target.value)}
+                placeholder='الصقي ثيم هنا: {"font":"cairo","palette":"wine"}'
+                style={{ width: "100%", minHeight: 64, border: "1px solid #cfd6e4", borderRadius: 8, padding: 8, font: "inherit", fontSize: 11, direction: "ltr", resize: "vertical" }}
+              />
+              <button type="button" onClick={pasteTheme} disabled={!themeText.trim()} style={{ minHeight: 34, borderRadius: 8, border: "1px solid #0b7a3b", background: "#fff", color: "#0b7a3b", font: "inherit", fontWeight: 800, fontSize: 12, cursor: themeText.trim() ? "pointer" : "not-allowed" }}>طبّقي الثيم على الصفحة دي</button>
+              {themeNote ? <span style={{ fontSize: 11, fontWeight: 700, color: themeNote.startsWith("اتطبق") || themeNote.startsWith("جاهز") ? "#0b7a3b" : "#a11" }}>{themeNote}</span> : null}
+            </div>
+          ) : null}
+        </div>
         {true ? (
           <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
             {([["sections", "الأقسام"], ["page", "الصفحة"], ["outputs", "المخرجات"], ["settings", "الإعدادات"]] as Array<["sections" | "page" | "outputs" | "settings", string]>).map(([key, label]) => (
