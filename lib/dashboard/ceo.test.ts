@@ -42,9 +42,33 @@ describe("an empty project", () => {
 
   it("still answers every widget the spec names", () => {
     expect(widgets.map((w) => w.key)).toEqual([
-      "revenue", "profit", "campaign_health", "brand_health", "research_status", "active_experiments",
+      "revenue", "avg_order", "profit", "campaign_health", "brand_health", "research_status", "active_experiments",
       "top_creative", "top_offer", "top_channel", "weakest_step", "cash_forecast",
     ]);
+  });
+
+  it("says the average order is not measured, instead of hiding the tile", () => {
+    const avg = widgets.find((w) => w.key === "avg_order");
+    expect(avg).toBeTruthy();
+    expect(avg?.value).toBeNull();
+    expect(avg?.note).toContain("مش مقاس");
+    expect(avg?.state).toBe("unknown");
+  });
+
+  it("measures the average order from the orders when they carry a value", () => {
+    const measured = buildCeoWidgets({
+      orders: [
+        { status: "new", total: 600, created_at: "2026-12-28T10:00:00Z" },
+        { status: "new", total: 800, created_at: "2026-12-28T11:00:00Z" },
+      ],
+      variants: [],
+      experiments: [],
+      stages: [],
+      brain: {},
+    });
+    const avg = measured.find((w) => w.key === "avg_order");
+    expect(avg?.value).toBe(700);
+    expect(avg?.state).toBe("green");
   });
 
   it("shows no number it cannot measure", () => {
@@ -143,8 +167,11 @@ describe("a project with numbers", () => {
   it("labels the cash forecast as an estimate and says what it multiplies", () => {
     const cash = get("cash_forecast");
     expect(cash.estimated).toBe(true);
-    expect(cash.note).toContain("نسبة تسليم");
-    expect(cash.value).toBe(1440);
+    expect(cash.note).toContain("نسبة وصول");
+    // 3 orders not delivered × 1200 × the COD delivery rate. That rate is 100% here (both parcels
+    // that left arrived), so the forecast is 3600 — it was 1440 while this screen used its own 40%
+    // by order count, which is the second definition patch 9 removed.
+    expect(cash.value).toBe(3600);
   });
 
   it("counts the lights", () => {

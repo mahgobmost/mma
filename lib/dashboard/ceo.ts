@@ -225,6 +225,24 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       root_cause: "الإيراد جاي من أوردرات اللاندنج — لو الرقم واطي، شوف عدد الأوردرات مش قيمة الأوردر.",
     },
     {
+      // A number that disappears leaves the reader not knowing whether it is missing or zero. The
+      // average order is its own tile so the gap is visible where the number would be, with the
+      // reason beside it, and it is never the brand brain's price standing in for a measurement.
+      key: "avg_order",
+      label: "متوسط الأوردر",
+      value: avgOrder === null ? null : Math.round(avgOrder),
+      unit: "currency",
+      state: avgOrder === null ? "unknown" : "green",
+      note:
+        avgOrder === null
+          ? orderCount === 0
+            ? "متوسط الأوردر مش مقاس — مفيش أوردر بقيمة مسجّلة لسه"
+            : "متوسط الأوردر مش مقاس — قيمة الأوردرات مش مسجّلة"
+          : `${orderCount} أوردر بقيمة مسجّلة، والمتوسط عليهم`,
+      href: "/orders",
+      root_cause: "المتوسط بيتقاس من قيمة الأوردرات نفسها، مش من سعر البراند برين. سجّلي قيمة الأوردر أو استوردي أوردرات بقيمة.",
+    },
+    {
       key: "profit",
       label: "الربح",
       value: profit,
