@@ -25,6 +25,7 @@ import { mediaKindOfField } from "@/lib/landing/media";
 import { sanitizeHtml } from "@/lib/landing/html";
 import { settleHeadlineIndex } from "@/lib/landing/copy";
 import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
+import OutputsPanel from "./outputs-panel";
 
 type Values = Record<string, string | number | boolean | string[]>;
 /** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
@@ -520,7 +521,7 @@ export default function StudioPage() {
   const [liveHeadline, setLiveHeadline] = useState("");
   const [sheetOpen, setSheetOpen] = useState(true);
   // On a phone the editor is three places, one at a time, with the page always above them.
-  const [tab, setTab] = useState<"sections" | "page" | "settings">("settings");
+  const [tab, setTab] = useState<"sections" | "page" | "outputs" | "settings">("settings");
   const liveFrame = useRef<HTMLIFrameElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -1307,6 +1308,7 @@ export default function StudioPage() {
           </a>
         </div>
       ) : null}
+      {tab === "outputs" ? <OutputsPanel getToken={token} onClose={() => setTab("settings")} /> : null}
       <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: 0 }}>
       <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", border: "1px solid #E3E7EE", borderRadius: 16, margin: "16px 0 16px 16px", padding: 16, height: "calc(100vh - 104px)", maxHeight: "calc(100vh - 104px)", overflow: "auto", flex: "0 0 320px", minWidth: 0, maxWidth: 320, position: "sticky", top: 88 }}>
         {narrow ? (
@@ -1314,9 +1316,9 @@ export default function StudioPage() {
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
           </button>
         ) : null}
-        {narrow ? (
+        {true ? (
           <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-            {([["sections", "الأقسام"], ["page", "الصفحة"], ["settings", "الإعدادات"]] as Array<["sections" | "page" | "settings", string]>).map(([key, label]) => (
+            {([["sections", "الأقسام"], ["page", "الصفحة"], ["outputs", "المخرجات"], ["settings", "الإعدادات"]] as Array<["sections" | "page" | "outputs" | "settings", string]>).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
