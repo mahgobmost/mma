@@ -122,10 +122,12 @@ describe("source tags on every sentence", () => {
     expect(c.tagged).toBe(2);
   });
 
-  it("counts every recommendation line, including the untagged ones", () => {
+  it("counts the prose, not the record rows", () => {
+    // A record row carries its own tags and is checked by its own rules; a source tag on a copy line
+    // reads like a machine wrote it. The coverage measures what a reader reads as sentences.
     const c = tagCoverage({ ...base, recommendations: ["ابدأ بالسعر [FACT: offers.offers]", "وسّع الجمهور"] });
-    expect(c.sentences).toBe(2);
-    expect(c.untagged).toEqual(["وسّع الجمهور"]);
+    expect(c.sentences).toBe(0);
+    expect(c.untagged).toEqual([]);
   });
 });
 

@@ -206,12 +206,10 @@ export function tagCoverage(output: Pick<AgentOutput, "summary" | "business_goal
   untagged: string[];
 } {
   const TAG = /\[(FACT|INFERENCE|ASSUMPTION)[^\]]*\]/i;
-  const prose = [
-    output.summary,
-    output.business_goal,
-    output.reasoning,
-    ...(Array.isArray(output.recommendations) ? output.recommendations : []),
-  ]
+  // Records are not prose. A copy row carries its own provenance in tags ([قناة:]، [رحلة:]،
+  // [خانة:]) and a source tag on every line of copy reads like a machine wrote it. The coverage is
+  // measured on what a reader reads as sentences; the rows are counted by their own checks.
+  const prose = [output.summary, output.business_goal, output.reasoning]
     .map((s) => String(s ?? ""))
     .join("\n");
   const sentences = prose
