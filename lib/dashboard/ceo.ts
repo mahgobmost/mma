@@ -8,6 +8,8 @@
 // as a measurement, and never an estimate presented as a fact. The one estimate on this screen (cash
 // forecast) is labelled as an estimate and names the two numbers it multiplies.
 
+import { DELIVERY_RATE_NOTE, deliveryRate as sharedDeliveryRate, normalizeStatus } from "@/lib/cod/lifecycle";
+
 export type WidgetState = "green" | "yellow" | "red" | "unknown";
 export type WidgetUnit = "currency" | "percent" | "count" | "text";
 
@@ -133,7 +135,16 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   const confirmedCount =
     deliveredCount + ["confirmed", "مؤكد", "تم التأكيد", "shipped", "تم الشحن"].reduce((a, k) => a + (byStatus.get(k) ?? 0), 0);
   const created = input.orders.length;
-  const deliveryRate = created > 0 ? Math.round((deliveredCount / created) * 1000) / 10 : null;
+  // The delivery rate is the COD report's, not a second one computed here: it is delivered ÷ what left
+  // the desk. Counting every order in the denominator made /ceo and /cod disagree on the same week.
+  const codCounts = { shipped: 0, delivered: 0, returned: 0, shipment_returned: 0 };
+  for (const order of input.orders) {
+    const normalized = normalizeStatus(order.status);
+    if (normalized === "shipped" || normalized === "delivered" || normalized === "returned" || normalized === "shipment_returned") {
+      codCounts[normalized] += 1;
+    }
+  }
+  const deliveryRate = sharedDeliveryRate(codCounts);
 
   const products = rows(input.brain["products.products"]);
   const cost = avg(products, "cost");
@@ -317,7 +328,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       note:
         cashForecast === null
           ? "محتاج متوسط قيمة الأوردر ونسبة التسليم عشان يتوقع"
-          : `${pending} أوردر لسه متسلّمش × متوسط ${Math.round(avgOrder ?? 0)} × نسبة تسليم ${deliveryRate}%`,
+          : `${pending} أوردر لسه متسلّمش × متوسط ${Math.round(avgOrder ?? 0)} × نسبة وصول ${deliveryRate}% (${DELIVERY_RATE_NOTE})`,
       href: "/dashboard",
       root_cause: "التوقع ده حساب على نسبة التسليم الحالية. لو التسليم نفسه واطي، التوقع كله بيهبط.",
       estimated: true,

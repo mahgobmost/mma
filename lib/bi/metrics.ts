@@ -10,6 +10,8 @@
 
 import { normalizeStatus } from "../cod/lifecycle";
 
+import { DELIVERY_RATE_NOTE } from "../cod/lifecycle";
+
 export type MetricArea = "acquisition" | "funnel" | "economics" | "retention";
 export type MetricUnit = "money" | "percent" | "count" | "ratio";
 export type Direction = "higher" | "lower";
@@ -290,7 +292,7 @@ export function buildMetrics(input: BiInput): Metric[] {
     ctr: { value: null, note: NOT_IN_DATA },
     placed: { value: input.placed, note: "أوردرات الفترة" },
     confirmation: { value: input.confirmation, note: input.confirmation === null ? "مفيش أوردرات" : "من تقرير الدفع عند الاستلام" },
-    delivery: { value: input.delivery, note: input.delivery === null ? "مفيش أوردر خرج مع مندوب" : "من تقرير الدفع عند الاستلام" },
+    delivery: { value: input.delivery, note: input.delivery === null ? "مفيش أوردر خرج مع مندوب" : DELIVERY_RATE_NOTE },
     returns: { value: input.returns, note: input.returns === null ? "مفيش أوردر وصل" : "من تقرير الدفع عند الاستلام" },
     // Both averages divide by the orders that carry a value. Dividing by every order would let an
     // unrecorded total act as a zero and pull the average down.

@@ -130,6 +130,28 @@ export function normalizeStatus(raw: string): CodStatus | null {
   return ALIASES[key] ?? ALIASES[(raw ?? "").trim()] ?? null;
 }
 
+/**
+ * The delivery rate, defined once: delivered ÷ what actually left the desk.
+ *
+ * Two screens answering "نسبة التسليم" with different denominators is how a merchant ends up with
+ * two truths about the same week. The denominator is the parcels that went out with a courier —
+ * shipped, delivered, returned, or back from shipping — because a new or cancelled order never left,
+ * and counting it lowers the rate every time someone places an order.
+ */
+export const DELIVERY_RATE_NOTE = "المتسلّم ÷ (اتشحن + اتسلّم + رجع) — من الأوردرات اللي خرجت مع المندوب";
+
+export function deliveryRate(counts: {
+  shipped?: number;
+  delivered?: number;
+  returned?: number;
+  shipment_returned?: number;
+}): number | null {
+  const delivered = counts.delivered ?? 0;
+  const arrivals = (counts.shipped ?? 0) + delivered + (counts.returned ?? 0) + (counts.shipment_returned ?? 0);
+  if (!Number.isFinite(delivered) || !Number.isFinite(arrivals) || arrivals <= 0) return null;
+  return Math.round((delivered / arrivals) * 1000) / 10;
+}
+
 export function isCodStatus(value: string): value is CodStatus {
   return (COD_STATUSES as readonly string[]).includes(value);
 }

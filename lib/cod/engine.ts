@@ -8,7 +8,7 @@
 // There is no default delivery rate, no assumed return cost and no "industry average": a number this
 // module cannot support is a number it refuses to print.
 
-import { COD_STATUSES, normalizeStatus, type CodStatus } from "./lifecycle";
+import { COD_STATUSES, deliveryRate, normalizeStatus, type CodStatus } from "./lifecycle";
 
 export type CodOrder = {
   status: string;
@@ -143,7 +143,8 @@ export function codReport(
   // A parcel that left the desk and ended either way. One that came back from shipping is an arrival
   // that failed, so it belongs in the denominator, not in the in-flight pile.
   const arrivals = counts.shipped + counts.delivered + counts.returned + counts.shipment_returned;
-  const delivery = arrivals > 0 ? pct(counts.delivered, arrivals) : null;
+  // One definition, from lifecycle.ts, so the CEO board cannot answer this question differently.
+  const delivery = deliveryRate(counts);
   if (placed > 0 && arrivals === 0) {
     missing.push({
       what: "نسبة التسليم",

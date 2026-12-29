@@ -76,8 +76,20 @@ describe("a cost the brain does not state", () => {
   });
 
   it("still computes it when all three are there", () => {
+    // The return share is weighted by the COD delivery rate: 2 delivered of the 2 parcels that left
+    // is 100%, so no return cost is added. 500 + 60 = 560 a unit, (1200 - 560) × 4 = 2560.
     const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain });
-    expect(widgets.find((w) => w.key === "profit")!.value).toBe(2464);
+    expect(widgets.find((w) => w.key === "profit")!.value).toBe(2560);
+  });
+
+  it("uses the COD report's delivery rate, not a second one of its own", () => {
+    // Two delivered out of five orders is 40% by order count; two of the two parcels that left is
+    // 100%. The board must say the second one, and say what it divides by.
+    const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain });
+    const forecast = widgets.find((w) => w.key === "cash_forecast")!;
+    expect(forecast.note).toContain("نسبة وصول 100%");
+    expect(forecast.note).toContain("اتشحن");
+    expect(forecast.note).not.toContain("40%");
   });
 });
 
@@ -106,8 +118,9 @@ describe("a project with numbers", () => {
   });
 
   it("computes profit from price, cost, shipping and the return share", () => {
-    // 4 live orders × 1200 = 4800 revenue; unit cost 500 + 60 shipping + 40 × (1 - 0.4 delivery) = 584
-    expect(get("profit").value).toBe(2464);
+    // 4 live orders × 1200 = 4800 revenue; unit cost 500 + 60 shipping + 40 × (1 - 1.0 delivery) = 560,
+    // because the delivery rate is the COD one: both parcels that left arrived, so no return share.
+    expect(get("profit").value).toBe(2560);
     expect(get("profit").state).toBe("green");
   });
 
