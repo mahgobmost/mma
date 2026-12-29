@@ -166,6 +166,34 @@ function OrdersDesk() {
     return data.session?.access_token ?? "";
   }
 
+  // The orders as a file for Google Sheets. It is the same list the screen shows, read with the same
+  // session, so what lands in the sheet is what the merchant is looking at.
+  async function downloadSheet() {
+    setBusy(true);
+    try {
+      const t = await token();
+      if (!t) throw new Error("لازم تسجل دخول الأول.");
+      const res = await fetch("/api/orders/sheet", { headers: { authorization: `Bearer ${t}` } });
+      if (!res.ok) {
+        const out = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(out.message || "التصدير فشل");
+      }
+      const blob = await res.blob();
+      const count = res.headers.get("x-orders-in-file") ?? "";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "orders.tsv";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNote(`اتنزّل ملف فيه ${count} أوردر — افتحيه بـGoogle Sheets.`);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : "التصدير فشل");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // One order at a time, each one refused by the route by name: a bulk move that half-worked must be
   // able to say which orders moved and why the rest did not.
   async function moveSelected(next: string) {
@@ -485,6 +513,9 @@ function OrdersDesk() {
             </button>
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={printSelected}>
               <PrintIcon /> طباعة الطلبات المحددة
+            </button>
+            <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => void downloadSheet()} title="ملف TSV بيفتح في Google Sheets وبيلزق خلاياه">
+              <SendIcon /> نزّلي الأوردرات لـGoogle Sheet
             </button>
             <button type="button" className="eo-btn eo-btn-outline" disabled title="مفيش ويب هوك متظبط على الأوردرات في الشغل ده">
               <SendIcon /> اعادة ارسال الطلبات للويب هوك
