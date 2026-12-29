@@ -87,9 +87,9 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
-  let body: { projectId?: string; action?: string; stageNo?: number };
+  let body: { projectId?: string; runId?: string; action?: string; stageNo?: number };
   try {
-    body = (await request.json()) as { projectId?: string; action?: string; stageNo?: number };
+    body = (await request.json()) as { projectId?: string; runId?: string; action?: string; stageNo?: number };
   } catch {
     return fail(400, "bad_body", "الطلب مش JSON صالح.");
   }
@@ -340,10 +340,14 @@ export async function POST(request: Request) {
   // sent back this way: it is the state a person owns, and the ordinary run path then picks it up in
   // its own order. Anything else is refused rather than quietly re-run.
   if (body.action === "retry" && typeof body.stageNo === "number") {
+    // The stage belongs to the run the caller named. Reading the latest run instead meant a retry
+    // for an older run silently targeted a different one, found the stage in a state it could not
+    // requeue, and answered «مش في حالة تسمح» for a stage that was sitting flagged.
+    const targetRunId = typeof body.runId === "string" && body.runId ? body.runId : runRow.data.id;
     const requeued = await sb
       .from("run_stages")
       .update({ status: "pending", rounds: 0, finished_at: null })
-      .eq("run_id", runRow.data.id)
+      .eq("run_id", targetRunId)
       .eq("stage_no", body.stageNo)
       // A flagged stage is carried forward but still re-runnable by name: a person who wants the
       // stage redone should not have to start a new run. The earlier branch searched only
