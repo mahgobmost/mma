@@ -2,6 +2,22 @@
 import { describe, expect, it } from "vitest";
 import { planExperiment, planLine } from "./plan";
 
+describe("a traffic figure nobody entered", () => {
+  it("says it is missing, not that it is zero", () => {
+    const missing = planExperiment({ baselinePercent: 5, minimumLiftPercent: 20, dailyTraffic: 0, trafficMissing: true });
+    expect(missing.days).toBeNull();
+    expect(missing.problems.map((p) => p.code)).toContain("no_traffic_entered");
+    expect(missing.problems.some((p) => p.code === "no_traffic")).toBe(false);
+    expect(missing.problems.find((p) => p.code === "no_traffic_entered")?.message).toContain("مش مدخل");
+  });
+
+  it("still says zero when zero was entered", () => {
+    const zero = planExperiment({ baselinePercent: 5, minimumLiftPercent: 20, dailyTraffic: 0 });
+    expect(zero.problems.map((p) => p.code)).toContain("no_traffic");
+    expect(zero.problems.some((p) => p.code === "no_traffic_entered")).toBe(false);
+  });
+});
+
 describe("the sample", () => {
   it("sizes the variant from the baseline and the smallest lift worth detecting", () => {
     const plan = planExperiment({ baselinePercent: 5, minimumLiftPercent: 20, dailyTraffic: 500 });

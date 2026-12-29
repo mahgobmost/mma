@@ -53,6 +53,9 @@ export async function POST(request: Request) {
   const slice = (sliceRead.data ?? []) as Array<{ id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[] }>;
 
   const promiseRead = await sb.from("brand_brain_fields").select("value").eq("project_id", projectId).eq("section_key", "messaging").eq("field_key", "core_message").maybeSingle();
+  // The promise is what every draft is measured against. Read failure would make it empty, and every
+  // draft would then be audited against nothing — a verdict on a number nobody read.
+  if (promiseRead.error) return NextResponse.json({ ok: false, code: "read_failed", message: promiseRead.error.message, route: AUDIT_CODE }, { status: 400 });
   const corePromise = typeof promiseRead.data?.value === "string" ? promiseRead.data.value : "";
 
   let changed = 0;

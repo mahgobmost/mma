@@ -39,6 +39,12 @@ function TeamPage() {
     setPermissions((permRows.data ?? []) as Permission[]);
     // Whether the caller may change roles is the database's answer, asked once.
     const mine = await sb.from("org_members").select("role_key").eq("organization_id", id).maybeSingle();
+    // A failed read here used to make the role empty, so `users.manage` was never found and the
+    // screen quietly said "you may not manage the team". A permission answer needs a real read.
+    if (mine.error) {
+      setError(`مقدرناش نقرا صلاحيتك: ${mine.error.message}`);
+      return;
+    }
     const roleKey = (mine.data as { role_key: string } | null)?.role_key ?? "";
     setCanManage(permissions.some((p) => p.role_key === roleKey && p.permission_key === "users.manage"));
   }, [permissions]);

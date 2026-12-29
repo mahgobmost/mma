@@ -60,6 +60,9 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  // A failed read is not "no previous run": without the baseline the result reads as the first ever
+  // measurement, and nobody can tell whether the change helped.
+  if (previous.error) return NextResponse.json({ ok: false, code: "benchmark_read_failed", message: previous.error.message }, { status: 500 });
   const previousScore = previous.data ? Number(previous.data.score) : null;
 
   await sb.from("benchmark_runs").insert({

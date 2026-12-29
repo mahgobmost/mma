@@ -57,6 +57,9 @@ async function originalsFor(sb: SupabaseClient, projectId: string) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  // A failed read is not "this project has no run": the caller shows "no originals" for a project
+  // that has them, and the comparison the screen exists for silently loses its other side.
+  if (run.error) return { runId: null, originals: [] as Original[], error: run.error.message };
   const runId = (run.data as { id?: string } | null)?.id ?? null;
   if (!runId) return { runId: null, originals: [] as Original[], error: null as string | null };
   const stages = await sb
@@ -223,6 +226,8 @@ export async function POST(request: Request) {
       .eq("run_id", body.runId)
       .eq("stage_no", stageNo)
       .maybeSingle();
+    // A version row saved without its stage is a row nobody can trace back to the stage that wrote it.
+    if (stage.error) return fail(400, "stage_read_failed", stage.error.message);
     runStageId = (stage.data as { id?: string } | null)?.id ?? null;
   }
 

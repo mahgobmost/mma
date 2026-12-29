@@ -95,7 +95,14 @@ function DecisionsPage() {
     const liftPercent = number(lift);
     const dailyTraffic = number(traffic);
     if (baselinePercent === null || liftPercent === null) return null;
-    return planExperiment({ baselinePercent, minimumLiftPercent: liftPercent, dailyTraffic: dailyTraffic ?? 0 });
+    // An empty traffic field is not a traffic of zero: zero is a measurement, and it gets its own
+    // message. Passing 0 for an empty field told the merchant his traffic was zero.
+    return planExperiment({
+      baselinePercent,
+      minimumLiftPercent: liftPercent,
+      dailyTraffic: dailyTraffic ?? 0,
+      trafficMissing: traffic.trim() === "",
+    });
   }, [baseline, lift, traffic]);
 
   const decision = useMemo(() => {

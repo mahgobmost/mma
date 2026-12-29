@@ -57,6 +57,12 @@ function BrandBrain() {
     ]);
     if (pRes.error) setError(readableDbError(pRes.error.message));
     else if (!pRes.data) setError("المشروع مش موجود أو مش من حقك تشوفه.");
+    // The catalogue of fields is the screen. A failed read used to leave `defs` empty, so every
+    // section rendered with no fields and the completeness read 0% — "the brain is empty" printed
+    // for a database that was simply not read.
+    if (defRes.error) setError(readableDbError(defRes.error.message));
+    if (secRes.error) setError(readableDbError(secRes.error.message));
+    if (rowRes.error) setError(readableDbError(rowRes.error.message));
     const defs = (defRes.data ?? []) as Array<{ section_key: string; field_key: string; label: string; field_type: string; missing_question: string; columns: { key: string; label: string }[] | null }>;
     const built: Section[] = ((secRes.data ?? []) as Array<{ key: string; label: string }>).map((s) => ({
       key: s.key,

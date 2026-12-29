@@ -136,7 +136,6 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   const deliveryRate = created > 0 ? Math.round((deliveredCount / created) * 1000) / 10 : null;
 
   const products = rows(input.brain["products.products"]);
-  const price = avg(products, "price");
   const cost = avg(products, "cost");
   const shipping = avg(products, "shipping");
   const returnCost = avg(products, "return_cost");
@@ -152,7 +151,10 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
     cost !== null && shipping !== null && returnCost !== null
       ? cost + shipping + returnCost * (deliveryRate === null ? 0 : (100 - deliveryRate) / 100)
       : null;
-  const avgOrder = revenue !== null && orderCount > 0 ? revenue / orderCount : price;
+  // The average order is a measurement, not a price. Falling back to the brain's price turned
+  // "متوسط أوردر" into a number nobody measured, and that number then fed the margin, the profit and
+  // the cash forecast. No revenue means no average, and the widgets say why.
+  const avgOrder = revenue !== null && orderCount > 0 ? revenue / orderCount : null;
   const marginPercent = avgOrder !== null && unitCost !== null && avgOrder > 0 ? Math.round(((avgOrder - unitCost) / avgOrder) * 1000) / 10 : null;
   const profit = avgOrder !== null && unitCost !== null && orderCount > 0 ? money((avgOrder - unitCost) * orderCount) : null;
 

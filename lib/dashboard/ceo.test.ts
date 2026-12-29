@@ -81,6 +81,21 @@ describe("a cost the brain does not state", () => {
   });
 });
 
+describe("an order with no recorded total", () => {
+  it("does not call the brain's price an average order", () => {
+    // The orders exist but none carries a total, and the brain states a price. The price is not a
+    // measurement of these orders, so the average, the margin, the profit and the forecast are unknown.
+    const priceless = orders.map((order) => ({ ...order, total: null }));
+    const widgets = buildCeoWidgets({ orders: priceless, variants: [], experiments: [], stages, brain });
+    const get = (key: string) => widgets.find((w) => w.key === key)!;
+    expect(get("revenue").value).toBeNull();
+    expect(get("profit").value).toBeNull();
+    expect(get("profit").state).toBe("unknown");
+    expect(get("cash_forecast").value).toBeNull();
+    expect(get("profit").note).not.toContain("متوسط أوردر");
+  });
+});
+
 describe("a project with numbers", () => {
   const widgets = buildCeoWidgets({ orders, variants: [], experiments: [{ status: "running" }], stages, brain });
   const get = (key: string) => widgets.find((w) => w.key === key)!;

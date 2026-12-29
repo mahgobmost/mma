@@ -244,10 +244,22 @@ export async function POST(request: Request) {
     // letting this branch run too is what flipped a `flagged` stage to `rejected` with no model call:
     // it picks "the first rejected stage, or the first stage" and marks it refused.
     const retryableStatuses = action === "retry" && body.stageNo === undefined ? ["flagged", "rejected"] : ["flagged"];
+    // The run id used to be read inline with `?? ""`: a failed read became an empty id, the query
+    // matched nothing, and the answer was "no stage needs a retry" — a reassurance from a failed read.
+    const latestRun = await sb
+      .from("runs")
+      .select("id")
+      .eq("project_id", projectId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (latestRun.error) return fail(400, "run_read_failed", latestRun.error.message);
+    if (!latestRun.data) return fail(409, "no_run", "مفيش تشغيل على المشروع — ابدأ واحد الأول.");
     const candidates = await sb
       .from("run_stages")
       .select("id,stage_no,agent_key,status")
-      .eq("run_id", (await sb.from("runs").select("id").eq("project_id", projectId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.id ?? "")
+      .eq("run_id", (latestRun.data as { id: string }).id)
       .in("status", retryableStatuses)
       .order("stage_no");
     if (candidates.error) return fail(400, "stage_read_failed", candidates.error.message);
@@ -361,14 +373,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, action: "retry", requeued: true, stage: row.stage_no, message: `المرحلة ${row.stage_no} رجعت للطابور.` });
   }
 
+  // A failed read is not "use the defaults". The threshold decides what ships and the round cap
+  // decides how many model calls a stage may cost, so a silent 85/2 would be a decision taken on
+  // numbers nobody set. A row that is simply absent is different: then the defaults are the answer.
   const settings = await sb.from("settings").select("quality_threshold,max_rounds").eq("workspace_id", proj.workspace_id).maybeSingle();
+  if (settings.error) return fail(400, "settings_read_failed", settings.error.message);
   // The independent judge is a setting, not a default: it is one extra model call per stage, and a
   // merchant who has not asked for it should not pay for it.
   const judgeRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", JUDGE_SETTING_KEY).maybeSingle();
+  // Unreadable means unknown, and unknown is not "off": the judge setting decides whether an extra
+  // model call happens and whether a stage can ship unjudged.
+  if (judgeRow.error) return fail(400, "settings_read_failed", judgeRow.error.message);
   const judgeEnabled = independentJudgeOn(((judgeRow.data as { value?: { value?: unknown } } | null)?.value ?? {}).value);
   // Which provider answers first. The free quotas differ per provider and one key going dark used
   // to be a deploy; it is a setting now, and an empty value keeps the built-in order.
   const providerRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", "ai.provider_first").maybeSingle();
+  if (providerRow.error) return fail(400, "settings_read_failed", providerRow.error.message);
   const providerFirst = String(((providerRow.data as { value?: { value?: unknown } } | null)?.value ?? {}).value ?? "").trim() || undefined;
   const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
   // How many times one stage may be attempted. A rejected stage that keeps being retried is a

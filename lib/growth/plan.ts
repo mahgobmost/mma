@@ -23,6 +23,8 @@ export type PlanInput = {
   dailyTraffic: number;
   /** How many variants, including the control. */
   variants?: number;
+  /** True when nobody entered a traffic figure: unknown is not zero, and the message says which. */
+  trafficMissing?: boolean;
 };
 
 export type Plan = {
@@ -60,7 +62,11 @@ export function planExperiment(input: PlanInput): Plan {
   const days = usable && input.dailyTraffic > 0 ? Math.ceil(total / input.dailyTraffic) : null;
 
   if (usable && days === null) {
-    problems.push({ code: "no_traffic", message: "الترافيك اليومي صفر — الخطة بتقول العدد المطلوب، ومش بتقول مدة" });
+    problems.push(
+      input.trafficMissing
+        ? { code: "no_traffic_entered", message: "الترافيك اليومي مش مدخل — الخطة بتقول العدد المطلوب، ومش بتقول مدة" }
+        : { code: "no_traffic", message: "الترافيك اليومي صفر — الخطة بتقول العدد المطلوب، ومش بتقول مدة" },
+    );
   }
   if (usable && days !== null && days > 60) {
     problems.push({
