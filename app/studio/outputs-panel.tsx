@@ -294,7 +294,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
           <div style={{ display: "grid", gridTemplateColumns: "1fr minmax(200px, 260px)", gap: 12, alignItems: "start" }}>
             <div style={{ ...box, display: "grid", gap: 8 }}>
               <textarea
-                value={draft || (openVersion ? "" : baseline)}
+                value={draft || openVersion?.body || baseline}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={stageNo === null ? "اختاري مرحلة من الشمال" : "اكتبي المخرج هنا"}
                 disabled={stageNo === null}
