@@ -36,13 +36,20 @@ function CeoPage() {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
     setProjectId(id);
     const sb = supabase();
-    const [orders, experiments, brain, runs] = await Promise.all([
-      sb.from("landing_orders").select("status,total,created_at").order("created_at", { ascending: false }).limit(1000),
+    const [orders, experiments, brain, runs, catalog] = await Promise.all([
+      sb.from("landing_orders").select("status,total,created_at,ship_attempts").order("created_at", { ascending: false }).limit(1000),
       sb.from("experiments").select("status").limit(200),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500) : Promise.resolve({ data: [], error: null }),
       id ? sb.from("runs").select("id").eq("project_id", id).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: [], error: null }),
+      // The catalogue count: brand health divides by this, not by the rows that happen to exist.
+      sb.from("brand_brain_field_defs").select("id", { count: "exact", head: true }),
     ]);
-    const first = orders.error ?? experiments.error ?? (brain as { error: { message: string } | null }).error ?? (runs as { error: { message: string } | null }).error;
+    const first =
+      orders.error ??
+      experiments.error ??
+      (brain as { error: { message: string } | null }).error ??
+      (runs as { error: { message: string } | null }).error ??
+      (catalog as { error: { message: string } | null }).error;
     if (first) setError(first.message);
     const runIds = ((runs as { data: { id: string }[] | null }).data ?? []).map((r) => r.id);
     const stages = runIds.length
@@ -60,6 +67,7 @@ function CeoPage() {
         experiments: ((experiments.data ?? []) as { status: string }[]),
         stages: ((stages.data ?? []) as StageRow[]),
         brain: brainMap,
+        brainCatalogTotal: (catalog as { count: number | null }).count,
       }),
     );
     setLoading(false);

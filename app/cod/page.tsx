@@ -9,6 +9,7 @@ import { Card, Stat } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
+import { REVENUE_LABELS } from "@/lib/cod/revenue";
 
 type OrderRow = CodOrder & { id: string };
 
@@ -144,7 +145,7 @@ function CodPage() {
                   hint="الهامش × نسبة التسليم — فوق الرقم ده الإعلان بيخسر"
                 />
                 <Stat label="الشحن المكرر" value={show(report.money.repeatShipCost, "money")} hint="محاولات زيادة عن الأولى" />
-                <Stat label="الإيراد المحصّل" value={show(report.money.deliveredRevenue, "money")} hint="الأوردرات المتسلّمة بس" />
+                <Stat label={REVENUE_LABELS.collected} value={show(report.money.deliveredRevenue, "money")} hint="الأوردرات المتسلّمة بس — فلوس دخلت فعلًا" />
               </div>
             </Card>
 

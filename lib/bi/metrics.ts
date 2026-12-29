@@ -11,6 +11,7 @@
 import { normalizeStatus } from "../cod/lifecycle";
 
 import { DELIVERY_RATE_NOTE } from "../cod/lifecycle";
+import { REVENUE_LABELS } from "../cod/revenue";
 
 export type MetricArea = "acquisition" | "funnel" | "economics" | "retention";
 export type MetricUnit = "money" | "percent" | "count" | "ratio";
@@ -146,7 +147,7 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: "revenue_collected",
-    label: "الإيراد المحصّل",
+    label: REVENUE_LABELS.collected,
     area: "economics",
     formula: "مجموع قيم الأوردرات اللي حالتها اتسلّم",
     inputs: ["landing_orders.total", "landing_orders.status"],

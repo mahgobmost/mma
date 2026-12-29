@@ -101,9 +101,20 @@ describe("a cost the brain does not state", () => {
 
   it("still computes it when all three are there", () => {
     // The return share is weighted by the COD delivery rate: 2 delivered of the 2 parcels that left
-    // is 100%, so no return cost is added. 500 + 60 = 560 a unit, (1200 - 560) × 4 = 2560.
+    // is 100%, so no return cost is added. 500 + 60 = 560 a unit, (1200 - 560) × 2 delivered = 1280.
     const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain });
-    expect(widgets.find((w) => w.key === "profit")!.value).toBe(2560);
+    expect(widgets.find((w) => w.key === "profit")!.value).toBe(1280);
+  });
+
+  it("prices the return share the way the COD report does, from the rows", () => {
+    // One returned order among two delivered: return cost × (1 ÷ 2) = 20, so 500 + 60 + 20 = 580 a
+    // unit. The old form used 1 − delivery rate (33%), which is a different fraction of a different
+    // thing. Profit is on the two delivered orders: (1200 - 580) × 2 = 1240.
+    const withReturn = orders.map((order) => (order.status === "canceled" ? { ...order, status: "returned" } : order));
+    const widgets = buildCeoWidgets({ orders: withReturn, variants: [], experiments: [], stages, brain });
+    const profit = widgets.find((w) => w.key === "profit")!;
+    expect(profit.value).toBe(1240);
+    expect(profit.note).toContain("الشحن المكرر مش مسجّل");
   });
 
   it("uses the COD report's delivery rate, not a second one of its own", () => {
@@ -114,6 +125,66 @@ describe("a cost the brain does not state", () => {
     expect(forecast.note).toContain("نسبة وصول 100%");
     expect(forecast.note).toContain("اتشحن");
     expect(forecast.note).not.toContain("40%");
+  });
+});
+
+describe("repeat courier attempts", () => {
+  it("charges the second attempt to the delivered order, like /cod does", () => {
+    // One delivered order took two attempts: one extra shipping of 60 over two delivered orders is 30
+    // a unit, so the unit cost is 560 + 30 = 590 and the profit is (1200 - 590) × 2 = 1220.
+    const retried = orders.map((order, index) => (order.status === "delivered" && index === 0 ? { ...order, ship_attempts: 2 } : order));
+    const widgets = buildCeoWidgets({ orders: retried, variants: [], experiments: [], stages, brain });
+    const profit = widgets.find((w) => w.key === "profit")!;
+    expect(profit.value).toBe(1220);
+    expect(profit.note).toContain("1 محاولة زيادة");
+  });
+
+  it("says the repeat shipping is not recorded when no order carries attempts", () => {
+    const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain });
+    expect(widgets.find((w) => w.key === "profit")!.note).toContain("مش مسجّل");
+  });
+});
+
+describe("brand health", () => {
+  it("divides by the catalogue, not by the rows that happen to exist", () => {
+    // One saved field, ninety-three defined: 1 ÷ 93 = 1.1%, not 100% because the one row is filled.
+    const oneField = { "brand.brand_name": "ساعة" };
+    const widgets = buildCeoWidgets({ orders: [], variants: [], experiments: [], stages: [], brain: oneField, brainCatalogTotal: 93 });
+    const health = widgets.find((w) => w.key === "brand_health")!;
+    expect(health.value).toBe(1.1);
+    expect(health.note).toContain("من 93");
+  });
+
+  it("says it is not measured when the catalogue count was not read", () => {
+    const widgets = buildCeoWidgets({ orders: [], variants: [], experiments: [], stages: [], brain: { "brand.brand_name": "ساعة" } });
+    const health = widgets.find((w) => w.key === "brand_health")!;
+    expect(health.value).toBeNull();
+    expect(health.state).toBe("unknown");
+    expect(health.note).toContain("مش مقاسة");
+  });
+});
+
+describe("the average order", () => {
+  it("divides by the orders that carry a value and says so", () => {
+    // One live order has no total: the sum is 3600 over the 3 orders that carry a value, so the
+    // average is 1200 — not 3600 ÷ 4, which would read the missing total as a zero. The tile says
+    // how many orders the average rests on.
+    const partial = orders.map((order) => (order.status === "confirmed" ? { ...order, total: null } : order));
+    const widgets = buildCeoWidgets({ orders: partial, variants: [], experiments: [], stages, brain });
+    const tile = widgets.find((w) => w.key === "avg_order")!;
+    expect(tile.label).toBe("متوسط الأوردر المسجّل");
+    expect(tile.note).toContain("من 4 أوردر حي");
+    expect(tile.value).toBe(1200);
+  });
+});
+
+describe("revenue, named for what it counts", () => {
+  it("calls the placed value what it is, and points at the collected number elsewhere", () => {
+    const widgets = buildCeoWidgets({ orders, variants: [], experiments: [], stages, brain });
+    const revenue = widgets.find((w) => w.key === "revenue")!;
+    expect(revenue.label).toBe("إيراد اللي اتعمل");
+    expect(revenue.note).toContain("مش فلوس دخلت");
+    expect(revenue.root_cause).toContain("إيراد اللي دخل");
   });
 });
 
@@ -142,9 +213,9 @@ describe("a project with numbers", () => {
   });
 
   it("computes profit from price, cost, shipping and the return share", () => {
-    // 4 live orders × 1200 = 4800 revenue; unit cost 500 + 60 shipping + 40 × (1 - 1.0 delivery) = 560,
-    // because the delivery rate is the COD one: both parcels that left arrived, so no return share.
-    expect(get("profit").value).toBe(2560);
+    // Profit is measured on the delivered orders: 2 × 1200 = 2400, unit cost 500 + 60 = 560 with no
+    // returns, so (1200 - 560) × 2 = 1280. Same basis as /cod, which is the point.
+    expect(get("profit").value).toBe(1280);
     expect(get("profit").state).toBe("green");
   });
 
@@ -168,16 +239,20 @@ describe("a project with numbers", () => {
     const cash = get("cash_forecast");
     expect(cash.estimated).toBe(true);
     expect(cash.note).toContain("نسبة وصول");
-    // 3 orders not delivered × 1200 × the COD delivery rate. That rate is 100% here (both parcels
-    // that left arrived), so the forecast is 3600 — it was 1440 while this screen used its own 40%
-    // by order count, which is the second definition patch 9 removed.
-    expect(cash.value).toBe(3600);
+    // Only the one confirmed order can still arrive: no parcel is out, and the new, cancelled and
+    // returned orders are not money on its way. 1 × 1200 × 100% = 1200. (It was 3600 while the
+    // forecast counted every order that had not been delivered yet.)
+    expect(cash.value).toBe(1200);
+    expect(cash.note).toContain("ممكن يوصل");
   });
 
   it("counts the lights", () => {
     const summary = lightSummary(widgets);
     expect(summary.green + summary.yellow + summary.red + summary.unknown).toBe(widgets.length);
-    expect(summary.unknown).toBe(0);
+    // The fixture's brain carries no catalogue, so brand health is honestly «مش مقاسة»: one unknown
+    // is the right count here, and the widget says why instead of printing 100%.
+    expect(summary.unknown).toBe(widgets.filter((widget) => widget.state === "unknown").length);
+    expect(widgets.find((widget) => widget.key === "brand_health")?.state).toBe("unknown");
   });
 });
 

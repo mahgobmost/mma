@@ -9,6 +9,7 @@
 // forecast) is labelled as an estimate and names the two numbers it multiplies.
 
 import { DELIVERY_RATE_NOTE, deliveryRate as sharedDeliveryRate, normalizeStatus } from "@/lib/cod/lifecycle";
+import { AVERAGE_LABELS, REVENUE_LABELS, REVENUE_NOTES, averageOrder, collectedRevenue, isLostStatus, placedRevenue } from "@/lib/cod/revenue";
 
 export type WidgetState = "green" | "yellow" | "red" | "unknown";
 export type WidgetUnit = "currency" | "percent" | "count" | "text";
@@ -29,7 +30,7 @@ export type Widget = {
   estimated?: boolean;
 };
 
-export type OrderRow = { status: string; total: number | null; created_at: string };
+export type OrderRow = { status: string; total: number | null; created_at: string; /** Courier attempts; null on rows written before the column existed. */ ship_attempts?: number | null };
 export type VariantRow = { impressions: number; conversions: number };
 export type ExperimentRow = { status: string };
 export type StageRow = { status: string };
@@ -41,6 +42,12 @@ export type CeoInput = {
   stages: StageRow[];
   /** Brand brain values by "section.field". Missing keys are missing knowledge, not zero. */
   brain: Record<string, unknown>;
+  /**
+   * How many fields the catalogue defines. The health share is measured against the catalogue, not
+   * against the rows that happen to exist — a project with three saved fields would otherwise read
+   * as 100% healthy, because its three rows are all filled.
+   */
+  brainCatalogTotal?: number | null;
   thresholds?: Partial<Thresholds>;
 };
 
@@ -68,11 +75,9 @@ export function light(value: number | null, lines: { green: number; yellow: numb
   return "red";
 }
 
-/** The statuses that mean the order is cancelled or came back: their money is not revenue. */
-const LOST = new Set(["canceled", "cancelled", "ملغي", "مرتجع", "returned", "refused", "مرفوض"]);
-
+/** Kept as the module's own export; the set itself lives in revenue.ts so there is one definition. */
 export function isLost(status: string): boolean {
-  return LOST.has(status.trim().toLowerCase());
+  return isLostStatus(status);
 }
 
 function money(value: number | null): number | null {
@@ -117,10 +122,10 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
     margin: { ...DEFAULT_THRESHOLDS.margin, ...input.thresholds?.margin },
   };
 
-  const live = input.orders.filter((o) => !isLost(o.status));
-  const totals = live.map((o) => o.total).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const revenue = totals.length ? totals.reduce((a, b) => a + b, 0) : null;
-  const orderCount = live.length;
+  // One definition, from revenue.ts: this widget is what the orders are worth once placed, not money.
+  const placed = placedRevenue(input.orders);
+  const revenue = placed.value;
+  const orderCount = placed.orders;
 
   // Funnel: how many orders are still new, confirmed past that, and delivered.
   const byStatus = new Map<string, number>();
@@ -137,12 +142,18 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   const created = input.orders.length;
   // The delivery rate is the COD report's, not a second one computed here: it is delivered ÷ what left
   // the desk. Counting every order in the denominator made /ceo and /cod disagree on the same week.
-  const codCounts = { shipped: 0, delivered: 0, returned: 0, shipment_returned: 0 };
+  const codCounts = {
+    confirmed: 0,
+    preparing: 0,
+    awaiting_shipment: 0,
+    shipped: 0,
+    delivered: 0,
+    returned: 0,
+    shipment_returned: 0,
+  };
   for (const order of input.orders) {
     const normalized = normalizeStatus(order.status);
-    if (normalized === "shipped" || normalized === "delivered" || normalized === "returned" || normalized === "shipment_returned") {
-      codCounts[normalized] += 1;
-    }
+    if (normalized && normalized in codCounts) codCounts[normalized as keyof typeof codCounts] += 1;
   }
   const deliveryRate = sharedDeliveryRate(codCounts);
 
@@ -158,16 +169,40 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
     shipping === null ? "تكلفة الشحن" : null,
     returnCost === null ? "تكلفة المرتجع" : null,
   ].filter((gap): gap is string => gap !== null);
+  // The return share is the COD report's shape: return cost × (returned ÷ delivered), counted from the
+  // rows. The old form used 1 − delivery rate, which is a different fraction and made the unit cost on
+  // this screen disagree with the cost per delivered order on /cod.
+  const returnedCount = codCounts.returned + codCounts.shipment_returned;
+  const returnShare = codCounts.delivered > 0 ? returnedCount / codCounts.delivered : 0;
+  // A second courier attempt is shipping paid twice. It is read from the rows here exactly as /cod
+  // reads it, so "تكلفة الأوردر المتسلّم" is one number on both screens instead of two.
+  const attempts = input.orders
+    .map((order) => order.ship_attempts)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  const extraAttempts = attempts.reduce((sum, value) => sum + Math.max(0, Math.floor(value) - 1), 0);
+  const repeatPerDelivered = codCounts.delivered > 0 ? (shipping !== null ? shipping * extraAttempts : 0) / codCounts.delivered : 0;
   const unitCost =
     cost !== null && shipping !== null && returnCost !== null
-      ? cost + shipping + returnCost * (deliveryRate === null ? 0 : (100 - deliveryRate) / 100)
+      ? cost + shipping + returnCost * returnShare + repeatPerDelivered
       : null;
   // The average order is a measurement, not a price. Falling back to the brain's price turned
   // "متوسط أوردر" into a number nobody measured, and that number then fed the margin, the profit and
   // the cash forecast. No revenue means no average, and the widgets say why.
-  const avgOrder = revenue !== null && orderCount > 0 ? revenue / orderCount : null;
-  const marginPercent = avgOrder !== null && unitCost !== null && avgOrder > 0 ? Math.round(((avgOrder - unitCost) / avgOrder) * 1000) / 10 : null;
-  const profit = avgOrder !== null && unitCost !== null && orderCount > 0 ? money((avgOrder - unitCost) * orderCount) : null;
+  // The average is over the orders that carry a value, and the profit multiplies by that same count:
+  // a partial sum divided by every order is the null-as-zero mistake wearing a different coat.
+  const average = averageOrder(input.orders);
+  const avgOrder = average.value;
+  const pricedOrders = average.priced;
+  // The margin and the profit are measured on delivered orders, the same basis /cod uses. Pairing the
+  // average of the orders that were *placed* with the cost of one that was *delivered* compared two
+  // different things and called the difference a margin.
+  const collected = collectedRevenue(input.orders);
+  const avgDelivered = collected.value !== null && collected.count > 0 ? collected.value / collected.count : null;
+  const marginPercent =
+    avgDelivered !== null && unitCost !== null && avgDelivered > 0
+      ? Math.round(((avgDelivered - unitCost) / avgDelivered) * 1000) / 10
+      : null;
+  const profit = avgDelivered !== null && unitCost !== null && collected.count > 0 ? money((avgDelivered - unitCost) * collected.count) : null;
 
   const campaigns = rows(input.brain["campaigns.campaigns"]);
   const roas = avg(campaigns, "roas");
@@ -187,8 +222,9 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
     if (typeof v === "object") return Object.keys(v as object).length > 0;
     return true;
   }).length;
-  const brainTotal = Object.keys(input.brain).length;
-  const brandHealth = brainTotal > 0 ? Math.round((brainFilled / brainTotal) * 1000) / 10 : null;
+  // The catalogue is the denominator. Without it the number is unknown, not "as full as its own rows".
+  const brainTotal = typeof input.brainCatalogTotal === "number" && input.brainCatalogTotal > 0 ? input.brainCatalogTotal : null;
+  const brandHealth = brainTotal !== null ? Math.round((brainFilled / brainTotal) * 1000) / 10 : null;
 
   const running = input.experiments.filter((e) => e.status === "running").length;
   const hooks = rows(input.brain["creative.winning_hooks"]);
@@ -210,41 +246,47 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
     if (!weakest || rate < weakest.rate) weakest = { from: from.label, to: to.label, rate };
   }
 
-  const pending = created - deliveredCount;
-  const cashForecast = avgOrder !== null && deliveryRate !== null ? money(pending * avgOrder * (deliveryRate / 100)) : null;
+  // The money still expected is what can still arrive: parcels already out, plus the ones confirmed and
+  // waiting to go out. `created - delivered` counted cancelled and returned orders as if they were on
+  // their way, which is money that will never come.
+  const inTransit = codCounts.shipped;
+  const toShip = codCounts.confirmed + codCounts.preparing + codCounts.awaiting_shipment;
+  const expectedOrders = inTransit + toShip;
+  const cashForecast =
+    avgOrder !== null && deliveryRate !== null && expectedOrders > 0 ? money(expectedOrders * avgOrder * (deliveryRate / 100)) : null;
 
   return [
     {
       key: "revenue",
-      label: "الإيراد",
+      label: REVENUE_LABELS.placed,
       value: money(revenue),
       unit: "currency",
       state: revenue === null ? "unknown" : "green",
-      note: revenue === null ? "مفيش أوردرات بقيمة مسجّلة لسه" : `${orderCount} أوردر مش ملغي، مجموع قيمتها`,
+      note: revenue === null ? "مفيش أوردرات بقيمة مسجّلة لسه" : `${REVENUE_NOTES.placed} · ${orderCount} أوردر`,
       href: "/dashboard",
-      root_cause: "الإيراد جاي من أوردرات اللاندنج — لو الرقم واطي، شوف عدد الأوردرات مش قيمة الأوردر.",
+      root_cause: "الرقم ده من أوردرات اللاندنج قبل التحصيل. الفلوس اللي دخلت فعلًا في /cod اسمها «إيراد اللي دخل» — مش نفس الرقم.",
     },
     {
       // A number that disappears leaves the reader not knowing whether it is missing or zero. The
       // average order is its own tile so the gap is visible where the number would be, with the
       // reason beside it, and it is never the brand brain's price standing in for a measurement.
       key: "avg_order",
-      label: "متوسط الأوردر",
+      label: AVERAGE_LABELS.placed,
       value: avgOrder === null ? null : Math.round(avgOrder),
       unit: "currency",
       state: avgOrder === null ? "unknown" : "green",
       note:
         avgOrder === null
           ? orderCount === 0
-            ? "متوسط الأوردر مش مقاس — مفيش أوردر بقيمة مسجّلة لسه"
-            : "متوسط الأوردر مش مقاس — قيمة الأوردرات مش مسجّلة"
-          : `${orderCount} أوردر بقيمة مسجّلة، والمتوسط عليهم`,
+            ? "متوسط الأوردر مش مقاس — مفيش أوردر لسه"
+            : "متوسط الأوردر مش مقاس — مفيش أوردر بقيمة مسجّلة"
+          : `${pricedOrders} أوردر بقيمة من ${average.orders} أوردر حي — المتوسط على اللي ليه قيمة بس`,
       href: "/orders",
       root_cause: "المتوسط بيتقاس من قيمة الأوردرات نفسها، مش من سعر البراند برين. سجّلي قيمة الأوردر أو استوردي أوردرات بقيمة.",
     },
     {
       key: "profit",
-      label: "الربح",
+      label: "ربح اللي اتسلّم",
       value: profit,
       unit: "currency",
       state: light(marginPercent, t.margin),
@@ -252,8 +294,14 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
         profit === null
           ? costGaps.length
             ? `محتاج في البراند برين: ${costGaps.join(" · ")}`
-            : "محتاج أوردرات بقيمة مسجّلة عشان الربح يتحسب"
-          : `هامش ${marginPercent}% على متوسط أوردر ${Math.round(avgOrder ?? 0)}`,
+            : collected.count === 0
+              ? "محتاج أوردر متسلّم بقيمة مسجّلة عشان الربح يتحسب — الربح على اللي وصل، مش على اللي اتسجّل"
+              : "محتاج تكلفة الوحدة من البراند برين عشان الربح يتحسب"
+          : `هامش ${marginPercent}% على ${collected.count} أوردر متسلّم بمتوسط ${Math.round(avgDelivered ?? 0)} · ${
+              attempts.length === 0
+                ? "الشحن المكرر مش مسجّل على أي أوردر — مش محسوب"
+                : `الشحن المكرر داخل في الحساب (${extraAttempts} محاولة زيادة)`
+            }`,
       href: "/brand",
       root_cause: "الربح بيتحسب من تكلفة المنتج + الشحن + المرتجع. الحقل الناقص في البراند برين هو السبب.",
     },
@@ -273,7 +321,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       value: brandHealth,
       unit: "percent",
       state: light(brandHealth, t.brand_completeness),
-      note: brainTotal === 0 ? "البراند برين فاضي" : `${brainFilled} من ${brainTotal} حقل متعبّي`,
+      note: brainTotal === null ? "عدد حقول الكتالوج مش مقروء — النسبة مش مقاسة" : `${brainFilled} من ${brainTotal} حقل في الكتالوج متعبّي`,
       href: "/brand",
       root_cause: "الحقل الفاضي بيمنع المرحلة اللي بتقراه. افتح البراند برين واملا الحقول الناقصة.",
     },
@@ -345,8 +393,10 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       state: cashForecast === null ? "unknown" : light(deliveryRate, t.delivery_rate),
       note:
         cashForecast === null
-          ? "محتاج متوسط قيمة الأوردر ونسبة التسليم عشان يتوقع"
-          : `${pending} أوردر لسه متسلّمش × متوسط ${Math.round(avgOrder ?? 0)} × نسبة وصول ${deliveryRate}% (${DELIVERY_RATE_NOTE})`,
+          ? expectedOrders === 0
+            ? "مفيش أوردر ممكن يوصل: مفيش اتشحن ولا مؤكد مستني الخروج"
+            : "محتاج متوسط قيمة الأوردر ونسبة الوصول عشان يتوقع"
+          : `${expectedOrders} أوردر ممكن يوصل (${inTransit} خرج ولسه ما وصلش + ${toShip} مؤكد ولسه ما خرجش) × متوسط ${Math.round(avgOrder ?? 0)} × نسبة وصول ${deliveryRate}% (${DELIVERY_RATE_NOTE}). مش داخلين: الجديد (لسه ما اتأكدش) والملغي والمرتجع.`,
       href: "/dashboard",
       root_cause: "التوقع ده حساب على نسبة التسليم الحالية. لو التسليم نفسه واطي، التوقع كله بيهبط.",
       estimated: true,
