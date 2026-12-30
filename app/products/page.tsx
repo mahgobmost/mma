@@ -10,7 +10,7 @@ import { Shell } from "../../components/shell";
 import VariantsEditor from "./variants-editor";
 import { supabase } from "@/lib/supabase";
 
-type Row = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null; active: boolean; workspace_id: string };
+type Row = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null; active: boolean; workspace_id: string; collection: string | null };
 
 export default function ProductsPage() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -24,7 +24,7 @@ export default function ProductsPage() {
     void (async () => {
       const read = await supabase()
         .from("store_products")
-        .select("id,name,price,currency,image_url,active,workspace_id")
+        .select("id,name,price,currency,image_url,active,workspace_id,collection")
         .order("name")
         .limit(60);
       if (read.error) {
@@ -37,6 +37,40 @@ export default function ProductsPage() {
     })();
   }, []);
 
+  // One label per product, written through the server route so the value that comes back is the one
+  // the database stored, not the one this screen hoped for.
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const saveCollection = async (row: Row) => {
+    const value = (draft[row.id] ?? row.collection ?? "").trim();
+    if (value === (row.collection ?? "").trim()) return;
+    setBusy(row.id);
+    setNote(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      const reply = await fetch("/api/products/collection", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ productId: row.id, collection: value }),
+      });
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; collection?: string | null };
+      if (!reply.ok || !body.ok) {
+        setNote(body.message ?? "المجموعة مااتحفظتش.");
+        return;
+      }
+      setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, collection: body.collection ?? null } : item)));
+      setDraft((prev) => ({ ...prev, [row.id]: body.collection ?? "" }));
+      setSaved((prev) => ({ ...prev, [row.id]: body.collection ?? null }));
+      setNote(body.collection ? `«${row.name}» بقت في مجموعة «${body.collection}».` : `«${row.name}» خرجت من المجموعات.`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const collections = [...new Set(rows.map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
   const withPrice = rows.filter((row) => row.price !== null).length;
   return (
     <Shell title="المنتجات">
@@ -46,6 +80,11 @@ export default function ProductsPage() {
           {state === "ready" ? <span>· {withPrice} بسعر مسجّل</span> : null}
           {state === "ready" && rows.length - withPrice > 0 ? (
             <span style={{ color: "#a11", fontWeight: 700 }}>· {rows.length - withPrice} بلا سعر (مش هينفع يتطلب)</span>
+          ) : null}
+          {state === "ready" ? (
+            <span>
+              · {collections.length ? `${collections.length} مجموعة: ${collections.join(" · ")}` : "مفيش مجموعات لسه — اكتبي اسم مجموعة جنب أي منتج"}
+            </span>
           ) : null}
         </section>
         {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية المنتجات فشلت: {error}</p> : null}
@@ -76,10 +115,39 @@ export default function ProductsPage() {
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
                 </button>
               </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                <label style={{ fontSize: 12, color: "#4b5563", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  المجموعة
+                  <input
+                    value={draft[product.id] ?? saved[product.id] ?? product.collection ?? ""}
+                    onChange={(event) => setDraft((prev) => ({ ...prev, [product.id]: event.target.value }))}
+                    onBlur={() => void saveCollection(product)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void saveCollection(product);
+                      }
+                    }}
+                    placeholder="مثال: عروض · جديد"
+                    maxLength={40}
+                    style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, minWidth: 180 }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void saveCollection(product)}
+                  disabled={busy === product.id}
+                  style={{ fontSize: 12, fontWeight: 700, color: "#111827", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 10px", cursor: busy === product.id ? "default" : "pointer", opacity: 1 }}
+                >
+                  {busy === product.id ? "…" : "احفظي المجموعة"}
+                </button>
+                {product.collection ? <span style={{ fontSize: 11.5, color: "#065f46", fontWeight: 700 }}>في «{product.collection}»</span> : null}
+              </div>
               {openId === product.id ? <VariantsEditor productId={product.id} workspaceId={product.workspace_id} productPrice={product.price} /> : null}
             </li>
           ))}
         </ul>
+        {note ? <p style={{ fontSize: 13, fontWeight: 700, color: note.includes("مااتحفظ") ? "#a11" : "#1f3b2c" }}>{note}</p> : null}
         <p style={{ fontSize: 12, color: "#6b7280" }}>
           تعديل الاسم والسعر والصورة بيتم من البراند برين والمزامنة، وكل منتج ليه صفحة على المتجر.{" "}
           <Link href="/brand/" prefetch={false} style={{ color: "#00163A", fontWeight: 700 }}>افتحي البراند برين</Link>

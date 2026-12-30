@@ -1,0 +1,48 @@
+// A product's collection is one label on one row, and this route writes exactly that: it reads the row
+// under the caller's own token (so the database's membership policies decide), sets the label, then
+// reads it again and refuses to say «اتحفظ» unless the stored value is the one that was asked for.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+
+export const dynamic = "force-dynamic";
+
+const LIMIT = 40;
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, message: "Supabase مش متظبط." }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
+
+  let body: { productId?: string; collection?: string };
+  try {
+    body = (await request.json()) as { productId?: string; collection?: string };
+  } catch {
+    return NextResponse.json({ ok: false, message: "الجسم مش JSON." }, { status: 400 });
+  }
+  const productId = String(body.productId ?? "").trim();
+  if (!productId) return NextResponse.json({ ok: false, message: "مفيش منتج محدد." }, { status: 400 });
+  const raw = typeof body.collection === "string" ? body.collection.trim().slice(0, LIMIT) : "";
+  const collection: string | null = raw ? raw : null;
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const read = await sb.from("store_products").select("id,collection").eq("id", productId).maybeSingle();
+  if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
+  if (!read.data) return NextResponse.json({ ok: false, message: "المنتج مش موجود أو مش من حقك تعدله." }, { status: 404 });
+
+  const write = await sb.from("store_products").update({ collection }).eq("id", productId).select("id,collection");
+  if (write.error) return NextResponse.json({ ok: false, message: write.error.message }, { status: 400 });
+  if (!((write.data ?? []) as unknown[]).length) return NextResponse.json({ ok: false, message: "مش من حقك تعدّل المنتج ده." }, { status: 403 });
+
+  const verify = await sb.from("store_products").select("collection").eq("id", productId).maybeSingle();
+  const stored = ((verify.data as { collection: string | null } | null)?.collection ?? null) || null;
+  if (stored !== collection) {
+    return NextResponse.json({ ok: false, message: "القيمة اللي اتحفظت مش هي اللي اتبعتت — التعديل مااتحفظش." }, { status: 409 });
+  }
+  return NextResponse.json({ ok: true, productId, collection: stored });
+}

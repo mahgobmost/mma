@@ -137,4 +137,6 @@ found the migration's own object. A row with no probe says so instead of assumin
 
 | 0096 | `0096_audit_actor_default.sql` | `rollbacks/0096_audit_actor_default.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٣٠ ١١:١٢ | الفحص بعد التطبيق: `audit_log.actor_id` عمود `column_default = auth.uid()` · الدليل الحقيقي: صف `id=257` (`audit.actor_default_check`) اتكتب بمفتاح العضو من المتصفح ورجع 201، و`actor_id` فيه **`35eb5710-4844-4982-8664-c62c3f969407`** (المالك) — والصف اللي قبله (`id=256`، قبل الميجريشن) لسه `NULL`، فده فرق قبل/بعد على نفس الجدول · sha256 `681b07f8bbf6a20b5c5daa1a3edda6236e39f75a35f55fe75ad91c52f2e96e00` |
 
-> **التالي:** أول رقم حر بعد `0096` هو **`0097`**.
+| 0097 | `0097_store_collections.sql` | `rollbacks/0097_store_collections.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٣٠ ١١:٤٨ | `store_products.collection` موجود (text · nullable) · الفحص بعد التطبيق: `products` ٧ · `in_collection` ٠ (مفيش صف اتغيّر) · sha256 `49159d0c77b4370ba0f56055708a286c7e00af257617710824bdcd5585bada52` |
+
+> **التالي:** أول رقم حر بعد `0097` هو **`0098`**.
