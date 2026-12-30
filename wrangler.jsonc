@@ -19,5 +19,11 @@
     "AI_MODEL": "gemini-3.5-flash-lite",
     "GATEWAY_GUARD": "on"
   },
+  // The deploy waits for the checks. Cloudflare builds on push and does not wait for GitHub's own
+  // `verify`, so a commit that fails `tsc` or the tests was reaching production before CI said a word.
+  // Running them here means a failing check fails the build, and a failed build deploys nothing.
+  "build": {
+    "command": "npm run lint && npm test"
+  },
   "observability": { "enabled": true }
 }
