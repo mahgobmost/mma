@@ -6,6 +6,7 @@
 // rather than deleted: its redemptions point at it, and a merchant reading an old order should still
 // find the code that was used on it.
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 
@@ -24,6 +25,12 @@ type Coupon = {
   active: boolean;
   note: string | null;
 };
+
+// A field and its label. `minWidth: 0` is the load-bearing part: an input's intrinsic width is about
+// twenty characters, and a grid cell that refuses to go narrower than its content pushes the whole
+// page wider than the screen — which is exactly what the first screenshot of this screen showed.
+const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 };
+const LABEL: CSSProperties = { display: "grid", gap: 6, fontSize: 13, minWidth: 0 };
 
 const KIND_LABEL: Record<Kind, string> = {
   percent: "نسبة %",
@@ -134,7 +141,7 @@ export default function CouponsPage() {
 
   return (
     <Shell title="الكوبونات">
-      <div style={{ display: "grid", gap: 16 }}>
+      <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
         <section style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, color: "#4b5563" }}>
           <strong style={{ color: "#111111", fontSize: 15 }}>
             {state === "loading" ? "بنقرا…" : state === "error" ? "قراية الكوبونات فشلت" : `${rows.length} كوبون`}
@@ -144,36 +151,36 @@ export default function CouponsPage() {
         {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>{error}</p> : null}
         {note ? <p style={{ fontSize: 14, fontWeight: 700, color: note.includes("فشل") || note.includes("لازم") ? "#a11" : "#1f3b2c" }}>{note}</p> : null}
 
-        <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16, display: "grid", gap: 12 }}>
+        <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
           <strong style={{ fontSize: 15 }}>كوبون جديد</strong>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 10 }}>
+            <label style={LABEL}>
               الكود
-              <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="EID10" style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+              <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="EID10" style={FIELD} />
             </label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <label style={LABEL}>
               النوع
-              <select value={kind} onChange={(event) => setKind(event.target.value as Kind)} style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 }}>
+              <select value={kind} onChange={(event) => setKind(event.target.value as Kind)} style={FIELD}>
                 <option value="percent">نسبة %</option>
                 <option value="fixed">مبلغ ثابت</option>
                 <option value="free_shipping">شحن مجاني</option>
               </select>
             </label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <label style={LABEL}>
               القيمة
-              <input value={kind === "free_shipping" ? "0" : value} disabled={kind === "free_shipping"} onChange={(event) => setValue(event.target.value)} inputMode="decimal" style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14, background: kind === "free_shipping" ? "#f3f4f6" : "#fff" }} />
+              <input value={kind === "free_shipping" ? "0" : value} disabled={kind === "free_shipping"} onChange={(event) => setValue(event.target.value)} inputMode="decimal" style={{ ...FIELD, background: kind === "free_shipping" ? "#f3f4f6" : "#fff" }} />
             </label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <label style={LABEL}>
               أقل مبلغ للأوردر
-              <input value={minTotal} onChange={(event) => setMinTotal(event.target.value)} inputMode="decimal" style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+              <input value={minTotal} onChange={(event) => setMinTotal(event.target.value)} inputMode="decimal" style={FIELD} />
             </label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <label style={LABEL}>
               أقصى استخدامات (فاضي = بلا حد)
-              <input value={maxUses} onChange={(event) => setMaxUses(event.target.value)} inputMode="numeric" style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+              <input value={maxUses} onChange={(event) => setMaxUses(event.target.value)} inputMode="numeric" style={FIELD} />
             </label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <label style={LABEL}>
               لكل عميل (فاضي = بلا حد)
-              <input value={perCustomer} onChange={(event) => setPerCustomer(event.target.value)} inputMode="numeric" style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+              <input value={perCustomer} onChange={(event) => setPerCustomer(event.target.value)} inputMode="numeric" style={FIELD} />
             </label>
           </div>
           <button
@@ -191,7 +198,7 @@ export default function CouponsPage() {
         {rows.length ? (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
             {rows.map((row) => (
-              <li key={row.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+              <li key={row.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
                 <strong style={{ fontSize: 15, letterSpacing: "0.5px" }}>{row.code}</strong>
                 <span style={{ fontSize: 13, color: "#4b5563" }}>{ruleOf(row)}</span>
                 <span style={{ fontSize: 12, color: "#6b7280" }}>
