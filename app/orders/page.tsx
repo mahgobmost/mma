@@ -925,6 +925,9 @@ const EO_CSS = `
      order stands on one line, which order and how much on the next. */
   .eo-tablewrap { overflow: visible; }
   .eo-table { display: block; min-width: 0; }
+  /* The empty row is one cell spanning nine columns on a desk; inside the phone card grid it landed
+     in the 28px checkbox column and read as a broken column. Give it the full card. */
+  .eo-table td.eo-empty { grid-column: 1 / -1; height: auto; padding: 28px 0; }
   .eo-table thead { display: none; }
   .eo-table tbody { display: block; }
   .eo-table tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; border: 1px solid #E3E8EF; border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
