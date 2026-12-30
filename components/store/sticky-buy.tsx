@@ -31,8 +31,8 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
   const toOptions = hasVariants && !chosen;
 
   return (
-    <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12 }} data-sticky-buy>
-      <span style={{ fontSize: 15, fontWeight: 700 }} data-sticky-price>{label}</span>
+    <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12, boxSizing: "border-box", maxWidth: "100vw", overflowX: "hidden" }} data-sticky-buy>
+      <span style={{ fontSize: 15, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} data-sticky-price>{label}</span>
       <a
         href={toOptions ? "#order" : "#order"}
         onClick={(event) => {
@@ -42,7 +42,7 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
           event.preventDefault();
           picker.scrollIntoView({ behavior: "smooth", block: "center" });
         }}
-        style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block" }}
+        style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block", flexShrink: 0 }}
         data-sticky-action
       >
         {toOptions ? "اختاري الخيار" : "اطلبي دلوقتي"}
