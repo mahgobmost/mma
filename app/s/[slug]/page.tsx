@@ -77,6 +77,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const bandMedia = readHero((store.body?.options as { editorial?: unknown } | undefined)?.editorial)
     ?? (second ? fallbackHero([second.image_url]) : null);
 
+  // One read for the header and for the shelf's own "view all".
+  const groups = await collectionsFor(store.workspace_id);
+  const viewAllHref = groups.length ? storePath(slug, `collection/${encodeURIComponent(groups[0])}`) : storePath(slug);
+
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
   const faqs = storeFaqs(sectionInput);
@@ -86,7 +90,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
   return (
     <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} />
       <StorePixels pixels={await storePixels(slug)} />
       {heroMedia ? (
         <StoreHeroMedia media={heroMedia} eyebrow={brand} title={heroTitle} line={heroLine} href={heroHref} label="Shop now" theme={theme} />
@@ -152,6 +156,20 @@ export default async function StorePage({ params, searchParams }: { params: Prom
               </li>
             ))}
           </ul>
+          {rows.length ? (
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 26 }}>
+              <Link
+                href={viewAllHref}
+                style={{
+                  display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 46, padding: "0 34px",
+                  border: `1px solid ${theme.accent}`, color: theme.accent, borderRadius: theme.button.radius,
+                  fontFamily: theme.fontDisplay, fontSize: 12, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", textDecoration: "none",
+                }}
+              >
+                {groups.length ? `View all ${groups[0]}` : "View all"}
+              </Link>
+            </div>
+          ) : null}
         </section>
       </main>
       {bandMedia ? (
