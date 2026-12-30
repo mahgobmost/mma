@@ -632,3 +632,136 @@ select.field-input { padding-inline-end: 28px; }
 @media (min-width: 701px) {
   .edit-section-btn { display: none !important; }
 }
+
+/* ------------------------------------------------------------------ *
+ * Design system v2 — the only palette, scale and shadow set the product
+ * draws from. Values are the agreed ones, verbatim. Nothing outside this
+ * block may hard-code a colour, a radius, a shadow, a space or a type size.
+ *
+ * Roles (what a component asks for) sit on top of the raw steps, so the
+ * dark theme flips the roles and never the components.
+ * ------------------------------------------------------------------ */
+
+:root {
+  /* neutrals — 10 steps */
+  --neutral-50: #fafaf7;
+  --neutral-100: #f4f4f0;
+  --neutral-200: #e8e7e4;
+  --neutral-300: #d6d5d1;
+  --neutral-400: #a8a7a2;
+  --neutral-500: #78776f;
+  --neutral-600: #52514b;
+  --neutral-700: #3a3934;
+  --neutral-800: #23221f;
+  --neutral-900: #12161d;
+  --neutral-950: #070a10;
+
+  /* accent green — 10 steps */
+  --green-50: #e9f5f0;
+  --green-100: #cdeae0;
+  --green-200: #9bd5c2;
+  --green-300: #62bb9f;
+  --green-400: #2f9f7e;
+  --green-500: #00674d;
+  --green-600: #005740;
+  --green-700: #004634;
+  --green-800: #003529;
+  --green-900: #00241c;
+
+  /* semantic */
+  --success: #1a7f4b;
+  --warning: #b25e09;
+  --error: #b42318;
+  --info: #175cd3;
+  --success-soft: #e8f5ee;
+  --success-line: #b7dfc8;
+  --warning-soft: #fbf0e2;
+  --warning-line: #efd3ab;
+  --error-soft: #fdeceb;
+  --error-line: #f6c9c5;
+  --info-soft: #eaf1fc;
+  --info-line: #c2d6f6;
+
+  /* roles — light */
+  --surface-page: var(--neutral-50);
+  --surface-card: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: var(--neutral-100);
+  --surface-inverse: var(--neutral-950);
+  --text-primary: var(--neutral-900);
+  --text-secondary: var(--neutral-600);
+  /* AA measured: neutral-500 on the page surface is 4.30 and on a card 4.50 — under the 4.5 the
+     small hint type needs. Faint text is neutral-600; neutral-500 stays for icons and hairlines,
+     which are not text. */
+  --text-faint: var(--neutral-600);
+  --text-icon: var(--neutral-500);
+  --text-disabled: var(--neutral-400);
+  --text-on-accent: #ffffff;
+  --text-inverse: var(--neutral-50);
+  /* A badge carries its meaning in the tint and a coloured dot; its words stay neutral so they pass
+     AA on every tinted surface instead of only on the palest one. */
+  --badge-text: var(--neutral-900);
+  --border-hair: var(--neutral-200);
+  --border-default: var(--neutral-300);
+  --border-strong: var(--neutral-400);
+  --accent: var(--green-500);
+  --accent-hover: var(--green-600);
+  --accent-soft: var(--green-50);
+  --accent-line: var(--green-200);
+  /* A filled button keeps the dark green in both themes: white on #00674d is the pair that passes.
+     The lighter green is for text on a dark surface, never behind white type. */
+  --accent-solid: var(--green-500);
+  --accent-solid-hover: var(--green-600);
+  --accent-text: var(--green-500);
+
+  /* scales */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px;
+  --text-xs: 12px; --text-13: 13px; --text-sm: 14px; --text-base: 16px;
+  --text-lg: 20px; --text-xl: 24px; --text-2xl: 30px; --text-3xl: 36px; --text-4xl: 44px;
+  --weight-body: 500; --weight-strong: 600; --weight-title: 700;
+  --radius-field: 8px; --radius-card: 12px; --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(18 22 29 / 0.04);
+  --shadow-raised: 0 2px 4px -2px rgb(18 22 29 / 0.06), 0 18px 44px -20px rgb(18 22 29 / 0.18);
+  --sidebar-bg: var(--neutral-950);
+  --sidebar-text: var(--neutral-200);
+  --sidebar-text-active: #ffffff;
+  --sidebar-active-bg: #ffffff14;
+  --sidebar-active-bar: var(--green-500);
+}
+
+.dark {
+  --surface-page: var(--neutral-950);
+  --surface-card: var(--neutral-900);
+  --surface-raised: var(--neutral-800);
+  --surface-sunken: var(--neutral-900);
+  --surface-inverse: var(--neutral-50);
+  --text-primary: var(--neutral-50);
+  --text-secondary: var(--neutral-300);
+  --text-faint: var(--neutral-400);
+  --text-disabled: var(--neutral-500);
+  --text-on-accent: #ffffff;
+  --text-inverse: var(--neutral-900);
+  --badge-text: var(--neutral-100);
+  --border-hair: #ffffff1a;
+  --border-default: #ffffff2e;
+  --border-strong: #ffffff47;
+  --accent: var(--green-400);
+  --accent-hover: var(--green-300);
+  --accent-soft: #00674d2e;
+  --accent-line: #62bb9f59;
+  --accent-solid: var(--green-500);
+  --accent-solid-hover: var(--green-600);
+  --accent-text: var(--green-300);
+  --success-soft: #1a7f4b29;
+  --success-line: #1a7f4b66;
+  --warning-soft: #b25e0929;
+  --warning-line: #b25e0966;
+  --error-soft: #b4231829;
+  --error-line: #b4231866;
+  --info-soft: #175cd329;
+  --info-line: #175cd366;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-raised: 0 24px 60px -24px rgb(0 0 0 / 0.75);
+}
