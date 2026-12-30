@@ -29,6 +29,7 @@ type Customer = {
   lastAt: string;
   lastStatus: string;
   cancelled: number;
+  lastOrderId: string;
 };
 
 // The order's own state words, from the one file that names them, so this screen and the orders
@@ -56,6 +57,11 @@ export default function CustomersPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // The numbers the desk has blocked, read once with the caller's own token so the button can say
+  // what it will do instead of guessing. The write itself goes through the server route.
+  const [blocked, setBlocked] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -73,6 +79,12 @@ export default function CustomersPage() {
       }
       setOrders((read.data ?? []) as OrderRow[]);
       setState("ready");
+      const marks = await supabase().from("blocked_phones").select("phone");
+      if (!marks.error) {
+        const map: Record<string, boolean> = {};
+        for (const row of (marks.data ?? []) as { phone: string }[]) map[row.phone] = true;
+        setBlocked(map);
+      }
     })();
   }, []);
 
@@ -94,6 +106,7 @@ export default function CustomersPage() {
           lastAt: order.created_at,
           lastStatus: order.status ?? "",
           cancelled: cancelled ? 1 : 0,
+          lastOrderId: order.id,
         });
       } else {
         found.orders += 1;
@@ -104,11 +117,44 @@ export default function CustomersPage() {
           found.name = order.name;
           found.governorate = order.governorate;
           found.lastStatus = order.status ?? "";
+          found.lastOrderId = order.id;
         }
       }
     }
     return [...map.values()].sort((a, b) => (a.lastAt < b.lastAt ? 1 : -1));
   }, [orders]);
+
+  // Blocking is about the number, so the route is handed the customer's newest order and it resolves
+  // the phone from the row itself — this screen never types a phone into a write.
+  const mark = async (row: Customer) => {
+    const next = !blocked[row.phone];
+    if (!next && !window.confirm(`أشيل الحظر عن ${row.phone}؟`)) return;
+    if (next && !window.confirm(`أحظر ${row.phone}؟ الأوردرات الجديدة من الرقم ده هتتعلّم محظورة.`)) return;
+    setBusy(row.phone);
+    setNotice(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      const reply = await fetch("/api/orders/block", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ orderId: row.lastOrderId, action: next ? "block" : "unblock" }),
+      });
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      if (!reply.ok || !body.ok) {
+        setNotice(body.message ?? "الحظر مااتحفظش.");
+        return;
+      }
+      setBlocked((prev) => {
+        const copy = { ...prev };
+        if (next) copy[row.phone] = true;
+        else delete copy[row.phone];
+        return copy;
+      });
+      setNotice(next ? `الرقم ${row.phone} اتحظر.` : `الحظر اتشال عن ${row.phone}.`);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -167,6 +213,11 @@ export default function CustomersPage() {
                 >
                   آخر حالة: {row.lastStatus ? stateOf(row.lastStatus).label : "مش مسجلة"}
                 </span>
+                {blocked[row.phone] ? (
+                  <span style={{ fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "3px 9px", border: "1px solid #f3c9c9", color: "#b42318", background: "#fdf2f2" }}>
+                    محظور
+                  </span>
+                ) : null}
                 <span style={{ marginInlineStart: "auto", display: "flex", gap: 10, alignItems: "center" }}>
                   <strong style={{ fontSize: 14, color: "#1f3b2c" }}>{money(row.spent)}</strong>
                   <a
@@ -177,11 +228,20 @@ export default function CustomersPage() {
                   >
                     واتساب
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => void mark(row)}
+                    disabled={busy === row.phone}
+                    style={{ fontSize: 12, fontWeight: 700, color: blocked[row.phone] ? "#4b5563" : "#b42318", background: "#fff", border: `1px solid ${blocked[row.phone] ? "#e5e7eb" : "#f3c9c9"}`, borderRadius: 8, padding: "6px 10px", cursor: busy === row.phone ? "default" : "pointer", opacity: 1 }}
+                  >
+                    {busy === row.phone ? "…" : blocked[row.phone] ? "إلغاء الحظر" : "حظر"}
+                  </button>
                 </span>
               </li>
             ))}
           </ul>
         ) : null}
+        {notice ? <p style={{ fontSize: 13, fontWeight: 700, color: "#1f3b2c" }}>{notice}</p> : null}
         {shown.length > 200 ? <p style={{ fontSize: 12, color: "#6b7280" }}>معروض أول ٢٠٠ — استخدمي البحث لتضييق القايمة.</p> : null}
       </div>
     </Shell>
