@@ -133,7 +133,8 @@ function NewOrderPage() {
           description="أوردر جاي من تليفون أو رسالة — الإجمالي بيتحسب من سعر الوحدة + شحن المحافظة، والشحن بيتقرا من إعدادات الشحن."
         />
 
-        <div style={{ display: "grid", gap: "var(--space-4)", maxWidth: 760 }}>
+        <div className="order-form-grid">
+          <div style={{ gridColumn: "1 / -1", display: "grid", gap: "var(--space-3)" }}>
           {note ? <Banner tone="error" title="الأوردر ماتسجّلش">{note}</Banner> : null}
           {ratesError ? (
             <Banner tone="warning" title="أسعار الشحن مش مقروءة دلوقتي">
@@ -143,7 +144,9 @@ function NewOrderPage() {
               </button>
             </Banner>
           ) : null}
+          </div>
 
+          <div className="order-form-col">
           <Card title="بيانات العميل" description="الاسم والرقم اللي هيتصل بيهم المندوب.">
             <div style={{ display: "grid", gap: "var(--space-4)" }}>
               <Input label="الاسم" value={draft.name} onChange={(next) => setDraft({ ...draft, name: next })} error={errors.name} required />
@@ -178,6 +181,12 @@ function NewOrderPage() {
             </div>
           </Card>
 
+          <div>
+            <Button loading={busy} onClick={() => void save()}>سجّل الأوردر</Button>
+          </div>
+          </div>
+
+          <div className="order-summary-col">
           <Card title="الملخص" description="اللي هيتسجل على الأوردر قبل الحفظ.">
             <div style={{ display: "grid", gap: 10, fontSize: "var(--text-sm)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "var(--text-secondary)" }}>
@@ -194,9 +203,6 @@ function NewOrderPage() {
               </div>
             </div>
           </Card>
-
-          <div>
-            <Button loading={busy} onClick={() => void save()}>سجّل الأوردر</Button>
           </div>
         </div>
       </Shell>

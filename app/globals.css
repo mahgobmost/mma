@@ -930,3 +930,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
    card's rounding instead of touching it. */
 .kit-table td { padding: 14px; }
 .kit-table tbody tr:first-child td { padding-top: 15px; }
+
+/* The new-order screen: one column on a phone, the form on the reading side and the running total
+   beside it on a desktop, both starting at the same top edge so neither column floats. */
+.order-form-grid { display: grid; gap: var(--space-4); align-items: start; }
+.order-form-col, .order-summary-col { display: grid; gap: var(--space-4); min-width: 0; }
+@media (min-width: 1024px) {
+  .order-form-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); max-width: 1080px; }
+  .order-summary-col { position: sticky; top: 88px; }
+}
