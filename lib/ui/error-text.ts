@@ -54,20 +54,9 @@ export function humanError(error: unknown, fallback = "حصلت مشكلة وإ�
 }
 
 /** The same, for a write that did not land: a refusal to write, not a refusal to read. */
-export function humanWriteError(error: unknown): string {
+export function humanWriteError(error: unknown, fallback = "الحفظ مامشيش — جرّب تاني."): string {
   const raw = rawText(error);
   if (/row-level security|permission denied|not authorized|42501/i.test(raw)) return "مش من حقك تعمل التعديل ده.";
   if (/failed to fetch|networkerror|load failed|fetch failed|timeout/i.test(raw)) return "النت قطع والحفظ مامشى — جرّب تاني.";
-  return humanError(error, "الحفظ مامشيش — جرّب تاني.");
-}
-
-/**
- * The same sentence, for a screen that failed while writing rather than reading.
- *
- * A save that fails and a read that fails are different promises to the person looking at the screen:
- * a read can be retried, a write may or may not have landed. The wording says «الحفظ مامشيش» so she
- * knows to check before retrying, and the fallback stays short enough for a toast.
- */
-export function humanWriteError(error: unknown, fallback = "الحفظ مامشيش — جرّب تاني."): string {
   return humanError(error, fallback);
 }
