@@ -39,6 +39,10 @@ export default function ThemesPage() {
   const [preview, setPreview] = useState<{ id: string; width: number } | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
+  // Every store this account can theme. The screen used to take the newest page with a slug, which on
+  // an account with a template library is not always the store the merchant is looking at — she pressed
+  // «استخدمي الثيم ده», read «الثيم بقى…», and her shop was unchanged because another page was written.
+  const [stores, setStores] = useState<Page[]>([]);
 
   useEffect(() => {
     void (async () => {
@@ -59,14 +63,15 @@ export default function ThemesPage() {
         .select("id,headline,slug:body->>slug,theme:body->>theme,facts:body->facts")
         .not("body->>slug", "is", null)
         .order("created_at", { ascending: false })
-        .limit(5);
+        .limit(50);
       if (read.error) {
         setError(read.error.message);
         setState("error");
         return;
       }
-      const rows = (read.data ?? []) as Page[];
-      const store = rows.find((row) => Boolean(row.slug));
+      const rows = ((read.data ?? []) as Page[]).filter((row) => Boolean(row.slug));
+      setStores(rows);
+      const store = rows[0];
       if (!store) {
         setState("empty");
         return;
@@ -79,6 +84,18 @@ export default function ThemesPage() {
       setState("ready");
     })();
   }, []);
+
+  /** Choosing which shop is being themed: the page, its theme and its overrides all follow. */
+  async function pickStore(id: string) {
+    const store = stores.find((row) => row.id === id);
+    if (!store) return;
+    setPage(store);
+    setChosen(themeById(store.theme).id as ThemeId);
+    setNote(null);
+    const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
+    const body = (full.data as { body?: { themeOverrides?: Record<string, string | number> } } | null)?.body;
+    setOverrides(body?.themeOverrides ?? {});
+  }
 
   async function use(id: ThemeId) {
     // A click that does nothing is the worst answer a screen can give: the merchant presses «استخدمي
@@ -239,6 +256,20 @@ export default function ThemesPage() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
             <Badge tone="neutral">{`${THEME_ORDER.length} ثيم للمتجر`}</Badge>
             <Badge tone="info">{`${templates.length} قالب لاندنج`}</Badge>
+            {stores.length > 1 ? (
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+                المتجر
+                <select
+                  value={page?.id ?? ""}
+                  onChange={(event) => void pickStore(event.target.value)}
+                  style={{ fontFamily: "inherit", fontSize: "var(--text-13)", padding: "6px 10px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)" }}
+                >
+                  {stores.map((row) => (
+                    <option key={row.id} value={row.id}>{`/s/${row.slug}`}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {state === "ready" ? <Badge tone="success">{`الحالي: ${THEMES[chosen].name}`}</Badge> : null}
             {slug ? <Button kind="secondary" size="sm" onClick={() => window.open(`/s/${slug}`, "_blank")}>افتحي المتجر ↗</Button> : null}
           </div>
