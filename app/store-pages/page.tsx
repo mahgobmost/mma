@@ -7,6 +7,7 @@ import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { POLICY_KEYS, policyText, policyTitle, type PolicyKey } from "@/lib/store/policies";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 type Body = {
   slug?: string;
@@ -44,7 +45,7 @@ export default function StorePagesScreen() {
         .order("created_at", { ascending: false })
         .limit(60);
       if (read.error) {
-        setError(read.error.message);
+        setError(humanError(read.error));
         setState("error");
         return;
       }
