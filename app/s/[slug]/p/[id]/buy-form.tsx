@@ -1,6 +1,7 @@
 "use client";
 // The COD form on a product page: name, phone, governorate, address, quantity — and the total the
 // server computed. The button says what happened, including the reason when it did not.
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function BuyForm({
@@ -20,6 +21,7 @@ export default function BuyForm({
   governorates: string[];
   shippingFrom: number | null;
 }) {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [governorate, setGovernorate] = useState("");
@@ -70,10 +72,13 @@ export default function BuyForm({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon }),
       });
-      const out = (await res.json()) as { ok?: boolean; number?: string; total?: number; discount?: number; message?: string };
+      const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string };
       if (!res.ok || !out.ok) throw new Error(out.message || "الأوردر ماتسجّلش");
       setDone({ number: out.number ?? "", total: out.total ?? 0 });
-      setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${out.total} ${currency}${out.discount ? ` (بعد خصم ${out.discount} ${currency})` : ""}`);
+      // The confirmation is its own page: the customer can come back to it, and the store's link is
+      // on it. The inline box stays as the fallback when the order has no id to point at.
+      if (out.orderId) router.push(`/s/${slug}/thanks/${out.orderId}`);
+      else setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${out.total} ${currency}`);
     } catch (error) {
       setNote(error instanceof Error ? error.message : "الأوردر ماتسجّلش");
     } finally {

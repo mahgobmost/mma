@@ -1,0 +1,115 @@
+// After an order: what was ordered, what it costs, and what happens next.
+//
+// The order is read by its own id, which is a UUID nobody can guess, and only when it belongs to the
+// store in the link — a thank-you page that would show any order to anyone holding an id is a page
+// that leaks names and phone numbers. A cancelled or unknown order says so plainly instead of
+// congratulating the customer on an order that is not going to ship.
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { publicReader } from "../../../../../lib/landing/public-reader";
+import { storePath } from "../../../../../lib/store/slice";
+import { sectionPad, themeById } from "../../../../../lib/store/themes";
+import { StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
+
+export const dynamic = "force-dynamic";
+
+type Order = {
+  id: string;
+  name: string;
+  phone: string;
+  governorate: string;
+  address: string;
+  bundle: string | null;
+  total: number | null;
+  status: string;
+  created_at: string;
+};
+
+const CANCELLED = new Set(["cancelled", "canceled", "returned", "shipment_returned"]);
+
+export default async function ThanksPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+  const { slug, id } = await params;
+  const sb = publicReader();
+  const page = await sb
+    .from("landing_pages")
+    .select("id,workspace_id,headline,body")
+    .eq("body->>slug", slug)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; facts?: { brandName?: string } } } | null;
+  if (!store) return notFound();
+
+  const found = await sb
+    .from("landing_orders")
+    .select("id,name,phone,governorate,address,bundle,total,status,created_at")
+    .eq("id", id)
+    .eq("workspace_id", store.workspace_id)
+    .maybeSingle();
+  const order = found.data as Order | null;
+  if (!order) return notFound();
+
+  const theme = themeById(store.body?.theme);
+  const brand = store.body?.facts?.brandName?.trim() || "المتجر";
+  const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
+  const number = order.id.slice(0, 8);
+
+  return (
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
+      <StoreHeader slug={slug} brand={brand} theme={theme} />
+      <main style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+        <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
+          <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
+            {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
+          </span>
+          <h1 style={{ margin: 0, fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
+            {cancelled ? "الأوردر ده ملغي" : "وصلنا أوردرك"}
+          </h1>
+          <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>
+            {cancelled
+              ? "الأوردر مسجّل عندنا كملغي، فمش هيتشحن ومش هيتحسب. لو ده مش مقصود كلّمينا على واتساب وهنراجعه."
+              : `رقم الأوردر ${number}. هنكلمك على ${order.phone} قبل الشحن — الدفع عند الاستلام.`}
+          </p>
+
+          <div style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, display: "grid", gap: 10, marginTop: 6 }}>
+            <Row theme={theme} label="الأوردر" value={`#${number}`} />
+            <Row theme={theme} label="اللي طلبتيه" value={order.bundle ?? "—"} />
+            <Row theme={theme} label="المحافظة" value={order.governorate} />
+            <Row theme={theme} label="العنوان" value={order.address} />
+            <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : `${Math.round(order.total)} ج.م`} strong />
+            <Row theme={theme} label="الدفع" value={cancelled ? "—" : "عند الاستلام"} />
+          </div>
+
+          {!cancelled ? <TrustBadges theme={theme} /> : null}
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+            <Link
+              href={storePath(slug)}
+              style={{ background: theme.accent, color: theme.accentInk, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: theme.button.weight, textDecoration: "none", fontSize: 15 }}
+            >
+              رجوعي للمتجر
+            </Link>
+            <a
+              href={`https://wa.me/2${order.phone.replace(/^0/, "")}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ border: `1px solid ${theme.line}`, color: theme.ink, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: 700, textDecoration: "none", fontSize: 15 }}
+            >
+              واتساب على رقم الأوردر
+            </a>
+          </div>
+        </section>
+      </main>
+      <StoreFooter slug={slug} brand={brand} theme={theme} />
+    </div>
+  );
+}
+
+function Row({ theme, label, value, strong = false }: { theme: ReturnType<typeof themeById>; label: string; value: string; strong?: boolean }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderBottom: `1px solid ${theme.line}`, paddingBottom: 8, fontSize: 14 }}>
+      <span style={{ color: theme.muted }}>{label}</span>
+      <span style={{ fontWeight: strong ? 800 : 700, textAlign: "left" }}>{value}</span>
+    </div>
+  );
+}
