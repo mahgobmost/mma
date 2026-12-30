@@ -141,3 +141,36 @@ export async function advanceCopyJob(input: {
     .eq("id", job.id);
   return { ...job, done, status: finished ? "done" : "running", attempts: 0, lastError: null };
 }
+
+/**
+ * Records what a step wrote, without doing the writing here.
+ *
+ * The generation runs in the browser's own request to `/api/copy`: a Worker cannot reliably fetch its
+ * own hostname (it answered 404 to itself), and moving the whole copy engine into this module to call
+ * it in-process is a bigger change than the batch needs today. The row still owns the truth — what was
+ * asked for, how far it got, whether it stopped — so a closed tab or a 503 costs one step.
+ */
+export async function recordCopyProgress(sb: SupabaseClient, job: CopyJobPayload, generated: number): Promise<CopyJobPayload> {
+  const done = Math.min(job.want, job.done + Math.max(0, generated));
+  const finished = done >= job.want;
+  await sb
+    .from("jobs")
+    .update({
+      status: finished ? "done" : "running",
+      attempts: 0,
+      last_error: null,
+      ...(finished ? { finished_at: new Date().toISOString() } : {}),
+      payload: { want: job.want, done, purpose: "copy" },
+    })
+    .eq("id", job.id);
+  return { ...job, done, status: finished ? "done" : "running", attempts: 0, lastError: null };
+}
+
+/** Marks the batch stopped with the reason the caller got back. */
+export async function failCopyJob(sb: SupabaseClient, job: CopyJobPayload, reason: string): Promise<CopyJobPayload> {
+  await sb
+    .from("jobs")
+    .update({ status: "failed", last_error: reason, finished_at: new Date().toISOString(), payload: { want: job.want, done: job.done, purpose: "copy" } })
+    .eq("id", job.id);
+  return { ...job, status: "failed", lastError: reason };
+}

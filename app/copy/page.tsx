@@ -58,18 +58,33 @@ function Copies() {
       guard += 1;
       if (guard > 60) break;
       setProgress(`بيولّد… ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))}`);
-      // The step does the work; the pause keeps the batch inside the platform's limit.
-      await new Promise((resolve) => setTimeout(resolve, 2200));
       const token = await tokenNow();
       if (!token) { setError("لازم تسجل دخول الأول."); break; }
-      const res = await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, step: true }) });
+      // The copies are written by this screen's own call to /api/copy — a Worker cannot fetch its own
+      // hostname — and the queue row records what landed, so the batch resumes from there.
+      const ask = Math.min(4, Math.max(1, job.want - job.done));
+      const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: ask }) });
       const text = await res.text();
-      type JobAnswer = { ok?: boolean; job?: Job; code?: string; message?: string };
-      let body: JobAnswer | null = null;
-      try { body = JSON.parse(text) as JobAnswer; } catch { body = null; }
+      type StepAnswer = { ok?: boolean; code?: string; message?: string; generated?: number };
+      let answer: StepAnswer | null = null;
+      try { answer = JSON.parse(text) as StepAnswer; } catch { answer = null; }
+      const quota = /quota|limit|rate|exceed/i.test(`${answer?.code ?? ""} ${answer?.message ?? ""}`);
+      if (!answer || answer.ok !== true) {
+        if (guard > 3) {
+          const stop = quota ? `الحصة خلصت — ${answer?.message ?? "الموديل مش متاح دلوقتي"}. اللي اتخزن محفوظ.` : `مقدرناش نكمل (${res.status}) — اللي اتخزن محفوظ.`;
+          await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, error: stop }) });
+          setError(stop);
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        continue;
+      }
+      const recordRes = await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, record: { generated: answer.generated ?? 0 } }) });
+      const recordText = await recordRes.text();
+      let body: { ok?: boolean; job?: Job } | null = null;
+      try { body = JSON.parse(recordText) as { ok?: boolean; job?: Job }; } catch { body = null; }
       if (!body?.ok || !body.job) {
-        // A deploy in flight answers HTML; the row still holds the progress, so a retry resumes.
-        if (guard > 4) { setError(`مقدرناش نكمل (${res.status}) — اللي اتخزن محفوظ، واضغط «كمّلي» تاني.`); break; }
+        if (guard > 4) { setError(`مقدرناش نسجل التقدّم (${recordRes.status}) — اللي اتخزن محفوظ.`); break; }
         continue;
       }
       job = body.job;

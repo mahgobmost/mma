@@ -11,7 +11,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { advanceCopyJob, copyJobOf, createCopyJob, type CopyJobPayload } from "../../../../lib/copy/job";
+import { copyJobOf, createCopyJob, failCopyJob, recordCopyProgress, type CopyJobPayload } from "../../../../lib/copy/job";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  let body: { projectId?: string; want?: number; step?: boolean };
+  let body: { projectId?: string; want?: number; record?: { generated?: number; failed?: number }; error?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -53,30 +53,19 @@ export async function POST(request: Request) {
 
   const sb = clientFor(token);
 
-  // A step: take the running job forward by one small batch. The token belongs to the caller, so the
-  // writes stay under her own policies — nothing here runs with more power than she has.
-  if (body.step) {
+  // Recording a step the screen already ran. The generation happens in the browser's own request to
+  // /api/copy (a Worker answered 404 when it fetched its own hostname), and this row keeps the count,
+  // the status and the reason it stopped — so the batch survives a reload, a 503 or a closed tab.
+  const record = body as { record?: { generated?: number; failed?: number }; error?: string };
+  if (record.record || record.error) {
     const current = await copyJobOf(sb, projectId);
     if (!current) return NextResponse.json({ ok: false, code: "no_job" }, { status: 404 });
-    const result = await advanceCopyJob({
-      sb,
-      job: current,
-      step: STEP,
-      generate: async (count) => {
-        const res = await fetch(new URL("/api/copy", request.url), {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-          body: JSON.stringify({ projectId, count }),
-        });
-        const text = await res.text();
-        try {
-          return { status: res.status, body: JSON.parse(text) as { ok?: boolean; code?: string; message?: string; generated?: number; duplicates_dropped?: number; failed?: number } };
-        } catch {
-          return { status: res.status, body: null };
-        }
-      },
-    });
-    return NextResponse.json({ ok: true, job: result });
+    if (record.error) {
+      const failed = await failCopyJob(sb, current, record.error);
+      return NextResponse.json({ ok: true, job: failed });
+    }
+    const updated = await recordCopyProgress(sb, current, Number(record.record?.generated ?? 0));
+    return NextResponse.json({ ok: true, job: updated });
   }
 
   const want = Math.max(1, Math.min(500, Math.floor(Number(body.want) || 10)));
