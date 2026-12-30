@@ -26,7 +26,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { shipping?: Record<string, number> } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { shipping?: Record<string, number>; contact?: { phone?: string; whatsapp?: string } } };
   } | null;
   if (!store) return notFound();
   const brand = store.body?.facts?.brandName?.trim() || "المتجر";
@@ -50,10 +50,13 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
     variantsByProduct[variant.product_id] = list;
   });
 
+  // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
+  const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+
   return (
-    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} />
-      <main style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <main style={{ flex: 1, maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ paddingBlock: sectionPad(), display: "grid", gap: 16 }}>
           <div>
             <Eyebrow theme={theme}>الدفع عند الاستلام</Eyebrow>
@@ -68,7 +71,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
           <TrustBadges theme={theme} />
         </section>
       </main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );
 }

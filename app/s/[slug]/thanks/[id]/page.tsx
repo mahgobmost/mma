@@ -54,10 +54,13 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
   const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
   const number = order.id.slice(0, 8);
 
+  // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
+  const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+
   return (
-    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} />
-      <main style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <main style={{ flex: 1, maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
           <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
             {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
@@ -100,7 +103,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
           </div>
         </section>
       </main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );
 }

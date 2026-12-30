@@ -13,7 +13,7 @@ describe("store pages", () => {
   it("writes «من نحن» from the store's own numbers", () => {
     const text = storePageText("about", null, ctx);
     expect(text).toContain("متجر ساعة");
-    expect(text).toContain("2 منتج");
+    expect(text).toContain("منتجين");
     expect(text).toContain("مجاني");
     expect(text).not.toMatch(/سنين خبرة|آلاف العملاء|الأفضل في مصر/);
   });
@@ -25,7 +25,7 @@ describe("store pages", () => {
   it("never invents contact details", () => {
     const text = storePageText("contact", null, ctx);
     expect(text).not.toMatch(/01\d{9}/);
-    expect(text).toContain("لسه مضافش رقم");
+    expect(text).toContain("مش ناشر رقم تواصل");
     expect(text).not.toMatch(/لوحة التحكم/);
     const withPhone = storePageText("contact", null, { ...ctx, contact: { phone: "01000000000" } });
     expect(withPhone).toContain("01000000000");

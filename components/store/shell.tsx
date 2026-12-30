@@ -9,7 +9,7 @@ import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 
-export function StoreHeader({ slug, brand, theme, cartCount = 0 }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number }) {
+export function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean }) {
   const band = theme.header === "band";
   const centered = theme.header === "centered";
   const onBand = band ? theme.accentInk : theme.ink;
@@ -27,7 +27,7 @@ export function StoreHeader({ slug, brand, theme, cartCount = 0 }: { slug: strin
       <Link href={storePath(slug)} style={link}>الرئيسية</Link>
       <Link href={storePath(slug, "track")} style={link}>تتبع الطلب</Link>
       <Link href={storePath(slug, "pages/about")} style={link}>من نحن</Link>
-      <Link href={storePath(slug, "pages/contact")} style={link}>تواصل</Link>
+      {hasContact ? <Link href={storePath(slug, "pages/contact")} style={link}>تواصل</Link> : null}
       {cartCount > 0 ? <span style={{ fontSize: 12, fontWeight: 700, color: band ? theme.accentInk : theme.accent }}>السلة ({cartCount})</span> : null}
     </nav>
   );
@@ -66,7 +66,7 @@ export function StoreHeader({ slug, brand, theme, cartCount = 0 }: { slug: strin
   );
 }
 
-export function StoreFooter({ slug, brand, theme }: { slug: string; brand: string; theme: StoreTheme }) {
+export function StoreFooter({ slug, brand, theme, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean }) {
   return (
     <footer id="contact" style={{ borderTop: `1px solid ${theme.line}`, marginTop: 8, background: theme.card }}>
       <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `${sectionPad(true)} ${theme.gutter}px`, display: "grid", gap: 14 }}>
@@ -82,7 +82,7 @@ export function StoreFooter({ slug, brand, theme }: { slug: string; brand: strin
         <nav style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12 }} aria-label="صفحات المتجر">
           <Link href={storePath(slug, "track")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تتبع الطلب</Link>
           <Link href={storePath(slug, "pages/about")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>من نحن</Link>
-          <Link href={storePath(slug, "pages/contact")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تواصل</Link>
+          {hasContact ? <Link href={storePath(slug, "pages/contact")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تواصل</Link> : null}
           {POLICY_KEYS.map((key) => (
             <Link key={key} href={storePath(slug, `policies/${key}`)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>
               {policyTitle(key)}

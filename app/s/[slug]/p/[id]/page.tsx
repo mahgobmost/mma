@@ -29,7 +29,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number> } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; contact?: { phone?: string; whatsapp?: string } } };
   } | null;
   if (!store) return notFound();
 
@@ -72,11 +72,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
   const shipping = shippingFrom(rates);
 
+  // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
+  const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+
   return (
-    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader slug={slug} brand={brand} theme={theme} />
-      <main style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <main style={{ flex: 1, maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <nav style={{ padding: "14px 0", fontSize: 12, color: theme.muted }}>
           <Link href={storePath(slug)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>المتجر</Link>
           <span> / </span>
@@ -172,7 +175,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       />
 
       <div style={{ height: 72 }} />
-      <StoreFooter slug={slug} brand={brand} theme={theme} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );
 }

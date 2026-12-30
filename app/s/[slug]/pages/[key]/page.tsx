@@ -49,10 +49,13 @@ export default async function StoreOwnPage({ params }: { params: Promise<{ slug:
   });
   const others = STORE_PAGE_KEYS.filter((other) => other !== key);
 
+  // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
+  const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+
   return (
-    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} />
-      <main style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <main style={{ flex: 1, maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>{brand}</Eyebrow>
           <h1 style={{ margin: "10px 0 0", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
@@ -78,7 +81,7 @@ export default async function StoreOwnPage({ params }: { params: Promise<{ slug:
           ))}
         </section>
       </main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );
 }
