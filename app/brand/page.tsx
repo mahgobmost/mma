@@ -164,8 +164,20 @@ function BrandBrain() {
   useEffect(() => { void load(); }, [load]);
 
   async function pull() {
-    if (!projectId || (!url && pastedText.trim().length < 40)) return;
-    setBusy("pull"); setError(null); setNotice(null); setReport(null);
+    setError(null); setNotice(null); setReport(null);
+    if (!projectId) {
+      setError("اختاري المشروع الأول — البراند برين بيتكتب لمشروع واحد.");
+      return;
+    }
+    if (!url.trim() && pastedText.trim().length < 40) {
+      setError(
+        pastedText.trim().length === 0
+          ? "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (٤٠ حرف على الأقل)."
+          : `النص اللي لصقته ${pastedText.trim().length} حرف — قصير على السحب. الصقي كلام الصفحة كامل، أو حطي اللينك.`,
+      );
+      return;
+    }
+    setBusy("pull");
     try {
       const sb = supabase();
       const { data } = await sb.auth.getSession();
@@ -185,6 +197,10 @@ function BrandBrain() {
           : `اتسحب من الصفحة ${body.written} مقترح. ${body.missing} حقل الصفحة مش بتقوله — مكتوبين تحت.`,
       );
       await load();
+    } catch (failure) {
+      // A thrown fetch (offline, HTML error page, timeout) used to leave the form exactly as it was,
+      // with no line anywhere: it read as «the button does nothing». It says what happened instead.
+      setError(failure instanceof Error ? `السحب فشل: ${failure.message}` : "السحب فشل — مفيش رد من السيرفر.");
     } finally {
       setBusy(null);
     }
@@ -290,7 +306,9 @@ function BrandBrain() {
               help="اسم المنتج، السعر، العرض، الضمان، الشحن… زي ما هو مكتوب عندك"
             />
             <div style={{ display: "flex", justifyContent: "flex-start" }}>
-              <Button onClick={pull} loading={busy === "pull"} disabled={busy !== null || (!url && pastedText.trim().length < 40)}>
+              {/* A disabled button that says nothing is why «اسحب» looked dead: with a short paste the
+                  control was off and no line explained it. It is always pressable, and it answers. */}
+              <Button onClick={pull} loading={busy === "pull"} disabled={busy !== null}>
                 {busy === "pull" ? "بيسحب…" : "اسحب"}
               </Button>
             </div>

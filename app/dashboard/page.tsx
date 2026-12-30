@@ -92,15 +92,24 @@ export default function DashboardPage() {
     const revenue = orders.reduce((sum, order) => sum + (typeof order.total === "number" ? order.total : 0), 0);
     const withTotal = orders.filter((order) => typeof order.total === "number").length;
     const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
+    // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to
+    // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table
+    // showed a row named «—». It is not a landing; it is counted on its own line, outside the number.
     const byLanding = new Map<string, { count: number; revenue: number }>();
+    const noLanding = { count: 0, revenue: 0 };
     for (const order of orders) {
-      const key = order.landing_id ?? "—";
-      const row = byLanding.get(key) ?? { count: 0, revenue: 0 };
+      const total = typeof order.total === "number" ? order.total : 0;
+      if (!order.landing_id) {
+        noLanding.count += 1;
+        noLanding.revenue += total;
+        continue;
+      }
+      const row = byLanding.get(order.landing_id) ?? { count: 0, revenue: 0 };
       row.count += 1;
-      row.revenue += typeof order.total === "number" ? order.total : 0;
-      byLanding.set(key, row);
+      row.revenue += total;
+      byLanding.set(order.landing_id, row);
     }
-    return { count: orders.length, revenue, withTotal, today, byLanding: [...byLanding.entries()] };
+    return { count: orders.length, revenue, withTotal, today, noLanding, byLanding: [...byLanding.entries()] };
   }, [orders]);
 
   // A new COD order is money arriving: the board says so out loud instead of waiting for a refresh.
@@ -243,6 +252,11 @@ export default function DashboardPage() {
                 rows={stats ? stats.byLanding.map(([landing, row]) => ({ id: landing, count: row.count, revenue: row.revenue })) : []}
                 empty={<EmptyState title="مفيش أوردرات في الفترة دي" description="الأرقام هتظهر أول ما يوصل أول أوردر حقيقي." />}
               />
+              {stats && stats.noLanding.count > 0 ? (
+                <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                  {`+ ${stats.noLanding.count} أوردر من غير لاندنج (${stats.noLanding.revenue.toLocaleString("en-US")} ج.م) — أوردرات اتسجلت من غير صفحة، مش لاندنج.`}
+                </p>
+              ) : null}
             </Card>
 
             <Card
