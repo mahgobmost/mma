@@ -25,7 +25,7 @@ export function StoreHeader({ slug, brand, theme, cartCount = 0 }: { slug: strin
   const nav = (
     <nav style={{ display: "flex", gap: 16, marginInlineStart: centered ? 0 : "auto", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none" }} aria-label="تنقل المتجر">
       <Link href={storePath(slug)} style={link}>الرئيسية</Link>
-      <Link href={storePath(slug)} style={link}>كل المنتجات</Link>
+      <Link href={storePath(slug, "track")} style={link}>تتبع الطلب</Link>
       <Link href={storePath(slug, "pages/about")} style={link}>من نحن</Link>
       <Link href={storePath(slug, "pages/contact")} style={link}>تواصل</Link>
       {cartCount > 0 ? <span style={{ fontSize: 12, fontWeight: 700, color: band ? theme.accentInk : theme.accent }}>السلة ({cartCount})</span> : null}
@@ -80,6 +80,7 @@ export function StoreFooter({ slug, brand, theme }: { slug: string; brand: strin
         {/* A shop with no policy pages is a shop a customer cannot check before paying. These are the
             four a cash-on-delivery store needs, and they live in the footer where people look. */}
         <nav style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12 }} aria-label="صفحات المتجر">
+          <Link href={storePath(slug, "track")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تتبع الطلب</Link>
           <Link href={storePath(slug, "pages/about")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>من نحن</Link>
           <Link href={storePath(slug, "pages/contact")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تواصل</Link>
           {POLICY_KEYS.map((key) => (
