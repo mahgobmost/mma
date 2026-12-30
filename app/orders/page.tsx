@@ -909,7 +909,7 @@ const EO_CSS = `
   .eo-table td.eo-c-addr, .eo-table td.eo-c-ip, .eo-table td.eo-c-date, .eo-table td.eo-c-pay { display: none; }
   .eo-c-check { grid-column: 1; grid-row: 1; align-self: center; }
   .eo-c-client { grid-column: 2 / 4; grid-row: 1; }
-  /* `.eo-table td` above outranks a bare class, so the hidden cells have to name the table too. */
+  /* The cell rule above outranks a bare class, so a hidden cell has to name the table too. */
   .eo-table td.eo-c-id { display: none; }
   .eo-c-total { grid-column: 2; grid-row: 2; text-align: start; font-weight: 700; }
   .eo-c-status { grid-column: 3; grid-row: 2; }
