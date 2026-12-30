@@ -264,7 +264,7 @@ export function Card({
   padding?: string;
 }) {
   return (
-    <section style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard, height: "100%", display: "flex", flexDirection: "column" }}>
+    <section className="kit-card" style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard, height: "100%", display: "flex", flexDirection: "column" }}>
       {title || actions ? (
         <header style={{ display: "flex", alignItems: "flex-start", gap: 12, justifyContent: "space-between", padding, paddingBottom: children ? 0 : padding, borderBottom: children ? `1px solid ${t.lineHair}` : "none" }}>
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
@@ -281,14 +281,14 @@ export function Card({
 
 export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: ReactNode; eyebrow?: string }) {
   return (
-    <header style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: "var(--space-6)" }}>
-      <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
-        {eyebrow ? <span style={{ fontSize: "var(--text-xs)", fontWeight: "var(--weight-strong)" as unknown as number, letterSpacing: "0.6px", textTransform: "uppercase", color: t.muted }}>{eyebrow}</span> : null}
-        <h1 style={{ margin: 0, fontFamily: fontDisplay, fontSize: "var(--text-xl)", lineHeight: 1.28, fontWeight: "var(--weight-title)" as unknown as number, color: t.text, letterSpacing: 0 }}>{title}</h1>
-        {description ? <p style={{ margin: 0, fontSize: "var(--text-sm)", color: t.muted, lineHeight: 1.7, maxWidth: "68ch" }}>{description}</p> : null}
+    <header className="kit-hero">
+      <div className="kit-hero-copy">
+        {eyebrow ? <span className="kit-hero-eyebrow">{eyebrow}</span> : null}
+        <h1 className="kit-hero-title">{title}</h1>
+        {description ? <p className="kit-hero-desc">{description}</p> : null}
       </div>
       {actions ? (
-        <div className="kit-page-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="kit-page-actions">
           {/* The phone rule lives in globals.css: a <style> element inside the page body rendered as
               visible text on the orders screen, so the stylesheet owns it. */}
           {actions}
@@ -300,12 +300,18 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "var(--space-10) var(--space-4)" }}>
-      <span aria-hidden="true" style={{ color: t.muted, display: "grid", placeItems: "center" }}>
+    <div className="kit-empty" style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "var(--space-10) var(--space-4)" }}>
+      <span aria-hidden="true" className="kit-empty-art">
         {icon ?? (
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <rect x="3.5" y="5" width="17" height="14" rx="3" />
-            <path d="M3.5 10h17M8 15h5" />
+          <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
+            <circle cx="48" cy="48" r="36" fill="var(--accent-soft)" />
+            <circle cx="48" cy="48" r="23" fill="var(--surface-card)" stroke="var(--accent-line)" strokeWidth="1.4" />
+            <rect x="37" y="41" width="22" height="15" rx="3.4" fill="var(--surface-card)" stroke="var(--accent)" strokeWidth="1.7" />
+            <path d="M37 46.6h22" stroke="var(--accent)" strokeWidth="1.7" strokeLinecap="round" />
+            <circle cx="43.4" cy="51.6" r="1.5" fill="var(--accent)" />
+            <path d="M72 26l1.9 4.2 4.2 1.9-4.2 1.9L72 38.2l-1.9-4.2-4.2-1.9 4.2-1.9z" fill="var(--accent)" opacity=".5" />
+            <circle cx="24" cy="70" r="2.4" fill="var(--accent)" opacity=".32" />
+            <circle cx="70" cy="72" r="1.8" fill="var(--accent)" opacity=".22" />
           </svg>
         )}
       </span>
