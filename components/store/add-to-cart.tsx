@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
+import { VARIANT_EVENT } from "./sticky-buy";
 import { storePath } from "../../lib/store/slice";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
@@ -50,6 +51,13 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
   };
 
   const unit = chosen ? variants.find((item) => item.id === chosen)?.price ?? basePrice : basePrice;
+
+  // The bar at the bottom of the screen shows the price of what is actually being bought. It learns it
+  // from here rather than from the page's own price, which belongs to the product and not to the option.
+  useEffect(() => {
+    if (!chosen) return;
+    window.dispatchEvent(new CustomEvent(VARIANT_EVENT, { detail: { price: unit ?? null } }));
+  }, [chosen, unit]);
   return (
     <div style={{ display: "grid", gap: 10, marginTop: 4 }} data-add-cart>
       {variants.length ? (

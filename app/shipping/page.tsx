@@ -1,10 +1,16 @@
 "use client";
-// Shipping: the rates the published page actually carries, governorate by governorate.
+// Shipping: the rate each governorate is charged, edited where the storefront reads it.
 //
-// The rate a customer is charged comes from the page's own options, so this screen reads that same
-// place, with the signed-in session. A governorate with no rate is listed as missing rather than shown
-// at zero — an order to it is refused, and the merchant should see why before a customer does.
+// The rate a customer is charged comes from the page's own options, so this screen writes that same
+// place, with the signed-in session and row-level security deciding which page it may touch. Three
+// states per governorate, and the screen says which is which because the difference costs money:
+// a number is what the customer pays, «مجاني» is zero, and an empty field is no rate at all — an order
+// to it is refused rather than shipped for free by accident.
+//
+// Zero is the default a merchant starts with: a shop whose price already includes delivery keeps every
+// governorate at «مجاني» and never opens this screen again.
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 
@@ -15,20 +21,36 @@ const GOVERNORATES = [
   "الوادي الجديد", "مطروح",
 ];
 
+type Body = { options?: { shipping?: Record<string, number>; [key: string]: unknown }; [key: string]: unknown };
+type Page = { id: string; headline: string | null; body?: Body };
+
+const FIELD: CSSProperties = { minWidth: 0, width: 76, boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 8, padding: "7px 8px", fontSize: 13, textAlign: "center" };
+const CHIP: CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
+
+/** A typed rate: Arabic-Indic digits are what a merchant on an Arabic keyboard produces. */
+function readRate(value: string): number | null {
+  const clean = value.trim().replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  if (!clean) return null;
+  const parsed = Number(clean);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
+}
+
 export default function ShippingPage() {
-  const [rates, setRates] = useState<Record<string, number>>({});
-  const [pageName, setPageName] = useState<string | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void (async () => {
       // The newest page is not always the one carrying rates: a page published without shipping
       // options would make the screen say «صفر محافظة بسعر» while an older page has them all. Read a
-      // few and show the one that actually carries rates, naming it.
+      // few and edit the one that actually carries rates, naming it.
       const read = await supabase()
         .from("landing_pages")
-        .select("headline,body")
+        .select("id,headline,body")
         .order("created_at", { ascending: false })
         .limit(5);
       if (read.error) {
@@ -36,41 +58,101 @@ export default function ShippingPage() {
         setState("error");
         return;
       }
-      const pages = (read.data ?? []) as Array<{ headline: string | null; body?: { options?: { shipping?: Record<string, number> } } }>;
-      const withRates = pages.find((page) => {
-        const shipping = page.body?.options?.shipping ?? {};
-        return Object.values(shipping).some((value) => Number.isFinite(value));
-      });
-      setRates(withRates?.body?.options?.shipping ?? {});
-      setPageName(withRates?.headline ?? pages[0]?.headline ?? null);
+      const pages = (read.data ?? []) as Page[];
+      const withRates = pages.find((row) => Object.values(row.body?.options?.shipping ?? {}).some((value) => Number.isFinite(value)));
+      const chosen = withRates ?? pages[0] ?? null;
+      setPage(chosen);
+      const shipping = chosen?.body?.options?.shipping ?? {};
+      setDraft(Object.fromEntries(GOVERNORATES.map((gov) => [gov, shipping[gov] === undefined ? "" : String(shipping[gov])])));
       setState("ready");
     })();
   }, []);
 
-  const priced = Object.entries(rates).filter(([, value]) => Number.isFinite(value));
+  const priced = GOVERNORATES.filter((gov) => draft[gov] !== undefined && draft[gov] !== "");
+  const free = GOVERNORATES.filter((gov) => readRate(draft[gov] ?? "") === 0 && draft[gov] !== "");
+  const missing = GOVERNORATES.length - priced.length;
+
+  const save = async () => {
+    if (!page) return;
+    setBusy(true);
+    setNote(null);
+    const shipping: Record<string, number> = {};
+    const bad = GOVERNORATES.find((gov) => {
+      const raw = draft[gov] ?? "";
+      if (!raw.trim()) return false;
+      return readRate(raw) === null;
+    });
+    if (bad) {
+      setNote(`سعر «${bad}» مش رقم — اكتبي رقم أو سيبيه فاضي.`);
+      setBusy(false);
+      return;
+    }
+    GOVERNORATES.forEach((gov) => {
+      const rate = readRate(draft[gov] ?? "");
+      if (rate !== null) shipping[gov] = rate;
+    });
+    const body: Body = { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping } };
+    const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id);
+    if (write.error) {
+      setNote(`الحفظ فشل: ${write.error.message}`);
+      setBusy(false);
+      return;
+    }
+    setPage({ ...page, body });
+    setNote(`اتحفظ ${Object.keys(shipping).length} محافظة — المتجر بيقرا الأسعار دي على طول.`);
+    setBusy(false);
+  };
+
   return (
     <Shell title="الشحن والمحافظات">
       <div style={{ display: "grid", gap: 14 }}>
-        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13, color: "#4b5563" }}>
+        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13, color: "#4b5563", alignItems: "baseline" }}>
           <strong style={{ color: "#111827" }}>{state === "loading" ? "بنقرا…" : `${priced.length} محافظة بسعر`}</strong>
-          {state === "ready" ? <span>· {GOVERNORATES.length - priced.length} محافظة بلا سعر</span> : null}
-          {pageName ? <span>· الأسعار من صفحة «{pageName}»</span> : null}
+          {state === "ready" ? <span>· {free.length} شحن مجاني · {missing} بلا سعر</span> : null}
+          {page?.headline ? <span>· الأسعار على صفحة «{page.headline}»</span> : null}
         </section>
+        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.7, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px" }}>
+          <strong style={{ color: "#111827" }}>٠ ج = شحن مجاني، وهو الافتراضي.</strong> لو سعر المنتجات شامل التوصيل، سيبيه ٠ وخلاص.
+          اكتبي رقم لأي محافظة تحبي تحسبي عليها شحن، وسيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض برسالة اسمها.
+        </p>
         {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية الأسعار فشلت: {error}</p> : null}
-        {state === "ready" && !priced.length ? <p style={{ fontSize: 14, color: "#4b5563" }}>مفيش أسعار شحن مسجّلة على الصفحة المنشورة.</p> : null}
-        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8 }}>
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
           {GOVERNORATES.map((gov) => {
-            const rate = rates[gov];
-            const has = rate !== undefined && Number.isFinite(rate);
+            const raw = draft[gov] ?? "";
+            const rate = readRate(raw);
+            const tone = raw === "" ? "#a11" : rate === 0 ? "#0b7a3b" : "#111827";
             return (
-              <li key={gov} style={{ display: "flex", justifyContent: "space-between", gap: 8, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px", fontSize: 13 }}>
-                <span style={{ fontWeight: 700 }}>{gov}</span>
-                <span style={{ color: has ? "#111827" : "#a11", fontWeight: 700 }}>{has ? `${Math.round(rate)} ج` : "بلا سعر"}</span>
+              <li key={gov} style={{ display: "flex", alignItems: "center", gap: 8, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "8px 10px", fontSize: 13, minWidth: 0 }} data-ship-row>
+                <span style={{ fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{gov}</span>
+                <input
+                  value={raw}
+                  onChange={(event) => setDraft((current) => ({ ...current, [gov]: event.target.value }))}
+                  style={{ ...FIELD, color: tone, fontWeight: 700 }}
+                  inputMode="numeric"
+                  placeholder="بلا سعر"
+                  aria-label={`سعر الشحن ${gov}`}
+                  data-ship-input
+                />
+                <button type="button" onClick={() => setDraft((current) => ({ ...current, [gov]: "0" }))} style={{ ...CHIP, color: rate === 0 && raw !== "" ? "#0b7a3b" : "#374151", borderColor: rate === 0 && raw !== "" ? "#0b7a3b" : "#e5e7eb" }} data-ship-free>
+                  مجاني
+                </button>
               </li>
             );
           })}
         </ul>
-        <p style={{ fontSize: 12, color: "#6b7280" }}>السعر بيتغيّر من إعدادات الشحن في المحرر، والأوردر لمحافظة بلا سعر بيترفض برسالة اسمها المحافظة.</p>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            disabled={busy || !page}
+            onClick={() => void save()}
+            style={{ background: "#00163A", color: "#fff", border: "none", borderRadius: 10, padding: "11px 20px", fontSize: 14, fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy || !page ? 0.6 : 1 }}
+            data-ship-save
+          >
+            {busy ? "بيتحفظ…" : "حفظ أسعار الشحن"}
+          </button>
+          {note ? <span style={{ fontSize: 12.5, fontWeight: 700, color: note.includes("فشل") || note.includes("مش رقم") ? "#a11" : "#0b7a3b" }} data-ship-note>{note}</span> : null}
+        </div>
+        <p style={{ fontSize: 12, color: "#6b7280" }}>السعر بيتغيّر في السلة والتشيك أوت فورًا بعد الحفظ، والأوردر لمحافظة بلا سعر بيترفض برسالة اسمها المحافظة.</p>
       </div>
     </Shell>
   );

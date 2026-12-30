@@ -6,9 +6,10 @@ import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { shippingFrom, storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
-import { Eyebrow, StoreFooter, StoreHeader, TrustBadges, buttonStyle } from "../../../../../components/store/shell";
+import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
+import StickyBuy from "../../../../../components/store/sticky-buy";
 
 export const dynamic = "force-dynamic";
 
@@ -161,13 +162,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </section>
       </main>
 
-      {/* The phone bar: the price and the way to the form, always within reach. */}
-      <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12 }}>
-        <span style={{ fontSize: 15, fontWeight: 700 }}>{price === null ? "السعر مش مسجّل" : `${Math.round(price)} ${currency}`}</span>
-        <a href="#order" style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block" }}>
-          اطلبي دلوقتي
-        </a>
-      </div>
+      {/* The phone bar: the price and the way to buy, always within reach. */}
+      <StickyBuy
+        theme={theme}
+        price={price}
+        currency={currency}
+        fromPrice={variants.length ? Math.min(...variants.map((variant) => variant.price ?? price ?? 0)) : price}
+        hasVariants={variants.length > 0}
+      />
 
       <div style={{ height: 72 }} />
       <StoreFooter slug={slug} brand={brand} theme={theme} />

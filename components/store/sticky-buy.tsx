@@ -1,0 +1,51 @@
+"use client";
+// The phone bar: the price and the way to buy, always within reach at the bottom of the screen.
+//
+// On a product sold in options it starts as «من X» and its button takes the shopper to the options
+// rather than to the order form — because an order with no option chosen is an order the server refuses,
+// and a bar that leads there loses the sale in silence. Once an option is chosen the bar shows that
+// option's own price and becomes the way to the form, so the number on the bar is the number charged.
+import { useEffect, useState } from "react";
+import type { StoreTheme } from "../../lib/store/themes";
+import { buttonStyle } from "./shell";
+
+export const VARIANT_EVENT = "mma:variant-chosen";
+
+export default function StickyBuy({ theme, price, currency, fromPrice, hasVariants }: { theme: StoreTheme; price: number | null; currency: string; fromPrice: number | null; hasVariants: boolean }) {
+  const [chosenPrice, setChosenPrice] = useState<number | null>(null);
+  const [chosen, setChosen] = useState(!hasVariants);
+
+  useEffect(() => {
+    const onPick = (event: Event) => {
+      const detail = (event as CustomEvent<{ price: number | null }>).detail;
+      setChosen(true);
+      setChosenPrice(detail?.price ?? null);
+    };
+    window.addEventListener(VARIANT_EVENT, onPick);
+    return () => window.removeEventListener(VARIANT_EVENT, onPick);
+  }, []);
+
+  const shown = chosen ? chosenPrice ?? price : fromPrice ?? price;
+  const label = shown === null ? "السعر مش مسجّل" : `${chosen ? "" : "من "}${Math.round(shown)} ${currency}`;
+  const toOptions = hasVariants && !chosen;
+
+  return (
+    <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12 }} data-sticky-buy>
+      <span style={{ fontSize: 15, fontWeight: 700 }} data-sticky-price>{label}</span>
+      <a
+        href={toOptions ? "#order" : "#order"}
+        onClick={(event) => {
+          if (!toOptions) return;
+          const picker = document.querySelector("[data-variant-picker]");
+          if (!picker) return;
+          event.preventDefault();
+          picker.scrollIntoView({ behavior: "smooth", block: "center" });
+        }}
+        style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block" }}
+        data-sticky-action
+      >
+        {toOptions ? "اختاري الخيار" : "اطلبي دلوقتي"}
+      </a>
+    </div>
+  );
+}
