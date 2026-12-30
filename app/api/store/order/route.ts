@@ -5,6 +5,7 @@
 // total here. Nothing the browser sends is trusted as money: a posted price that disagrees with the
 // row is refused, and a governorate with no rate is refused with its name.
 import { NextResponse } from "next/server";
+import { shownPrice } from "../../../../lib/store/money";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, type ShippingRates } from "../../../../lib/store/slice";
@@ -57,16 +58,16 @@ export async function POST(request: Request) {
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,currency")
+    .select("id,name,price,sale_price,displayed_price,currency")
     .eq("id", productId)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
   if (product.error) return fail(400, "product_read_failed", product.error.message);
-  const row = product.data as { id: string; name: string; price: number | null; currency: string | null } | null;
+  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null } | null;
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");
 
   const rates = store.body?.options?.shipping ?? {};
-  const money = lineTotal(row.price === null ? null : Number(row.price), quantity, rates, governorate);
+  const money = lineTotal(shownPrice(row), quantity, rates, governorate);
   if (!money.ok) return fail(money.code === "no_rate" ? 422 : 400, money.code, money.message);
 
   // The code is resolved against this store only, matched without regard to letter case, and every

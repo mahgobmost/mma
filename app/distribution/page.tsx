@@ -19,7 +19,7 @@ type Result = {
   message?: string;
   publish?: string;
   annotated?: unknown;
-  missing?: string[];
+  missing?: Array<{ channel: string; label: string; question: string } | string>;
   questions?: string[];
   errors?: string[];
   dropped?: Array<{ index: number; channel: string; reasons: string[] }>;

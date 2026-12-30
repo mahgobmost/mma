@@ -21,3 +21,30 @@ export function egp(value: number | null | undefined, currency = "ج.م"): strin
   const label = SYMBOLS[raw.toUpperCase()] ?? (raw || "ج.م");
   return `${Math.round(value).toLocaleString("en-US")} ${label}`;
 }
+
+/** A product row's two prices: what the shop sells it for, and what it crossed out. */
+export type PriceRow = { price?: number | null; sale_price?: number | null; displayed_price?: number | null };
+
+/**
+ * What the customer actually pays.
+ *
+ * The catalogue stores three numbers: the list price, a sale price and the price the shop displays. The
+ * shop sells at the displayed price, and showing the list price instead is not a formatting choice — it
+ * is a different number on a page where someone decides whether to buy. The list price is only used when
+ * there is no sale, or when a "sale" price sits above it (a disagreement stays visible, not averaged).
+ */
+export function shownPrice(row: PriceRow): number | null {
+  const list = typeof row.price === "number" ? row.price : null;
+  const sale = typeof row.displayed_price === "number" ? row.displayed_price : typeof row.sale_price === "number" ? row.sale_price : null;
+  if (sale === null || sale <= 0) return list;
+  if (list === null) return sale;
+  return sale <= list ? sale : list;
+}
+
+/** The crossed-out price, or null when there is nothing honest to cross out. */
+export function crossedPrice(row: PriceRow): number | null {
+  const list = typeof row.price === "number" ? row.price : null;
+  const shown = shownPrice(row);
+  if (list === null || shown === null || list <= shown) return null;
+  return list;
+}

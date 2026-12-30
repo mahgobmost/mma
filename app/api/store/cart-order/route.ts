@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/cart";
+import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import type { ShippingRates } from "../../../../lib/store/slice";
 
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
 
   const rows = await sb
     .from("store_products")
-    .select("id,name,price")
+    .select("id,name,price,sale_price,displayed_price")
     .in("id", lines.map((line) => line.productId))
     .eq("workspace_id", store.workspace_id);
   if (rows.error) return fail(400, "product_read_failed", rows.error.message);
@@ -79,7 +80,8 @@ export async function POST(request: Request) {
     variantsByProduct[variant.product_id] = list;
   });
   const prices = Object.fromEntries(
-    ((rows.data ?? []) as Array<{ id: string; name: string; price: number | null }>).map((row) => [row.id, { name: row.name, price: row.price, variants: variantsByProduct[row.id] ?? [] }]),
+    // The shop sells at its displayed price; the list price is what gets crossed out, not charged.
+    ((rows.data ?? []) as Array<{ id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null }>).map((row) => [row.id, { name: row.name, price: shownPrice(row), variants: variantsByProduct[row.id] ?? [] }]),
   );
   const priced = priceCart(lines, prices, Number(rate));
   if (!priced.ok) return fail(422, "cart_refused", priced.message);

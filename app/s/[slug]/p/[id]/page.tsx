@@ -1,7 +1,7 @@
 // One product, as its own page: gallery, name, price, the promises, the description when it is this
 // product's, and the COD form. A sticky bar on a phone repeats the price and the button, because the
 // form is far down the page and a shopper should not have to scroll back to find it.
-import { egp } from "../../../../../lib/store/money";
+import { crossedPrice, egp, shownPrice } from "../../../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,11 +58,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,currency,image_url")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
-  const row = product.data as { id: string; name: string; price: number | null; currency: string | null; image_url: string | null } | null;
+  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null } | null;
   if (!row) return notFound();
 
   // The options this product is sold in. Only the live ones: a variant switched off is one the shop
@@ -83,12 +83,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const facts = store.body?.facts ?? {};
   const rates = store.body?.options?.shipping ?? {};
   const currency = row.currency ?? "ج.م";
-  const price = row.price === null ? null : Number(row.price);
+  // The shop's own numbers: it sells at the displayed price and crosses out the list price. Reading only
+  // the list price put 1,300 on a product the shop sells for 699.
+  const price = shownPrice(row);
+  const rowWas = crossedPrice(row);
   // The struck-through price is this product's own, and only when the page's facts are about the same
   // product at the same price. A comparison price from another product would be a lie with a line
   // through it.
   const sameProduct = price !== null && facts.price !== undefined && Math.round(facts.price) === Math.round(price);
-  const wasPrice = sameProduct && facts.wasPrice && facts.wasPrice > price ? facts.wasPrice : null;
+  // The row's own crossed-out price wins; the page's facts only speak when they are about this product.
+  const wasPrice = rowWas ?? (sameProduct && facts.wasPrice && facts.wasPrice > price ? facts.wasPrice : null);
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
   const images = row.image_url ? [row.image_url, ...gallery.filter((url) => url !== row.image_url)].slice(0, 5) : gallery;
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";

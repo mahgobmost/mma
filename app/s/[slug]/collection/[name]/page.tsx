@@ -11,7 +11,7 @@ import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
-import { egp } from "../../../../../lib/store/money";
+import { egp, shownPrice } from "../../../../../lib/store/money";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: withBrand(collection || null, meta.brand), description: storeDescription(meta, collection || null) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null; collection: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection: string | null };
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string; name: string }> }) {
   const { slug, name } = await params;
@@ -45,7 +45,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
 
   const read = await sb
     .from("store_products")
-    .select("id,name,price,currency,image_url,collection")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .eq("collection", collection)
@@ -79,7 +79,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
               )}
               <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
                 <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
-                <span style={{ fontSize: 13, color: theme.muted }}>{product.price === null ? "السعر على الصفحة" : egp(product.price, product.currency ?? undefined)}</span>
+                <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>
               </span>
             </Link>
           ))}

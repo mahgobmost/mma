@@ -3,7 +3,7 @@
 // The frame (header, navigation, footer) is shared with the product page so the two cannot drift
 // apart. Nothing here invents a product, a price or a picture: a row without a price says so, and a
 // store with no products says that instead of showing an empty grid.
-import { egp } from "../../../lib/store/money";
+import { egp, shownPrice } from "../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: meta.brand, description: storeDescription(meta) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null };
 
 async function storeFor(slug: string) {
   const sb = publicReader();
@@ -59,7 +59,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const sb = publicReader();
   const products = await sb
     .from("store_products")
-    .select("id,name,price,currency,image_url")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(24);
@@ -124,7 +124,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   <div style={{ padding: "14px 14px 16px" }}>
                     <strong style={{ display: "block", fontSize: 15, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
                     <span style={{ display: "block", marginTop: 8, fontSize: 15, fontWeight: 700, color: theme.accent }}>
-                      {product.price === null ? "السعر مش مسجّل" : egp(product.price, product.currency ?? "ج.م")}
+                      {shownPrice(product) === null ? "السعر مش مسجّل" : egp(shownPrice(product), product.currency ?? "ج.م")}
                     </span>
                   </div>
                 </Link>
