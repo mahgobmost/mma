@@ -119,16 +119,18 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
     router.replace("/login/");
   }
 
-  const rail = (onNavigate?: () => void) => (
+  const rail = (onNavigate?: () => void, showBrand = true) => (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid #ffffff17" }}>
-        <Link href="/dashboard/" prefetch={false} style={{ color: "#ffffff", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
-          {PRODUCT_NAME}
-        </Link>
-      </div>
+      {showBrand ? (
+        <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid #ffffff17" }}>
+          <Link href="/dashboard/" prefetch={false} style={{ color: "#ffffff", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
+            {PRODUCT_NAME}
+          </Link>
+        </div>
+      ) : null}
 
       {/* Three groups with small titles, because thirteen equal lines is a list, not a map. */}
-      <nav aria-label="التنقل الرئيسي" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 10px", display: "grid", gap: 16, alignContent: "start" }}>
+      <nav aria-label="التنقل الرئيسي" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 10px 18px", display: "grid", gap: 16, alignContent: "start" }}>
         {[
           { title: "المتجر", items: STAGES.slice(0, 7) },
           { title: "النمو", items: STAGES.slice(7) },
@@ -251,7 +253,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
             </button>
           </div>
           <div style={{ flex: 1, minHeight: 0 }}>
-            {rail(() => setOpen(false))}
+            {rail(() => setOpen(false), false)}
           </div>
         </aside>
       </div>
