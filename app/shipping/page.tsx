@@ -23,20 +23,26 @@ export default function ShippingPage() {
 
   useEffect(() => {
     void (async () => {
+      // The newest page is not always the one carrying rates: a page published without shipping
+      // options would make the screen say «صفر محافظة بسعر» while an older page has them all. Read a
+      // few and show the one that actually carries rates, naming it.
       const read = await supabase()
         .from("landing_pages")
         .select("headline,body")
         .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(5);
       if (read.error) {
         setError(read.error.message);
         setState("error");
         return;
       }
-      const row = read.data as { headline: string | null; body?: { options?: { shipping?: Record<string, number> } } } | null;
-      setRates(row?.body?.options?.shipping ?? {});
-      setPageName(row?.headline ?? null);
+      const pages = (read.data ?? []) as Array<{ headline: string | null; body?: { options?: { shipping?: Record<string, number> } } }>;
+      const withRates = pages.find((page) => {
+        const shipping = page.body?.options?.shipping ?? {};
+        return Object.values(shipping).some((value) => Number.isFinite(value));
+      });
+      setRates(withRates?.body?.options?.shipping ?? {});
+      setPageName(withRates?.headline ?? pages[0]?.headline ?? null);
       setState("ready");
     })();
   }, []);
