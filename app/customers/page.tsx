@@ -59,7 +59,7 @@ function day(iso: string): string {
 // become columns so money, status and buttons line up down the page instead of drifting row to row.
 const CSS = `
 .cust-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.cust-row { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.cust-row { background: #fff; border: 1px solid var(--hairline, #e8e7e4); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
 .cust-name { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .cust-link { font-size: 15px; font-weight: 800; color: #1f3b2c; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cust-link:hover { text-decoration: underline; }
@@ -67,12 +67,12 @@ const CSS = `
 .cust-phone { font-size: 13px; color: #4b5563; text-align: start; }
 .cust-gov { font-size: 12px; color: #6b7280; }
 .cust-orders { font-size: 12px; color: #6b7280; }
-.cust-status { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; border: 1px solid #e5e7eb; color: #4b5563; background: #f9fafb; }
+.cust-status { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; border: 1px solid var(--hairline, #e8e7e4); color: #4b5563; background: #f9fafb; }
 .cust-status-off { border-color: #f3c9c9; color: #b42318; background: #fdf2f2; }
 .cust-money { font-size: 14px; font-weight: 800; color: #1f3b2c; font-variant-numeric: tabular-nums; }
 .cust-actions { display: flex; gap: 8px; align-items: center; }
 .cust-actions a { font-size: 12px; font-weight: 700; color: #1f3b2c; border: 1px solid #d7e0d9; border-radius: 8px; padding: 6px 10px; text-decoration: none; }
-.cust-btn { font-size: 12px; font-weight: 700; color: #4b5563; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 10px; cursor: pointer; opacity: 1; }
+.cust-btn { font-size: 12px; font-weight: 700; color: #4b5563; background: #fff; border: 1px solid var(--hairline, #e8e7e4); border-radius: 8px; padding: 6px 10px; cursor: pointer; opacity: 1; }
 .cust-btn-danger { color: #b42318; border-color: #f3c9c9; }
 .cust-btn:disabled { cursor: default; opacity: 1; }
 @media (min-width: 1100px) {
@@ -219,7 +219,7 @@ export default function CustomersPage() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="دوّري باسم أو موبايل أو محافظة"
-          style={{ minWidth: 0, width: "100%", maxWidth: 420, boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 }}
+          style={{ minWidth: 0, width: "100%", maxWidth: 420, boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 14 }}
         />
 
         {state === "ready" && !customers.length ? (

@@ -24,8 +24,8 @@ const GOVERNORATES = [
 type Body = { slug?: string; options?: { shipping?: Record<string, number>; [key: string]: unknown }; [key: string]: unknown };
 type Page = { id: string; headline: string | null; body?: Body };
 
-const FIELD: CSSProperties = { minWidth: 0, width: 76, boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 8, padding: "7px 8px", fontSize: 13, textAlign: "center" };
-const CHIP: CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
+const FIELD: CSSProperties = { minWidth: 0, width: 76, boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "7px 8px", fontSize: 13, textAlign: "center" };
+const CHIP: CSSProperties = { border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
 
 /** A typed rate: Arabic-Indic digits are what a merchant on an Arabic keyboard produces. */
 function readRate(value: string): number | null {
@@ -134,7 +134,7 @@ export default function ShippingPage() {
           <strong style={{ color: "#111827" }}>{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</strong>
           {state === "ready" ? <span>· {priced.length} بسعر · {free.length} شحن مجاني · {missing} بدون سعر</span> : null}
         </section>
-        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.7, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px" }}>
+        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.7, background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "10px 12px" }}>
           <strong style={{ color: "#111827" }}>٠ ج = شحن مجاني، وهو الافتراضي.</strong> لو سعر المنتجات شامل التوصيل، سيبيه ٠ وخلاص.
           اكتبي رقم لأي محافظة تحبي تحسبي عليها شحن، وسيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض برسالة اسمها.
         </p>
@@ -145,7 +145,7 @@ export default function ShippingPage() {
             const rate = readRate(raw);
             const tone = raw === "" ? "#a11" : rate === 0 ? "#0b7a3b" : "#111827";
             return (
-              <li key={gov} style={{ display: "flex", alignItems: "center", gap: 8, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "8px 10px", fontSize: 13, minWidth: 0 }} data-ship-row>
+              <li key={gov} style={{ display: "flex", alignItems: "center", gap: 8, background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "8px 10px", fontSize: 13, minWidth: 0 }} data-ship-row>
                 <span style={{ fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{gov}</span>
                 <input
                   value={raw}

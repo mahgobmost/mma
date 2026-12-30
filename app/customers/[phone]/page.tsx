@@ -97,7 +97,7 @@ export default function CustomerPage() {
 
         {latest ? (
           <>
-            <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
+            <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 10 }}>
               <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 18 }}>{latest.name}</strong>
                 <span dir="ltr" style={{ fontSize: 14, color: "#4b5563" }}>{latest.phone}</span>
@@ -116,7 +116,7 @@ export default function CustomerPage() {
               </p>
             </section>
 
-            <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, overflow: "hidden" }}>
+            <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, overflow: "hidden" }}>
               <header style={{ padding: "12px 16px", borderBottom: "1px solid #eef0f2", fontSize: 14, fontWeight: 800 }}>
                 أوردرات {latest.name} · {orders.length}
               </header>

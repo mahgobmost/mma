@@ -110,7 +110,7 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
         <span style={{ fontSize: 11, color: "#5a6472" }}>{open ? "▲" : "▼"}</span>
       </button>
       {open ? (
-        <div style={{ marginTop: 6, border: "1px solid #e5e8ee", borderRadius: 8, background: "#fff" }}>
+        <div style={{ marginTop: 6, border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, background: "#fff" }}>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`ابحثي في ${total} خط…`} style={{ width: "100%", padding: 8, border: "none", borderBottom: "1px solid #eef1f6", font: "inherit", boxSizing: "border-box" }} />
           <div ref={listRef} style={{ maxHeight: "min(52vh, 420px)", overflow: "auto" }}>
             {matches.map((font) => (
@@ -2256,7 +2256,7 @@ export default function StudioPage() {
         )}
         {paletteOpen && (
           <div style={{ position: "fixed", inset: 0, background: "rgba(10,18,32,.35)", zIndex: 60, display: "flex", justifyContent: "center", alignItems: "flex-start", paddingTop: 80 }} onClick={() => setPaletteOpen(false)}>
-            <div style={{ width: 420, maxWidth: "92vw", background: "#fff", borderRadius: 14, padding: 12, boxShadow: "0 20px 60px rgba(0,0,0,.25)" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ width: 420, maxWidth: "92vw", background: "#fff", borderRadius: 12, padding: 12, boxShadow: "0 20px 60px rgba(0,0,0,.25)" }} onClick={(e) => e.stopPropagation()}>
               <input
                 autoFocus
                 value={paletteQuery}
@@ -2304,7 +2304,7 @@ export default function StudioPage() {
           <button
             type="button"
             onClick={() => save()}
-            style={{ width: "100%", height: 44, borderRadius: 14, border: "none", background: "#22C55E", color: "#fff", font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
+            style={{ width: "100%", height: 44, borderRadius: 12, border: "none", background: "#22C55E", color: "#fff", font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
           >
             حفظ
           </button>
@@ -2359,7 +2359,7 @@ export default function StudioPage() {
         {dropZone("start", "أضف قسمًا ثابت أعلى الهيدر")}
         <div
           ref={previewRef}
-          style={{ background: "#fff", borderRadius: 14, padding: narrow ? 0 : 10, overflowX: narrow || frozenScale || zoom !== null ? "auto" : "hidden", overflowY: "hidden" }}
+          style={{ background: "#fff", borderRadius: 12, padding: narrow ? 0 : 10, overflowX: narrow || frozenScale || zoom !== null ? "auto" : "hidden", overflowY: "hidden" }}
         >
           {(() => {
             const frameHeight = 760;
@@ -2383,7 +2383,7 @@ export default function StudioPage() {
               transformOrigin: "top left",
             } as const;
             return (
-              <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid #e5e8ee", background: "#fff" }}>
+              <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid var(--hairline, #e8e7e4)", background: "#fff" }}>
                 {shownSrc ? (
                   <iframe src={`/api/landing/preview?${shownSrc}`} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
                 ) : (
@@ -2523,7 +2523,7 @@ export default function StudioPage() {
           };
           const undoStack = undoField ? (undos.current[undoField] ?? []) : [];
           return (
-            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid #e5e8ee", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
+            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid var(--hairline, #e8e7e4)", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
               <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
                 <strong style={{ fontSize: 15 }}>{block.label}{drawerBlock.includes("#") ? ` · نسخة ${drawerBlock.split("#")[1]}` : ""}</strong>
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>

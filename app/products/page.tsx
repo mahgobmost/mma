@@ -93,7 +93,7 @@ export default function ProductsPage() {
         ) : null}
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
           {rows.map((product) => (
-            <li key={product.id} style={{ display: "grid", gap: 0, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 12 }}>
+            <li key={product.id} style={{ display: "grid", gap: 0, background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               {product.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -109,7 +109,7 @@ export default function ProductsPage() {
                 <button
                   type="button"
                   onClick={() => setOpenId(openId === product.id ? null : product.id)}
-                  style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151", minWidth: 0 }}
+                  style={{ background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151", minWidth: 0 }}
                   data-variants-toggle
                 >
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
@@ -130,14 +130,14 @@ export default function ProductsPage() {
                     }}
                     placeholder="مثال: عروض · جديد"
                     maxLength={40}
-                    style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, minWidth: 180 }}
+                    style={{ border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, minWidth: 180 }}
                   />
                 </label>
                 <button
                   type="button"
                   onClick={() => void saveCollection(product)}
                   disabled={busy === product.id}
-                  style={{ fontSize: 12, fontWeight: 700, color: "#111827", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 10px", cursor: busy === product.id ? "default" : "pointer", opacity: 1 }}
+                  style={{ fontSize: 12, fontWeight: 700, color: "#111827", background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", cursor: busy === product.id ? "default" : "pointer", opacity: 1 }}
                 >
                   {busy === product.id ? "…" : "احفظي المجموعة"}
                 </button>

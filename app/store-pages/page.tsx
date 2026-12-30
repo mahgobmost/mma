@@ -16,8 +16,8 @@ type Body = {
 };
 type Page = { id: string; headline: string | null; body?: Body };
 
-const AREA: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 13.5, lineHeight: 1.9, minHeight: 120, fontFamily: "inherit" };
-const FIELD: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "9px 12px", fontSize: 13.5 };
+const AREA: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 13.5, lineHeight: 1.9, minHeight: 120, fontFamily: "inherit" };
+const FIELD: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "9px 12px", fontSize: 13.5 };
 
 export default function StorePagesScreen() {
   const [page, setPage] = useState<Page | null>(null);
@@ -102,7 +102,7 @@ export default function StorePagesScreen() {
   return (
     <Shell title="صفحات المتجر">
       <div style={{ display: "grid", gap: 16 }}>
-        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.8, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px" }}>
+        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.8, background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "10px 12px" }}>
           لو سبتي الخانة فاضية، الصفحة بتتكتب من بيانات المتجر نفسها (اسم البراند · عدد المنتجات · جدول الشحن) — مفيش كلام مخترع.
           أي كلمة تكتبيها هنا هي اللي تظهر بدل الافتراضي.
           {slug ? <> · الصفحات على <a href={`/s/${slug}/pages/about`} target="_blank" rel="noreferrer" style={{ color: "#111827", fontWeight: 700 }}>المتجر الحقيقي</a>.</> : null}

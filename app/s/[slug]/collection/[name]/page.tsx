@@ -70,7 +70,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
         </section>
         <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
           {rows.map((product) => (
-            <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: 14, overflow: "hidden", background: theme.card, display: "grid" }}>
+            <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: 12, overflow: "hidden", background: theme.card, display: "grid" }}>
               {product.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={product.image_url} alt={product.name} style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", display: "block" }} />

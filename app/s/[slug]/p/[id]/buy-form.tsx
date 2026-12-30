@@ -89,7 +89,7 @@ export default function BuyForm({
 
   if (done) {
     return (
-      <div style={{ border: "1px solid #b4e3c0", background: "#f1fdf4", borderRadius: 14, padding: 16 }}>
+      <div style={{ border: "1px solid #b4e3c0", background: "#f1fdf4", borderRadius: 12, padding: 16 }}>
         <strong style={{ display: "block", fontSize: 17 }}>وصلنا أوردرك</strong>
         <p style={{ margin: "8px 0 0", fontSize: 14 }}>
           رقم الأوردر <strong>{done.number}</strong> · الإجمالي <strong>{egp(done.total, currency)}</strong> · الدفع عند الاستلام.
@@ -116,7 +116,7 @@ export default function BuyForm({
         event.preventDefault();
         void submit();
       }}
-      style={{ display: "grid", gap: 10, border: "1px solid #e5e8ee", borderRadius: 14, padding: 16, background: "#fff", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
+      style={{ display: "grid", gap: 10, border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, background: "#fff", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
     >
       <strong style={{ fontSize: 16 }}>اطلبي بالدفع عند الاستلام</strong>
       <span style={{ fontSize: 13, color: "#5a6472" }}>

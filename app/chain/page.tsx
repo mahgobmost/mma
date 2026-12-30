@@ -80,7 +80,7 @@ function Chain() {
             const hasMissing = row ? /المعلومات الناقصة/.test(row.body) : false;
             const completeRow = hasRisks && hasMissing;
             return (
-              <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 14 }}>
+              <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 12 }}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold">{toArabicDigits(String(i + 1))}. {step.title}</h3>
                   {row ? (
@@ -103,7 +103,7 @@ function Chain() {
             const row = byStep.get(step.key);
             if (!row) return null;
             return (
-              <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 14 }}>
+              <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 12 }}>
                 <h3 className="text-sm font-semibold">{step.title}</h3>
                 <p className="mt-1 text-xs"><span className="text-muted">النقد: </span>{toArabicDigits(plain(row.critique ?? "—"))}</p>
                 <div className="mt-2 text-xs">

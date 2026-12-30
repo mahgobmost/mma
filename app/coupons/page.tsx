@@ -29,7 +29,7 @@ type Coupon = {
 // A field and its label. `minWidth: 0` is the load-bearing part: an input's intrinsic width is about
 // twenty characters, and a grid cell that refuses to go narrower than its content pushes the whole
 // page wider than the screen — which is exactly what the first screenshot of this screen showed.
-const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 14 };
+const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 14 };
 const LABEL: CSSProperties = { display: "grid", gap: 6, fontSize: 13, minWidth: 0 };
 
 const KIND_LABEL: Record<Kind, string> = {
@@ -151,7 +151,7 @@ export default function CouponsPage() {
         {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>{error}</p> : null}
         {note ? <p style={{ fontSize: 14, fontWeight: 700, color: note.includes("فشل") || note.includes("لازم") ? "#a11" : "#1f3b2c" }}>{note}</p> : null}
 
-        <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+        <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
           <strong style={{ fontSize: 15 }}>كوبون جديد</strong>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 10 }}>
             <label style={LABEL}>
@@ -198,7 +198,7 @@ export default function CouponsPage() {
         {rows.length ? (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
             {rows.map((row) => (
-              <li key={row.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+              <li key={row.id} style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
                 <strong style={{ fontSize: 15, letterSpacing: "0.5px" }}>{row.code}</strong>
                 <span style={{ fontSize: 13, color: "#4b5563" }}>{ruleOf(row)}</span>
                 <span style={{ fontSize: 12, color: "#6b7280" }}>

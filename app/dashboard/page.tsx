@@ -146,7 +146,7 @@ export default function DashboardPage() {
   };
 
   const card = (label: string, value: string, note?: string) => (
-    <div style={{ background: "#fff", borderRadius: 14, padding: 14, border: "1px solid #e5e8ee", minWidth: 150 }}>
+    <div style={{ background: "#fff", borderRadius: 12, padding: 14, border: "1px solid var(--hairline, #e8e7e4)", minWidth: 150 }}>
       <div style={{ fontSize: 12, color: "#5a6472" }}>{label}</div>
       <div style={{ fontSize: 24, fontWeight: 800, margin: "4px 0" }}>{value}</div>
       {note && <div style={{ fontSize: 11, color: "#5a6472" }}>{note}</div>}
@@ -194,7 +194,7 @@ export default function DashboardPage() {
           </div>
 
           {stats ? (
-            <div style={{ background: "#fff", borderRadius: 14, padding: 12, border: "1px solid #e5e8ee", overflowX: "auto" }}>
+            <div style={{ background: "#fff", borderRadius: 12, padding: 12, border: "1px solid var(--hairline, #e8e7e4)", overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ color: "#5a6472", textAlign: "right" }}>
@@ -219,7 +219,7 @@ export default function DashboardPage() {
           )}
 
           {/* The last few orders, so whoever opens the board sees their actual work and not only totals. */}
-          <div style={{ background: "#fff", borderRadius: 14, padding: 12, border: "1px solid #e5e8ee", marginTop: 14, overflowX: "auto" }}>
+          <div style={{ background: "#fff", borderRadius: 12, padding: 12, border: "1px solid var(--hairline, #e8e7e4)", marginTop: 14, overflowX: "auto" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
               <strong style={{ fontSize: 14 }}>آخر الأوردرات</strong>
               <a href="/orders" style={{ fontSize: 12, color: "#0b63ce", marginInlineStart: "auto" }}>كل الأوردرات →</a>

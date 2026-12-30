@@ -16,8 +16,8 @@ import { supabase } from "@/lib/supabase";
 type Variant = { id: string; label: string; price: number | null; stock: number | null; position: number; active: boolean };
 type Draft = Variant & { isNew?: boolean; removed?: boolean };
 
-const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 8, padding: "8px 10px", fontSize: 14 };
-const SMALL: CSSProperties = { background: "none", border: "1px solid #e5e7eb", borderRadius: 8, padding: "4px 8px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151" };
+const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "8px 10px", fontSize: 14 };
+const SMALL: CSSProperties = { background: "none", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "4px 8px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151" };
 
 const numOrNull = (value: string): number | null => {
   const clean = value.trim().replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
@@ -107,7 +107,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
   const active = drafts.filter((row) => !row.removed);
 
   return (
-    <div style={{ display: "grid", gap: 10, borderTop: "1px solid #e5e7eb", marginTop: 10, paddingTop: 12 }} data-variants-editor>
+    <div style={{ display: "grid", gap: 10, borderTop: "1px solid var(--hairline, #e8e7e4)", marginTop: 10, paddingTop: 12 }} data-variants-editor>
       <p style={{ margin: 0, fontSize: 12, color: "#6b7280", lineHeight: 1.6 }}>
         الخيارات اللي العميل يختار منها (مقاس، لون، عبوة) — بلا حد أقصى. سعر فاضي = سعر المنتج
         {productPrice === null ? "" : ` (${Math.round(productPrice)})`}. عدد فاضي = مش بنعدّه؛ <strong>0</strong> = خلص.

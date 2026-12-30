@@ -170,7 +170,7 @@ export default function ThemesPage() {
               const theme = THEMES[id];
               const active = id === chosen;
               return (
-                <li key={id} style={{ background: "#fff", border: `1px solid ${active ? theme.accent : "#e5e7eb"}`, borderRadius: 14, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none" }}>
+                <li key={id} style={{ background: "#fff", border: `1px solid ${active ? theme.accent : "#e5e7eb"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none" }}>
                   <ThemePreview theme={theme} brand={brand} />
                   <div style={{ padding: "12px 14px 14px", display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -204,7 +204,7 @@ export default function ThemesPage() {
         ) : null}
 
         {state === "ready" ? (
-          <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+          <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
               <strong style={{ fontSize: 15 }}>تخصيص {THEMES[chosen].name}</strong>
               <span style={{ fontSize: 12, color: "#6b7280" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
@@ -223,14 +223,14 @@ export default function ThemesPage() {
                         onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
                         rows={2}
                         dir="ltr"
-                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 13, background: "#fff", resize: "vertical" }}
+                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 13, background: "#fff", resize: "vertical" }}
                       />
                     ) : (
                       <input
                         type={field.kind === "colour" ? "color" : "number"}
                         value={String(value)}
                         onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
-                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "#fff" }}
+                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "#fff" }}
                       />
                     )}
                     {field.hint ? <span style={{ fontSize: 11, color: "#9ca3af" }}>{field.hint}</span> : null}
@@ -242,13 +242,13 @@ export default function ThemesPage() {
               <button type="button" onClick={() => void saveOverrides()} style={{ background: "#1f3b2c", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 احفظي التخصيص
               </button>
-              <button type="button" onClick={exportTheme} style={{ background: "#fff", color: "#111", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+              <button type="button" onClick={exportTheme} style={{ background: "#fff", color: "#111", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 صدّري الثيم كملف
               </button>
               <button
                 type="button"
                 onClick={() => setOverrides({})}
-                style={{ background: "#fff", color: "#6b7280", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+                style={{ background: "#fff", color: "#6b7280", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
               >
                 رجّعي الأصل
               </button>
@@ -260,7 +260,7 @@ export default function ThemesPage() {
                   value={importText}
                   onChange={(event) => setImportText(event.target.value)}
                   placeholder='{"theme":"impact","overrides":{"accent":"#d40000"}}'
-                  style={{ minHeight: 90, minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, fontSize: 13, direction: "ltr" }}
+                  style={{ minHeight: 90, minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: 10, fontSize: 13, direction: "ltr" }}
                 />
                 <button type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                   طبّقي الملف
