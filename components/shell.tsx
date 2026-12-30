@@ -68,7 +68,7 @@ const ICONS: Record<string, React.ReactNode> = {
 
 // One rail item: an icon, the name, and — when it is the screen you are on — a light fill with a
 // green bar on the edge. The bar is what the eye catches first, so the current place is never a guess.
-function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
+function RailLink({ item, active, onClick, count }: { item: { href: string; label: string }; active: boolean; onClick?: () => void; count?: number }) {
   return (
     <Link
       href={`${item.href}/`}
@@ -94,6 +94,27 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{ICONS[item.href] ?? ICONS["/dashboard"]}</svg>
       </span>
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+      {count && count > 0 ? (
+        <span
+          style={{
+            marginInlineStart: "auto",
+            minWidth: 20,
+            height: 20,
+            padding: "0 6px",
+            borderRadius: 999,
+            background: "var(--accent)",
+            color: "var(--on-accent)",
+            fontSize: 11,
+            fontWeight: 700,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          {count > 99 ? "99+" : count}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -105,6 +126,20 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   const [email, setEmail] = useState("");
 
   useEffect(() => { setOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const sb = supabase();
+      const [pending, failed] = await Promise.all([
+        sb.from("approvals").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        sb.from("jobs").select("id", { count: "exact", head: true }).eq("status", "failed"),
+      ]);
+      if (!alive) return;
+      setCounts({ approvals: pending.count ?? 0, failed: failed.count ?? 0 });
+    })().catch(() => undefined);
+    return () => { alive = false; };
+  }, [pathname]);
   useEffect(() => {
     supabase().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
   }, []);
@@ -120,6 +155,9 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   }
 
   const [query, setQuery] = useState("");
+  // Two numbers a merchant should never have to go looking for: approvals waiting on her, and work
+  // that stopped. Read once on mount and on each navigation, not polled.
+  const [counts, setCounts] = useState<{ approvals: number; failed: number }>({ approvals: 0, failed: 0 });
   const [folded, setFolded] = useState<Record<string, boolean>>({});
 
   const rail = (onNavigate?: () => void, showBrand = true) => (
@@ -201,6 +239,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                       item={item}
                       active={isStage(pathname, item.href) || pathname.startsWith(`${item.href}/`) || pathname === item.href}
                       onClick={onNavigate}
+                      count={item.href === "/approvals" ? counts.approvals : item.href === "/queue" ? counts.failed : undefined}
                     />
                   ))
                 : null}
