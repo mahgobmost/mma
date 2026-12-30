@@ -163,6 +163,9 @@ function NewOrderPage() {
               سعر الوحدة (ج.م)
               <input className="field-input" type="number" min={0} inputMode="decimal" dir="ltr" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
               {errors.unit && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.unit}</span>}
+              {!errors.unit && draft.unit.trim() === "" && (
+                <span className="text-muted" style={{ fontSize: 11, fontWeight: 400 }}>اكتب سعر الوحدة عشان الإجمالي يتحسب</span>
+              )}
             </label>
           </div>
           <label className="text-xs" style={{ fontWeight: 700 }}>
@@ -183,7 +186,7 @@ function NewOrderPage() {
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
               <span>الإجمالي</span>
-              <span dir="ltr">{total === null ? "اكتب سعر الوحدة" : `${total.toLocaleString("en-US")} ج.م`}</span>
+              <span dir="ltr">{total === null ? "—" : `${total.toLocaleString("en-US")} ج.م`}</span>
             </div>
           </div>
           <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "بيسجّل…" : "سجّل الأوردر"}</button>
