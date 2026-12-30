@@ -6,12 +6,13 @@
 // needs a person gets one button that puts it back in the queue.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { rejectionReason, stageStatusLabel } from "@/lib/runs/stage-labels";
 import { spread, type Spread } from "@/lib/runs/spread";
+import { Button, EmptyState } from "@/components/ui/kit";
 
 type Verdict = { rubric?: string; percent?: number; average?: number; dimensions?: Record<string, number>; notes?: string[]; judged?: boolean };
 
@@ -36,6 +37,7 @@ type RunRow = { id: string; status: string; started_at: string | null; finished_
 
 function RunDetail() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = typeof params?.id === "string" ? params.id : "";
   const [run, setRun] = useState<RunRow | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);
@@ -49,8 +51,13 @@ function RunDetail() {
   const [recent, setRecent] = useState<Record<number, Spread>>({});
   const [runSpread, setRunSpread] = useState<Spread | null>(null);
 
+  // `/runs/new` (and any hand-typed id) used to go straight into a uuid filter, and PostgREST
+  // answered with `invalid input syntax for type uuid: "new"` printed raw on the page. An id that
+  // cannot be a run id is a missing run, and the screen says so in words.
+  const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
   const load = useCallback(async () => {
-    if (!id) return;
+    if (!id || !validId) return;
     const sb = supabase();
     const runRead = await sb.from("runs").select("id,status,started_at,finished_at,project_id").eq("id", id).maybeSingle();
     if (runRead.error) {
@@ -114,7 +121,7 @@ function RunDetail() {
         setRunSpread(spread(runAverages));
       }
     }
-  }, [id]);
+  }, [id, validId]);
 
   useEffect(() => {
     void load();
@@ -146,7 +153,15 @@ function RunDetail() {
         <Link href="/runs" className="text-xs" style={{ display: "inline-block", marginBottom: 10 }}>→ كل الرنات</Link>
         {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
         {note && <p className="text-xs text-muted mb-2">{note}</p>}
-        {!run && !error && <p className="text-sm text-muted">بيحمّل…</p>}
+        {!validId && (
+          <EmptyState
+            art="generic"
+            title="مفيش رن بالرقم ده"
+            description="الرابط مش رقم رن. افتحي قايمة الرنات واختاري واحد منها، أو اعملي رن جديد من شاشة التشغيل."
+            action={<Button onClick={() => router.push("/runs")}>كل الرنات</Button>}
+          />
+        )}
+        {validId && !run && !error && <p className="text-sm text-muted">بيحمّل…</p>}
         {run && (
           <div style={{ display: "grid", gap: 10 }}>
             <div className="card" style={{ padding: 12, border: "1px solid var(--border)", borderRadius: 12 }}>

@@ -1042,8 +1042,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 /* Stat tiles, shared: one row of equal tiles on a desk, three across on a phone.
    Same shape the security page uses, so two screens never show two tile systems. */
 .kit-tiles { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+/* A phone gets one tile per row: three 109px tiles cannot hold a value like «مش مقروءة»
+   and pushed /bi to 413px with the right edge cut. The value wraps, the card never widens. */
 @media (max-width: 640px) {
-  .kit-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .kit-tiles > div { padding: 12px 10px; }
+  .kit-tiles { grid-template-columns: 1fr; }
+  .kit-tiles > div { padding: 12px 14px; }
   .kit-tiles strong { font-size: var(--text-2xl); }
 }
+.kit-card { min-width: 0; }
+.kit-tiles strong, .kit-tiles span { overflow-wrap: anywhere; }

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { buildPlan, goalFieldLabels, planErrors, type Plan, type PlanGoal } from "@/lib/plan/plan";
 
@@ -125,7 +126,7 @@ function PlanPage() {
       title="خطة المشروع"
       actions={projectId ? <Link href={`/run/?id=${projectId}`} className="btn btn-quiet">افتح التشغيل</Link> : null}
     >
-      {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
+      {!projectId && <ProjectPicker basePath="/plan" title="خطة المشروع" description="الخطة بتتبني لمشروع واحد. اختاري المشروع وهنفتح خطته." />}
       {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
 

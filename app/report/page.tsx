@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { supabase } from "@/lib/supabase";
+import { ProjectPicker } from "@/components/project-picker";
 
 function ReportView() {
   const params = useSearchParams();
@@ -22,10 +23,8 @@ function ReportView() {
   const frame = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
-    if (!rawId) {
-      setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>.");
-      return;
-    }
+    // No id is not an error: it is the rail opening the screen. The picker below is the way in.
+    if (!rawId) return;
     let alive = true;
     (async () => {
       const sb = supabase();
@@ -73,6 +72,18 @@ function ReportView() {
       alive = false;
     };
   }, [rawId]);
+
+  if (!rawId) {
+    // The rail opens this screen with no project on the link. A picker is the way in; the old line
+    // («اللينك ناقص») read like a bug and led nowhere.
+    return (
+      <div style={{ minHeight: "100vh", background: "var(--surface-page)", padding: "var(--space-6) var(--space-4)" }}>
+        <div style={{ maxWidth: 720, margin: "0 auto" }}>
+          <ProjectPicker basePath="/report" title="تقرير المشروع" description="التقرير بيتطلع لمشروع واحد. اختاري المشروع." />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col">

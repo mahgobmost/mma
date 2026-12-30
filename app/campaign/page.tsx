@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
 
@@ -39,10 +40,8 @@ function CampaignView() {
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
-    if (!projectId) {
-      setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>.");
-      return;
-    }
+    // No id is not an error: it is the rail opening the screen. The picker below is the way in.
+    if (!projectId) return;
     const { data: session } = await supabase().auth.getSession();
     const token = session.session?.access_token;
     if (!token) {
@@ -68,6 +67,7 @@ function CampaignView() {
 
   return (
     <Shell title={data?.product ? `الحملة — ${data.product}` : "الحملة"}>
+      {!projectId && <ProjectPicker basePath="/campaign" title="الحملة" description="الحملة بتتقرا لمشروع واحد. اختاري المشروع." />}
       {error && <p className="rounded-xl border border-line px-3 py-2 text-sm" style={{ background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
       {!data && !error && <p className="text-sm text-muted">بقرا الحملة…</p>}
 

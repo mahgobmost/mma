@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import {
   TREE_ORDER,
@@ -119,7 +120,7 @@ function ReasoningPage() {
 
   return (
     <Shell title="شجرة التفكير">
-      {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
+      {!projectId && <ProjectPicker basePath="/reasoning" title="شجرة التفكير" description="الشجرة بتتبني من مراحل رن مشروع واحد. اختاري المشروع." />}
       {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
       {loading && <p className="text-sm text-muted">بيتحمّل…</p>}
       {!loading && projectId && (
