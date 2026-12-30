@@ -1,0 +1,94 @@
+// One shelf of products, the way the reference shop lays them out.
+//
+// A section title in small tracked capitals, a rule of whitespace under it, then a grid of pictures
+// with the name and the price beneath — no border, no shadow, no card. The quick add sits on the
+// picture itself, so the shelf is a row of products and not a row of boxes.
+import Link from "next/link";
+import { egp, shownPrice } from "../../lib/store/money";
+import { TITLE_GAP, sectionPad, type StoreTheme } from "../../lib/store/themes";
+import { storePath } from "../../lib/store/slice";
+import { Eyebrow } from "./shell";
+import { ProductImage } from "./product-image";
+import { QuickAdd } from "./quick-add";
+
+export type ShelfProduct = {
+  id: string;
+  name: string;
+  price: number | null;
+  sale_price?: number | null;
+  displayed_price?: number | null;
+  currency: string | null;
+  image_url: string | null;
+  created_at?: string | null;
+};
+
+export function Shelf({
+  title,
+  items,
+  slug,
+  theme,
+  id,
+  viewAllHref,
+  viewAllLabel,
+}: {
+  title: string;
+  items: ShelfProduct[];
+  slug: string;
+  theme: StoreTheme;
+  id?: string;
+  viewAllHref?: string;
+  viewAllLabel?: string;
+}) {
+  if (!items.length) return null;
+  return (
+    <section id={id} style={{ padding: sectionPad(true) }}>
+      <Eyebrow theme={theme}>{title}</Eyebrow>
+      <ul
+        className="st-grid"
+        style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}
+      >
+        {items.map((product) => {
+          const shown = shownPrice(product);
+          const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
+          return (
+            <li key={product.id} className="st-tile">
+              <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+                <div className="st-tile-media">
+                  <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" />
+                  {fresh ? (
+                    <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 9, fontWeight: 700, letterSpacing: 1.4, padding: "3px 7px", textTransform: "uppercase", borderRadius: 4 }}>
+                      New
+                    </span>
+                  ) : null}
+                  {shown === null ? null : (
+                    <div className="st-tile-add">
+                      <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
+                    </div>
+                  )}
+                </div>
+                <div style={{ padding: "10px 0 0" }}>
+                  <strong className="st-tile-name st-display">{product.name}</strong>
+                  <span className="st-tile-price st-num">{shown === null ? "Price not set" : egp(shown, product.currency ?? "EGP")}</span>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {viewAllHref ? (
+        <div style={{ display: "flex", justifyContent: "flex-start", marginTop: 24 }}>
+          <Link
+            href={viewAllHref}
+            style={{
+              display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 28px",
+              border: `1px solid ${theme.ink}`, color: theme.ink, background: "transparent",
+              fontFamily: theme.fontDisplay, fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", textDecoration: "none",
+            }}
+          >
+            {viewAllLabel ?? "View all"}
+          </Link>
+        </div>
+      ) : null}
+    </section>
+  );
+}

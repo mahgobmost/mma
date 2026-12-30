@@ -13,7 +13,7 @@ import { StorePixels } from "../../../components/store/pixels";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
-import { sectionPad } from "../../../lib/store/themes";
+import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
 import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
@@ -21,8 +21,9 @@ import { StoreSections } from "../../../components/store/sections";
 import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
 import { ProductImage } from "../../../components/store/product-image";
+import { Shelf } from "../../../components/store/shelf";
 import { QuickAdd } from "../../../components/store/quick-add";
-import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
+import { NO_REVIEWS_LINE, allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,14 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       }
     : null;
 
+  // One tile per room, each with a different picture from the shelf — two tiles showing the same
+  // photo would read as a mistake, not as two rooms.
+  const shelfPhotos = rows.map((row) => row.image_url).filter((url): url is string => Boolean(url));
+  const groupTiles = groups.slice(0, 2).map((name, index) => {
+    const image = shelfPhotos[index] ?? shelfPhotos[0];
+    return image ? { name, image } : null;
+  }).filter((tile): tile is { name: string; image: string } => tile !== null);
+
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
   const faqs = storeFaqs(sectionInput);
@@ -115,97 +124,51 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         line={heroLine}
       />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
-        {/* The opening screen, in the composition this theme asks for. It sits outside <main> so a
-            band theme can run edge to edge instead of floating in white strips. */}
-        <section id="products" style={{ padding: sectionPad(true) }}>
-          <Eyebrow theme={theme}>Products</Eyebrow>
-          {products.error ? (
-            <p style={{ color: theme.ink, fontWeight: 700, marginTop: 12 }}>! Could not load the products — try refreshing the page.</p>
-          ) : null}
-          {!rows.length && !products.error ? (
-            /* The visitor is not the owner. «زامني المتجر من البراند برين» is an instruction to the
-               merchant, printed to a shopper who has no such button. A shopper gets a neutral line;
-               the owner's own screens (/products) carry the instruction. */
-            <p style={{ marginTop: 12, fontSize: 14, color: theme.muted }}>The shop is getting ready — products appear here shortly.</p>
-          ) : null}
-          {/* A grid that assumes a full row leaves half the page empty for a shop with two products.
-              One product gets a single wide card, two get a pair, three or more get the usual grid. */}
-          <ul
-            style={{
-              listStyle: "none",
-              padding: 0,
-              // One card size for one product or twelve: a shop with a single product used to stretch its
-              // card across half the screen, which reads as a page still loading. 260px is a product
-              // picture at a phone's width, and the row fills itself as the catalogue grows.
-              margin: "18px auto 0",
-              justifyItems: "stretch",
-            }}
-            className="st-grid"
-          >
-            {rows.map((product) => (
-              <li key={product.id} className="st-tile">
-                {/* «New» is a fact about the row, not a marketing claim: a product added in the last
-                    fortnight. Nothing here invents «best seller» — that needs order history we can count. */}
-                <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                  <div className="st-tile-media">
-                    <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="2px" />
-                    {(() => {
-                      const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
-                      if (!fresh) return null;
-                      return (
-                        <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.accent, color: theme.accentInk, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", textTransform: "uppercase" }}>New</span>
-                      );
-                    })()}
-                    {shownPrice(product) === null ? null : (
-                      <div className="st-tile-add">
-                        <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ padding: "12px 2px 0" }}>
-                    <strong className="st-tile-name st-display">{product.name}</strong>
-                    <span className="st-tile-price st-num">
-                      {shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {rows.length ? (
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 26 }}>
-              <Link
-                href={viewAllHref}
-                style={{
-                  display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 46, padding: "0 34px",
-                  border: `1px solid ${theme.accent}`, color: theme.accent, borderRadius: theme.button.radius,
-                  fontFamily: theme.fontDisplay, fontSize: 12, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", textDecoration: "none",
-                }}
-              >
-                {firstGroup ? `View all ${firstGroup}` : "View all"}
-              </Link>
-            </div>
-          ) : null}
+        {products.error ? (
+          <p style={{ color: theme.ink, fontWeight: 700, marginTop: 24 }}>! Could not load the products — try refreshing the page.</p>
+        ) : null}
+        {!rows.length && !products.error ? (
+          /* The visitor is not the owner. The owner's own screens carry the instruction; a shopper gets
+             a neutral line. */
+          <p style={{ marginTop: 24, fontSize: 14, color: theme.muted }}>The shop is getting ready — products appear here shortly.</p>
+        ) : null}
+
+        {/* The reference shop's own order, top to bottom: new arrivals, then the pieces the merchant
+            wants to lead with, then the two rooms of the shop, then the whole shelf. Every title here
+            is one a cash-on-delivery shop can stand behind — «Most wanted» is her choice, not a sales
+            figure, and no count is printed anywhere. */}
+        <Shelf id="products" title="New arrivals" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `View all ${firstGroup}` : "View all"} />
+        <Shelf title="Most wanted" items={rows.slice(4, 8)} slug={slug} theme={theme} />
+
+        {groupTiles.length ? (
+          <section style={{ padding: sectionPad(true) }}>
+            <Eyebrow theme={theme}>Shop by room</Eyebrow>
+            <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+              {groupTiles.map((tile) => (
+                <li key={tile.name}>
+                  <Link href={storePath(slug, `collection/${encodeURIComponent(tile.name)}`)} style={{ display: "block", position: "relative", overflow: "hidden", textDecoration: "none", color: "#fff" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={tile.image} alt={tile.name} style={{ width: "100%", height: "clamp(220px, 30vw, 340px)", objectFit: "cover", display: "block" }} />
+                    <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(58,22,36,.72), rgba(58,22,36,.08))" }} />
+                    <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <Shelf title="The full shelf" items={rows} slug={slug} theme={theme} />
+
+        {/* Reviews: there is no reviews table behind this shop yet, so the block says so instead of
+            printing a rating nobody gave. */}
+        <section style={{ padding: sectionPad(true), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
+          <Eyebrow theme={theme}>Reviews</Eyebrow>
+          <p style={{ margin: `${TITLE_GAP} 0 0`, fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 2.6vw, 30px)", lineHeight: 1.35, maxWidth: "34ch", letterSpacing: "-0.02em" }}>
+            {NO_REVIEWS_LINE}
+          </p>
         </section>
       </main>
-      {editorial ? (
-        <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: "#fff" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={editorial.image} alt="" style={{ width: "100%", height: "clamp(280px, 46vw, 520px)", objectFit: "cover", display: "block" }} />
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(58,22,36,.78) 0%, rgba(58,22,36,.28) 55%, rgba(58,22,36,.08) 100%)" }} />
-          <div
-            style={{
-              position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 10,
-              maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px clamp(28px, 5vw, 56px)`,
-            }}
-          >
-            <h2 className="st-display" style={{ margin: 0, fontSize: "clamp(28px, 4.4vw, 54px)", lineHeight: 1.08, fontWeight: 400, letterSpacing: "-0.02em", maxWidth: "20ch" }}>
-              {editorial.title}
-            </h2>
-            {editorial.line ? <p style={{ margin: 0, fontSize: 16, lineHeight: 1.7, opacity: 0.92, maxWidth: "52ch" }}>{editorial.line}</p> : null}
-          </div>
-        </section>
-      ) : null}
       <StoreMarquee
         theme={theme}
         items={[
