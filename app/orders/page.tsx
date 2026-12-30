@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Button, PageHeader } from "@/components/ui/kit";
+import { Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { badgesOf } from "@/lib/orders/blocklist";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
 import { sheetDate } from "@/lib/orders/sheet";
@@ -679,7 +679,34 @@ function OrdersDesk() {
               {!loading && rows.length === 0 && (
                 <tr>
                   <td colSpan={9 - (showPay ? 0 : 1) - (showCountry ? 0 : 1)} className="eo-empty">
-                    {search ? `مفيش نتايج لـ«${search}».` : `مفيش طلبات في «${activeTab.label}».`}
+                    {/* An empty table says what is missing and offers the way out of it, instead of one
+                        grey sentence the reader has to interpret. */}
+                    <EmptyState
+                      title={search ? `مفيش نتايج لـ«${search}»` : `مفيش طلبات في «${activeTab.label}»`}
+                      description={search || filters.status || filters.payment || filters.from || filters.to ? "جرّبي تشيلي البحث أو الفلتر، أو وسّعي الفترة." : "أول طلب هيظهر هنا أول ما ييجي من المتجر."}
+                      action={
+                        search || filters.status || filters.payment || filters.from || filters.to ? (
+                          <Button
+                            kind="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setSearchDraft("");
+                              setSearch("");
+                              setFilters({ status: "", payment: "", from: "", to: "" });
+                              setDraft({ status: "", payment: "", from: "", to: "" });
+                              setTab("all");
+                              setPage(0);
+                            }}
+                          >
+                            شيلي البحث والفلتر
+                          </Button>
+                        ) : (
+                          <Link href="/orders/new" prefetch={false} style={{ textDecoration: "none" }}>
+                            <Button size="sm">إنشاء طلب</Button>
+                          </Link>
+                        )
+                      }
+                    />
                   </td>
                 </tr>
               )}
