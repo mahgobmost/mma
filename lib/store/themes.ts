@@ -53,7 +53,7 @@ export type StoreTheme = {
 // loads: IBM Plex Sans Arabic comes from the stylesheet in app/layout.tsx. Naming a font nobody
 // fetches is how a page ends up asking for a face the browser does not have and painting the
 // fallback, which reads as «the theme does not work».
-const ARABIC = '"Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif';
+const ARABIC = '"Bricolage Grotesque", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif';
 // Two faces, not one: the storefront sets its titles in Alexandria — a geometric Arabic display face
 // with real weight at 700 and 800 — and its paragraphs in IBM Plex Sans Arabic, which is drawn for
 // long reading at 16px. One face for both is what made the shop look like a form: the title and the
@@ -64,7 +64,7 @@ const ACCENT = "#c2185b";
 const PAPER = "#faf6f2";
 const CARD = "#fefbf8";
 const SOFT = "#fdf2f5";
-const DISPLAY = '"Playfair Display", "IBM Plex Sans Arabic", Georgia, "Times New Roman", serif';
+const DISPLAY = '"Bricolage Grotesque", "IBM Plex Sans Arabic", system-ui, sans-serif';
 
 export const THEMES: Record<ThemeId, StoreTheme> = {
   prestige: {
@@ -81,13 +81,13 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     accentInk: "#ffffff",
     radius: 2,
     gutter: 20,
-    maxWidth: 1180,
+    maxWidth: 1560,
     font: ARABIC,
     fontDisplay: DISPLAY,
     // Measured against the theme's own demo shop: a full-bleed picture hero with the words on it, four
     // cards across at 1440, tight leading, and small uppercase labels tracked wide.
-    h1: { size: 76, line: 1.04, weight: 400, letter: "-0.02em" },
-    h2: { size: 34, line: 1.18, weight: 400 },
+    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
+    h2: { size: 61, line: 1.02, weight: 400 },
     label: { size: 11, weight: 600, letter: "0.22em", transform: "uppercase" },
     body: { size: 16, line: 1.75 },
     header: "thin",
@@ -109,11 +109,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     accentInk: "#ffffff",
     radius: 2,
     gutter: 16,
-    maxWidth: 1320,
+    maxWidth: 1560,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 76, line: 1.04, weight: 400, letter: "-0.02em" },
-    h2: { size: 34, line: 1.18, weight: 400 },
+    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
+    h2: { size: 61, line: 1.02, weight: 400 },
     label: { size: 11, weight: 600, letter: "0.22em", transform: "uppercase" },
     body: { size: 16, line: 1.75 },
     header: "band",
@@ -135,11 +135,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     accentInk: "#ffffff",
     radius: 2,
     gutter: 22,
-    maxWidth: 1200,
+    maxWidth: 1560,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 72, line: 1.06, weight: 400, letter: "-0.02em" },
-    h2: { size: 34, line: 1.18, weight: 400 },
+    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
+    h2: { size: 61, line: 1.02, weight: 400 },
     label: { size: 11, weight: 600, letter: "0.22em", transform: "none" },
     body: { size: 16, line: 1.75 },
     header: "centered",
@@ -161,11 +161,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     accentInk: "#ffffff",
     radius: 2,
     gutter: 22,
-    maxWidth: 1120,
+    maxWidth: 1560,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 72, line: 1.06, weight: 400, letter: "-0.02em" },
-    h2: { size: 34, line: 1.18, weight: 400 },
+    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
+    h2: { size: 61, line: 1.02, weight: 400 },
     label: { size: 11, weight: 600, letter: "0.22em", transform: "none" },
     body: { size: 16, line: 1.75 },
     header: "thin",
@@ -190,11 +190,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     accentInk: "#ffffff",
     radius: 2,
     gutter: 24,
-    maxWidth: 1240,
+    maxWidth: 1560,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 76, line: 1.04, weight: 400, letter: "-0.02em" },
-    h2: { size: 34, line: 1.18, weight: 400 },
+    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
+    h2: { size: 61, line: 1.02, weight: 400 },
     label: { size: 11, weight: 600, letter: "0.22em", transform: "none" },
     body: { size: 16, line: 1.75 },
     header: "thin",
@@ -216,11 +216,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     accentInk: "#ffffff",
     radius: 2,
     gutter: 24,
-    maxWidth: 1160,
+    maxWidth: 1560,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 72, line: 1.06, weight: 400, letter: "-0.02em" },
-    h2: { size: 34, line: 1.18, weight: 400 },
+    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
+    h2: { size: 61, line: 1.02, weight: 400 },
     label: { size: 11, weight: 600, letter: "0.22em", transform: "uppercase" },
     body: { size: 16, line: 1.75 },
     header: "thin",

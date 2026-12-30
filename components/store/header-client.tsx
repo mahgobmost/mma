@@ -88,7 +88,7 @@ export default function StoreHeaderBar({
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
    covered, so a new section cannot arrive wearing the wrong voice. */
-.st-page{font-family:var(--st-body)}
+.st-page{font-family:var(--st-body);letter-spacing:-0.03em}
 .st-page h1,.st-page h2,.st-page h3,.st-page h4,.st-page .st-display{font-family:var(--st-display);font-synthesis-weight:none}
 .st-page .st-num{font-family:var(--st-num);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
 .st-page p,.st-page li{text-wrap:pretty}

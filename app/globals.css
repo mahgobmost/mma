@@ -138,6 +138,17 @@
 }
 
 
+/* The shopfront's type is the reference's type: Bricolage Grotesque, self-hosted, one family for the
+   titles, the prices, the buttons and the reading. Its tight tracking is what gives the shop its
+   editorial voice, so the family is set once here and never borrowed from a CDN at runtime. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/bricolage-latin.woff2") format("woff2");
+}
+
 /* The shopfront's own pair, for the English store: a high-contrast serif for the titles and the
    prices, and a clean neutral sans for everything read as text. Both ship from /fonts, so no page asks
    a font CDN for anything at runtime and no fallback is ever painted. Arabic glyphs still come from
