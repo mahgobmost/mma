@@ -914,7 +914,7 @@ const EO_CSS = `
   .eo-c-client { grid-column: 2 / 4; grid-row: 1; }
   /* The cell rule above outranks a bare class, so a hidden cell has to name the table too. */
   .eo-table td.eo-c-id { display: none; }
-  .eo-c-total { grid-column: 2; grid-row: 2; text-align: start; font-weight: 700; }
+  .eo-c-total { grid-column: 2; grid-row: 2; justify-self: end; text-align: start; font-weight: 700; }
   .eo-c-status { grid-column: 3; grid-row: 2; }
   /* Order number, customer and phone share the first line; the money and the status pill sit together
      on the second one. The reference's risk meter reads as a broken dashed line in Arabic, so the
