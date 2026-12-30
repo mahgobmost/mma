@@ -172,10 +172,17 @@ function BrandBrain() {
       setPullTone("bad"); setPullLine(line); setError(line);
       return;
     }
-    if (!url.trim() && pastedText.trim().length < 40) {
-      const line = pastedText.trim().length === 0
-        ? "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (٤٠ حرف على الأقل)."
-        : `النص اللي لصقته ${pastedText.trim().length} حرف — قصير على السحب. الصقي كلام الصفحة كامل، أو حطي اللينك.`;
+    // Text in the box is the merchant's answer, even when it is short: falling back to the project's
+    // pre-filled website then answered «الموقع رجّع 530» for the word «سيروم», which is a reply about
+    // a page she never asked to read. Short text gets a short answer about the text.
+    const typed = pastedText.trim();
+    if (typed.length > 0 && typed.length < 40) {
+      const line = `النص اللي لصقته ${typed.length} حرف — قصير على السحب. الصقي كلام الصفحة كامل (٤٠ حرف على الأقل)، أو امسحي النص واستخدمي لينك الموقع.`;
+      setPullTone("bad"); setPullLine(line); setError(line);
+      return;
+    }
+    if (!url.trim() && typed.length === 0) {
+      const line = "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (٤٠ حرف على الأقل).";
       setPullTone("bad"); setPullLine(line); setError(line);
       return;
     }
@@ -216,7 +223,11 @@ function BrandBrain() {
         return;
       }
       setPullTone("ok");
-      setPullLine(`اتسحب ${body.written} مقترح — ${body.filled} حقل اتأكد، ${body.missing} ناقص. راجعيهم تحت.`);
+      // The same numbers the list shows: what is waiting for her, and what went in by the page-quote
+      // rule. The line used to say «اتسحب ٩» beside a list of ١, which read as a miscount.
+      setPullLine(
+        `اتسحب ${body.written} مقترح: ${body.pendingReview ?? 0} مستني اعتمادك تحت، و${body.autoApproved ?? 0} اتعمد تلقائيًا (اقتباس حرفي من المصدر). ${body.missing} حقل المصدر مش بيقوله.`,
+      );
       setNotice(
         body.fromPastedText
           ? `اتسحب من النص اللي لصقته ${body.written} مقترح. ${body.missing} حقل النص مش بيقوله — مكتوبين تحت.`
