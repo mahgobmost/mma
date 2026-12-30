@@ -1,0 +1,140 @@
+// A whole cart, priced on the server: every line's price comes from the store's own row, the shipping
+// from the merchant's own rate, and the code from the coupon rules. Nothing the browser sent is money.
+//
+// The cart travels as ids and quantities only — see lib/store/cart — so a shopper cannot edit a price
+// into the form, and a product that went off sale between the cart and the order is refused by name.
+import { NextResponse } from "next/server";
+import { isConfigured } from "../../../../lib/config";
+import { publicReader } from "../../../../lib/landing/public-reader";
+import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/cart";
+import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
+import type { ShippingRates } from "../../../../lib/store/slice";
+
+export const dynamic = "force-dynamic";
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return fail(400, "bad_body", "الطلب مش JSON صالح.");
+  }
+  const slug = String(body.slug ?? "").trim();
+  const governorate = String(body.governorate ?? "").trim();
+  const name = String(body.name ?? "").trim();
+  const phone = String(body.phone ?? "").replace(/\s|-/g, "");
+  const address = String(body.address ?? "").trim();
+  const preview = body.preview === true;
+  const couponInput = normalizeCode(String(body.coupon ?? ""));
+  const lines = normalizeCart(body.items);
+  if (!slug) return fail(400, "missing_target", "مفيش متجر في الطلب.");
+  if (!lines.length) return fail(400, "empty_cart", "السلة فاضية.");
+  if (!preview) {
+    if (!name || !phone || !governorate || !address) return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
+    if (!/^0?1[0-9]{9}$/.test(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط.");
+  }
+  if (!governorate) return fail(400, "missing_governorate", "اختاري المحافظة عشان الشحن يتحسب.");
+
+  const sb = publicReader();
+  const page = await sb
+    .from("landing_pages")
+    .select("id,workspace_id,body")
+    .eq("body->>slug", slug)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (page.error) return fail(400, "store_read_failed", page.error.message);
+  const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
+  if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
+
+  const rates = store.body?.options?.shipping ?? {};
+  const rate = rates[governorate];
+  if (rate === undefined || !Number.isFinite(rate)) {
+    return fail(422, "no_rate", `مفيش سعر شحن مسجّل لمحافظة «${governorate}» — تتضاف من إعدادات الشحن.`);
+  }
+
+  const rows = await sb
+    .from("store_products")
+    .select("id,name,price")
+    .in("id", lines.map((line) => line.productId))
+    .eq("workspace_id", store.workspace_id);
+  if (rows.error) return fail(400, "product_read_failed", rows.error.message);
+  const prices = Object.fromEntries(
+    ((rows.data ?? []) as Array<{ id: string; name: string; price: number | null }>).map((row) => [row.id, { name: row.name, price: row.price }]),
+  );
+  const priced = priceCart(lines, prices, Number(rate));
+  if (!priced.ok) return fail(422, "cart_refused", priced.message);
+  const { pricing } = priced;
+
+  let coupon: CouponRow | null = null;
+  let discount = 0;
+  if (couponInput) {
+    const found = await sb
+      .from("coupons")
+      .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
+      .eq("workspace_id", store.workspace_id)
+      .ilike("code", couponInput)
+      .maybeSingle();
+    if (found.error) return fail(400, "coupon_read_failed", found.error.message);
+    coupon = (found.data as CouponRow | null) ?? null;
+    if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
+    const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
+    if (used.error) return fail(400, "coupon_read_failed", used.error.message);
+    const usedByPhone = phone ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length : 0;
+    const check = couponCheck(coupon, { goods: pricing.goods, shipping: pricing.shipping, now: new Date(), usedByPhone });
+    if (!check.ok) return fail(422, "coupon_refused", check.message);
+    discount = check.discount;
+  }
+  const total = Math.max(0, pricing.total - discount);
+
+  if (preview) {
+    return NextResponse.json({
+      ok: true,
+      preview: true,
+      goods: pricing.goods,
+      shipping: pricing.shipping,
+      discount,
+      total,
+      coupon: coupon?.code ?? null,
+      lines: pricing.lines.map((line) => ({ name: line.name, qty: line.qty, unit: line.unit, line: line.line })),
+    });
+  }
+
+  const inserted = await sb
+    .from("landing_orders")
+    .insert({
+      workspace_id: store.workspace_id,
+      landing_id: store.id,
+      name,
+      phone,
+      governorate,
+      address,
+      bundle: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
+      total,
+      status: "new",
+    })
+    .select("id")
+    .maybeSingle();
+  if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
+  const id = (inserted.data as { id?: string } | null)?.id ?? null;
+  if (coupon && id) {
+    await sb.from("coupon_redemptions").insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount });
+    await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
+  }
+  return NextResponse.json({
+    ok: true,
+    orderId: id,
+    number: id ? id.slice(0, 8) : null,
+    goods: pricing.goods,
+    shipping: pricing.shipping,
+    discount,
+    total,
+    coupon: coupon?.code ?? null,
+    lines: pricing.lines.length,
+  });
+}

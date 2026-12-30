@@ -8,6 +8,7 @@ import { shippingFrom, storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges, buttonStyle } from "../../../../../components/store/shell";
 import BuyForm from "./buy-form";
+import AddToCart from "../../../../../components/store/add-to-cart";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <TrustBadges theme={theme} />
 
             <div id="order" style={{ marginTop: 22 }}>
+              {price !== null ? <AddToCart slug={slug} productId={row.id} theme={theme} /> : null}
               <BuyForm
                 slug={slug}
                 productId={row.id}

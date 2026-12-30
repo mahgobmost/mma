@@ -1,0 +1,190 @@
+"use client";
+// The cart, on the shopper's side: what is in it, what it will cost, and the way to hand it over.
+//
+// It stores ids and quantities only (lib/store/cart) — never a price — and asks the server for the
+// numbers, so the total on this screen and the total the order is written with come from one place.
+// Nothing is ordered until the server answers with an order id: a button that says "اتأكد" on a local
+// success would be a promise the shop has not made.
+import { useEffect, useMemo, useState } from "react";
+import type { StoreTheme } from "../../lib/store/themes";
+import { normalizeCart, type CartLine } from "../../lib/store/cart";
+import { buttonStyle } from "./shell";
+
+type Product = { id: string; name: string; price: number | null; image_url: string | null };
+type Quote = { goods: number; shipping: number; discount: number; total: number; coupon: string | null };
+type Placed = { orderId: string | null; number: string | null; total: number };
+
+const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج`;
+
+export default function CartClient({ slug, theme, products, rates }: { slug: string; theme: StoreTheme; products: Product[]; rates: Record<string, number> }) {
+  const key = `mma-cart:${slug}`;
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [ready, setReady] = useState(false);
+  const [governorate, setGovernorate] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [placed, setPlaced] = useState<Placed | null>(null);
+
+  useEffect(() => {
+    try {
+      setLines(normalizeCart(JSON.parse(localStorage.getItem(key) ?? "[]")));
+    } catch {
+      setLines([]);
+    }
+    setReady(true);
+  }, [key]);
+
+  const save = (next: CartLine[]) => {
+    setLines(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* a browser that refuses storage still has the screen's own copy */
+    }
+  };
+  const byId = useMemo(() => Object.fromEntries(products.map((row) => [row.id, row])), [products]);
+  // A product that left the store between visits drops out here rather than becoming a broken line.
+  const joined = lines.flatMap((line) => {
+    const row = byId[line.productId];
+    return row ? [{ line, row }] : [];
+  });
+  const priced = joined.map((item) => item.line);
+  const count = priced.reduce((sum, line) => sum + line.qty, 0);
+  const govs = Object.keys(rates).filter((gov) => Number.isFinite(rates[gov]));
+
+  const post = async (preview: boolean) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const response = await fetch("/api/store/cart-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone, address, preview }),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (!response.ok || data.ok !== true) {
+        setNote(String(data.message ?? "مش عارفين نحسب الطلب دلوقتي — جرّبي تاني."));
+        return;
+      }
+      if (preview) {
+        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
+      } else {
+        setPlaced({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: Number(data.total) });
+        save([]);
+      }
+    } catch {
+      setNote("النت قطع — جرّبي تاني.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const card = { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16 } as const;
+  const label = { fontSize: 12, fontWeight: 700, color: theme.muted, display: "block", marginBottom: 6 } as const;
+  const input = { width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 15, fontFamily: theme.font, color: theme.ink, background: theme.paper, border: `1px solid ${theme.line}`, borderRadius: 8, minWidth: 0 } as const;
+
+  if (placed) {
+    return (
+      <div style={{ ...card, display: "grid", gap: 12, textAlign: "center", padding: 28 }} data-cart-placed>
+        <strong style={{ fontSize: 22, color: theme.ink }}>طلبك وصل</strong>
+        <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
+          {placed.number ? `رقم الطلب ${placed.number} · ` : ""}الإجمالي {money(placed.total)} · الدفع عند الاستلام. هنكلمك على الرقم اللي كتبتيه.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <div style={card} data-cart-lines>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+          <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
+          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{count} قطعة</span>
+        </div>
+        {!ready ? null : priced.length === 0 ? (
+          <p style={{ margin: "12px 0 0", color: theme.muted, lineHeight: theme.body.line }}>السلة فاضية — اختاري منتج وارجعي هنا.</p>
+        ) : (
+          <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+            {joined.map(({ line, row }) => {
+              return (
+                <div key={line.productId} style={{ display: "grid", gridTemplateColumns: "56px 1fr auto", gap: 12, alignItems: "center", borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-line>
+                  {row.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={row.image_url} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8, border: `1px solid ${theme.line}` }} />
+                  ) : (
+                    <div style={{ width: 56, height: 56, borderRadius: 8, border: `1px solid ${theme.line}`, background: theme.paper }} />
+                  )}
+                  <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis" }}>{row.name}</span>
+                    <span style={{ fontSize: 13, color: theme.muted }}>{row.price === null ? "بدون سعر" : money(row.price)}</span>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
+                      <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
+                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أكتر">+</button>
+                      <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيله</button>
+                    </div>
+                  </div>
+                  <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{row.price === null ? "—" : money(row.price * line.qty)}</strong>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {priced.length > 0 ? (
+        <div style={card}>
+          <div style={{ display: "grid", gap: 10 }}>
+            <div>
+              <label style={label} htmlFor="gov">المحافظة</label>
+              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); }} style={input} data-cart-gov>
+                <option value="">اختاري المحافظة</option>
+                {govs.map((gov) => (
+                  <option key={gov} value={gov}>{gov} — {(rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={label} htmlFor="code">كود خصم (اختياري)</label>
+              <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); }} style={input} placeholder="EID10" data-cart-coupon />
+            </div>
+            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
+              <div>
+                <label style={label} htmlFor="nm">الاسم</label>
+                <input id="nm" value={name} onChange={(event) => setName(event.target.value)} style={input} autoComplete="name" />
+              </div>
+              <div>
+                <label style={label} htmlFor="ph">الموبايل</label>
+                <input id="ph" value={phone} onChange={(event) => setPhone(event.target.value)} style={input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
+              </div>
+            </div>
+            <div>
+              <label style={label} htmlFor="ad">العنوان</label>
+              <input id="ad" value={address} onChange={(event) => setAddress(event.target.value)} style={input} autoComplete="street-address" />
+            </div>
+            <button type="button" disabled={busy || !governorate} onClick={() => post(true)} style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate ? 0.55 : 1, cursor: busy || !governorate ? "not-allowed" : "pointer" }} data-cart-quote>
+              احسبي الإجمالي
+            </button>
+            {quote ? (
+              <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink, borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-quote-box>
+                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods)}</span></span>
+                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping)}</span></span>
+                {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount)}</span></span> : null}
+                <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total)}</span></strong>
+                <button type="button" disabled={busy || !name || !phone || !address} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy || !name || !phone || !address ? 0.55 : 1 }} data-cart-place>
+                  {busy ? "بيتسجل…" : "أكدي الطلب — الدفع عند الاستلام"}
+                </button>
+              </div>
+            ) : null}
+            {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
