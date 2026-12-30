@@ -746,9 +746,9 @@ select.field-input { padding-inline-end: 28px; }
   --text-xs: 12px; --text-13: 13px; --text-sm: 14px; --text-base: 16px;
   --text-lg: 20px; --text-xl: 24px; --text-2xl: 30px; --text-3xl: 36px; --text-4xl: 44px;
   --weight-body: 500; --weight-strong: 600; --weight-title: 700;
-  --radius-field: 8px; --radius-card: 12px; --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgb(18 22 29 / 0.04);
-  --shadow-raised: 0 2px 4px -2px rgb(18 22 29 / 0.06), 0 18px 44px -20px rgb(18 22 29 / 0.18);
+  --radius-field: 10px; --radius-card: 14px; --radius-pill: 999px;
+  --shadow-card: 0 1px 1px rgb(18 22 29 / 0.03), 0 6px 18px -12px rgb(18 22 29 / 0.10);
+  --shadow-raised: 0 2px 6px -2px rgb(18 22 29 / 0.07), 0 22px 48px -22px rgb(18 22 29 / 0.20);
   --sidebar-bg: var(--neutral-950);
   --sidebar-text: var(--neutral-200);
   --sidebar-text-active: #ffffff;
@@ -890,3 +890,36 @@ select.field-input { padding-inline-end: 28px; }
 .kit-btn { transition: background 140ms ease, border-color 140ms ease, transform 90ms ease, box-shadow 140ms ease; }
 .kit-btn:active { transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) { .kit-btn { transition: none; } .kit-btn:active { transform: none; } }
+
+/* ---- The premium layer: one canvas, one card language, one table language -------------------
+   Everything here is inherited by every screen, so a new page arrives already at this level. */
+.kit-canvas {
+  background:
+    radial-gradient(900px 420px at 88% -6%, var(--accent-soft), transparent 62%),
+    radial-gradient(700px 380px at 4% 0%, var(--surface-sunken), transparent 58%),
+    var(--surface-page);
+}
+.kit-main { padding: var(--space-5) var(--space-4) var(--space-16); }
+@media (min-width: 640px) { .kit-main { padding: var(--space-6) var(--space-6) var(--space-16); } }
+
+/* Card titles read as section titles, not as bold body text. */
+.kit-card > header h3 { font-family: var(--font-heading); letter-spacing: 0; }
+
+/* Table: a quiet header that names the columns, rows that breathe. */
+.kit-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  text-transform: none;
+  white-space: nowrap;
+}
+.kit-table td { vertical-align: middle; }
+.kit-table tbody tr:last-child td { border-bottom: none; }
+
+/* Fields answer the keyboard: a green ring, never the browser's blue. */
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}

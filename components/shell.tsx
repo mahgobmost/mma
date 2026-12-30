@@ -123,7 +123,13 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       {showBrand ? (
         <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid var(--border-hair)" }}>
-          <Link href="/dashboard/" prefetch={false} style={{ color: "var(--text-primary)", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
+          <Link href="/dashboard/" prefetch={false} style={{ display: "inline-flex", alignItems: "center", gap: 9, color: "var(--text-primary)", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
+            <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 26, height: 26, borderRadius: 8, background: "var(--accent-solid)", color: "var(--text-on-accent)", boxShadow: "0 6px 14px -8px var(--accent-solid)" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3.6 20.4 12 12 20.4 3.6 12z" />
+                <path d="M12 8.4 15.6 12 12 15.6 8.4 12z" />
+              </svg>
+            </span>
             {PRODUCT_NAME}
           </Link>
         </div>
@@ -168,7 +174,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
 
   return (
     <div
-      className="min-h-screen"
+      className="kit-canvas min-h-screen"
       style={
         {
           // One accent for the whole product, set once here: every screen inherits it, so the
@@ -176,10 +182,8 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
           // --accent is owned by globals.css (green-500). It used to be pinned to #1f3b2c here,
           // which is dark enough to read as black on a light rail and on the page hero.
           "--tint": "#eef2ee",
-          "--page": "#fbfaf8",
           "--soft": "#f4f2ee",
-          background: "var(--page)",
-          color: "#111111",
+          color: "var(--text-primary)",
         } as CSSProperties
       }
     >
@@ -200,7 +204,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                 >
                   ☰
                 </button>
-                <h1 className="text-lg font-extrabold tracking-tight sm:text-xl" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <h1 className="text-lg font-extrabold tracking-tight sm:text-xl" style={{ fontFamily: "var(--font-heading)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {title}
                 </h1>
               </div>
@@ -225,7 +229,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
 
           <StageTabs pathname={pathname} />
 
-          <main className="px-4 pb-24 pt-5 sm:px-6">{children}</main>
+          <main className="kit-main">{children}</main>
         </div>
       </div>
 
