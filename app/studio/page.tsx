@@ -1221,7 +1221,10 @@ export default function StudioPage() {
   useEffect(() => {
     // The page is measured where it matters: a real 390-wide viewport, reading the DOM it renders.
     const frame = document.createElement("iframe");
-    frame.style.cssText = "position:absolute;left:-9999px;top:0;width:390px;height:760px;border:0";
+    // Parked off-screen with left:-9999px, this measuring frame stretched the document to 10389px in
+    // RTL until the measurement finished. Fixed at 0 with visibility hidden it still lays out (which
+    // is all the measurement needs) and never adds a pixel to the page.
+    frame.style.cssText = "position:fixed;left:0;top:0;width:390px;height:760px;border:0;visibility:hidden;pointer-events:none;z-index:-1";
     frame.src = `/api/landing/preview?${query}`;
     let done = false;
     const measure = () => {
