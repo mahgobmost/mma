@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
-import { orderStateOf } from "@/lib/orders/parity";
+import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 
 type OrderRow = {
   id: string;
@@ -44,10 +44,11 @@ function money(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ج.م`;
 }
 
+// The same stamp every other screen writes: «30 ديسمبر 2026», Latin digits with the Arabic month.
+// `toLocaleDateString("ar-EG")` was printing «٣٠‏/١٢‏/٢٠٢٦» here — the one screen that mixed
+// Arabic-Indic digits into a page whose money and dates are Latin.
 function day(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("ar-EG", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return arabicStamp(iso) || iso;
 }
 
 export default function CustomersPage() {
