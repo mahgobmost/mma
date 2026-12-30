@@ -145,8 +145,15 @@ export default function StoreHeaderBar({
 .st-tile-add .st-quickadd{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;font-size:0;background:#fff;color:#151515;box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .st-tile-add .st-quickadd::before{content:"+";font-size:18px;font-weight:600;letter-spacing:0}}
 .st-tile-body{padding:10px 0 0;text-align:center}
-.st-tile-name{display:block;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:15px;color:#151515;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:rgba(21,21,21,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Motion, kept short: a picture settles in, a card lifts a hair, and every link the keyboard reaches
+   says so out loud. Nothing here runs for a shopper who asked their system for less motion. */
+.st-img-in{animation:st-img-in .35s ease both}
+@keyframes st-img-in{from{opacity:0}to{opacity:1}}
+.st-tile a,.st-tile button{transition:opacity .22s ease,transform .22s ease}
+.st-tile a:focus-visible,.st-tile button:focus-visible,.st-header a:focus-visible,.st-header button:focus-visible{outline:2px solid var(--st-accent);outline-offset:3px;border-radius:2px}
+@media(prefers-reduced-motion:reduce){.st-img-in{animation:none}.st-tile a,.st-tile button{transition:none}}
+.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:15px;color:#151515}
+.st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:rgba(21,21,21,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-tile-price{display:block;font-size:12px;font-weight:700;letter-spacing:.48px;line-height:15px;margin-top:5px;color:#151515;font-variant-numeric:tabular-nums}
 .st-tile-rating{display:inline-flex;align-items:baseline;gap:3px;margin-top:8px;font-size:12px;line-height:12px}
 .st-tile-rating-value{font-weight:600;color:#151515}

@@ -42,7 +42,7 @@ export function ProductImage({
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt ?? ""} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
+        <img className="st-img-in" src={src} alt={alt ?? ""} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
       ) : (
         <div style={{ display: "grid", placeItems: "center", gap: 6, padding: 12, textAlign: "center" }}>
           <span
