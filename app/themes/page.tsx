@@ -11,7 +11,7 @@ import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { THEME_ORDER, THEMES, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
 
-type Page = { id: string; headline: string | null; body?: { slug?: string; theme?: string; facts?: { brandName?: string } } };
+type Page = { id: string; headline: string | null; slug?: string | null; theme?: string | null; facts?: { brandName?: string } };
 
 export default function ThemesPage() {
   const [page, setPage] = useState<Page | null>(null);
@@ -24,20 +24,28 @@ export default function ThemesPage() {
   useEffect(() => {
     void (async () => {
       // The store is the newest page that carries a slug: that is the page the public link opens.
-      const read = await supabase().from("landing_pages").select("id,headline,body").order("created_at", { ascending: false }).limit(8);
+      // The slug lives inside `body`, so the filter asks the database for it rather than reading a
+      // window of recent pages — the store is often older than the pages built since, and a window
+      // that missed it said «مفيش صفحة متجر» about a store that is live.
+      const read = await supabase()
+        .from("landing_pages")
+        .select("id,headline,slug:body->>slug,theme:body->>theme,facts:body->facts")
+        .not("body->>slug", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(5);
       if (read.error) {
         setError(read.error.message);
         setState("error");
         return;
       }
       const rows = (read.data ?? []) as Page[];
-      const store = rows.find((row) => Boolean(row.body?.slug));
+      const store = rows.find((row) => Boolean(row.slug));
       if (!store) {
         setState("empty");
         return;
       }
       setPage(store);
-      setChosen(themeById(store.body?.theme).id as ThemeId);
+      setChosen(themeById(store.theme).id as ThemeId);
       setState("ready");
     })();
   }, []);
@@ -46,20 +54,28 @@ export default function ThemesPage() {
     if (!page) return;
     setSaving(id);
     setNote(null);
-    const next = { ...(page.body ?? {}), theme: id };
-    const write = await supabase().from("landing_pages").update({ body: next }).eq("id", page.id).select("id").maybeSingle();
+    // The whole body is read at the moment of saving, not carried from the list: a page edited in
+    // another tab since it was listed would otherwise be written back with the older words.
+    const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
+    if (current.error) {
+      setSaving(null);
+      setNote(`قراية الصفحة فشلت: ${current.error.message}`);
+      return;
+    }
+    const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), theme: id };
+    const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id").maybeSingle();
     setSaving(null);
     if (write.error) {
       setNote(`الحفظ فشل: ${write.error.message}`);
       return;
     }
-    setPage({ ...page, body: next });
+    setPage({ ...page, theme: id });
     setChosen(id);
     setNote(`الثيم بقى ${THEMES[id].name} على صفحة المتجر. افتحيها وشوفيها.`);
   }
 
-  const slug = page?.body?.slug ?? "";
-  const brand = page?.body?.facts?.brandName?.trim() || "المتجر";
+  const slug = page?.slug ?? "";
+  const brand = page?.facts?.brandName?.trim() || "المتجر";
 
   return (
     <Shell title="الثيمات">
