@@ -85,10 +85,18 @@ export default function StoreHeaderBar({
     <>
       <style>{`
 :root{--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px}
+.st-ann{background:var(--st-ink);color:var(--st-paper);font-size:11.5px;letter-spacing:1.6px;text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
 .st-header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--st-card) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .18s ease}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
-.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:56px;display:flex;align-items:center;gap:10px}
-.st-brand{font-size:19px;font-weight:800;letter-spacing:.2px;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}
+.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:60px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.st-side{display:flex;align-items:center;gap:2px}
+.st-side.end{justify-content:flex-end}
+/* The wordmark sits in the middle of the bar, the way the theme's own shop does it: the shop's name is
+   the anchor, and the links read as one quiet line rather than a menu button. */
+.st-brand{font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
+.st-nav{display:none}
+.st-nav a{color:var(--st-ink);text-decoration:none;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:6px 0;white-space:nowrap}
+.st-nav a:hover{opacity:.6}
 .st-spacer{flex:1}
 .st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .st-icon:active{background:color-mix(in srgb,var(--st-ink) 7%,transparent)}
@@ -124,8 +132,10 @@ export default function StoreHeaderBar({
 .st-footer-col a,.st-footer-col span{display:block;font-size:13px;color:var(--st-ink);text-decoration:none;line-height:2}
 .st-footer-note{grid-column:1/-1;font-size:12px;color:var(--st-muted);border-top:1px solid var(--st-line);padding-top:14px}
 @media(min-width:768px){
-.st-bar{height:64px;gap:16px}
-.st-brand{font-size:21px}
+.st-bar{height:68px;gap:16px}
+.st-brand{font-size:20px;letter-spacing:4px}
+.st-nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.st-menu-btn{display:none}
 .st-hero{display:grid;grid-template-columns:1.12fr .88fr;align-items:center;gap:44px;max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter)}
 .st-hero-media{aspect-ratio:4/5;border-radius:calc(var(--st-radius) + 6px)}
 .st-hero-copy{padding:0}
@@ -138,21 +148,38 @@ export default function StoreHeaderBar({
 @media(min-width:1100px){.st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}}
 @media(prefers-reduced-motion:reduce){.st-card-media img{transition:none}}
 `}</style>
+      {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
+          that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}
+      <div className="st-ann">الدفع عند الاستلام · شحن لكل المحافظات · استبدال ١٤ يوم</div>
       <header className={`st-header${stuck ? " is-stuck" : ""}`}>
         <div className="st-bar">
+          <div className="st-side">
+            <button type="button" className="st-icon st-menu-btn" aria-label="القائمة" aria-expanded={open} onClick={() => setOpen(true)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+            <nav className="st-nav" aria-label="روابط المتجر">
+              {links.slice(0, 6).map((item) => (
+                <Link key={item.href} href={item.href}>{item.label}</Link>
+              ))}
+            </nav>
+          </div>
           <Link href={storePath(slug)} className="st-brand">
             {brand}
           </Link>
-          <span className="st-spacer" />
-          <Link href={storePath(slug, "cart")} className="st-icon" aria-label={count ? `السلة فيها ${count} قطعة` : "السلة"}>
-            {BAG}
-            {count > 0 ? <span className="st-count">{count}</span> : null}
-          </Link>
-          <button type="button" className="st-icon" aria-label="القائمة" aria-expanded={open} onClick={() => setOpen(true)}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
-          </button>
+          <div className="st-side end">
+            <Link href={storePath(slug, "search")} className="st-icon" aria-label="ابحث في المتجر">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M16.5 16.5 21 21" />
+              </svg>
+            </Link>
+            <Link href={storePath(slug, "cart")} className="st-icon" aria-label={count ? `السلة فيها ${count} قطعة` : "السلة"}>
+              {BAG}
+              {count > 0 ? <span className="st-count">{count}</span> : null}
+            </Link>
+          </div>
         </div>
       </header>
       {open ? (

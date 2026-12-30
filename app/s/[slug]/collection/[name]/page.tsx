@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: withBrand(collection || null, meta.brand), description: storeDescription(meta, collection || null) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection: string | null; created_at?: string | null };
 
 const SORTS: Array<{ key: string; label: string }> = [
   { key: "name", label: "الاسم" },
@@ -54,7 +54,7 @@ export default async function CollectionPage({
 
   const read = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .eq("collection", collection)
@@ -124,7 +124,15 @@ export default async function CollectionPage({
       ) : null}
       <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
         {rows.map((product) => (
-          <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}>
+          <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ position: "relative", textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}>
+            {(() => {
+              const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
+              if (!fresh) return null;
+              return (
+                <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.ink, color: theme.paper, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>جديد</span>
+              );
+            })()}
+
             <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>

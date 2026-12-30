@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: meta.brand, description: storeDescription(meta) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; created_at?: string | null };
 
 export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
   const { slug } = await params;
@@ -46,7 +46,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const sb = publicReader();
   const products = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,created_at")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(24);
@@ -105,7 +105,17 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             }}
           >
             {rows.map((product) => (
-              <li key={product.id} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }}>
+              <li key={product.id} style={{ position: "relative", background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }}>
+                {/* «جديد» is a fact about the row, not a marketing claim: a product added in the last
+                    fortnight. Nothing here invents «best seller» — that needs order history we can count. */}
+                {(() => {
+                  const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
+                  if (!fresh) return null;
+                  return (
+                    <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.ink, color: theme.paper, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>جديد</span>
+                  );
+                })()}
+
                 <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius={`${theme.radius}px ${theme.radius}px 0 0`} />
                   <div style={{ padding: "14px 14px 16px" }}>
