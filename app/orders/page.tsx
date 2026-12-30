@@ -144,6 +144,11 @@ function OrdersDesk() {
   const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const lastShown = Math.min(total, (page + 1) * PAGE_SIZE);
   const allPicked = rows.length > 0 && rows.every((row) => picked.has(row.id));
+  /* A column every row on this page leaves empty says nothing, so it goes: the desk gets a quieter
+     table instead of two columns of the same word. */
+  const showPay = rows.some((row) => Boolean(row.payment_status));
+  const showCountry = rows.some((row) => Boolean(row.ip_country));
+  const tableMin = 1110 - (showPay ? 0 : 124) - (showCountry ? 0 : 78);
 
   function toggle(id: string) {
     setPicked((current) => {
@@ -552,7 +557,7 @@ function OrdersDesk() {
         {note && <p className="eo-note">{note}</p>}
 
         <div className="eo-tablewrap">
-          <table className="eo-table">
+          <table className="eo-table" style={{ minWidth: `${tableMin}px` }}>
             <thead>
               <tr>
                 <th className="eo-c-check">
@@ -562,9 +567,9 @@ function OrdersDesk() {
                 <th className="eo-c-client">العميل</th>
                 <th className="eo-c-addr">العنوان</th>
                 <th className="eo-c-total">المبلغ الاجمالي</th>
-                <th className="eo-c-pay">حالة الدفع</th>
+                {showPay && <th className="eo-c-pay">حالة الدفع</th>}
                 <th className="eo-c-status">حالة الطلب</th>
-                <th className="eo-c-ip">الدولة</th>
+                {showCountry && <th className="eo-c-ip">الدولة</th>}
                 <th className="eo-c-date">
                   <button
                     type="button"
@@ -583,12 +588,12 @@ function OrdersDesk() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={9} className="eo-empty">بيحمّل…</td>
+                  <td colSpan={9 - (showPay ? 0 : 1) - (showCountry ? 0 : 1)} className="eo-empty">بيحمّل…</td>
                 </tr>
               )}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="eo-empty">
+                  <td colSpan={9 - (showPay ? 0 : 1) - (showCountry ? 0 : 1)} className="eo-empty">
                     {search ? `مفيش نتايج لـ«${search}».` : `مفيش طلبات في «${activeTab.label}».`}
                   </td>
                 </tr>
@@ -634,17 +639,23 @@ function OrdersDesk() {
                         <span className="eo-addr" title={row.address}>{row.address}</span>
                       </td>
                       <td className="eo-c-total">{amountCell(row.total)}</td>
-                      <td className="eo-c-pay">
-                        <span className="eo-pill" style={{ background: tint(pay.tone), color: pay.tone }}>
-                          <ClockIcon /> {pay.label}
-                        </span>
-                      </td>
+                      {showPay && (
+                        <td className="eo-c-pay">
+                          <span className="eo-pill" style={{ background: tint(pay.tone), color: pay.tone }}>
+                            <ClockIcon /> {pay.label}
+                          </span>
+                        </td>
+                      )}
                       <td className="eo-c-status">
                         <span className="eo-pill" style={{ background: tint(state.tone), color: state.tone }}>
                           <ClockIcon /> {state.label}
                         </span>
                       </td>
-                      <td className="eo-c-ip">{(row.ip_country ?? "").toUpperCase() || NOT_RECORDED}</td>
+                      {showCountry && (
+                        <td className="eo-c-ip">
+                          {row.ip_country ? row.ip_country.toUpperCase() : <span className="eo-blank">—</span>}
+                        </td>
+                      )}
                       <td className="eo-c-date">
                         <span className="eo-date">{stamp.date}</span>
                         <span className="eo-time">{stamp.time}</span>
@@ -803,7 +814,9 @@ const EO_CSS = `
 .eo-btn-dark { background: #303030; color: #fff; font-size: 12.5px; height: 28px; padding: 3px 10px; }
 .eo-btn-ghost { background: #fff; color: #303030; border-color: #CDD5DF; font-size: 13px; height: 32px; padding: 5px 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.08); }
 .eo-btn-outline { background: #fff; color: #303030; border-color: #CDD5DF; font-size: 13px; height: 32px; padding: 5px 12px; }
-.eo-btn-danger { background: transparent; color: #D72C0D; font-size: 12.5px; height: 32px; padding: 3px 10px; }
+.eo-btn-danger { background: transparent; color: #b42318; font-size: 12.5px; font-weight: 700; height: 32px; padding: 3px 10px; }
+.eo-btn-danger:disabled { opacity: 1; color: #b42318; }
+.eo-btn-danger:disabled:hover { background: transparent; }
 .eo-btn:disabled { opacity: .45; cursor: not-allowed; }
 .eo-tabcard { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
 .eo-tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1 1 auto; min-width: 0; scrollbar-width: none; }
@@ -876,6 +889,7 @@ const EO_CSS = `
 .eo-pill { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .eo-date { display: block; font-size: 12px; white-space: nowrap; }
 .eo-time { display: block; font-size: 12px; color: #616161; }
+.eo-blank { color: #98A2B3; }
 .eo-empty { text-align: center; color: #616161; font-size: 13px; height: 120px; }
 .eo-pager { display: flex; align-items: center; justify-content: flex-start; gap: 16px; padding: 12px 16px; font-size: 13px; color: #616161; flex-wrap: wrap; }
 .eo-pager-text { font-size: 12.5px; }
