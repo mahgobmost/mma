@@ -8,7 +8,7 @@
 // The photo goes to the workspace's own storage folder first and comes back as a URL, so the product
 // row holds a link that opens, not a file that only this browser can see.
 import { useEffect, useRef, useState } from "react";
-import { Banner, Button, Field, Input, Modal, Select } from "@/components/ui/kit";
+import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 
 export type FormProduct = {
@@ -20,6 +20,8 @@ export type FormProduct = {
   imageUrl: string | null;
   active: boolean;
   collection: string | null;
+  description: string | null;
+  images: string[];
 };
 
 export type SavedProduct = {
@@ -33,6 +35,8 @@ export type SavedProduct = {
   collection: string | null;
   active: boolean;
   productUrl: string | null;
+  description: string | null;
+  images: string[];
 };
 
 const amount = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
@@ -55,11 +59,15 @@ export default function ProductForm({
   const [salePrice, setSalePrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [collection, setCollection] = useState("");
+  const [description, setDescription] = useState("");
+  const [images, setImages] = useState<string[]>([]);
   const [active, setActive] = useState("1");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const galleryInput = useRef<HTMLInputElement | null>(null);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
 
   // A fresh form each time it opens: the last product's price must never appear under a new name.
   useEffect(() => {
@@ -69,6 +77,8 @@ export default function ProductForm({
     setSalePrice(amount(product?.salePrice));
     setImageUrl(product?.imageUrl ?? "");
     setCollection(product?.collection ?? "");
+    setDescription(product?.description ?? "");
+    setImages(product?.images ?? []);
     setActive(product && !product.active ? "0" : "1");
     setError(null);
   }, [open, product]);
@@ -95,6 +105,28 @@ export default function ProductForm({
     }
   };
 
+  const uploadGallery = async (file: File) => {
+    setUploadingGallery(true);
+    setError(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      const form = new FormData();
+      form.append("file", file);
+      form.append("kind", "image");
+      const reply = await fetch("/api/landing/media", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string };
+      if (!reply.ok || !body.ok || !body.url) {
+        setError(body.message ?? "الصورة مااترفعتش.");
+        return;
+      }
+      setImages((prev) => [...prev, body.url as string].slice(0, 5));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "الصورة مااترفعتش.");
+    } finally {
+      setUploadingGallery(false);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -106,7 +138,7 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null },
+          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
@@ -175,6 +207,43 @@ export default function ProductForm({
               {imageUrl ? "غيّري الصورة" : "ارفعي صورة"}
             </Button>
             {imageUrl ? <Button kind="tertiary" size="sm" onClick={() => setImageUrl("")}>شيلها</Button> : null}
+          </div>
+        </Field>
+
+        <Field label="الوصف" help="الكلام اللي بيتقرا تحت اسم المنتج: المقاس، المكوّنات، طريقة الاستخدام.">
+          <Textarea label="الوصف" value={description} onChange={setDescription} rows={5} placeholder="سيرم خفيف بفيتامين سي ١٥٪ — للبشرة الدهنية، بيتحط مرة في اليوم." />
+        </Field>
+
+        <Field label="صور إضافية" help="لحد ٥ صور. الأولى في الرف بتفضل هي الصورة الأساسية فوق.">
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {images.map((url, index) => (
+              <span key={`${url}-${index}`} style={{ position: "relative", display: "inline-block" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", display: "block" }} />
+                <button
+                  type="button"
+                  aria-label="شيل الصورة"
+                  onClick={() => setImages((prev) => prev.filter((item) => item !== url))}
+                  style={{ position: "absolute", top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: 999, border: 0, background: "var(--surface-card)", boxShadow: "var(--shadow-card)", cursor: "pointer", fontSize: 12, lineHeight: 1, color: "var(--text-secondary)" }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <input
+              ref={galleryInput}
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void uploadGallery(file);
+                event.target.value = "";
+              }}
+              style={{ display: "none" }}
+            />
+            <Button kind="secondary" size="sm" loading={uploadingGallery} disabled={images.length >= 5} onClick={() => galleryInput.current?.click()}>
+              ضيفي صورة
+            </Button>
           </div>
         </Field>
 

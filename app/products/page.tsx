@@ -26,6 +26,8 @@ type Row = {
   active: boolean;
   workspace_id: string;
   collection: string | null;
+  description: string | null;
+  images: string[] | null;
 };
 
 const asForm = (row: Row): FormProduct => ({
@@ -37,6 +39,8 @@ const asForm = (row: Row): FormProduct => ({
   imageUrl: row.image_url,
   active: row.active,
   collection: row.collection,
+  description: row.description,
+  images: Array.isArray(row.images) ? row.images : [],
 });
 
 export default function ProductsPage() {
@@ -54,7 +58,7 @@ export default function ProductsPage() {
   const load = useCallback(async () => {
     const read = await supabase()
       .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection")
+      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images")
       .order("name")
       .limit(60);
     if (read.error) {

@@ -21,6 +21,8 @@ const NAME_MAX = 120;
 const COLLECTION_MAX = 40;
 const URL_MAX = 800;
 const CURRENCY_MAX = 8;
+const DESCRIPTION_MAX = 4000;
+const IMAGES_MAX = 5;
 
 type StoredRow = {
   id: string;
@@ -33,6 +35,8 @@ type StoredRow = {
   collection: string | null;
   active: boolean;
   product_url: string | null;
+  description: string | null;
+  images: unknown;
 };
 
 function text(value: unknown, max: number): string {
@@ -78,10 +82,12 @@ function shape(row: StoredRow) {
     collection: row.collection,
     active: row.active,
     productUrl: row.product_url,
+    description: row.description,
+    images: Array.isArray(row.images) ? (row.images as string[]) : [],
   };
 }
 
-const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url";
+const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images";
 
 function fail(status: number, message: string) {
   return NextResponse.json({ ok: false, message }, { status });
@@ -134,6 +140,8 @@ export async function POST(request: Request) {
         currency: source.currency,
         image_url: source.image_url,
         collection: source.collection,
+        description: source.description,
+        images: Array.isArray(source.images) ? source.images : [],
         // A copy starts hidden: two live rows with the same name and price is a shop selling the
         // same thing twice until someone edits one.
         active: false,
@@ -156,6 +164,13 @@ export async function POST(request: Request) {
   const currency = text(input.currency, CURRENCY_MAX) || "ج.م";
   const imageUrl = text(input.imageUrl, URL_MAX);
   const collection = text(input.collection, COLLECTION_MAX);
+  const description = text(input.description, DESCRIPTION_MAX);
+  // The gallery is a list of links the merchant already uploaded or pasted. Anything that is not a
+  // string is dropped instead of stored as «[object Object]» on her product page.
+  const images = (Array.isArray(input.images) ? input.images : [])
+    .map((item) => text(item, URL_MAX))
+    .filter(Boolean)
+    .slice(0, IMAGES_MAX);
   const active = input.active !== false;
   // The storefront prints `displayed_price` first, so it is the sale price when there is one and the
   // list price otherwise. Nothing is computed beyond that: the two numbers are the merchant's own.
@@ -174,6 +189,8 @@ export async function POST(request: Request) {
         image_url: imageUrl || null,
         collection: collection || null,
         active,
+        description: description || null,
+        images,
         // The column is required by the table; the product's own page is written once its id exists.
         product_url: "",
       })
@@ -215,6 +232,8 @@ export async function POST(request: Request) {
       image_url: imageUrl || null,
       collection: collection || null,
       active,
+      description: description || null,
+      images,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)

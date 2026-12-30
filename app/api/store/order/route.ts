@@ -160,6 +160,9 @@ export async function POST(request: Request) {
       bundle: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${quantity}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
       total,
       status: "new",
+      // Which option was bought, as its own column: the line above says it in words, and this lets a
+      // report count a size without reading Arabic text.
+      variant_id: chosen?.id ?? null,
     })
     .select("id")
     .maybeSingle();
