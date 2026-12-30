@@ -121,6 +121,39 @@ function RailLink({ item, active, onClick, count }: { item: { href: string; labe
   );
 }
 
+// A child row. Shopify does not put an icon on these: the parent carries the icon, the children are
+// one quiet column under it, and the screen you are on is a soft pill of the brand colour.
+function RailChild({ item, active, onClick, count }: { item: { href: string; label: string }; active: boolean; onClick?: () => void; count?: number }) {
+  return (
+    <Link
+      href={`${item.href}/`}
+      onClick={onClick}
+      prefetch={false}
+      aria-current={active ? "page" : undefined}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        marginInlineStart: 22,
+        padding: "6px 10px",
+        minHeight: 30,
+        borderRadius: 8,
+        fontSize: 12.5,
+        fontWeight: active ? 600 : 500,
+        color: active ? "var(--accent-text)" : "var(--text-secondary)",
+        background: active ? "var(--accent-soft)" : "transparent",
+        textDecoration: "none",
+        transition: "background 200ms ease, color 200ms ease",
+      }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+      {count && count > 0 ? (
+        <span style={{ marginInlineStart: "auto", minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999, background: "var(--accent)", color: "var(--on-accent)", fontSize: 10.5, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{count > 99 ? "99+" : count}</span>
+      ) : null}
+    </Link>
+  );
+}
+
 export function Shell({ children, title, actions }: { children: React.ReactNode; title: string; actions?: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
@@ -214,37 +247,53 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
             : group.items;
           if (items.length === 0) return null;
           const open = query.trim() ? true : (folded[group.title] ?? group.title === activeShelf);
+          // The parent row carries the icon and the name; it opens its children and it is the way into
+          // the group's first screen, the way a Shopify rail behaves.
+          const home = items[0];
+          if (!home) return null;
+          const here = items.some((item) => isStage(pathname, item.href) || pathname === item.href || pathname.startsWith(`${item.href}/`));
           return (
-            <div key={group.title} style={{ display: "grid", gap: 2 }}>
-              <button
-                type="button"
-                onClick={() => setFolded((was) => ({ ...was, [group.title]: !open }))}
-                aria-expanded={open}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  width: "100%",
-                  padding: "6px 12px",
-                  border: 0,
-                  background: "transparent",
-                  fontFamily: "var(--font-body)",
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  letterSpacing: "1.1px",
-                  textTransform: "uppercase",
-                  color: "var(--text-muted)",
-                  cursor: "pointer",
-                  textAlign: "start",
-                }}
-              >
-                <span aria-hidden="true" style={{ display: "inline-block", transform: open ? "rotate(90deg)" : "none", transition: "transform 120ms ease", fontSize: 9 }}>▸</span>
-                {group.title}
-              </button>
+            <div key={group.title} style={{ display: "grid", gap: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", borderRadius: 10, background: here && !open ? "var(--surface-card)" : "transparent" }}>
+                <Link
+                  href={`${home.href}/`}
+                  onClick={onNavigate}
+                  prefetch={false}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "8px 6px 8px 10px",
+                    minHeight: 36,
+                    borderRadius: 10,
+                    textDecoration: "none",
+                    fontFamily: "var(--font-body)",
+                    fontSize: 13.5,
+                    fontWeight: here ? 600 : 500,
+                    color: here ? "var(--text-primary)" : "var(--text-secondary)",
+                  }}
+                >
+                  <span aria-hidden="true" style={{ width: 20, height: 20, flexShrink: 0, display: "grid", placeItems: "center", color: here ? "var(--accent-text)" : "inherit", opacity: here ? 1 : 0.8 }}>
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{ICONS[home.href] ?? ICONS["/dashboard"]}</svg>
+                  </span>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{group.title}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setFolded((was) => ({ ...was, [group.title]: !open }))}
+                  aria-expanded={open}
+                  aria-label={open ? `اطوي ${group.title}` : `افتحي ${group.title}`}
+                  style={{ width: 30, height: 34, display: "grid", placeItems: "center", border: 0, background: "transparent", color: "var(--text-muted)", cursor: "pointer", borderRadius: 8 }}
+                >
+                  <span aria-hidden="true" style={{ display: "inline-block", transform: open ? "rotate(90deg)" : "none", transition: "transform 200ms ease", fontSize: 10 }}>▸</span>
+                </button>
+              </div>
               {open
-                ? items.map((item) => (
-                    <RailLink
-                      key={item.href}
+                ? items.slice(1).map((item) => (
+                    <RailChild
+                      key={`${group.title}-${item.href}`}
                       item={item}
                       active={isStage(pathname, item.href) || pathname.startsWith(`${item.href}/`) || pathname === item.href}
                       onClick={onNavigate}
