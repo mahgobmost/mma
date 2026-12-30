@@ -162,12 +162,14 @@ export default function DashboardPage() {
             آخر {option} يوم
           </button>
         ))}
-        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
+        <div style={{ marginInlineStart: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير Sheets
         </button>
         <button onClick={exportCsv} disabled={!orders?.length} style={{ padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير CSV
         </button>
+        </div>
       </div>
       {sheetNote && <p style={{ fontSize: 12, margin: "0 0 10px", color: "#0b7a3b" }}>{sheetNote}</p>}
 
