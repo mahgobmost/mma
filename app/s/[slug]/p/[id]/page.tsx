@@ -41,8 +41,18 @@ function shippingLine(shipping: number | null, currency: string): string {
 
 type Facts = { name?: string; brandName?: string; price?: number; wasPrice?: number; images?: string[]; specs?: Array<{ label: string; value: string }>; inBox?: string[] };
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+  // `?theme=` renders this product in another look without writing anything, the same way the home page
+  // does. Without it a merchant comparing themes would see the product page ignore her choice and
+  // conclude the theme does not reach it.
+  searchParams?: Promise<{ theme?: string }>;
+}) {
   const { slug, id } = await params;
+  const previewTheme = (await searchParams)?.theme ?? null;
   const sb = publicReader();
   const page = await sb
     .from("landing_pages")
@@ -144,7 +154,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     .slice(0, 5);
   const description = (row.description ?? "").trim();
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
-  const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
+  const theme = applyOverrides(themeById(previewTheme ?? store.body?.theme), store.body?.themeOverrides);
   const shipping = shippingFrom(rates);
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
