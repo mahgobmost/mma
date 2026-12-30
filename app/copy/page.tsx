@@ -60,6 +60,10 @@ function Copies() {
         rounds += 1;
         setProgress(`بيولّد… ${toArabicDigits(String(stored))} من ${toArabicDigits(String(want))}`);
         const ask = Math.min(10, want - stored);
+        // The platform starts answering 503 after a few back-to-back rounds (measured: rounds 5-10 of a
+        // hundred-copy request). A short pause between rounds keeps the batch inside the limit, and the
+        // pause is visible as progress rather than a frozen button.
+        if (rounds > 1) await new Promise((resolve) => setTimeout(resolve, 2500));
         const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: ask }) });
         // A deploy in flight answers with an HTML error page, not JSON. Parsing it threw and the whole
         // batch died on a page that said nothing; a round like that is a round to retry.
@@ -69,7 +73,7 @@ function Copies() {
           body = JSON.parse(raw) as typeof body;
         } catch {
           if (emptyRounds < 2) { emptyRounds += 1; continue; }
-          setError(`السيرفر مش بيرد صح (${res.status}). جرّب تاني بعد لحظة.`);
+          setError(`السيرفر مش بيرد صح (${res.status}) — غالبًا ضغط على التوليد. اللي اتخزن محفوظ؛ جرّب تكملة الباقي بعد شوية.`);
           setProgress(null);
           break;
         }
