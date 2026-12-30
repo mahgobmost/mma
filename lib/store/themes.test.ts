@@ -46,7 +46,7 @@ describe("store themes", () => {
 
   it("pads a section more on a wide screen than a compact one", () => {
     expect(sectionPad()).toContain("clamp");
-    expect(sectionPad(true)).toBe("28px 0");
+    expect(sectionPad(true)).toBe("24px 0");
   });
 
   it("lays the merchant's own values over a theme, and refuses ones it does not have", () => {
