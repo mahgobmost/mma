@@ -30,7 +30,7 @@ export const SETTINGS: Array<{ href: string; label: string }> = [
 // Which screens belong to which stage. This is what lights the rail; a page keeps its own link.
 export const STAGE_PAGES: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/project", "/onboarding", "/plan", "/decisions"],
-  "/orders": ["/orders", "/cod", "/customers"],
+  "/orders": ["/orders", "/carts", "/cod", "/customers"],
   "/products": ["/products"],
   "/pages": ["/pages", "/landing", "/store-pages"],
   "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
@@ -84,6 +84,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/store-pages": "صفحات المتجر",
   "/coupons": "الكوبونات",
   "/customers": "العملاء",
+  "/carts": "السلال المتروكة",
   "/settings": "الإعدادات",
   "/team": "الفريق والأدوار",
   "/security": "الأمان",
@@ -134,6 +135,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "الرئيسية" },
       { href: "/orders", label: "الأوردرات" },
+      { href: "/carts", label: "السلال المتروكة" },
       { href: "/cod", label: "الدفع عند الاستلام" },
       { href: "/customers", label: "العملاء" },
       { href: "/approvals", label: "الموافقات" },

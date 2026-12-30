@@ -1,0 +1,184 @@
+"use client";
+// The carts that did not become orders.
+//
+// A cart row is written by the storefront while the shopper is still shopping, so this screen can say
+// what she left and how long ago — and, once she typed her number at checkout, who to ask. A cart with
+// no phone is still shown: it is a real cart, it just cannot be called back, and hiding it would make
+// the shop look emptier than it is.
+//
+// The lines are ids and quantities, never prices. What the cart is worth is priced here from the
+// product rows, so a number on this screen is the shop's price and not the browser's.
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "../../components/ui/kit";
+import { supabase } from "@/lib/supabase";
+import { waNumber } from "@/lib/store/whatsapp";
+import { toArabicDigits } from "@/lib/text/digits";
+
+type Line = { productId: string; variantId?: string | null; qty: number };
+type Cart = {
+  id: string;
+  token: string;
+  phone: string | null;
+  lines: Line[];
+  last_seen_at: string;
+  recovered_order_id: string | null;
+};
+
+const priceOf = new Map<string, { name: string; price: number | null }>();
+
+/** «قبل ٣ ساعات» من وقت آخر زيارة، بالأرقام العربية زي باقي الشاشات. */
+function ago(iso: string): string {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return "وقت مش معروف";
+  const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (minutes < 60) return `قبل ${toArabicDigits(String(minutes))} دقيقة`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `قبل ${toArabicDigits(String(hours))} ساعة`;
+  const days = Math.round(hours / 24);
+  return `قبل ${toArabicDigits(String(days))} يوم`;
+}
+
+export default function CartsPage() {
+  const [carts, setCarts] = useState<Cart[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [onlyReachable, setOnlyReachable] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const read = await supabase()
+        .from("store_carts")
+        .select("id,token,phone,lines,last_seen_at,recovered_order_id")
+        .order("last_seen_at", { ascending: false })
+        .limit(60);
+      if (read.error) {
+        setError(read.error.message);
+        setState("error");
+        return;
+      }
+      const rows = (read.data ?? []) as Cart[];
+      setCarts(rows);
+      setState("ready");
+
+      // The products those carts point at, so the screen can say «سيرم فيتامين سي × ٢» instead of an id.
+      const ids = [...new Set(rows.flatMap((cart) => (cart.lines ?? []).map((line) => line.productId)).filter(Boolean))];
+      if (!ids.length) return;
+      const products = await supabase().from("store_products").select("id,name,price,displayed_price,sale_price").in("id", ids);
+      for (const row of (products.data ?? []) as Array<{ id: string; name: string; price: number | null; displayed_price: number | null; sale_price: number | null }>) {
+        const shown = row.displayed_price ?? row.sale_price ?? row.price;
+        priceOf.set(row.id, { name: row.name, price: shown === null ? null : Number(shown) });
+      }
+      // One more render with the names in place.
+      setCarts([...rows]);
+    })();
+  }, []);
+
+  const shown = useMemo(() => (onlyReachable ? carts.filter((cart) => cart.phone) : carts), [carts, onlyReachable]);
+  const reachable = carts.filter((cart) => cart.phone && !cart.recovered_order_id).length;
+  const recovered = carts.filter((cart) => cart.recovered_order_id).length;
+
+  return (
+    <Shell title="السلال المتروكة">
+      <PageHeader
+        eyebrow="الطلبات"
+        title="السلال المتروكة"
+        description="السلال اللي اتفتحت واتقفلت من غير أوردر: إيه اللي كان فيها، وآخر مرة صاحبتها كانت بتتفرج."
+        actions={
+          <div className="w-full sm:w-auto">
+            <Button kind={onlyReachable ? "primary" : "secondary"} size="sm" full onClick={() => setOnlyReachable((value) => !value)}>
+              {onlyReachable ? "اعرضي كل السلال" : `اللي ليها رقم (${toArabicDigits(String(reachable))})`}
+            </Button>
+          </div>
+        }
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${toArabicDigits(String(carts.length))} سلة`}</Badge>
+          {state === "ready" ? <Badge tone={reachable ? "info" : "neutral"}>{toArabicDigits(String(reachable))} ليها رقم</Badge> : null}
+          {state === "ready" && recovered ? <Badge tone="success">{toArabicDigits(String(recovered))} رجعت أوردر</Badge> : null}
+        </div>
+
+        {state === "error" ? <Banner tone="error" title="قراية السلال فشلت">{error}</Banner> : null}
+
+        {state === "loading" ? (
+          <Card title="بنقرا السلال">
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton height={14} width="45%" />
+              <Skeleton />
+              <Skeleton width="75%" />
+            </div>
+          </Card>
+        ) : null}
+
+        {state === "ready" && !shown.length ? (
+          <Card>
+            <EmptyState
+              art="orders"
+              title={onlyReachable ? "مفيش سلة ليها رقم" : "مفيش سلال متروكة"}
+              description={
+                onlyReachable
+                  ? "السلال اللي لسه من غير رقم مابتتقدرش تتكلم. أول ما عميلة تكتب رقمها في صفحة الطلب، السلة بتظهر هنا بالرقم."
+                  : "السلة بتتسجل أول ما عميلة تضيف حاجة وتفتح السلة. لو لسه مفيش حاجة، يبقى محدش بدأ أوردر وسبه."
+              }
+              action={<Link href="/orders" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">افتحي الأوردرات</Button></Link>}
+            />
+          </Card>
+        ) : null}
+
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "var(--space-3)" }}>
+          {shown.map((cart) => {
+            const lines = cart.lines ?? [];
+            const total = lines.reduce((sum, line) => sum + (priceOf.get(line.productId)?.price ?? 0) * line.qty, 0);
+            const anyUnknown = lines.some((line) => (priceOf.get(line.productId)?.price ?? null) === null);
+            return (
+              <li
+                key={cart.id}
+                className="kit-card"
+                style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "var(--space-4)" }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text-primary)" }}>
+                    {cart.phone ? cart.phone : "من غير رقم"}
+                  </span>
+                  <Badge tone={cart.recovered_order_id ? "success" : cart.phone ? "warning" : "neutral"}>
+                    {cart.recovered_order_id ? "رجعت أوردر" : cart.phone ? "ممكن تتكلم" : "مفيش رقم"}
+                  </Badge>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{ago(cart.last_seen_at)}</span>
+                </div>
+
+                <div style={{ marginTop: 8, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>
+                  {lines.length
+                    ? lines.map((line) => `${priceOf.get(line.productId)?.name ?? "منتج مش موجود"} × ${toArabicDigits(String(line.qty))}`).join(" · ")
+                    : "السلة فاضية"}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+                  <span style={{ fontWeight: 700, fontSize: "var(--text-13)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+                    {anyUnknown ? "الإجمالي مش مكتمل — فيه منتج بلا سعر" : `${toArabicDigits(String(Math.round(total)))} ج.م`}
+                  </span>
+                  {cart.phone && waNumber(cart.phone) ? (
+                    <a
+                      href={`https://wa.me/${waNumber(cart.phone)}?text=${encodeURIComponent("وحشتينا! سلة حضرتك لسه محفوظة عندنا — تحبي نكمّل الأوردر؟")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ textDecoration: "none" }}
+                    >
+                      <Button size="sm" kind="secondary">كلّميها على واتساب</Button>
+                    </a>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>
+          السلة بتتسجل من المتجر نفسه، والأسعار هنا بتتحسب من أسعار المنتجات مش من المتصفح.
+        </p>
+      </div>
+    </Shell>
+  );
+}
