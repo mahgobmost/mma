@@ -63,17 +63,6 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const heroLine = rows.length
     ? `${rows.length} products · Cash on delivery · ${free ? "Free shipping" : places.length ? `Shipping to ${places.length} governorates${cheapest === null ? "" : ` from ${cheapest} EGP`}` : "Nationwide shipping"}`
     : "Products appear here as soon as they sync from your shop.";
-  // The opening frame: the film or photograph the merchant set, or the shop's own first product photo.
-  // One frame, never a carousel — a shopper swipes past a slideshow before it has turned once.
-  const heroMedia = readHero((store.body?.options as { hero?: unknown } | undefined)?.hero) ?? fallbackHero(rows.map((row) => row.image_url));
-  const heroTitle = store.headline?.trim() || brand;
-  const first = rows[0] ?? null;
-  const second = rows[1] ?? null;
-  const heroHref = first ? storePath(slug, `p/${first.id}`) : "#products";
-  // The editorial band between the shelf and the promises: the same kind of media, shorter, and only
-  // when the shop actually holds a second picture to show.
-  const bandMedia = readHero((store.body?.options as { editorial?: unknown } | undefined)?.editorial)
-    ?? (second ? fallbackHero([second.image_url]) : null);
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
