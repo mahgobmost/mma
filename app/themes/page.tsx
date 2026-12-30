@@ -5,9 +5,9 @@
 // a card cannot promise a look the live page does not deliver. Choosing one writes `theme` into the
 // published page's body, which is where the store pages read it; nothing else in the page is touched,
 // so the merchant's words, products and shipping rates stay exactly as they were.
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
@@ -208,24 +208,33 @@ export default function ThemesPage() {
 
   return (
     <Shell title="الثيمات">
-      <div style={{ display: "grid", gap: 16 }}>
-        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, color: "#4b5563" }}>
-          <strong style={{ color: "#111111", fontSize: 15 }}>
-            {state === "loading" ? "بنقرا…" : state === "ready" ? `${THEME_ORDER.length} ثيمات جاهزة` : state === "empty" ? "مفيش صفحة متجر لسه" : "قراية الصفحة فشلت"}
-          </strong>
-          {state === "ready" ? <span>· الحالي: {THEMES[chosen].name}</span> : null}
-          {slug ? (
-            <Link href={`/s/${slug}`} target="_blank" style={{ marginInlineStart: "auto", color: "#1f3b2c", fontWeight: 700, textDecoration: "none" }}>
-              افتحي المتجر ↗
-            </Link>
-          ) : null}
-        </section>
+      <PageHeader
+        eyebrow="المتجر"
+        title="الثيمات والقوالب"
+        description="كل قالب ستور كامل بشكله: خط وألوان وترتيب وأزرار وهيرو وفوتر. المعاينة هي الصفحة نفسها، والتطبيق بضغطة واحدة."
+        actions={
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+            <Badge tone="neutral">{`${THEME_ORDER.length} ثيم للمتجر`}</Badge>
+            <Badge tone="info">{`${templates.length} قالب لاندنج`}</Badge>
+            {state === "ready" ? <Badge tone="success">{`الحالي: ${THEMES[chosen].name}`}</Badge> : null}
+            {slug ? <Button kind="secondary" size="sm" onClick={() => window.open(`/s/${slug}`, "_blank")}>افتحي المتجر ↗</Button> : null}
+          </div>
+        }
+      />
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
 
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية الصفحة فشلت: {error}</p> : null}
+        {state === "error" ? <Banner tone="error" title="قراية الصفحة فشلت">{error ?? "مفيش رد من السيرفر."}</Banner> : null}
         {state === "empty" ? (
-          <p style={{ fontSize: 14, color: "#4b5563" }}>مفيش صفحة متجر منشورة بعد — انشئي متجر من البراند برين الأول، وبعدها الثيمات هتظهر هنا.</p>
+          <Card>
+            <EmptyState
+              art="generic"
+              title="مفيش صفحة متجر منشورة لسه"
+              description="الثيم بيتلبس على صفحة المتجر. اعملي المتجر من البراند برين الأول، وبعدها الثيمات والقوالب هتظهر هنا."
+              action={<Button onClick={() => window.location.assign("/brand")}>افتحي البراند برين</Button>}
+            />
+          </Card>
         ) : null}
-        {note ? <p style={{ fontSize: 14, fontWeight: 700, color: note.startsWith("الحفظ فشل") ? "#a11" : "#1f3b2c" }}>{note}</p> : null}
+        {note ? <Banner tone={note.startsWith("الحفظ فشل") || note.startsWith("القالب ماتطبقش") || note.startsWith("قراية") ? "error" : "success"}>{note}</Banner> : null}
 
         {state === "ready" ? (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
@@ -233,22 +242,22 @@ export default function ThemesPage() {
               const theme = THEMES[id];
               const active = id === chosen;
               return (
-                <li key={id} style={{ background: "#fff", border: `1px solid ${active ? theme.accent : "#e5e7eb"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none" }}>
+                <li key={id} style={{ background: "var(--surface-card)", border: `1px solid ${active ? theme.accent : "var(--border-hair)"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none" }}>
                   <ThemePreview theme={theme} brand={brand} />
                   <div style={{ padding: "12px 14px 14px", display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                       <strong style={{ fontSize: 15 }}>{theme.name}</strong>
                       {active ? <span style={{ fontSize: 11, fontWeight: 800, color: theme.accent, border: `1px solid ${theme.accent}`, borderRadius: 999, padding: "2px 8px" }}>المستخدم دلوقتي</span> : null}
                     </div>
-                    <p style={{ margin: 0, fontSize: 13, color: "#4b5563", lineHeight: 1.7 }}>{theme.note}</p>
+                    <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.7 }}>{theme.note}</p>
                     <button
                       type="button"
                       onClick={() => void use(id)}
                       disabled={active || saving !== null}
                       style={{
                         marginTop: 2,
-                        background: active ? "#f3f4f6" : theme.accent,
-                        color: active ? "#6b7280" : theme.accentInk,
+                        background: active ? "var(--surface-sunken)" : theme.accent,
+                        color: active ? "var(--text-muted)" : theme.accentInk,
                         border: "none",
                         borderRadius: 8,
                         padding: "10px 12px",
@@ -272,23 +281,23 @@ export default function ThemesPage() {
           <section style={{ display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
               <strong style={{ fontSize: 15 }}>{`قوالب اللاندنج — ${templates.length} قالب لكل نيش`}</strong>
-              <span style={{ fontSize: 12, color: "#6b7280" }}>كل قالب بيفتح على صفحتك انتي: نفس منتجاتك وكلامك، بترتيب وشكل القالب.</span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>كل قالب بيفتح على صفحتك انتي: نفس منتجاتك وكلامك، بترتيب وشكل القالب.</span>
             </div>
             <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 16 }}>
               {templates.map((template) => (
-                <li key={template.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 14, display: "grid", gap: 10, minWidth: 0 }}>
+                <li key={template.id} style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: 12, padding: 14, display: "grid", gap: 10, minWidth: 0 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
-                    <strong style={{ fontSize: 14, color: "#111111" }}>{template.name}</strong>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "#1f3b2c", background: "#eef5ef", border: "1px solid #cfe0d3", borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{template.niche}</span>
+                    <strong style={{ fontSize: 14, color: "var(--text-primary)" }}>{template.name}</strong>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-text)", background: "var(--accent-soft)", border: "1px solid var(--accent-line)", borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{template.niche}</span>
                   </div>
-                  <p style={{ margin: 0, fontSize: 12, color: "#4b5563", lineHeight: 1.7 }}>{`${template.style} · المرجع: ${template.doc.reference}`}</p>
-                  <ul style={{ margin: 0, paddingInlineStart: 16, display: "grid", gap: 2, fontSize: 12, color: "#4b5563", lineHeight: 1.7 }}>
+                  <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.7 }}>{`${template.style} · المرجع: ${template.doc.reference}`}</p>
+                  <ul style={{ margin: 0, paddingInlineStart: 16, display: "grid", gap: 2, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.7 }}>
                     {template.doc.whySells.slice(0, 3).map((line) => <li key={line}>{line}</li>)}
                   </ul>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button type="button" onClick={() => setPreview({ id: template.id, width: 390 })} style={{ flex: "1 1 90px", minHeight: 40, borderRadius: 8, border: "1px solid #d6dcd6", background: "#fff", color: "#1f3b2c", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>معاينة ٣٩٠</button>
-                    <button type="button" onClick={() => setPreview({ id: template.id, width: 1440 })} style={{ flex: "1 1 90px", minHeight: 40, borderRadius: 8, border: "1px solid #d6dcd6", background: "#fff", color: "#1f3b2c", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>معاينة ١٤٤٠</button>
-                    <button type="button" onClick={() => void applyTemplate(template)} disabled={applying !== null} style={{ flex: "1 1 110px", minHeight: 40, borderRadius: 8, border: "none", background: "#1f3b2c", color: "#fff", fontWeight: 800, fontSize: 13, cursor: applying ? "default" : "pointer", opacity: applying && applying !== template.id ? 0.6 : 1 }}>{applying === template.id ? "بيتطبق…" : "طبّق القالب"}</button>
+                    <button type="button" onClick={() => setPreview({ id: template.id, width: 390 })} style={{ flex: "1 1 90px", minHeight: 40, borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--accent-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>معاينة ٣٩٠</button>
+                    <button type="button" onClick={() => setPreview({ id: template.id, width: 1440 })} style={{ flex: "1 1 90px", minHeight: 40, borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--accent-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>معاينة ١٤٤٠</button>
+                    <button type="button" onClick={() => void applyTemplate(template)} disabled={applying !== null} style={{ flex: "1 1 110px", minHeight: 40, borderRadius: 8, border: "none", background: "var(--accent-text)", color: "var(--surface-card)", fontWeight: 800, fontSize: 13, cursor: applying ? "default" : "pointer", opacity: applying && applying !== template.id ? 0.6 : 1 }}>{applying === template.id ? "بيتطبق…" : "طبّق القالب"}</button>
                   </div>
                 </li>
               ))}
@@ -297,10 +306,10 @@ export default function ThemesPage() {
         ) : null}
 
         {state === "ready" ? (
-          <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+          <section style={{ background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
               <strong style={{ fontSize: 15 }}>تخصيص {THEMES[chosen].name}</strong>
-              <span style={{ fontSize: 12, color: "#6b7280" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))", gap: 10 }}>
               {OVERRIDE_FIELDS.map((field) => {
@@ -316,14 +325,14 @@ export default function ThemesPage() {
                         onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
                         rows={2}
                         dir="ltr"
-                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 13, background: "#fff", resize: "vertical" }}
+                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 13, background: "var(--surface-card)", resize: "vertical" }}
                       />
                     ) : (
                       <input
                         type={field.kind === "colour" ? "color" : "number"}
                         value={String(value)}
                         onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
-                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "#fff" }}
+                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "var(--surface-card)" }}
                       />
                     )}
                     {field.hint ? <span style={{ fontSize: 11, color: "#9ca3af" }}>{field.hint}</span> : null}
@@ -332,16 +341,16 @@ export default function ThemesPage() {
               })}
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" onClick={() => void saveOverrides()} style={{ background: "#1f3b2c", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+              <button type="button" onClick={() => void saveOverrides()} style={{ background: "var(--accent-text)", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 احفظي التخصيص
               </button>
-              <button type="button" onClick={exportTheme} style={{ background: "#fff", color: "#111", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+              <button type="button" onClick={exportTheme} style={{ background: "var(--surface-card)", color: "#111", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 صدّري الثيم كملف
               </button>
               <button
                 type="button"
                 onClick={() => setOverrides({})}
-                style={{ background: "#fff", color: "#6b7280", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+                style={{ background: "var(--surface-card)", color: "var(--text-muted)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
               >
                 رجّعي الأصل
               </button>
@@ -355,7 +364,7 @@ export default function ThemesPage() {
                   placeholder='{"theme":"impact","overrides":{"accent":"#d40000"}}'
                   style={{ minHeight: 90, minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: 10, fontSize: 13, direction: "ltr" }}
                 />
-                <button type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                <button type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                   طبّقي الملف
                 </button>
               </div>
@@ -373,9 +382,9 @@ export default function ThemesPage() {
           minHeight: 36,
           padding: "0 12px",
           borderRadius: 8,
-          border: `1px solid ${active ? "#1f3b2c" : "#d6dcd6"}`,
-          background: active ? "#1f3b2c" : "#fff",
-          color: active ? "#fff" : "#1f3b2c",
+          border: `1px solid ${active ? "var(--accent-text)" : "var(--border-default)"}`,
+          background: active ? "var(--accent-text)" : "var(--surface-card)",
+          color: active ? "var(--surface-card)" : "var(--accent-text)",
           fontWeight: 700,
           fontSize: 13,
           cursor: "pointer",
@@ -385,10 +394,10 @@ export default function ThemesPage() {
         }) as const;
         return (
           <div role="dialog" aria-label={`معاينة ${template.name}`} style={{ position: "fixed", inset: 0, background: "rgba(9,13,18,.6)", zIndex: 90, display: "grid", placeItems: "center", padding: 12 }}>
-            <div style={{ background: "#fff", borderRadius: 14, width: "min(1520px, 100%)", maxHeight: "94vh", display: "grid", gap: 10, padding: 12, overflow: "auto", minWidth: 0 }}>
+            <div style={{ background: "var(--surface-card)", borderRadius: 14, width: "min(1520px, 100%)", maxHeight: "94vh", display: "grid", gap: 10, padding: 12, overflow: "auto", minWidth: 0 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 14, color: "#111111" }}>{template.name}</strong>
-                <span style={{ fontSize: 12, color: "#6b7280" }}>{`${template.niche} · المرجع: ${template.doc.reference}`}</span>
+                <strong style={{ fontSize: 14, color: "var(--text-primary)" }}>{template.name}</strong>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{`${template.niche} · المرجع: ${template.doc.reference}`}</span>
                 <div style={{ marginInlineStart: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {[390, 1440].map((w) => (
                     <button key={w} type="button" onClick={() => setPreview({ id: template.id, width: w })} style={chip(preview.width === w)}>
@@ -399,7 +408,7 @@ export default function ThemesPage() {
                   <button type="button" onClick={() => setPreview(null)} style={chip(false)}>إغلاق</button>
                 </div>
               </div>
-              <div style={{ overflow: "auto", border: "1px solid #e5e7eb", borderRadius: 10, background: "#fff" }}>
+              <div style={{ overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: 10, background: "var(--surface-card)" }}>
                 <iframe title={`معاينة ${template.name}`} src={templateUrl(template)} style={{ width: preview.width, height, border: 0, display: "block", margin: "0 auto" }} />
               </div>
             </div>
