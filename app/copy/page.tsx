@@ -61,7 +61,18 @@ function Copies() {
         setProgress(`بيولّد… ${toArabicDigits(String(stored))} من ${toArabicDigits(String(want))}`);
         const ask = Math.min(10, want - stored);
         const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: ask }) });
-        const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
+        // A deploy in flight answers with an HTML error page, not JSON. Parsing it threw and the whole
+        // batch died on a page that said nothing; a round like that is a round to retry.
+        const raw = await res.text();
+        let body: { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
+        try {
+          body = JSON.parse(raw) as typeof body;
+        } catch {
+          if (emptyRounds < 2) { emptyRounds += 1; continue; }
+          setError(`السيرفر مش بيرد صح (${res.status}). جرّب تاني بعد لحظة.`);
+          setProgress(null);
+          break;
+        }
         if (!res.ok || !body.ok) {
           // A round that writes nothing is not the end of the batch: the model sometimes answers with
           // an empty shape, and one empty round used to stop a hundred-copy request at ten. Quota and
