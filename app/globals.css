@@ -1022,3 +1022,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   .team-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .team-row > span:last-child { text-align: start; }
 }
+
+/* The three posture numbers sit in one row on a phone instead of two plus an orphan. */
+.sec-tiles { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+@media (max-width: 640px) {
+  .sec-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sec-tiles > div { padding: 12px 10px; }
+  .sec-tiles strong { font-size: var(--text-2xl); }
+}

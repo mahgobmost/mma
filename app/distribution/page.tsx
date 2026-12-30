@@ -8,7 +8,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { shapeFor } from "@/lib/social/shape";
+import { toArabicDigits } from "@/lib/text/digits";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, Input, PageHeader, Select, Textarea } from "@/components/ui/kit";
 
 type Channel = { key: string; label: string; maxChars: number; hashtags: number; linkAllowed: boolean };
 
@@ -24,8 +26,6 @@ type Result = {
   errors?: string[];
   dropped?: Array<{ index: number; channel: string; reasons: string[] }>;
 };
-
-const FIELD = { width: "100%", boxSizing: "border-box", border: "1px solid var(--line, #e5e7eb)", borderRadius: 10, padding: "9px 12px", fontSize: 13.5, fontFamily: "inherit" } as const;
 
 export default function DistributionPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -109,59 +109,62 @@ export default function DistributionPage() {
   return (
     <AuthGuard>
       <Shell title="التوزيع">
-        <div style={{ display: "grid", gap: 14 }}>
-          <p className="text-sm" style={{ color: "var(--muted-foreground)", margin: 0 }}>
-            رسالة واحدة بتتوزع على القنوات. القناة اللي مش هتاخد النص زي ما هو بتقول السبب — الطول، الهاشتاج، أو إن اللينك ممنوع فيها.
-            الكلام هنا كلامك انت، والمحرك مابيعيدش كتابته من نفسه.
-          </p>
+        <PageHeader
+          eyebrow="النمو"
+          title="التوزيع"
+          description="رسالة واحدة بتتوزع على القنوات. القناة اللي مش هتاخد النص زي ما هو بتقول السبب — الطول، الهاشتاج، أو إن اللينك ممنوع فيها. الكلام كلامك، والمحرك مابيعيدش كتابته من نفسه."
+          actions={
+            <>
+              <Badge tone="neutral">{toArabicDigits(String(limit))} حرف</Badge>
+              <Badge tone={picked.length ? "success" : "warning"}>{toArabicDigits(String(picked.length))} قناة مختارة</Badge>
+              <Button onClick={() => void send()} disabled={busy || !brand.trim() || !picked.length} loading={busy}>
+                {busy ? "بيوزّع…" : "وزّع وافحص"}
+              </Button>
+            </>
+          }
+        />
 
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-            <label className="text-sm">اسم البراند
-              <input style={FIELD} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="XT Stores" />
-            </label>
-            <label className="text-sm">رابط الطلب
-              <input style={FIELD} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" dir="ltr" />
-            </label>
-            <label className="text-sm">مرحلة الرحلة
-              <select style={FIELD} value={journey} onChange={(e) => setJourney(e.target.value)}>
-                {journeys.map((j) => <option key={j} value={j}>{j}</option>)}
-              </select>
-            </label>
-          </div>
+        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+          {result && result.ok === false ? (
+            <Banner tone="error" title="التوزيع ماحصلش">{result.message ?? "السبب مش واضح."}</Banner>
+          ) : null}
 
-          <div style={{ display: "grid", gap: 10 }}>
-            <label className="text-sm">أول سطر (الهوك)
-              <input style={FIELD} value={hook} onChange={(e) => setHook(e.target.value)} />
-            </label>
-            <label className="text-sm">النص
-              <textarea style={{ ...FIELD, minHeight: 90 }} value={body} onChange={(e) => setBody(e.target.value)} />
-            </label>
-            <label className="text-sm">الطلب (CTA)
-              <input style={FIELD} value={cta} onChange={(e) => setCta(e.target.value)} />
-            </label>
-            <label className="text-sm">الهاشتاجات
-              <input style={FIELD} value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#ساعات #مصر" />
-            </label>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-              <label className="text-sm">التعليم
-                <select style={FIELD} value={tag} onChange={(e) => setTag(e.target.value)}>
-                  <option value="FACT">FACT</option>
-                  <option value="INFERENCE">INFERENCE</option>
-                  <option value="ASSUMPTION">ASSUMPTION</option>
-                </select>
-              </label>
-              <label className="text-sm">المصدر (لازم لو FACT)
-                <input style={FIELD} value={source} onChange={(e) => setSource(e.target.value)} placeholder="صفحة المنتج · البراند برين" />
-              </label>
-              <label className="text-sm">الثقة % (لازم لو ASSUMPTION)
-                <input style={FIELD} value={confidence} onChange={(e) => setConfidence(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" />
-              </label>
+          <Card title="الرسالة" description="مين بيكلم مين، وعلى أنهي مرحلة.">
+            <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+              <Input label="اسم البراند" value={brand} onChange={setBrand} placeholder="XT Stores" />
+              <Input label="رابط الطلب" value={link} onChange={setLink} placeholder="https://…" />
+              <Select label="مرحلة الرحلة" value={journey} onChange={setJourney} options={journeys.map((item) => ({ value: item, label: item }))} />
             </div>
-          </div>
+          </Card>
 
-          <div>
-            <strong className="text-sm">القنوات</strong>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          <Card title="النص" description="أول سطر هو اللي بيوقف السكرول؛ الباقي بيبني عليه.">
+            <div style={{ display: "grid", gap: "var(--space-4)" }}>
+              <Input label="أول سطر (الهوك)" value={hook} onChange={setHook} />
+              <Textarea label="النص" value={body} onChange={setBody} rows={4} />
+              <Input label="الطلب (CTA)" value={cta} onChange={setCta} />
+              <Input label="الهاشتاجات" value={hashtags} onChange={setHashtags} placeholder="#ساعات #مصر" />
+            </div>
+          </Card>
+
+          <Card title="التعليم والمصدر" description="كل رسالة بتقول هي معلومة ولا استنتاج ولا افتراض — والمصدر مطلوب للـFACT.">
+            <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+              <Select
+                label="التعليم"
+                value={tag}
+                onChange={setTag}
+                options={[
+                  { value: "FACT", label: "FACT — معلومة" },
+                  { value: "INFERENCE", label: "INFERENCE — استنتاج" },
+                  { value: "ASSUMPTION", label: "ASSUMPTION — افتراض" },
+                ]}
+              />
+              <Input label="المصدر (لازم لو FACT)" value={source} onChange={setSource} placeholder="صفحة المنتج · البراند برين" />
+              <Input label="الثقة % (لازم لو ASSUMPTION)" value={confidence} onChange={(next) => setConfidence(next.replace(/[^0-9]/g, ""))} inputMode="numeric" />
+            </div>
+          </Card>
+
+          <Card title="القنوات" description="اضغطي على القناة تشيلها أو ترجّعها. كل قناة ليها حد حروف وهاشتاجات وقاعدة لينك.">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {channels.map((channel) => {
                 const on = picked.includes(channel.key);
                 return (
@@ -169,66 +172,49 @@ export default function DistributionPage() {
                     key={channel.key}
                     type="button"
                     onClick={() => setPicked((was) => (on ? was.filter((k) => k !== channel.key) : [...was, channel.key]))}
-                    style={{
-                      border: `1px solid ${on ? "var(--primary, #111827)" : "var(--line, #e5e7eb)"}`,
-                      background: on ? "var(--primary, #111827)" : "transparent",
-                      color: on ? "#fff" : "inherit",
-                      borderRadius: 999,
-                      padding: "6px 12px",
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
                     title={`${channel.maxChars} حرف · ${channel.hashtags} هاشتاج · ${channel.linkAllowed ? "اللينك مسموح" : "بدون لينك"}`}
+                    style={{
+                      border: `1px solid ${on ? "var(--accent-solid)" : "var(--border-default)"}`,
+                      background: on ? "var(--accent-soft)" : "var(--surface-card)",
+                      color: on ? "var(--accent-text)" : "var(--text-secondary)",
+                      borderRadius: "var(--radius-pill)",
+                      padding: "7px 14px",
+                      fontSize: "var(--text-13)",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                      transition: "background 140ms ease, border-color 140ms ease",
+                    }}
                   >
                     {channel.label}
                   </button>
                 );
               })}
             </div>
-            <p className="text-xs" style={{ color: "var(--muted-foreground)", marginTop: 8 }}>
-              {limit} حرف في الرسالة · {picked.length} قناة مختارة
-            </p>
-          </div>
-
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <button type="button" onClick={() => void send()} disabled={busy || !brand.trim() || !picked.length} style={{ border: "1px solid #111827", background: busy ? "#9ca3af" : "#111827", color: "#fff", borderRadius: 10, padding: "10px 18px", fontSize: 13.5, fontWeight: 700, cursor: busy ? "default" : "pointer" }}>
-              {busy ? "بيوزّع…" : "وزّع وافحص"}
-            </button>
-            {result && result.ok === false ? <span className="text-sm" style={{ color: "var(--destructive, #a11)", fontWeight: 700 }}>{result.message}</span> : null}
-          </div>
+          </Card>
 
           {result ? (
-            <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
               {result.publish ? (
-                <section style={{ border: "1px solid var(--line, #e5e7eb)", borderRadius: 12, padding: 12 }}>
-                  <strong className="text-sm">الكوبي الجاهز للنشر</strong>
-                  <pre style={{ whiteSpace: "pre-wrap", margin: "8px 0 0", fontFamily: "inherit", fontSize: 13.5 }}>{result.publish}</pre>
-                </section>
+                <Card title="الكوبي الجاهز للنشر" description="النص النهائي زي ما القنوات هتقراه.">
+                  <pre style={{ whiteSpace: "pre-wrap", margin: 0, fontFamily: "inherit", fontSize: "var(--text-13)", lineHeight: 1.9, color: "var(--text-primary)" }}>{result.publish}</pre>
+                </Card>
               ) : null}
 
               {(result.dropped ?? []).length ? (
-                <section style={{ border: "1px solid var(--line, #e5e7eb)", borderRadius: 12, padding: 12 }}>
-                  <strong className="text-sm">مش هتاخدها كده ({result.dropped!.length})</strong>
-                  <ul className="text-sm" style={{ margin: "8px 0 0", paddingInlineStart: 18, display: "grid", gap: 6 }}>
-                    {result.dropped!.map((row, i) => (
-                      <li key={`${row.channel}-${i}`}>
-                        <strong>{row.channel}:</strong> {row.reasons.join(" · ")}
+                <Card title={`مش هتاخدها كده (${toArabicDigits(String(result.dropped!.length))})`} description="كل قناة وسببها — مفيش رفض صامت.">
+                  <ul style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 6, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
+                    {result.dropped!.map((row, index) => (
+                      <li key={`${row.channel}-${index}`}>
+                        <strong style={{ color: "var(--text-primary)" }}>{row.channel}:</strong> {row.reasons.join(" · ")}
                       </li>
                     ))}
                   </ul>
-                </section>
+                </Card>
               ) : null}
 
-              {needs.length ? (
-                <p className="text-sm" style={{ margin: 0, color: "var(--muted-foreground)" }}>
-                  ناقص منك: {needs.join(" · ")}
-                </p>
-              ) : null}
-
-              {(result.missing ?? []).length ? (
-                <p className="text-sm" style={{ margin: 0, color: "var(--muted-foreground)" }}>ناقص: {(result.missing ?? []).join(" · ")}</p>
-              ) : null}
+              {needs.length ? <Banner tone="warning" title="ناقص منك">{needs.join(" · ")}</Banner> : null}
+              {(result.missing ?? []).length ? <Banner tone="info" title="محتاج إجابة">{(result.missing ?? []).join(" · ")}</Banner> : null}
             </div>
           ) : null}
         </div>

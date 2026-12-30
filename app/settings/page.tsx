@@ -8,6 +8,8 @@ import { rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { TeamInvites } from "@/components/team-invites";
 import { TelegramChannel } from "@/components/telegram-channel";
+import { Badge, Banner, Button, Card, Input, PageHeader } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -87,64 +89,75 @@ function Settings() {
 
   return (
     <Shell title="الإعدادات">
-      {error && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {notice && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }}>{notice}</p>}
-      {loading ? <p className="text-sm text-muted">بيتحمّل…</p> : (
-        <div className="flex max-w-2xl flex-col gap-6">
-          <section className="panel">
-            <h2 className="mb-4">مساحة العمل</h2>
-            <label className="field-label">الاسم
-              <input className="field-input mt-1.5" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} />
-            </label>
-          </section>
+      <PageHeader
+        eyebrow="الحساب"
+        title="الإعدادات"
+        description="اسم مساحة العمل، حدود الجودة والقرار، والشحن لكل محافظة — كلها بتتقرا من القاعدة وبتتحكم في التشغيل."
+        actions={
+          <>
+            {loading ? null : <Badge tone="neutral">{toArabicDigits(String(GOVERNORATES.length))} محافظة</Badge>}
+            <Button onClick={() => void save()} disabled={loading || !workspaceId}>
+              حفظ الإعدادات
+            </Button>
+          </>
+        }
+      />
 
-          <section className="panel">
-            <h2 className="mb-1">حدود الجودة والقرار</h2>
-            <p className="mb-3 text-xs text-muted">القيم دي بتتقرأ من القاعدة وبتتحكم في التشغيل، مش مكتوبة في الكود.</p>
-            <div className="flex flex-col gap-3">
-              {EDITABLE.map((item) => (
-                <label key={item.key} className="text-sm">
-                  {item.label}
-                  <input className="field-input mt-1" inputMode="numeric" dir="ltr" value={values[item.key] ?? ""}
-                    onChange={(e) => setValues({ ...values, [item.key]: e.target.value })} />
-                  <span className="mt-1 block text-xs text-muted">{item.hint}</span>
-                </label>
-              ))}
-            </div>
-          </section>
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {error ? <Banner tone="error" title="الحفظ ماحصلش">{error}</Banner> : null}
+        {notice ? <Banner tone="success" onClose={() => setNotice(null)}>{notice}</Banner> : null}
 
-          <section className="panel">
-            <h2 className="mb-1">الشحن لكل محافظة</h2>
-            <p className="mb-3 text-xs text-muted">
-              السعر اللي بيتحسب على الأوردر حسب محافظة العميل. صفر معناها شحن مجاني، وتظهر كده في اللاندنج.
-              الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة.
-            </p>
-            <p className="mb-3 text-xs" style={{ borderInlineStart: "3px solid var(--border, #cfd6e4)", paddingInlineStart: 8 }}>
-              الأسعار دي بتتحمل في الصفحة وقت النشر. عدّلي الشحن → أعيدي نشر الصفحة عشان تظهر للعميل.
-            </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
-              {GOVERNORATES.map((governorate) => (
-                <label key={governorate} className="text-sm">
-                  {governorate}
-                  <input
-                    className="field-input mt-1"
-                    inputMode="decimal"
-                    dir="ltr"
-                    value={ship[governorate] ?? "0"}
-                    onChange={(e) => setShip({ ...ship, [governorate]: e.target.value })}
+        {loading ? (
+          <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بيتحمّل…</p>
+        ) : (
+          <>
+            <Card title="مساحة العمل" description="الاسم اللي بيظهر في القايمة الجانبية وفي الفواتير.">
+              <Input label="الاسم" value={workspaceName} onChange={setWorkspaceName} />
+            </Card>
+
+            <Card title="حدود الجودة والقرار" description="القيم دي بتتقرأ من القاعدة وبتتحكم في التشغيل، مش مكتوبة في الكود.">
+              <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+                {EDITABLE.map((item) => (
+                  <Input
+                    key={item.key}
+                    label={item.label}
+                    value={values[item.key] ?? ""}
+                    onChange={(next) => setValues({ ...values, [item.key]: next })}
+                    help={item.hint}
+                    inputMode="numeric"
                   />
-                </label>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </Card>
 
-          {workspaceId && <TelegramChannel workspaceId={workspaceId} />}
+            <Card
+              title="الشحن لكل محافظة"
+              description="السعر اللي بيتحسب على الأوردر حسب محافظة العميل. صفر معناها شحن مجاني، وتظهر كده في اللاندنج. الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة."
+            >
+              <div style={{ display: "grid", gap: "var(--space-4)" }}>
+                <Banner tone="info">
+                  الأسعار دي بتتحمل في الصفحة وقت النشر. عدّلي الشحن ثم أعيدي نشر الصفحة عشان تظهر للعميل.
+                </Banner>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-3)" }}>
+                  {GOVERNORATES.map((governorate) => (
+                    <Input
+                      key={governorate}
+                      label={governorate}
+                      value={ship[governorate] ?? "0"}
+                      onChange={(next) => setShip({ ...ship, [governorate]: next })}
+                      inputMode="numeric"
+                    />
+                  ))}
+                </div>
+              </div>
+            </Card>
 
-          <button onClick={save} className="btn btn-primary self-start">حفظ الإعدادات</button>
+            {workspaceId ? <TelegramChannel workspaceId={workspaceId} /> : null}
 
-          {workspaceId && <TeamInvites workspaceId={workspaceId} />}
-        </div>
-      )}
+            {workspaceId ? <TeamInvites workspaceId={workspaceId} /> : null}
+          </>
+        )}
+      </div>
     </Shell>
   );
 }

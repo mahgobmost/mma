@@ -70,7 +70,7 @@ function SecurityPage() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
-          <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+          <div className="sec-tiles">
             <Tile label="مطبّق" value={totals.enforced} hint={`من ${totals.total}`} tone="success" />
             <Tile label="جزئي" value={totals.partial} hint="شغال بشرط أو فيه ثغرة معروفة" tone="warning" />
             <Tile label="ناقص" value={totals.missing} hint="مش متعمل، وسببه مكتوب" tone="error" />
