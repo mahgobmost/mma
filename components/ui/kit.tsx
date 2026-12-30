@@ -550,7 +550,7 @@ export function Modal({ open, title, children, onClose, footer }: { open: boolea
   return (
     <div role="dialog" aria-modal="true" aria-label={title} style={{ position: "fixed", inset: 0, zIndex: 80, display: "grid", placeItems: "center", padding: 16 }}>
       <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(7,10,16,.48)" }} />
-      <div style={{ position: "relative", width: "min(100%, 460px)", background: t.card, borderRadius: t.rCard, border: `1px solid ${t.lineHair}`, boxShadow: t.shadowRaised, overflow: "hidden" }}>
+      <div style={{ position: "relative", width: "min(100%, 460px)", maxHeight: "min(90vh, 100%)", display: "flex", flexDirection: "column", background: t.card, borderRadius: t.rCard, border: `1px solid ${t.lineHair}`, boxShadow: t.shadowRaised, overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 18px", borderBottom: `1px solid ${t.lineHair}` }}>
           <strong style={{ fontSize: "var(--text-base)", color: t.text }}>{title}</strong>
           <button type="button" onClick={onClose} aria-label="إغلاق" style={{ background: "none", border: 0, cursor: "pointer", color: t.muted, lineHeight: 0, padding: 4 }}>
@@ -559,7 +559,9 @@ export function Modal({ open, title, children, onClose, footer }: { open: boolea
             </svg>
           </button>
         </div>
-        <div style={{ padding: 18 }}>{children}</div>
+        {/* The body scrolls, the footer does not: a form taller than the screen must still end in a
+            button a person can reach — on a laptop, and on a phone in landscape. */}
+        <div style={{ padding: 18, overflowY: "auto", minHeight: 0, flex: 1 }}>{children}</div>
         {footer ? <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "12px 18px", borderTop: `1px solid ${t.lineHair}`, background: t.sunken }}>{footer}</div> : null}
       </div>
     </div>

@@ -25,6 +25,8 @@ type Variant = {
   sku: string | null;
   barcode: string | null;
   weight_g: number | null;
+  // The option's own photo: a colour or a pack that looks different from the product's main picture.
+  image_url: string | null;
 };
 type Draft = Variant & { isNew?: boolean; removed?: boolean };
 
@@ -47,7 +49,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
   const load = async () => {
     const read = await supabase()
       .from("store_variants")
-      .select("id,label,price,stock,position,active,sku,barcode,weight_g")
+      .select("id,label,price,stock,position,active,sku,barcode,weight_g,image_url")
       .eq("product_id", productId)
       .order("position")
       .order("created_at");
@@ -108,6 +110,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         sku: row.sku?.trim() ? row.sku.trim() : null,
         barcode: row.barcode?.trim() ? row.barcode.trim() : null,
         weight_g: row.weight_g,
+        image_url: row.image_url?.trim() ? row.image_url.trim() : null,
       };
       return row.isNew
         ? supabase().from("store_variants").insert({ ...payload, product_id: productId, workspace_id: workspaceId })
@@ -153,6 +156,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
                   <input value={row.sku ?? ""} onChange={(event) => patch(index, { sku: event.target.value })} style={FIELD} placeholder="SKU" aria-label="كود الخيار" />
                   <input value={row.barcode ?? ""} onChange={(event) => patch(index, { barcode: event.target.value })} style={FIELD} placeholder="باركود" aria-label="باركود الخيار" />
                   <input value={row.weight_g === null ? "" : String(row.weight_g)} onChange={(event) => patch(index, { weight_g: numOrNull(event.target.value) })} style={FIELD} inputMode="numeric" placeholder="جرام" aria-label="وزن الخيار بالجرام" />
+                  <input value={row.image_url ?? ""} onChange={(event) => patch(index, { image_url: event.target.value })} style={{ ...FIELD, gridColumn: "1 / -1" }} placeholder="لينك صورة الخيار (اختياري)" aria-label="صورة الخيار" />
                   <span style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
                     <button type="button" onClick={() => move(index, -1)} style={SMALL} aria-label="لأعلى">↑</button>
                     <button type="button" onClick={() => move(index, 1)} style={SMALL} aria-label="لأسفل">↓</button>
@@ -168,7 +172,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         <span style={{ fontSize: 13, color: "#6b7280" }}>مفيش خيارات — المنتج بيتباع زي ما هو.</span>
       ) : null}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, sku: null, barcode: null, weight_g: null, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
+        <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, sku: null, barcode: null, weight_g: null, image_url: null, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
           + خيار جديد
         </button>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...SMALL, background: "var(--accent-solid)", color: "#fff", borderColor: "var(--accent-solid)", opacity: busy ? 0.6 : 1 }} data-variant-save>

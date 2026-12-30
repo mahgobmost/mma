@@ -10,7 +10,7 @@ import { storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, withBrand } from "../../../metadata";
-import { shippingFrom, storePath } from "../../../../../lib/store/slice";
+import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
 import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
@@ -65,7 +65,7 @@ export default async function ProductPage({
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; contact?: { phone?: string; whatsapp?: string }; menu?: unknown  } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown } };
   } | null;
   if (!store) return notFound();
 
@@ -156,6 +156,9 @@ export default async function ProductPage({
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
   const theme = applyOverrides(themeById(previewTheme ?? store.body?.theme), store.body?.themeOverrides);
   const shipping = shippingFrom(rates);
+  // The two rules the merchant sets once: when delivery becomes free, and what the courier's cash
+  // costs. They belong here, because a shopper decides on this page and not at the last step.
+  const rules = shippingRules(store.body?.options?.shippingRules);
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
@@ -256,6 +259,14 @@ export default async function ProductPage({
             ) : (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.ink, fontWeight: 700 }}>! مفيش أسعار شحن مسجّلة — الطلب هيتوقف على المحافظة.</p>
             )}
+            {rules.freeOver || rules.codFee ? (
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: theme.muted, lineHeight: 1.8 }}>
+                {[
+                  rules.freeOver ? `شحن مجاني فوق ${egp(rules.freeOver, currency)}` : null,
+                  rules.codFee ? `رسوم الدفع عند الاستلام ${egp(rules.codFee, currency)}` : null,
+                ].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
             <TrustBadges theme={theme} />
 
             <div id="order" style={{ marginTop: 22 }}>
