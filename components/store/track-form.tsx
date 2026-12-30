@@ -5,7 +5,7 @@
 // card that looks like «your order vanished».
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 
 type Result =
@@ -28,7 +28,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<Result>({ kind: "idle" });
 
-  const field: React.CSSProperties = {
+  const field: CSSProperties = {
     width: "100%",
     boxSizing: "border-box",
     border: `1px solid ${theme.line}`,
@@ -40,9 +40,9 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
     padding: "12px 14px",
     textAlign: "right",
   };
-  const label: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: theme.muted, display: "grid", gap: 6 };
+  const label: CSSProperties = { fontSize: 13, fontWeight: 700, color: theme.muted, display: "grid", gap: 6 };
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     setResult({ kind: "loading" });
     try {
