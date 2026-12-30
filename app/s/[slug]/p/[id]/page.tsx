@@ -2,12 +2,14 @@
 // product's, and the COD form. A sticky bar on a phone repeats the price and the button, because the
 // form is far down the page and a shopper should not have to scroll back to find it.
 import { egp } from "../../../../../lib/store/money";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
+import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { shippingFrom, storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
@@ -16,6 +18,14 @@ import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
+  const { slug, id } = await params;
+  const meta = await storeMeta(slug);
+  const read = await publicReader().from("store_products").select("name").eq("id", id).maybeSingle();
+  const name = ((read.data as { name?: string } | null)?.name ?? "").trim();
+  return { title: withBrand(name || null, meta.brand), description: storeDescription(meta, name || null) };
+}
 
 // What the customer is told about delivery. Zero everywhere is «شحن مجاني» — saying «يبدأ من 0 ج.م»
 // for a store that charges nothing reads like a price that was forgotten. A real price keeps the

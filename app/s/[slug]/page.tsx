@@ -4,12 +4,14 @@
 // apart. Nothing here invents a product, a price or a picture: a row without a price says so, and a
 // store with no products says that instead of showing an empty grid.
 import { egp } from "../../../lib/store/money";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
 import { collectionsFor } from "../collections";
+import { storeMeta, storeDescription, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
@@ -18,6 +20,12 @@ import { StoreSections } from "../../../components/store/sections";
 import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const meta = await storeMeta(slug);
+  return { title: meta.brand, description: storeDescription(meta) };
+}
 
 type ProductRow = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null };
 

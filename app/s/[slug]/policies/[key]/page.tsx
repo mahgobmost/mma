@@ -3,10 +3,12 @@
 // A shop without these pages is a shop a customer cannot trust with money, and a shop with invented
 // ones is worse. So the text comes from lib/store/policies, which only states what the store already
 // promises on its product pages, and the merchant can replace any of it from the page's own settings.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { collectionsFor } from "../../../collections";
+import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { storePath } from "../../../../../lib/store/slice";
 import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
@@ -14,6 +16,13 @@ import { isPolicyKey, policyList, policyText, policyTitle } from "../../../../..
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; key: string }> }): Promise<Metadata> {
+  const { slug, key } = await params;
+  const meta = await storeMeta(slug);
+  const title = isPolicyKey(key) ? policyTitle(key) : null;
+  return { title: withBrand(title, meta.brand), description: storeDescription(meta, title) };
+}
 
 export default async function PolicyPage({ params }: { params: Promise<{ slug: string; key: string }> }) {
   const { slug, key } = await params;

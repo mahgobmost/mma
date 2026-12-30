@@ -3,16 +3,25 @@
 // A collection is a label on the product row, so this page is a filtered view of the store's own
 // catalogue — nothing is copied, and a product moved out of the collection leaves the page on the
 // next request. An unknown name is a 404, not an empty shop.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { collectionsFor } from "../../../collections";
+import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { egp } from "../../../../../lib/store/money";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; name: string }> }): Promise<Metadata> {
+  const { slug, name } = await params;
+  const collection = decodeURIComponent(name).trim();
+  const meta = await storeMeta(slug);
+  return { title: withBrand(collection || null, meta.brand), description: storeDescription(meta, collection || null) };
+}
 
 type ProductRow = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null; collection: string | null };
 
