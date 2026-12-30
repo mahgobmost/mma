@@ -106,7 +106,7 @@ function Benchmarks() {
           description="كل حالة بتقول إيه اللي لازم يكون في الإجابة الكويسة، وآخر تشغيل جاب كام. الدرجة بتتحسب من الشروط اللي انت كتبتها، مش من رأي."
           actions={
             <>
-              <Badge tone="neutral">{toArabicDigits(String(cases.length))} حالة</Badge>
+              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(cases.length))} حالة</Badge>}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>
           }

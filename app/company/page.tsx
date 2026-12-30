@@ -115,8 +115,8 @@ function Company() {
           description="اللي الشركة قررت إنه شغال، واللي بتحاول توصله. كل مرحلة بتقرا الاتنين، فبتكتب القاعدة مرة واحدة هنا بدل ما تكررها في كل برومت."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(goals.length))} هدف`}</Badge>
-              <Badge tone="info">{`${toArabicDigits(String(playbooks.length))} قاعدة`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(goals.length))} هدف`}</Badge>}
+              {loading ? null : <Badge tone="info">{`${toArabicDigits(String(playbooks.length))} قاعدة`}</Badge>}
             </>
           }
         />

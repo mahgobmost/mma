@@ -98,7 +98,7 @@ function Approvals() {
           description="كل حاجة بتتطلب موافقتك قبل ما تتنفذ: التموضع، النشر، الصرف، تغيير العرض، وترقية وسم إلى حقيقة. والقرار هنا هو اللي بيحرّك التشغيل، مش مجرد علامة."
           actions={
             <>
-              <Badge tone={pending.length ? "warning" : "success"}>{`${toArabicDigits(String(pending.length))} مستني موافقتك`}</Badge>
+              {loading ? null : <Badge tone={pending.length ? "warning" : "success"}>{`${toArabicDigits(String(pending.length))} مستني موافقتك`}</Badge>}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>
           }

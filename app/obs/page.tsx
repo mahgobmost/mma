@@ -73,7 +73,7 @@ function ObsPage() {
               <Badge tone={critical ? "error" : alerts.length ? "warning" : "success"}>
                 {alerts.length ? `${toArabicDigits(String(alerts.length))} تنبيه` : "مفيش تنبيهات"}
               </Badge>
-              <Badge tone="neutral">{`${toArabicDigits(String(totals.calls))} نداء`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(totals.calls))} نداء`}</Badge>}
             </>
           }
         />

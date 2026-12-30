@@ -93,10 +93,10 @@ function CeoPage() {
           description="أحد عشر مؤشرًا، وثلاث حالات، وطريق من كل مؤشر لسببه الجذري. المؤشر اللي الداتا مش بتجاوب عليه بيقول كده — مش صفر."
           actions={
             <>
-              <Badge tone="success">{`${toArabicDigits(String(summary.green))} تمام`}</Badge>
-              <Badge tone="warning">{`${toArabicDigits(String(summary.yellow))} محتاج نظر`}</Badge>
-              <Badge tone="error">{`${toArabicDigits(String(summary.red))} خطر`}</Badge>
-              <Badge tone="neutral">{`${toArabicDigits(String(summary.unknown))} مفيش داتا`}</Badge>
+              {loading ? null : <Badge tone="success">{`${toArabicDigits(String(summary.green))} تمام`}</Badge>}
+              {loading ? null : <Badge tone="warning">{`${toArabicDigits(String(summary.yellow))} محتاج نظر`}</Badge>}
+              {loading ? null : <Badge tone="error">{`${toArabicDigits(String(summary.red))} خطر`}</Badge>}
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(summary.unknown))} مفيش داتا`}</Badge>}
             </>
           }
         />

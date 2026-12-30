@@ -145,7 +145,7 @@ function ReasoningPage() {
           description="اللي اتخزن فعلًا: مجالات الشغل وحالتها، وشجرة القرار بمستوياتها، والفراغات اللي الرن ما وصلهاش. الشاشة مش بتكمّل فرع عشان يبان كامل."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(tree.nodes.length))} عقدة`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(tree.nodes.length))} عقدة`}</Badge>}
               <Badge tone={tree.confidence === null ? "neutral" : "info"}>
                 {tree.confidence === null ? "الثقة مش مسجّلة" : `متوسط الثقة ${toArabicDigits(String(tree.confidence))}%`}
               </Badge>

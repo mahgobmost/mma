@@ -178,10 +178,10 @@ function ExperimentsPage() {
           description={`التجربة ونسخها والرقم اللي بيحسمها. الحكم بيتاخد عند ${toArabicDigits(String(MIN_IMPRESSIONS_PER_VARIANT))} ظهور على الأقل لكل نسخة — وأقل من كده الشاشة بتقول «مش كفاية داتا» ومبتختارش.`}
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(experiments.length))} تجربة`}</Badge>
-              <Badge tone="info">{`${toArabicDigits(String(totals.running))} شغّالة`}</Badge>
-              <Badge tone={totals.ready > 0 ? "success" : "neutral"}>{`${toArabicDigits(String(totals.ready))} جاهزة للحسم`}</Badge>
-              <Badge tone="neutral">{`${toArabicDigits(String(totals.decided))} اتحسمت`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(experiments.length))} تجربة`}</Badge>}
+              {loading ? null : <Badge tone="info">{`${toArabicDigits(String(totals.running))} شغّالة`}</Badge>}
+              {loading ? null : <Badge tone={totals.ready > 0 ? "success" : "neutral"}>{`${toArabicDigits(String(totals.ready))} جاهزة للحسم`}</Badge>}
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(totals.decided))} اتحسمت`}</Badge>}
             </>
           }
         />

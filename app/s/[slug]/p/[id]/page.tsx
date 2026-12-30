@@ -17,6 +17,7 @@ import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../li
 import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductImage } from "../../../../../components/store/product-image";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
+import { StoreAccordion, StoreSellingPoints } from "../../../../../components/store/frame";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
@@ -289,16 +290,45 @@ export default async function ProductPage({
               />
             </div>
 
-            {description ? (
-              <section style={{ marginTop: 26 }} data-product-description>
-                <Eyebrow theme={theme}>عن المنتج</Eyebrow>
-                <div style={{ margin: "10px 0 0", display: "grid", gap: 10 }}>
-                  {description.split(/\n{2,}/).filter((block) => block.trim()).map((block, index) => (
-                    <p key={index} style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.ink, whiteSpace: "pre-line" }}>{block.trim()}</p>
-                  ))}
-                </div>
-              </section>
-            ) : null}
+            {/* Four promises the shop can keep, said once under the button — the same four the theme's
+                own product page leads with, drawn from this store's numbers rather than copied. */}
+            <StoreSellingPoints
+              theme={theme}
+              items={[
+                "الدفع عند الاستلام",
+                shipping !== null ? "شحن لكل المحافظات" : "الشحن بيتحدد بالمحافظة",
+                "استبدال خلال ١٤ يوم",
+                contactReady ? "دعم على واتساب" : "طلب من غير تسجيل",
+              ]}
+            />
+
+            {/* The answers under the button, stacked: the product's own words, then the two policies a
+                cash-on-delivery buyer checks before she commits money. */}
+            <div style={{ marginTop: 26 }} data-product-accordions>
+              <StoreAccordion theme={theme} title="تفاصيل المنتج" open>
+                {description ? (
+                  description.split(/\n{2,}/).filter((block) => block.trim()).map((block, index) => (
+                    <p key={index} style={{ margin: 0, whiteSpace: "pre-line" }}>{block.trim()}</p>
+                  ))
+                ) : (
+                  <p style={{ margin: 0 }}>المتجر ماضافش وصف للمنتج ده لسه. لو محتاجة تعرفي حاجة عنه، كلّمينا قبل الطلب.</p>
+                )}
+              </StoreAccordion>
+              <StoreAccordion theme={theme} title="الشحن والتوصيل">
+                <p style={{ margin: 0 }}>
+                  {shipping !== null
+                    ? shippingLine(shipping, currency) + "، والسعر النهائي بيظهر في السلة قبل التأكيد."
+                    : "سعر الشحن بيتحدد حسب المحافظة، وبيظهر في السلة قبل التأكيد."}
+                </p>
+                {rules.freeOver ? <p style={{ margin: 0 }}>{`الشحن مجاني فوق ${egp(rules.freeOver, currency)}.`}</p> : null}
+                <p style={{ margin: 0 }}>بنكلمك على الرقم اللي كتبتيه قبل الشحن للتأكيد، والموعد بيتفق عليه في المكالمة.</p>
+              </StoreAccordion>
+              <StoreAccordion theme={theme} title="الاستبدال والاسترجاع">
+                <p style={{ margin: 0 }}>استبدال أو استرجاع خلال ١٤ يوم من الاستلام، بشرط إن المنتج في حالته الأصلية وعلبته سليمة.</p>
+                <p style={{ margin: 0 }}>لو المنتج وصل تالف أو مش زي اللي طلبتيه، الاستبدال على حساب المتجر.</p>
+                <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>السياسة كاملة</Link>
+              </StoreAccordion>
+            </div>
 
             {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
               <section style={{ marginTop: 26 }}>

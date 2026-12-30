@@ -92,10 +92,10 @@ function Graph() {
           description="البرين زي ما هو: أقسام وحقول وقيم تحت بعض، وكيانات التسويق والعلاقات اللي البيانات نفسها قالتها. الفراغ بيتقال — مش بيتخمّن."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(stats.nodes))} عقدة`}</Badge>
-              <Badge tone="neutral">{`${toArabicDigits(String(stats.edges))} وصلة`}</Badge>
-              <Badge tone="info">{`${toArabicDigits(String(stats.byKind.value ?? 0))} قيمة مكتوبة`}</Badge>
-              <Badge tone="info">{`${toArabicDigits(String(stats.byKind.field ?? 0))} حقل`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(stats.nodes))} عقدة`}</Badge>}
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(stats.edges))} وصلة`}</Badge>}
+              {loading ? null : <Badge tone="info">{`${toArabicDigits(String(stats.byKind.value ?? 0))} قيمة مكتوبة`}</Badge>}
+              {loading ? null : <Badge tone="info">{`${toArabicDigits(String(stats.byKind.field ?? 0))} حقل`}</Badge>}
             </>
           }
         />

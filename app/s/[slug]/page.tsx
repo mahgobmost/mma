@@ -135,19 +135,16 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             style={{
               listStyle: "none",
               padding: 0,
-              display: "grid",
-              gap: 22,
               // One card size for one product or twelve: a shop with a single product used to stretch its
               // card across half the screen, which reads as a page still loading. 260px is a product
               // picture at a phone's width, and the row fills itself as the catalogue grows.
               margin: "18px auto 0",
-              maxWidth: 1080,
-              gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))",
               justifyItems: "stretch",
             }}
+            className="st-grid"
           >
             {rows.map((product) => (
-              <li key={product.id} style={{ position: "relative", background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }}>
+              <li key={product.id} className="st-tile" style={{ position: "relative", background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden" }}>
                 {/* «جديد» is a fact about the row, not a marketing claim: a product added in the last
                     fortnight. Nothing here invents «best seller» — that needs order history we can count. */}
                 {(() => {

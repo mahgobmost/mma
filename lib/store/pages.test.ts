@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStorePageKey, storePageText, storePageTitle } from "./pages";
+import { isStorePageKey, storePageFaqs, storePageText, storePageTitle } from "./pages";
 
 const ctx = { brand: "متجر ساعة", productCount: 2, shipping: { "القاهرة": 0, "الجيزة": 0 }, contact: null };
 
@@ -33,6 +33,25 @@ describe("store pages", () => {
 
   it("names the pages in Arabic", () => {
     expect(storePageTitle("about")).toBe("من نحن");
-    expect(storePageTitle("contact")).toBe("تواصل");
+    expect(storePageTitle("contact")).toBe("تواصل معنا");
+    expect(storePageTitle("faq")).toBe("الأسئلة الشائعة");
+  });
+});
+
+describe("the questions page", () => {
+  const ctx = { brand: "متجر", productCount: 3, shipping: { "القاهرة": 45, "الجيزة": 0 }, contact: { phone: "01000000000" } };
+
+  it("asks only what the shop can answer from its own numbers", () => {
+    const faqs = storePageFaqs(ctx);
+    expect(faqs.length).toBeGreaterThan(3);
+    const joined = faqs.map((item) => `${item.q} ${item.a}`).join(" ");
+    // The shipping table is the answer, so its cheapest paid rate appears in the text.
+    expect(joined).toContain("45");
+    expect(joined).toContain("01000000000");
+  });
+
+  it("does not invent a phone line when the shop published none", () => {
+    const faqs = storePageFaqs({ ...ctx, contact: null });
+    expect(faqs.some((item) => item.q.includes("أكلمكم"))).toBe(false);
   });
 });

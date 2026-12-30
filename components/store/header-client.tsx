@@ -78,7 +78,8 @@ export default function StoreHeaderBar({
     ...collections.slice(0, 8).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
     { href: storePath(slug, "track"), label: "تتبع الطلب" },
     { href: storePath(slug, "pages/about"), label: "من نحن" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل" }] : []),
+    { href: storePath(slug, "pages/faq"), label: "الأسئلة الشائعة" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل معنا" }] : []),
   ];
 
   return (
@@ -129,6 +130,10 @@ export default function StoreHeaderBar({
 .st-card-media{aspect-ratio:4/5;overflow:hidden;background:var(--st-card);border-radius:var(--st-radius)}
 .st-card-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
 .st-card a:active .st-card-media img{transform:scale(1.02)}
+.st-tile{transition:transform .25s ease,box-shadow .25s ease}
+.st-tile:hover{transform:translateY(-2px);box-shadow:0 16px 36px -26px rgba(17,17,17,.55)}
+.st-tile:hover img{transform:scale(1.04)}
+@media(prefers-reduced-motion:reduce){.st-tile,.st-tile:hover{transition:none;transform:none}.st-tile:hover img{transform:none}}
 .st-card-body{padding:9px 2px 0}
 .st-card-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.55;font-weight:600;color:var(--st-ink)}
 .st-price{display:flex;align-items:baseline;gap:6px;margin-top:5px;flex-wrap:wrap}

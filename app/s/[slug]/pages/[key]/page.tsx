@@ -11,8 +11,8 @@ import { storePath } from "../../../../../lib/store/slice";
 import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
 import { sectionPad } from "../../../../../lib/store/themes";
 import { storePage } from "../../../../../lib/store/page";
-import { STORE_PAGE_KEYS, isStorePageKey, storePageText, storePageTitle } from "../../../../../lib/store/pages";
-import { StoreFrame, StorePageTitle, StoreParagraphs } from "../../../../../components/store/frame";
+import { STORE_PAGE_KEYS, isStorePageKey, storePageFaqs, storePageText, storePageTitle } from "../../../../../lib/store/pages";
+import { StoreFaqList, StoreFrame, StorePageTitle, StoreParagraphs } from "../../../../../components/store/frame";
 import { StoreNotFound } from "../../../../../components/store/not-found";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +47,12 @@ export default async function StoreOwnPage({
     shipping: store.body.options?.shipping ?? null,
     contact: store.body.options?.contact ?? null,
   });
+  // The questions page is a list of real questions, not a paragraph: it opens as accordions built from
+  // the store's own facts, unless the merchant wrote her own words for it.
+  const wroteFaq = typeof store.body.pages?.faq === "string" && String(store.body.pages.faq).trim().length > 0;
+  const faqItems = key === "faq" && !wroteFaq
+    ? storePageFaqs({ brand, productCount: products.count ?? 0, shipping: store.body.options?.shipping ?? null, contact: store.body.options?.contact ?? null })
+    : null;
   const others = STORE_PAGE_KEYS.filter((other) => other !== key && (other !== "contact" || store.hasContact));
 
   return (
@@ -59,7 +65,7 @@ export default async function StoreOwnPage({
       maxWidth={TEXT_PAGE_MAX}
     >
       <StorePageTitle theme={theme} eyebrow={brand} title={storePageTitle(key)} />
-      <StoreParagraphs theme={theme} text={body} />
+      {faqItems ? <StoreFaqList theme={theme} items={faqItems} /> : <StoreParagraphs theme={theme} text={body} />}
       <section style={{ padding: `0 0 ${sectionPad(true)}`, display: "flex", gap: 10, flexWrap: "wrap" }}>
         {others.map((other) => (
           <Link

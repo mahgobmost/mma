@@ -7,7 +7,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { ASSET_KINDS, assetProblems, assetStats, kindFromMime, latestByLineage, nextVersionFor, type Asset } from "@/lib/workspace/assets";
 import { Stat } from "@/components/ui";
-import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Table } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -25,6 +25,8 @@ function AssetsPage() {
   const [counts, setCounts] = useState({ outputs: 0, runs: 0, brainVersions: 0, agentVersions: 0 });
   const [draft, setDraft] = useState({ name: "", url: "", kind: "image" });
   const [error, setError] = useState<string | null>(null);
+  // «٠ أصل» و«مفيش أصول لسه» مش صحيحين قبل ما القراية تخلص.
+  const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,6 +38,7 @@ function AssetsPage() {
     const rows = id ? await query.eq("project_id", id) : await query;
     if (rows.error) setError(humanError(rows.error));
     setAssets((rows.data ?? []) as Asset[]);
+    setLoading(false);
 
     const [outputs, runs, brain, agents] = await Promise.all([
       sb.from("stage_outputs").select("id", { count: "exact", head: true }),
@@ -111,8 +114,8 @@ function AssetsPage() {
           description="ملفات المشروع بنسخها، وأرقام الشغل، والذاكرة. الأصل ما بيتكتبش عليه — النسخة الجديدة صف جديد والتاريخ بيفضل."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(stats.live))} أصل`}</Badge>
-              <Badge tone="info">{`${toArabicDigits(String(stats.versions))} نسخة`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(stats.live))} أصل`}</Badge>}
+              {loading ? null : <Badge tone="info">{`${toArabicDigits(String(stats.versions))} نسخة`}</Badge>}
               <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
             </>
           }
@@ -164,9 +167,9 @@ function AssetsPage() {
 
           <Card title="الأصول الحالية" description="الجدول بيعرض آخر نسخة من كل أصل. النسخة الجديدة بتتضاف من زر «نسخة».">
             <Table<Asset>
-              rows={latest}
+              rows={loading ? [] : latest}
               empty={
-                <EmptyState
+                loading ? <Skeleton height={120} /> : <EmptyState
                   art="products"
                   title="مفيش أصول لسه"
                   description="ضيف صورة أو مستند أو فيديو من فوق. كل استبدال بيسجل نسخة جديدة والتاريخ بيفضل."

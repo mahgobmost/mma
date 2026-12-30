@@ -86,8 +86,8 @@ function PeersPage() {
           description="مين بيراجع مين، والتشغيلة الأخيرة غطّت كام، وفين المراجعين اختلفوا. الفراغ هنا ممكن يعني «مفيش خلاف» أو «التسجيل مقفول» — والشاشة بتقول أنهي واحد."
           actions={
             <>
-              <Badge tone={conflicts.length ? "error" : "neutral"}>{`${toArabicDigits(String(conflicts.length))} خلاف`}</Badge>
-              <Badge tone="neutral">{`${toArabicDigits(String(pairs.length))} زوج مراجعة`}</Badge>
+              {loading ? null : <Badge tone={conflicts.length ? "error" : "neutral"}>{`${toArabicDigits(String(conflicts.length))} خلاف`}</Badge>}
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(pairs.length))} زوج مراجعة`}</Badge>}
               <Button kind={onlyConflicts ? "primary" : "secondary"} onClick={() => setOnlyConflicts((value) => !value)}>
                 {onlyConflicts ? "اعرض كل المراجعات" : `الخلافات بس (${toArabicDigits(String(conflicts.length))})`}
               </Button>

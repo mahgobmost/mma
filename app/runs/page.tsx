@@ -147,7 +147,7 @@ function Runs() {
           description="كل تشغيلة على حدة: المراحل اللي خلصت، اللي وقفت، واللي محتاجة تدخلك. الأرقام من قاعدة البيانات نفسها، والشاشة مش بتجمع حاجة بنفسها."
           actions={
             <>
-              <Badge tone="neutral">{toArabicDigits(String(rows.length))} رن · آخر ٥٠</Badge>
+              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(rows.length))} رن · آخر ٥٠</Badge>}
               {stalled.length ? <Badge tone="warning">{toArabicDigits(String(stalled.length))} واقف</Badge> : null}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>

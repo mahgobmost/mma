@@ -129,8 +129,8 @@ function KpiPage() {
           description="الأرقام اللي بتهم: كل مؤشر بقيمته وهدفه ومنين اتقاس. اللي مش مقاس بيقول «مفيش داتا» — مش صفر."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(measured))} من ${toArabicDigits(String(kpis.length))} مقاس`}</Badge>
-              <Badge tone={runs.length ? "info" : "neutral"}>{`${toArabicDigits(String(runs.length))} رن`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(measured))} من ${toArabicDigits(String(kpis.length))} مقاس`}</Badge>}
+              {loading ? null : <Badge tone={runs.length ? "info" : "neutral"}>{`${toArabicDigits(String(runs.length))} رن`}</Badge>}
             </>
           }
         />

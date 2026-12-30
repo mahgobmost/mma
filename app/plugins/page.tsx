@@ -5,7 +5,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { WIRED_KINDS, pluginProblems, pluginSummary, runnable, type PluginRow } from "@/lib/plugins/registry";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Table } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -26,6 +26,8 @@ function Plugins() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // «٠ بلاگن · ٠ مفتوح» قبل ما القايمة توصل = حكم على شاشة لسه بتفتح.
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ key: "", name: "", kind: "source", description: "" });
 
   const load = useCallback(async () => {
@@ -38,6 +40,7 @@ function Plugins() {
     if (first) setError(humanError(first));
     setPlugins((p.data ?? []) as Plugin[]);
     setRuns((r.data ?? []) as Run[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -77,8 +80,8 @@ function Plugins() {
           description="قدرات برّه سلسلة المراحل: مصدر بيقرا، أو تصدير بيرجّع لينك، أو قناة لسه مش موصولة. الحالة بتتحسب من السجل نفسه — مش من الاسم."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(plugins.length))} بلاگن`}</Badge>
-              <Badge tone={open ? "success" : "neutral"}>{`${toArabicDigits(String(open))} مفتوح`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(plugins.length))} بلاگن`}</Badge>}
+              {loading ? null : <Badge tone={open ? "success" : "neutral"}>{`${toArabicDigits(String(open))} مفتوح`}</Badge>}
               <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
             </>
           }
@@ -105,9 +108,9 @@ function Plugins() {
 
           <Card title="المسجلين" description="كل بلاگن بحالته وآخر نداء.">
             <Table<Plugin>
-              rows={plugins}
+              rows={loading ? [] : plugins}
               empty={
-                <EmptyState
+                loading ? <Skeleton height={120} /> : <EmptyState
                   art="generic"
                   title="مفيش بلاگنز"
                   description="ضيف واحد من فوق. البلاگن المسجّل بيفضل مقفول لحد ما توصّله بمزوّد."

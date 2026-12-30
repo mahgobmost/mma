@@ -61,6 +61,56 @@ export function StorePageTitle({ theme, eyebrow, title }: { theme: StoreTheme; e
   );
 }
 
+/** The questions page: one closed row per question, the first one open so the page is not a wall of
+ *  labels. Same shape as the questions on the home page, so a shopper learns it once. */
+export function StoreFaqList({ theme, items }: { theme: StoreTheme; items: Array<{ q: string; a: string }> }) {
+  return (
+    <section style={{ padding: sectionPad(true), display: "grid", gap: 8, maxWidth: 760 }}>
+      {items.map((item, index) => (
+        <details
+          key={item.q}
+          open={index === 0}
+          style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "16px 18px", boxShadow: theme.shadow }}
+        >
+          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, lineHeight: 1.7 }}>{item.q}</summary>
+          <p style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.7, color: theme.muted }}>{item.a}</p>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+/** Four promises in a row, each with its own mark: the block a shopper scans before deciding. Only
+ *  what the shop can keep is listed — the caller passes the promises, this only draws them. */
+export function StoreSellingPoints({ theme, items }: { theme: StoreTheme; items: string[] }) {
+  const marks = ["\u2713", "\u2192", "\u21ba", "\u260E"];
+  return (
+    <ul style={{ listStyle: "none", padding: 0, margin: "24px 0 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))" }}>
+      {items.map((item, index) => (
+        <li key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: theme.ink }}>
+          <span aria-hidden style={{ flex: "0 0 auto", width: 26, height: 26, borderRadius: 999, border: `1px solid ${theme.line}`, display: "grid", placeItems: "center", fontSize: 13, color: theme.accent, background: theme.card }}>
+            {marks[index % marks.length]}
+          </span>
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One open-and-shut block of answers under the buy button, the way the reference theme stacks them. */
+export function StoreAccordion({ theme, title, open = false, children }: { theme: StoreTheme; title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} style={{ borderTop: `1px solid ${theme.line}`, padding: "16px 0" }}>
+      <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 700, lineHeight: 1.6, display: "flex", justifyContent: "space-between", gap: 12, listStyle: "none" }}>
+        <span>{title}</span>
+        <span aria-hidden style={{ color: theme.muted, fontWeight: 400 }}>+</span>
+      </summary>
+      <div style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.7, color: theme.muted, display: "grid", gap: 10 }}>{children}</div>
+    </details>
+  );
+}
+
 /** Body paragraphs from one string: a blank line is a paragraph, the same rule everywhere. */
 export function StoreParagraphs({ theme, text }: { theme: StoreTheme; text: string }) {
   return (

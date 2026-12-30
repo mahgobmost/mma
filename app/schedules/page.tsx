@@ -145,8 +145,8 @@ function SchedulesPage() {
           description="اللي بيشتغل لوحده: كل جدول بيقول إيه اللي بيتنفّذ، وكل قد إيه، وإمتى الجاي. واللي وقته جاي بيتنفّذ بضغطة واحدة."
           actions={
             <>
-              <Badge tone="neutral">{toArabicDigits(String(rows.length))} جدول</Badge>
-              <Badge tone={enabled ? "success" : "neutral"}>{toArabicDigits(String(enabled))} شغّال</Badge>
+              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(rows.length))} جدول</Badge>}
+              {loading ? null : <Badge tone={enabled ? "success" : "neutral"}>{toArabicDigits(String(enabled))} شغّال</Badge>}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
               <Button onClick={() => void tick()} loading={busy}>نفّذ المستحق دلوقتي</Button>
             </>

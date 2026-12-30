@@ -7,7 +7,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { ALL_FIELDS } from "@/lib/brand-brain/catalog";
-import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
+import { Badge, Banner, Card, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -23,6 +23,8 @@ function OnboardingPage() {
     projectId: null,
   });
   const [error, setError] = useState<string | null>(null);
+  // All-zero steps before the read lands read as «you have done nothing», which is not true yet.
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -46,6 +48,7 @@ function OnboardingPage() {
       if (Array.isArray(value)) return value.length > 0;
       return true;
     }).length;
+    setLoading(false);
     setState({
       projects: count.count ?? 0,
       filled,
@@ -83,8 +86,8 @@ function OnboardingPage() {
           description="خمس خطوات من غير مشروع لأول مخرج. كل خطوة بتتحقق من صفوف حقيقية في القاعدة، مش من علامة اتأشرت."
           actions={
             <>
-              <Badge tone={done === steps.length ? "success" : "neutral"}>{`${toArabicDigits(String(done))} من ${toArabicDigits(String(steps.length))} خطوات`}</Badge>
-              <Badge tone={percent >= 60 ? "info" : "neutral"}>{`${toArabicDigits(String(percent))}%`}</Badge>
+              {loading ? null : <Badge tone={done === steps.length ? "success" : "neutral"}>{`${toArabicDigits(String(done))} من ${toArabicDigits(String(steps.length))} خطوات`}</Badge>}
+              {loading ? null : <Badge tone={percent >= 60 ? "info" : "neutral"}>{`${toArabicDigits(String(percent))}%`}</Badge>}
             </>
           }
         />
@@ -92,6 +95,13 @@ function OnboardingPage() {
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
 
+          {loading ? (
+            <Card>
+              <Skeleton width="40%" height={14} />
+              <div style={{ height: 10 }} />
+              <Skeleton height={180} />
+            </Card>
+          ) : (
           <Card title="الخطوات" description="الترتيب هو الترتيب: مشروع، برين، خطة، تشغيل، مخرجات.">
             <div style={{ display: "grid", gap: 2, height: 6, borderRadius: 999, background: "var(--surface-sunken)", overflow: "hidden", marginBottom: "var(--space-4)" }}>
               <span style={{ display: "block", width: `${percent}%`, background: "var(--accent-solid)", borderRadius: 999, transition: "width 240ms ease" }} />
@@ -141,6 +151,7 @@ function OnboardingPage() {
               ))}
             </ol>
           </Card>
+          )}
         </div>
       </Shell>
     </AuthGuard>

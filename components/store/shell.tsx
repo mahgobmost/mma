@@ -28,7 +28,8 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
         { href: storePath(slug), label: "الرئيسية" },
         { href: storePath(slug, "track"), label: "تتبع الطلب" },
         { href: storePath(slug, "pages/about"), label: "من نحن" },
-        ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل" }] : []),
+        { href: storePath(slug, "pages/faq"), label: "الأسئلة الشائعة" },
+        ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل معنا" }] : []),
       ];
   return (
     <footer className="st-footer" id="contact">

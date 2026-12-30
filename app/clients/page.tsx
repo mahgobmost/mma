@@ -6,7 +6,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -18,12 +18,15 @@ function ClientsPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // «٠ عميل» قبل القراية مش حقيقة، ده مجرد إن الصفحة لسه بتفتح.
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     const sb = supabase();
     const read = await sb.from("clients").select("id,name,country,currency,notes,created_at").order("created_at", { ascending: false }).limit(200);
     if (read.error) setError(humanError(read.error));
     else setRows((read.data ?? []) as Client[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -69,7 +72,7 @@ function ClientsPage() {
           description="العميل صف بحاله، مش اسم فولدر: الاسم والبلد والعملة هما اللي الفاتورة والتقرير بيحتاجوهم."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} عميل`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} عميل`}</Badge>}
               <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
             </>
           }
@@ -90,9 +93,9 @@ function ClientsPage() {
           </Card>
 
           <Table<Client>
-            rows={rows}
+            rows={loading ? [] : rows}
             empty={
-              <EmptyState
+              loading ? <Skeleton height={120} /> : <EmptyState
                 art="customers"
                 title="مفيش عملاء لسه"
                 description="ضيف عميل من فوق. كل مشروع بيتعلّق بعميل، والفاتورة والتقرير بياخدوا اسمه وبلده وعملته."

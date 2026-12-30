@@ -37,6 +37,8 @@ function PlanPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // «لسه مفيش خطة» قبل القراية حكم على شاشة لسه بتفتح.
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
@@ -65,6 +67,7 @@ function PlanPage() {
     const last = ((plans.data ?? []) as SavedPlan[])[0] ?? null;
     setSaved(last);
     if (last?.goal) setGoal({ priority: "normal", ...last.goal });
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -138,7 +141,7 @@ function PlanPage() {
           description="الخطة بتتكتب قبل أي تشغيل: الهدف بكلامك، تقسيمه لخمس مراحل، اللي ناقص من معرفة، وخريطة التنفيذ. الحقل الفاضي بيفضل فاضي وبيتسجل إنه ناقص — مش بيتخمن."
           actions={
             <>
-              <Badge tone={approved ? "success" : "neutral"}>{approved ? "الخطة معتمدة" : saved ? "مسودة" : "لسه مفيش خطة"}</Badge>
+              {loading ? null : <Badge tone={approved ? "success" : "neutral"}>{approved ? "الخطة معتمدة" : saved ? "مسودة" : "لسه مفيش خطة"}</Badge>}
               {projectId ? (
                 <>
                   <Link

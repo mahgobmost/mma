@@ -179,8 +179,8 @@ function Copies() {
           actions={
             rows.length ? (
               <>
-                <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} كوبي`}</Badge>
-                <Badge tone="success">{`${toArabicDigits(String(clean))} عدّوا الفحوص`}</Badge>
+                {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} كوبي`}</Badge>}
+                {loading ? null : <Badge tone="success">{`${toArabicDigits(String(clean))} عدّوا الفحوص`}</Badge>}
                 {rows.length - clean > 0 ? <Badge tone="warning">{`${toArabicDigits(String(rows.length - clean))} فيهم مخالفة`}</Badge> : null}
               </>
             ) : null
@@ -229,7 +229,7 @@ function Copies() {
                     <div key={row.id} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                          <Badge tone="neutral">{`#${toArabicDigits(String(rows.length - i))}`}</Badge>
+                          {loading ? null : <Badge tone="neutral">{`#${toArabicDigits(String(rows.length - i))}`}</Badge>}
                           <Badge tone="info">{row.channel}</Badge>
                           {row.framework ? <Badge tone="neutral">{`${row.framework} × ${row.angle ?? "—"} × ${row.hook_type ?? "—"}`}</Badge> : null}
                         </div>

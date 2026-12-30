@@ -69,7 +69,7 @@ function Playground() {
           description="اكتب البرومت زي ما هو، وشوف الرد من غير ما تشغّل سلسلة. كل نداء بيتسجل بموديله وتوكناته عشان تقدر تقارن بعدين."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(runs.length))} تجربة · آخر ٢٠`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(runs.length))} تجربة · آخر ٢٠`}</Badge>}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>
           }
@@ -115,8 +115,8 @@ function Playground() {
                     <div key={entry.id} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                         <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{entry.model}</span>
-                        <Badge tone="neutral">{`${toArabicDigits(String(entry.tokens_out ?? 0))} توكن`}</Badge>
-                        <Badge tone="neutral">{`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي`}</Badge>
+                        {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(entry.tokens_out ?? 0))} توكن`}</Badge>}
+                        {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي`}</Badge>}
                         <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                           {new Date(entry.created_at).toLocaleString("ar-EG")}
                         </span>

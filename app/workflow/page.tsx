@@ -28,6 +28,8 @@ function WorkflowPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // An empty canvas before the saved workflow arrives looks like a project with no workflow.
+  const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<string | null>(null);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
@@ -42,6 +44,7 @@ function WorkflowPage() {
     const found = (existing.data ?? null) as Row | null;
     setRow(found);
     setWorkflow(found?.definition?.nodes ? found.definition : rosterWorkflow());
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -122,10 +125,10 @@ function WorkflowPage() {
         description="اسحب العقد ووصّلهم ببعض، والباني بيقولك ينفع يتنفّذ ولا لأ وليه. الرسم نفسه مش هو اللي بيقرر — القواعد بتتطبّق على الرسم وبتظهر تحت اللوحة بالاسم."
         actions={
           <>
-            <Badge tone={row?.status === "active" ? "success" : "neutral"}>{row?.status === "active" ? "مفعّل" : "مسودة"}</Badge>
-            <Badge tone="neutral">{`${toArabicDigits(String(workflow.nodes.length))} عقدة · ${toArabicDigits(String(workflow.edges.length))} وصلة`}</Badge>
-            <Button kind="secondary" disabled={!projectId} onClick={() => void save("draft")}>حفظ مسودة</Button>
-            <Button disabled={!projectId || problems.length > 0} onClick={() => void save("active")}>فعّل</Button>
+            {loading ? null : <Badge tone={row?.status === "active" ? "success" : "neutral"}>{row?.status === "active" ? "مفعّل" : "مسودة"}</Badge>}
+            {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(workflow.nodes.length))} عقدة · ${toArabicDigits(String(workflow.edges.length))} وصلة`}</Badge>}
+            <Button kind="secondary" disabled={!projectId || loading} onClick={() => void save("draft")}>حفظ مسودة</Button>
+            <Button disabled={!projectId || loading || problems.length > 0} onClick={() => void save("active")}>فعّل</Button>
           </>
         }
       />
@@ -179,6 +182,9 @@ function WorkflowPage() {
           drag.current = null;
         }}
       >
+        {loading ? (
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>بيتحمّل سير العمل…</div>
+        ) : null}
         <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
           {workflow.edges.map((edge, i) => {
             const from = workflow.nodes.find((n) => n.id === edge.from);

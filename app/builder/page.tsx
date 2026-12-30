@@ -5,7 +5,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -17,6 +17,8 @@ function Builder() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  // «٠ مرحلة» و«مفيش مراحل» قبل القراية مش صحيحين.
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
 
@@ -27,6 +29,7 @@ function Builder() {
       .is("deleted_at", null)
       .order("order_no");
     if (readError) setError(humanError(readError)); else setAgents((data ?? []) as Agent[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -67,7 +70,7 @@ function Builder() {
           description="وكيل واحد بالعقد الكامل: مهمته، مدخلاته، معايير نجاحه، تحققه، اختباراته، وإعادة المحاولة. البرومت لازم ١٢٠ حرف على الأقل، والسلسلة بتتقري من فوق لتحت."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(agents.length))} مرحلة`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(agents.length))} مرحلة`}</Badge>}
               <Badge tone={custom.length ? "info" : "neutral"}>{`${toArabicDigits(String(custom.length))} من عندك`}</Badge>
               <Button onClick={() => void create()} loading={busy} disabled={promptChars < 120}>ضيف الوكيل للسلسلة</Button>
             </>

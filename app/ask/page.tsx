@@ -125,7 +125,7 @@ function Generate() {
           description="الموديل بيستنتج الحقول الناقصة من أدلة البرين المسجّلة، وكل حقل بيطلع بثقته وبأساسه. مفيش خانة مطلوب منك تملأها — وكل حقل تقدر تعدّله."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} حقل مولّد`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} حقل مولّد`}</Badge>}
               {assumptions ? <Badge tone="warning">{`${toArabicDigits(String(assumptions))} افتراض`}</Badge> : null}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
               <Button onClick={() => void generate()} loading={busy}>ولّد الحقول الناقصة</Button>

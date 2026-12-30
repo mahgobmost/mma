@@ -6,7 +6,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { ENFORCED_FLAGS, flagDetail, flagProblems, resolveAll, unenforced, type Flag, type OrgFlag, type Resolution } from "@/lib/flags/flags";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -20,6 +20,8 @@ function FlagsPage() {
   const [overrides, setOverrides] = useState<OrgFlag[]>([]);
   const [draft, setDraft] = useState({ key: "", description: "" });
   const [error, setError] = useState<string | null>(null);
+  // Before the first read lands, «٠ علم» and «مفيش أعلام مسجّلة» are both untrue.
+  const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -34,6 +36,7 @@ function FlagsPage() {
     if (all.error) setError(humanError(all.error));
     if ((orgFlags as { error: { message: string } | null }).error) setError((orgFlags as { error: { message: string } }).error.message);
     setFlags((all.data ?? []) as Flag[]);
+    setLoading(false);
     setOverrides(((orgFlags as { data: OrgFlag[] | null }).data ?? []) as OrgFlag[]);
   }, []);
 
@@ -82,8 +85,8 @@ function FlagsPage() {
           description="الافتراضي العام، وتجاوز المنظمة، وهل فيه كود بيقرا العلم فعلًا. العلم اللي مفيش حاجة بتقراه بيظهر كده، مش كميزة شغالة."
           actions={
             <>
-              <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} علم`}</Badge>
-              <Badge tone={unread.length ? "warning" : "success"}>{`${toArabicDigits(String(unread.length))} مش مقروء في الكود`}</Badge>
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} علم`}</Badge>}
+              {loading ? null : <Badge tone={unread.length ? "warning" : "success"}>{`${toArabicDigits(String(unread.length))} مش مقروء في الكود`}</Badge>}
               <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
             </>
           }
@@ -98,9 +101,9 @@ function FlagsPage() {
             description="«مش مقروء في الكود» يعني العلم مسجّل بس مفيش حاجة بتقراه — مش ميزة شغالة. الأعلام الأربعة اللي الكود بيقراها فعلًا إعدادات تشغيل: الصف هنا بيسجل النية، والقيمة الفعلية بتتقرا وقت التشغيل — فتح الصف مش بيفتح الميزة."
           >
             <Table<FlagRow>
-              rows={tableRows}
+              rows={loading ? [] : tableRows}
               empty={
-                <EmptyState
+                loading ? <Skeleton height={120} /> : <EmptyState
                   art="generic"
                   title="مفيش أعلام مسجّلة"
                   description="سجّل علم من تحت: بيتسجل مقفول، وبيبان «مش مقروء» لحد ما الكود يقراه."
