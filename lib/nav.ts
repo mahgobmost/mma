@@ -50,6 +50,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/pages": ["/pages", "/landing"],
   "/studio": ["/studio", "/themes", "/outputs", "/run", "/copy"],
   "/shipping": ["/shipping"],
+  "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
   "/bi": ["/bi", "/kpi", "/ceo", "/learning", "/experiments", "/report"],
   "/settings": ["/settings", "/team", "/security"],
