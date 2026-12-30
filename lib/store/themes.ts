@@ -39,7 +39,11 @@ export type StoreTheme = {
   grid: { ratio: string; min: number };
 };
 
-const ARABIC = '"Noto Kufi Arabic", "Segoe UI", Tahoma, system-ui, sans-serif';
+// The store pages are rendered by this app, so the font they name has to be one this app actually
+// loads: IBM Plex Sans Arabic comes from the stylesheet in app/layout.tsx. Naming a font nobody
+// fetches is how a page ends up asking for a face the browser does not have and painting the
+// fallback, which reads as «the theme does not work».
+const ARABIC = '"IBM Plex Sans Arabic", system-ui, sans-serif';
 
 export const THEMES: Record<ThemeId, StoreTheme> = {
   prestige: {
