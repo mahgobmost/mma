@@ -59,7 +59,7 @@ const ARABIC = '"IBM Plex Sans Arabic", system-ui, sans-serif';
 // long reading at 16px. One face for both is what made the shop look like a form: the title and the
 // body carried the same voice, so nothing led. Both files ship from /fonts; nothing is fetched at
 // runtime, so the page never paints a fallback and reflows when a webfont arrives.
-const ACCENT = "#b25c74";
+const ACCENT = "#c2185b";
 // Warm neutrals, never pure white: a shop page under #fff reads as a form.
 const PAPER = "#faf6f2";
 const CARD = "#fefbf8";
@@ -72,7 +72,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     note: "هادئ وفخم: مساحات واسعة، خط كبير، لمسة واحدة غامقة.",
     ink: "#2b2326",
     muted: "#7b6d72",
-    line: "#f0e2e5",
+    line: "#f2dde3",
     paper: PAPER,
     card: CARD,
     accent: ACCENT,
@@ -99,7 +99,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     note: "جسور وصريح: أسود وأبيض، عنوان ضخم، زرار أحمر.",
     ink: "#2b2326",
     muted: "#7b6d72",
-    line: "#f0e2e5",
+    line: "#f2dde3",
     paper: PAPER,
     card: CARD,
     accent: ACCENT,
@@ -124,7 +124,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     note: "دافي وبسيط: ورق كريمي، زوايا ناعمة، مناسب لكل منتج.",
     ink: "#2b2326",
     muted: "#7b6d72",
-    line: "#f0e2e5",
+    line: "#f2dde3",
     paper: PAPER,
     card: CARD,
     accent: ACCENT,
@@ -149,7 +149,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     note: "هوا وخضرة: ألوان باردة، كروت مستديرة، إحساس طبي وطبيعي.",
     ink: "#2b2326",
     muted: "#7b6d72",
-    line: "#f0e2e5",
+    line: "#f2dde3",
     paper: PAPER,
     card: CARD,
     accent: ACCENT,
@@ -177,7 +177,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     note: "صورة المنتج هي البطل: مساحات واسعة، كروت ناعمة، أخضر واحد غامق.",
     ink: "#2b2326",
     muted: "#7b6d72",
-    line: "#f0e2e5",
+    line: "#f2dde3",
     paper: PAPER,
     card: CARD,
     accent: ACCENT,
@@ -203,7 +203,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     note: "يدوي وترابي: بني وورق، حواف قليلة الاستدارة، يحكي صنعة.",
     ink: "#2b2326",
     muted: "#7b6d72",
-    line: "#f0e2e5",
+    line: "#f2dde3",
     paper: PAPER,
     card: CARD,
     accent: ACCENT,
