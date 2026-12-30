@@ -56,16 +56,19 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const rows = (products.data ?? []) as ProductRow[];
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
-  const writtenHero = (store.body.options as { hero?: { headline?: unknown } } | undefined)?.hero;
-  const heroHeadline = typeof writtenHero?.headline === "string" && writtenHero.headline.trim() ? writtenHero.headline.trim() : brand;
+  const writtenHero = (store.body.options as { hero?: { headline?: unknown; eyebrow?: unknown; line?: unknown } } | undefined)?.hero;
+  const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
+  const heroWritten = { headline: text(writtenHero?.headline), eyebrow: text(writtenHero?.eyebrow), line: text(writtenHero?.line) };
+  const heroHeadline = heroWritten.headline ?? "Skin, considered.";
+  const heroEyebrow = heroWritten.eyebrow ?? "New season";
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
   const places = shippingPlaces(shipping);
   const free = allFree(shipping);
   const cheapest = cheapestRate(shipping);
-  const heroLine = rows.length
-    ? `${rows.length} products · Cash on delivery · ${free ? "Free shipping" : places.length ? `Shipping to ${places.length} governorates${cheapest === null ? "" : ` from ${cheapest} EGP`}` : "Nationwide shipping"}`
-    : "Products appear here as soon as they sync from your shop.";
+  // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
+  // uses its own voice, and never a count of products or governorates.
+  const heroLine = heroWritten.line ?? "Clean formulas, made for Egyptian skin.";
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
@@ -102,9 +105,11 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <StorePixels pixels={await storePixels(slug)} />
       <StoreHero
         brand={brand}
-        // The banner's own headline, when the merchant wrote one; otherwise the brand. The page's
-        // headline is a title for the shop as a whole ("403 test page"), not a line to sell with.
+        // The banner speaks in the shop's voice, not the dashboard's: a brand sentence, one line under
+        // it, and nothing counted. A product count and a shipping rate belong on the product page, not
+        // in the first thing a shopper reads.
         headline={heroHeadline}
+        eyebrow={heroEyebrow}
         theme={theme}
         products={rows}
         line={heroLine}

@@ -16,8 +16,10 @@ type HeroProps = {
   headline: string | null;
   theme: StoreTheme;
   products: HeroProduct[];
-  /** What the store can promise, in one line, from its own numbers. */
+  /** One sentence under the title, in the shop's voice. */
   line: string;
+  /** The small line above the title — a season, a collection, never the shop's own name. */
+  eyebrow?: string;
 };
 
 const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" as const });
@@ -31,7 +33,7 @@ function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; the
   );
 }
 
-export function StoreHero({ brand, headline, theme, products, line }: HeroProps) {
+export function StoreHero({ brand, headline, theme, products, line, eyebrow }: HeroProps) {
   const title = headline ?? brand;
   const withPhoto = products.filter((product) => Boolean(product.image_url));
   const h1 = (size: number, max: number) => ({
@@ -87,7 +89,7 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
             paddingBottom: "clamp(34px, 6vh, 68px)",
           }}
         >
-          <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.9 }}>{brand}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "New season"}</span>
           <h1 style={{ ...h1(theme.h1.size, 76), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
           {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
@@ -98,8 +100,8 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              minHeight: 50,
-              padding: "0 30px",
+              minHeight: 54,
+              padding: "0 40px",
               borderRadius: theme.button.radius,
               background: theme.accent,
               color: theme.accentInk,
@@ -107,7 +109,7 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
               fontFamily: theme.fontDisplay,
               fontSize: 12,
               fontWeight: 700,
-              letterSpacing: 1.6,
+              letterSpacing: "0.14em",
               textTransform: "uppercase",
               textDecoration: "none",
             }}
