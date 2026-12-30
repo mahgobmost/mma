@@ -6,8 +6,10 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { AGENT_CATEGORIES, CATEGORY_TITLES, byCategory, canEdit, canShare, cloneOf, type AgentLike } from "@/lib/agents/library";
-import { Card, DataTable } from "@/components/ui";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { statsByVersion, type CallRow, type VersionStats } from "@/lib/agents/version-stats";
+
+type Row = AgentLike & { id: string };
 
 function AgentsPage() {
   const [agents, setAgents] = useState<AgentLike[]>([]);
@@ -116,53 +118,118 @@ function AgentsPage() {
     else void load();
   };
 
+  const builtinCount = agents.filter((agent) => agent.is_builtin).length;
+
   return (
     <AuthGuard>
       <Shell title="مكتبة الوكلاء">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
-        {groups.length === 0 && <p className="text-sm text-muted">مفيش وكلاء لسه.</p>}
-        {groups.map((group) => (
-          <Card key={group.category} title={`${group.title} (${group.agents.length})`}>
-            <DataTable
-              rows={group.agents as unknown as Record<string, unknown>[]}
-              rowKey={(row) => String(row.id)}
-              columns={[
-                { key: "name", title: "الاسم" },
-                { key: "key", title: "المفتاح" },
-                { key: "is_builtin", title: "النوع", render: (row) => (row.is_builtin ? "مدمج" : "مخصص") },
-                { key: "shared", title: "مشارك", render: (row) => (row.shared ? "أيوه" : "لأ") },
-                { key: "stats", title: "النسخة الحالية", render: (row) => {
-                  const versionId = versionIds[String(row.id)];
-                  if (!versionId) return "مفيش نسخة";
-                  const found = stats.find((entry) => entry.versionId === versionId);
-                  if (!found) return "مفيش نداءات";
-                  return <span title={`${found.ok} سليم · ${found.parseErrors} مش JSON · ${found.httpErrors} خطأ اتصال`}>{found.okPercent}% من ${found.calls}</span>;
-                } },
-                {
-                  key: "category",
-                  title: "التصنيف",
-                  render: (row) => (
-                    <select className="field-input" value={String(row.category ?? "other")} onChange={(e) => void setCategory(row as unknown as AgentLike, e.target.value)}>
-                      {AGENT_CATEGORIES.map((category) => (
-                        <option key={category} value={category}>{CATEGORY_TITLES[category]}</option>
-                      ))}
-                    </select>
-                  ),
-                },
-                {
-                  key: "clone",
-                  title: "",
-                  render: (row) => (
-                    <button className="btn btn-quiet" style={{ fontSize: 11, padding: "2px 8px" }} disabled={busy} onClick={() => void clone(row as unknown as AgentLike)}>
-                      نسخة
-                    </button>
-                  ),
-                },
-              ]}
-            />
-          </Card>
-        ))}
+        <PageHeader
+          eyebrow="الحساب"
+          title="مكتبة الوكلاء"
+          description="كل وكيل بمكانه في المكتبة. المدمج مقروء بس — «نسخة» بتعمل نسخة ملكك تعدّل فيها من غير ما تلمس الأصل."
+          actions={
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <Badge tone="neutral">{`${agents.length} وكيل`}</Badge>
+              <Badge tone="info">{`${builtinCount} مدمج`}</Badge>
+              <Badge tone="success">{`${agents.length - builtinCount} مخصص`}</Badge>
+            </div>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+          {error && <Banner tone="error" title="حصلت مشكلة">{error}</Banner>}
+          {note && <Banner tone="info">{note}</Banner>}
+
+          {groups.length === 0 && (
+            <Card>
+              <EmptyState
+                art="generic"
+                title="مفيش وكلاء لسه"
+                description="المكتبة بتتعبّى مع أول مشروع: الوكلاء المدمجين بيظهروا هنا تلقائيًا."
+              />
+            </Card>
+          )}
+
+          {groups.map((group) => (
+            <Card key={group.category} title={group.title} description={`${group.agents.length} وكيل`}>
+              <Table<Row>
+                rows={group.agents as unknown as Row[]}
+                empty={<EmptyState art="generic" title="مفيش وكلاء في التصنيف ده" />}
+                columns={[
+                  {
+                    key: "name",
+                    label: "الاسم",
+                    render: (row) => <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.name}</strong>,
+                  },
+                  {
+                    key: "key",
+                    label: "المفتاح",
+                    render: (row) => <span style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.key}</span>,
+                  },
+                  {
+                    key: "type",
+                    label: "النوع",
+                    render: (row) => <Badge tone={row.is_builtin ? "neutral" : "success"}>{row.is_builtin ? "مدمج" : "مخصص"}</Badge>,
+                  },
+                  {
+                    key: "shared",
+                    label: "مشارك",
+                    render: (row) => <Badge tone={row.shared ? "info" : "neutral"}>{row.shared ? "أيوه" : "لأ"}</Badge>,
+                  },
+                  {
+                    key: "stats",
+                    label: "النسخة الحالية",
+                    render: (row) => {
+                      const versionId = versionIds[String(row.id)];
+                      if (!versionId) return <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش نسخة</span>;
+                      const found = stats.find((entry) => entry.versionId === versionId);
+                      if (!found) return <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش نداءات</span>;
+                      return (
+                        <span title={`${found.ok} سليم · ${found.parseErrors} مش JSON · ${found.httpErrors} خطأ اتصال`} style={{ fontSize: "var(--text-13)", fontVariantNumeric: "tabular-nums" }}>
+                          {found.okPercent}% من {found.calls}
+                        </span>
+                      );
+                    },
+                  },
+                  {
+                    key: "category",
+                    label: "التصنيف",
+                    render: (row) => (
+                      <select
+                        aria-label="التصنيف"
+                        value={String(row.category ?? "other")}
+                        onChange={(e) => void setCategory(row as unknown as AgentLike, e.target.value)}
+                        style={{
+                          fontFamily: "var(--font-body)",
+                          fontSize: "var(--text-13)",
+                          color: "var(--text-primary)",
+                          background: "var(--surface-card)",
+                          border: "1px solid var(--border-default)",
+                          borderRadius: "var(--radius-field)",
+                          padding: "5px 8px",
+                          minWidth: 0,
+                          maxWidth: 160,
+                        }}
+                      >
+                        {AGENT_CATEGORIES.map((category) => (
+                          <option key={category} value={category}>{CATEGORY_TITLES[category]}</option>
+                        ))}
+                      </select>
+                    ),
+                  },
+                  {
+                    key: "clone",
+                    label: "",
+                    align: "end",
+                    render: (row) => (
+                      <Button kind="secondary" size="sm" disabled={busy} onClick={() => void clone(row as unknown as AgentLike)}>نسخة</Button>
+                    ),
+                  },
+                ]}
+              />
+            </Card>
+          ))}
+        </div>
       </Shell>
     </AuthGuard>
   );
