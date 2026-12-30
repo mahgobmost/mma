@@ -130,6 +130,8 @@ function BrandBrain() {
   const [report, setReport] = useState<FillReport | null>(null);
   const [showAuto, setShowAuto] = useState(false);
   const [pastedText, setPastedText] = useState("");
+  const [pullLine, setPullLine] = useState<string | null>(null);
+  const [pullTone, setPullTone] = useState<"ok" | "bad">("ok");
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -164,17 +166,17 @@ function BrandBrain() {
   useEffect(() => { void load(); }, [load]);
 
   async function pull() {
-    setError(null); setNotice(null); setReport(null);
+    setError(null); setNotice(null); setReport(null); setPullLine(null); setPullTone("ok");
     if (!projectId) {
-      setError("اختاري المشروع الأول — البراند برين بيتكتب لمشروع واحد.");
+      const line = "اختاري المشروع الأول — البراند برين بيتكتب لمشروع واحد.";
+      setPullTone("bad"); setPullLine(line); setError(line);
       return;
     }
     if (!url.trim() && pastedText.trim().length < 40) {
-      setError(
-        pastedText.trim().length === 0
-          ? "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (٤٠ حرف على الأقل)."
-          : `النص اللي لصقته ${pastedText.trim().length} حرف — قصير على السحب. الصقي كلام الصفحة كامل، أو حطي اللينك.`,
-      );
+      const line = pastedText.trim().length === 0
+        ? "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (٤٠ حرف على الأقل)."
+        : `النص اللي لصقته ${pastedText.trim().length} حرف — قصير على السحب. الصقي كلام الصفحة كامل، أو حطي اللينك.`;
+      setPullTone("bad"); setPullLine(line); setError(line);
       return;
     }
     setBusy("pull");
@@ -183,24 +185,38 @@ function BrandBrain() {
       const { data } = await sb.auth.getSession();
       const token = data.session?.access_token;
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      // One source, the one she used. The website field is pre-filled from the project, so sending both
+      // meant a pasted page was ignored and the route went off to fetch the project's old URL — which
+      // answered 530 and left the pull looking broken. Text wins when there is text.
+      const hasText = pastedText.trim().length >= 40;
       const res = await fetch("/api/brand/autofill", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ projectId, url: url || undefined, text: pastedText.trim() || undefined, productName }),
+        body: JSON.stringify({
+          projectId,
+          url: hasText ? undefined : url.trim() || undefined,
+          text: hasText ? pastedText.trim() : undefined,
+          productName,
+        }),
       });
       const body = (await res.json()) as FillReport & { ok?: boolean; message?: string };
-      if (!res.ok || !body.ok) { setError(body.message ?? "السحب من الموقع فشل."); return; }
+      if (!res.ok || !body.ok) {
+        const line = body.message ?? `السحب فشل (${res.status}).`;
+        setPullTone("bad"); setPullLine(line); setError(line);
+        return;
+      }
       setReport(body);
       if (!body.written) {
         // Zero written is not a success to report as one. It says what came back and what to do.
-        setError(
-          body.missing
-            ? `المصدر اتقرا، بس مفيش حقل اتأكد منه: ${body.missing} حقل المصدر مش بيقولهم. جرّبي لينك صفحة المنتج كامل، أو الصقي كلام أطول فيه السعر والشحن والضمان.`
-            : "مفيش حاجة اتسحبت من المصدر ده. جرّبي لينك صفحة المنتج، أو الصقي كلام الصفحة كامل.",
-        );
+        const line = body.missing
+          ? `المصدر اتقرا، بس مفيش حقل اتأكد منه: ${body.missing} حقل المصدر مش بيقولهم. جرّبي لينك صفحة المنتج كامل، أو الصقي كلام أطول فيه السعر والشحن والضمان.`
+          : "مفيش حاجة اتسحبت من المصدر ده. جرّبي لينك صفحة المنتج، أو الصقي كلام الصفحة كامل.";
+        setPullTone("bad"); setPullLine(line); setError(line);
         await load();
         return;
       }
+      setPullTone("ok");
+      setPullLine(`اتسحب ${body.written} مقترح — ${body.filled} حقل اتأكد، ${body.missing} ناقص. راجعيهم تحت.`);
       setNotice(
         body.fromPastedText
           ? `اتسحب من النص اللي لصقته ${body.written} مقترح. ${body.missing} حقل النص مش بيقوله — مكتوبين تحت.`
@@ -210,7 +226,8 @@ function BrandBrain() {
     } catch (failure) {
       // A thrown fetch (offline, HTML error page, timeout) used to leave the form exactly as it was,
       // with no line anywhere: it read as «the button does nothing». It says what happened instead.
-      setError(failure instanceof Error ? `السحب فشل: ${failure.message}` : "السحب فشل — مفيش رد من السيرفر.");
+      const line = failure instanceof Error ? `السحب فشل: ${failure.message}` : "السحب فشل — مفيش رد من السيرفر.";
+      setPullTone("bad"); setPullLine(line); setError(line);
     } finally {
       setBusy(null);
     }
@@ -315,12 +332,31 @@ function BrandBrain() {
               rows={4}
               help="اسم المنتج، السعر، العرض، الضمان، الشحن… زي ما هو مكتوب عندك"
             />
-            <div style={{ display: "flex", justifyContent: "flex-start" }}>
+            <div style={{ display: "flex", justifyContent: "flex-start", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
               {/* A disabled button that says nothing is why «اسحب» looked dead: with a short paste the
                   control was off and no line explained it. It is always pressable, and it answers. */}
               <Button onClick={pull} loading={busy === "pull"} disabled={busy !== null}>
                 {busy === "pull" ? "بيسحب…" : "اسحب"}
               </Button>
+              {/* The answer sits next to the button that asked: the page-level banner is above the hero,
+                  where a person watching the button never looks. */}
+              {pullLine ? (
+                <span
+                  role="status"
+                  style={{
+                    fontSize: "var(--text-13)",
+                    color: pullTone === "bad" ? "var(--destructive)" : "var(--success)",
+                    background: pullTone === "bad" ? "var(--danger-soft)" : "var(--success-soft)",
+                    border: `1px solid ${pullTone === "bad" ? "var(--danger-line)" : "var(--success-line)"}`,
+                    borderRadius: "var(--radius-field)",
+                    padding: "7px 10px",
+                    minWidth: 0,
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {pullLine}
+                </span>
+              ) : null}
             </div>
             {report && (
               <div style={{ display: "grid", gap: 8, padding: "12px 14px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)" }}>
