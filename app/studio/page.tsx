@@ -892,6 +892,17 @@ export default function StudioPage() {
     // The saved settings live on the page's own row, so opening the editor on another device shows the
     // work that was saved, not the schema defaults. The browser copy is a cache of the last save here,
     // and it wins only because it cannot be older than the server copy it was written with.
+    //
+    // The cache is read *now*, synchronously, before the server answers: the autosave effect below
+    // writes the on-screen values to localStorage 600ms after mount, so a cache read taken after the
+    // fetch would be the schema defaults the editor opened with — which is exactly how a saved page
+    // looked lost. Snapshot first, then merge server, then the snapshot.
+    let cached: string | null = null;
+    try {
+      cached = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      cached = null;
+    }
     void (async () => {
       try {
         const { supabase } = await import("@/lib/supabase");
@@ -906,10 +917,9 @@ export default function StudioPage() {
         /* no session or no network: the defaults still open, and nothing is claimed to be saved */
       }
       try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) setValues((current) => ({ ...current, ...(JSON.parse(stored) as Values) }));
+        if (cached) setValues((current) => ({ ...current, ...(JSON.parse(cached) as Values) }));
       } catch {
-        /* a broken saved state falls back to the defaults */
+        /* a broken saved state falls back to what the server said */
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
