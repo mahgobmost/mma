@@ -124,3 +124,112 @@ export function tabsFor(pathname: string): Array<{ href: string; label: string; 
     active: path === href || path.startsWith(`${href}/`),
   }));
 }
+
+// The rail, the way a merchant reads a shop: eight shelves with a title each, every screen on a shelf.
+// A page that exists and is not here is a page nobody finds — the list below is the whole app.
+export type NavItem = { href: string; label: string };
+export type NavGroup = { title: string; items: NavItem[] };
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "الطلبات",
+    items: [
+      { href: "/dashboard", label: "الرئيسية" },
+      { href: "/orders", label: "الأوردرات" },
+      { href: "/cod", label: "الدفع عند الاستلام" },
+      { href: "/customers", label: "العملاء" },
+      { href: "/approvals", label: "الموافقات" },
+    ],
+  },
+  {
+    title: "المنتجات",
+    items: [
+      { href: "/products", label: "المنتجات" },
+      { href: "/shipping", label: "الشحن والمحافظات" },
+      { href: "/coupons", label: "الكوبونات" },
+    ],
+  },
+  {
+    title: "المحتوى",
+    items: [
+      { href: "/pages", label: "الصفحات واللاندنج" },
+      { href: "/store-pages", label: "صفحات المتجر" },
+      { href: "/landing", label: "اللاندنج" },
+    ],
+  },
+  {
+    title: "التصميم والثيمات",
+    items: [
+      { href: "/studio", label: "المحرر" },
+      { href: "/themes", label: "الثيمات والقوالب" },
+      { href: "/outputs", label: "المخرجات" },
+    ],
+  },
+  {
+    title: "التسويق والكوبي",
+    items: [
+      { href: "/brand", label: "البراند برين" },
+      { href: "/copy", label: "توليد الكوبي" },
+      { href: "/campaign", label: "الحملات" },
+      { href: "/distribution", label: "التوزيع" },
+      { href: "/ask", label: "اسأل البرين" },
+      { href: "/graph", label: "خريطة البرين" },
+      { href: "/company", label: "ذاكرة الشركة" },
+      { href: "/assets", label: "الأصول" },
+    ],
+  },
+  {
+    title: "التشغيل",
+    items: [
+      { href: "/run", label: "التشغيل" },
+      { href: "/runs", label: "الرنات" },
+      { href: "/chain", label: "السلسلة" },
+      { href: "/queue", label: "الطابور" },
+      { href: "/schedules", label: "الجدولة" },
+      { href: "/workflow", label: "سير العمل" },
+      { href: "/reasoning", label: "شجرة التفكير" },
+      { href: "/agents", label: "مكتبة الوكلاء" },
+      { href: "/builder", label: "باني الوكيل" },
+      { href: "/playground", label: "الملعب" },
+      { href: "/peers", label: "الأقران" },
+    ],
+  },
+  {
+    title: "التحليلات",
+    items: [
+      { href: "/bi", label: "التحليلات" },
+      { href: "/kpi", label: "المؤشرات" },
+      { href: "/report", label: "تقرير المشروع" },
+      { href: "/ceo", label: "نظرة المدير" },
+      { href: "/learning", label: "التعلّم" },
+      { href: "/experiments", label: "الاختبارات" },
+      { href: "/ab", label: "اختبار A/B" },
+      { href: "/benchmarks", label: "المقارنات" },
+      { href: "/obs", label: "الرصد" },
+    ],
+  },
+  {
+    title: "المشاريع",
+    items: [
+      { href: "/projects", label: "المشاريع" },
+      { href: "/plan", label: "خطة المشروع" },
+      { href: "/decisions", label: "القرارات" },
+      { href: "/clients", label: "العملاء (الحسابات)" },
+    ],
+  },
+  {
+    title: "الإعدادات",
+    items: [
+      { href: "/settings", label: "الإعدادات" },
+      { href: "/team", label: "الفريق والأدوار" },
+      { href: "/security", label: "الأمان" },
+      { href: "/audit", label: "سجل التدقيق" },
+      { href: "/notifications", label: "الإشعارات" },
+      { href: "/plugins", label: "التكاملات" },
+      { href: "/flags", label: "المفاتيح" },
+      { href: "/org", label: "المؤسسة" },
+      { href: "/dsl", label: "لغة القواعد" },
+      { href: "/ui", label: "مكتبة الواجهة" },
+    ],
+  },
+];

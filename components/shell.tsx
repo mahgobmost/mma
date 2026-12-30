@@ -15,7 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
-import { SETTINGS, STAGES, isStage, tabsFor } from "@/lib/nav";
+import { NAV_GROUPS, isStage, tabsFor } from "@/lib/nav";
 
 // The tabs of the stage the merchant is standing in. A tab is a link, not a pile: nothing of it —
 // no code, no data — is fetched until she opens it, which is what prefetch={false} buys us here.
@@ -119,6 +119,9 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
     router.replace("/login/");
   }
 
+  const [query, setQuery] = useState("");
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+
   const rail = (onNavigate?: () => void, showBrand = true) => (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       {showBrand ? (
@@ -135,20 +138,78 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         </div>
       ) : null}
 
-      {/* Three groups with small titles, because thirteen equal lines is a list, not a map. */}
-      <nav aria-label="التنقل الرئيسي" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 10px 18px", display: "grid", gap: 16, alignContent: "start" }}>
-        {[
-          { title: "المتجر", items: STAGES.slice(0, 7) },
-          { title: "النمو", items: STAGES.slice(7) },
-          { title: "الحساب", items: SETTINGS },
-        ].map((group) => (
-          <div key={group.title} style={{ display: "grid", gap: 3 }}>
-            <p style={{ margin: "0 0 3px", padding: "0 12px", fontSize: 11, fontWeight: 600, letterSpacing: "0.9px", textTransform: "uppercase", color: "var(--text-muted)" }}>{group.title}</p>
-            {group.items.map((item) => (
-              <RailLink key={item.href} item={item} active={item.href === "/settings" ? pathname.startsWith(item.href) : item.href === "/team" || item.href === "/security" ? pathname.startsWith(item.href) : isStage(pathname, item.href)} onClick={onNavigate} />
-            ))}
-          </div>
-        ))}
+      {/* The shelves: eight titles, every screen under one of them, a search over the whole list, and
+          a group you can fold away. The rail is a map of the app, not a list of the last ten links. */}
+      <div style={{ padding: "10px 10px 0" }}>
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="دوّر على شاشة…"
+          aria-label="بحث في القائمة"
+          style={{
+            width: "100%",
+            minWidth: 0,
+            boxSizing: "border-box",
+            fontFamily: "var(--font-body)",
+            fontSize: "var(--text-13)",
+            color: "var(--text-primary)",
+            background: "var(--surface-sunken)",
+            border: "1px solid var(--border-hair)",
+            borderRadius: "var(--radius-field)",
+            padding: "8px 10px",
+            minHeight: 36,
+          }}
+        />
+      </div>
+      <nav aria-label="التنقل الرئيسي" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 10px 18px", display: "grid", gap: 6, alignContent: "start" }}>
+        {NAV_GROUPS.map((group) => {
+          const items = query.trim()
+            ? group.items.filter((item) => `${item.label} ${item.href}`.includes(query.trim()))
+            : group.items;
+          if (items.length === 0) return null;
+          const open = query.trim() ? true : (folded[group.title] ?? true);
+          return (
+            <div key={group.title} style={{ display: "grid", gap: 2 }}>
+              <button
+                type="button"
+                onClick={() => setFolded((was) => ({ ...was, [group.title]: !open }))}
+                aria-expanded={open}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  width: "100%",
+                  padding: "6px 12px",
+                  border: 0,
+                  background: "transparent",
+                  fontFamily: "var(--font-body)",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.6px",
+                  color: "var(--text-muted)",
+                  cursor: "pointer",
+                  textAlign: "start",
+                }}
+              >
+                <span aria-hidden="true" style={{ display: "inline-block", transform: open ? "rotate(90deg)" : "none", transition: "transform 120ms ease", fontSize: 9 }}>▸</span>
+                {group.title}
+              </button>
+              {open
+                ? items.map((item) => (
+                    <RailLink
+                      key={item.href}
+                      item={item}
+                      active={isStage(pathname, item.href) || pathname.startsWith(`${item.href}/`) || pathname === item.href}
+                      onClick={onNavigate}
+                    />
+                  ))
+                : null}
+            </div>
+          );
+        })}
+        {query.trim() && NAV_GROUPS.every((group) => group.items.filter((item) => `${item.label} ${item.href}`.includes(query.trim())).length === 0) ? (
+          <p style={{ margin: "8px 12px", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش شاشة بالاسم ده.</p>
+        ) : null}
       </nav>
 
       {/* The account stays put at the bottom while the list above scrolls. */}
