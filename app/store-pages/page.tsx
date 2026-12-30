@@ -3,10 +3,10 @@
 // بيانات المتجر نفسها (اسم البراند، عدد المنتجات، جدول الشحن). الشاشة بتقول أي نص هو الافتراضي
 // وأي نص مكتوب بيد الميرشنت، لأن الفرق بين الاتنين هو الفرق بين صفحة صادقة وصفحة عامة.
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { POLICY_KEYS, policyText, policyTitle, type PolicyKey } from "@/lib/store/policies";
+import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
 
 type Body = {
   slug?: string;
@@ -16,8 +16,6 @@ type Body = {
 };
 type Page = { id: string; headline: string | null; body?: Body };
 
-const AREA: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 13.5, lineHeight: 1.9, minHeight: 120, fontFamily: "inherit" };
-const FIELD: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "9px 12px", fontSize: 13.5 };
 
 export default function StorePagesScreen() {
   const [page, setPage] = useState<Page | null>(null);
@@ -101,98 +99,99 @@ export default function StorePagesScreen() {
 
   return (
     <Shell title="صفحات المتجر">
-      <div style={{ display: "grid", gap: 16 }}>
-        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.8, background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "10px 12px" }}>
-          لو سبتي الخانة فاضية، الصفحة بتتكتب من بيانات المتجر نفسها (اسم البراند · عدد المنتجات · جدول الشحن) — مفيش كلام مخترع.
-          أي كلمة تكتبيها هنا هي اللي تظهر بدل الافتراضي.
-          {slug ? <> · الصفحات على <a href={`/s/${slug}/pages/about`} target="_blank" rel="noreferrer" style={{ color: "#111827", fontWeight: 700 }}>المتجر الحقيقي</a>.</> : null}
-        </p>
-        {state === "loading" ? <p style={{ color: "#6b7280", fontSize: 13 }}>بنقرا…</p> : null}
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية الصفحة فشلت: {error}</p> : null}
-        {state === "ready" && !page ? <p style={{ color: "#a11", fontWeight: 700 }}>مفيش صفحة متجر منشورة بعد — انشري المتجر الأول.</p> : null}
+      <PageHeader
+        eyebrow="المحتوى"
+        title="صفحات المتجر"
+        description="«من نحن» و«تواصل» والسياسات، بالكلمات اللي تكتبيها أو بالنص الافتراضي المبني على بيانات المتجر نفسها."
+        actions={
+          <>
+            <Button onClick={() => void save()} disabled={busy || !page} loading={busy}>
+              {busy ? "بيحفظ…" : "احفظي الصفحات"}
+            </Button>
+            {note ? <Badge tone={note.startsWith("الحفظ فشل") ? "error" : "success"}>{note}</Badge> : null}
+            {slug ? (
+              <a href={`/s/${slug}/pages/about`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-13)", fontWeight: 600, textDecoration: "none" }}>
+                شوفيها على المتجر
+              </a>
+            ) : null}
+          </>
+        }
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        <Banner tone="info">
+          لو سبتي الخانة فاضية، الصفحة بتتكتب من بيانات المتجر نفسها (اسم البراند · عدد المنتجات · جدول الشحن) — مفيش كلام مخترع. أي كلمة تكتبيها هنا هي اللي تظهر بدل الافتراضي.
+        </Banner>
+
+        {state === "loading" ? <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بنقرا…</p> : null}
+        {state === "error" ? <Banner tone="error" title="قراية الصفحة فشلت">{error}</Banner> : null}
+        {state === "ready" && !page ? <Banner tone="error" title="مفيش صفحة متجر منشورة بعد">انشري المتجر الأول.</Banner> : null}
 
         {page ? (
           <>
-            <section style={{ display: "grid", gap: 8 }}>
-              <strong style={{ fontSize: 14 }}>اسم المتجر</strong>
-              <input value={name} onChange={(event) => setName(event.target.value)} style={{ ...FIELD, maxWidth: 420 }} placeholder="اسم متجرك زي ما يتكتب في الهيدر والفواتير" />
-              <span style={{ fontSize: 12, color: "#6b7280" }}>
-                الاسم ده بيظهر في هيدر المتجر، وفي نص السياسات الافتراضي، وفي عنوان الصفحة. لو الاسم لاتيني، اتجاهه بيتظبط لوحده جوه الجملة العربي.
-              </span>
-            </section>
+            <Card title="اسم المتجر" description="بيظهر في هيدر المتجر، وفي نص السياسات الافتراضي، وفي عنوان الصفحة.">
+              <Input
+                label="اسم المتجر"
+                value={name}
+                onChange={setName}
+                placeholder="اسم متجرك زي ما يتكتب في الهيدر والفواتير"
+                help="لو الاسم لاتيني، اتجاهه بيتظبط لوحده جوه الجملة العربي."
+              />
+            </Card>
 
-            <section style={{ display: "grid", gap: 8 }}>
-              <strong style={{ fontSize: 14 }}>من نحن</strong>
-              <textarea value={about} onChange={(event) => setAbout(event.target.value)} style={AREA} placeholder="سيبيه فاضي ليكتب نفسه من بيانات المتجر" />
-            </section>
+            <Card title="من نحن" description="سيبيه فاضي ليكتب نفسه من بيانات المتجر.">
+              <Textarea label="من نحن" value={about} onChange={setAbout} rows={5} />
+            </Card>
 
-            <section style={{ display: "grid", gap: 8 }}>
-              <strong style={{ fontSize: 14 }}>تواصل</strong>
-              <textarea value={contact} onChange={(event) => setContact(event.target.value)} style={AREA} placeholder="سيبيه فاضي ليكتب نفسه من بيانات المتجر" />
-              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-                <label style={{ display: "grid", gap: 6, fontSize: 12.5, color: "#374151" }}>
-                  رقم الموبايل
-                  <input value={phone} onChange={(event) => setPhone(event.target.value)} style={FIELD} placeholder="01xxxxxxxxx" inputMode="tel" />
-                </label>
-                <label style={{ display: "grid", gap: 6, fontSize: 12.5, color: "#374151" }}>
-                  واتساب
-                  <input value={whatsapp} onChange={(event) => setWhatsapp(event.target.value)} style={FIELD} placeholder="01xxxxxxxxx" inputMode="tel" />
-                </label>
+            <Card title="تواصل" description="الرقم بيظهر على صفحة «تواصل» بس — مش في الفوتر ولا في الهيرو.">
+              <div style={{ display: "grid", gap: "var(--space-4)" }}>
+                <Textarea label="تواصل" value={contact} onChange={setContact} rows={4} />
+                <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+                  <Input label="رقم الموبايل" value={phone} onChange={setPhone} placeholder="01xxxxxxxxx" inputMode="tel" />
+                  <Input label="واتساب" value={whatsapp} onChange={setWhatsapp} placeholder="01xxxxxxxxx" inputMode="tel" />
+                </div>
               </div>
-              <span style={{ fontSize: 12, color: "#6b7280" }}>الرقم بيظهر على صفحة «تواصل» بس — مش في الفوتر ولا في الهيرو.</span>
-            </section>
+            </Card>
 
-            <section style={{ display: "grid", gap: 10 }}>
-              <strong style={{ fontSize: 14 }}>سياسات المتجر</strong>
-              <span style={{ fontSize: 13, color: "#4b5563", lineHeight: 1.9 }}>
-                أربع صفحات بيوصلها العميل من فوتر المتجر. لو سبتي الخانة فاضية، العميل بيقرا النص اللي جواها. وأي كلمة تكتبيها بتحل مكانه.
-              </span>
-              {POLICY_KEYS.map((key) => (
-                <label key={key} style={{ display: "grid", gap: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700 }}>{policyTitle(key as PolicyKey)}</span>
-                  <textarea
-                    value={policies[key] ?? ""}
-                    onChange={(event) => setPolicies({ ...policies, [key]: event.target.value })}
-                    style={AREA}
-                    placeholder={policyText(key as PolicyKey, null, brand).split(/\n{2,}/)[0]?.slice(0, 160) ?? ""}
-                  />
-                  <span style={{ fontSize: 11.5, color: policies[key]?.trim() ? "#065f46" : "#9ca3af" }}>
-                    {policies[key]?.trim() ? "مكتوبة بيدك — دي اللي بتظهر." : "الافتراضي شغال دلوقتي (زي اللي في الخانة)"}
-                  </span>
-                </label>
-              ))}
-            </section>
-
-            <section style={{ display: "grid", gap: 10 }}>
-              <strong style={{ fontSize: 14 }}>التتبع والإعلانات</strong>
-              <span style={{ fontSize: 13, color: "#4b5563", lineHeight: 1.9 }}>
-                بيكسل ميتا وتيك توك بيتحمّلوا على صفحة المتجر وصفحة المنتج وصفحة الشكر. سيبيه فاضي لو مش عايزة بيكسل —
-                المعرّف الغلط بيترفض برسالة، مش بيتحفظ بصمت.
-              </span>
-              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-                <label style={{ display: "grid", gap: 6, fontSize: 12.5, color: "#374151" }}>
-                  معرّف بيكسل ميتا
-                  <input value={metaPixel} onChange={(event) => setMetaPixel(event.target.value)} style={FIELD} placeholder="15 أو 16 رقم" inputMode="numeric" />
-                </label>
-                <label style={{ display: "grid", gap: 6, fontSize: 12.5, color: "#374151" }}>
-                  معرّف بيكسل تيك توك
-                  <input value={tiktokPixel} onChange={(event) => setTiktokPixel(event.target.value)} style={FIELD} placeholder="20 حرف/رقم لاتيني" />
-                </label>
+            <Card title="سياسات المتجر" description="أربع صفحات بيوصلها العميل من فوتر المتجر. لو سبتي الخانة فاضية، العميل بيقرا النص اللي جواها.">
+              <div style={{ display: "grid", gap: "var(--space-4)" }}>
+                {POLICY_KEYS.map((key) => (
+                  <Field
+                    key={key}
+                    label={policyTitle(key as PolicyKey)}
+                    help={
+                      policies[key]?.trim()
+                        ? "مكتوبة بيدك — دي اللي بتظهر."
+                        : "الافتراضي شغال دلوقتي (زي اللي في الخانة)."
+                    }
+                  >
+                    <textarea
+                      value={policies[key] ?? ""}
+                      onChange={(event) => setPolicies({ ...policies, [key]: event.target.value })}
+                      rows={4}
+                      placeholder={policyText(key as PolicyKey, null, brand).split(/\n{2,}/)[0]?.slice(0, 160) ?? ""}
+                      style={{ width: "100%", boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "10px 12px", fontSize: "var(--text-13)", lineHeight: 1.9, minHeight: 110, fontFamily: "inherit", background: "var(--surface-card)", color: "var(--text-primary)" }}
+                    />
+                  </Field>
+                ))}
               </div>
-              <span style={{ fontSize: 11.5, color: metaPixel.trim() || tiktokPixel.trim() ? "#065f46" : "#9ca3af" }}>
-                {metaPixel.trim() || tiktokPixel.trim() ? "مكتوب — بيتحمّل بعد ما تحفظي، وبيظهر في كود الصفحة على طول." : "مفيش بيكسل متسجل — الصفحات بتفتح من غير أي سكربت إعلانات."}
-              </span>
-            </section>
+            </Card>
 
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <button type="button" onClick={() => void save()} disabled={busy} style={{ border: "1px solid #111827", background: busy ? "#9ca3af" : "#111827", color: "#fff", borderRadius: 10, padding: "10px 18px", fontSize: 13.5, fontWeight: 700, cursor: busy ? "default" : "pointer" }}>
-                {busy ? "بيحفظ…" : "احفظي الصفحات"}
-              </button>
-              {note ? <span style={{ fontSize: 12.5, color: note.startsWith("الحفظ فشل") ? "#a11" : "#065f46", fontWeight: 700 }}>{note}</span> : null}
-            </div>
+            <Card title="التتبع والإعلانات" description="بيكسل ميتا وتيك توك بيتحمّلوا على صفحة المتجر وصفحة المنتج وصفحة الشكر. سيبيه فاضي لو مش عايزة بيكسل.">
+              <div style={{ display: "grid", gap: "var(--space-4)" }}>
+                <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+                  <Input label="معرّف بيكسل ميتا" value={metaPixel} onChange={setMetaPixel} placeholder="15 أو 16 رقم" inputMode="numeric" />
+                  <Input label="معرّف بيكسل تيك توك" value={tiktokPixel} onChange={setTiktokPixel} placeholder="20 حرف/رقم لاتيني" />
+                </div>
+                <Badge tone={metaPixel.trim() || tiktokPixel.trim() ? "success" : "neutral"}>
+                  {metaPixel.trim() || tiktokPixel.trim() ? "مكتوب — بيتحمّل بعد ما تحفظي" : "مفيش بيكسل متسجل — الصفحات بتفتح من غير أي سكربت إعلانات"}
+                </Badge>
+              </div>
+            </Card>
           </>
         ) : null}
       </div>
     </Shell>
   );
 }
+
