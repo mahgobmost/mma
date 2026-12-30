@@ -6,8 +6,7 @@
 // nobody can trace is a value nobody can approve. Approving writes through `bb_write()`, the
 // one sanctioned path, so the brain keeps its versions and its permission checks.
 import { Suspense, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -16,6 +15,7 @@ import { REQUIRED_FIELD_COUNT } from "@/lib/brand/required-fields";
 import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
 import { BrainEditor } from "@/components/brain-editor";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Textarea } from "@/components/ui/kit";
 
 type Project = { id: string; product_name: string; website: string | null };
 type Proposal = {
@@ -32,6 +32,7 @@ type FillReport = { fromPastedText?: boolean; percent: number; filled: number; m
 const LABELS = new Map(BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => [`${s.key}.${f.key}`, `${s.label} · ${f.label}`])));
 
 const TAG_LABEL: Record<string, string> = { FACT: "حقيقة من الصفحة", INFERENCE: "استنتاج", ASSUMPTION: "افتراض" };
+const TAG_TONE: Record<string, "success" | "warning" | "neutral"> = { FACT: "success", INFERENCE: "warning", ASSUMPTION: "neutral" };
 
 function asText(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -50,6 +51,7 @@ type PickerProject = { id: string; product_name: string; website: string | null 
 
 /** The way in when the link has no id: every project, by the name the merchant gave it. */
 function ProjectPicker() {
+  const router = useRouter();
   const [rows, setRows] = useState<PickerProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,29 +71,46 @@ function ProjectPicker() {
   }, []);
 
   return (
-    <section className="mb-6 border border-line p-4">
-      <h2 className="mb-1 text-sm font-semibold">اختاري المشروع</h2>
-      <p className="mb-3 text-xs text-muted">البراند برين بيتكتب لمشروع واحد: المنتج اللي بتسوّقي له.</p>
-      {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-      {rows === null && <p className="text-sm text-muted">بيقرا المشاريع…</p>}
+    <Card title="اختاري المشروع" description="البراند برين بيتكتب لمشروع واحد: المنتج اللي بتسوّقي له.">
+      {error && <Banner tone="error">{error}</Banner>}
+      {rows === null && <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بيقرا المشاريع…</p>}
       {rows !== null && rows.length === 0 && !error && (
-        <p className="text-sm text-muted">
-          مفيش مشروع لسه. <Link href="/projects/new" className="btn btn-quiet">اعملي أول مشروع</Link>
-        </p>
+        <EmptyState
+          art="generic"
+          title="مفيش مشروع لسه"
+          description="البراند برين بيتكتب لمنتج واحد. اعملي أول مشروع وبعدها ارجعي هنا."
+          action={<Button onClick={() => router.push("/projects/new")}>اعملي أول مشروع</Button>}
+        />
       )}
       {rows !== null && rows.length > 0 && (
-        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+        <div style={{ display: "grid", gap: 8 }}>
           {rows.map((row) => (
-            <li key={row.id}>
-              <Link href={`/brand/?id=${row.id}`} className="btn btn-quiet" style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                <span style={{ fontWeight: 700 }}>{row.product_name}</span>
-                {row.website ? <span className="text-xs text-muted">{row.website}</span> : null}
-              </Link>
-            </li>
+            <button
+              key={row.id}
+              type="button"
+              onClick={() => router.push(`/brand/?id=${row.id}`)}
+              style={{
+                display: "flex",
+                gap: 10,
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                textAlign: "start",
+                background: "var(--surface-card)",
+                border: "1px solid var(--border-hair)",
+                borderRadius: "var(--radius-field)",
+                padding: "11px 14px",
+                minWidth: 0,
+                cursor: "pointer",
+                fontFamily: "var(--font-body)",
+              }}
+            >
+              <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{row.product_name}</strong>
+              {row.website ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{row.website}</span> : null}
+            </button>
           ))}
-        </ul>
+        </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -111,6 +130,7 @@ function BrandBrain() {
   const [report, setReport] = useState<FillReport | null>(null);
   const [showAuto, setShowAuto] = useState(false);
   const [pastedText, setPastedText] = useState("");
+  const router = useRouter();
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -226,103 +246,139 @@ function BrandBrain() {
     setBusy(null);
   }
 
+  const pendingCount = proposals.filter((p) => p.status === "pending").length;
+  const title = project ? `البراند برين — ${project.product_name}` : "البراند برين";
+
   return (
-    <Shell
-      title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}
-      actions={
-        brainCount !== null && brainCount >= REQUIRED_FIELD_COUNT ? (
-          <Link href={`/run/?id=${projectId}`} className="btn btn-quiet">اعملي المحتوى</Link>
-        ) : brainCount !== null ? (
-          <span className="text-xs text-muted">{`لسه ${Math.max(0, REQUIRED_FIELD_COUNT - brainCount)} حقل قبل ما التشغيل ينفع`}</span>
-        ) : null
-      }
-    >
-      {/* Opening this screen from the sidebar carries no project id, and «اللينك ناقص» is a dead end
-          for anyone who came from the menu. The list of projects is the way in. */}
-      {!projectId && <ProjectPicker />}
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {notice && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{notice}</p>}
+    <Shell title={title}>
+      <PageHeader
+        eyebrow="البراند"
+        title={title}
+        description="اسحبي صفحة المنتج، وبعدها راجعي كل قيمة قبل ما تدخل البرين: القيمة، ومصدرها، والجملة اللي قالته."
+        actions={
+          brainCount !== null && brainCount >= REQUIRED_FIELD_COUNT ? (
+            <Button onClick={() => router.push(`/run/?id=${projectId}`)}>اعملي المحتوى</Button>
+          ) : brainCount !== null ? (
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`لسه ${Math.max(0, REQUIRED_FIELD_COUNT - brainCount)} حقل قبل ما التشغيل ينفع`}</span>
+          ) : null
+        }
+      />
 
-      {projectId && <BrainEditor projectId={projectId} />}
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {/* Opening this screen from the sidebar carries no project id, and «اللينك ناقص» is a dead end
+            for anyone who came from the menu. The list of projects is the way in. */}
+        {!projectId && <ProjectPicker />}
+        {error && <Banner tone="error" title="حصلت مشكلة">{error}</Banner>}
+        {notice && <Banner tone="info">{notice}</Banner>}
 
-      <section className="mb-6 border border-line p-4">
-        <h2 className="mb-1 text-sm font-semibold">املا البرين من موقع البراند</h2>
-        <p className="mb-3 text-xs text-muted">اللينك والمنتج بس. كل قيمة بتتكتب بمصدرها ونص الجملة اللي قالته، واللي مش على الصفحة بيفضل فاضي.</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex-1 text-xs">رابط الموقع
-            <input className="mt-1 w-full border border-line px-2 py-1" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://xtstores.online" />
-          </label>
-          <label className="flex-1 text-xs">اسم المنتج
-            <input className="mt-1 w-full border border-line px-2 py-1" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="ساعة T Ultra" />
-          </label>
-          <button onClick={pull} disabled={busy !== null || (!url && pastedText.trim().length < 40)} className="btn btn-primary">{busy === "pull" ? "بيسحب…" : "اسحب"}</button>
-        </div>
-        <label className="mt-3 block text-xs">أو الصقي كلام صفحة المنتج هنا (بدل اللينك)
-          <textarea
-            className="mt-1 w-full border border-line px-2 py-1"
-            rows={4}
-            value={pastedText}
-            onChange={(e) => setPastedText(e.target.value)}
-            placeholder="اسم المنتج، السعر، العرض، الضمان، الشحن… زي ما هو مكتوب عندك"
-          />
-        </label>
-        {report && (
-          <div className="mt-3 text-xs">
-            <div className="mb-1 flex flex-wrap gap-3">
-              <span>اكتمال البرين من الصفحة: <strong>{report.percent}%</strong></span>
-              <span>مقترحات مكتوبة: {report.written}</span>
-              <span>اتعمد تلقائيًا (اقتباس حرفي): {report.autoApproved ?? 0}</span>
-              <span>مستني مراجعتك: {report.pendingReview ?? 0}</span>
-              <span>حقول الصفحة مش بتقولها: {report.missing}</span>
+        {projectId && <BrainEditor projectId={projectId} />}
+
+        <Card
+          title="املا البرين من موقع البراند"
+          description="اللينك والمنتج بس. كل قيمة بتتكتب بمصدرها ونص الجملة اللي قالته، واللي مش على الصفحة بيفضل فاضي."
+        >
+          <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(0, 1fr))", gap: 12 }}>
+              <Input label="رابط الموقع" value={url} onChange={setUrl} placeholder="https://xtstores.online" inputMode="text" />
+              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="ساعة T Ultra" />
             </div>
-            {report.missingFields.length > 0 && (
-              <ul className="text-muted">
-                {report.missingFields.map((f) => (
-                  <li key={f.field}>— {LABELS.get(f.field) ?? f.field}: {f.reason ?? "مش موجود في المصدر"}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section className="border border-line p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{showAuto ? "المقترحات (مع المعتمد تلقائي)" : "مقترحات محتاجة اعتماد"} ({proposals.length})</h2>
-          <div className="flex gap-2">
-            <button onClick={() => setShowAuto((v) => !v)} className="btn btn-quiet">{showAuto ? "اعرض المستني بس" : "اعرض المعتمد تلقائي"}</button>
-            <button onClick={approveAll} disabled={busy !== null || proposals.filter((p) => p.status === "pending").length === 0} className="btn">اعتمد الكل</button>
-              <span className="text-xs text-muted">ده بيعتمد كل المعروض — حتى اللي مصدره مش صفحته (اسم وكيل أو مرحلة)، ويتسجل «بقرار المستخدم».</span>
-          </div>
-        </div>
-        {proposals.length === 0 && <p className="text-xs text-muted">مفيش مقترحات مستنية. اسحب من الموقع الأول.</p>}
-        <div className="space-y-3">
-          {proposals.map((proposal) => (
-            <article key={proposal.id} className="border border-line p-3">
-              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">{LABELS.get(proposal.field) ?? proposal.field}</h3>
-                <span className="text-xs text-muted">{TAG_LABEL[proposal.tag] ?? proposal.tag}</span>
-              </div>
-              <p className="mb-1 text-sm">{asText(proposal.value)}</p>
-              {proposal.source && <p className="mb-2 text-xs text-muted">المصدر: {proposal.source}</p>}
-              <div className="flex items-center gap-2">
-                {proposal.status === "approved" ? (
-                  <span className="text-xs text-muted">معتمد تلقائي — مصدره اقتباس حرفي من الصفحة</span>
-                ) : (
-                  <>
-                    <button onClick={() => approve(proposal)} disabled={busy !== null} className="btn btn-primary">اعتماد</button>
-                    <button onClick={() => reject(proposal)} disabled={busy !== null} className="btn btn-quiet">رفض</button>
-                  </>
+            <Textarea
+              label="أو الصقي كلام صفحة المنتج هنا (بدل اللينك)"
+              value={pastedText}
+              onChange={setPastedText}
+              rows={4}
+              help="اسم المنتج، السعر، العرض، الضمان، الشحن… زي ما هو مكتوب عندك"
+            />
+            <div style={{ display: "flex", justifyContent: "flex-start" }}>
+              <Button onClick={pull} loading={busy === "pull"} disabled={busy !== null || (!url && pastedText.trim().length < 40)}>
+                {busy === "pull" ? "بيسحب…" : "اسحب"}
+              </Button>
+            </div>
+            {report && (
+              <div style={{ display: "grid", gap: 8, padding: "12px 14px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                  <span>اكتمال البرين من الصفحة: <strong style={{ color: "var(--text-primary)" }}>{report.percent}%</strong></span>
+                  <span>مقترحات مكتوبة: <strong style={{ color: "var(--text-primary)" }}>{report.written}</strong></span>
+                  <span>اتعمد تلقائيًا (اقتباس حرفي): <strong style={{ color: "var(--text-primary)" }}>{report.autoApproved ?? 0}</strong></span>
+                  <span>مستني مراجعتك: <strong style={{ color: "var(--text-primary)" }}>{report.pendingReview ?? 0}</strong></span>
+                  <span>حقول الصفحة مش بتقولها: <strong style={{ color: "var(--text-primary)" }}>{report.missing}</strong></span>
+                </div>
+                {report.missingFields.length > 0 && (
+                  <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.9 }}>
+                    {report.missingFields.map((f) => (
+                      <li key={f.field}>{LABELS.get(f.field) ?? f.field}: {f.reason ?? "مش موجود في المصدر"}</li>
+                    ))}
+                  </ul>
                 )}
               </div>
-            </article>
-          ))}
-        </div>
-      </section>
+            )}
+          </div>
+        </Card>
+
+        <Card
+          title={showAuto ? `المقترحات (مع المعتمد تلقائي) · ${proposals.length}` : `مقترحات محتاجة اعتماد · ${proposals.length}`}
+          actions={
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <Button kind="secondary" size="sm" onClick={() => setShowAuto((v) => !v)}>{showAuto ? "اعرض المستني بس" : "اعرض المعتمد تلقائي"}</Button>
+              <Button kind="secondary" size="sm" onClick={approveAll} loading={busy === "all"} disabled={busy !== null || pendingCount === 0}>اعتمد الكل</Button>
+            </div>
+          }
+        >
+          <div style={{ display: "grid", gap: 10 }}>
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+              «اعتمد الكل» بيعتمد كل المعروض — حتى اللي مصدره مش صفحته (اسم وكيل أو مرحلة)، ويتسجل «بقرار المستخدم».
+            </span>
+            {proposals.length === 0 && (
+              <EmptyState
+                art="generic"
+                title="مفيش مقترحات مستنية"
+                description="اسحبي من صفحة البراند فوق، وكل قيمة هتظهر هنا بمصدرها ومستنية اعتمادك."
+              />
+            )}
+            {proposals.map((proposal) => (
+              <article
+                key={proposal.id}
+                style={{
+                  display: "grid",
+                  gap: 6,
+                  padding: "12px 14px",
+                  borderRadius: "var(--radius-field)",
+                  background: "var(--surface-sunken)",
+                  border: "1px solid var(--border-hair)",
+                  minWidth: 0,
+                }}
+              >
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+                  <h3 style={{ margin: 0, fontSize: "var(--text-13)", fontWeight: 700, color: "var(--text-primary)", minWidth: 0 }}>{LABELS.get(proposal.field) ?? proposal.field}</h3>
+                  <Badge tone={TAG_TONE[proposal.tag] ?? "neutral"}>{TAG_LABEL[proposal.tag] ?? proposal.tag}</Badge>
+                </div>
+                <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--text-primary)", lineHeight: 1.8 }}>{asText(proposal.value)}</p>
+                {proposal.source && <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>المصدر: {proposal.source}</p>}
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {proposal.status === "approved" ? (
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>معتمد تلقائي — مصدره اقتباس حرفي من الصفحة</span>
+                  ) : (
+                    <>
+                      <Button size="sm" onClick={() => approve(proposal)} loading={busy === proposal.id} disabled={busy !== null}>اعتماد</Button>
+                      <Button kind="secondary" size="sm" onClick={() => reject(proposal)} disabled={busy !== null}>رفض</Button>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </Card>
+      </div>
     </Shell>
   );
 }
 
 export default function Page() {
-  return <AuthGuard><Suspense fallback={<p className="p-6 text-sm text-muted">بيتحمّل…</p>}><BrandBrain /></Suspense></AuthGuard>;
+  return (
+    <AuthGuard>
+      <Suspense fallback={<p style={{ padding: 24, fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>بيتحمّل…</p>}>
+        <BrandBrain />
+      </Suspense>
+    </AuthGuard>
+  );
 }
