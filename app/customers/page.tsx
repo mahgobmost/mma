@@ -53,6 +53,33 @@ function day(iso: string): string {
   return arabicStamp(iso) || iso;
 }
 
+
+// One row per customer. Under 1100px it is a card that stacks; at 1100px and up the same seven cells
+// become columns so money, status and buttons line up down the page instead of drifting row to row.
+const CSS = `
+.cust-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.cust-row { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.cust-name { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.cust-name strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cust-flag { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; border: 1px solid #f3c9c9; color: #b42318; background: #fdf2f2; }
+.cust-phone { font-size: 13px; color: #4b5563; text-align: start; }
+.cust-gov { font-size: 12px; color: #6b7280; }
+.cust-orders { font-size: 12px; color: #6b7280; }
+.cust-status { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; border: 1px solid #e5e7eb; color: #4b5563; background: #f9fafb; }
+.cust-status-off { border-color: #f3c9c9; color: #b42318; background: #fdf2f2; }
+.cust-money { font-size: 14px; font-weight: 800; color: #1f3b2c; font-variant-numeric: tabular-nums; }
+.cust-actions { display: flex; gap: 8px; align-items: center; }
+.cust-actions a { font-size: 12px; font-weight: 700; color: #1f3b2c; border: 1px solid #d7e0d9; border-radius: 8px; padding: 6px 10px; text-decoration: none; }
+.cust-btn { font-size: 12px; font-weight: 700; color: #4b5563; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 10px; cursor: pointer; opacity: 1; }
+.cust-btn-danger { color: #b42318; border-color: #f3c9c9; }
+.cust-btn:disabled { cursor: default; opacity: 1; }
+@media (min-width: 1100px) {
+  .cust-row { grid-template-columns: minmax(150px, 1.5fr) 120px 84px minmax(170px, 1.4fr) 150px 96px 176px; align-items: center; gap: 14px; }
+  .cust-actions { justify-content: flex-end; }
+  .cust-money { text-align: end; }
+}
+`;
+
 export default function CustomersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -172,13 +199,17 @@ export default function CustomersPage() {
 
   return (
     <Shell title="العملاء">
+      <style>{CSS}</style>
       <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
         <section style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, color: "#4b5563" }}>
           <strong style={{ color: "#111111", fontSize: 15 }}>
             {state === "loading" ? "بنقرا…" : state === "error" ? "قراية العملاء فشلت" : `${customers.length} عميل`}
           </strong>
-          {state === "ready" ? <span>· {repeat} بيكرروا · {money(spentTotal)} إجمالي</span> : null}
-          {state === "ready" ? <span style={{ color: "#9ca3af" }}>· من آخر {orders.length} أوردر</span> : null}
+          {state === "ready" ? (
+            <span>
+              · {repeat} عملاء متكررين · إجمالي {money(spentTotal)} من {orders.length} أوردر
+            </span>
+          ) : null}
         </section>
         {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>{error}</p> : null}
 
@@ -194,56 +225,37 @@ export default function CustomersPage() {
         ) : null}
 
         {shown.length ? (
-          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
-            {shown.slice(0, 200).map((row) => (
-              <li key={row.phone} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
-                <strong style={{ fontSize: 15 }}>{row.name}</strong>
-                <span style={{ fontSize: 13, color: "#4b5563", direction: "ltr" }}>{row.phone}</span>
-                <span style={{ fontSize: 12, color: "#6b7280" }}>{row.governorate}</span>
-                <span style={{ fontSize: 12, color: "#6b7280" }}>
-                  {row.orders} أوردر{row.cancelled ? ` · ${row.cancelled} ملغي` : ""} · آخر أوردر {day(row.lastAt)}
-                </span>
-                {/* The last order's own state, so a cancelled customer is visible without opening
-                    the orders screen and counting backwards. */}
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    borderRadius: 999,
-                    padding: "3px 9px",
-                    border: `1px solid ${CANCELLED.has(row.lastStatus.toLowerCase()) ? "#f3c9c9" : "#e5e7eb"}`,
-                    color: CANCELLED.has(row.lastStatus.toLowerCase()) ? stateOf(row.lastStatus).tone : "#4b5563",
-                    background: CANCELLED.has(row.lastStatus.toLowerCase()) ? "#fdf2f2" : "#f9fafb",
-                  }}
-                >
-                  آخر حالة: {row.lastStatus ? stateOf(row.lastStatus).label : "مش مسجلة"}
-                </span>
-                {blocked[normalizePhone(row.phone)] ? (
-                  <span style={{ fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "3px 9px", border: "1px solid #f3c9c9", color: "#b42318", background: "#fdf2f2" }}>
-                    محظور
-                  </span>
-                ) : null}
-                <span style={{ marginInlineStart: "auto", display: "flex", gap: 10, alignItems: "center" }}>
-                  <strong style={{ fontSize: 14, color: "#1f3b2c" }}>{money(row.spent)}</strong>
-                  <a
-                    href={`https://wa.me/2${row.phone.replace(/^0/, "")}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ fontSize: 12, fontWeight: 700, color: "#1f3b2c", border: "1px solid #d7e0d9", borderRadius: 8, padding: "6px 10px", textDecoration: "none" }}
-                  >
-                    واتساب
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void mark(row)}
-                    disabled={busy === row.phone}
-                    style={{ fontSize: 12, fontWeight: 700, color: blocked[normalizePhone(row.phone)] ? "#4b5563" : "#b42318", background: "#fff", border: `1px solid ${blocked[normalizePhone(row.phone)] ? "#e5e7eb" : "#f3c9c9"}`, borderRadius: 8, padding: "6px 10px", cursor: busy === row.phone ? "default" : "pointer", opacity: 1 }}
-                  >
-                    {busy === row.phone ? "…" : blocked[normalizePhone(row.phone)] ? "إلغاء الحظر" : "حظر"}
-                  </button>
-                </span>
-              </li>
-            ))}
+          <ul className="cust-list">
+            {shown.slice(0, 200).map((row) => {
+              const key = normalizePhone(row.phone);
+              const isBlocked = Boolean(blocked[key]);
+              const last = row.lastStatus ? stateOf(row.lastStatus) : null;
+              return (
+                <li key={row.phone} className="cust-row">
+                  <div className="cust-name">
+                    <strong>{row.name}</strong>
+                    {isBlocked ? <span className="cust-flag">محظور</span> : null}
+                  </div>
+                  <div className="cust-phone" dir="ltr">{row.phone}</div>
+                  <div className="cust-gov">{row.governorate}</div>
+                  <div className="cust-orders">
+                    {row.orders} أوردر{row.cancelled ? ` · ${row.cancelled} ملغي` : ""} · آخر أوردر {day(row.lastAt)}
+                  </div>
+                  <div>
+                    <span className={`cust-status${last && CANCELLED.has(row.lastStatus.toLowerCase()) ? " cust-status-off" : ""}`}>
+                      آخر حالة: {last ? last.label : "مش مسجلة"}
+                    </span>
+                  </div>
+                  <div className="cust-money">{money(row.spent)}</div>
+                  <div className="cust-actions">
+                    <a href={`https://wa.me/2${row.phone.replace(/^0/, "")}`} target="_blank" rel="noreferrer">واتساب</a>
+                    <button type="button" onClick={() => void mark(row)} disabled={busy === row.phone} className={isBlocked ? "cust-btn" : "cust-btn cust-btn-danger"}>
+                      {busy === row.phone ? "…" : isBlocked ? "إلغاء الحظر" : "حظر"}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         {notice ? <p style={{ fontSize: 13, fontWeight: 700, color: "#1f3b2c" }}>{notice}</p> : null}
