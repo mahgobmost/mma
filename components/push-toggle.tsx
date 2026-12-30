@@ -106,7 +106,7 @@ export function PushToggle() {
   if (state === "unknown") return null;
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+    <div className="flex flex-wrap items-center gap-3 text-sm">
       {state === "on" ? (
         <button type="button" onClick={() => void disable()} disabled={busy} className="rounded-xl px-3 py-2 text-sm font-bold" style={{ border: "1px solid var(--line, #e5e8ee)" }}>
           {busy ? "بنقفل…" : "اقفل الإشعارات"}

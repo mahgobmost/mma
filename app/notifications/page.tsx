@@ -87,7 +87,7 @@ function Feed() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Badge tone="neutral">{rows.length} إشعار</Badge>
           <Badge tone={unread ? "warning" : "success"}>{unread ? `${unread} مش مقروء` : "كله مقروء"}</Badge>
-          <span style={{ marginInlineStart: "auto" }}><PushToggle /></span>
+          <PushToggle />
         </div>
 
         {error ? <Banner tone="error" title="قراية الإشعارات فشلت">{error}</Banner> : null}
