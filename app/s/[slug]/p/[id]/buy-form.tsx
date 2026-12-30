@@ -1,0 +1,108 @@
+"use client";
+// The COD form on a product page: name, phone, governorate, address, quantity — and the total the
+// server computed. The button says what happened, including the reason when it did not.
+import { useState } from "react";
+
+export default function BuyForm({
+  slug,
+  productId,
+  productName,
+  price,
+  currency,
+  governorates,
+  shippingFrom,
+}: {
+  slug: string;
+  productId: string;
+  productName: string;
+  price: number | null;
+  currency: string;
+  governorates: string[];
+  shippingFrom: number | null;
+}) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [governorate, setGovernorate] = useState("");
+  const [address, setAddress] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [done, setDone] = useState<{ number: string; total: number } | null>(null);
+
+  async function submit() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/store/order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity }),
+      });
+      const out = (await res.json()) as { ok?: boolean; number?: string; total?: number; message?: string };
+      if (!res.ok || !out.ok) throw new Error(out.message || "الأوردر ماتسجّلش");
+      setDone({ number: out.number ?? "", total: out.total ?? 0 });
+      setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${out.total} ${currency}`);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : "الأوردر ماتسجّلش");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div style={{ border: "1px solid #b4e3c0", background: "#f1fdf4", borderRadius: 14, padding: 16 }}>
+        <strong style={{ display: "block", fontSize: 17 }}>وصلنا أوردرك</strong>
+        <p style={{ margin: "8px 0 0", fontSize: 14 }}>
+          رقم الأوردر <strong>{done.number}</strong> · الإجمالي <strong>{done.total} {currency}</strong> · الدفع عند الاستلام.
+        </p>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: "#5a6472" }}>هنكلمك على الرقم اللي كتبته قبل الشحن.</p>
+      </div>
+    );
+  }
+
+  const field = (label: string, node: React.ReactNode) => (
+    <label style={{ display: "grid", gap: 4, fontSize: 13, fontWeight: 700 }}>
+      {label}
+      {node}
+    </label>
+  );
+  const input: React.CSSProperties = { minHeight: 44, border: "1px solid #cfd6e4", borderRadius: 10, padding: "0 10px", font: "inherit", fontSize: 15 };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+      style={{ display: "grid", gap: 10, border: "1px solid #e5e8ee", borderRadius: 14, padding: 16, background: "#fff" }}
+    >
+      <strong style={{ fontSize: 16 }}>اطلبي بالدفع عند الاستلام</strong>
+      <span style={{ fontSize: 13, color: "#5a6472" }}>
+        {price === null
+          ? "المنتج ده مش ليه سعر مسجّل — مش هينفع يتطلب."
+          : `${Math.round(price)} ${currency}${shippingFrom !== null ? ` + شحن يبدأ من ${shippingFrom}` : ""}`}
+      </span>
+      {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
+      {field("الموبايل", <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
+      {field(
+        "المحافظة",
+        <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
+          <option value="">اختاري المحافظة</option>
+          {governorates.map((gov) => (
+            <option key={gov} value={gov}>{gov}</option>
+          ))}
+        </select>,
+      )}
+      {field("العنوان", <textarea value={address} onChange={(e) => setAddress(e.target.value)} required style={{ ...input, minHeight: 70, padding: 10 }} />)}
+      {field(
+        "الكمية",
+        <input type="number" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ ...input, width: 90 }} />,
+      )}
+      <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: 12, border: 0, background: price === null ? "#9aa4b2" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 16, cursor: busy ? "progress" : "pointer" }}>
+        {busy ? "بنسجّل…" : `اطلبي ${productName}`}
+      </button>
+      {note ? <span style={{ fontSize: 13, fontWeight: 700, color: note.startsWith("تم") ? "#0b7a3b" : "#a11" }}>{note}</span> : null}
+    </form>
+  );
+}

@@ -76,7 +76,18 @@ describe("the protected folders stay protected", () => {
   // The three folders another agent owns. Nothing outside them may import studio internals, and the
   // landing library is only for the landing screens and routes — a new feature that reaches into them
   // is how two agents end up editing the same file.
-  const landingAllowed = (file: string) => /^(app\/landing|app\/api\/landing|app\/l)\//.test(file) || /^(lib|components)\/landing\//.test(file) || file.startsWith("app/studio/");
+  // `app/s/` is the storefront: the same kind of page as `app/l/`, rendered on the server from a
+  // published page. It reads the landing libs on the server, and its one client component imports
+  // nothing from them — the test below holds that line.
+  const landingAllowed = (file: string) => /^(app\/landing|app\/api\/landing|app\/l|app\/s)\//.test(file) || /^(lib|components)\/landing\//.test(file) || file.startsWith("app/studio/");
+
+  it("the storefront pages stay on the server", () => {
+    // The exemption above is only safe while these files are server components: a "use client" at the
+    // top would ship the service-key reader to the browser.
+    for (const file of ["app/s/[slug]/page.tsx", "app/s/[slug]/p/[id]/page.tsx"]) {
+      expect(readFileSync(join(root, file), "utf8")).not.toContain('"use client"');
+    }
+  });
 
   it("nothing outside the studio folder imports studio code", () => {
     const offenders: string[] = [];
