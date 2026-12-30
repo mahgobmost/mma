@@ -138,6 +138,26 @@
 }
 
 
+/* The shopfront's own pair, for the English store: a high-contrast serif for the titles and the
+   prices, and a clean neutral sans for everything read as text. Both ship from /fonts, so no page asks
+   a font CDN for anything at runtime and no fallback is ever painted. Arabic glyphs still come from
+   IBM Plex Sans Arabic, which sits next in both stacks — a product name written in Arabic keeps its
+   own letterforms instead of dropping to a system font. */
+@font-face {
+  font-family: "Playfair Display";
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/playfair-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+
 /* Alexandria is the display face: titles, page headers and the big numbers. IBM Plex Sans Arabic
    stays the text face for everything you read in a paragraph or a table. Both are free and shipped
    with the app from /fonts, so no request leaves for fonts.googleapis.com at runtime. */
@@ -161,6 +181,8 @@
 :root {
   --radius: 12px;
   --font-body: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  /* The shop's paper, so the admin rail and the storefront read as one shop. */
+  --sidebar-paper: #faf6f2;
   --font-heading: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --ink-50: oklch(0.984 0.003 90);
   --ink-100: oklch(0.966 0.003 90);

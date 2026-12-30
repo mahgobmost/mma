@@ -28,7 +28,7 @@ export function StoreSections({
       ) : null}
 
       {features.length ? (
-        <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+        <section style={{ padding: sectionPad(), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
           <div style={container(theme)}>
             <Eyebrow theme={theme}>Why buy here</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: "18px 0 0", display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
@@ -44,7 +44,7 @@ export function StoreSections({
       ) : null}
 
       {faqs.length ? (
-        <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+        <section style={{ padding: sectionPad(), background: theme.paper, borderBottom: `1px solid ${theme.line}` }}>
           {/* Questions are read, not scanned: a full-width row with the question pinned to one edge
               and a metre of empty space beside it reads as a broken table, so the column narrows. */}
           <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>

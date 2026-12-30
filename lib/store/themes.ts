@@ -21,6 +21,8 @@ export type StoreTheme = {
   line: string;
   paper: string;
   card: string;
+  /** A second paper, one step pinker, so sections can alternate without a hard edge. */
+  soft: string;
   accent: string;
   /** Text that sits on the accent — white on a dark accent, ink on a light one. */
   accentInk: string;
@@ -53,7 +55,7 @@ export type StoreTheme = {
 // loads: IBM Plex Sans Arabic comes from the stylesheet in app/layout.tsx. Naming a font nobody
 // fetches is how a page ends up asking for a face the browser does not have and painting the
 // fallback, which reads as «the theme does not work».
-const ARABIC = '"IBM Plex Sans Arabic", system-ui, sans-serif';
+const ARABIC = '"Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif';
 // Two faces, not one: the storefront sets its titles in Alexandria — a geometric Arabic display face
 // with real weight at 700 and 800 — and its paragraphs in IBM Plex Sans Arabic, which is drawn for
 // long reading at 16px. One face for both is what made the shop look like a form: the title and the
@@ -63,7 +65,8 @@ const ACCENT = "#c2185b";
 // Warm neutrals, never pure white: a shop page under #fff reads as a form.
 const PAPER = "#faf6f2";
 const CARD = "#fefbf8";
-const DISPLAY = '"Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif';
+const SOFT = "#fdf2f5";
+const DISPLAY = '"Playfair Display", "IBM Plex Sans Arabic", Georgia, "Times New Roman", serif';
 
 export const THEMES: Record<ThemeId, StoreTheme> = {
   prestige: {
@@ -75,6 +78,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     line: "#f2dde3",
     paper: PAPER,
     card: CARD,
+    soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
     radius: 2,
@@ -102,6 +106,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     line: "#f2dde3",
     paper: PAPER,
     card: CARD,
+    soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
     radius: 0,
@@ -127,6 +132,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     line: "#f2dde3",
     paper: PAPER,
     card: CARD,
+    soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
     radius: 14,
@@ -152,6 +158,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     line: "#f2dde3",
     paper: PAPER,
     card: CARD,
+    soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
     radius: 20,
@@ -180,6 +187,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     line: "#f2dde3",
     paper: PAPER,
     card: CARD,
+    soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
     radius: 12,
@@ -206,6 +214,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     line: "#f2dde3",
     paper: PAPER,
     card: CARD,
+    soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
     radius: 6,
