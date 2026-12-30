@@ -139,7 +139,7 @@ export default function CustomerPage() {
                 })}
               </ul>
             </section>
-            <p style={{ fontSize: 12, color: "#9ca3af" }}>القراءة من آخر ٥٠٠ أوردر — أوردر أقدم من كده مش هيظهر هنا.</p>
+            <p style={{ fontSize: 12, color: "#9ca3af" }}>القايمة من آخر ٥٠٠ أوردر — أي أوردر أقدم من كده مش هيظهر هنا.</p>
           </>
         ) : null}
       </div>

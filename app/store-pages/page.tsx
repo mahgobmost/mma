@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
+import { POLICY_KEYS, policyText, policyTitle, type PolicyKey } from "@/lib/store/policies";
 
 type Body = {
   slug?: string;
   options?: { contact?: { phone?: string; whatsapp?: string } };
   pages?: { about?: string; contact?: string };
+  policies?: Record<string, string>;
 };
 type Page = { id: string; headline: string | null; body?: Body };
 
@@ -23,6 +25,10 @@ export default function StorePagesScreen() {
   const [contact, setContact] = useState("");
   const [phone, setPhone] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  // One box per policy the storefront links. Empty means «use the standing text», and the standing
+  // text is shown underneath so the merchant knows what the customer reads right now.
+  const [policies, setPolicies] = useState<Record<string, string>>({});
+  const [brand, setBrand] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -48,6 +54,9 @@ export default function StorePagesScreen() {
       setContact(chosen?.body?.pages?.contact ?? "");
       setPhone(chosen?.body?.options?.contact?.phone ?? "");
       setWhatsapp(chosen?.body?.options?.contact?.whatsapp ?? "");
+      setPolicies((chosen?.body?.policies ?? {}) as Record<string, string>);
+      const facts = (chosen?.body as { facts?: { brandName?: string } } | undefined)?.facts;
+      setBrand(facts?.brandName?.trim() || "");
       setState("ready");
     })();
   }, []);
@@ -66,16 +75,17 @@ export default function StorePagesScreen() {
     const response = await fetch("/api/store/page-content", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp } }),
+      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies }),
     });
-    const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[] };
+    const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[] };
     if (!response.ok || data.ok !== true) {
       setNote(`الحفظ فشل: ${data.message ?? "الخادم رفض التعديل."}`);
       setBusy(false);
       return;
     }
-    setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp } } } });
-    setNote(`اتحفظ — الصفحات بتقرا الكلام ده على طول. (${(data.savedPages ?? []).length} صفحة)`);
+    setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp } }, policies } });
+    const written = (data.savedPolicies ?? []).length;
+    setNote(`اتحفظ — الصفحات بتقرا الكلام ده على طول. (${(data.savedPages ?? []).length} صفحة · ${written} سياسة مكتوبة بيدك)`);
     setBusy(false);
   };
 
@@ -114,6 +124,27 @@ export default function StorePagesScreen() {
                 </label>
               </div>
               <span style={{ fontSize: 12, color: "#6b7280" }}>الرقم بيظهر على صفحة «تواصل» بس — مش في الفوتر ولا في الهيرو.</span>
+            </section>
+
+            <section style={{ display: "grid", gap: 10 }}>
+              <strong style={{ fontSize: 14 }}>سياسات المتجر</strong>
+              <span style={{ fontSize: 12, color: "#6b7280" }}>
+                أربع صفحات بيوصلها العميل من فوتر المتجر. سيبيهم فاضيين والنص التحت بيقول اللي العميل بيقراه دلوقتي — أي كلمة تكتبيها هي اللي تظهر مكانه.
+              </span>
+              {POLICY_KEYS.map((key) => (
+                <label key={key} style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>{policyTitle(key as PolicyKey)}</span>
+                  <textarea
+                    value={policies[key] ?? ""}
+                    onChange={(event) => setPolicies({ ...policies, [key]: event.target.value })}
+                    style={AREA}
+                    placeholder={policyText(key as PolicyKey, null, brand || "المتجر").split(/\n{2,}/)[0]?.slice(0, 160) ?? ""}
+                  />
+                  <span style={{ fontSize: 11.5, color: policies[key]?.trim() ? "#065f46" : "#9ca3af" }}>
+                    {policies[key]?.trim() ? "مكتوبة بيدك — دي اللي بتظهر." : "الافتراضي شغال دلوقتي (زي اللي في الخانة)"}
+                  </span>
+                </label>
+              ))}
             </section>
 
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
