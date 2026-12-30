@@ -58,7 +58,10 @@ export async function POST(request: Request) {
     // this store show. Anything else here would be a look the merchant never chose.
     theme: "prestige",
     themeOverrides: {},
-    facts: { brandName: "المتجر" },
+    // No brand name is invented here. This route repairs a page that lost its slug; it does not know
+    // the merchant's brand, and writing «المتجر» into the facts made that word the store's name on
+    // every policy page and in the header. An empty fact lets the storefront fall back on its own.
+    facts: {},
     options: { shipping },
   };
 
