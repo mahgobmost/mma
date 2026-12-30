@@ -670,6 +670,9 @@ select.field-input { padding-inline-end: 28px; }
 
   /* semantic */
   --success: #1a7f4b;
+  /* The only colour allowed outside the agreed palette, and only as a graphic: a status dot or an
+     icon in the dark theme, where #b42318 reads at 2.76:1. Never as text, never behind text. */
+  --danger-graphic: #b42318;
   --warning: #b25e09;
   --error: #b42318;
   --info: #175cd3;
@@ -691,10 +694,10 @@ select.field-input { padding-inline-end: 28px; }
   --text-primary: var(--neutral-900);
   --text-secondary: var(--neutral-600);
   /* AA measured: neutral-500 on the page surface is 4.30 and on a card 4.50 — under the 4.5 the
-     small hint type needs. Faint text is neutral-600; neutral-500 stays for icons and hairlines,
-     which are not text. */
-  --text-faint: var(--neutral-600);
-  --text-icon: var(--neutral-500);
+     small hint type needs. Muted text is neutral-600; neutral-500 is --icon-muted and stays for
+     icons and hairlines, which are not text. */
+  --text-muted: var(--neutral-600);
+  --icon-muted: var(--neutral-500);
   --text-disabled: var(--neutral-400);
   --text-on-accent: #ffffff;
   --text-inverse: var(--neutral-50);
@@ -739,11 +742,12 @@ select.field-input { padding-inline-end: 28px; }
   --surface-inverse: var(--neutral-50);
   --text-primary: var(--neutral-50);
   --text-secondary: var(--neutral-300);
-  --text-faint: var(--neutral-400);
+  --text-muted: var(--neutral-400);
   --text-disabled: var(--neutral-500);
   --text-on-accent: #ffffff;
   --text-inverse: var(--neutral-900);
   --badge-text: var(--neutral-100);
+  --danger-graphic: #f97066;
   --border-hair: #ffffff1a;
   --border-default: #ffffff2e;
   --border-strong: #ffffff47;

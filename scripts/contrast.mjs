@@ -65,8 +65,8 @@ const pairs = [
   ["text-primary", "surface-sunken", "body 14–16"],
   ["text-secondary", "surface-card", "body 14–16"],
   ["text-secondary", "surface-page", "body 14–16"],
-  ["text-faint", "surface-card", "hint 12–13"],
-  ["text-faint", "surface-page", "hint 12–13"],
+  ["text-muted", "surface-card", "hint 12–13"],
+  ["text-muted", "surface-page", "hint 12–13"],
   ["text-disabled", "surface-card", "disabled 13"],
   ["text-on-accent", "accent-solid", "button 15"],
   ["text-on-accent", "accent-solid-hover", "button 15 hover"],
@@ -77,15 +77,15 @@ const pairs = [
   ["badge-text", "warning-soft", "badge 12"],
   ["badge-text", "error-soft", "badge 12"],
   ["badge-text", "info-soft", "badge 12"],
-  ["success", "surface-card", "dot 10"],
-  ["error", "surface-card", "dot 10"],
+  ["success", "surface-card", "dot 10", 3],
+  ["danger-graphic", "surface-card", "dot 10 dark-only", 3],
   ["text-inverse", "surface-inverse", "inverse 14"],
   ["sidebar-text", "sidebar-bg", "nav 14"],
   ["sidebar-text-active", "sidebar-bg", "nav active 14"],
 ];
 
 const rows = [];
-for (const [fgKey, bgKey, use] of pairs) {
+for (const [fgKey, bgKey, use, min] of pairs) {
   for (const mode of ["light", "dark"]) {
     const map = mode === "light" ? light : darkMap;
     const card = hex(resolve(map, map["surface-card"] ?? "")) ?? "#ffffff";
@@ -98,7 +98,7 @@ for (const [fgKey, bgKey, use] of pairs) {
     }
     const r = ratio(over(fg, bg), bg);
     const big = /44|36|30|24/.test(use) && !/12|13|14|15/.test(use);
-    const need = big ? 3 : 4.5;
+    const need = min ?? (big ? 3 : 4.5);
     rows.push({ mode, pair: `${fgKey} / ${bgKey}`, ratio: r.toFixed(2), verdict: r >= need ? "AA" : `FAIL (needs ${need})`, use, fg, bg });
   }
 }
