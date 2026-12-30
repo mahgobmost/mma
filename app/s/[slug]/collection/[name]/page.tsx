@@ -27,8 +27,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection: string | null };
 
-export default async function CollectionPage({ params }: { params: Promise<{ slug: string; name: string }> }) {
+const SORTS: Array<{ key: string; label: string }> = [
+  { key: "name", label: "الاسم" },
+  { key: "price_asc", label: "الأرخص" },
+  { key: "price_desc", label: "الأغلى" },
+  { key: "new", label: "الأحدث" },
+];
+
+export default async function CollectionPage({ params, searchParams }: { params: Promise<{ slug: string; name: string }>; searchParams: Promise<{ sort?: string }> }) {
   const { slug, name } = await params;
+  const { sort: sortRaw } = await searchParams;
+  const sort = SORTS.some((entry) => entry.key === sortRaw) ? String(sortRaw) : "name";
   const collection = decodeURIComponent(name).trim();
   const store = await storePage(slug);
   if (!store) return notFound();
@@ -41,9 +50,20 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .eq("collection", collection)
-    .order("name")
+    .order(sort === "price_asc" || sort === "price_desc" ? "price" : sort === "new" ? "created_at" : "name", { ascending: sort !== "price_desc" && sort !== "new" })
     .limit(48);
   const rows = (read.data ?? []) as ProductRow[];
+  // How many of each product are left, summed over its live options. A product with no option rows
+  // has no count of its own, and the page says nothing rather than «0» — an uncounted product is
+  // not a sold-out one.
+  const stockRead = rows.length
+    ? await sb.from("store_variants").select("product_id,stock,active").in("product_id", rows.map((row) => row.id)).eq("active", true)
+    : { data: [] as Array<{ product_id: string; stock: number | null; active: boolean }> };
+  const stockOf = new Map<string, number>();
+  for (const variant of ((stockRead.data ?? []) as Array<{ product_id: string; stock: number | null }>)) {
+    if (variant.stock === null) continue;
+    stockOf.set(variant.product_id, (stockOf.get(variant.product_id) ?? 0) + variant.stock);
+  }
   // The whole catalogue, so the header can offer the other groups without a second round trip per link.
   const all = await sb.from("store_products").select("collection").eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
   const names = [...new Set(((all.data ?? []) as { collection: string | null }[]).map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
@@ -65,6 +85,35 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
       <p style={{ margin: 0, paddingTop: 10, color: theme.muted, fontSize: theme.body.size }}>
         {`${rows.length} منتج في المجموعة`}
       </p>
+      {rows.length > 1 ? (
+        <nav aria-label="ترتيب المنتجات" style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 12 }}>
+          {SORTS.map((entry) => {
+            const active = entry.key === sort;
+            return (
+              <Link
+                key={entry.key}
+                href={`${storePath(slug, `collection/${encodeURIComponent(collection)}`)}${entry.key === "name" ? "" : `?sort=${entry.key}`}`}
+                aria-current={active ? "true" : undefined}
+                style={{
+                  minHeight: 36,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "0 12px",
+                  borderRadius: 999,
+                  border: `1px solid ${active ? theme.accent : theme.line}`,
+                  background: active ? theme.accent : "transparent",
+                  color: active ? theme.accentInk : theme.muted,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textDecoration: "none",
+                }}
+              >
+                {entry.label}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
       <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
         {rows.map((product) => (
           <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}>
@@ -77,6 +126,13 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
               <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>
+              {(() => {
+                const left = stockOf.get(product.id);
+                if (left === undefined) return null;
+                if (left <= 0) return <span style={{ fontSize: 12, fontWeight: 700, color: theme.muted }}>خلص</span>;
+                if (left <= 5) return <span style={{ fontSize: 12, fontWeight: 700, color: theme.ink }}>{`آخر ${left} قطع`}</span>;
+                return null;
+              })()}
             </span>
           </Link>
         ))}

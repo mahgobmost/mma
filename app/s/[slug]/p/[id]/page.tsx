@@ -177,6 +177,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{egp(wasPrice, currency)}</span>
               ) : null}
             </p>
+            {(() => {
+              const counted = variants.filter((variant) => variant.stock !== null);
+              if (!counted.length) return null;
+              const left = counted.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
+              if (left <= 0) return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.muted }}>خلص من المخزن</p>;
+              if (left > 5) return null;
+              return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.ink }}>{`آخر ${left} قطع`}</p>;
+            })()}
             {shipping !== null ? (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>
                 {shippingLine(shipping, currency)} · الدفع عند الاستلام

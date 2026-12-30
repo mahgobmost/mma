@@ -168,6 +168,11 @@ export default function StoreHeaderBar({
               </button>
             </div>
             <nav aria-label="روابط المتجر">
+              {/* Search is the shop's, not the menu's: a merchant who writes their own menu still
+                  needs a way to look for a product. */}
+              <Link href={storePath(slug, "search")} onClick={() => setOpen(false)}>
+                ابحث في المتجر
+              </Link>
               {links.map((item) => (
                 <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
                   {item.label}
