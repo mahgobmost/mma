@@ -4,6 +4,7 @@
 // the route behind it; this page only knows the store's name and look.
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../lib/landing/public-reader";
+import { collectionsFor } from "../../collections";
 import { FORM_PAGE_MAX } from "../../../../lib/store/widths";
 import { applyOverrides, sectionPad, themeById } from "../../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../components/store/shell";
@@ -21,7 +22,7 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const store = page.data as { id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { contact?: { phone?: string; whatsapp?: string } } } } | null;
+  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { contact?: { phone?: string; whatsapp?: string } } } } | null;
   if (!store) return notFound();
 
   const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
@@ -32,7 +33,7 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <main style={{ flex: 1, width: "100%", maxWidth: FORM_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>{brand}</Eyebrow>

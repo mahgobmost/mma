@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
+import { collectionsFor } from "../../../collections";
 import { storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { egp } from "../../../../../lib/store/money";
@@ -49,7 +50,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>مجموعة</Eyebrow>

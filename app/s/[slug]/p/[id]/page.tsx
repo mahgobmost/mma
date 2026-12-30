@@ -5,6 +5,9 @@ import { egp } from "../../../../../lib/store/money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
+import { storePixels } from "../../../pixels";
+import { StorePixels } from "../../../../../components/store/pixels";
+import { collectionsFor } from "../../../collections";
 import { shippingFrom, storePath } from "../../../../../lib/store/slice";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
@@ -88,7 +91,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+      <StorePixels pixels={await storePixels(slug)} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <nav style={{ padding: "14px 0", fontSize: 12, color: theme.muted }}>
           <Link href={storePath(slug)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>المتجر</Link>

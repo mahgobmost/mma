@@ -9,7 +9,7 @@ import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 
-export function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean }) {
+export function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = true, collections = [] }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[] }) {
   const band = theme.header === "band";
   const centered = theme.header === "centered";
   const onBand = band ? theme.accentInk : theme.ink;
@@ -25,6 +25,13 @@ export function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = tr
   const nav = (
     <nav style={{ display: "flex", gap: 16, marginInlineStart: centered ? 0 : "auto", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none" }} aria-label="تنقل المتجر">
       <Link href={storePath(slug)} style={link}>الرئيسية</Link>
+      {/* The groups the merchant actually named, taken from the products themselves. Four is what a
+          phone header can show before the row turns into a scroll: the rest live on the shop page. */}
+      {collections.slice(0, 4).map((name) => (
+        <Link key={name} href={storePath(slug, `collection/${encodeURIComponent(name)}`)} style={link}>
+          {name}
+        </Link>
+      ))}
       <Link href={storePath(slug, "track")} style={link}>تتبع الطلب</Link>
       <Link href={storePath(slug, "pages/about")} style={link}>من نحن</Link>
       {hasContact ? <Link href={storePath(slug, "pages/contact")} style={link}>تواصل</Link> : null}
