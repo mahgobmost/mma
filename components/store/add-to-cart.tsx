@@ -10,6 +10,7 @@ import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { VARIANT_EVENT } from "./sticky-buy";
 import { storePath } from "../../lib/store/slice";
+import { egp } from "../../lib/store/money";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
 
@@ -98,7 +99,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         disabled={variants.length > 0 && !chosen}
         style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: variants.length && !chosen ? "not-allowed" : "pointer", opacity: variants.length && !chosen ? 0.55 : 1 }}
       >
-        {variants.length && !chosen ? "اختاري الخيار الأول" : unit ? `ضيفيه للسلة — ${Math.round(unit)} ج` : "ضيفيه للسلة"}
+        {variants.length && !chosen ? "اختاري الخيار الأول" : unit ? `ضيفيه للسلة — ${egp(unit)}` : "ضيفيه للسلة"}
       </button>
       {count > 0 ? (
         <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, fontSize: 14, textDecoration: "none" }} data-cart-link>

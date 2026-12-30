@@ -3,6 +3,7 @@
 // server computed. The button says what happened, including the reason when it did not.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { egp } from "../../../../../lib/store/money";
 
 export default function BuyForm({
   slug,
@@ -54,7 +55,7 @@ export default function BuyForm({
       const out = (await res.json()) as { ok?: boolean; discount?: number; total?: number; coupon?: string | null; message?: string };
       if (!res.ok || !out.ok) throw new Error(out.message || "الكود مش مظبوط");
       setDiscount(out.discount ?? 0);
-      setCouponNote(`الكود ${out.coupon} اتطبق — خصم ${out.discount} ${currency} · الإجمالي ${out.total} ${currency}`);
+      setCouponNote(`الكود ${out.coupon} اتطبق — خصم ${egp(out.discount, currency)} · الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
       setDiscount(0);
       setCouponNote(error instanceof Error ? error.message : "الكود مش مظبوط");
@@ -78,7 +79,7 @@ export default function BuyForm({
       // The confirmation is its own page: the customer can come back to it, and the store's link is
       // on it. The inline box stays as the fallback when the order has no id to point at.
       if (out.orderId) router.push(`/s/${slug}/thanks/${out.orderId}`);
-      else setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${out.total} ${currency}`);
+      else setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
       setNote(error instanceof Error ? error.message : "الأوردر ماتسجّلش");
     } finally {
@@ -91,7 +92,7 @@ export default function BuyForm({
       <div style={{ border: "1px solid #b4e3c0", background: "#f1fdf4", borderRadius: 14, padding: 16 }}>
         <strong style={{ display: "block", fontSize: 17 }}>وصلنا أوردرك</strong>
         <p style={{ margin: "8px 0 0", fontSize: 14 }}>
-          رقم الأوردر <strong>{done.number}</strong> · الإجمالي <strong>{done.total} {currency}</strong> · الدفع عند الاستلام.
+          رقم الأوردر <strong>{done.number}</strong> · الإجمالي <strong>{egp(done.total, currency)}</strong> · الدفع عند الاستلام.
         </p>
         <p style={{ margin: "6px 0 0", fontSize: 13, color: "#5a6472" }}>هنكلمك على الرقم اللي كتبته قبل الشحن.</p>
       </div>
@@ -118,7 +119,7 @@ export default function BuyForm({
       <span style={{ fontSize: 13, color: "#5a6472" }}>
         {price === null
           ? "المنتج ده مش ليه سعر مسجّل — مش هينفع يتطلب."
-          : `${Math.round(price)} ${currency}${shippingFrom !== null ? ` + شحن يبدأ من ${shippingFrom}` : ""}`}
+          : `${egp(price, currency)}${shippingFrom !== null ? ` + شحن يبدأ من ${egp(shippingFrom, currency)}` : ""}`}
       </span>
       {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
       {field("الموبايل", <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}

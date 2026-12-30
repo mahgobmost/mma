@@ -7,6 +7,7 @@
 // option's own price and becomes the way to the form, so the number on the bar is the number charged.
 import { useEffect, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
+import { egp } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 
 export const VARIANT_EVENT = "mma:variant-chosen";
@@ -26,7 +27,7 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
   }, []);
 
   const shown = chosen ? chosenPrice ?? price : fromPrice ?? price;
-  const label = shown === null ? "السعر مش مسجّل" : `${chosen ? "" : "من "}${Math.round(shown)} ${currency}`;
+  const label = shown === null ? "السعر مش مسجّل" : `${chosen ? "" : "من "}${egp(shown, currency)}`;
   const toOptions = hasVariants && !chosen;
 
   return (
