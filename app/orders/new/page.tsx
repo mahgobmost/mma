@@ -17,12 +17,13 @@ type Draft = {
   phone: string;
   governorate: string;
   address: string;
+  product: string;
   quantity: string;
   unit: string;
   notes: string;
 };
 
-const EMPTY: Draft = { name: "", phone: "", governorate: "", address: "", quantity: "1", unit: "", notes: "" };
+const EMPTY: Draft = { name: "", phone: "", governorate: "", address: "", product: "", quantity: "1", unit: "", notes: "" };
 
 function isPhone(value: string): boolean {
   return /^01[0125][0-9]{8}$/.test(value.trim());
@@ -100,7 +101,9 @@ function NewOrderPage() {
         phone: draft.phone.trim(),
         governorate: draft.governorate,
         address: draft.address.trim(),
-        bundle: `${qty} عبوة`,
+        // What the customer actually asked for. A phone order that says «1 عبوة» tells the courier and
+         // the drawer nothing, so the product she types wins and the bare count is only the fallback.
+        bundle: draft.product.trim() ? `${draft.product.trim()} × ${qty}` : `${qty} عبوة`,
         status: "new",
         total,
         shipping,
@@ -145,6 +148,10 @@ function NewOrderPage() {
             العنوان
             <textarea className="field-input" rows={2} value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
             {errors.address && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.address}</span>}
+          </label>
+          <label className="text-xs" style={{ fontWeight: 700 }}>
+            المنتج
+            <input className="field-input" value={draft.product} onChange={(e) => setDraft({ ...draft, product: e.target.value })} placeholder="مثال: T Ultra" style={{ width: "100%", marginTop: 4 }} />
           </label>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <label className="text-xs" style={{ fontWeight: 700, flex: "1 1 120px" }}>

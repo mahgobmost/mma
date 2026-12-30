@@ -543,9 +543,6 @@ function OrdersDesk() {
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => void downloadSheet()} title="ملف TSV بيفتح في Google Sheets وبيلزق خلاياه">
               <SendIcon /> تصدير الأوردرات إلى Google Sheets
             </button>
-            <button type="button" className="eo-btn eo-btn-outline" disabled title="مفيش ويب هوك متظبط على الأوردرات في الشغل ده">
-              <SendIcon /> إرسال الطلبات إلى Webhook
-            </button>
             <button type="button" className="eo-btn eo-btn-danger" disabled={busy || picked.size === 0} onClick={() => void deleteSelected()}>
               حذف
             </button>
