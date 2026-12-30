@@ -3,28 +3,34 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { buildBrainGraph, graphStats } from "@/lib/graph/brain";
 import { buildEntityGraph, entityStats, kindLabel, linksToEdges } from "@/lib/graph/entities";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Row = { section_key: string; field_key: string; item_key: string | null; value: unknown; tag: string | null; source?: string | null };
 type Project = { id: string; product_name: string };
+
+const DEPTH_LABEL = ["المشروع", "الأقسام", "الحقول", "القيم"];
 
 function Graph() {
   const [project, setProject] = useState<Project | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [statedLinks, setStatedLinks] = useState<unknown[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const id = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
     const p = await sb.from("projects").select("id,product_name").eq("id", id ?? "").maybeSingle();
-    if (p.error) { setError(p.error.message); return; }
-    if (!p.data) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
+    if (p.error) { setError(p.error.message); setLoading(false); return; }
+    if (!p.data) { setError("الصفحة محتاجة مشروع — افتحها من شاشة المشاريع."); setLoading(false); return; }
     setProject(p.data as Project);
     const f = await sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source").eq("project_id", (p.data as Project).id);
-    if (f.error) { setError(f.error.message); return; }
+    if (f.error) { setError(f.error.message); setLoading(false); return; }
     setRows((f.data ?? []) as Row[]);
     const outputs = await sb.from("stage_outputs").select("body").eq("project_id", (p.data as Project).id).limit(200);
     if (!outputs.error) {
@@ -42,6 +48,7 @@ function Graph() {
         .filter(Boolean);
       setStatedLinks(bodies);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -67,83 +74,129 @@ function Graph() {
   const entityTotals = useMemo(() => entityStats(entities), [entities]);
   const byDepth = [0, 1, 2, 3].map((d) => graph.nodes.filter((n) => n.depth === d));
 
-  return (
-    <Shell title="خريطة البرين">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      <p className="mb-4 text-xs text-muted">{stats.nodes} عقدة · {stats.edges} وصلة · {stats.byKind.value ?? 0} قيمة مكتوبة · {stats.byKind.field ?? 0} حقل</p>
-      <section className="grid gap-3 md:grid-cols-4">
-        {byDepth.map((column, depth) => (
-          <div key={depth} className="border border-line p-2">
-            <h2 className="mb-2 text-xs font-semibold text-muted">{["المشروع", "الأقسام", "الحقول", "القيم"][depth]} ({column.length})</h2>
-            <ul className="space-y-1 text-xs">
-              {column.map((n) => (
-                <li key={n.id} className="border-b border-line pb-1">
-                  <span className="block break-words">{n.label}</span>
-                  {n.tag && <span className="text-muted">{n.tag}</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
+  const label = (nodeId: string) => entities.nodes.find((n) => n.id === nodeId)?.label ?? nodeId;
 
-      <section className="mt-6">
-        <h2 className="mb-1 text-sm font-semibold">كيانات التسويق والعلاقات بينها</h2>
-        <p className="mb-3 text-xs text-muted">
-          {entities.nodes.length} كيان · {entities.edges.length} علاقة · {entities.gaps.length} فراغ. العلاقة بترسم بس لو في الصف اللي بيقولها، والفراغ بيتقال مش بيتخمّن.
-        </p>
-        <div className="grid gap-3 md:grid-cols-3">
-          <div className="border border-line p-2">
-            <h3 className="mb-2 text-xs font-semibold text-muted">الكيانات</h3>
-            <ul className="space-y-1 text-xs">
-              {Object.entries(entityTotals.byKind).map(([kind, count]) => (
-                <li key={kind} className="flex justify-between border-b border-line pb-1">
-                  <span>{kindLabel(kind as Parameters<typeof kindLabel>[0])}</span>
-                  <span className="text-muted">{count}</span>
-                </li>
-              ))}
-              {entities.nodes.length === 0 && <li className="text-muted">مفيش كيانات لسه.</li>}
-            </ul>
-          </div>
-          <div className="border border-line p-2">
-            <h3 className="mb-2 text-xs font-semibold text-muted">العلاقات</h3>
-            <ul className="space-y-1 text-xs">
-              {entities.edges.map((e) => (
-                <li key={`${e.from}-${e.relation}-${e.to}`} className="border-b border-line pb-1">
-                  <span className="block break-words">
-                    {entities.nodes.find((n) => n.id === e.from)?.label ?? e.from} ← {e.relation} ← {entities.nodes.find((n) => n.id === e.to)?.label ?? e.to}
-                  </span>
-                  <span className="text-muted">{e.why}</span>
-                </li>
-              ))}
-              {entities.edges.length === 0 && <li className="text-muted">مفيش علاقات اتقالت في البيانات.</li>}
-              {stated.edges.map((e) => (
-                <li key={`stated-${e.from}-${e.relation}-${e.to}`} className="border-b border-line pb-1">
-                  <span className="block break-words">
-                    {entities.nodes.find((n) => n.id === e.from)?.label ?? e.from} ← {e.relation} ← {entities.nodes.find((n) => n.id === e.to)?.label ?? e.to}
-                  </span>
-                  <span className="text-muted">من مخرج مرحلة: {e.why}</span>
-                </li>
-              ))}
-              {stated.dropped.length > 0 && (
-                <li className="text-muted">{stated.dropped.length} وصلة قالتها المراحل واترفضت لأن طرفها مش في الجراف.</li>
-              )}
-            </ul>
-          </div>
-          <div className="border border-line p-2">
-            <h3 className="mb-2 text-xs font-semibold text-muted">الفراغات</h3>
-            <ul className="space-y-1 text-xs">
-              {entities.gaps.map((g) => (
-                <li key={g} className="border-b border-line pb-1">{g}</li>
-              ))}
-            </ul>
-            {entities.without_source.length > 0 && (
-              <p className="mt-2 text-xs text-muted">من غير مصدر ({entities.without_source.length}): {entities.without_source.slice(0, 8).join(" · ")}</p>
-            )}
-          </div>
+  return (
+    <AuthGuard>
+      <Shell title="خريطة البرين">
+        <PageHeader
+          eyebrow="البراند"
+          title="خريطة البرين"
+          description="البرين زي ما هو: أقسام وحقول وقيم تحت بعض، وكيانات التسويق والعلاقات اللي البيانات نفسها قالتها. الفراغ بيتقال — مش بيتخمّن."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(stats.nodes))} عقدة`}</Badge>
+              <Badge tone="neutral">{`${toArabicDigits(String(stats.edges))} وصلة`}</Badge>
+              <Badge tone="info">{`${toArabicDigits(String(stats.byKind.value ?? 0))} قيمة مكتوبة`}</Badge>
+              <Badge tone="info">{`${toArabicDigits(String(stats.byKind.field ?? 0))} حقل`}</Badge>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="الخريطة مفتحتش">{error}</Banner> : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="32%" height={14} />
+              <Skeleton height={120} />
+              <Skeleton height={120} />
+            </div>
+          ) : (
+            <>
+              <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", minWidth: 0 }}>
+                {byDepth.map((column, depth) => (
+                  <Card key={depth} title={DEPTH_LABEL[depth]} description={`${toArabicDigits(String(column.length))} عقدة`}>
+                    {column.length === 0 ? (
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش حاجة هنا لسه.</span>
+                    ) : (
+                      <ul style={{ display: "grid", gap: 6, margin: 0, padding: 0, listStyle: "none", minWidth: 0 }}>
+                        {column.map((n) => (
+                          <li key={n.id} style={{ display: "grid", gap: 2, borderTop: "1px solid var(--border-hair)", paddingTop: 6, minWidth: 0 }}>
+                            <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", overflowWrap: "anywhere" }}>{n.label}</span>
+                            {n.tag ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{n.tag}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+                ))}
+              </div>
+
+              <Card
+                title="كيانات التسويق والعلاقات بينها"
+                description={`${toArabicDigits(String(entities.nodes.length))} كيان · ${toArabicDigits(String(entities.edges.length))} علاقة · ${toArabicDigits(String(entities.gaps.length))} فراغ. العلاقة بترسم بس لو في الصف اللي بيقولها، والفراغ بيتقال مش بيتخمّن.`}
+              >
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", minWidth: 0 }}>
+                  <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>الكيانات</strong>
+                    {entities.nodes.length === 0 ? (
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش كيانات لسه.</span>
+                    ) : (
+                      <ul style={{ display: "grid", gap: 4, margin: 0, padding: 0, listStyle: "none" }}>
+                        {Object.entries(entityTotals.byKind).map(([kind, count]) => (
+                          <li key={kind} style={{ display: "flex", justifyContent: "space-between", gap: 8, borderTop: "1px solid var(--border-hair)", paddingTop: 4, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+                            <span>{kindLabel(kind as Parameters<typeof kindLabel>[0])}</span>
+                            <span style={{ fontVariantNumeric: "tabular-nums" }}>{toArabicDigits(String(count))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>العلاقات</strong>
+                    {entities.edges.length === 0 && stated.edges.length === 0 && stated.dropped.length === 0 ? (
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش علاقات اتقالت في البيانات.</span>
+                    ) : (
+                      <ul style={{ display: "grid", gap: 6, margin: 0, padding: 0, listStyle: "none", minWidth: 0 }}>
+                        {entities.edges.map((e) => (
+                          <li key={`${e.from}-${e.relation}-${e.to}`} style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 4, minWidth: 0 }}>
+                            <span style={{ display: "block", fontSize: "var(--text-13)", color: "var(--text-primary)", overflowWrap: "anywhere" }}>{`${label(e.from)} ← ${e.relation} ← ${label(e.to)}`}</span>
+                            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{e.why}</span>
+                          </li>
+                        ))}
+                        {stated.edges.map((e) => (
+                          <li key={`stated-${e.from}-${e.relation}-${e.to}`} style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 4, minWidth: 0 }}>
+                            <span style={{ display: "block", fontSize: "var(--text-13)", color: "var(--text-primary)", overflowWrap: "anywhere" }}>{`${label(e.from)} ← ${e.relation} ← ${label(e.to)}`}</span>
+                            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`من مخرج مرحلة: ${e.why ?? ""}`}</span>
+                          </li>
+                        ))}
+                        {stated.dropped.length > 0 ? (
+                          <li style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`${toArabicDigits(String(stated.dropped.length))} وصلة قالتها المراحل واترفضت لأن طرفها مش في الجراف.`}</li>
+                        ) : null}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>الفراغات</strong>
+                    {entities.gaps.length === 0 ? (
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش فراغ مسجّل.</span>
+                    ) : (
+                      <ul style={{ display: "grid", gap: 4, margin: 0, padding: 0, listStyle: "none" }}>
+                        {entities.gaps.map((g) => (
+                          <li key={g} style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 4, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{g}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {entities.without_source.length > 0 ? (
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{`من غير مصدر (${toArabicDigits(String(entities.without_source.length))}): ${entities.without_source.slice(0, 8).join(" · ")}`}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </Card>
+
+              {!project ? (
+                <Card>
+                  <EmptyState art="generic" title="مفيش مشروع مفتوح" description="افتح الخريطة من شاشة المشاريع عشان تتقرا حقول المشروع." />
+                </Card>
+              ) : null}
+            </>
+          )}
         </div>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 

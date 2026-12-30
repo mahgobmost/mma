@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Card, Stat } from "@/components/ui";
+import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 import { REVENUE_LABELS } from "@/lib/cod/revenue";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type OrderRow = CodOrder & { id: string };
 
@@ -40,9 +41,29 @@ function unitNumbers(value: unknown): CodUnitNumbers {
 const show = (value: number | null, unit: "money" | "percent" | "count"): string => {
   if (value === null) return "مش مقاس";
   if (unit === "money") return `${value.toLocaleString("ar-EG")} ج`;
-  if (unit === "percent") return `${value}%`;
-  return String(value);
+  if (unit === "percent") return `${toArabicDigits(String(value))}%`;
+  return toArabicDigits(String(value));
 };
+
+function Metric({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "warning" | "error" }) {
+  return (
+    <div style={{ display: "grid", gap: 4, minWidth: 0, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)" }}>
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{label}</span>
+      <span
+        style={{
+          fontSize: "var(--text-xl)",
+          fontWeight: "var(--weight-title)" as unknown as number,
+          color: tone === "error" ? "var(--error)" : tone === "warning" ? "var(--warning)" : "var(--text-primary)",
+          fontVariantNumeric: "tabular-nums",
+          lineHeight: 1.5,
+        }}
+      >
+        {value}
+      </span>
+      {hint ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{hint}</span> : null}
+    </div>
+  );
+}
 
 function CodPage() {
   const [projectId, setProjectId] = useState("");
@@ -54,6 +75,7 @@ function CodPage() {
   const load = useCallback(async () => {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
     setProjectId(id);
+    setLoading(true);
     const sb = supabase();
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [orderRows, brain] = await Promise.all([
@@ -83,116 +105,121 @@ function CodPage() {
   return (
     <AuthGuard>
       <Shell title="الدفع عند الاستلام">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {loading ? (
-          <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>بيقرا الأوردرات…</p>
-        ) : (
-          <div style={{ display: "grid", gap: 12 }}>
-            {report.placed === 0 && (
-              <Card title="مفيش أوردرات في آخر ٩٠ يوم" note="الحالة الفاضية: الشاشة بتقول كده صريح بدل ما تعرض أصفار.">
-                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-                  مفيش صف واحد في <code>landing_orders</code> في الفترة دي، فمفيش نسبة تتقاس — والصفر هنا معناه «مفيش داتا» مش «مفيش تسليم».
-                  اللي يتعمل: شارك لينك اللاندنج، أو وسّع الفترة، أو ظبّط الأوردرات القديمة بحالتها الصح.
-                </p>
-              </Card>
-            )}
+        <PageHeader
+          eyebrow="التشغيل"
+          title="الدفع عند الاستلام"
+          description="الأوردر مشي إزاي، وتكلفة الباكدج المتسلّم، والمحافظة اللي بتاكل الفلوس. كل رقم من الصفوف أو من البراند برين، والرقم اللي الداتا مش بتدعمه بيتقال سببه — مش صفر."
+          actions={<Badge tone="neutral">آخر ٩٠ يوم</Badge>}
+        />
 
-            {report.placed > 0 && (
-            <Card
-              title="الخط اللي الأوردر بيمشي فيه"
-              note="الحالة على الأوردر هي حالته الحالية، مش تاريخه: اللي اتسلّم عدّى التأكيد والشحن. النسبة محسوبة على ده."
-            >
-              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-                <Stat label="أوردرات مسجّلة" value={show(report.placed, "count")} hint="آخر ٩٠ يوم" />
-                <Stat
-                  label="اتأكدت"
-                  value={show(report.rates.confirmation, "percent")}
-                  hint={`${report.counts.confirmed + report.counts.preparing + report.counts.awaiting_shipment + report.counts.shipped + report.counts.delivered + report.counts.shipment_returned + report.counts.return_requested + report.counts.returning + report.counts.returned} أوردر`}
-                />
-                <Stat
-                  label="اتسلّمت"
-                  value={show(report.rates.delivery, "percent")}
-                  hint={`${report.counts.delivered} من ${report.counts.shipped + report.counts.delivered + report.counts.returned + report.counts.shipment_returned} خرجوا`}
-                  tone={report.rates.delivery !== null && report.rates.delivery < 60 ? "bad" : undefined}
-                />
-                <Stat label="رجعت" value={show(report.rates.returns, "percent")} hint={`${report.counts.returned} أوردر رجع`} tone={report.rates.returns !== null && report.rates.returns > 20 ? "warn" : undefined} />
-                {weakest && <Stat label="أضعف خط" value={`${weakest.rate}%`} hint={weakest.step} tone="warn" />}
-              </div>
-              <div style={{ display: "grid", gap: 6, marginTop: 12, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>
-                {COD_STATUSES.map((status) => (
-                  <div key={status} className="text-sm" style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--surface)" }}>
-                    <span>{STATUS_LABELS[status]}</span>
-                    <strong>{report.counts[status]}</strong>
-                  </div>
-                ))}
-              </div>
-            </Card>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
 
-            )}
-
-            {report.placed > 0 && (
-            <Card
-              title="تكلفة الأوردر المتسلّم"
-              note="تكلفة المنتج + الشحن + نصيب المرتجعات + الشحن المكرر، مقسومة على الأوردرات اللي وصلت فعلًا. الأرقام من صف المنتج في البراند برين."
-            >
-              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
-                <Stat label="متوسط الأوردر المتسلّم" value={show(report.money.averageDeliveredOrder, "money")} />
-                <Stat label="تكلفة الأوردر المتسلّم" value={show(report.money.costPerDelivered, "money")} />
-                <Stat label="هامش الأوردر المتسلّم" value={show(report.money.marginPerDelivered, "money")} tone={report.money.marginPerDelivered !== null && report.money.marginPerDelivered <= 0 ? "bad" : undefined} />
-                <Stat
-                  label="أعلى تكلفة إعلان للأوردر"
-                  value={show(report.money.breakEvenCpaPerPlacedOrder, "money")}
-                  hint="الهامش × نسبة التسليم — فوق الرقم ده الإعلان بيخسر"
-                />
-                <Stat label="الشحن المكرر" value={show(report.money.repeatShipCost, "money")} hint="محاولات زيادة عن الأولى" />
-                <Stat label={REVENUE_LABELS.collected} value={show(report.money.deliveredRevenue, "money")} hint="الأوردرات المتسلّمة بس — فلوس دخلت فعلًا" />
-              </div>
-            </Card>
-
-            )}
-
-            {report.placed > 0 && (
-            <Card title="المحافظات" note="النسبة بتتطبع مع حجم العيّنة. محافظة بعيّنة صغيرة مكتوب عليها إن النسبة مش دليل.">
-              {report.byGovernorate.length === 0 ? (
-                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>مفيش أوردرات في الفترة دي.</p>
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={100} />
+              <Skeleton height={100} />
+            </div>
+          ) : (
+            <>
+              {report.placed === 0 ? (
+                <Card>
+                  <EmptyState
+                    art="generic"
+                    title="مفيش أوردرات في آخر ٩٠ يوم"
+                    description="مفيش أوردر واحد في الفترة دي، فمفيش نسبة تتقاس — والصفر هنا معناه «مفيش داتا» مش «مفيش تسليم». شارك لينك اللاندنج، أو ظبّط الأوردرات القديمة بحالتها الصح."
+                  />
+                </Card>
               ) : (
-                <div style={{ display: "grid", gap: 6 }}>
-                  {report.byGovernorate.map((line) => (
-                    <div key={line.governorate} className="text-sm" style={{ display: "grid", gridTemplateColumns: "1.4fr 0.6fr 0.6fr 0.7fr 2fr", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--surface)" }}>
-                      <span>{line.governorate}</span>
-                      <span>{line.placed} مسجّل</span>
-                      <span>{line.arrived} وصل</span>
-                      <strong>{show(line.deliveryRate, "percent")}</strong>
-                      <span style={{ color: "var(--muted-foreground)" }}>{line.note}</span>
+                <>
+                  <Card title="الخط اللي الأوردر بيمشي فيه" description="الحالة على الأوردر هي حالته الحالية، مش تاريخه: اللي اتسلّم عدّى التأكيد والشحن. النسبة محسوبة على ده.">
+                    <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
+                      <Metric label="أوردرات مسجّلة" value={show(report.placed, "count")} hint="آخر ٩٠ يوم" />
+                      <Metric
+                        label="اتأكدت"
+                        value={show(report.rates.confirmation, "percent")}
+                        hint={`${toArabicDigits(String(report.counts.confirmed + report.counts.preparing + report.counts.awaiting_shipment + report.counts.shipped + report.counts.delivered + report.counts.shipment_returned + report.counts.return_requested + report.counts.returning + report.counts.returned))} أوردر`}
+                      />
+                      <Metric
+                        label="اتسلّمت"
+                        value={show(report.rates.delivery, "percent")}
+                        hint={`${toArabicDigits(String(report.counts.delivered))} من ${toArabicDigits(String(report.counts.shipped + report.counts.delivered + report.counts.returned + report.counts.shipment_returned))} خرجوا`}
+                        tone={report.rates.delivery !== null && report.rates.delivery < 60 ? "error" : undefined}
+                      />
+                      <Metric
+                        label="رجعت"
+                        value={show(report.rates.returns, "percent")}
+                        hint={`${toArabicDigits(String(report.counts.returned))} أوردر رجع`}
+                        tone={report.rates.returns !== null && report.rates.returns > 20 ? "warning" : undefined}
+                      />
+                      {weakest ? <Metric label="أضعف خط" value={show(weakest.rate, "percent")} hint={weakest.step} tone="warning" /> : null}
                     </div>
-                  ))}
-                </div>
+                    <div style={{ display: "grid", gap: 6, marginTop: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", minWidth: 0 }}>
+                      {COD_STATUSES.map((status) => (
+                        <div key={status} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+                          <span>{STATUS_LABELS[status]}</span>
+                          <strong style={{ fontVariantNumeric: "tabular-nums" }}>{toArabicDigits(String(report.counts[status]))}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+
+                  <Card title="تكلفة الأوردر المتسلّم" description="تكلفة المنتج + الشحن + نصيب المرتجعات + الشحن المكرر، مقسومة على الأوردرات اللي وصلت فعلًا. الأرقام من صف المنتج في البراند برين.">
+                    <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", minWidth: 0 }}>
+                      <Metric label="متوسط الأوردر المتسلّم" value={show(report.money.averageDeliveredOrder, "money")} />
+                      <Metric label="تكلفة الأوردر المتسلّم" value={show(report.money.costPerDelivered, "money")} />
+                      <Metric
+                        label="هامش الأوردر المتسلّم"
+                        value={show(report.money.marginPerDelivered, "money")}
+                        tone={report.money.marginPerDelivered !== null && report.money.marginPerDelivered <= 0 ? "error" : undefined}
+                      />
+                      <Metric label="أعلى تكلفة إعلان للأوردر" value={show(report.money.breakEvenCpaPerPlacedOrder, "money")} hint="الهامش × نسبة التسليم — فوق الرقم ده الإعلان بيخسر" />
+                      <Metric label="الشحن المكرر" value={show(report.money.repeatShipCost, "money")} hint="محاولات زيادة عن الأولى" />
+                      <Metric label={REVENUE_LABELS.collected} value={show(report.money.deliveredRevenue, "money")} hint="الأوردرات المتسلّمة بس — فلوس دخلت فعلًا" />
+                    </div>
+                  </Card>
+
+                  <Card title="المحافظات" description="النسبة بتتطبع مع حجم العيّنة. محافظة بعيّنة صغيرة مكتوب عليها إن النسبة مش دليل.">
+                    {report.byGovernorate.length === 0 ? (
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أوردرات في الفترة دي.</span>
+                    ) : (
+                      <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                        {report.byGovernorate.map((line) => (
+                          <div key={line.governorate} style={{ display: "grid", gap: 4, padding: "8px 10px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", minWidth: 0 }}>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                              <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{line.governorate}</strong>
+                              <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{`${toArabicDigits(String(line.arrived))} وصل من ${toArabicDigits(String(line.placed))} · ${show(line.deliveryRate, "percent")}`}</span>
+                            </div>
+                            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{line.note}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                </>
               )}
-            </Card>
 
-            )}
+              <Card title="اللي الأرقام دي مش قادرة تقوله" description="كل سطر هنا حقل ناقص في الداتا أو في البراند برين — مش صفر، ومش تقدير.">
+                {report.missing.length === 0 ? (
+                  <Banner tone="success">مفيش حقل ناقص: كل رقم فوق متقاس من صفوف موجودة.</Banner>
+                ) : (
+                  <ul style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
+                    {report.missing.map((gap) => (
+                      <li key={`${gap.what}-${gap.reason}`}>
+                        <strong style={{ color: "var(--text-primary)" }}>{`${gap.what}:`}</strong> {gap.reason}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
 
-            <Card title="اللي الأرقام دي مش قادرة تقوله" note="كل سطر هنا حقل ناقص في الداتا أو في البراند برين — مش صفر، ومش تقدير.">
-              {report.missing.length === 0 ? (
-                <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>مفيش حقل ناقص: كل رقم فوق متقاس من صفوف موجودة.</p>
-              ) : (
-                <ul className="text-sm" style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 18 }}>
-                  {report.missing.map((gap) => (
-                    <li key={`${gap.what}-${gap.reason}`}>
-                      <strong>{gap.what}:</strong> {gap.reason}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            {!projectId && (
-              <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-                من غير <code>?id=&lt;project&gt;</code> الشاشة بتقرا الأوردرات بس ومش بتقرا أرقام المنتج، فتكلفة الأوردر المتسلّم هتطلع ناقصة.
-              </p>
-            )}
-          </div>
-        )}
+              {!projectId ? (
+                <Banner tone="info">الشاشة مفتوحة من غير مشروع، فهي بتقرا الأوردرات بس ومش بتقرا أرقام المنتج — وتكلفة الأوردر المتسلّم هتطلع ناقصة. افتحها من شاشة المشاريع.</Banner>
+              ) : null}
+            </>
+          )}
+        </div>
       </Shell>
     </AuthGuard>
   );

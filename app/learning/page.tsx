@@ -4,19 +4,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Card, Stat } from "@/components/ui";
+import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { countByKind, learningProposals, type Proposal } from "@/lib/learning/proposals";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type StageRow = { id: string; agent_key: string; status: string; rounds: number };
 type CallRow = { agent_version_id: string | null; outcome: string; kind: string; duration_ms: number | null };
 type VersionRow = { id: string; agent_definition_id: string; created_at: string };
 
-const TONE: Record<Proposal["confidence"], { label: string; color: string }> = {
-  high: { label: "دليل قوي", color: "var(--success)" },
-  medium: { label: "دليل متوسط", color: "var(--warning)" },
-  low: { label: "دليل ضعيف", color: "var(--muted-foreground)" },
+const TONE: Record<Proposal["confidence"], { label: string; tone: "success" | "warning" | "neutral" }> = {
+  high: { label: "دليل قوي", tone: "success" },
+  medium: { label: "دليل متوسط", tone: "warning" },
+  low: { label: "دليل ضعيف", tone: "neutral" },
 };
+
+function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <Card>
+      <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{label}</span>
+        <span style={{ fontSize: "var(--text-xl)", fontWeight: "var(--weight-title)" as unknown as number, color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{value}</span>
+        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{hint}</span>
+      </div>
+    </Card>
+  );
+}
 
 function LearningPage() {
   const [projectId, setProjectId] = useState("");
@@ -32,6 +45,7 @@ function LearningPage() {
   const load = useCallback(async () => {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
     setProjectId(id);
+    setLoading(true);
     const sb = supabase();
     const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -105,65 +119,74 @@ function LearningPage() {
   return (
     <AuthGuard>
       <Shell title="التعلّم">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {loading ? (
-          <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>بيقرا تاريخ التشغيل…</p>
-        ) : (
-          <div style={{ display: "grid", gap: 12 }}>
-            <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-              الحلقة دي بتقرا بس: كل بند هنا اقتراح بالدليل اللي وراه، والتطبيق بيتم بإيدك من الشاشة المسمّاة في البند. مفيش حاجة بتتغيّر لوحدها.
-            </p>
+        <PageHeader
+          eyebrow="الذكاء"
+          title="التعلّم"
+          description="الحلقة دي بتقرا بس: كل بند اقتراح بالدليل اللي وراه، والتطبيق بيتم بإيدك من الشاشة المسمّاة في البند. مفيش حاجة بتتغيّر لوحدها."
+          actions={<Badge tone="neutral">{`${toArabicDigits(String(proposals.length))} اقتراح`}</Badge>}
+        />
 
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-              <Stat label="اقتراحات" value={String(proposals.length)} hint="آخر ٦٠ يوم" />
-              <Stat label="مراحل مقروءة" value={String(stages.length)} hint={projectId ? "من تشغيلات المشروع" : "افتح بـ?id=<project>"} tone={projectId ? undefined : "warn"} />
-              <Stat label="نداءات مقروءة" value={String(calls.length)} hint="stage_calls" />
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={80} />
+              <Skeleton height={80} />
             </div>
+          ) : (
+            <>
+              <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
+                <Metric label="اقتراحات" value={toArabicDigits(String(proposals.length))} hint="آخر ٦٠ يوم" />
+                <Metric label="مراحل مقروءة" value={toArabicDigits(String(stages.length))} hint={projectId ? "من تشغيلات المشروع" : "افتح الشاشة من مشروع عشان تتقرا تشغيلاته"} />
+                <Metric label="نداءات مقروءة" value={toArabicDigits(String(calls.length))} hint="آخر ٦٠ يوم" />
+              </div>
 
-            {proposals.length === 0 ? (
-              <Card title="مفيش اقتراح لسه" note="الحالة الفاضية: مفيش دليل كفاية يتقال عليه حاجة.">
-                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-                  الحلقة بتحتاج تاريخ: مراحل اترفضت مرتين على الأقل، أو حقل اتكتب في missing_information مرتين، أو نسختين لكل واحدة ١٠ نداء، أو تجربة عدّت ١٠٠ مشاهدة للنسخة.
-                  {projectId ? " المشروع ده لسه مفيهوش الدليل ده." : " افتح الشاشة بـ?id=<project> عشان تقرا تشغيلات مشروع."}
-                </p>
-              </Card>
-            ) : (
-              <>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {counts.map((entry) => (
-                    <span key={entry.kind} className="text-sm" style={{ padding: "4px 10px", borderRadius: 999, background: "var(--surface)", color: "var(--muted-foreground)" }}>
-                      {entry.label}: {entry.count}
-                    </span>
-                  ))}
-                </div>
-
-                <Card title="الاقتراحات" note="مرتّبة بقوة الدليل: الأقوى فوق.">
-                  <div style={{ display: "grid", gap: 8 }}>
-                    {proposals.map((proposal, index) => {
-                      const tone = TONE[proposal.confidence];
-                      return (
-                        <div
-                          key={`${proposal.kind}-${proposal.subject}-${index}`}
-                          style={{ display: "grid", gap: 4, padding: "10px 12px", borderRadius: 12, background: "var(--surface)", borderInlineStart: `3px solid ${tone.color}` }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-                            <strong className="text-sm">{proposal.subject}</strong>
-                            <span className="text-sm" style={{ color: tone.color }}>{tone.label}</span>
-                          </div>
-                          <span className="text-sm">{proposal.claim}</span>
-                          <ul className="text-sm" style={{ display: "grid", gap: 2, margin: 0, paddingInlineStart: 18, color: "var(--muted-foreground)" }}>
-                            {proposal.evidence.map((line) => <li key={line}>{line}</li>)}
-                          </ul>
-                          <span className="text-sm" style={{ color: "var(--foreground)" }}>إزاي يتطبق: {proposal.action}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+              {proposals.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    art="generic"
+                    title="مفيش اقتراح لسه"
+                    description={`الحلقة بتحتاج تاريخ: مراحل اترفضت مرتين على الأقل، أو حقل اتكتب في النواقص مرتين، أو نسختين لكل واحدة ١٠ نداء، أو تجربة عدّت ١٠٠ مشاهدة للنسخة.${projectId ? " المشروع ده لسه مفيهوش الدليل ده." : " افتح الشاشة من مشروع عشان تقرا تشغيلاته."}`}
+                  />
                 </Card>
-              </>
-            )}
-          </div>
-        )}
+              ) : (
+                <>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {counts.map((entry) => (
+                      <Badge key={entry.kind} tone="neutral">{`${entry.label}: ${toArabicDigits(String(entry.count))}`}</Badge>
+                    ))}
+                  </div>
+
+                  <Card title="الاقتراحات" description="مرتّبة بقوة الدليل: الأقوى فوق.">
+                    <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                      {proposals.map((proposal, index) => {
+                        const tone = TONE[proposal.confidence];
+                        return (
+                          <div
+                            key={`${proposal.kind}-${proposal.subject}-${index}`}
+                            style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}
+                          >
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                              <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{proposal.subject}</strong>
+                              <Badge tone={tone.tone}>{tone.label}</Badge>
+                            </div>
+                            <span style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", lineHeight: 1.8 }}>{proposal.claim}</span>
+                            <ul style={{ display: "grid", gap: 2, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                              {proposal.evidence.map((line) => <li key={line}>{line}</li>)}
+                            </ul>
+                            <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>{`إزاي يتطبق: ${proposal.action}`}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                </>
+              )}
+            </>
+          )}
+        </div>
       </Shell>
     </AuthGuard>
   );

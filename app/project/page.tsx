@@ -1,9 +1,14 @@
 "use client";
-import { Suspense, Fragment, useCallback, useEffect, useMemo, useState } from "react";
+// The brand brain, field by field: what is known, what it stands on, and what is still missing.
+//
+// The catalogue of fields is the screen. A person reads a section, opens the one field they can
+// answer, and writes it with its tag and its source; every write is a new version, never an overwrite.
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import {
   completeness,
@@ -17,18 +22,29 @@ import {
   type SectionLike,
   type Tag,
 } from "@/lib/brand-brain/rules";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type FieldDef = { key: string; label: string; type: string; question: string; columns: { key: string; label: string }[] | null };
 type Section = { key: string; label: string; fields: FieldDef[] };
 type Project = { id: string; product_name: string; country: string; status: string };
 
-const TAG_TONE: Record<Tag, string> = { FACT: "ok", INFERENCE: "warn", ASSUMPTION: "warn", MISSING: "" };
+const TAG_TONE: Record<Tag, "success" | "info" | "warning" | "neutral"> = { FACT: "success", INFERENCE: "info", ASSUMPTION: "warning", MISSING: "neutral" };
 
 function valuePreview(v: unknown, type: string): string {
-  if (v === null || v === undefined) return "—";
-  if (type === "list" && Array.isArray(v)) return `${v.length} صف`;
+  if (v === null || v === undefined) return "لسه فاضي";
+  if (type === "list" && Array.isArray(v)) return `${toArabicDigits(String(v.length))} صف`;
   const s = typeof v === "string" ? v : JSON.stringify(v);
   return s.length > 120 ? `${s.slice(0, 120)}…` : s;
+}
+
+function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div style={{ display: "grid", gap: 4, minWidth: 0, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)" }}>
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{label}</span>
+      <span style={{ fontSize: "var(--text-xl)", fontWeight: "var(--weight-title)" as unknown as number, color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{value}</span>
+      {hint ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{hint}</span> : null}
+    </div>
+  );
 }
 
 function BrandBrain() {
@@ -77,7 +93,7 @@ function BrandBrain() {
     setLoading(false);
   }, [projectId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const sectionLikes: SectionLike[] = useMemo(
     () => sections.map((s) => ({ key: s.key, label: s.label, fields: s.fields.map((f) => ({ key: f.key, label: f.label, question: f.question })) })),
@@ -94,7 +110,7 @@ function BrandBrain() {
     const errors = validateWrite({ tag: payload.tag, source: payload.source || null, value: payload.value });
     if (errors.length) { setError(errors.join(" · ")); setNotice(null); return; }
     setError(null); setNotice(null); setSaving(field.key);
-    const { error } = await supabase().rpc("bb_write", {
+    const { error: writeError } = await supabase().rpc("bb_write", {
       p_project: projectId,
       p_section: section.key,
       p_field: field.key,
@@ -107,9 +123,9 @@ function BrandBrain() {
       p_author: "user",
     });
     setSaving(null);
-    if (error) {
-      setError(readableDbError(error.message));
-      if (error.message.includes("tag_promotion_requires_approval")) {
+    if (writeError) {
+      setError(readableDbError(writeError.message));
+      if (writeError.message.includes("tag_promotion_requires_approval")) {
         setPromotion({ section: section.key, field: field.key, label: field.label });
       }
       return;
@@ -122,21 +138,29 @@ function BrandBrain() {
   async function requestPromotion() {
     if (!promotion) return;
     setError(null); setNotice(null);
-    const { error } = await supabase().from("approvals").insert({
+    const { error: writeError } = await supabase().from("approvals").insert({
       project_id: projectId,
       type: "tag_promotion",
       status: "pending",
       payload: { field: `${promotion.section}.${promotion.field}.default`, note: `ترقية وسم «${promotion.label}» لحقيقة` },
     });
-    if (error) { setError(error.message); return; }
+    if (writeError) { setError(writeError.message); return; }
     setNotice("اتسجل طلب الموافقة. افتح شاشة الموافقات واعتمده، وبعدها تقدر ترقّي الوسم.");
     setPromotion(null);
   }
 
-  if (!projectId) return <Shell title="البراند برين"><p className="text-sm text-muted">اختار مشروع من الداشبورد.</p></Shell>;
-  if (loading) return <Shell title="البراند برين"><p className="text-sm text-muted">بيتحمّل…</p></Shell>;
-  if (error && !project) return <Shell title="البراند برين"><p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p></Shell>;
-  if (sections.length === 0) return <Shell title="البراند برين"><p className="text-sm text-muted">كتالوج البراند برين مش متسجل في القاعدة. طبّق ميجريشن الـseed.</p></Shell>;
+  if (!projectId) {
+    return (
+      <AuthGuard>
+        <Shell title="البراند برين">
+          <PageHeader eyebrow="البراند" title="البراند برين" description="ذاكرة البراند: كل حقل وقيمته ومصدره." />
+          <Card>
+            <EmptyState art="generic" title="مفيش مشروع مفتوح" description="اختار مشروع من الداشبورد، والبرين بتاعه هيتفتح هنا حقل حقل." />
+          </Card>
+        </Shell>
+      </AuthGuard>
+    );
+  }
 
   const visibleSections = onlyMissing
     ? sections
@@ -145,120 +169,120 @@ function BrandBrain() {
     : sections;
 
   return (
-    <Shell
-      title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}
-      actions={<Link href={`/run/?id=${projectId}`} className="btn">التشغيل</Link>}
-    >
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {notice && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }}>{notice}</p>}
-      {promotion && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)", color: "var(--foreground)" }}>
-          <span>«{promotion.label}» وسمه استنتاج أو افتراض، وترقيته لحقيقة محتاجة موافقة معتمدة.</span>
-          <button onClick={requestPromotion} className="btn">اطلب موافقة على الترقية</button>
-        </div>
-      )}
+    <AuthGuard>
+      <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}>
+        <PageHeader
+          eyebrow="البراند"
+          title={project ? project.product_name : "البراند برين"}
+          description={`${toArabicDigits(String(stats.total))} حقل في ${toArabicDigits(String(sections.length))} أقسام. كل تعديل بيتسجل كإصدار جديد ومش بيتكتب فوق القديم.`}
+          actions={
+            <>
+              <Badge tone="success">{`${toArabicDigits(String(stats.fillablePct))}% قابل للتعبئة`}</Badge>
+              <Badge tone="neutral">{`${toArabicDigits(String(stats.done))} / ${toArabicDigits(String(stats.total))} مكتمل`}</Badge>
+              {project ? <Badge tone="info">{project.status === "active" ? "شغّال" : "مسودة"}</Badge> : null}
+              <Link href={`/run/?id=${projectId}`} style={{ textDecoration: "none" }}>
+                <Button kind="secondary">التشغيل</Button>
+              </Link>
+            </>
+          }
+        />
 
-      <section className="mb-8 grid grid-cols-2 gap-px border border-line bg-[var(--border)] sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        {[
-          // The headline number is the share of the fields a person can answer today: the rest
-          // wait for real campaign results and nobody can fill them on day one.
-          { label: "الاكتمال (اللي يتعبّى دلوقتي)", value: `${stats.fillablePct}%` },
-          { label: "مكتمل من القابل للتعبئة", value: `${stats.fillableDone} / ${stats.fillableTotal}` },
-          { label: "بيستنى بيانات حملات", value: `${stats.waitsForCampaign}` },
-          { label: "الاكتمال الكلي", value: `${stats.done} / ${stats.total}` },
-        ].map((s) => (
-          <div key={s.label} className="bg-[var(--card)] px-4 py-3">
-            <div className="stat-label">{s.label}</div>
-            <div className="stat-value mt-1 text-2xl">{s.value}</div>
-          </div>
-        ))}
-      </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {notice ? <Banner tone="success">{notice}</Banner> : null}
+          {promotion ? (
+            <Banner tone="warning" title="ترقية الوسم محتاجة موافقة">
+              <div style={{ display: "grid", gap: "var(--space-2)" }}>
+                <span>{`«${promotion.label}» وسمه استنتاج أو افتراض، وترقيته لحقيقة محتاجة موافقة معتمدة.`}</span>
+                <span><Button kind="secondary" onClick={() => void requestPromotion()}>اطلب موافقة على الترقية</Button></span>
+              </div>
+            </Banner>
+          ) : null}
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {stats.total} حقل في {sections.length} أقسام · كل تعديل بيتسجل كإصدار جديد ومش بيتكتب فوق القديم.
-        </p>
-        <button onClick={() => setOnlyMissing((v) => !v)} className="btn btn-quiet" aria-pressed={onlyMissing}>
-          {onlyMissing ? "اعرض كل الحقول" : `اعرض الناقص بس (${missingCount})`}
-        </button>
-      </div>
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="32%" height={14} />
+              <Skeleton height={110} />
+              <Skeleton height={110} />
+            </div>
+          ) : sections.length === 0 ? (
+            <Card>
+              <EmptyState art="generic" title="كتالوج البراند برين مش متسجل" description="الأقسام والحقول مش موجودة في القاعدة لسه، فمفيش حاجة تتقرا. ده بيتحل من ناحية الإعداد مش من هنا." />
+            </Card>
+          ) : (
+            <>
+              <Card title="الاكتمال" description="الرقم الكبير هو نسبة الحقول اللي حد يقدر يجاوبها النهارده — الباقي مستني نتايج حملات حقيقية.">
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
+                  <Metric label="الاكتمال (اللي يتعبّى دلوقتي)" value={`${toArabicDigits(String(stats.fillablePct))}%`} />
+                  <Metric label="مكتمل من القابل للتعبئة" value={`${toArabicDigits(String(stats.fillableDone))} / ${toArabicDigits(String(stats.fillableTotal))}`} />
+                  <Metric label="بيستنى بيانات حملات" value={toArabicDigits(String(stats.waitsForCampaign))} />
+                  <Metric label="الاكتمال الكلي" value={`${toArabicDigits(String(stats.done))} / ${toArabicDigits(String(stats.total))}`} />
+                </div>
+                <div style={{ marginTop: "var(--space-3)" }}>
+                  <Button kind="secondary" onClick={() => setOnlyMissing((v) => !v)}>
+                    {onlyMissing ? "اعرض كل الحقول" : `اعرض الناقص بس (${toArabicDigits(String(missingCount))})`}
+                  </Button>
+                </div>
+              </Card>
 
-      <div className="border border-line">
-        <table className="table">
-          <thead>
-            <tr>
-              <th style={{ width: "30%" }}>الحقل</th>
-              <th>القيمة</th>
-              <th style={{ width: "6.5rem" }}>الوسم</th>
-              <th style={{ width: "5rem" }}>الثقة</th>
-              <th style={{ width: "7rem" }}>الإصدار</th>
-              <th style={{ width: "4rem" }}>تعديل</th>
-            </tr>
-          </thead>
-          {visibleSections.map((section) => {
-            const secStat = stats.sections.find((s) => s.key === section.key);
-            return (
-              <tbody key={section.key}>
-                <tr>
-                  <th colSpan={6} className="border-b border-t border-line bg-[var(--background)] px-3.5 py-2 text-start">
-                    <span className="text-sm font-semibold">{section.label}</span>
-                    <span className="ms-2 text-xs text-muted">{secStat?.done ?? 0}/{secStat?.total ?? section.fields.length}</span>
-                  </th>
-                </tr>
-                {section.fields.map((f) => {
-                  const row = rowMap.get(`${section.key}.${f.key}`);
-                  const key = `${section.key}.${f.key}`;
-                  const filled = isComplete(row);
-                  const isOpen = openKey === key;
+              {visibleSections.length === 0 ? (
+                <Card>
+                  <EmptyState art="generic" title="مفيش حقول ناقصة" description="كل الحقول في الكتالوج ليها قيمة ووسم." />
+                </Card>
+              ) : (
+                visibleSections.map((section) => {
+                  const secStat = stats.sections.find((s) => s.key === section.key);
                   return (
-                    <Fragment key={key}>
-                      <tr onClick={() => setOpenKey(isOpen ? null : key)} className="cursor-pointer hover:bg-[var(--background)]" data-open={isOpen}>
-                        <td>
-                          <span className="font-medium">{f.label}</span>
-                          <span className="ms-2 text-xs text-muted">{f.key}</span>
-                          <span className="field-question text-xs text-muted">{f.question}</span>
-                        </td>
-                        <td className="col-value text-muted">{filled ? valuePreview(row?.value, f.type) : "—"}</td>
-                        <td>
-                          <span className="status" data-tone={TAG_TONE[(row?.tag as Tag) ?? "MISSING"]}>
-                            {TAG_LABELS[(row?.tag as Tag) ?? "MISSING"]}
-                          </span>
-                        </td>
-                        <td className="col-confidence text-xs text-muted">{row?.confidence ? CONFIDENCE_LABELS[row.confidence as Confidence] : "—"}</td>
-                        <td className="col-version text-xs text-muted tabular">{row?.version ? `v${row.version}` : "—"}</td>
-                        <td className="text-end">
-                          <span className="text-xs text-muted">{isOpen ? "إغلاق" : "تعديل"}</span>
-                        </td>
-                      </tr>
-                      {isOpen && (
-                        <tr>
-                          <td colSpan={6} className="bg-[var(--background)]">
-                            <FieldEditor
-                              field={f}
-                              row={row}
-                              saving={saving === f.key}
-                              projectId={projectId}
-                              sectionKey={section.key}
-                              onSave={(p) => save(section, f, p)}
-                            />
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
+                    <Card
+                      key={section.key}
+                      title={section.label}
+                      description={`${toArabicDigits(String(secStat?.done ?? 0))} / ${toArabicDigits(String(secStat?.total ?? section.fields.length))} مكتمل`}
+                    >
+                      <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                        {section.fields.map((f) => {
+                          const row = rowMap.get(`${section.key}.${f.key}`);
+                          const key = `${section.key}.${f.key}`;
+                          const filled = isComplete(row);
+                          const isOpen = openKey === key;
+                          return (
+                            <div key={key} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                                <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{f.label}</strong>
+                                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                                  <Badge tone={TAG_TONE[(row?.tag as Tag) ?? "MISSING"]}>{TAG_LABELS[(row?.tag as Tag) ?? "MISSING"]}</Badge>
+                                  {row?.confidence ? <Badge tone="neutral">{CONFIDENCE_LABELS[row.confidence as Confidence]}</Badge> : null}
+                                  {row?.version ? <Badge tone="neutral">{`إصدار ${toArabicDigits(String(row.version))}`}</Badge> : null}
+                                  <Button kind="tertiary" onClick={() => setOpenKey(isOpen ? null : key)}>{isOpen ? "إغلاق" : "تعديل"}</Button>
+                                </div>
+                              </div>
+                              <span style={{ fontSize: "var(--text-13)", color: filled ? "var(--text-secondary)" : "var(--text-muted)", lineHeight: 1.8, overflowWrap: "anywhere" }}>
+                                {valuePreview(row?.value, f.type)}
+                              </span>
+                              {isOpen ? (
+                                <div style={{ borderTop: "1px dashed var(--border-hair)", paddingTop: "var(--space-3)", marginTop: 4 }}>
+                                  <FieldEditor
+                                    field={f}
+                                    row={row}
+                                    saving={saving === f.key}
+                                    projectId={projectId}
+                                    sectionKey={section.key}
+                                    onSave={(p) => void save(section, f, p)}
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </Card>
                   );
-                })}
-              </tbody>
-            );
-          })}
-        </table>
-        {visibleSections.length === 0 && (
-          <div className="empty m-4">
-            <p className="empty-title">مفيش حقول ناقصة</p>
-            <p className="empty-hint">كل الحقول في الكتالوج ليها قيمة ووسم.</p>
-          </div>
-        )}
-      </div>
-    </Shell>
+                })
+              )}
+            </>
+          )}
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 
@@ -286,7 +310,7 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
   }, [row, field.type]);
 
   async function loadHistory() {
-    const { data, error } = await supabase()
+    const { data, error: readError } = await supabase()
       .from("brand_brain_versions")
       .select("version,tag,source,reason,created_at")
       .eq("project_id", projectId)
@@ -295,77 +319,91 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
       .eq("item_key", "default")
       .order("version", { ascending: false })
       .limit(20);
-    setHistory(error ? [] : ((data as typeof history) ?? []));
+    setHistory(readError ? [] : ((data as typeof history) ?? []));
   }
 
   const value = field.type === "list" ? items : text;
 
   return (
-    <div className="px-1 py-3">
-      <p className="mb-2 text-xs text-muted">{field.question}</p>
+    <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>{field.question}</span>
 
       {field.type === "list" ? (
-        <div className="flex flex-col gap-2">
-          {items.length === 0 && <p className="text-xs text-muted">مفيش صفوف. ضيف صف واملا اللي تعرفه.</p>}
+        <div style={{ display: "grid", gap: "var(--space-2)", minWidth: 0 }}>
+          {items.length === 0 ? <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش صفوف. ضيف صف واملا اللي تعرفه.</span> : null}
           {items.map((item, i) => (
-            <div key={i} className="border border-line p-2">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-xs text-muted">صف {i + 1}</span>
-                <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="btn btn-quiet btn-danger">حذف</button>
+            <div key={i} style={{ display: "grid", gap: "var(--space-2)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3)", minWidth: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`صف ${toArabicDigits(String(i + 1))}`}</span>
+                <Button kind="tertiary" onClick={() => setItems(items.filter((_, j) => j !== i))}>حذف</Button>
               </div>
-              <div className="grid gap-1 md:grid-cols-2">
+              <div style={{ display: "grid", gap: "var(--space-2)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
                 {(field.columns ?? []).map((c) => (
-                  <input key={c.key} className="field-input text-xs" placeholder={c.label}
+                  <Input
+                    key={c.key}
+                    label={c.label}
                     value={item[c.key] ?? ""}
-                    onChange={(e) => setItems(items.map((it, j) => (j === i ? { ...it, [c.key]: e.target.value } : it)))} />
+                    onChange={(next) => setItems(items.map((it, j) => (j === i ? { ...it, [c.key]: next } : it)))}
+                  />
                 ))}
               </div>
             </div>
           ))}
-          <button onClick={() => setItems([...items, {}])} className="btn self-start">ضيف صف</button>
+          <div><Button kind="secondary" onClick={() => setItems([...items, {}])}>ضيف صف</Button></div>
         </div>
       ) : field.type === "longtext" ? (
-        <textarea className="field-input min-h-20" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
+        <Textarea label={field.label} rows={5} value={text} onChange={setText} placeholder={field.question} />
       ) : (
-        <input className="field-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={field.question} />
+        <Input label={field.label} value={text} onChange={setText} placeholder={field.question} />
       )}
 
-      <div className="mt-3 grid gap-2 md:grid-cols-[7rem_7rem_1fr_auto_auto]">
-        <select className="field-input !py-1.5 text-xs" value={tag} onChange={(e) => setTag(e.target.value as Tag)} aria-label="الوسم">
-          {(Object.keys(TAG_LABELS) as Tag[]).map((t) => <option key={t} value={t}>{TAG_LABELS[t]}</option>)}
-        </select>
-        <select className="field-input !py-1.5 text-xs" value={confidence} onChange={(e) => setConfidence(e.target.value as Confidence | "")} aria-label="درجة الثقة">
-          <option value="">درجة الثقة</option>
-          {(Object.keys(CONFIDENCE_LABELS) as Confidence[]).map((c) => <option key={c} value={c}>{CONFIDENCE_LABELS[c]}</option>)}
-        </select>
-        <input className="field-input !py-1.5 text-xs" placeholder="المصدر (مطلوب لحقيقة)" value={source} onChange={(e) => setSource(e.target.value)} />
-        <button disabled={saving} onClick={() => onSave({ value, tag, source, confidence: confidence || null })} className="btn btn-primary">
-          {saving ? "بيحفظ…" : "حفظ"}
-        </button>
-        <button onClick={() => { setShowHistory((v) => !v); if (!showHistory) loadHistory(); }} className="btn btn-quiet">السجل</button>
+      <div style={{ display: "grid", gap: "var(--space-2)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignItems: "end", minWidth: 0 }}>
+        <Select label="الوسم" value={tag} onChange={(next) => setTag(next as Tag)} options={(Object.keys(TAG_LABELS) as Tag[]).map((t) => ({ value: t, label: TAG_LABELS[t] }))} />
+        <Select
+          label="درجة الثقة"
+          value={confidence}
+          onChange={(next) => setConfidence(next as Confidence | "")}
+          options={[{ value: "", label: "مش محددة" }, ...(Object.keys(CONFIDENCE_LABELS) as Confidence[]).map((c) => ({ value: c, label: CONFIDENCE_LABELS[c] }))]}
+        />
+        <Input label="المصدر (مطلوب لحقيقة)" value={source} onChange={setSource} placeholder="مثال: تقرير ميتا ٣ ديسمبر" />
       </div>
 
-      {showHistory && (
-        <div className="mt-2 border border-line p-2 text-xs">
-          {history === null ? <span className="text-muted">بيتحمّل…</span> : history.length === 0 ? <span className="text-muted">مفيش إصدارات لهذا الحقل بعد.</span> : (
-            <ul className="space-y-1">
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <Button disabled={saving} onClick={() => onSave({ value, tag, source, confidence: confidence || null })}>{saving ? "بيحفظ…" : "حفظ"}</Button>
+        <Button kind="tertiary" onClick={() => { setShowHistory((v) => !v); if (!showHistory) void loadHistory(); }}>السجل</Button>
+      </div>
+
+      {showHistory ? (
+        <div style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3)", minWidth: 0 }}>
+          {history === null ? (
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>بيتحمّل…</span>
+          ) : history.length === 0 ? (
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش إصدارات للحقل ده بعد.</span>
+          ) : (
+            <ul style={{ display: "grid", gap: 6, margin: 0, padding: 0, listStyle: "none" }}>
               {history.map((h) => (
-                <li key={h.version} className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">إصدار {h.version}</span>
-                  <span className="text-muted">{TAG_LABELS[(h.tag as Tag) ?? "MISSING"]}</span>
-                  {h.source && <span className="text-muted">· مصدر: {h.source}</span>}
-                  {h.reason && <span className="text-muted">· {h.reason}</span>}
-                  <span className="text-muted">· {new Date(h.created_at).toLocaleString("ar-EG")}</span>
+                <li key={h.version} style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                  <strong style={{ color: "var(--text-primary)" }}>{`إصدار ${toArabicDigits(String(h.version))}`}</strong>
+                  <span>{TAG_LABELS[(h.tag as Tag) ?? "MISSING"]}</span>
+                  {h.source ? <span>{`· مصدر: ${h.source}`}</span> : null}
+                  {h.reason ? <span>{`· ${h.reason}`}</span> : null}
+                  <span>{`· ${new Date(h.created_at).toLocaleString("ar-EG")}`}</span>
                 </li>
               ))}
             </ul>
           )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
 
 export default function Page() {
-  return <AuthGuard><Suspense fallback={<p className="p-6 text-sm text-muted">بيتحمّل…</p>}><BrandBrain /></Suspense></AuthGuard>;
+  return (
+    <AuthGuard>
+      <Suspense fallback={<Shell title="البراند برين"><Skeleton height={160} /></Shell>}>
+        <BrandBrain />
+      </Suspense>
+    </AuthGuard>
+  );
 }
