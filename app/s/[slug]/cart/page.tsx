@@ -57,7 +57,8 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
-      <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
+      <main className="store-cart-main" style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, display: "flex", flexDirection: "column" }}>
         <section style={{ paddingBlock: sectionPad(), display: "grid", gap: 16 }}>
           <div>
             <Eyebrow theme={theme}>الدفع عند الاستلام</Eyebrow>

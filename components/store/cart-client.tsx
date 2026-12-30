@@ -5,9 +5,11 @@
 // numbers, so the total on this screen and the total the order is written with come from one place.
 // Nothing is ordered until the server answers with an order id: a button that says "اتأكد" on a local
 // success would be a promise the shop has not made.
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
+import { storePath } from "../../lib/store/slice";
 import { buttonStyle } from "./shell";
 
 type Product = { id: string; name: string; price: number | null; image_url: string | null };
@@ -153,7 +155,25 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
           <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{count} قطعة</span>
         </div>
         {!ready ? null : priced.length === 0 ? (
-          <p style={{ margin: "12px 0 0", color: theme.muted, lineHeight: theme.body.line }}>السلة فاضية — اختاري منتج وارجعي هنا.</p>
+          <div
+            data-cart-empty
+            style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "44px 12px 52px" }}
+          >
+            <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke={theme.muted} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2.5 3.5h2.1l2.2 10.9a1.9 1.9 0 0 0 1.9 1.5h8.4a1.9 1.9 0 0 0 1.9-1.5L20.6 7H5.6" />
+              <circle cx="9.4" cy="19.6" r="1.3" />
+              <circle cx="17.6" cy="19.6" r="1.3" />
+            </svg>
+            <strong style={{ fontSize: 19, color: theme.ink, fontWeight: 700 }}>السلة فاضية</strong>
+            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>لسه مفيش حاجة فيها. اختاري منتج وارجعي هنا.</span>
+            <Link
+              href={storePath(slug)}
+              data-cart-empty-cta
+              style={{ ...buttonStyle(theme), display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", marginTop: 6, paddingInline: 26 }}
+            >
+              تسوّقي المنتجات
+            </Link>
+          </div>
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
             {joined.map(({ line, row, variant }) => {
