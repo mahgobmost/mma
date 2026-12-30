@@ -60,8 +60,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const free = allFree(shipping);
   const cheapest = cheapestRate(shipping);
   const heroLine = rows.length
-    ? `${rows.length} منتج متاح · الدفع عند الاستلام · ${free ? "شحن مجاني" : places.length ? `شحن لـ${places.length} محافظة${cheapest === null ? "" : ` من ${cheapest} ج.م`}` : "شحن لكل المحافظات"}`
-    : "المنتجات هتظهر هنا أول ما تتزامن من المتجر.";
+    ? `${rows.length} products · Cash on delivery · ${free ? "Free shipping" : places.length ? `Shipping to ${places.length} governorates${cheapest === null ? "" : ` from ${cheapest} EGP`}` : "Nationwide shipping"}`
+    : "Products appear here as soon as they sync from your shop.";
   // The opening band: the slides the merchant wrote in her page options, or — when she wrote none — the
   // products she actually holds, with their own pictures and prices. A shop with one picture gets the
   // plain band, not a carousel with a single frame.
@@ -79,7 +79,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         title,
         line: typeof item.line === "string" && item.line.trim() ? item.line.trim() : null,
         href: href.startsWith("/") || href.startsWith("http") ? href : storePath(slug, href),
-        label: typeof item.label === "string" && item.label.trim() ? item.label.trim() : "اشتري دلوقتي",
+        label: typeof item.label === "string" && item.label.trim() ? item.label.trim() : "Shop now",
       };
     })
     .filter((item): item is HeroSlide => item !== null)
@@ -92,9 +92,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       return {
         image: product.image_url as string,
         title: product.name,
-        line: shown === null ? null : `${egp(shown, product.currency ?? "ج.م")} · الدفع عند الاستلام`,
+        line: shown === null ? null : `${egp(shown, product.currency ?? "ج.م")} · Cash on delivery`,
         href: storePath(slug, `p/${product.id}`),
-        label: "اشتري دلوقتي",
+        label: "Shop now",
       };
     });
   const slides: HeroSlide[] = configured.length ? configured : fromProducts;
@@ -107,7 +107,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const contactReady = store.hasContact;
 
   return (
-    <div className="st-page" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
       {slides.length > 1 ? (
@@ -119,15 +119,15 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         {/* The opening screen, in the composition this theme asks for. It sits outside <main> so a
             band theme can run edge to edge instead of floating in white strips. */}
         <section style={{ padding: sectionPad(true) }}>
-          <Eyebrow theme={theme}>المنتجات</Eyebrow>
+          <Eyebrow theme={theme}>Products</Eyebrow>
           {products.error ? (
-            <p style={{ color: theme.ink, fontWeight: 700, marginTop: 12 }}>! قراية المنتجات فشلت — جرّب تحديث الصفحة.</p>
+            <p style={{ color: theme.ink, fontWeight: 700, marginTop: 12 }}>! Could not load the products — try refreshing the page.</p>
           ) : null}
           {!rows.length && !products.error ? (
             /* The visitor is not the owner. «زامني المتجر من البراند برين» is an instruction to the
                merchant, printed to a shopper who has no such button. A shopper gets a neutral line;
                the owner's own screens (/products) carry the instruction. */
-            <p style={{ marginTop: 12, fontSize: 14, color: theme.muted }}>المتجر بيتجهّز — المنتجات هتظهر هنا قريب.</p>
+            <p style={{ marginTop: 12, fontSize: 14, color: theme.muted }}>The shop is getting ready — products appear here shortly.</p>
           ) : null}
           {/* A grid that assumes a full row leaves half the page empty for a shop with two products.
               One product gets a single wide card, two get a pair, three or more get the usual grid. */}
@@ -151,7 +151,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
                   if (!fresh) return null;
                   return (
-                    <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.ink, color: theme.paper, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>جديد</span>
+                    <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.ink, color: theme.paper, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>New</span>
                   );
                 })()}
 
@@ -160,7 +160,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   <div style={{ padding: "14px 14px 16px" }}>
                     <strong className="st-display" style={{ display: "block", fontSize: 15.5, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
                     <span className="st-num" style={{ display: "block", marginTop: 8, fontSize: 16, fontWeight: 800, color: theme.ink }}>
-                      {shownPrice(product) === null ? "السعر مش مسجّل" : egp(shownPrice(product), product.currency ?? "ج.م")}
+                      {shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "ج.م")}
                     </span>
                   </div>
                 </Link>

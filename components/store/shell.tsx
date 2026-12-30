@@ -25,40 +25,40 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
   const shop = menu.length
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
-        { href: storePath(slug), label: "الرئيسية" },
-        { href: storePath(slug, "track"), label: "تتبع الطلب" },
-        { href: storePath(slug, "pages/about"), label: "من نحن" },
-        { href: storePath(slug, "pages/faq"), label: "الأسئلة الشائعة" },
-        ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل معنا" }] : []),
+        { href: storePath(slug), label: "Home" },
+        { href: storePath(slug, "track"), label: "Track order" },
+        { href: storePath(slug, "pages/about"), label: "About us" },
+        { href: storePath(slug, "pages/faq"), label: "FAQ" },
+        ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
       ];
   return (
     <footer className="st-footer" id="contact">
       <div className="st-footer-in">
         <div className="st-footer-col">
           <h4>{brand}</h4>
-          <span>الدفع عند الاستلام</span>
-          <span>شحن لكل المحافظات</span>
-          <span>طلب من غير تسجيل</span>
+          <span>Cash on delivery</span>
+          <span>Nationwide shipping</span>
+          <span>No account needed</span>
         </div>
         <div className="st-footer-col">
-          <h4>المتجر</h4>
+          <h4>Shop</h4>
           {shop.map((item) => (
             <Link key={item.href} href={item.href}>{item.label}</Link>
           ))}
         </div>
         <div className="st-footer-col">
-          <h4>السياسات</h4>
+          <h4>Policies</h4>
           {POLICY_KEYS.map((key) => (
             <Link key={key} href={storePath(slug, `policies/${key}`)}>{policyTitle(key)}</Link>
           ))}
         </div>
         <div className="st-footer-col">
-          <h4>الطلب</h4>
-          <span>من غير حساب</span>
-          <span>بياناتك على صفحة الطلب</span>
-          <span>استبدال ١٤ يوم</span>
+          <h4>Order</h4>
+          <span>No account</span>
+          <span>Your details at checkout</span>
+          <span>14-day returns</span>
         </div>
-        <div className="st-footer-note">© {brand} · الأسعار بالجنيه المصري · الدفع عند الاستلام</div>
+        <div className="st-footer-note">© {brand} · Prices in Egyptian pounds · Cash on delivery</div>
       </div>
     </footer>
   );
@@ -75,7 +75,7 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 
 /** A trust line: the three promises a COD store leads with. */
 export function TrustBadges({ theme }: { theme: StoreTheme }) {
-  const items = ["الدفع عند الاستلام", "شحن لكل المحافظات", "ضمان واستبدال ١٤ يوم"];
+  const items = ["Cash on delivery", "Nationwide shipping", "14-day returns"];
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
       {items.map((item) => (

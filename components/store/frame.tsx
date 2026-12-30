@@ -31,7 +31,7 @@ export function StoreFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="st-page" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} />
       <main style={{ flex: 1, width: "100%", maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>{children}</main>
       <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} />

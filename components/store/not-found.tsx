@@ -18,24 +18,24 @@ export type MissingKind = "store" | "page" | "product" | "order";
 
 const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }> = {
   store: {
-    eyebrow: "المتجر مش موجود",
-    title: "اللينك ده مش بيوصّل لمتجر",
+    eyebrow: "Shop not found",
+    title: "This link does not lead to a shop",
     body: "يمكن اللينك قديم أو فيه حرف غلط. لو وصلك من رسالة أو إعلان، ارجع للينك اللي جاي منه.",
   },
   page: {
-    eyebrow: "الصفحة مش موجودة",
-    title: "الصفحة اللي بتدور عليها مش هنا",
-    body: "اللينك يمكن اتغيّر أو الصفحة اتشالت. من هنا تقدر ترجع للمتجر أو تسألنا.",
+    eyebrow: "Page not found",
+    title: "The page you are looking for is not here",
+    body: "The link may have changed or the page was removed. From here you can go back to the shop or ask us.",
   },
   product: {
-    eyebrow: "المنتج مش موجود",
-    title: "المنتج ده مش متاح دلوقتي",
-    body: "يمكن خلص أو اللينك بتاعه اتغيّر. شوف باقي المنتجات، ولو محتاجه كلّمنا وهنقولك إمتى يرجع.",
+    eyebrow: "Product not found",
+    title: "This product is not available right now",
+    body: "يمكن Sold out أو اللينك بتاعه اتغيّر. شوف باقي Products، ولو محتاجه كلّمنا وهنقولك إمتى يرجع.",
   },
   order: {
-    eyebrow: "الأوردر مش موجود",
+    eyebrow: "Order not found",
     title: "مفيش أوردر بالرقم ده في المتجر ده",
-    body: "اتأكد إن اللينك اللي وصلك كامل. لو الأوردر اتعمل فعلًا، ابحث عنه برقم الموبايل من صفحة التتبع.",
+    body: "Check the whole link arrived. If the order did go through, look it up by phone number on the tracking page.",
   },
 };
 
@@ -64,11 +64,11 @@ export function StoreNotFound({
   const shop = slug ? storePath(slug) : "/";
   const links = slug
     ? [
-        { href: shop, label: "رجّعني للمتجر" },
+        { href: shop, label: "Back to the shop" },
         { href: storePath(slug, "track"), label: "تتبع طلبك" },
         ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
       ]
-    : [{ href: "/", label: "الصفحة الرئيسية" }];
+    : [{ href: "/", label: "Home page" }];
 
   const button: CSSProperties = {
     display: "inline-flex",
@@ -88,7 +88,7 @@ export function StoreNotFound({
   };
 
   return (
-    <div className="st-page" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <header style={{ borderBottom: `1px solid ${theme.line}` }}>
         <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, minHeight: 64, display: "flex", alignItems: "center" }}>
           <Link href={shop} style={{ color: theme.ink, textDecoration: "none", fontSize: 19, fontWeight: theme.h2.weight, letterSpacing: "-0.2px" }}>
@@ -149,7 +149,7 @@ export function StoreNotFound({
                     }}
                   >
                     <strong style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.6 }}>{product.name}</strong>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: theme.accent }}>{product.price ?? "السعر مش مسجّل"}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: theme.accent }}>{product.price ?? "Price not set"}</span>
                   </Link>
                 </li>
               ))}
@@ -160,7 +160,7 @@ export function StoreNotFound({
 
       <footer style={{ borderTop: `1px solid ${theme.line}` }}>
         <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `18px ${theme.gutter}px`, fontSize: 13, color: theme.muted }}>
-          {`© ${brand || "المتجر"} · الدفع عند الاستلام`}
+          {`© ${brand || "المتجر"} · Cash on delivery`}
         </div>
       </footer>
     </div>

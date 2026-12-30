@@ -44,7 +44,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
       if (!res.ok || !body.ok) {
-        setError(body.message ?? "التقييم ماتسجّلش — جرّب تاني.");
+        setError(body.message ?? "The review was not saved — try again.");
         return;
       }
       setDone(true);
@@ -88,7 +88,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
   return (
     <div style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 14, background: theme.card }}>
       <p style={{ margin: 0, fontSize: 12, color: theme.muted, lineHeight: 1.7 }}>
-        التقييم بيتفتح للي استلم المنتج بس: اكتب رقم الأوردر والموبايل اللي طلبت بيه، وهنتأكد من عندنا.
+        التقييم بيتفتح للي استلم المنتج بس: اكتب رقم Order وPhone اللي طلبت بيه، وهنتأكد من عندنا.
       </p>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -122,11 +122,11 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
           <input style={input} value={name} onChange={(event) => setName(event.target.value)} placeholder="محمد" />
         </label>
         <label style={label}>
-          رقم الأوردر
+          رقم Order
           <input style={input} value={orderNo} onChange={(event) => setOrderNo(event.target.value.replace(/[^0-9]/g, ""))} placeholder="1042" inputMode="numeric" />
         </label>
         <label style={label}>
-          الموبايل اللي طلبت بيه
+          Phone اللي طلبت بيه
           <input style={input} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" />
         </label>
       </div>
@@ -138,7 +138,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
           onChange={(event) => setText(event.target.value)}
           rows={3}
           style={{ ...input, minHeight: 84, resize: "vertical", lineHeight: 1.7 }}
-          placeholder="الخامة، المقاس، والتوصيل — اللي يفيد اللي جاي بعدك."
+          placeholder="Material, size and delivery — what helps the next shopper."
         />
       </label>
 
@@ -163,7 +163,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
             fontFamily: theme.font,
           }}
         >
-          {busy ? "بيتبعت…" : "ابعت التقييم"}
+          {busy ? "Sending…" : "Send the review"}
         </button>
         <button
           type="button"

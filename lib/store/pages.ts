@@ -18,9 +18,9 @@ export function isStorePageKey(value: string): value is StorePageKey {
 }
 
 export function storePageTitle(key: StorePageKey): string {
-  if (key === "about") return "من نحن";
-  if (key === "faq") return "الأسئلة الشائعة";
-  return "تواصل معنا";
+  if (key === "about") return "About us";
+  if (key === "faq") return "FAQ";
+  return "Contact us";
 }
 
 export type StoreContact = { phone?: string; whatsapp?: string };
@@ -50,16 +50,16 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   const free = allFree(ctx.shipping);
   const cheapest = cheapestRate(ctx.shipping);
   if (key === "about") {
-    const lines = [`${ctx.brand} متجر مصري، والدفع عند الاستلام.`];
+    const lines = [`${ctx.brand} متجر مصري، وCash on delivery.`];
     if (ctx.productCount > 0) lines.push(`بنعرض ${arabicCount(ctx.productCount, PRODUCT_FORMS)}، وبنبيع اللي متاح فعلًا بس.`);
     if (places.length) {
       lines.push(
         free
-          ? "بنشحن لكل المحافظات المتاحة والشحن مجاني."
-          : `بنشحن لـ${arabicCount(places.length, PLACE_FORMS)}${cheapest === null ? "" : `، وأقل سعر شحن ${egp(cheapest)}`}.`,
+          ? "بنNationwide shipping المتاحة وShipping مجاني."
+          : `بنشحن لـ${arabicCount(places.length, PLACE_FORMS)}${cheapest === null ? "" : `، وLess سعر شحن ${egp(cheapest)}`}.`,
       );
     }
-    if (hasContact(ctx.contact)) lines.push("لو حابة تسألي عن حاجة قبل ما تطلبي، صفحة «تواصل» فيها الطريقة.");
+    if (hasContact(ctx.contact)) lines.push("لو حابة تسألي عن حاجة قبل ما تطلبي، صفحة «Contact» فيها الطريقة.");
     return lines.join("\n\n");
   }
   if (key === "faq") {
@@ -74,11 +74,11 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   if (!lines.length) {
     // Nothing about the dashboard belongs on a page a customer reads: she cannot see one, and telling
     // her a number is missing only tells her the shop is half-built.
-    lines.push("المتجر مش ناشر رقم تواصل على النت.");
-    lines.push("لو عندك أوردر، تقدر تتابعي حالته من صفحة «تتبع الطلب».");
+    lines.push("المتجر مش ناشر رقم Contact على النت.");
+    lines.push("لو عندك أوردر، تقدر تتابعي حالته من صفحة «Track order».");
     return lines.join("\n\n");
   }
-  lines.push("بنجاوب على الأسئلة عن المنتجات والأوردرات في مواعيد العمل.");
+  lines.push("بنجاوب على الأسئلة عن Products وOrderات في مواعيد العمل.");
   return lines.join("\n\n");
 }
 
@@ -98,8 +98,8 @@ export function storePageFaqs(ctx: StorePageContext): Faq[] {
     a: "أيوه، خلال ١٤ يوم من الاستلام، بشرط إن المنتج في حالته الأصلية وعلبته سليمة. لو وصل تالف، الاستبدال على حساب المتجر.",
   });
   faqs.push({
-    q: "الأوردر بيوصل إمتى؟",
-    a: "مفيش موعد تسليم مضمون بنعلنه قبل التأكيد: بنكلمك على الرقم اللي كتبتيه ونحدد الموعد معاك.",
+    q: "Order بيوصل إمتى؟",
+    a: "مفيش موعد تسليم مضمون بنعلنه قبل Confirm: بنكلمك على الرقم اللي كتبتيه ونحدد الموعد معاك.",
   });
   const phone = ctx.contact?.phone?.trim();
   const whatsapp = ctx.contact?.whatsapp?.trim();

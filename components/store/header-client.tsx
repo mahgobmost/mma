@@ -74,12 +74,12 @@ export default function StoreHeaderBar({
   const links = menu.length
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
-    { href: storePath(slug), label: "الرئيسية" },
+    { href: storePath(slug), label: "Home" },
     ...collections.slice(0, 8).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
-    { href: storePath(slug, "track"), label: "تتبع الطلب" },
-    { href: storePath(slug, "pages/about"), label: "من نحن" },
-    { href: storePath(slug, "pages/faq"), label: "الأسئلة الشائعة" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل معنا" }] : []),
+    { href: storePath(slug, "track"), label: "Track order" },
+    { href: storePath(slug, "pages/about"), label: "About us" },
+    { href: storePath(slug, "pages/faq"), label: "FAQ" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
   ];
 
   return (
@@ -163,16 +163,16 @@ export default function StoreHeaderBar({
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}
-      <div className="st-ann">الدفع عند الاستلام · شحن لكل المحافظات · استبدال ١٤ يوم</div>
+      <div className="st-ann">Cash on delivery · Nationwide shipping · 14-day returns</div>
       <header className={`st-header${stuck ? " is-stuck" : ""}`}>
         <div className="st-bar">
           <div className="st-side">
-            <button type="button" className="st-icon st-menu-btn" aria-label="القائمة" aria-expanded={open} onClick={() => setOpen(true)}>
+            <button type="button" className="st-icon st-menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
             </button>
-            <nav className="st-nav" aria-label="روابط المتجر">
+            <nav className="st-nav" aria-label="Shop links">
               {links.slice(0, 6).map((item) => (
                 <Link key={item.href} href={item.href}>{item.label}</Link>
               ))}
@@ -182,13 +182,13 @@ export default function StoreHeaderBar({
             {brand}
           </Link>
           <div className="st-side end">
-            <Link href={storePath(slug, "search")} className="st-icon" aria-label="ابحث في المتجر">
+            <Link href={storePath(slug, "search")} className="st-icon" aria-label="Search the shop">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="M16.5 16.5 21 21" />
               </svg>
             </Link>
-            <Link href={storePath(slug, "cart")} className="st-icon" aria-label={count ? `السلة فيها ${count} قطعة` : "السلة"}>
+            <Link href={storePath(slug, "cart")} className="st-icon" aria-label={count ? `${count} items in the cart` : "Cart"}>
               {BAG}
               {count > 0 ? <span className="st-count">{count}</span> : null}
             </Link>
@@ -196,25 +196,25 @@ export default function StoreHeaderBar({
         </div>
       </header>
       {open ? (
-        <div className="st-drawer" role="dialog" aria-modal="true" aria-label="قائمة المتجر">
+        <div className="st-drawer" role="dialog" aria-modal="true" aria-label="Shop menu">
           <div className="st-scrim" onClick={() => setOpen(false)} />
           <div className="st-panel">
             <div className="st-panel-head">
               <strong style={{ fontSize: 15 }}>{brand}</strong>
-              <button type="button" className="st-icon" aria-label="إغلاق" onClick={() => setOpen(false)}>
+              <button type="button" className="st-icon" aria-label="Close" onClick={() => setOpen(false)}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
               </button>
             </div>
-            <nav aria-label="روابط المتجر">
+            <nav aria-label="Shop links">
               {/* Search is the shop's, not the menu's: a merchant who writes their own menu still
                   needs a way to look for a product. */}
               <Link href={storePath(slug, "search")} onClick={() => setOpen(false)}>
-                ابحث في المتجر
+                Search the shop
               </Link>
               <Link href={storePath(slug, "orders")} onClick={() => setOpen(false)}>
-                طلباتي
+                My orders
               </Link>
               {links.map((item) => (
                 <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
@@ -227,7 +227,7 @@ export default function StoreHeaderBar({
                 </Link>
               ))}
             </nav>
-            <div className="st-panel-foot">الدفع عند الاستلام · شحن لكل المحافظات · طلب من غير تسجيل.</div>
+            <div className="st-panel-foot">Cash on delivery · Nationwide shipping · No account needed.</div>
           </div>
         </div>
       ) : null}

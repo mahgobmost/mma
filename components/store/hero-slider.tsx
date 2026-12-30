@@ -124,17 +124,17 @@ linear-gradient(to left,rgba(8,10,12,.55) 0%,rgba(8,10,12,.18) 46%,rgba(8,10,12,
 
       {count > 1 ? (
         <>
-          <button type="button" className="st-arrow prev" aria-label="السابق" onClick={() => go(at - 1)}>
+          <button type="button" className="st-arrow prev" aria-label="Back" onClick={() => go(at - 1)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
-          <button type="button" className="st-arrow next" aria-label="التالي" onClick={() => go(at + 1)}>
+          <button type="button" className="st-arrow next" aria-label="Next" onClick={() => go(at + 1)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M9 5l7 7-7 7" />
             </svg>
           </button>
-          <div className="st-dots" role="tablist" aria-label="السلايدات">
+          <div className="st-dots" role="tablist" aria-label="Slides">
             {slides.map((item, index) => (
               <button
                 key={`${item.href}-${index}`}

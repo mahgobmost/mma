@@ -3,7 +3,7 @@
 //
 // It stores ids and quantities only (lib/store/cart) — never a price — and asks the server for the
 // numbers, so the total on this screen and the total the order is written with come from one place.
-// Nothing is ordered until the server answers with an order id: a button that says "اتأكد" on a local
+// Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -65,7 +65,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     return () => clearTimeout(timer);
   }, [phone, lines, ready, slug]);
   const byId = useMemo(() => Object.fromEntries(products.map((row) => [row.id, row])), [products]);
-  // «كمّل بيه»: products from the same group as something already in the bag. The catalogue is the
+  // «Add it»: products from the same group as something already in the bag. The catalogue is the
   // source — nothing recommended that the shop does not sell, and nothing already in the cart.
   const suggestions = useMemo(() => {
     const inCart = new Set(lines.map((line) => line.productId));
@@ -97,7 +97,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
-        setNote(String(data.message ?? "مش عارفين نحسب الطلب دلوقتي — جرّبي تاني."));
+        setNote(String(data.message ?? "We could not price the order just now — please try again."));
         return;
       }
       if (preview) {
@@ -108,7 +108,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         save([]);
       }
     } catch {
-      setNote("النت قطع — جرّبي تاني.");
+      setNote("The connection dropped — try again.");
     } finally {
       setBusy(false);
     }
@@ -121,15 +121,15 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   if (placed) {
     return (
       <div style={{ ...card, display: "grid", gap: 12, textAlign: "center", padding: 28 }} data-cart-placed>
-        <strong style={{ fontSize: 22, color: theme.ink }}>طلبك وصل</strong>
+        <strong style={{ fontSize: 22, color: theme.ink }}>Your order is in</strong>
         <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
-          {placed.number ? `رقم الطلب ${placed.number} · ` : ""}الإجمالي {money(placed.total)} · الدفع عند الاستلام. هنكلمك على الرقم اللي كتبتيه.
+          {placed.number ? `Order ${placed.number} · ` : ""}Total {money(placed.total)} · Cash on delivery. We call the number you gave us.
         </span>
       </div>
     );
   }
 
-  const steps = ["السلة", "البيانات", "التأكيد"] as const;
+  const steps = ["Cart", "Details", "Confirm"] as const;
   const rail = (
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }} data-cart-steps>
       {steps.map((title, index) => {
@@ -169,8 +169,8 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
       {rail}
       <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-          <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
-          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{count} قطعة</span>
+          <strong style={{ fontSize: 16, color: theme.ink }}>Cart</strong>
+          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{count} items</span>
         </div>
         {!ready ? null : priced.length === 0 ? (
           <div
@@ -182,14 +182,14 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               <circle cx="9.4" cy="19.6" r="1.3" />
               <circle cx="17.6" cy="19.6" r="1.3" />
             </svg>
-            <strong style={{ fontSize: 19, color: theme.ink, fontWeight: 700 }}>السلة فاضية</strong>
-            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>لسه مفيش حاجة فيها. اختاري منتج وارجعي هنا.</span>
+            <strong style={{ fontSize: 19, color: theme.ink, fontWeight: 700 }}>Your cart is empty</strong>
+            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>Nothing here yet. Pick a product and come back.</span>
             <Link
               href={storePath(slug)}
               data-cart-empty-cta
               style={{ ...buttonStyle(theme), display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", marginTop: 6, paddingInline: 26 }}
             >
-              تسوّقي المنتجات
+              Shop the products
             </Link>
           </div>
         ) : (
@@ -207,12 +207,12 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
                   )}
                   <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
-                    <span style={{ fontSize: 13, color: theme.muted }}>{unitPrice === null ? "بدون سعر" : money(unitPrice)}</span>
+                    <span style={{ fontSize: 13, color: theme.muted }}>{unitPrice === null ? "No price" : money(unitPrice)}</span>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
+                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="Less">−</button>
                       <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
-                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أكتر">+</button>
-                      <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيله</button>
+                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="More">+</button>
+                      <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>Remove</button>
                     </div>
                   </div>
                   <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{unitPrice === null ? "—" : money(unitPrice * line.qty)}</strong>
@@ -223,7 +223,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         )}
         {suggestions.length ? (
           <div style={{ marginTop: 16, borderTop: `1px solid ${theme.line}`, paddingTop: 12 }}>
-            <strong style={{ fontSize: 13, color: theme.ink }}>كمّل بيه</strong>
+            <strong style={{ fontSize: 13, color: theme.ink }}>Add it</strong>
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", marginTop: 8 }}>
               {suggestions.map((product) => (
                 <Link
@@ -249,9 +249,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              كمّلي — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? item.row.price ?? 0) * item.line.qty, 0))} قبل الشحن
+              Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? item.row.price ?? 0) * item.line.qty, 0))} قبل Shipping
             </button>
-            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب على حسب المحافظة في الخطوة الجاية.</span>
+            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>Shipping is calculated by governorate at the next step.</span>
           </div>
         ) : null}
       </div>
@@ -260,30 +260,30 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         <div style={{ ...card, display: step === 2 ? "block" : "none" }} data-cart-details>
           <div style={{ display: "grid", gap: 10 }}>
             <div>
-              <label style={label} htmlFor="gov">المحافظة</label>
+              <label style={label} htmlFor="gov">Governorate</label>
               <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); }} style={input} data-cart-gov>
-                <option value="">اختاري المحافظة</option>
+                <option value="">Choose your governorate</option>
                 {govs.map((gov) => (
-                  <option key={gov} value={gov}>{gov} — {(rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)}</option>
+                  <option key={gov} value={gov}>{gov} — {(rates[gov] ?? 0) === 0 ? "Free shipping" : money(rates[gov] ?? 0)}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label style={label} htmlFor="code">كود خصم (اختياري)</label>
+              <label style={label} htmlFor="code">Discount code (optional)</label>
               <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); }} style={input} placeholder="EID10" data-cart-coupon />
             </div>
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
               <div>
-                <label style={label} htmlFor="nm">الاسم</label>
+                <label style={label} htmlFor="nm">Name</label>
                 <input id="nm" value={name} onChange={(event) => setName(event.target.value)} style={input} autoComplete="name" />
               </div>
               <div>
-                <label style={label} htmlFor="ph">الموبايل</label>
+                <label style={label} htmlFor="ph">Phone</label>
                 <input id="ph" value={phone} onChange={(event) => setPhone(event.target.value)} style={input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
               </div>
             </div>
             <div>
-              <label style={label} htmlFor="ad">العنوان</label>
+              <label style={label} htmlFor="ad">Address</label>
               <input id="ad" value={address} onChange={(event) => setAddress(event.target.value)} style={input} autoComplete="street-address" />
             </div>
             <button
@@ -293,9 +293,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phone || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phone || !address ? "not-allowed" : "pointer" }}
               data-cart-quote
             >
-              {busy ? "بيتحسب…" : "راجعي الطلب"}
+              {busy ? "Pricing…" : "Review the order"}
             </button>
-            <button type="button" onClick={() => setStep(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>ارجعي للسلة</button>
+            <button type="button" onClick={() => setStep(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>Back to cart</button>
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
         </div>
@@ -304,23 +304,23 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
       {priced.length > 0 && quote ? (
         <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
-                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods)}</span></span>
-                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping)}</span></span>
-                {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم الدفع عند الاستلام</span><span data-q-fee>{money(quote.fee)}</span></span> : null}
-                {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount)}</span></span> : null}
-                <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total)}</span></strong>
+                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>Products</span><span data-q-goods>{money(quote.goods)}</span></span>
+                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>Shipping</span><span data-q-ship>{quote.shipping === 0 ? "Free" : money(quote.shipping)}</span></span>
+                {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>Cash handling fee</span><span data-q-fee>{money(quote.fee)}</span></span> : null}
+                {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>Discount {quote.coupon}</span><span data-q-disc>-{money(quote.discount)}</span></span> : null}
+                <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>Total</span><span data-q-total>{money(quote.total)}</span></strong>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>
-                  <span>التوصيل</span>
+                  <span>Delivery</span>
                   <span>{governorate} · {name} · {phone}</span>
                 </span>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>
-                  <span>العنوان</span>
+                  <span>Address</span>
                   <span style={{ textAlign: "left" }}>{address}</span>
                 </span>
                 <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy ? 0.55 : 1 }} data-cart-place>
-                  {busy ? "بيتسجل…" : "أكدي الطلب — الدفع عند الاستلام"}
+                  {busy ? "Placing…" : "Place the order — cash on delivery"}
                 </button>
-                <button type="button" onClick={() => setStep(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>ارجعي للبيانات</button>
+                <button type="button" onClick={() => setStep(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>Back to details</button>
                 {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
         </div>

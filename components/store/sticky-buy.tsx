@@ -27,7 +27,7 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
   }, []);
 
   const shown = chosen ? chosenPrice ?? price : fromPrice ?? price;
-  const label = shown === null ? "السعر مش مسجّل" : `${chosen ? "" : "من "}${egp(shown, currency)}`;
+  const label = shown === null ? "Price not set" : `${chosen ? "" : "من "}${egp(shown, currency)}`;
   const toOptions = hasVariants && !chosen;
 
   return (
@@ -45,7 +45,7 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
         style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block", flexShrink: 0 }}
         data-sticky-action
       >
-        {toOptions ? "اختاري الخيار" : "اطلبي دلوقتي"}
+        {toOptions ? "Choose an option" : "Shop now"}
       </a>
     </div>
   );

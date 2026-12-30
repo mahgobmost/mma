@@ -46,20 +46,20 @@ export function storeFeatures(input: StoreSectionInput): Feature[] {
   const free = allFree(input.shipping);
   const cheapest = cheapestRate(input.shipping);
   const features: Feature[] = [
-    { title: "الدفع عند الاستلام", body: "بتدفعي للمندوب لما الأوردر يوصلك، مش قبلها." },
+    { title: "Cash on delivery", body: "بتدفعي للمندوب لما Order يوصلك، مش قبلها." },
   ];
   if (free) {
-    features.push({ title: "شحن مجاني", body: `الشحن مجاني لكل المحافظات المتاحة (${places.length} محافظة).` });
+    features.push({ title: "شحن مجاني", body: `Shipping مجاني لكل المحافظات المتاحة (${places.length} محافظة).` });
   } else if (places.length) {
     features.push({
-      title: "شحن لكل المحافظات",
-      body: cheapest === null ? `بنشحن لـ${places.length} محافظة.` : `بنشحن لـ${places.length} محافظة، وأقل سعر شحن ${egp(cheapest)}.`,
+      title: "Nationwide shipping",
+      body: cheapest === null ? `بنشحن لـ${places.length} محافظة.` : `بنشحن لـ${places.length} محافظة، وLess سعر شحن ${egp(cheapest)}.`,
     });
   }
   if (input.productCount > 0) {
-    features.push({ title: `${input.productCount} منتج متاح`, body: "المتجر بيعرض المنتجات المتاحة فعلًا بس." });
+    features.push({ title: `${input.productCount} منتج متاح`, body: "المتجر بيعرض Products المتاحة فعلًا بس." });
   }
-  features.push({ title: "طلب من غير تسجيل", body: "الاسم والموبايل والعنوان وبس، والأوردر بيتبعت في نفس اللحظة." });
+  features.push({ title: "No account needed", body: "Name وPhone وAddress وبس، وOrder بيتبعت في نفس اللحظة." });
   return features;
 }
 
@@ -69,14 +69,14 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
   const free = allFree(input.shipping);
   const cheapest = cheapestRate(input.shipping);
   const faqs: Faq[] = [
-    { q: "بدفع إزاي؟", a: "الدفع عند الاستلام — بتدفعي للمندوب لحظة وصول الأوردر." },
+    { q: "بدفع إزاي؟", a: "Cash on delivery — بتدفعي للمندوب لحظة وصول Order." },
     {
-      q: "الشحن بكام؟",
+      q: "Shipping بكام؟",
       a: free
-        ? "الشحن مجاني لكل المحافظات المتاحة."
+        ? "Shipping مجاني لكل المحافظات المتاحة."
         : places.length
-          ? `سعر الشحن بيختلف حسب المحافظة${cheapest === null ? "" : `، وأقله ${egp(cheapest)}`}، والسعر بيظهر في السلة قبل التأكيد.`
-          : "أسعار الشحن بتتحدد في صفحة الشحن؛ لو مش ظاهرة في السلة كلّمي المتجر.",
+          ? `سعر Shipping بيختلف حسب Governorate${cheapest === null ? "" : `، وLessه ${egp(cheapest)}`}، والسعر بيظهر في Cart قبل Confirm.`
+          : "أسعار Shipping بتتحدد في صفحة Shipping؛ لو مش ظاهرة في Cart كلّمي المتجر.",
     },
   ];
   if (places.length) {
@@ -85,9 +85,9 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
       a: `بنشحن لـ${places.length} محافظة: ${places.slice(0, 8).map((row) => row.place).join(" · ")}${places.length > 8 ? " وغيرها" : ""}.`,
     });
   }
-  faqs.push({ q: "أعمل أوردر إزاي؟", a: "اختاري المنتج، ضيفيه للسلة، اكتبي بياناتك، وأكدي — من غير حساب ولا تسجيل." });
+  faqs.push({ q: "أعمل أوردر إزاي؟", a: "اختاري المنتج، ضيفيه للسلة، اكتبي بياناتك، وأكدي — No account ولا تسجيل." });
   return faqs;
 }
 
 /** Nothing invented: there is no reviews table behind this store yet, so the section says that. */
-export const NO_REVIEWS_LINE = "لسه مفيش تقييمات — التقييمات بتظهر هنا بعد ما أول عميل يستلم ويقيّم.";
+export const NO_REVIEWS_LINE = "No reviews yet — التقييمات بتظهر هنا بعد ما أول عميل يستلم ويقيّم.";
