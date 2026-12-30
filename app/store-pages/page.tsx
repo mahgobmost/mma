@@ -183,9 +183,9 @@ export default function StorePagesScreen() {
                   <Input label="معرّف بيكسل ميتا" value={metaPixel} onChange={setMetaPixel} placeholder="15 أو 16 رقم" inputMode="numeric" />
                   <Input label="معرّف بيكسل تيك توك" value={tiktokPixel} onChange={setTiktokPixel} placeholder="20 حرف/رقم لاتيني" />
                 </div>
-                <Badge tone={metaPixel.trim() || tiktokPixel.trim() ? "success" : "neutral"}>
-                  {metaPixel.trim() || tiktokPixel.trim() ? "مكتوب — بيتحمّل بعد ما تحفظي" : "مفيش بيكسل متسجل — الصفحات بتفتح من غير أي سكربت إعلانات"}
-                </Badge>
+                <p style={{ margin: 0, fontSize: "var(--text-xs)", lineHeight: 1.7, color: metaPixel.trim() || tiktokPixel.trim() ? "var(--success)" : "var(--text-muted)" }}>
+                  {metaPixel.trim() || tiktokPixel.trim() ? "مكتوب — بيتحمّل بعد ما تحفظي." : "مفيش بيكسل متسجل — الصفحات بتفتح من غير أي سكربت إعلانات."}
+                </p>
               </div>
             </Card>
           </>
