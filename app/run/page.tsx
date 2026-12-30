@@ -8,6 +8,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { requiresApprovalAfter } from "@/lib/runs/state-machine";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Project = { id: string; product_name: string; country: string; status: string };
 type Run = { id: string; mode: string; status: string; started_at: string | null; finished_at: string | null; cost_usd: number; created_at: string };
@@ -48,6 +50,9 @@ const STAGE_STATUS: Record<string, { label: string; tone: string }> = {
   rejected: { label: "مرفوض", tone: "bad" },
   flagged: { label: "معلّم للمراجعة", tone: "warn" },
 };
+
+const TONE: Record<string, "success" | "warning" | "error" | "neutral"> = { ok: "success", warn: "warning", bad: "error", "": "neutral" };
+const CLAIM_TAG: Record<string, string> = { FACT: "حقيقة", INFERENCE: "استنتاج", ASSUMPTION: "افتراض" };
 
 
 /** A refusal has to tell the user what to do next, not print a validator code. */
@@ -388,331 +393,327 @@ function Runs() {
   const gateStageNo = awaitingGate && lastDone !== null && requiresApprovalAfter(lastDone, lastDone) ? lastDone : null;
 
   return (
-    <Shell
-      title={project ? `تشغيل — ${project.product_name}` : "تشغيل"}
-      actions={
-        <>
-          <button onClick={() => callRun("start")} disabled={busy !== null || brainFilled === 0} title={brainFilled === 0 ? "البراند برين فاضي — املا الحقول الأول" : undefined} className="btn">{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</button>
-          <button onClick={() => callRun("next")} disabled={busy !== null || chain?.running} className="btn">{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</button>
-          {chain?.running ? (
-            <button onClick={() => { stopRequested.current = true; setChain({ running: true, done: chain?.done ?? 0, total: chain?.total ?? stages.length, note: "هيوقف بعد المرحلة الجارية…" }); }} className="btn btn-quiet">وقفي</button>
-          ) : (
-            <button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0} className="btn btn-primary">{chain?.done ? "كمّلي السلسلة" : "شغّلي السلسلة"}</button>
-          )}
-          <button onClick={openReport} disabled={reportBusy || !run} className="btn btn-quiet">{reportBusy ? "بيطلع…" : "طلّع التقرير"}</button>
-          {run?.status === "done" && <Link href="/landing/" className="btn">اعملي اللاندنج</Link>}
-        </>
-      }
-    >
-      {showStalled && (
-        <div className="mb-4" style={{ border: "1px solid var(--warning-line, #e5c07b)", background: "var(--warning-soft, #fdf6e3)", borderRadius: 12, padding: 12, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <span className="text-sm">
-            {`الرن واقف من ${idleMinutes} دقيقة — فاضل ${pendingStages.length} مرحلة من ${stages.length}. كمّلي من المرحلة ${firstPendingNo !== null ? stageOrder[firstPendingNo] ?? firstPendingNo : ""}.`}
-          </span>
-          <button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0} className="btn btn-primary" style={{ marginInlineStart: "auto" }}>كمّلي من هنا</button>
-        </div>
-      )}
-
-      {chain && (
-        <p className="mb-4 border border-line px-3 py-2 text-sm" style={{ background: "var(--surface-2, #f7f8fa)" }}>
-          {chain.running ? `بتشتغل: مرحلة ${Math.min(chain.done + 1, chain.total)} من ${chain.total}` : `وقفت عند ${chain.done} من ${chain.total}`}
-          {chain.note ? ` · ${chain.note}` : ""}
-        </p>
-      )}
-
-      {reportLine && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{reportLine}</p>}
-
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-
-      {result && (() => {
-        const d = describe(result, projectId, (n) => (typeof n === "number" ? stageOrder[n] ?? n : 0));
-        const palette = d.tone === "ok"
-          ? { borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }
-          : d.tone === "warn"
-            ? { borderColor: "var(--warning-line)", background: "var(--warning-soft)", color: "var(--foreground)" }
-            : { borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" };
-        return (
-          <div className="mb-4 border px-3 py-2 text-sm" style={palette}>
-            <div className="font-semibold">{d.title}</div>
-            <div className="mt-0.5 text-xs">{d.detail}</div>
-            {d.href && (
-              <Link href={d.href} className="mt-2 inline-block text-xs font-semibold underline">
-                {d.href.includes("project") ? "افتح البراند برين واملأ الناقص" : d.href.includes("approvals") ? "افتح بوابة الموافقة" : "روح للصفحة"}
-              </Link>
+    <Shell title={project ? `تشغيل — ${project.product_name}` : "تشغيل"}>
+      <PageHeader
+        eyebrow="التشغيل"
+        title={project ? project.product_name : "تشغيل"}
+        description="التشغيل بيمشي على الوكلاء بالترتيب من البراند برين، وبيقف بعد التموضع لحد موافقتك. الشاشة دي بتقرا اللي اتخزن فعلًا — مفيش حالة وهمية."
+        actions={
+          <>
+            <Button onClick={() => void callRun("start")} disabled={busy !== null || brainFilled === 0} title={brainFilled === 0 ? "البراند برين فاضي — املا الحقول الأول" : undefined}>{busy === "start" ? "بيبدأ…" : "ابدأ تشغيل"}</Button>
+            <Button kind="secondary" onClick={() => void callRun("next")} disabled={busy !== null || Boolean(chain?.running)}>{busy === "next" ? "بينفّذ…" : "نفّذ المرحلة التالية"}</Button>
+            {chain?.running ? (
+              <Button kind="tertiary" onClick={() => { stopRequested.current = true; setChain({ running: true, done: chain?.done ?? 0, total: chain?.total ?? stages.length, note: "هيوقف بعد المرحلة الجارية…" }); }}>وقّف</Button>
+            ) : (
+              <Button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0}>{chain?.done ? "كمّل السلسلة" : "شغّل السلسلة"}</Button>
             )}
-          </div>
-        );
-      })()}
+            <Button kind="tertiary" onClick={() => void openReport()} disabled={reportBusy || !run}>{reportBusy ? "بيطلع…" : "طلّع التقرير"}</Button>
+            {run?.status === "done" ? (
+              <Link href="/landing/" style={{ textDecoration: "none" }}><Button kind="secondary">اعمل اللاندنج</Button></Link>
+            ) : null}
+          </>
+        }
+      />
 
-      {!loading && brainFilled === 0 && (
-        <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
-          <h2 className="text-sm font-semibold">البراند برين فاضي</h2>
-          <p className="mt-1 text-sm text-muted">
-            املا الـ{REQUIRED_FIELD_COUNT} حقل دول قبل أول تشغيل. أي مرحلة بتشتغل على براند برين فاضي
-            بتكتب من غير مصدر، وكل رقم فيها بيبقى مخترع — وده مرفوض.
-          </p>
-          <ol className="mt-2 grid gap-1 text-xs text-muted" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))" }}>
-            {REQUIRED_FIELDS.map((f, i) => (
-              <li key={f.field}>
-                {i + 1}. {f.label} <code className="text-[0.7rem]">{f.field}</code>
-              </li>
-            ))}
-          </ol>
-          <Link href={`/project/?id=${projectId}`} className="btn mt-3">افتح البراند برين واملا الحقول</Link>
-        </div>
-      )}
-
-      {notApplied && (
-        <div className="mb-4 border px-4 py-3" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
-          <h2 className="text-sm font-semibold">جداول التشغيل لسه ما اتطبقتش على القاعدة</h2>
-          <p className="mt-1 text-sm text-muted">
-            الشاشة دي بتقرا من <code>runs</code> و<code>run_stages</code> اللي بيجيبهم ميجريشن <code>0008_agents_runs</code>.
-            الميجريشن مكتوب وجاهز في الريبو، ومستني التطبيق — عشان كده مفيش تشغيل حقيقي هنا لسه، ومش هعرض حالة وهمية.
-          </p>
-          <Link href={`/project/?id=${projectId}`} className="btn mt-3">رجوع للبراند برين</Link>
-        </div>
-      )}
-
-      {!notApplied && !loading && !run && (
-        <div className="empty">
-          <p className="empty-title">مفيش تشغيل لسه على المشروع ده</p>
-          <p className="empty-hint">التشغيل الكامل بيمشي على الوكلاء بالترتيب من البراند برين، وبيفضل واقف بعد التموضع لحد موافقتك.</p>
-        </div>
-      )}
-
-      {run && (
-        <>
-          <div className="mb-4 border border-line px-4 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-xs text-muted">آخر تشغيل · {run.mode === "full" ? "كامل" : run.mode === "single_stage" ? "مرحلة واحدة" : "أصل"}</div>
-                <div className="mt-1 text-sm font-semibold">{RUN_STATUS[run.status] ?? run.status}</div>
-              </div>
-              <div className="text-xs text-muted">
-                {run.started_at ? `بدأ ${new Date(run.started_at).toLocaleString("ar-EG")}` : "لسه ما بدأش"}
-                {run.cost_usd ? ` · تكلفة ${run.cost_usd}$` : ""}
-              </div>
+      <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+        {showStalled ? (
+          <Banner tone="warning" title={`الرن واقف من ${toArabicDigits(String(idleMinutes ?? 0))} دقيقة`}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <span>{`فاضل ${toArabicDigits(String(pendingStages.length))} مرحلة من ${toArabicDigits(String(stages.length))}. كمّل من المرحلة ${firstPendingNo !== null ? toArabicDigits(String(stageOrder[firstPendingNo] ?? firstPendingNo)) : ""}.`}</span>
+              <Button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0}>كمّل من هنا</Button>
             </div>
-          </div>
+          </Banner>
+        ) : null}
 
-          {(() => {
-            const total = stages.length;
-            const done = stages.filter((s) => s.status === "done").length;
-            const flagged = stages.filter((s) => s.status === "flagged").length;
-            const rejected = stages.filter((s) => s.status === "rejected").length;
-            const waiting = total - done - flagged - rejected;
-            const cleared = done + flagged;
-            const pct = total ? Math.round((cleared / total) * 100) : 0;
-            return (
-              <div className="mb-4 border border-line px-4 py-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="text-sm font-semibold">{cleared} من {total} مرحلة عدّت</div>
-                  <div className="text-xs text-muted tabular">{pct}%</div>
-                </div>
-                <div className="mt-2 h-2 w-full" style={{ background: "var(--warning-soft)" }}>
-                  <div style={{ width: `${pct}%`, height: "100%", background: "var(--success)" }} />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                  <span>خلص {done}</span>
-                  <span>معلّم للمراجعة {flagged}</span>
-                  <span>لسه {waiting}</span>
-                  {rejected > 0 && <span>مرفوض {rejected}</span>}
-                </div>
+        {chain ? (
+          <Banner tone={chain.running ? "info" : "neutral"}>
+            {`${chain.running ? `بتشتغل: مرحلة ${toArabicDigits(String(Math.min(chain.done + 1, chain.total)))} من ${toArabicDigits(String(chain.total))}` : `وقفت عند ${toArabicDigits(String(chain.done))} من ${toArabicDigits(String(chain.total))}`}${chain.note ? ` · ${chain.note}` : ""}`}
+          </Banner>
+        ) : null}
+
+        {reportLine ? <Banner tone="info">{reportLine}</Banner> : null}
+        {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+        {result ? (() => {
+          const d = describe(result, projectId, (n) => (typeof n === "number" ? stageOrder[n] ?? n : 0));
+          return (
+            <Banner tone={d.tone === "ok" ? "success" : d.tone === "warn" ? "warning" : "error"} title={d.title}>
+              <div style={{ display: "grid", gap: 6 }}>
+                {d.detail ? <span>{d.detail}</span> : null}
+                {d.href ? (
+                  <Link href={d.href} style={{ fontSize: "var(--text-13)", fontWeight: 600, color: "inherit" }}>
+                    {d.href.includes("project") ? "افتح البراند برين واملأ الناقص" : d.href.includes("approvals") ? "افتح بوابة الموافقة" : "روح للصفحة"}
+                  </Link>
+                ) : null}
               </div>
-            );
-          })()}
+            </Banner>
+          );
+        })() : null}
 
-          {awaitingGate && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)", color: "var(--foreground)" }}>
-              <span>التموضع خلص. مفيش مرحلة بعده هتشتغل قبل موافقتك.</span>
-              <Link href="/approvals/" className="btn btn-primary">افتح بوابة الموافقة</Link>
+        {!loading && brainFilled === 0 ? (
+          <Banner tone="warning" title="البراند برين فاضي">
+            <div style={{ display: "grid", gap: 8 }}>
+              <span>{`املا الـ${toArabicDigits(String(REQUIRED_FIELD_COUNT))} حقل دول قبل أول تشغيل. أي مرحلة بتشتغل على براند برين فاضي بتكتب من غير مصدر، وكل رقم فيها بيبقى مخترع — وده مرفوض.`}</span>
+              <ol style={{ display: "grid", gap: 4, margin: 0, paddingInlineStart: 18, gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))" }}>
+                {REQUIRED_FIELDS.map((f, i) => (
+                  <li key={f.field}>{`${toArabicDigits(String(i + 1))}. ${f.label}`}</li>
+                ))}
+              </ol>
+              <span><Link href={`/project/?id=${projectId}`} style={{ textDecoration: "none" }}><Button kind="secondary">افتح البراند برين واملا الحقول</Button></Link></span>
             </div>
-          )}
+          </Banner>
+        ) : null}
 
-          <section>
-            <h2 className="mb-3">المراحل</h2>
-            <div className="border border-line">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th style={{ width: "4rem" }}>المرحلة</th>
-                    <th>الوكيل</th>
-                    <th style={{ width: "8rem" }}>الحالة</th>
-                    <th style={{ width: "6rem" }}>التقييم</th>
-                    <th style={{ width: "5rem" }}>الجولات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stages.map((s) => {
-                    const out = outputs.find((o) => o.run_stage_id === s.id);
-                    const skipped = s.status === "done" && (out?.next_action ?? "").includes("اتخطّت");
-                    const st = skipped
-                      ? { label: "متخطّية (بقرار المستخدم)", tone: "warn" }
-                      : isStaleRunning(s)
-                        ? { label: "واقفة — هتتعاد في أول استكمال", tone: "warn" }
-                        : (STAGE_STATUS[s.status] ?? { label: s.status, tone: "" });
-                    return (
-                      <tr key={s.id}>
-                        <td className="text-muted tabular">{stageOrder[s.stage_no] ?? s.stage_no}</td>
-                        <td className="font-medium">
-                          {s.agent_key}
-                          {gateStageNo !== null && s.stage_no === gateStageNo && <span className="ms-2 text-xs text-muted">بوابة الموافقة</span>}
-                        </td>
-                        <td><span className="status" data-tone={st.tone}>{st.label}</span></td>
-                        <td className="text-muted tabular">
-                          {s.score !== null ? `${s.score}/10` : "—"}
-                          {out?.self_score?.judged === false && <span className="text-xs"> · نفسه</span>}
-                        </td>
-                        <td className="text-muted tabular">{s.rounds > 0 ? s.rounds : "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {stages.length === 0 && <div className="empty m-4"><p className="empty-title">التشغيل ده مفيش له مراحل مسجلة لسه</p></div>}
+        {notApplied ? (
+          <Banner tone="warning" title="جداول التشغيل لسه ما اتظبطتش">
+            <div style={{ display: "grid", gap: 8 }}>
+              <span>الشاشة دي بتقرا جداول التشغيل من القاعدة، والجداول لسه ما اتعملتش. عشان كده مفيش تشغيل حقيقي هنا لسه، ومش هعرض حالة وهمية.</span>
+              <span><Link href={`/project/?id=${projectId}`} style={{ textDecoration: "none" }}><Button kind="secondary">رجوع للبراند برين</Button></Link></span>
             </div>
+          </Banner>
+        ) : null}
+
+        {!notApplied && !loading && !run ? (
+          <Card>
+            <EmptyState art="generic" title="مفيش تشغيل لسه على المشروع ده" description="التشغيل الكامل بيمشي على الوكلاء بالترتيب من البراند برين، وبيفضل واقف بعد التموضع لحد موافقتك." />
+          </Card>
+        ) : null}
+
+        {run ? (
+          <>
+            <Card
+              title="آخر تشغيل"
+              description={`${run.mode === "full" ? "كامل" : run.mode === "single_stage" ? "مرحلة واحدة" : "أصل"} · ${run.started_at ? `بدأ ${new Date(run.started_at).toLocaleString("ar-EG")}` : "لسه ما بدأش"}${run.cost_usd ? ` · تكلفة ${toArabicDigits(String(run.cost_usd))} دولار` : ""}`}
+              actions={<Badge tone={run.status === "done" ? "success" : run.status === "failed" ? "error" : run.status === "paused_approval" ? "warning" : "info"}>{RUN_STATUS[run.status] ?? "حالة غير معروفة"}</Badge>}
+            />
+
+            {(() => {
+              const total = stages.length;
+              const done = stages.filter((s) => s.status === "done").length;
+              const flagged = stages.filter((s) => s.status === "flagged").length;
+              const rejected = stages.filter((s) => s.status === "rejected").length;
+              const waiting = total - done - flagged - rejected;
+              const cleared = done + flagged;
+              const pct = total ? Math.round((cleared / total) * 100) : 0;
+              return (
+                <Card title="التقدم" description={`${toArabicDigits(String(cleared))} من ${toArabicDigits(String(total))} مرحلة عدّت.`}>
+                  <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+                    <div style={{ height: 8, width: "100%", borderRadius: 999, background: "var(--surface-sunken)", overflow: "hidden" }}>
+                      <div style={{ width: `${pct}%`, height: "100%", background: "var(--success)" }} />
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Badge tone="success">{`${toArabicDigits(String(pct))}%`}</Badge>
+                      <Badge tone="neutral">{`خلص ${toArabicDigits(String(done))}`}</Badge>
+                      <Badge tone="warning">{`معلّم للمراجعة ${toArabicDigits(String(flagged))}`}</Badge>
+                      <Badge tone="neutral">{`لسه ${toArabicDigits(String(waiting))}`}</Badge>
+                      {rejected > 0 ? <Badge tone="error">{`مرفوض ${toArabicDigits(String(rejected))}`}</Badge> : null}
+                    </div>
+                  </div>
+                </Card>
+              );
+            })()}
+
+            {awaitingGate ? (
+              <Banner tone="warning" title="التموضع خلص">
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                  <span>مفيش مرحلة بعده هتشتغل قبل موافقتك.</span>
+                  <Link href="/approvals/" style={{ textDecoration: "none" }}><Button>افتح بوابة الموافقة</Button></Link>
+                </div>
+              </Banner>
+            ) : null}
+
+            <Card title="المراحل" description="كل مرحلة بحالتها وتقييمها. المرحلة اللي مش خالصة بتقول إنها مش خالصة.">
+              <Table<Stage>
+                rows={stages}
+                empty={<EmptyState art="generic" title="التشغيل ده مفيش له مراحل مسجلة لسه" description="أول ما يبدأ التشغيل، مراحله هتظهر هنا بحالتها." />}
+                columns={[
+                  { key: "stage", label: "المرحلة", width: 90, render: (s) => toArabicDigits(String(stageOrder[s.stage_no] ?? s.stage_no)) },
+                  { key: "agent", label: "الوكيل", render: (s) => s.agent_key },
+                  {
+                    key: "status",
+                    label: "الحالة",
+                    render: (s) => {
+                      const out = outputs.find((o) => o.run_stage_id === s.id);
+                      const skipped = s.status === "done" && (out?.next_action ?? "").includes("اتخطّت");
+                      const st = skipped
+                        ? { label: "متخطّية (بقرار المستخدم)", tone: "warn" }
+                        : isStaleRunning(s)
+                          ? { label: "واقفة — هتتعاد في أول استكمال", tone: "warn" }
+                          : (STAGE_STATUS[s.status] ?? { label: "حالة غير معروفة", tone: "" });
+                      return (
+                        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                          <Badge tone={TONE[st.tone] ?? "neutral"}>{st.label}</Badge>
+                          {gateStageNo !== null && s.stage_no === gateStageNo ? <Badge tone="info">بوابة الموافقة</Badge> : null}
+                        </span>
+                      );
+                    },
+                  },
+                  {
+                    key: "score",
+                    label: "التقييم",
+                    render: (s) => {
+                      const out = outputs.find((o) => o.run_stage_id === s.id);
+                      return (
+                        <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                          {s.score !== null ? `${toArabicDigits(String(s.score))}/١٠` : "—"}
+                          {out?.self_score?.judged === false ? " · نفسه" : ""}
+                        </span>
+                      );
+                    },
+                  },
+                  { key: "rounds", label: "الجولات", render: (s) => (s.rounds > 0 ? toArabicDigits(String(s.rounds)) : "—") },
+                ]}
+              />
+            </Card>
 
             {(() => {
               const stuck = stages.find((x) => x.status === "flagged") ?? stages.find((x) => x.status === "rejected");
               if (!stuck) return null;
               const isFlagged = stuck.status === "flagged";
+              const stuckNo = toArabicDigits(String(stageOrder[stuck.stage_no] ?? stuck.stage_no));
               return (
-                <div className="mt-3 flex flex-wrap items-center gap-2 border px-3 py-2 text-sm" style={{ borderColor: "var(--warning-line)", background: "var(--warning-soft)" }}>
-                  <span>
-                    {isFlagged
-                      ? `المرحلة ${stageOrder[stuck.stage_no] ?? stuck.stage_no} معلّمة للمراجعة — السلسلة ماشية، وكل مخرج بعدها بيقول إنه مبني على مدخل معلّم. اختار:`
-                      : `المرحلة ${stageOrder[stuck.stage_no] ?? stuck.stage_no} اترفضت — مفيش مخرج صالح منها، فالسلسلة واقفة عندها. أعد تشغيلها بعد ما تصلّح اللي في سطر الأخطاء.`}
-                  </span>
-                  <button onClick={() => callRun("retry")} disabled={busy !== null} className="btn">أعد تشغيلها</button>
-                  {isFlagged && <button onClick={() => callRun("skip")} disabled={busy !== null} className="btn">تخطّيها</button>}
-                  {isFlagged && <span className="text-xs text-muted">التخطّي بيتسجل، والمخرج النهائي بيقول إن مرحلة اتخطّت.</span>}
-                </div>
+                <Banner tone="warning" title={isFlagged ? `المرحلة ${stuckNo} معلّمة للمراجعة` : `المرحلة ${stuckNo} اترفضت`}>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <span>
+                      {isFlagged
+                        ? "السلسلة ماشية، وكل مخرج بعدها بيقول إنه مبني على مدخل معلّم. اختار:"
+                        : "مفيش مخرج صالح منها، فالسلسلة واقفة عندها. أعد تشغيلها بعد ما تصلّح اللي في سطر الأخطاء."}
+                    </span>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Button onClick={() => void callRun("retry")} disabled={busy !== null}>أعد تشغيلها</Button>
+                      {isFlagged ? <Button kind="secondary" onClick={() => void callRun("skip")} disabled={busy !== null}>تخطّيها</Button> : null}
+                    </div>
+                    {isFlagged ? <span style={{ fontSize: "var(--text-xs)" }}>التخطّي بيتسجل، والمخرج النهائي بيقول إن مرحلة اتخطّت.</span> : null}
+                  </div>
+                </Banner>
               );
             })()}
 
-            {Object.keys(toolDecisions).length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-3">الأدوات اللي المراحل طلبتها</h2>
-                {Object.entries(toolDecisions).map(([stageId, decisions]) => {
-                  const stage = stages.find((x) => x.id === stageId);
-                  return (
-                    <div key={stageId} className="mb-3 border border-line px-4 py-3">
-                      <p className="text-sm font-semibold">
-                        المرحلة {stage ? stageOrder[stage.stage_no] ?? stage.stage_no : ""} · {stage?.agent_key}
-                      </p>
-                      <ul className="mt-2 text-xs">
-                        {toolReportLines(decisions).map((line, index) => (
-                          <li key={index} className="mb-1" style={{ color: decisions[index]?.accepted ? undefined : "var(--destructive)" }}>
-                            {line}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-                <p className="text-xs text-muted">
-                  كل سطر بيقول: الأداة · تأثيرها · اتنادت ولا اترفضت · السبب · التفويض جاء منين. الرفض مش بيسقّط التشغيلة.
-                </p>
-              </section>
-            )}
+            {Object.keys(toolDecisions).length > 0 ? (
+              <Card title="الأدوات اللي المراحل طلبتها" description="كل سطر بيقول: الأداة · تأثيرها · اتنادت ولا اترفضت · السبب · التفويض جاء منين. الرفض مش بيسقّط التشغيلة.">
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {Object.entries(toolDecisions).map(([stageId, decisions]) => {
+                    const stage = stages.find((x) => x.id === stageId);
+                    return (
+                      <div key={stageId} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                          {`المرحلة ${stage ? toArabicDigits(String(stageOrder[stage.stage_no] ?? stage.stage_no)) : ""} · ${stage?.agent_key ?? ""}`}
+                        </strong>
+                        <ul style={{ display: "grid", gap: 4, margin: 0, padding: 0, listStyle: "none", fontSize: "var(--text-13)", lineHeight: 1.8 }}>
+                          {toolReportLines(decisions).map((line, index) => (
+                            <li key={index} style={{ color: decisions[index]?.accepted ? "var(--text-secondary)" : "var(--error)" }}>{line}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            ) : null}
 
-            {outputs.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-3">مخرجات المراحل</h2>
-                {outputs.map((o) => {
-                  const stage = stages.find((x) => x.id === o.run_stage_id);
-                  return (
-                    <article key={o.id} className="mb-4 border border-line">
-                      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-[var(--background)] px-4 py-2">
-                        <span className="text-sm font-semibold">
-                          المرحلة {stage ? stageOrder[stage.stage_no] ?? stage.stage_no : ""} · {stage?.agent_key}
-                        </span>
-                        <span className="text-xs text-muted tabular">
-                          {o.self_score?.built_on_flagged?.length ? `⚠ مبني على مدخل معلّم (${o.self_score.built_on_flagged.join(" · ")}) · ` : ""}
-                          {o.self_score?.judged === true
-                            ? `محكّم مستقل ${o.self_score.judge_percent ?? ""}% · `
-                            : o.self_score?.judged === false
-                              ? "تقييم الموديل لنفسه · "
-                              : o.self_score?.judge_percent !== undefined
-                                ? "مصدر السكور مش مسجّل · "
-                                : ""}
-                          {o.self_score?.quality_score !== undefined ? `الجودة ${o.self_score.quality_score}/10 · ` : ""}
-                          {new Date(o.created_at).toLocaleString("ar-EG")}
-                        </span>
-                      </header>
-                      <div className="px-4 py-3">
-                        {o.body && <p className="mb-3 whitespace-pre-wrap text-sm">{o.body}</p>}
+            {outputs.length > 0 ? (
+              <Card title="مخرجات المراحل" description="اللي كل مرحلة كتبته، وتحليلها، وتوصياتها، وحقائقها وافتراضاتها، واللي ناقص فيها.">
+                <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+                  {outputs.map((o) => {
+                    const stage = stages.find((x) => x.id === o.run_stage_id);
+                    return (
+                      <div key={o.id} style={{ display: "grid", gap: 8, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                            {`المرحلة ${stage ? toArabicDigits(String(stageOrder[stage.stage_no] ?? stage.stage_no)) : ""} · ${stage?.agent_key ?? ""}`}
+                          </strong>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {o.self_score?.built_on_flagged?.length ? <Badge tone="warning">{`مبني على مدخل معلّم (${o.self_score.built_on_flagged.join(" · ")})`}</Badge> : null}
+                            {o.self_score?.judged === true ? (
+                              <Badge tone="success">{`محكّم مستقل ${toArabicDigits(String(o.self_score.judge_percent ?? ""))}%`}</Badge>
+                            ) : o.self_score?.judged === false ? (
+                              <Badge tone="warning">تقييم الموديل لنفسه</Badge>
+                            ) : o.self_score?.judge_percent !== undefined ? (
+                              <Badge tone="neutral">مصدر السكور مش مسجّل</Badge>
+                            ) : null}
+                            {o.self_score?.quality_score !== undefined ? <Badge tone="neutral">{`الجودة ${toArabicDigits(String(o.self_score.quality_score))}/١٠`}</Badge> : null}
+                            <Badge tone="neutral">{new Date(o.created_at).toLocaleString("ar-EG")}</Badge>
+                          </div>
+                        </div>
 
-                        {o.reasoning && (
-                          <>
-                            <h3 className="stat-label mb-1">التحليل</h3>
-                            <p className="mb-3 whitespace-pre-wrap text-sm text-muted">{o.reasoning}</p>
-                          </>
-                        )}
+                        {o.body ? <span style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", lineHeight: 1.9, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{o.body}</span> : null}
 
-                        {(o.recommendations ?? []).length > 0 && (
-                          <>
-                            <h3 className="stat-label mb-1">التوصيات ({(o.recommendations ?? []).length})</h3>
-                            <ul className="mb-3 list-disc space-y-1 ps-5 text-sm">
+                        {o.reasoning ? (
+                          <div style={{ display: "grid", gap: 4 }}>
+                            <strong style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>التحليل</strong>
+                            <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.9, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{o.reasoning}</span>
+                          </div>
+                        ) : null}
+
+                        {(o.recommendations ?? []).length > 0 ? (
+                          <div style={{ display: "grid", gap: 4 }}>
+                            <strong style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`التوصيات (${toArabicDigits(String((o.recommendations ?? []).length))})`}</strong>
+                            <ul style={{ display: "grid", gap: 3, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
                               {(o.recommendations ?? []).map((r, i) => <li key={i}>{r}</li>)}
                             </ul>
-                          </>
-                        )}
+                          </div>
+                        ) : null}
 
-                        {(o.claims ?? []).length > 0 && (
-                          <>
-                            <h3 className="stat-label mb-1">حقائق ({(o.claims ?? []).length})</h3>
-                            <ul className="mb-3 space-y-1 text-sm">
+                        {(o.claims ?? []).length > 0 ? (
+                          <div style={{ display: "grid", gap: 4 }}>
+                            <strong style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`حقائق (${toArabicDigits(String((o.claims ?? []).length))})`}</strong>
+                            <ul style={{ display: "grid", gap: 4, margin: 0, padding: 0, listStyle: "none", fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
                               {(o.claims ?? []).map((c, i) => (
-                                <li key={i} className="flex flex-wrap gap-2">
-                                  <span className="status" data-tone="ok">{c.tag}</span>
+                                <li key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "baseline" }}>
+                                  <Badge tone="success">{CLAIM_TAG[c.tag] ?? "قول"}</Badge>
                                   <span>{c.text}</span>
-                                  <span className="text-xs text-muted">مصدر: {c.source ?? "—"}</span>
+                                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`مصدر: ${c.source ?? "مش مذكور"}`}</span>
                                 </li>
                               ))}
                             </ul>
-                          </>
-                        )}
+                          </div>
+                        ) : null}
 
-                        {(o.assumptions ?? []).length > 0 && (
-                          <>
-                            <h3 className="stat-label mb-1">افتراضات ({(o.assumptions ?? []).length})</h3>
-                            <ul className="mb-3 space-y-1 text-sm">
+                        {(o.assumptions ?? []).length > 0 ? (
+                          <div style={{ display: "grid", gap: 4 }}>
+                            <strong style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`افتراضات (${toArabicDigits(String((o.assumptions ?? []).length))})`}</strong>
+                            <ul style={{ display: "grid", gap: 4, margin: 0, padding: 0, listStyle: "none", fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
                               {(o.assumptions ?? []).map((c, i) => (
-                                <li key={i} className="flex flex-wrap gap-2">
-                                  <span className="status" data-tone="warn">{c.tag}</span>
+                                <li key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "baseline" }}>
+                                  <Badge tone="warning">{CLAIM_TAG[c.tag] ?? "افتراض"}</Badge>
                                   <span>{c.text}</span>
                                 </li>
                               ))}
                             </ul>
-                          </>
-                        )}
+                          </div>
+                        ) : null}
 
-                        {(o.missing ?? []).length > 0 && (
-                          <>
-                            <h3 className="stat-label mb-1">ناقص ({(o.missing ?? []).length})</h3>
-                            <ul className="mb-3 list-disc space-y-1 ps-5 text-sm text-muted">
-                              {(o.missing ?? []).map((m, i) => <li key={i}>{typeof m === "string" ? m : (m as { text?: string })?.text ?? JSON.stringify(m)}</li>)}
+                        {(o.missing ?? []).length > 0 ? (
+                          <div style={{ display: "grid", gap: 4 }}>
+                            <strong style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`ناقص (${toArabicDigits(String((o.missing ?? []).length))})`}</strong>
+                            <ul style={{ display: "grid", gap: 3, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                              {(o.missing ?? []).map((m, i) => <li key={i}>{typeof m === "string" ? m : (m as { text?: string })?.text ?? "بند ناقص"}</li>)}
                             </ul>
-                          </>
-                        )}
+                          </div>
+                        ) : null}
 
-                        {o.next_action && <p className="text-xs text-muted">الخطوة الجاية: {o.next_action}</p>}
+                        {o.next_action ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>{`الخطوة الجاية: ${o.next_action}`}</span> : null}
                       </div>
-                    </article>
-                  );
-                })}
-              </section>
-            )}
-          </section>
-        </>
-      )}
+                    );
+                  })}
+                </div>
+              </Card>
+            ) : null}
+          </>
+        ) : null}
 
-      {!notApplied && loading && <p className="text-sm text-muted">بيتحمّل…</p>}
+        {!notApplied && loading ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            <Skeleton width="30%" height={14} />
+            <Skeleton height={100} />
+            <Skeleton height={100} />
+          </div>
+        ) : null}
+      </div>
     </Shell>
   );
 }
 
 export default function Page() {
-  return <AuthGuard><Suspense fallback={<p className="p-6 text-sm text-muted">بيتحمّل…</p>}><Runs /></Suspense></AuthGuard>;
+  return <AuthGuard><Suspense fallback={<div style={{ display: "grid", gap: 10 }}><Skeleton width="30%" height={14} /><Skeleton height={160} /></div>}><Runs /></Suspense></AuthGuard>;
 }

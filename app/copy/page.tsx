@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { ProjectPicker } from "@/components/project-picker";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
@@ -14,6 +15,7 @@ function Copies() {
   const [rows, setRows] = useState<Row[]>([]);
   const [count, setCount] = useState("10");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
@@ -21,14 +23,16 @@ function Copies() {
   const load = useCallback(async () => {
     // No id is not an error: it is the rail opening the screen. The picker below is the way in.
     if (!projectId) return;
+    setLoading(true);
     const { data, error: readError } = await supabase()
       .from("copy_drafts")
       .select("id,hook,body,cta,core_promise,violations,channel,created_at,framework,angle,hook_type")
       .eq("project_id", projectId)
       .order("created_at", { ascending: false })
       .limit(1000);
-    if (readError) { setError(readError.message); return; }
+    if (readError) { setError(readError.message); setLoading(false); return; }
     setRows((data ?? []) as Row[]);
+    setLoading(false);
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -44,13 +48,13 @@ function Copies() {
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
       if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       const parts = [
-        `طلبت ${body.requested}`,
-        `اتولد ${body.generated}`,
-        `مكرر اتشال ${body.duplicates_dropped ?? 0}`,
-        `فشل ${body.failed ?? 0}`,
+        `طلبت ${toArabicDigits(String(body.requested ?? want))}`,
+        `اتولد ${toArabicDigits(String(body.generated ?? 0))}`,
+        `مكرر اتشال ${toArabicDigits(String(body.duplicates_dropped ?? 0))}`,
+        `فشل ${toArabicDigits(String(body.failed ?? 0))}`,
       ];
-      if (body.remaining) parts.push(`الباقي ${body.remaining} — اضغط تاني`);
-      if (body.total_stored != null) parts.push(`المخزون كله ${body.total_stored}`);
+      if (body.remaining) parts.push(`الباقي ${toArabicDigits(String(body.remaining))} — اضغط تاني`);
+      if (body.total_stored != null) parts.push(`المخزون كله ${toArabicDigits(String(body.total_stored))}`);
       if ((body.warnings ?? []).length) parts.push(`تحذيرات: ${(body.warnings ?? []).join(" · ")}`);
       setNote(parts.join(" · "));
       await load();
@@ -63,41 +67,86 @@ function Copies() {
   const promises = new Set(rows.map((r) => r.core_promise ?? ""));
 
   return (
-    <Shell title="الكوبيز">
-      {!projectId && <ProjectPicker basePath="/copy" title="الكوبيز" description="الكوبي بيتكتب لمشروع واحد. اختاري المشروع." />}
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{toArabicDigits(note)}</p>}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <input
-          className="w-24 border border-line px-2 py-1 text-sm"
-          inputMode="numeric"
-          value={count}
-          onChange={(e) => setCount(e.target.value.replace(/[^0-9]/g, ""))}
-          aria-label="عدد الكوبيز"
+    <AuthGuard>
+      <Shell title="الكوبيز">
+        <PageHeader
+          eyebrow="البراند"
+          title="الكوبيز"
+          description="كل كوبي اتولد: الوعد اللي بيقول عليه، والقاعدة اللي كسرها لو كسر واحدة."
+          actions={
+            rows.length ? (
+              <>
+                <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} كوبي`}</Badge>
+                <Badge tone="success">{`${toArabicDigits(String(clean))} عدّوا الفحوص`}</Badge>
+                {rows.length - clean > 0 ? <Badge tone="warning">{`${toArabicDigits(String(rows.length - clean))} فيهم مخالفة`}</Badge> : null}
+              </>
+            ) : null
+          }
         />
-        <button onClick={generate} disabled={busy} className="btn btn-primary">{busy ? "بيولّد…" : "ولّد دفعة جديدة"}</button>
-        <span className="text-xs text-muted">مفيش سقف — اكتب أي عدد، وكل كوبي بيتولد من جديد بزاوية وجمهور ونوع هوك مختلفين.</span>
-      </div>
-      <p className="mb-4 text-xs text-muted">{rows.length} كوبي · {clean} عدّوا كل الفحوص · {rows.length - clean} فيهم مخالفة · {promises.size === 1 ? "الـ" + rows.length + " على وعد واحد" : promises.size + " وعود مختلفة"}</p>
-      <div className="space-y-2">
-        {rows.map((row, i) => (
-          <article key={row.id} className="border border-line px-3 py-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold">
-                #{rows.length - i} · {row.channel}
-                {row.framework && <span className="text-xs text-muted"> · {row.framework} × {row.angle} × {row.hook_type}</span>}
-              </h3>
-              <span className="text-xs text-muted">{(row.violations ?? []).length === 0 ? "نضيف" : row.violations.join(" · ")}</span>
-            </div>
-            <p className="mt-1 text-sm font-semibold">{toArabicDigits(row.hook)}</p>
-            <p className="mt-1 text-xs">{toArabicDigits(row.body)}</p>
-            <p className="mt-1 text-xs font-semibold">{toArabicDigits(row.cta)}</p>
-            {row.core_promise && <p className="mt-1 text-xs text-muted">الوعد: {toArabicDigits(row.core_promise)}</p>}
-          </article>
-        ))}
-        {rows.length === 0 && <p className="text-xs text-muted">مفيش كوبيز متخزنة للمشروع ده.</p>}
-      </div>
-    </Shell>
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {!projectId ? (
+            <Card>
+              <ProjectPicker basePath="/copy" title="الكوبيز" description="الكوبي بيتكتب لمشروع واحد. اختار المشروع." />
+            </Card>
+          ) : null}
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
+
+          {projectId ? (
+            <Card title="ولّد دفعة جديدة" description="مفيش سقف — اكتب أي عدد، وكل كوبي بيتولد من جديد بزاوية وجمهور ونوع هوك مختلفين.">
+              <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignItems: "end", minWidth: 0 }}>
+                <Input label="عدد الكوبيز" value={count} onChange={(next) => setCount(next.replace(/[^0-9]/g, ""))} placeholder="١٠" />
+                <Button onClick={() => void generate()} loading={busy}>{busy ? "بيولّد…" : "ولّد دفعة جديدة"}</Button>
+              </div>
+            </Card>
+          ) : null}
+
+          {projectId ? (
+            <Card
+              title="الكوبيز المتخزنة"
+              description={
+                rows.length
+                  ? `${toArabicDigits(String(rows.length))} كوبي · ${toArabicDigits(String(clean))} عدّوا كل الفحوص · ${promises.size === 1 ? `${toArabicDigits(String(rows.length))} على وعد واحد` : `${toArabicDigits(String(promises.size))} وعود مختلفة`}`
+                  : "لسه مفيش كوبيز متخزنة للمشروع ده."
+              }
+            >
+              {loading ? (
+                <div style={{ display: "grid", gap: 10 }}>
+                  <Skeleton height={90} />
+                  <Skeleton height={90} />
+                </div>
+              ) : rows.length === 0 ? (
+                <EmptyState art="generic" title="مفيش كوبيز متخزنة" description="اضغط «ولّد دفعة جديدة» فوق، وكل كوبي هيظهر هنا بوعده وبفحوصه." />
+              ) : (
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {rows.map((row, i) => (
+                    <div key={row.id} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                          <Badge tone="neutral">{`#${toArabicDigits(String(rows.length - i))}`}</Badge>
+                          <Badge tone="info">{row.channel}</Badge>
+                          {row.framework ? <Badge tone="neutral">{`${row.framework} × ${row.angle ?? "—"} × ${row.hook_type ?? "—"}`}</Badge> : null}
+                        </div>
+                        {(row.violations ?? []).length === 0 ? (
+                          <Badge tone="success">نضيف</Badge>
+                        ) : (
+                          <Badge tone="warning">{(row.violations ?? []).join(" · ")}</Badge>
+                        )}
+                      </div>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", lineHeight: 1.8 }}>{toArabicDigits(row.hook)}</strong>
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>{toArabicDigits(row.body)}</span>
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{toArabicDigits(row.cta)}</span>
+                      {row.core_promise ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>{`الوعد: ${toArabicDigits(row.core_promise)}`}</span> : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          ) : null}
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 

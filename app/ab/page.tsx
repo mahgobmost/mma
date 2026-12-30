@@ -3,11 +3,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { MIN_IMPRESSIONS_PER_VARIANT, scoreExperiment, type Variant } from "@/lib/ab/score";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Experiment = { id: string; project_id: string; name: string; hypothesis: string | null; status: string; winner_label: string | null; created_at: string };
 type VariantRow = { id: string; experiment_id: string; label: string; content: string; impressions: number; conversions: number };
+
+const numberInput = {
+  width: 76,
+  padding: "4px 6px",
+  borderRadius: "var(--radius-field)",
+  border: "1px solid var(--border-hair)",
+  background: "var(--surface-sunken)",
+  color: "var(--text-primary)",
+  fontVariantNumeric: "tabular-nums",
+} as const;
 
 function Ab() {
   const [experiments, setExperiments] = useState<Experiment[]>([]);
@@ -15,9 +27,11 @@ function Ab() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState({ name: "", hypothesis: "", a: "", b: "" });
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const [e, v] = await Promise.all([
       sb.from("experiments").select("id,project_id,name,hypothesis,status,winner_label,created_at").is("deleted_at", null).order("created_at", { ascending: false }).limit(50),
@@ -27,6 +41,7 @@ function Ab() {
     if (first) setError(first.message);
     setExperiments((e.data ?? []) as Experiment[]);
     setVariants((v.data ?? []) as VariantRow[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -39,7 +54,7 @@ function Ab() {
       const { data: session } = await sb.auth.getSession();
       const id = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
       const project = await sb.from("projects").select("id,workspace_id,organization_id").eq("id", id ?? "").maybeSingle();
-      if (!project.data) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
+      if (!project.data) { setError("الصفحة محتاجة مشروع — افتحها من شاشة المشاريع."); return; }
       const p = project.data as { id: string; workspace_id: string; organization_id: string };
       const exp = await sb.from("experiments").insert({
         workspace_id: p.workspace_id, organization_id: p.organization_id, project_id: p.id,
@@ -92,72 +107,96 @@ function Ab() {
     return map;
   }, [experiments, variants]);
 
+  const decided = experiments.filter((e) => e.status === "decided").length;
+
   return (
-    <Shell title="اختبارات A/B">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{note}</p>}
+    <AuthGuard>
+      <Shell title="اختبارات A/B">
+        <PageHeader
+          eyebrow="الذكاء"
+          title="اختبارات A/B"
+          description={`تجربة بنسختين، والرقم اللي بيحسمها. الحكم محتاج ${toArabicDigits(String(MIN_IMPRESSIONS_PER_VARIANT))} مشاهدة على الأقل لكل نسخة — أقل من كده الشاشة بتقول «مش كفاية داتا» ومبتختارش.`}
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(experiments.length))} تجربة`}</Badge>
+              <Badge tone="success">{`${toArabicDigits(String(decided))} محسومة`}</Badge>
+              <Badge tone="info">{`${toArabicDigits(String(experiments.length - decided))} شغّالة`}</Badge>
+            </>
+          }
+        />
 
-      <section className="mb-6 border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">تجربة جديدة</h2>
-        <div className="flex flex-wrap gap-2">
-          <label className="min-w-[200px] flex-1 text-xs">الاسم
-            <input className="mt-1 w-full border border-line px-2 py-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="عنوان الإعلان: سعر مقابل فخامة" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">الفرضية
-            <input className="mt-1 w-full border border-line px-2 py-1" value={draft.hypothesis} onChange={(e) => setDraft({ ...draft, hypothesis: e.target.value })} placeholder="السعر في العنوان بيرفع التحويل" />
-          </label>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <label className="min-w-[200px] flex-1 text-xs">النسخة A
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={draft.a} onChange={(e) => setDraft({ ...draft, a: e.target.value })} />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">النسخة B
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={draft.b} onChange={(e) => setDraft({ ...draft, b: e.target.value })} />
-          </label>
-        </div>
-        <button onClick={create} disabled={busy} className="btn btn-primary mt-2">ابدأ التجربة</button>
-        <p className="mt-2 text-xs text-muted">الحكم بيتحسب من الأرقام: محتاج {MIN_IMPRESSIONS_PER_VARIANT} مشاهدة على الأقل لكل نسخة.</p>
-      </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="info">{note}</Banner> : null}
 
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">التجارب ({experiments.length})</h2>
-        {experiments.length === 0 && <p className="text-xs text-muted">مفيش تجارب. ابدأ واحدة فوق.</p>}
-        <div className="space-y-3">
-          {experiments.map((e) => {
-            const rows = variants.filter((v) => v.experiment_id === e.id);
-            const verdict = summary[e.id];
-            return (
-              <article key={e.id} className="border border-line px-3 py-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold">{e.name}</h3>
-                  <span className="text-xs text-muted">{e.status === "decided" ? `محسوم: ${e.winner_label}` : "شغالة"}</span>
-                </div>
-                {e.hypothesis && <p className="mt-1 text-xs text-muted">{e.hypothesis}</p>}
-                <div className="mt-2 space-y-1">
-                  {rows.map((v) => (
-                    <div key={v.id} className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="w-4 font-semibold">{v.label}</span>
-                      <span className="flex-1 truncate">{v.content}</span>
-                      <input
-                        type="number" min={0} className="w-20 border border-line px-1" defaultValue={v.impressions}
-                        onBlur={(ev) => setNumbers(v, Number(ev.target.value), v.conversions)} disabled={busy}
-                      />
-                      <input
-                        type="number" min={0} className="w-20 border border-line px-1" defaultValue={v.conversions}
-                        onBlur={(ev) => setNumbers(v, v.impressions, Number(ev.target.value))} disabled={busy}
-                      />
-                      <span className="tabular-nums text-muted">{v.impressions > 0 ? `${Math.round((v.conversions / v.impressions) * 1000) / 10}%` : "—"}</span>
+          <Card title="تجربة جديدة" description="بتتسجل بنسختين شغّالتين على طول. الحكم بعد كده بييجي من الأرقام.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end", minWidth: 0 }}>
+              <Input label="الاسم" value={draft.name} onChange={(next) => setDraft({ ...draft, name: next })} placeholder="عنوان الإعلان: سعر مقابل فخامة" />
+              <Input label="الفرضية" value={draft.hypothesis} onChange={(next) => setDraft({ ...draft, hypothesis: next })} placeholder="السعر في العنوان بيرفع التحويل" />
+            </div>
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: "var(--space-3)", minWidth: 0 }}>
+              <Textarea label="النسخة A" rows={4} value={draft.a} onChange={(next) => setDraft({ ...draft, a: next })} placeholder="نص النسخة الأولى" />
+              <Textarea label="النسخة B" rows={4} value={draft.b} onChange={(next) => setDraft({ ...draft, b: next })} placeholder="نص النسخة التانية" />
+            </div>
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Button onClick={() => void create()} loading={busy}>ابدأ التجربة</Button>
+            </div>
+          </Card>
+
+          <Card title="التجارب" description={`${toArabicDigits(String(experiments.length))} تجربة، الأحدث فوق.`}>
+            {loading ? (
+              <div style={{ display: "grid", gap: 10 }}>
+                <Skeleton height={80} />
+                <Skeleton height={80} />
+              </div>
+            ) : experiments.length === 0 ? (
+              <EmptyState art="generic" title="مفيش تجارب لسه" description="ابدأ واحدة من الكارت اللي فوق — نسختين ونفس المنتج، وبعدها سجّل الأرقام هنا." />
+            ) : (
+              <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                {experiments.map((e) => {
+                  const rows = variants.filter((v) => v.experiment_id === e.id);
+                  const verdict = summary[e.id];
+                  return (
+                    <div key={e.id} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{e.name}</strong>
+                        <Badge tone={e.status === "decided" ? "success" : "info"}>
+                          {e.status === "decided" ? `محسوم: ${e.winner_label ?? "—"}` : "شغالة"}
+                        </Badge>
+                      </div>
+                      {e.hypothesis ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{e.hypothesis}</span> : null}
+                      <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                        {rows.map((v) => (
+                          <div key={v.id} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+                            <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{v.label}</strong>
+                            <span style={{ flex: "1 1 140px", minWidth: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", overflowWrap: "anywhere" }}>{v.content}</span>
+                            <input
+                              type="number" min={0} style={numberInput} defaultValue={v.impressions} aria-label="مشاهدات"
+                              onBlur={(ev) => void setNumbers(v, Number(ev.target.value), v.conversions)} disabled={busy}
+                            />
+                            <input
+                              type="number" min={0} style={numberInput} defaultValue={v.conversions} aria-label="تحويلات"
+                              onBlur={(ev) => void setNumbers(v, v.impressions, Number(ev.target.value))} disabled={busy}
+                            />
+                            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                              {v.impressions > 0 ? `${toArabicDigits(String(Math.round((v.conversions / v.impressions) * 1000) / 10))}%` : "—"}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      {verdict ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>{verdict.detail}</span> : null}
+                      {e.status !== "decided" ? (
+                        <div><Button kind="secondary" onClick={() => void decide(e)} disabled={busy}>احسم بالحكم</Button></div>
+                      ) : null}
                     </div>
-                  ))}
-                </div>
-                {verdict && <p className="mt-2 text-xs">{verdict.detail}</p>}
-                {e.status !== "decided" && <button onClick={() => decide(e)} disabled={busy} className="btn mt-2">احسم بالحكم</button>}
-              </article>
-            );
-          })}
+                  );
+                })}
+              </div>
+            )}
+          </Card>
         </div>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 

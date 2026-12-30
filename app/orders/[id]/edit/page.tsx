@@ -9,7 +9,9 @@ import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { egp } from "@/lib/store/money";
 import { Shell } from "@/components/shell";
+import { Banner, Button, Card, Input, PageHeader, Select, Skeleton, Textarea } from "@/components/ui/kit";
 import { GOVERNORATES } from "@/lib/orders/governorates";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Order = {
   id: string;
@@ -34,11 +36,13 @@ function EditOrder() {
   const [form, setForm] = useState({ name: "", phone: "", governorate: "", address: "", bundle: "", notes: "" });
   const [amount, setAmount] = useState({ quantity: "", unitPrice: "" });
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
 
   const load = useCallback(async () => {
-    if (!id) return;
+    if (!id) { setLoading(false); return; }
+    setLoading(true);
     const { supabase } = await import("@/lib/supabase");
     const { data, error: readError } = await supabase()
       .from("landing_orders")
@@ -47,6 +51,7 @@ function EditOrder() {
       .maybeSingle();
     if (readError) {
       setError(readError.message);
+      setLoading(false);
       return;
     }
     const row = (data ?? null) as Order | null;
@@ -67,6 +72,7 @@ function EditOrder() {
         unitPrice: row.unit_price === null ? "" : String(row.unit_price),
       });
     }
+    setLoading(false);
   }, [id]);
 
   useEffect(() => {
@@ -130,58 +136,70 @@ function EditOrder() {
     }
   }
 
+  const back = order ? `/orders/${order.id}/` : "/orders/";
+
   return (
     <AuthGuard>
       <Shell title="تعديل طلب">
-        <div style={{ display: "grid", gap: 12, maxWidth: 620 }}>
-          <Link href={order ? `/orders/${order.id}/` : "/orders/"} className="text-xs">→ رجوع للطلب</Link>
-          {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-          {done && <p className="text-sm text-muted">{done}</p>}
-          {!order && !error && <p className="text-sm text-muted">بيحمّل…</p>}
-          {order && (
-            <div className="card" style={{ padding: 14, display: "grid", gap: 10 }}>
-              <strong style={{ fontSize: 13 }}>#{order.order_no ?? "—"} · {order.name}</strong>
-              <label className="text-xs">الاسم
-                <input className="field-input mt-1" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-              </label>
-              <label className="text-xs">الموبايل
-                <input className="field-input mt-1" dir="ltr" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
-              </label>
-              <label className="text-xs">المحافظة
-                <select className="field-input mt-1" value={form.governorate} onChange={(event) => setForm({ ...form, governorate: event.target.value })}>
-                  <option value="">اختر</option>
-                  {GOVERNORATES.map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs">العنوان
-                <textarea className="field-input mt-1" rows={2} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
-              </label>
-              <label className="text-xs">العرض
-                <input className="field-input mt-1" value={form.bundle} onChange={(event) => setForm({ ...form, bundle: event.target.value })} />
-              </label>
-              <label className="text-xs">ملاحظات
-                <textarea className="field-input mt-1" rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
-              </label>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <label className="text-xs" style={{ flex: "1 1 120px" }}>الكمية
-                  <input className="field-input mt-1" type="number" min={1} inputMode="numeric" value={amount.quantity} onChange={(event) => setAmount({ ...amount, quantity: event.target.value })} placeholder="—" />
-                </label>
-                <label className="text-xs" style={{ flex: "1 1 120px" }}>سعر الوحدة (ج.م)
-                  <input className="field-input mt-1" type="number" min={0} inputMode="decimal" dir="ltr" value={amount.unitPrice} onChange={(event) => setAmount({ ...amount, unitPrice: event.target.value })} placeholder="—" />
-                </label>
-              </div>
-              <p className="text-xs text-muted">
-                الإجمالي المسجّل {order.total === null ? "مش متسجل" : egp(order.total)}
-                {order.shipping === null ? " (الشحن مش مسجّل)" : order.shipping === 0 ? " (شحن مجاني)" : ` (منها شحن ${egp(order.shipping)})`}
-                {" "}— الإجمالي بيتحسب لوحده من الكمية × سعر الوحدة + الشحن، والتعديل بيتسجل في سجل الأوردر بالسطر.
-              </p>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>احفظ</button>
-                <Link className="btn btn-quiet" href={order ? `/orders/${order.id}/` : "/orders/"}>إلغاء</Link>
-              </div>
+        <PageHeader
+          eyebrow="الطلبات"
+          title="تعديل طلب"
+          description="بيانات العميل زي ما اتكتبت، والرقمين اللي ورا الفلوس: الكمية وسعر الوحدة. الإجمالي مش بيتكتب هنا — بيتحسب من الاتنين، والتعديل بيتسجل في سجل الأوردر."
+          actions={
+            <Link href={back} style={{ textDecoration: "none" }}>
+              <Button kind="secondary">رجوع للطلب</Button>
+            </Link>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", maxWidth: 640, minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {done ? <Banner tone="success">{done}</Banner> : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="40%" height={14} />
+              <Skeleton height={220} />
             </div>
+          ) : !order ? (
+            <Card>
+              <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>الطلب مش موجود، أو اللينك اللي فتحته مش طلب من طلباتك.</span>
+            </Card>
+          ) : (
+            <Card
+              title={order.order_no === null ? "طلب من غير رقم" : `طلب #${toArabicDigits(String(order.order_no))}`}
+              description={order.name}
+            >
+              <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                <Input label="الاسم" value={form.name} onChange={(next) => setForm({ ...form, name: next })} />
+                <Input label="الموبايل" value={form.phone} onChange={(next) => setForm({ ...form, phone: next })} placeholder="01xxxxxxxxx" />
+                <Select
+                  label="المحافظة"
+                  value={form.governorate}
+                  onChange={(next) => setForm({ ...form, governorate: next })}
+                  options={[{ value: "", label: "اختر المحافظة" }, ...GOVERNORATES.map((name) => ({ value: name, label: name }))]}
+                />
+                <Textarea label="العنوان" rows={2} value={form.address} onChange={(next) => setForm({ ...form, address: next })} />
+                <Input label="العرض" value={form.bundle} onChange={(next) => setForm({ ...form, bundle: next })} />
+                <Textarea label="ملاحظات" rows={2} value={form.notes} onChange={(next) => setForm({ ...form, notes: next })} />
+
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
+                  <Input label="الكمية" value={amount.quantity} onChange={(next) => setAmount({ ...amount, quantity: next.replace(/[^0-9]/g, "") })} placeholder="—" />
+                  <Input label="سعر الوحدة (ج.م)" value={amount.unitPrice} onChange={(next) => setAmount({ ...amount, unitPrice: next.replace(/[^0-9.]/g, "") })} placeholder="—" />
+                </div>
+
+                <Banner tone="info">
+                  {`الإجمالي المسجّل ${order.total === null ? "مش متسجل" : egp(order.total)}${order.shipping === null ? " (الشحن مش مسجّل)" : order.shipping === 0 ? " (شحن مجاني)" : ` (منها شحن ${egp(order.shipping)})`}. الإجمالي بيتحسب لوحده من الكمية × سعر الوحدة + الشحن، والتعديل بيتسجل في سجل الأوردر بالسطر.`}
+                </Banner>
+
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <Button disabled={busy} onClick={() => void save()} loading={busy}>احفظ</Button>
+                  <Link href={back} style={{ textDecoration: "none" }}>
+                    <Button kind="tertiary">إلغاء</Button>
+                  </Link>
+                </div>
+              </div>
+            </Card>
           )}
         </div>
       </Shell>

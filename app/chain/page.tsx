@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { STEPS, type StepKey } from "@/lib/chain/steps";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -35,20 +36,23 @@ function Chain() {
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState<"pages" | "critique">("pages");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
-    if (!projectId) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
+    if (!projectId) { setError("الصفحة محتاجة مشروع — افتحها من شاشة المشاريع."); setLoading(false); return; }
+    setLoading(true);
     const { data, error: readError } = await supabase()
       .from("chain_runs")
       .select("id,step,body,critique,improvements,version,read_steps,created_at")
       .eq("project_id", projectId)
       .order("created_at", { ascending: true })
       .limit(200);
-    if (readError) { setError(readError.message); return; }
+    if (readError) { setError(readError.message); setLoading(false); return; }
     const latest = new Map<StepKey, Row>();
     for (const row of (data ?? []) as Row[]) latest.set(row.step, row);
     setRows(Array.from(latest.values()));
+    setLoading(false);
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -59,65 +63,102 @@ function Chain() {
     const row = byStep.get(s.key);
     return row ? /المخاطر/.test(row.body) && /المعلومات الناقصة/.test(row.body) : false;
   }).length;
+  const withCritique = STEPS.filter((s) => byStep.get(s.key)?.critique).length;
 
   return (
-    <Shell title="السلسلة الـ١٤">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      <p className="mb-4 text-xs text-muted">
-        {toArabicDigits(`${done} من ${STEPS.length} خطوة متخزنة`)} · {toArabicDigits(`${complete} فيها المخاطر والمعلومات الناقصة`)}
-      </p>
+    <AuthGuard>
+      <Shell title="السلسلة الـ١٤">
+        <PageHeader
+          eyebrow="البراند"
+          title="السلسلة الـ١٤"
+          description="الخطوات الأربعتاشر زي ما اتسلّمت، بالنقد اللي عمل النسخة التانية. الخطوة بتتحسب كاملة لما يكون فيها المخاطر والمعلومات الناقصة — والناقص بيتقال، مش بيتخبّى."
+          actions={
+            <>
+              <Badge tone={done === STEPS.length ? "success" : "neutral"}>{`${toArabicDigits(String(done))} من ${toArabicDigits(String(STEPS.length))} متخزنة`}</Badge>
+              <Badge tone={complete === STEPS.length ? "success" : "warning"}>{`${toArabicDigits(String(complete))} كاملة`}</Badge>
+              <Button kind={tab === "pages" ? "primary" : "tertiary"} onClick={() => setTab("pages")}>الخطوات</Button>
+              <Button kind={tab === "critique" ? "primary" : "tertiary"} onClick={() => setTab("critique")}>{`النقد (${toArabicDigits(String(withCritique))})`}</Button>
+            </>
+          }
+        />
 
-      <div className="mb-4 flex gap-2">
-        <button onClick={() => setTab("pages")} className={`btn ${tab === "pages" ? "btn-primary" : "btn-quiet"}`}>الخطوات</button>
-        <button onClick={() => setTab("critique")} className={`btn ${tab === "critique" ? "btn-primary" : "btn-quiet"}`}>النقد والتحسينات</button>
-      </div>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="السلسلة مفتحتش">{error}</Banner> : null}
 
-      {tab === "pages" ? (
-        <div className="space-y-3">
-          {STEPS.map((step, i) => {
-            const row = byStep.get(step.key);
-            const hasRisks = row ? /المخاطر/.test(row.body) : false;
-            const hasMissing = row ? /المعلومات الناقصة/.test(row.body) : false;
-            const completeRow = hasRisks && hasMissing;
-            return (
-              <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 12 }}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold">{toArabicDigits(String(i + 1))}. {step.title}</h3>
-                  {row ? (
-                    <span className="text-xs text-muted">
-                      v{toArabicDigits(String(row.version))} · قرأت {toArabicDigits(String(row.read_steps))} · {toArabicDigits(String(row.body.length))} حرف
-                      {!completeRow && <span style={{ color: "var(--destructive)" }}> · ناقص: {!hasRisks ? "المخاطر" : ""} {!hasMissing ? "المعلومات الناقصة" : ""}</span>}
-                    </span>
-                  ) : (
-                    <span className="text-xs" style={{ color: "var(--destructive)" }}>لسه ما اتشغلتش</span>
-                  )}
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={90} />
+              <Skeleton height={90} />
+            </div>
+          ) : tab === "pages" ? (
+            <Card title="الخطوات" description="كل خطوة بسؤالها، واللي اتسلّم منها بنسخته وطوله.">
+              <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                {STEPS.map((step, i) => {
+                  const row = byStep.get(step.key);
+                  const hasRisks = row ? /المخاطر/.test(row.body) : false;
+                  const hasMissing = row ? /المعلومات الناقصة/.test(row.body) : false;
+                  const completeRow = hasRisks && hasMissing;
+                  return (
+                    <div key={step.key} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{`${toArabicDigits(String(i + 1))}. ${step.title}`}</strong>
+                        {row ? (
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            <Badge tone="neutral">{`نسخة ${toArabicDigits(String(row.version))}`}</Badge>
+                            <Badge tone="neutral">{`${toArabicDigits(String(row.body.length))} حرف`}</Badge>
+                            {completeRow ? (
+                              <Badge tone="success">كاملة</Badge>
+                            ) : (
+                              <Badge tone="error">{`ناقص: ${!hasRisks ? "المخاطر" : ""}${!hasRisks && !hasMissing ? " و" : ""}${!hasMissing ? "المعلومات الناقصة" : ""}`}</Badge>
+                            )}
+                          </div>
+                        ) : (
+                          <Badge tone="warning">لسه ما اتشغلتش</Badge>
+                        )}
+                      </div>
+                      {row ? (
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                          {toArabicDigits(plain(row.body).slice(0, 700))}{row.body.length > 700 ? "…" : ""}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.8 }}>{step.question}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          ) : (
+            <Card title="النقد والتحسينات" description="اللي اتقال على كل خطوة، والتحسينات اللي طلعت منه.">
+              {rows.length === 0 ? (
+                <EmptyState art="generic" title="مفيش نقد لسه" description="النقد بيتكتب مع تشغيل الخطوات — مفيش خطوة متخزنة للمشروع ده بعد." />
+              ) : (
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {STEPS.map((step) => {
+                    const row = byStep.get(step.key);
+                    if (!row) return null;
+                    return (
+                      <div key={step.key} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{step.title}</strong>
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>{`النقد: ${toArabicDigits(plain(row.critique ?? "—"))}`}</span>
+                        {(row.improvements ?? []).length > 0 ? (
+                          <ul style={{ display: "grid", gap: 4, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                            {(row.improvements ?? []).map((imp) => <li key={imp}>{toArabicDigits(plain(imp))}</li>)}
+                          </ul>
+                        ) : (
+                          <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش تحسينات مسجّلة للخطوة دي.</span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                {row ? <p className="mt-2 whitespace-pre-wrap text-xs">{toArabicDigits(plain(row.body).slice(0, 700))}{row.body.length > 700 ? "…" : ""}</p> : <p className="mt-2 text-xs text-muted">{step.question}</p>}
-              </article>
-            );
-          })}
+              )}
+            </Card>
+          )}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {STEPS.map((step) => {
-            const row = byStep.get(step.key);
-            if (!row) return null;
-            return (
-              <article key={step.key} className="border border-line bg-white px-3 py-3" style={{ borderRadius: 12 }}>
-                <h3 className="text-sm font-semibold">{step.title}</h3>
-                <p className="mt-1 text-xs"><span className="text-muted">النقد: </span>{toArabicDigits(plain(row.critique ?? "—"))}</p>
-                <div className="mt-2 text-xs">
-                  <span className="text-muted">التحسينات:</span>
-                  <ul className="mt-1 list-disc pr-5">
-                    {(row.improvements ?? []).map((imp) => <li key={imp}>{toArabicDigits(plain(imp))}</li>)}
-                  </ul>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 
