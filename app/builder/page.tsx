@@ -110,7 +110,7 @@ function Builder() {
             </div>
           </Card>
 
-          <Card title="البرومت" description="البرومت بيتلف حوليه نفس قواعد المنصة: عامية مصرية، مفيش فصحى، JSON داخلي بمفاتيح، ووسم مصدر لكل رقم.">
+          <Card title="البرومت" description="البرومت بيتلف حوليه نفس قواعد المنصة: عامية مصرية، مفيش فصحى، الرد منظّم بمفاتيح داخلية مش نص حر، ووسم مصدر لكل رقم.">
             <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
               <Textarea
                 label="نص البرومت"

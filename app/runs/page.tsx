@@ -62,6 +62,8 @@ function Runs() {
   const [rows, setRows] = useState<Total[]>([]);
   // Which project each run belongs to, so a stopped run can offer the way back to it.
   const [projects, setProjects] = useState<Record<string, string>>({});
+  /** The project's own name per id, so a row is titled «متجر ساعة» instead of a hex run id. */
+  const [projectNames, setProjectNames] = useState<Record<string, string>>({});
   /** Where each stalled run actually resumes: the first stage the route would run, counted 1..N. */
   const [resumeAt, setResumeAt] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +103,11 @@ function Runs() {
       // computed from nothing. The list says it could not be read instead.
       if (ownersError) setError(ownersError.message);
       setProjects(Object.fromEntries(((owners ?? []) as Array<{ id: string; project_id: string | null }>).map((row) => [row.id, row.project_id ?? ""])));
+      const projectIds = Array.from(new Set(((owners ?? []) as Array<{ id: string; project_id: string | null }>).map((row) => row.project_id).filter((value): value is string => Boolean(value))));
+      if (projectIds.length) {
+        const { data: named } = await sb.from("projects").select("id,product_name").in("id", projectIds);
+        setProjectNames(Object.fromEntries(((named ?? []) as Array<{ id: string; product_name: string | null }>).map((row) => [row.id, row.product_name ?? ""])));
+      }
       // The first stage that will actually run: pending, rejected, or running long enough that the
       // route releases it. Counting only pending points one stage late — the same number the run
       // page shows has to come from the same rule.
@@ -188,15 +195,23 @@ function Runs() {
               columns={[
                 {
                   key: "status",
-                  label: "الحالة",
-                  render: (run) => (
-                    <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
-                      <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
-                      <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                        {shortId(run.run_id)}
-                      </span>
-                    </div>
-                  ),
+                  label: "التشغيلة",
+                  render: (run) => {
+                    const projectId = projects[run.run_id] ?? "";
+                    const title = (projectNames[projectId] ?? "").trim() || "مشروع من غير اسم";
+                    return (
+                      <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+                        <span style={{ fontSize: "var(--text-13)", fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.6 }}>{title}</span>
+                        <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                          <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
+                          <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(run.started_at)}</span>
+                        </span>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums", direction: "ltr", textAlign: "start" }}>
+                          {`كود التشغيلة ${shortId(run.run_id)}`}
+                        </span>
+                      </div>
+                    );
+                  },
                 },
                 {
                   key: "stages",

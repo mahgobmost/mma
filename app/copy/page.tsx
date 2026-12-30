@@ -54,6 +54,7 @@ function Copies() {
       let failed = 0;
       const warnings: string[] = [];
       let rounds = 0;
+      let emptyRounds = 0;
       // A ceiling on rounds so a model that keeps failing cannot spin here for ever.
       while (stored < want && rounds < Math.ceil(want / 5) + 4) {
         rounds += 1;
@@ -62,7 +63,14 @@ function Copies() {
         const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: ask }) });
         const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
         if (!res.ok || !body.ok) {
-          // Quota and provider refusals are answers, not blanks: they stop the loop and say why.
+          // A round that writes nothing is not the end of the batch: the model sometimes answers with
+          // an empty shape, and one empty round used to stop a hundred-copy request at ten. Quota and
+          // refusals are different — those stop it and say why.
+          const quota = /quota|limit|rate/i.test(`${body.code ?? ""} ${body.message ?? ""}`);
+          if (!quota && emptyRounds < 2) {
+            emptyRounds += 1;
+            continue;
+          }
           setError(sentence(body.code, body.message));
           setProgress(null);
           break;

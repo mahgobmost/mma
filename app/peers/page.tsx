@@ -10,6 +10,7 @@ import { coverage, reviewPairs } from "@/lib/runs/peer";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
 import { Stat } from "@/components/ui";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { agentLabel } from "@/lib/runs/agent-labels";
 import { toArabicDigits } from "@/lib/text/digits";
 
 type Review = {
@@ -29,6 +30,8 @@ const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-seconda
 function PeersPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stages, setStages] = useState<string[]>([]);
+  // The roster's own names for the agent keys, so a row says «محلل العروض» instead of `agent_13`.
+  const [names, setNames] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   // 0052 adds the table. Before it is applied the screen must say so plainly instead of showing a
   // red database error to someone who cannot act on it.
@@ -51,6 +54,10 @@ function PeersPage() {
     if (runId) {
       const stageRows = await sb.from("run_stages").select("agent_key").eq("run_id", runId).limit(100);
       setStages(((stageRows.data ?? []) as { agent_key: string }[]).map((row) => row.agent_key));
+    }
+    const roster = await sb.from("agent_definitions").select("key,name").limit(500);
+    if (!roster.error) {
+      setNames(Object.fromEntries(((roster.data ?? []) as Array<{ key: string; name: string | null }>).filter((row) => row.key && row.name).map((row) => [row.key, row.name as string])));
     }
     setLoading(false);
   }, []);
@@ -97,7 +104,7 @@ function PeersPage() {
               <Card title="التغطية" description="المراجع = المرحلة اللي بتقرا المرحلة، من قواعد القراءة نفسها.">
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", minWidth: 0 }}>
                   <Stat label="أزواج مراجعة" value={toArabicDigits(String(pairs.length))} />
-                  <Stat label="مراحل من غير مراجع" value={toArabicDigits(String(cov.unreviewed.length))} hint={cov.unreviewed.join(" · ") || "مفيش"} />
+                  <Stat label="مراحل من غير مراجع" value={toArabicDigits(String(cov.unreviewed.length))} hint={cov.unreviewed.map((key) => agentLabel(key, names)).join(" · ") || "مفيش"} />
                   <Stat label="خلافات مسجّلة" value={toArabicDigits(String(reviews.length))} hint={`منها ${toArabicDigits(String(conflicts.length))} تعارض صريح`} tone={conflicts.length > 0 ? "warn" : "muted"} />
                 </div>
               </Card>
@@ -117,7 +124,7 @@ function PeersPage() {
                     label: "مين راجع مين",
                     render: (row) => (
                       <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
-                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{`${row.reviewer_agent} راجع ${row.reviewed_agent}`}</span>
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{`${agentLabel(row.reviewer_agent, names)} راجع ${agentLabel(row.reviewed_agent, names)}`}</span>
                         <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleString("ar-EG")}</span>
                       </div>
                     ),

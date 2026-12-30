@@ -39,6 +39,24 @@ const STARTER: Program = {
   ],
 };
 
+// What the program and the prompt are called on the screen. The DSL itself keeps its own names —
+// this is only how they are read out to a person.
+const ACTION_LABELS: Record<string, string> = {
+  research: "بحث",
+  analyze: "تحليل",
+  position: "تموضع",
+  generate: "توليد",
+  validate: "تحقق",
+  publish: "نشر",
+};
+
+const VARIABLE_LABELS: Record<string, string> = {
+  Brand: "البراند",
+  Audience: "الجمهور",
+  Offer: "العرض",
+  Channel: "القناة",
+};
+
 const PROMPT: PromptDef = {
   id: "p-step",
   version: 1,
@@ -47,7 +65,7 @@ const PROMPT: PromptDef = {
     mission: "نفّذ الفعل المطلوب على الكائن المطلوب، واكتب الناتج في البراند برين.",
     context: "الجمهور: {{Audience}}. العرض: {{Offer}}. القناة: {{Channel}}.",
     inputs: "حزمة السياق اللي تحت، ومش مسموح تقرا غيرها.",
-    constraints: "ممنوع اختراع أرقام أو مراجعات أو منافسين. المجهول MISSING.",
+    constraints: "ممنوع اختراع أرقام أو مراجعات أو منافسين. اللي مش معروف يتكتب «مش معروف» بدل تخمينه.",
     reasoning: "ابدأ من الهدف، بعدين الدليل، بعدين البدائل، بعدين القرار.",
     instructions: "اكتب مخرج كامل، وكل ادعاء بوسمه ومصدره.",
     output_format: "JSON بالمفاتيح المذكورة في المهمة.",
@@ -125,6 +143,9 @@ function DslPage() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          <Banner tone="info" title="شاشة للمطوّرين">
+            الصفحة دي بتعرض البرنامج والبرومت زي ما المُصرِّف بيقراهم بالظبط — الأسماء والمفاتيح هنا هي أسماء الشيفرة نفسها، مش نسخة معرّبة منها. القرار اليومي بيتاخد من شاشات البراند والتشغيل.
+          </Banner>
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
 
           <Card title="البرنامج" description="الخطوات كترتيب منطقي: بحث، تحليل، تموضع، توليد، تحقق، نشر.">
@@ -144,7 +165,7 @@ function DslPage() {
                 {promptIssues.length ? promptIssues.map((issue) => issue.message).join(" · ") : "عشرة أقسام كاملة، والمتغيرات معلنة."}
               </Banner>
               <p style={line}>
-                {`متغيرات مش متعبّية في البرين: ${preview.missing_variables.length ? preview.missing_variables.join(" · ") : "مفيش"}`}
+                {`متغيرات مش متعبّية في البرين: ${preview.missing_variables.length ? preview.missing_variables.map((name) => VARIABLE_LABELS[name] ?? "متغير").join(" · ") : "مفيش"}`}
               </p>
             </div>
           </Card>
@@ -152,14 +173,14 @@ function DslPage() {
           <Card title="المُصرِّف" description="اختار خطوة وشوف النداء اللي بيتولد منها بالظبط.">
             <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {steps.map((item) => (
+                {steps.map((item, index) => (
                   <Button
                     key={item.id}
                     size="sm"
                     kind={item.id === step.id ? "primary" : "secondary"}
                     onClick={() => setStepId(item.id)}
                   >
-                    {`${item.id} · ${item.action}`}
+                    {`خطوة ${toArabicDigits(String(index + 1))} · ${ACTION_LABELS[item.action] ?? "خطوة"}`}
                   </Button>
                 ))}
               </div>

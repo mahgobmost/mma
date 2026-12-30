@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Button, Card, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { NODE_KINDS, NODE_TITLES, compileWorkflow, rosterWorkflow, workflowProblems, type NodeKind, type Workflow, type WorkflowNode } from "@/lib/chain/builder";
+import { agentLabel } from "@/lib/runs/agent-labels";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
 
 type Row = { id: string; name: string; definition: Workflow; status: string; updated_at: string };
@@ -114,7 +115,7 @@ function WorkflowPage() {
       <PageHeader
         eyebrow="الخطة"
         title="باني سير العمل"
-        description="اسحب العقد ووصّلهم ببعض، والباني بيقولك ينفع يتنفّذ ولا لأ وليه. الرسم نفسه مش هو اللي بيقرر — القواعد في lib/chain/builder.ts وبتظهر تحت اللوحة بالاسم."
+        description="اسحب العقد ووصّلهم ببعض، والباني بيقولك ينفع يتنفّذ ولا لأ وليه. الرسم نفسه مش هو اللي بيقرر — القواعد بتتطبّق على الرسم وبتظهر تحت اللوحة بالاسم."
         actions={
           <>
             <Badge tone={row?.status === "active" ? "success" : "neutral"}>{row?.status === "active" ? "مفعّل" : "مسودة"}</Badge>
@@ -222,7 +223,7 @@ function WorkflowPage() {
           >
             <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{NODE_TITLES[node.kind]}</div>
             <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{node.label}</div>
-            {node.ref && <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{node.ref}</div>}
+            {node.ref && <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{agentLabel(node.ref)}</div>}
           </div>
         ))}
       </div>
@@ -244,7 +245,7 @@ function WorkflowPage() {
               >
                 <option value="">اختار وكيل</option>
                 {STAGE_ORDER.map((agent) => (
-                  <option key={agent} value={agent}>{agent}</option>
+                  <option key={agent} value={agent}>{agentLabel(agent)}</option>
                 ))}
               </select>
             )}

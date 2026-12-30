@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
+import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { buildBrainGraph, graphStats } from "@/lib/graph/brain";
 import { buildEntityGraph, entityStats, kindLabel, linksToEdges } from "@/lib/graph/entities";
@@ -19,15 +20,20 @@ function Graph() {
   const [rows, setRows] = useState<Row[]>([]);
   const [statedLinks, setStatedLinks] = useState<unknown[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [noProject, setNoProject] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     const sb = supabase();
     const id = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
-    const p = await sb.from("projects").select("id,product_name").eq("id", id ?? "").maybeSingle();
-    if (p.error) { setError(p.error.message); setLoading(false); return; }
-    if (!p.data) { setError("الصفحة محتاجة مشروع — افتحها من شاشة المشاريع."); setLoading(false); return; }
+    // No project id is not a database error: it is the rail opening the screen. Nothing is queried
+    // with an empty id, so the page never shows a cast error to the person reading it.
+    if (!id) { setNoProject(true); setLoading(false); return; }
+    setNoProject(false);
+    const p = await sb.from("projects").select("id,product_name").eq("id", id).maybeSingle();
+    if (p.error) { setError("الخريطة مفتحتش — جرّب تحدّث الصفحة."); setLoading(false); return; }
+    if (!p.data) { setError("المشروع ده مش موجود أو مش من حقك تشوفه."); setLoading(false); return; }
     setProject(p.data as Project);
     const f = await sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source").eq("project_id", (p.data as Project).id);
     if (f.error) { setError(f.error.message); setLoading(false); return; }
@@ -96,7 +102,11 @@ function Graph() {
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="الخريطة مفتحتش">{error}</Banner> : null}
 
-          {loading ? (
+          {noProject ? (
+            <Card>
+              <ProjectPicker basePath="/graph" title="خريطة البرين" description="الخريطة بتتقرا لمشروع واحد. اختار المشروع وهتتفتح حقوله وكياناته." />
+            </Card>
+          ) : loading ? (
             <div style={{ display: "grid", gap: 10 }}>
               <Skeleton width="32%" height={14} />
               <Skeleton height={120} />
