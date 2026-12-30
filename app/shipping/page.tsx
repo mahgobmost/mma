@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 
 const GOVERNORATES = [
@@ -129,52 +130,66 @@ export default function ShippingPage() {
 
   return (
     <Shell title="الشحن والمحافظات">
-      <div style={{ display: "grid", gap: 14 }}>
-        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13, color: "#4b5563", alignItems: "baseline" }}>
-          <strong style={{ color: "#111827" }}>{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</strong>
-          {state === "ready" ? <span>· {priced.length} بسعر · {free.length} شحن مجاني · {missing} بدون سعر</span> : null}
-        </section>
-        <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.7, background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "10px 12px" }}>
-          <strong style={{ color: "#111827" }}>٠ ج = شحن مجاني.</strong> سيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
-        </p>
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية الأسعار فشلت: {error}</p> : null}
-        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
+      <PageHeader
+        eyebrow="التوصيل"
+        title="الشحن والمحافظات"
+        description="سعر التوصيل لكل محافظة، والمتجر بيقراه على طول بعد الحفظ."
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</Badge>
+          {state === "ready" ? <Badge tone="success">{priced.length} بسعر</Badge> : null}
+          {state === "ready" ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
+          {state === "ready" && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
+        </div>
+
+        <Banner tone="info" title="٠ ج = شحن مجاني">
+          سيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
+        </Banner>
+
+        {state === "error" ? <Banner tone="error" title="قراية الأسعار فشلت">{error}</Banner> : null}
+        {note ? <Banner tone={note.includes("فشل") || note.includes("مش رقم") ? "error" : "success"} onClose={() => setNote("")}>{note}</Banner> : null}
+
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "var(--space-2)" }}>
           {GOVERNORATES.map((gov) => {
             const raw = draft[gov] ?? "";
             const rate = readRate(raw);
-            const tone = raw === "" ? "#a11" : rate === 0 ? "#0b7a3b" : "#111827";
+            const tone = raw === "" ? "var(--error)" : rate === 0 ? "var(--success)" : "var(--text-primary)";
             return (
-              <li key={gov} style={{ display: "flex", alignItems: "center", gap: 8, background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "8px 10px", fontSize: 13, minWidth: 0 }} data-ship-row>
-                <span style={{ fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{gov}</span>
+              <li key={gov} data-ship-row style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "8px 10px", fontSize: "var(--text-13)", minWidth: 0 }}>
+                <span style={{ fontWeight: 600, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--text-primary)" }}>{gov}</span>
                 <input
                   value={raw}
                   onChange={(event) => setDraft((current) => ({ ...current, [gov]: event.target.value }))}
-                  style={{ ...FIELD, color: tone, fontWeight: 700 }}
+                  style={{ ...FIELD, color: tone, fontWeight: 600 }}
                   inputMode="numeric"
                   placeholder="بلا سعر"
                   aria-label={`سعر الشحن ${gov}`}
                   data-ship-input
                 />
-                <button type="button" onClick={() => setDraft((current) => ({ ...current, [gov]: "0" }))} style={{ ...CHIP, color: rate === 0 && raw !== "" ? "#0b7a3b" : "#374151", borderColor: rate === 0 && raw !== "" ? "#0b7a3b" : "#e5e7eb" }} data-ship-free>
+                <button
+                  type="button"
+                  onClick={() => setDraft((current) => ({ ...current, [gov]: "0" }))}
+                  style={{ ...CHIP, color: rate === 0 && raw !== "" ? "var(--success)" : "var(--text-secondary)", borderColor: rate === 0 && raw !== "" ? "var(--success)" : "var(--border-default)" }}
+                  data-ship-free
+                >
                   مجاني
                 </button>
               </li>
             );
           })}
         </ul>
+
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <button
-            type="button"
-            disabled={busy || !page}
-            onClick={() => void save()}
-            style={{ background: "#00163A", color: "#fff", border: "none", borderRadius: 10, padding: "11px 20px", fontSize: 14, fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy || !page ? 0.6 : 1 }}
-            data-ship-save
-          >
-            {busy ? "بيتحفظ…" : "حفظ أسعار الشحن"}
-          </button>
-          {note ? <span style={{ fontSize: 12.5, fontWeight: 700, color: note.includes("فشل") || note.includes("مش رقم") ? "#a11" : "#0b7a3b" }} data-ship-note>{note}</span> : null}
+          <span data-ship-save>
+            <Button loading={busy} disabled={!page} onClick={() => void save()}>حفظ أسعار الشحن</Button>
+          </span>
+          {note ? <span data-ship-note style={{ fontSize: "var(--text-xs)", color: note.includes("فشل") || note.includes("مش رقم") ? "var(--error)" : "var(--success)" }}>{note}</span> : null}
         </div>
-        <p style={{ fontSize: 12, color: "#6b7280" }}>السعر بيتغيّر في السلة والتشيك أوت فورًا بعد الحفظ، والأوردر لمحافظة بلا سعر بيترفض برسالة اسمها المحافظة.</p>
+        <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>
+          السعر بيتغيّر في السلة والدفع فورًا بعد الحفظ، والأوردر لمحافظة بلا سعر بيترفض برسالة اسمها المحافظة.
+        </p>
       </div>
     </Shell>
   );
