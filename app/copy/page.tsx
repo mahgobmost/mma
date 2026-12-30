@@ -17,6 +17,7 @@ function Copies() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
@@ -37,30 +38,80 @@ function Copies() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // One press writes the whole batch. The route works in windows (about ten copies inside its time
+  // budget and then answers with `remaining`), so the screen keeps asking until the number she typed
+  // is stored — «اضغط تاني» was the screen handing its own job back to her.
   async function generate() {
     const want = Math.max(1, Math.floor(Number(count) || 1));
-    setBusy(true); setError(null); setNote(null);
+    setBusy(true); setError(null); setNote(null); setProgress(null);
     try {
       const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token;
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
-      const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: want }) });
-      const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
-      if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
+      let stored = 0;
+      let written = 0;
+      let dropped = 0;
+      let failed = 0;
+      const warnings: string[] = [];
+      let rounds = 0;
+      // A ceiling on rounds so a model that keeps failing cannot spin here for ever.
+      while (stored < want && rounds < Math.ceil(want / 5) + 4) {
+        rounds += 1;
+        setProgress(`بيولّد… ${toArabicDigits(String(stored))} من ${toArabicDigits(String(want))}`);
+        const ask = Math.min(10, want - stored);
+        const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: ask }) });
+        const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
+        if (!res.ok || !body.ok) {
+          // Quota and provider refusals are answers, not blanks: they stop the loop and say why.
+          setError(sentence(body.code, body.message));
+          setProgress(null);
+          break;
+        }
+        stored += body.generated ?? 0;
+        written += body.generated ?? 0;
+        dropped += body.duplicates_dropped ?? 0;
+        failed += body.failed ?? 0;
+        for (const warning of body.warnings ?? []) if (!warnings.includes(warning)) warnings.push(warning);
+        if ((body.generated ?? 0) === 0) break;
+      }
+      setProgress(null);
       const parts = [
-        `طلبت ${toArabicDigits(String(body.requested ?? want))}`,
-        `اتولد ${toArabicDigits(String(body.generated ?? 0))}`,
-        `مكرر اتشال ${toArabicDigits(String(body.duplicates_dropped ?? 0))}`,
-        `فشل ${toArabicDigits(String(body.failed ?? 0))}`,
+        `طلبت ${toArabicDigits(String(want))}`,
+        `اتخزن ${toArabicDigits(String(stored))}`,
+        `مكرر اتشال ${toArabicDigits(String(dropped))}`,
+        `فشل ${toArabicDigits(String(failed))}`,
       ];
-      if (body.remaining) parts.push(`الباقي ${toArabicDigits(String(body.remaining))} — اضغط تاني`);
-      if (body.total_stored != null) parts.push(`المخزون كله ${toArabicDigits(String(body.total_stored))}`);
-      if ((body.warnings ?? []).length) parts.push(`تحذيرات: ${(body.warnings ?? []).join(" · ")}`);
+      if (stored < want) parts.push(`وقف عند ${toArabicDigits(String(stored))} — جرّب تاني لتكملة الباقي`);
+      if (warnings.length) parts.push(`تحذيرات: ${warnings.join(" · ")}`);
       setNote(parts.join(" · "));
       await load();
+    } catch (failure) {
+      setProgress(null);
+      setError(failure instanceof Error ? `النداء وقف: ${failure.message}` : "النداء وقف — مفيش رد من السيرفر.");
     } finally {
       setBusy(false);
     }
+  }
+
+  /** The batch as a file she can send: one copy per block, with its promise and the rule it broke. */
+  function download() {
+    const lines = rows.map((row, index) => {
+      const head = `## ${index + 1}. ${row.hook ?? ""}`;
+      const body = row.body ? `\n${row.body}` : "";
+      const cta = row.cta ? `\n**${row.cta}**` : "";
+      const promise = row.core_promise ? `\n\n_الوعد:_ ${row.core_promise}` : "";
+      const channel = row.channel ? ` · ${row.channel}` : "";
+      const broke = (row.violations ?? []).length ? `\n\n_مخالفات:_ ${(row.violations ?? []).join(" · ")}` : "";
+      return `${head}${channel}${body}${cta}${promise}${broke}`;
+    });
+    const file = `# الكوبيز — ${rows.length}\n\n${lines.join("\n\n")}\n`;
+    const blob = new Blob([file], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `copies-${rows.length}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   const clean = rows.filter((r) => (r.violations ?? []).length === 0).length;
@@ -92,6 +143,7 @@ function Copies() {
           ) : null}
           {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
           {note ? <Banner tone="success">{note}</Banner> : null}
+          {progress ? <Banner tone="info">{progress}</Banner> : null}
 
           {projectId ? (
             <Card title="ولّد دفعة جديدة" description="مفيش سقف — اكتب أي عدد، وكل كوبي بيتولد من جديد بزاوية وجمهور ونوع هوك مختلفين.">
@@ -105,6 +157,7 @@ function Copies() {
           {projectId ? (
             <Card
               title="الكوبيز المتخزنة"
+              actions={rows.length ? <Button kind="secondary" size="sm" onClick={download}>{`تنزيل ${toArabicDigits(String(rows.length))} كوبي`}</Button> : undefined}
               description={
                 rows.length
                   ? `${toArabicDigits(String(rows.length))} كوبي · ${toArabicDigits(String(clean))} عدّوا كل الفحوص · ${promises.size === 1 ? `${toArabicDigits(String(rows.length))} على وعد واحد` : `${toArabicDigits(String(promises.size))} وعود مختلفة`}`
