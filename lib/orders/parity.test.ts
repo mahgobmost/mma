@@ -34,9 +34,9 @@ describe("the strip", () => {
       "تم التوصيل",
       "تم إلغاء الطلب",
       "مرتجع من الشحن",
-      "العميل طلب الارجاع",
-      "جاري الارجاع",
-      "تم الارجاع",
+      "العميل طلب الإرجاع",
+      "جاري الإرجاع",
+      "تم الإرجاع",
     ]);
     expect(TABS.filter((tab) => tab.kind === "payment").map((tab) => tab.label)).toEqual([
       "في انتظار الدفع",
@@ -80,7 +80,7 @@ describe("reading a state a row already carries", () => {
 
   it("reads the Arabic labels the older rows were written with", () => {
     expect(orderStateOf("تم التسليم").label).toBe("تم التوصيل");
-    expect(orderStateOf("مرتجع").label).toBe("تم الارجاع");
+    expect(orderStateOf("مرتجع").label).toBe("تم الإرجاع");
   });
 
   it("shows an unknown state as written instead of dressing it as a known one", () => {

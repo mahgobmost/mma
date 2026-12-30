@@ -34,9 +34,9 @@ export const ORDER_STATES: OrderState[] = [
   { key: "delivered", label: "تم التوصيل", tone: "#0ABB45", measured: false },
   { key: "cancelled", label: "تم إلغاء الطلب", tone: "#BD1F13", measured: true },
   { key: "shipment_returned", label: "مرتجع من الشحن", tone: "#E8590C", measured: false },
-  { key: "return_requested", label: "العميل طلب الارجاع", tone: "#B45309", measured: false },
-  { key: "returning", label: "جاري الارجاع", tone: "#A57100", measured: false },
-  { key: "returned", label: "تم الارجاع", tone: "#BD1F13", measured: false },
+  { key: "return_requested", label: "العميل طلب الإرجاع", tone: "#B45309", measured: false },
+  { key: "returning", label: "جاري الإرجاع", tone: "#A57100", measured: false },
+  { key: "returned", label: "تم الإرجاع", tone: "#BD1F13", measured: false },
 ];
 
 export type PaymentState = { key: string; label: string; tone: string; measured: boolean };

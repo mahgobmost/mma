@@ -38,9 +38,9 @@ export const STATUS_LABELS: Record<CodStatus, string> = {
   delivered: "تم التوصيل",
   cancelled: "تم إلغاء الطلب",
   shipment_returned: "مرتجع من الشحن",
-  return_requested: "العميل طلب الارجاع",
-  returning: "جاري الارجاع",
-  returned: "تم الارجاع",
+  return_requested: "العميل طلب الإرجاع",
+  returning: "جاري الإرجاع",
+  returned: "تم الإرجاع",
 };
 
 /**
@@ -108,6 +108,7 @@ const ALIASES: Record<string, CodStatus> = {
   "مسلم": "delivered",
   returned: "returned",
   "مرتجع": "returned",
+  "تم الإرجاع": "returned",
   "تم الارجاع": "returned",
   refused: "returned",
   "مرفوض": "returned",
@@ -120,9 +121,9 @@ const ALIASES: Record<string, CodStatus> = {
   shipment_returned: "shipment_returned",
   "مرتجع من الشحن": "shipment_returned",
   return_requested: "return_requested",
-  "العميل طلب الارجاع": "return_requested",
+  "العميل طلب الإرجاع": "return_requested",
   returning: "returning",
-  "جاري الارجاع": "returning",
+  "جاري الإرجاع": "returning",
 };
 
 export function normalizeStatus(raw: string): CodStatus | null {
