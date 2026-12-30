@@ -25,9 +25,41 @@ export default function BuyForm({
   const [governorate, setGovernorate] = useState("");
   const [address, setAddress] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [coupon, setCoupon] = useState("");
+  const [couponNote, setCouponNote] = useState<string | null>(null);
+  const [discount, setDiscount] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState<{ number: string; total: number } | null>(null);
+
+  // A code is priced by the server, never here: the same rules that decide at submit decide here, so
+  // a total the shopper sees is a total the order will actually charge.
+  async function applyCoupon() {
+    if (!coupon.trim()) {
+      setDiscount(0);
+      setCouponNote(null);
+      return;
+    }
+    setChecking(true);
+    setCouponNote(null);
+    try {
+      const res = await fetch("/api/store/order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, productId, quantity, governorate, coupon, preview: true }),
+      });
+      const out = (await res.json()) as { ok?: boolean; discount?: number; total?: number; coupon?: string | null; message?: string };
+      if (!res.ok || !out.ok) throw new Error(out.message || "الكود مش مظبوط");
+      setDiscount(out.discount ?? 0);
+      setCouponNote(`الكود ${out.coupon} اتطبق — خصم ${out.discount} ${currency} · الإجمالي ${out.total} ${currency}`);
+    } catch (error) {
+      setDiscount(0);
+      setCouponNote(error instanceof Error ? error.message : "الكود مش مظبوط");
+    } finally {
+      setChecking(false);
+    }
+  }
 
   async function submit() {
     setBusy(true);
@@ -36,12 +68,12 @@ export default function BuyForm({
       const res = await fetch("/api/store/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity }),
+        body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon }),
       });
-      const out = (await res.json()) as { ok?: boolean; number?: string; total?: number; message?: string };
+      const out = (await res.json()) as { ok?: boolean; number?: string; total?: number; discount?: number; message?: string };
       if (!res.ok || !out.ok) throw new Error(out.message || "الأوردر ماتسجّلش");
       setDone({ number: out.number ?? "", total: out.total ?? 0 });
-      setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${out.total} ${currency}`);
+      setNote(`تم تسجيل الأوردر رقم ${out.number} — الإجمالي ${out.total} ${currency}${out.discount ? ` (بعد خصم ${out.discount} ${currency})` : ""}`);
     } catch (error) {
       setNote(error instanceof Error ? error.message : "الأوردر ماتسجّلش");
     } finally {
@@ -99,6 +131,26 @@ export default function BuyForm({
         "الكمية",
         <input type="number" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ ...input, width: 90 }} />,
       )}
+      <div style={{ display: "grid", gap: 6 }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            value={coupon}
+            onChange={(e) => setCoupon(e.target.value)}
+            placeholder="كود الخصم (لو معاكي)"
+            style={{ ...input, flex: 1, minWidth: 0 }}
+            aria-label="كود الخصم"
+          />
+          <button
+            type="button"
+            onClick={() => void applyCoupon()}
+            disabled={checking || price === null}
+            style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 700, fontSize: 14, cursor: checking ? "progress" : "pointer" }}
+          >
+            {checking ? "بنتأكد…" : "طبّقيه"}
+          </button>
+        </div>
+        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount > 0 ? "#0b7a3b" : "#a11" }}>{couponNote}</span> : null}
+      </div>
       <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: 12, border: 0, background: price === null ? "#9aa4b2" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 16, cursor: busy ? "progress" : "pointer" }}>
         {busy ? "بنسجّل…" : `اطلبي ${productName}`}
       </button>

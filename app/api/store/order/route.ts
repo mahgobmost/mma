@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, type ShippingRates } from "../../../../lib/store/slice";
+import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +31,17 @@ export async function POST(request: Request) {
   const governorate = String(body.governorate ?? "").trim();
   const address = String(body.address ?? "").trim();
   const quantity = Number(body.quantity ?? 1);
+  // A preview prices the order without placing it: the shopper types a code and sees the total before
+  // she commits, and nothing is written. The customer's own fields are only required to place it.
+  const preview = body.preview === true;
+  const couponInput = normalizeCode(String(body.coupon ?? ""));
   if (!slug || !productId) return fail(400, "missing_target", "مفيش متجر أو منتج في الطلب.");
-  if (!name || !phone || !governorate || !address) {
-    return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
+  if (!preview) {
+    if (!name || !phone || !governorate || !address) {
+      return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
+    }
+    if (!/^0?1[0-9]{9}$/.test(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط.");
   }
-  if (!/^0?1[0-9]{9}$/.test(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط.");
 
   const sb = publicReader();
   const page = await sb
@@ -62,6 +69,45 @@ export async function POST(request: Request) {
   const money = lineTotal(row.price === null ? null : Number(row.price), quantity, rates, governorate);
   if (!money.ok) return fail(money.code === "no_rate" ? 422 : 400, money.code, money.message);
 
+  // The code is resolved against this store only, matched without regard to letter case, and every
+  // rule that decides whether it may be used lives in lib/store/coupons so it can be tested without
+  // placing an order.
+  let coupon: CouponRow | null = null;
+  let discount = 0;
+  if (couponInput) {
+    const found = await sb
+      .from("coupons")
+      .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
+      .eq("workspace_id", store.workspace_id)
+      .ilike("code", couponInput)
+      .maybeSingle();
+    if (found.error) return fail(400, "coupon_read_failed", found.error.message);
+    coupon = (found.data as CouponRow | null) ?? null;
+    if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
+    const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
+    if (used.error) return fail(400, "coupon_read_failed", used.error.message);
+    const usedByPhone = phone
+      ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length
+      : 0;
+    const check = couponCheck(coupon, { goods: money.unit * Math.floor(quantity), shipping: money.shipping, now: new Date(), usedByPhone });
+    if (!check.ok) return fail(422, "coupon_refused", check.message);
+    discount = check.discount;
+  }
+  const total = money.total - discount;
+
+  if (preview) {
+    return NextResponse.json({
+      ok: true,
+      preview: true,
+      unit: money.unit,
+      shipping: money.shipping,
+      quantity: Math.floor(quantity),
+      discount,
+      total,
+      coupon: coupon?.code ?? null,
+    });
+  }
+
   const inserted = await sb
     .from("landing_orders")
     .insert({
@@ -74,8 +120,10 @@ export async function POST(request: Request) {
       phone,
       governorate,
       address,
-      bundle: `${row.name} × ${quantity}`,
-      total: money.total,
+      // The code travels with the order's own line, so the merchant reading the order sees which code
+      // paid part of it without opening a second screen.
+      bundle: `${row.name} × ${quantity}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
+      total,
       status: "new",
     })
     .select("id")
@@ -84,13 +132,28 @@ export async function POST(request: Request) {
   // screen says the order did not go through without leaking the schema.
   if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   const id = (inserted.data as { id?: string } | null)?.id ?? null;
+  // A redemption is written only after the order exists: a counter that moved without an order is a
+  // number nobody can explain. The counter is then raised to match, so the merchant's list agrees
+  // with the rows.
+  if (coupon && id) {
+    await sb.from("coupon_redemptions").insert({
+      coupon_id: coupon.id,
+      workspace_id: store.workspace_id,
+      order_id: id,
+      phone: phone || null,
+      amount: discount,
+    });
+    await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
+  }
   return NextResponse.json({
     ok: true,
     orderId: id,
     number: id ? id.slice(0, 8) : null,
     unit: money.unit,
     shipping: money.shipping,
-    total: money.total,
+    total,
+    discount,
+    coupon: coupon?.code ?? null,
     quantity: Math.floor(quantity),
     product: row.name,
   });
