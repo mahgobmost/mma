@@ -151,7 +151,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
                   if (!fresh) return null;
                   return (
-                    <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.ink, color: theme.paper, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>New</span>
+                    <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.accent, color: theme.accentInk, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>New</span>
                   );
                 })()}
 

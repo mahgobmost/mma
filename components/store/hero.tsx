@@ -46,7 +46,7 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
     // Full-bleed: the band runs edge to edge, and only its words and picture sit in the content
     // column. An inset band floating in the middle with white strips beside it reads as a mistake.
     return (
-      <section style={{ background: theme.ink, color: theme.accentInk }}>
+      <section style={{ background: theme.accent, color: theme.accentInk }}>
         <div style={{ ...container(theme), paddingTop: sectionPad(), paddingBottom: sectionPad() }}>
           <div style={{ display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", alignItems: "center" }}>
             <div>
