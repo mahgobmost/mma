@@ -124,7 +124,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
             <Row
               theme={theme}
               label="تاريخ الطلب"
-              value={when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) : "—"}
+              value={when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }) : "—"}
             />
           </div>
         </div>
