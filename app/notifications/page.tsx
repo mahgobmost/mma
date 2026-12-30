@@ -8,6 +8,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { PushToggle } from "@/components/push-toggle";
+import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
 
 type Notification = {
   id: string;
@@ -76,25 +77,68 @@ function Feed() {
 
   return (
     <Shell title="الإشعارات">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      <PushToggle />
-      <p className="mb-3 text-xs text-muted">{rows.length} إشعار · {unread} مش مقروء</p>
-      {rows.length === 0 && <p className="text-sm text-muted">مفيش إشعارات لسه. أول ما مرحلة تتوقف أو تستنى اعتمادك هتلاقيها هنا.</p>}
-      <div className="space-y-3">
-        {rows.map((row) => (
-          <article key={row.id} className="border border-line p-3" data-unread={row.status !== "read" ? "true" : "false"}>
-            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold">{row.title}</h2>
-              <span className="text-xs text-muted">{when(row.created_at)} · {EVENT_LABEL[row.event] ?? row.event}</span>
-            </div>
-            {row.body && <p className="mb-2 text-sm">{row.body}</p>}
-            {row.status !== "read" ? (
-              <button onClick={() => markRead(row.id)} disabled={busy !== null} className="btn btn-quiet">علّمه كمقروء</button>
-            ) : (
-              <span className="text-xs text-muted">مقروء</span>
-            )}
-          </article>
-        ))}
+      <PageHeader
+        eyebrow="التنبيهات"
+        title="الإشعارات"
+        description="اللي حصل وانت مش قاعد: مرحلة اتوقفت، اعتماد مستني، أو تشغيل خلص."
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{rows.length} إشعار</Badge>
+          <Badge tone={unread ? "warning" : "success"}>{unread ? `${unread} مش مقروء` : "كله مقروء"}</Badge>
+          <span style={{ marginInlineStart: "auto" }}><PushToggle /></span>
+        </div>
+
+        {error ? <Banner tone="error" title="قراية الإشعارات فشلت">{error}</Banner> : null}
+
+        {rows.length === 0 && !error ? (
+          <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)" }}>
+            <EmptyState
+              art="generic"
+              title="مفيش إشعارات لسه"
+              description="أول ما مرحلة تتوقف أو تستنى اعتمادك هتلاقيها هنا بوقتها."
+            />
+          </div>
+        ) : null}
+
+        <div style={{ display: "grid", gap: "var(--space-3)" }}>
+          {rows.map((row) => {
+            const isUnread = row.status !== "read";
+            return (
+              <article
+                key={row.id}
+                className="kit-card"
+                data-unread={isUnread ? "true" : "false"}
+                style={{
+                  background: "var(--surface-card)",
+                  border: `1px solid ${isUnread ? "var(--accent-line)" : "var(--border-hair)"}`,
+                  borderRadius: "var(--radius-card)",
+                  boxShadow: "var(--shadow-card)",
+                  padding: "var(--space-4)",
+                  display: "grid",
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", justifyContent: "space-between" }}>
+                  <h2 style={{ margin: 0, fontFamily: "var(--font-heading)", fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8 }}>
+                    {isUnread ? <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: "var(--accent-solid)", display: "inline-block" }} /> : null}
+                    {row.title}
+                  </h2>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(row.created_at)} · {EVENT_LABEL[row.event] ?? row.event}</span>
+                </div>
+                {row.body ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{row.body}</p> : null}
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  {isUnread ? (
+                    <Button kind="secondary" size="sm" loading={busy === row.id} onClick={() => void markRead(row.id)}>علّمه كمقروء</Button>
+                  ) : (
+                    <Badge tone="neutral">مقروء</Badge>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </Shell>
   );
