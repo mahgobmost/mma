@@ -44,6 +44,8 @@ type Order = {
   payment_status: string | null;
   total: number | null;
   shipping: number | null;
+  quantity: number | null;
+  unit_price: number | null;
   notes: string | null;
   notes_shared: boolean | null;
   spam_at: string | null;
@@ -89,7 +91,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -283,7 +285,12 @@ function OrderPage() {
   // The subtotal is only arithmetic on two recorded numbers. When the shipping was never recorded the
   // split is unknown, so the products line shows the total and the shipping row says so.
   const subtotal = order && order.total !== null && order.shipping !== null ? order.total - order.shipping : order?.total ?? null;
-  const itemCount = order?.bundle ? 1 : order ? 1 : 0;
+  // The line is the order's own parts: what one unit cost times how many went out. When the order
+  // never recorded its parts (the older rows), the line falls back to one unit at the recorded sum
+  // instead of inventing a price per piece.
+  const units = order?.quantity && order.quantity >= 1 ? Math.floor(order.quantity) : 1;
+  const unitPrice = order?.unit_price ?? null;
+  const itemCount = order ? units : 0;
 
   return (
     <AuthGuard>
@@ -405,7 +412,9 @@ function OrderPage() {
                     <div className="eo-d-line">
                       <span className="eo-d-thumb" aria-hidden>{(order.bundle || "طلب من صفحة الهبوط").trim().charAt(0)}</span>
                       <span className="eo-d-line-name">{order.bundle || "طلب من صفحة الهبوط"}</span>
-                      <span className="eo-d-line-qty">1 × {amountCell(subtotal)}</span>
+                      <span className="eo-d-line-qty">
+                        {units} × {amountCell(unitPrice ?? subtotal)}
+                      </span>
                       <span className="eo-d-line-total">{amountCell(order.total)}</span>
                     </div>
                   </section>
