@@ -843,7 +843,7 @@ const EO_CSS = `
 .eo-note { margin: 0; padding: 8px 12px; font-size: 12.5px; color: #616161; }
 .eo-error { margin: 0; color: #BD1F13; font-size: 13px; }
 .eo-tablewrap { overflow-x: auto; }
-.eo-table { width: 100%; min-width: 1118px; border-collapse: collapse; table-layout: fixed; }
+.eo-table { width: 100%; min-width: 1110px; border-collapse: collapse; table-layout: fixed; }
 .eo-sort { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; padding: 0; display: inline-flex; align-items: center; gap: 4px; }
 .eo-table thead th { background: #F7F9FB; color: #616161; font-size: 12px; font-weight: 600; height: 35px; padding: 6px 12px; text-align: right; border-bottom: 1px solid #E3E8EF; white-space: nowrap; }
 .eo-table tbody td { height: 60px; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #E3E8EF; vertical-align: middle; }
@@ -852,7 +852,7 @@ const EO_CSS = `
 .eo-c-check { width: 44px; }
 .eo-c-id { width: 96px; }
 .eo-c-client { width: 240px; }
-.eo-c-addr { width: 194px; }
+.eo-c-addr { width: 186px; }
 .eo-c-total { width: 88px; font-weight: 600; }
 .eo-c-pay { width: 124px; }
 .eo-c-status { width: 128px; }
