@@ -290,7 +290,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
         <div className="kit-page-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {/* On a phone the actions take the full width under the description: a thumb reaching the far
               side of a 390 screen for a lone button is the one thing this header should not ask. */}
-          <style>{`@media (max-width: 640px){.kit-page-actions{width:100%}.kit-page-actions>*{flex:1 1 100%}}`}</style>
+          <style>{`@media (max-width: 640px){.kit-page-actions{width:100%}.kit-page-actions>*{flex:1 1 100%;display:block}.kit-page-actions>*>button,.kit-page-actions>button{width:100%}}`}</style>
           {actions}
         </div>
       ) : null}
