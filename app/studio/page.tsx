@@ -930,21 +930,15 @@ export default function StudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
 
-  // Any change to the settings or the copies is unsaved work, and the bar says so until a save
-  // answers. It compares the same string the save records, so it cannot disagree with itself.
-  useEffect(() => {
-    const now = JSON.stringify({ values, instances });
-    if (!lastSavedRef.current) lastSavedRef.current = now;
-    setDirty(now !== lastSavedRef.current);
-  }, [values, instances]);
-
   const commit = (next: Values) => {
     setHistory((h) => [...h.slice(-49), values]);
     setFuture([]);
     setValues(next);
+    setDirty(true);
   };
 
   const undo = () => {
+    setDirty(true);
     setHistory((h) => {
       if (!h.length) return h;
       const previous = h[h.length - 1]!;
@@ -955,6 +949,7 @@ export default function StudioPage() {
   };
 
   const redo = () => {
+    setDirty(true);
     setFuture((f) => {
       if (!f.length) return f;
       const [next, ...rest] = f;
@@ -1301,6 +1296,7 @@ export default function StudioPage() {
     }
     const stamp = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
     setSaved(stamp);
+    setDirty(false);
     lastSavedRef.current = JSON.stringify({ values, instances });
     setSaveNote(`اتحفظ · ${stamp}`);
     if (!sourceId) {
