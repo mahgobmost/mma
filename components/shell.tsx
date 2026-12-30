@@ -61,7 +61,7 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
       // these screens; the other twelve can wait until she does.
       prefetch={false}
       className="block rounded-xl px-3 py-2 text-sm transition-colors"
-      style={active ? { background: "var(--sidebar-accent, #ffffff12)", fontWeight: 600, color: "var(--sidebar-accent-foreground, #ffffff)" } : { color: "var(--sidebar-foreground, #d5d8dc)" }}
+      style={active ? { background: "var(--sidebar-accent, #ffffff12)", fontWeight: 600, color: "var(--sidebar-accent-foreground, #ffffff)" } : { color: "var(--sidebar-foreground, #d5d8dc)", opacity: 0.8 }}
     >
       {item.label}
     </Link>
@@ -116,7 +116,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       }
     >
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block" style={{ borderLeftWidth: 1, background: "var(--sidebar, #070a10)", color: "var(--sidebar-foreground, #d5d8dc)", borderLeft: "1px solid var(--sidebar-border, #ffffff17)" }}>
+        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ borderLeftWidth: 1, background: "var(--sidebar, #070a10)", color: "var(--sidebar-foreground, #d5d8dc)", borderLeft: "1px solid var(--sidebar-border, #ffffff17)" }}>
           {rail()}
         </aside>
 
