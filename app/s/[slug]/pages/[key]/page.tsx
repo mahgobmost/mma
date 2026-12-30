@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePath } from "../../../../../lib/store/slice";
+import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { STORE_PAGE_KEYS, isStorePageKey, storePageText, storePageTitle } from "../../../../../lib/store/pages";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../../components/store/shell";
@@ -54,7 +55,7 @@ export default async function StoreOwnPage({ params }: { params: Promise<{ slug:
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-      <main style={{ flex: 1, maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <main style={{ flex: 1, maxWidth: TEXT_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>{brand}</Eyebrow>
           <h1 style={{ margin: "10px 0 0", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>

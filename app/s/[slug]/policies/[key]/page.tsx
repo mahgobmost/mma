@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePath } from "../../../../../lib/store/slice";
+import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { isPolicyKey, policyList, policyText, policyTitle } from "../../../../../lib/store/policies";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../../components/store/shell";
@@ -42,7 +43,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-      <main style={{ flex: 1, maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <main style={{ flex: 1, maxWidth: TEXT_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>سياسات المتجر</Eyebrow>
           <h1 style={{ margin: "10px 0 0", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
@@ -51,7 +52,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
         </section>
         <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "minmax(0, 1fr)" }}>
           {body.split(/\n{2,}/).map((paragraph, index) => (
-            <p key={index} style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.ink, maxWidth: 720 }}>
+            <p key={index} style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.ink }}>
               {paragraph}
             </p>
           ))}

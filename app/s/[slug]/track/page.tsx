@@ -4,6 +4,7 @@
 // the route behind it; this page only knows the store's name and look.
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../lib/landing/public-reader";
+import { FORM_PAGE_MAX } from "../../../../lib/store/widths";
 import { applyOverrides, sectionPad, themeById } from "../../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../../components/store/shell";
 import { TrackForm } from "../../../../components/store/track-form";
@@ -32,7 +33,7 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-      <main style={{ flex: 1, maxWidth: 640, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <main style={{ flex: 1, maxWidth: FORM_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>{brand}</Eyebrow>
           <h1 style={{ margin: "10px 0 8px", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
