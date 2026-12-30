@@ -897,7 +897,9 @@ const EO_CSS = `
   .eo-tabcard { flex-wrap: wrap; }
   .eo-filter { order: 2; width: 100%; }
   /* The panel takes the width its fields need and never wider than the screen. */
-  .eo-pop-filter { width: max-content; max-width: calc(100vw - 24px); }
+  /* The panel sizes to its fields and stops at the width of the row it hangs from, so it can never
+     stick out past the screen edge. */
+  .eo-pop-filter { width: max-content; max-width: 100%; }
   .eo-search { flex: 1; min-width: 0; }
   .eo-head-actions { width: 100%; }
   /* A phone gets a card per order, not a nine-column sheet she has to drag sideways: who and where the
