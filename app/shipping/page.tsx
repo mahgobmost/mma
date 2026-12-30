@@ -135,8 +135,7 @@ export default function ShippingPage() {
           {state === "ready" ? <span>· {priced.length} بسعر · {free.length} شحن مجاني · {missing} بدون سعر</span> : null}
         </section>
         <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.7, background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "10px 12px" }}>
-          <strong style={{ color: "#111827" }}>٠ ج = شحن مجاني، وهو الافتراضي.</strong> لو سعر المنتجات شامل التوصيل، سيبيه ٠ وخلاص.
-          اكتبي رقم لأي محافظة تحبي تحسبي عليها شحن، وسيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض برسالة اسمها.
+          <strong style={{ color: "#111827" }}>٠ ج = شحن مجاني.</strong> سيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
         </p>
         {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية الأسعار فشلت: {error}</p> : null}
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>

@@ -117,7 +117,7 @@ const ALIASES: Record<string, CodStatus> = {
   "ملغي": "cancelled",
   "ملغى": "cancelled",
   "تم إلغاء الطلب": "cancelled",
-  "تم الغاء الطلب": "cancelled",
+  "تم إلغاء الطلب": "cancelled",
   shipment_returned: "shipment_returned",
   "مرتجع من الشحن": "shipment_returned",
   return_requested: "return_requested",

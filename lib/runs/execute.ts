@@ -601,7 +601,7 @@ const COPY_VOICE_RULES = [
   // The list the checker enforces, verbatim: a prompt that names fewer words than the gate refuses
   // is a prompt that sends the model into a retry it cannot win.
   `- ممنوع: ${MSA_MARKERS.join(" · ")}.`,
-  "- استخدم: خدي · اطلبي · بتدوري · دلوقتي · شوف · جرب · تعالى · معاك · ليك.",
+  "- استخدم: خدي · اطلبي · بتدوري · دلوقتي · شوف · جرب · تعإلى · معاك · ليك.",
   "- كل حقل نصي نص عادي جاهز للقراءة: ممنوع تحط كائن JSON جوه recommendations أو body.",
   "- الإعلان يتكتب سطر تحت سطر (هوك / جسم / دليل / طلب)، مش كائن مفاتيح.",
   // One shape, said once. This line used to ask for a JSON object per row while the shared table

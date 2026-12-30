@@ -572,8 +572,8 @@ function OrderPage() {
                       </div>
                       <div className="eo-d-row"><span className="eo-d-k">الوقت المستغرق في الشراء</span><span className="eo-d-v">{durationLabel(order.session_seconds)}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">عدد الجلسات</span><span className="eo-d-v">{order.sessions ?? NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">اول زيارة في</span><span className="eo-d-v">{order.first_seen_at ? sessionStamp(order.first_seen_at) : NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">اول طلب في</span><span className="eo-d-v">{sessionStamp(order.created_at)}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">أول زيارة في</span><span className="eo-d-v">{order.first_seen_at ? sessionStamp(order.first_seen_at) : NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">أول طلب في</span><span className="eo-d-v">{sessionStamp(order.created_at)}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">الصفحات التي زارها</span><span className="eo-d-v">{NOT_RECORDED}</span></div>
                     </div>
                   </section>

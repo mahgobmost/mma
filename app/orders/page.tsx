@@ -305,14 +305,14 @@ function OrdersDesk() {
           <h1>الطلبات</h1>
           {/* Hidden 2026-12-30 (cleanup #1): it described what the tabs and the row click already do.
               Restore by setting SHOW_PAGE_NOTE to true. */}
-          {SHOW_PAGE_NOTE && <p>يمكنك التحكم في طلباتك وفلترتها حسب الحالة و يمكنك عرض اي طلب بالضغط عليه وتعديل حالته.</p>}
+          {SHOW_PAGE_NOTE && <p>يمكنك التحكم في طلباتك وفلترتها حسب الحالة و يمكنك عرض أي طلب بالضغط عليه وتعديل حالته.</p>}
         </div>
         <div className="eo-head-actions">
           <button type="button" className="eo-btn eo-btn-ghost" onClick={exportCsv} disabled={rows.length === 0}>
             <ExportIcon /> تصدير
           </button>
           <Link href="/orders/new" className="eo-btn eo-btn-dark">
-            <PlusIcon /> أنشاء طلب
+            <PlusIcon /> إنشاء طلب
           </Link>
         </div>
       </header>
