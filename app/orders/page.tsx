@@ -924,7 +924,9 @@ const EO_CSS = `
   /* A phone gets a card per order, not a nine-column sheet she has to drag sideways: who and where the
      order stands on one line, which order and how much on the next. */
   .eo-tablewrap { overflow: visible; }
-  .eo-table { display: block; min-width: 0; }
+  /* The nine-column sheet sets its min-width inline, and an inline style outranks this block:
+     the phone kept an 882px table and the empty row centred itself off screen. */
+  .eo-table { display: block; min-width: 0 !important; }
   /* The empty row is one cell spanning nine columns on a desk; inside the phone card grid it landed
      in the 28px checkbox column and read as a broken column. Give it the full card. */
   .eo-table td.eo-empty { grid-column: 1 / -1; height: auto; padding: 28px 0; }
