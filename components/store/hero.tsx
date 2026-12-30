@@ -57,6 +57,12 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
 .st-hero-photo{animation:st-hero-drift 20s ease-in-out infinite alternate;will-change:transform}
 @keyframes st-hero-drift{from{transform:scale(1.06) translate3d(0,0,0)}to{transform:scale(1) translate3d(-1%,-.6%,0)}}
 @media(prefers-reduced-motion:reduce){.st-hero-photo{animation:none}}
+/* On a phone the band is the first thing a shopper sees after the header, so it carries its words
+   nearer the bottom edge: a tall empty dark strip above the shelf reads as a banner that failed. */
+@media(max-width:640px){
+  .st-hero-band{min-height:clamp(340px,52vh,520px)!important;padding-bottom:22px!important}
+  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!important}
+}
 `}</style>
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -76,6 +82,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           }}
         />
         <div
+          className="st-hero-band"
           style={{
             ...container(theme),
             position: "relative",

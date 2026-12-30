@@ -20,6 +20,11 @@ export type ShelfProduct = {
   currency: string | null;
   image_url: string | null;
   created_at?: string | null;
+  /** The group the product sits in. It is the card's one quiet line, the way the reference shop prints a fit. */
+  collection?: string | null;
+  /** Only when the shop actually holds ratings: an invented star row is worse than none. */
+  rating?: number | null;
+  rating_count?: number | null;
 };
 
 export function Shelf({
@@ -66,9 +71,18 @@ export function Shelf({
                     </div>
                   )}
                 </div>
-                <div style={{ padding: "10px 0 0" }}>
+                {/* Under the picture, the reference shop's own four rows and nothing else: the name,
+                    the group as a quiet sub-line, the price, and the rating only when the shop holds one. */}
+                <div className="st-tile-body">
                   <strong className="st-tile-name st-display">{product.name}</strong>
+                  {product.collection ? <span className="st-tile-sub">{product.collection}</span> : null}
                   <span className="st-tile-price st-num">{shown === null ? "Price not set" : egp(shown, product.currency ?? "EGP")}</span>
+                  {typeof product.rating === "number" && product.rating > 0 ? (
+                    <span className="st-tile-rating st-num">
+                      <span className="st-tile-rating-value">{product.rating.toFixed(1)}</span>
+                      {product.rating_count ? <span className="st-tile-rating-count">({product.rating_count})</span> : null}
+                    </span>
+                  ) : null}
                 </div>
               </Link>
             </li>

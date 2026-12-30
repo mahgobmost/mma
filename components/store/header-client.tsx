@@ -93,7 +93,7 @@ export default function StoreHeaderBar({
 .st-page .st-num{font-family:var(--st-num);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
 .st-page p,.st-page li{text-wrap:pretty}
 .st-page h1,.st-page h2,.st-page h3{text-wrap:balance;overflow-wrap:break-word}
-.st-header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--st-card) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .18s ease}
+.st-header{position:sticky;top:0;z-index:40;background:var(--st-card);border-bottom:1px solid transparent;transition:border-color .18s ease}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
 .st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:67px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .st-side{display:flex;align-items:center;gap:2px}
@@ -137,15 +137,20 @@ export default function StoreHeaderBar({
 /* The quick add sits on the picture and is always there: a white pill with dark type, the way the
    reference shop does it. Hover only lifts it a little — it never appears out of nothing, because a
    button that only exists on a mouse is a button half the shoppers never see. */
-.st-tile-add{position:absolute;inset-inline:10px;bottom:10px;transition:transform .2s ease}
-.st-tile-add .st-quickadd{background:#fff;color:#151515;border:0;min-height:38px;font-size:10px;letter-spacing:2px}
+.st-tile-add{position:absolute;inset-inline:12px;bottom:12px;transition:transform .2s ease}
+.st-tile-add .st-quickadd{background:#fff;color:#151515;border:0;min-height:40px;height:40px;padding:0 10px;border-radius:999px;font-size:10px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
 .st-tile-add .st-quickadd:hover{background:#fff;transform:none;opacity:.9}
 .st-tile:hover .st-tile-add{transform:translateY(-2px)}
-@media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:8px;bottom:8px;width:36px}
+@media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:10px;bottom:10px;width:36px}
 .st-tile-add .st-quickadd{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;font-size:0;background:#fff;color:#151515;box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .st-tile-add .st-quickadd::before{content:"+";font-size:18px;font-weight:600;letter-spacing:0}}
-.st-tile-name{display:block;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-tile-price{display:block;font-size:12px;font-weight:700;letter-spacing:.48px;margin-top:4px;font-variant-numeric:tabular-nums}
+.st-tile-body{padding:10px 0 0;text-align:center}
+.st-tile-name{display:block;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:15px;color:#151515;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:rgba(21,21,21,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-tile-price{display:block;font-size:12px;font-weight:700;letter-spacing:.48px;line-height:15px;margin-top:5px;color:#151515;font-variant-numeric:tabular-nums}
+.st-tile-rating{display:inline-flex;align-items:baseline;gap:3px;margin-top:8px;font-size:12px;line-height:12px}
+.st-tile-rating-value{font-weight:600;color:#151515}
+.st-tile-rating-count{font-weight:400;color:rgba(21,21,21,.55)}
 @media(prefers-reduced-motion:reduce){.st-tile-media img{transition:none}.st-tile:hover .st-tile-media img{transform:none}}
 .st-card-body{padding:9px 2px 0}
 .st-card:hover .st-card-name{color:var(--st-accent)}

@@ -151,8 +151,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                 <li key={tile.name}>
                   <Link href={storePath(slug, `collection/${encodeURIComponent(tile.name)}`)} style={{ display: "block", position: "relative", overflow: "hidden", textDecoration: "none", color: "#fff" }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={tile.image} alt={tile.name} style={{ width: "100%", height: "clamp(220px, 30vw, 340px)", objectFit: "cover", display: "block" }} />
-                    <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(58,22,36,.72), rgba(58,22,36,.08))" }} />
+                    <img src={tile.image} alt={tile.name} loading="lazy" decoding="async" style={{ width: "100%", height: "clamp(220px, 30vw, 340px)", objectFit: "cover", objectPosition: "center", display: "block" }} />
+                    {/* A light wash, not a wall: the picture stays readable and the label keeps its
+                        contrast from the bottom edge alone. */}
+                    <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(194,24,91,.28), rgba(194,24,91,.04) 55%, rgba(194,24,91,0))" }} />
                     <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, display: "grid", gap: 4 }}>
                       <span style={{ fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
                       <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", opacity: 0.85 }}>{tile.count} {tile.count === 1 ? "product" : "products"}</span>
