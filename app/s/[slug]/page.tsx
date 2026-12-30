@@ -55,6 +55,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const rows = (products.data ?? []) as ProductRow[];
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
+  const writtenHero = (store.body.options as { hero?: { headline?: unknown } } | undefined)?.hero;
+  const heroHeadline = typeof writtenHero?.headline === "string" && writtenHero.headline.trim() ? writtenHero.headline.trim() : brand;
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
   const places = shippingPlaces(shipping);
@@ -80,7 +82,15 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} />
       <StorePixels pixels={await storePixels(slug)} />
-      <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
+      <StoreHero
+        brand={brand}
+        // The banner's own headline, when the merchant wrote one; otherwise the brand. The page's
+        // headline is a title for the shop as a whole ("403 test page"), not a line to sell with.
+        headline={heroHeadline}
+        theme={theme}
+        products={rows}
+        line={heroLine}
+      />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The opening screen, in the composition this theme asks for. It sits outside <main> so a
             band theme can run edge to edge instead of floating in white strips. */}

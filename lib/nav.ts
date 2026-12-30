@@ -125,10 +125,14 @@ export function tabsFor(pathname: string): Array<{ href: string; label: string; 
   }));
 }
 
-// The rail, the way a merchant reads a shop: eight shelves with a title each, every screen on a shelf.
-// A page that exists and is not here is a page nobody finds — the list below is the whole app.
+// The rail, the way a merchant reads a shop: five shelves with a title each, and one folded «متقدم»
+// shelf for the screens an operator opens on purpose and a merchant never needs.
+//
+// Every screen still exists and still has a URL — what changed is which ones are in the merchant's
+// way. A page that exists and is not on a shelf is a page nobody finds, so nothing was deleted: the
+// second half of this file is the same list, folded.
 export type NavItem = { href: string; label: string };
-export type NavGroup = { title: string; items: NavItem[] };
+export type NavGroup = { title: string; items: NavItem[]; advanced?: boolean };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -139,50 +143,61 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/carts", label: "السلال المتروكة" },
       { href: "/cod", label: "الدفع عند الاستلام" },
       { href: "/customers", label: "العملاء" },
-      { href: "/approvals", label: "الموافقات" },
     ],
   },
   {
-    title: "المنتجات",
+    title: "المتجر",
     items: [
       { href: "/products", label: "المنتجات" },
       { href: "/collections", label: "المجموعات" },
       { href: "/shipping", label: "الشحن والمحافظات" },
       { href: "/coupons", label: "الكوبونات" },
-    ],
-  },
-  {
-    title: "المحتوى",
-    items: [
-      { href: "/pages", label: "الصفحات واللاندنج" },
       { href: "/store-pages", label: "صفحات المتجر" },
-      { href: "/landing", label: "اللاندنج" },
     ],
   },
   {
-    title: "التصميم والثيمات",
+    title: "المحتوى والتسويق",
     items: [
       { href: "/studio", label: "المحرر" },
       { href: "/themes", label: "الثيمات والقوالب" },
-      { href: "/outputs", label: "المخرجات" },
-    ],
-  },
-  {
-    title: "التسويق والكوبي",
-    items: [
       { href: "/brand", label: "البراند برين" },
       { href: "/copy", label: "توليد الكوبي" },
       { href: "/campaign", label: "الحملات" },
-      { href: "/distribution", label: "التوزيع" },
+    ],
+  },
+  {
+    title: "التقارير",
+    items: [
+      { href: "/bi", label: "التحليلات" },
+      { href: "/kpi", label: "المؤشرات" },
+      { href: "/report", label: "تقرير المشروع" },
+      { href: "/ceo", label: "نظرة المدير" },
+      { href: "/experiments", label: "الاختبارات" },
+    ],
+  },
+  {
+    title: "الإعدادات",
+    items: [
+      { href: "/settings", label: "الإعدادات" },
+      { href: "/team", label: "الفريق والأدوار" },
+      { href: "/notifications", label: "الإشعارات" },
+      { href: "/plugins", label: "التكاملات" },
+      { href: "/org", label: "المؤسسة" },
+    ],
+  },
+  {
+    // Folded by default: everything that is a tool rather than a shop screen.
+    title: "متقدم",
+    advanced: true,
+    items: [
+      { href: "/approvals", label: "الموافقات" },
+      { href: "/pages", label: "الصفحات واللاندنج" },
+      { href: "/landing", label: "اللاندنج" },
+      { href: "/outputs", label: "المخرجات" },
       { href: "/ask", label: "اسأل البرين" },
       { href: "/graph", label: "خريطة البرين" },
       { href: "/company", label: "ذاكرة الشركة" },
       { href: "/assets", label: "الأصول" },
-    ],
-  },
-  {
-    title: "التشغيل",
-    items: [
       { href: "/run", label: "التشغيل" },
       { href: "/runs", label: "الرنات" },
       { href: "/queue", label: "الطابور" },
@@ -193,42 +208,21 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/builder", label: "باني الوكيل" },
       { href: "/playground", label: "الملعب" },
       { href: "/peers", label: "الأقران" },
-    ],
-  },
-  {
-    title: "التحليلات",
-    items: [
-      { href: "/bi", label: "التحليلات" },
-      { href: "/kpi", label: "المؤشرات" },
-      { href: "/report", label: "تقرير المشروع" },
-      { href: "/ceo", label: "نظرة المدير" },
-      { href: "/experiments", label: "الاختبارات" },
       { href: "/benchmarks", label: "المقارنات" },
-    ],
-  },
-  {
-    title: "المشاريع",
-    items: [
       { href: "/projects", label: "المشاريع" },
       { href: "/project", label: "محرر البراند برين" },
       { href: "/plan", label: "خطة المشروع" },
       { href: "/decisions", label: "القرارات" },
       { href: "/clients", label: "العملاء (الحسابات)" },
-    ],
-  },
-  {
-    title: "الإعدادات",
-    items: [
-      { href: "/settings", label: "الإعدادات" },
       { href: "/onboarding", label: "البداية" },
-      { href: "/team", label: "الفريق والأدوار" },
+      { href: "/distribution", label: "التوزيع" },
       { href: "/security", label: "الأمان" },
       { href: "/audit", label: "سجل التدقيق" },
-      { href: "/notifications", label: "الإشعارات" },
-      { href: "/plugins", label: "التكاملات" },
       { href: "/flags", label: "المفاتيح" },
-      { href: "/org", label: "المؤسسة" },
       { href: "/obs", label: "الرصد" },
     ],
   },
 ];
+
+/** The screens on the merchant's five shelves, without the folded tool shelf. */
+export const NAV_PRIMARY_COUNT = NAV_GROUPS.filter((group) => !group.advanced).reduce((total, group) => total + group.items.length, 0);

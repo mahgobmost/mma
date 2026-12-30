@@ -159,6 +159,11 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   // that stopped. Read once on mount and on each navigation, not polled.
   const [counts, setCounts] = useState<{ approvals: number; failed: number }>({ approvals: 0, failed: 0 });
   const [folded, setFolded] = useState<Record<string, boolean>>({});
+  // The shelf the screen belongs to is the one that starts open; the rest stay folded, so the rail is
+  // five titles and one open list instead of thirty links at once.
+  const activeShelf =
+    NAV_GROUPS.find((group) => group.items.some((item) => isStage(pathname, item.href) || pathname === item.href || pathname.startsWith(`${item.href}/`)))?.title ??
+    (NAV_GROUPS[0]?.title ?? "");
 
   const rail = (onNavigate?: () => void, showBrand = true) => (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
@@ -205,7 +210,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
             ? group.items.filter((item) => `${item.label} ${item.href}`.includes(query.trim()))
             : group.items;
           if (items.length === 0) return null;
-          const open = query.trim() ? true : (folded[group.title] ?? true);
+          const open = query.trim() ? true : (folded[group.title] ?? group.title === activeShelf);
           return (
             <div key={group.title} style={{ display: "grid", gap: 2 }}>
               <button
@@ -288,7 +293,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       }
     >
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ background: "var(--surface-card)", color: "var(--text-primary)", borderInlineStart: "1px solid var(--border-hair)" }}>
+        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ background: "var(--surface-page)", color: "var(--text-primary)", borderInlineStart: "1px solid var(--border-hair)" }}>
           {rail()}
         </aside>
 

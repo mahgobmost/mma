@@ -7,6 +7,9 @@ import { AuthGuard } from "@/components/auth-guard";
 import Link from "next/link";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table, Toast } from "@/components/ui/kit";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSteps } from "@/lib/onboarding/store-path";
+import { toArabicDigits } from "@/lib/text/digits";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -55,7 +58,32 @@ export default function DashboardPage() {
   const [sheetNote, setSheetNote] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // What is still missing before this store can take a real order — read once, from the rows.
+  const [shop, setShop] = useState(EMPTY_STORE_PATH);
+  const [shopStepsDone, setShopStepsDone] = useState(0);
   const known = useRef<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { supabase } = await import("@/lib/supabase");
+        const client = supabase();
+        const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+        const read = await readStorePath(client, workspace.id);
+        if (!alive) return;
+        setShop(read.path);
+        setShopStepsDone(storeSteps(read.path).filter((step) => step.done).length);
+      } catch {
+        // A dashboard that cannot read the setup facts still shows the shop's numbers; it just does
+        // not claim the store is ready.
+        if (alive) setShop(EMPTY_STORE_PATH);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -222,6 +250,35 @@ export default function DashboardPage() {
         {sheetNote ? <Banner tone="success" onClose={() => setSheetNote(null)}>{sheetNote}</Banner> : null}
         {error ? <Banner tone="error" title="قراية الأوردرات فشلت">{error}</Banner> : null}
         {staleSince ? <Banner tone="warning" title="الأرقام من آخر قراية ناجحة">آخر تحديث فشل — أعد تحميل الصفحة قبل ما تقرر عليها.</Banner> : null}
+
+        {!storePathDone(shop) && nextStoreStep(shop) ? (
+          <Card title="جهّز متجرك" description={`${toArabicDigits(String(shopStepsDone))} من ${toArabicDigits(String(storeSteps(shop).length))} خطوات — الباقي تحت.`}>
+            <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+              <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
+                <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{nextStoreStep(shop)?.title}</strong>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{nextStoreStep(shop)?.detail}</span>
+              </div>
+              <Link
+                href={nextStoreStep(shop)?.href ?? "/onboarding"}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  minHeight: 34,
+                  padding: "6px 14px",
+                  borderRadius: "var(--radius-field)",
+                  border: "1px solid var(--border-default)",
+                  background: "var(--surface-card)",
+                  color: "var(--text-primary)",
+                  fontSize: "var(--text-13)",
+                  fontWeight: 600,
+                  textDecoration: "none",
+                }}
+              >
+                كمّل من هنا
+              </Link>
+            </div>
+          </Card>
+        ) : null}
 
         {orders === null && !error ? (
           <Card title="بيقرا الأوردرات">

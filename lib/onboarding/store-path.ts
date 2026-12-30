@@ -1,0 +1,100 @@
+// The four things a store needs before it can take a real order, each one read from the row that
+// proves it — never from a checkbox somebody ticked.
+//
+// The order matters: a store with no product has nothing to sell, and a product page in a store with
+// no theme is a shop with no clothes. The first unfinished step is the one the dashboard offers.
+export type StorePath = {
+  /** A published store page exists for this workspace (a `landing_pages` row with a slug). */
+  store: boolean;
+  /** How many products are on sale. */
+  products: number;
+  /** The store row carries a theme name. */
+  theme: boolean;
+  /** How many orders the store has taken, test or real. */
+  orders: number;
+};
+
+export type StoreStep = { key: "store" | "product" | "theme" | "order"; title: string; done: boolean; detail: string; href: string };
+
+export const EMPTY_STORE_PATH: StorePath = { store: false, products: 0, theme: false, orders: 0 };
+
+/** True when the merchant has nothing left to set up. */
+export function storePathDone(path: StorePath): boolean {
+  return path.store && path.products > 0 && path.theme && path.orders > 0;
+}
+
+export function storeSteps(path: StorePath): StoreStep[] {
+  return [
+    {
+      key: "store",
+      title: "اعمل متجر",
+      done: path.store,
+      detail: path.store ? "المتجر منشور وله لينك" : "لسه مفيش متجر منشور",
+      href: "/studio",
+    },
+    {
+      key: "product",
+      title: "ضيف منتج",
+      done: path.products > 0,
+      detail: path.products > 0 ? `${path.products} منتج على البيع` : "مفيش منتج على البيع",
+      href: "/products",
+    },
+    {
+      key: "theme",
+      title: "فعّل ثيم",
+      done: path.theme,
+      detail: path.theme ? "المتجر ليه ثيم متظبط" : "المتجر لسه على الشكل الافتراضي",
+      href: "/themes",
+    },
+    {
+      key: "order",
+      title: "جرّب أوردر",
+      done: path.orders > 0,
+      detail: path.orders > 0 ? `${path.orders} أوردر وصل` : "لسه مفيش أوردر",
+      href: "/orders",
+    },
+  ];
+}
+
+/** The step the merchant should do next, or null when the store is ready. */
+export function nextStoreStep(path: StorePath): StoreStep | null {
+  return storeSteps(path).find((step) => !step.done) ?? null;
+}
+
+type Counted = { count: number | null; data: unknown; error: unknown };
+
+/**
+ * Read the four facts. `sb` is the app's Supabase client, passed in so this file stays free of the
+ * browser session and can be called from any screen.
+ */
+export async function readStorePath(sb: Supabaseish, workspaceId: string | null): Promise<{ path: StorePath; error: string | null }> {
+  if (!workspaceId) return { path: EMPTY_STORE_PATH, error: null };
+
+  const page = (await sb
+    .from("landing_pages")
+    .select("body")
+    .eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()) as { data: { body?: { slug?: string; theme?: string } } | null; error: { message: string } | null };
+  const products = (await sb.from("store_products").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("active", true)) as Counted;
+  const orders = (await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
+
+  const body = page.data?.body ?? {};
+  return {
+    path: {
+      store: Boolean(body.slug && String(body.slug).trim()),
+      products: products.count ?? 0,
+      theme: Boolean(body.theme && String(body.theme).trim()),
+      orders: orders.count ?? 0,
+    },
+    error: page.error?.message ?? null,
+  };
+}
+
+/** The narrow shape this file needs from the Supabase client. */
+type Supabaseish = {
+  from: (table: string) => {
+    select: (columns: string, options?: { count?: "exact"; head?: boolean }) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+};

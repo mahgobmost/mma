@@ -10,8 +10,65 @@ import { ALL_FIELDS } from "@/lib/brand-brain/catalog";
 import { Badge, Banner, Card, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { EMPTY_STORE_PATH, readStorePath, storePathDone, storeSteps } from "@/lib/onboarding/store-path";
 
 type Step = { key: string; title: string; done: boolean; detail: string; href: string };
+
+/** One list, drawn the same way for both paths: the store's four and the brand's five. */
+function Steps({ steps, percent }: { steps: Step[]; percent: number }) {
+  return (
+    <>
+      <div style={{ display: "grid", gap: 2, height: 6, borderRadius: 999, background: "var(--surface-sunken)", overflow: "hidden", marginBottom: "var(--space-4)" }}>
+        <span style={{ display: "block", width: `${percent}%`, background: "var(--accent-solid)", borderRadius: 999, transition: "width 240ms ease" }} />
+      </div>
+      <ol style={{ display: "grid", gap: 0, listStyle: "none", padding: 0, margin: 0 }}>
+        {steps.map((step, index) => (
+          <li
+            key={step.key}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 10,
+              alignItems: "center",
+              flexWrap: "wrap",
+              borderTop: index === 0 ? "none" : "1px solid var(--border-hair)",
+              padding: "12px 0",
+            }}
+          >
+            <div style={{ display: "grid", gap: 3, minWidth: 0, flex: "1 1 200px" }}>
+              <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                {`${toArabicDigits(String(index + 1))}. ${step.title}`}
+              </strong>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{step.detail}</span>
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <Badge tone={step.done ? "success" : "warning"}>{step.done ? "خلص" : "مستني"}</Badge>
+              <Link
+                href={step.href}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  minHeight: 32,
+                  padding: "6px 12px",
+                  borderRadius: "var(--radius-field)",
+                  border: "1px solid var(--border-default)",
+                  background: "var(--surface-card)",
+                  color: "var(--text-primary)",
+                  fontSize: "var(--text-13)",
+                  fontWeight: 600,
+                  textDecoration: "none",
+                }}
+              >
+                افتح
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 function OnboardingPage() {
   const [state, setState] = useState<{ projects: number; filled: number; plan: boolean; runs: number; outputs: number; projectId: string | null }>({
@@ -25,9 +82,14 @@ function OnboardingPage() {
   const [error, setError] = useState<string | null>(null);
   // All-zero steps before the read lands read as «you have done nothing», which is not true yet.
   const [loading, setLoading] = useState(true);
+  // The shop comes first: it is the first thing a merchant can show someone.
+  const [storePath, setStorePath] = useState(EMPTY_STORE_PATH);
 
   const load = useCallback(async () => {
     const sb = supabase();
+    const workspace = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    const shop = await readStorePath(sb, workspace.id);
+    setStorePath(shop.path);
     const projects = await sb.from("projects").select("id,product_name").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (projects.error) {
       setError(humanError(projects.error));
@@ -76,6 +138,10 @@ function OnboardingPage() {
 
   const done = steps.filter((step) => step.done).length;
   const percent = Math.round((done / steps.length) * 100);
+  const shopSteps = useMemo(() => storeSteps(storePath), [storePath]);
+  const shopDone = storePathDone(storePath);
+  const shopPercent = Math.round((shopSteps.filter((step) => step.done).length / shopSteps.length) * 100);
+  const brandDone = done === steps.length;
 
   return (
     <AuthGuard>
@@ -102,55 +168,25 @@ function OnboardingPage() {
               <Skeleton height={180} />
             </Card>
           ) : (
-          <Card title="الخطوات" description="الترتيب هو الترتيب: مشروع، برين، خطة، تشغيل، مخرجات.">
-            <div style={{ display: "grid", gap: 2, height: 6, borderRadius: 999, background: "var(--surface-sunken)", overflow: "hidden", marginBottom: "var(--space-4)" }}>
-              <span style={{ display: "block", width: `${percent}%`, background: "var(--accent-solid)", borderRadius: 999, transition: "width 240ms ease" }} />
-            </div>
-            <ol style={{ display: "grid", gap: 0, listStyle: "none", padding: 0, margin: 0 }}>
-              {steps.map((step, index) => (
-                <li
-                  key={step.key}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    borderTop: index === 0 ? "none" : "1px solid var(--border-hair)",
-                    padding: "12px 0",
-                  }}
-                >
-                  <div style={{ display: "grid", gap: 3, minWidth: 0, flex: "1 1 200px" }}>
-                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
-                      {`${toArabicDigits(String(index + 1))}. ${step.title}`}
-                    </strong>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{step.detail}</span>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <Badge tone={step.done ? "success" : "warning"}>{step.done ? "خلص" : "مستني"}</Badge>
-                    <Link
-                      href={step.href}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        minHeight: 32,
-                        padding: "6px 12px",
-                        borderRadius: "var(--radius-field)",
-                        border: "1px solid var(--border-default)",
-                        background: "var(--surface-card)",
-                        color: "var(--text-primary)",
-                        fontSize: "var(--text-13)",
-                        fontWeight: 600,
-                        textDecoration: "none",
-                      }}
-                    >
-                      افتح
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ol>
+          <>
+          {shopDone ? null : (
+          <Card title="جهّز متجرك" description="أربع خطوات لحد أول أوردر حقيقي: متجر، منتج، ثيم، أوردر تجريبي.">
+            <Steps steps={shopSteps} percent={shopPercent} />
           </Card>
+          )}
+          {brandDone ? null : (
+          <Card title="جهّز البراند" description="الترتيب هو الترتيب: مشروع، برين، خطة، تشغيل، مخرجات.">
+            <Steps steps={steps} percent={percent} />
+          </Card>
+          )}
+          {shopDone && brandDone ? (
+            <Card>
+              <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.9 }}>
+                المتجر جاهز والبراند متظبط — مفيش خطوات مستنية. شوف الأوردرات من «الطلبات».
+              </p>
+            </Card>
+          ) : null}
+          </>
           )}
         </div>
       </Shell>
