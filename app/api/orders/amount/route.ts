@@ -92,11 +92,11 @@ export async function POST(request: Request) {
 
   const changes: string[] = [];
   if (wasUnit === null) changes.push(`سعر الوحدة اتسجل ${egp(unitPrice)}`);
-  else if (wasUnit !== unitPrice) changes.push(`سعر الوحدة ${egp(wasUnit)} → ${egp(unitPrice)}`);
+  else if (wasUnit !== unitPrice) changes.push(`سعر الوحدة من ${egp(wasUnit)} إلى ${egp(unitPrice)}`);
   if (wasQty === null) changes.push(`الكمية اتسجلت ${quantity}`);
-  else if (wasQty !== quantity) changes.push(`الكمية ${wasQty} → ${quantity}`);
+  else if (wasQty !== quantity) changes.push(`الكمية من ${wasQty} إلى ${quantity}`);
   if (shipping === null) changes.push("الشحن مش مسجّل، فالإجمالي من غير شحن");
-  changes.push(`الإجمالي ${current.total === null ? "مش مسجل" : egp(current.total)} → ${egp(total)}`);
+  changes.push(`الإجمالي من ${current.total === null ? "مش مسجل" : egp(current.total)} إلى ${egp(total)}`);
 
   let tracking = true;
   let trackingError: string | null = null;
