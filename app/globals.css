@@ -778,3 +778,8 @@ select.field-input { padding-inline-end: 28px; }
   .kit-page-actions > * > button,
   .kit-page-actions > button { width: 100%; }
 }
+
+/* The shipping rate box: an empty governorate is not an error, so its placeholder is muted, never red,
+   and small enough to fit the 74px field on a phone. Only a typed value takes the state colour. */
+.ship-rate::placeholder { color: var(--text-muted); opacity: 1; font-size: 11px; font-weight: 600; }
+.ship-rate:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }

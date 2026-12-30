@@ -163,6 +163,7 @@ export default function ShippingPage() {
                   <input
                     value={raw}
                     onChange={(event) => setDraft((current) => ({ ...current, [gov]: event.target.value }))}
+                    className="ship-rate"
                     style={{ ...FIELD, color: tone, fontWeight: 600 }}
                     inputMode="numeric"
                     placeholder="بلا سعر"
