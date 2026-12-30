@@ -70,7 +70,10 @@ function Copies() {
       try { answer = JSON.parse(text) as StepAnswer; } catch { answer = null; }
       const quota = /quota|limit|rate|exceed/i.test(`${answer?.code ?? ""} ${answer?.message ?? ""}`);
       if (!answer || answer.ok !== true) {
-        if (guard > 3) {
+        // The platform answers 503 under load. Six tries with a growing pause is a batch that waits the
+        // pressure out; three quick tries was a batch that gave up in eight seconds.
+        if (guard <= 6) await new Promise((resolve) => setTimeout(resolve, Math.min(12000, 3000 * guard)));
+        if (guard > 6) {
           const stop = quota ? `الحصة خلصت — ${answer?.message ?? "الموديل مش متاح دلوقتي"}. اللي اتخزن محفوظ.` : `مقدرناش نكمل (${res.status}) — اللي اتخزن محفوظ.`;
           await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, error: stop }) });
           setError(stop);
@@ -84,7 +87,7 @@ function Copies() {
       let body: { ok?: boolean; job?: Job } | null = null;
       try { body = JSON.parse(recordText) as { ok?: boolean; job?: Job }; } catch { body = null; }
       if (!body?.ok || !body.job) {
-        if (guard > 4) { setError(`مقدرناش نسجل التقدّم (${recordRes.status}) — اللي اتخزن محفوظ.`); break; }
+        if (guard > 5) { setError(`مقدرناش نسجل التقدّم (${recordRes.status}) — اللي اتخزن محفوظ.`); break; }
         continue;
       }
       job = body.job;
@@ -95,7 +98,10 @@ function Copies() {
     if (job.status === "done") {
       setNote(`خلص ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))} — الملف جاهز للتنزيل.`);
     } else if (job.status === "failed") {
-      setError(job.lastError ?? "الدفعة وقفت. اللي اتخزن محفوظ.");
+      // A stopped batch is not a moving one: two banners saying opposite things is how a person stops
+      // trusting both. The failure line is the only line, and it says what survived.
+      setNote(null);
+      setError(`${job.lastError ?? "الدفعة وقفت."} — اتخزن ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))}. اضغط «ولّد دفعة جديدة» تكمّل من هنا.`);
     } else {
       setNote(`الدفعة ماشية: ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))} — كمّلي من نفس الزرار.`);
     }

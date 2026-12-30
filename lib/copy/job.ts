@@ -62,6 +62,18 @@ export async function copyJobOf(sb: SupabaseClient, projectId: string): Promise<
 export async function createCopyJob(sb: SupabaseClient, projectId: string, want: number): Promise<CopyJobPayload | null> {
   const running = await copyJobOf(sb, projectId);
   if (running && (running.status === "running" || running.status === "queued")) return running;
+  // A batch that stopped (503, closed tab, quota that has since reset) resumes where it stopped: the
+  // copies are already stored, and starting a second batch from zero would count them twice on screen
+  // while writing nothing twice in the database.
+  if (running && running.done > 0 && running.done < want) {
+    const resumed = await sb
+      .from("jobs")
+      .update({ status: "running", last_error: null, attempts: 0, finished_at: null, payload: { want, done: running.done, purpose: "copy" } })
+      .eq("id", running.id)
+      .select("id,project_id,status,attempts,last_error,payload")
+      .single();
+    if (!resumed.error && resumed.data) return toJob(resumed.data as Row);
+  }
 
   const project = await sb.from("projects").select("workspace_id,organization_id").eq("id", projectId).maybeSingle();
   const ids = project.data as { workspace_id?: string; organization_id?: string } | null;
