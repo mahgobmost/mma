@@ -132,14 +132,14 @@ describe("what the table prints", () => {
 
   it("prints the date and the clock on two lines, in the reference's format", () => {
     const parts = stampParts("2026-12-26T18:43:00+02:00", "Africa/Cairo");
-    expect(parts.date).toBe("12/26/2026");
-    expect(parts.time).toBe("06:43 PM");
+    expect(parts.date).toBe("26 ديسمبر 2026");
+    expect(parts.time).toBe("6:43 م");
   });
 
   it("does not pad the day, the way the reference does not pad it", () => {
     const parts = stampParts("2026-12-05T11:56:00+02:00", "Africa/Cairo");
-    expect(parts.date).toBe("12/5/2026");
-    expect(parts.time).toBe("11:56 AM");
+    expect(parts.date).toBe("5 ديسمبر 2026");
+    expect(parts.time).toBe("11:56 ص");
   });
 
   it("prints the session rows the way the reference prints them", () => {

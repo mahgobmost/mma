@@ -857,7 +857,7 @@ const EO_CSS = `
 .eo-c-pay { width: 136px; }
 .eo-c-status { width: 135px; }
 .eo-c-ip { width: 84px; }
-.eo-c-date { width: 104px; }
+.eo-c-date { width: 120px; }
 .eo-c-client { display: flex; gap: 8px; align-items: center; }
 .eo-avatar { width: 30px; height: 30px; border-radius: 50%; background: rgba(14,164,79,0.1); color: #0EA44F; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
 .eo-client { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -874,7 +874,7 @@ const EO_CSS = `
 .eo-flag { display: inline-block; margin-top: 2px; margin-inline-end: 4px; border-radius: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 600; }
 .eo-addr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #303030; }
 .eo-pill { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
-.eo-date { display: block; font-size: 12.5px; }
+.eo-date { display: block; font-size: 12px; white-space: nowrap; }
 .eo-time { display: block; font-size: 12px; color: #616161; }
 .eo-empty { text-align: center; color: #616161; font-size: 13px; height: 120px; }
 .eo-pager { display: flex; align-items: center; justify-content: flex-start; gap: 16px; padding: 12px 16px; font-size: 13px; color: #616161; flex-wrap: wrap; }

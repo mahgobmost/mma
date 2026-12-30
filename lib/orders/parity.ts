@@ -182,44 +182,25 @@ export function amountCell(value: number | null | undefined): string {
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
- * The date column prints the day and the clock on two lines, in the reference's own order. The zone
- * is the reader's by default (a desk reads its own clock); a caller that must print one zone — a
- * test, or a report pinned to the store's time — passes it.
+ * The date column prints the day and the clock on two lines. The zone is the reader's by default (a
+ * desk reads its own clock); a caller that must print one zone — a test, or a report pinned to the
+ * store's time — passes it.
  *
- * The reference does not pad the day: its column reads «12/5/2026 11:56 AM», not «12/05/2026». The
- * clock is padded the other way, «08:09 AM», so the two halves are formatted separately.
+ * Both halves are the Arabic shape the rest of the page uses, with Latin digits like the money:
+ * «26 ديسمبر 2026» over «6:43 م». One screen must not mix «1,300 ج.م» with «١٢/٢٦».
  */
 export function stampParts(iso: string | null | undefined, timeZone?: string): { date: string; time: string } {
-  if (!iso) return { date: "—", time: "" };
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return { date: "—", time: "" };
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    month: "numeric",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).formatToParts(at);
-  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return {
-    date: `${pick("month")}/${pick("day")}/${pick("year")}`,
-    time: `${pick("hour")}:${pick("minute")} ${pick("dayPeriod").toUpperCase()}`,
-  };
+  const parts = arabicParts(iso, timeZone);
+  if (!parts) return { date: "—", time: "" };
+  return parts;
 }
 
-/**
- * The session rows on the order page, in the reference's own words: «Dec 05, 2026 at 11:56 am».
- * English month, a comma, zero-padded day and clock, lower-case am/pm — the reference prints it
- * exactly like that, next to the Arabic label. Note the drawer pads the day even though the list
- * column does not: a 5 December order reads «12/5/2026» in the list and «Dec 05, 2026» in the drawer.
- */
+/** The session rows say the same moment the same way as every other stamp on the page. */
 export function sessionStamp(iso: string | null | undefined, timeZone?: string): string {
   return arabicStamp(iso, timeZone);
 }
 
-/** The line under the order number: «تم الطلب في ٢٦ ديسمبر ٢٠٢٦ في ٦:٤٣ م». */
+/** The line under the order number: «تم الطلب في 26 ديسمبر 2026 في 6:43 م». */
 export function orderedAtLine(iso: string | null | undefined, timeZone?: string): string {
   const stamp = arabicStamp(iso, timeZone);
   return stamp ? `تم الطلب في ${stamp}` : "";
@@ -249,10 +230,10 @@ const ARABIC_MONTHS = [
  * code can start printing different Arabic when the runtime changes; this cannot drift. The zone is
  * the reader's unless a caller names one.
  */
-export function arabicStamp(iso: string | null | undefined, timeZone?: string): string {
-  if (!iso) return "";
+export function arabicParts(iso: string | null | undefined, timeZone?: string): { date: string; time: string } | null {
+  if (!iso) return null;
   const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return "";
+  if (Number.isNaN(at.getTime())) return null;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     day: "numeric",
@@ -264,9 +245,18 @@ export function arabicStamp(iso: string | null | undefined, timeZone?: string): 
   }).formatToParts(at);
   const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   const month = ARABIC_MONTHS[Number(pick("month")) - 1];
-  if (!month) return "";
+  if (!month) return null;
   const period = pick("dayPeriod").toUpperCase() === "AM" ? "ص" : "م";
-  return `${pick("day")} ${month} ${pick("year")} في ${pick("hour")}:${pick("minute")} ${period}`;
+  return {
+    date: `${pick("day")} ${month} ${pick("year")}`,
+    time: `${pick("hour")}:${pick("minute")} ${period}`,
+  };
+}
+
+/** The one-line form of the same moment: «30 ديسمبر 2026 في 8:41 ص». */
+export function arabicStamp(iso: string | null | undefined, timeZone?: string): string {
+  const parts = arabicParts(iso, timeZone);
+  return parts ? `${parts.date} في ${parts.time}` : "";
 }
 
 /** How long a visitor spent before ordering, as the session card prints it: `03:21`. */
