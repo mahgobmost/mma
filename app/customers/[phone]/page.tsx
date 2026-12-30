@@ -11,7 +11,9 @@ import { useParams } from "next/navigation";
 import { Shell } from "../../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, amountCell, orderStateOf, paymentStateOf } from "@/lib/orders/parity";
+import { toArabicDigits } from "@/lib/text/digits";
 import { normalizePhone } from "@/lib/orders/blocklist";
+import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 
 type OrderRow = {
   id: string;
@@ -82,64 +84,126 @@ export default function CustomerPage() {
 
   return (
     <Shell title="عميل">
-      <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-          <Link href="/customers" style={{ fontSize: 13, fontWeight: 700, color: "#1f3b2c", textDecoration: "none" }}>
+      <PageHeader
+        eyebrow="العملاء"
+        title={latest?.name ?? "عميل"}
+        description={
+          latest
+            ? `${latest.phone}${latest.governorate ? ` · ${latest.governorate}` : ""} · ${toArabicDigits(String(orders.length))} أوردر`
+            : "شوف كل أوردرات الرقم ده في مكان واحد."
+        }
+        actions={
+          <Link
+            href="/customers"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              height: 36,
+              padding: "0 14px",
+              borderRadius: "var(--radius-field)",
+              border: "1px solid var(--border-default)",
+              background: "var(--surface-card)",
+              color: "var(--text-primary)",
+              fontSize: "var(--text-13)",
+              fontWeight: 600,
+              textDecoration: "none",
+            }}
+          >
             → كل العملاء
           </Link>
-        </div>
+        }
+      />
 
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>{error}</p> : null}
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {state === "error" ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+        {state === "loading" ? (
+          <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بندوّر على الأوردرات…</p>
+        ) : null}
 
         {state === "ready" && !orders.length ? (
-          <p style={{ fontSize: 14, color: "#4b5563" }}>مفيش أوردرات على الرقم {raw} في آخر ٥٠٠ أوردر.</p>
+          <Card>
+            <EmptyState
+              art="customers"
+              title={`مفيش أوردرات على الرقم ${raw}`}
+              description="القايمة من آخر ٥٠٠ أوردر، فممكن يكون الأوردر أقدم من كده."
+            />
+          </Card>
         ) : null}
 
         {latest ? (
           <>
-            <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 10 }}>
-              <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 18 }}>{latest.name}</strong>
-                <span dir="ltr" style={{ fontSize: 14, color: "#4b5563" }}>{latest.phone}</span>
-                <span style={{ fontSize: 12, color: "#6b7280" }}>{latest.governorate}</span>
-              </div>
-              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
-                <Cell label="الأوردرات" value={String(orders.length)} />
-                <Cell label="اتسلّمت" value={String(stats.delivered)} />
-                <Cell label="اتلغت أو ارتجعت" value={String(stats.lost)} />
-                <Cell label="لسه شغالة" value={String(stats.open)} />
-                <Cell label="نسبة التسليم" value={stats.rate === null ? "—" : `${stats.rate}%`} hint={stats.settled ? `من ${stats.settled} أوردر محسوم` : "مفيش أوردر محسوم لسه"} />
-                <Cell label="محصّل فعليًا" value={amountCell(stats.collected)} hint="من الأوردرات اللي اتسلّمت" />
-              </div>
-              <p style={{ fontSize: 12, color: "#9ca3af", margin: 0 }}>
-                نسبة التسليم بتحسب الأوردرات اللي خلصت (اتسلّمت أو اتلغت/ارتجعت) بس — اللي لسه في الطريق مش نجاح ولا فشل.
-              </p>
-            </section>
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+              <Cell label="الأوردرات" value={toArabicDigits(String(orders.length))} />
+              <Cell label="اتسلّمت" value={toArabicDigits(String(stats.delivered))} />
+              <Cell label="اتلغت أو ارتجعت" value={toArabicDigits(String(stats.lost))} />
+              <Cell label="لسه شغالة" value={toArabicDigits(String(stats.open))} />
+              <Cell
+                label="نسبة التسليم"
+                value={stats.rate === null ? "—" : `${toArabicDigits(String(stats.rate))}%`}
+                hint={stats.settled ? `من ${toArabicDigits(String(stats.settled))} أوردر محسوم` : "مفيش أوردر محسوم لسه"}
+              />
+              <Cell label="محصّل فعليًا" value={amountCell(stats.collected)} hint="من الأوردرات اللي اتسلّمت" />
+            </div>
 
-            <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, overflow: "hidden" }}>
-              <header style={{ padding: "12px 16px", borderBottom: "1px solid #eef0f2", fontSize: 14, fontWeight: 800 }}>
-                أوردرات {latest.name} · {orders.length}
-              </header>
-              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                {orders.map((order) => {
-                  const st = orderStateOf(order.status ?? "");
-                  const pay = paymentStateOf(order.payment_status);
-                  return (
-                    <li key={order.id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "12px 16px", borderTop: "1px solid #f3f4f6" }}>
-                      <Link href={`/orders/${order.id}`} style={{ fontSize: 13, fontWeight: 800, color: "#1f3b2c", textDecoration: "none", minWidth: 46 }}>
-                        {order.order_no ? `#${order.order_no}` : "—"}
+            <Card title={`أوردرات ${latest.name}`} description={`${toArabicDigits(String(orders.length))} أوردر · الأحدث الأول`} padding="0">
+              <Table<OrderRow>
+                rows={orders}
+                empty={<EmptyState art="orders" title="مفيش أوردرات" />}
+                columns={[
+                  {
+                    key: "no",
+                    label: "الأوردر",
+                    width: 110,
+                    render: (order) => (
+                      <Link href={`/orders/${order.id}`} style={{ fontWeight: 700, color: "var(--accent-text)", textDecoration: "none" }}>
+                        {order.order_no ? `#${toArabicDigits(String(order.order_no))}` : "—"}
                       </Link>
-                      <span style={{ fontSize: 13, color: "#4b5563", flex: "1 1 160px", minWidth: 0 }}>{order.bundle ?? "طلب من صفحة الهبوط"}</span>
-                      <span style={{ fontSize: 12, color: "#6b7280" }}>{arabicStamp(order.created_at) || "—"}</span>
-                      <span style={{ fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "3px 9px", border: `1px solid ${st.tone}33`, color: st.tone, background: `${st.tone}1a` }}>{st.label}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: pay.tone }}>{pay.label}</span>
-                      <strong style={{ fontSize: 13, color: "#1f3b2c", fontVariantNumeric: "tabular-nums", marginInlineStart: "auto" }}>{amountCell(order.total)}</strong>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-            <p style={{ fontSize: 12, color: "#9ca3af" }}>القايمة من آخر ٥٠٠ أوردر — أي أوردر أقدم من كده مش هيظهر هنا.</p>
+                    ),
+                  },
+                  { key: "bundle", label: "الطلب", render: (order) => order.bundle ?? "طلب من صفحة الهبوط" },
+                  {
+                    key: "date",
+                    label: "التاريخ",
+                    width: 150,
+                    render: (order) => (
+                      <span style={{ color: "var(--text-muted)" }}>{arabicStamp(order.created_at) || "—"}</span>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    label: "الحالة",
+                    width: 130,
+                    render: (order) => {
+                      const st = orderStateOf(order.status ?? "");
+                      const tone = st.label.includes("تسل") ? "success" : st.label.includes("لغ") || st.label.includes("رجع") ? "error" : "info";
+                      return <Badge tone={tone as "success" | "error" | "info"}>{st.label}</Badge>;
+                    },
+                  },
+                  {
+                    key: "pay",
+                    label: "الدفع",
+                    width: 120,
+                    render: (order) => (
+                      <span style={{ color: "var(--text-muted)" }}>{paymentStateOf(order.payment_status).label}</span>
+                    ),
+                  },
+                  {
+                    key: "total",
+                    label: "الإجمالي",
+                    align: "end",
+                    width: 120,
+                    render: (order) => (
+                      <strong style={{ fontVariantNumeric: "tabular-nums", color: "var(--text-primary)" }}>{amountCell(order.total)}</strong>
+                    ),
+                  },
+                ]}
+              />
+            </Card>
+            <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+              القايمة من آخر ٥٠٠ أوردر — أي أوردر أقدم من كده مش هيظهر هنا. نسبة التسليم بتحسب الأوردرات المحسومة بس.
+            </p>
           </>
         ) : null}
       </div>
@@ -149,10 +213,20 @@ export default function CustomerPage() {
 
 function Cell({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div style={{ border: "1px solid #eef0f2", borderRadius: 10, padding: "10px 12px", display: "grid", gap: 2 }}>
-      <span style={{ fontSize: 12, color: "#6b7280" }}>{label}</span>
-      <strong style={{ fontSize: 17, color: "#111111", fontVariantNumeric: "tabular-nums" }}>{value}</strong>
-      {hint ? <span style={{ fontSize: 11, color: "#9ca3af" }}>{hint}</span> : null}
+    <div
+      className="kit-card"
+      style={{
+        background: "var(--surface-card)",
+        border: "1px solid var(--border-hair)",
+        borderRadius: "var(--radius-card)",
+        padding: "12px 14px",
+        display: "grid",
+        gap: 2,
+      }}
+    >
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{label}</span>
+      <strong style={{ fontSize: "var(--text-xl)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{value}</strong>
+      {hint ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{hint}</span> : null}
     </div>
   );
 }

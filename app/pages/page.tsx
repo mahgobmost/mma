@@ -10,6 +10,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
+import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 
 type Row = {
   id: string;
@@ -99,53 +100,94 @@ function Pages() {
 
   return (
     <Shell title="الصفحات">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="mb-4 border px-3 py-2 text-sm">{note}</p>}
-      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-        <span className="text-muted">
-          {toArabicDigits(String(rows.length))} صفحة منشورة · {toArabicDigits(String(stale.length))} بفورم قديم
-        </span>
-        <button
-          type="button"
-          onClick={() => void republish(stale.map((row) => row.id))}
-          disabled={busy || stale.length === 0}
-          className="rounded-xl px-3 py-2 text-sm font-bold"
-          style={{ background: "var(--ink, #12161c)", color: "#fff", opacity: busy || stale.length === 0 ? 0.5 : 1 }}
-        >
-          {busy ? "بنعيد النشر…" : "أعد نشر الكل"}
-        </button>
-      </div>
-      {loading && <p className="text-sm text-muted">بنقرا الصفحات…</p>}
-      {!loading && rows.length === 0 && <p className="text-sm text-muted">مفيش صفحات منشورة لسه.</p>}
-      <div className="grid gap-3">
-        {rows.map((row) => {
-          const current = (row.body?.html ?? "").includes(CURRENT_FORM);
-          return (
-            <div key={row.id} className="border px-3 py-3" style={{ borderColor: "var(--line, #e5e8ee)" }}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold">{row.headline ?? row.campaign_promise ?? "بدون عنوان"}</p>
-                <span className="text-xs" style={{ color: current ? "var(--accent, #0f766e)" : "var(--destructive, #991b1b)" }}>
-                  {current ? "الفورم الجديد" : "فورم قديم — مش بياخد أوردر"}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-muted">
-                {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG"))} · <Link href={`/l/${row.id}`} target="_blank" className="underline">افتح الصفحة</Link>
-              </p>
-              <div className="mt-2 flex gap-4">
-                {!current && (
-                  <button type="button" onClick={() => void republish([row.id])} disabled={busy} className="text-xs underline">
-                    أعد نشر الصفحة دي
-                  </button>
-                )}
-                {row.body?.backup && (
-                  <button type="button" onClick={() => void restore([row.id])} disabled={busy} className="text-xs underline">
-                    رجّع النسخة اللي قبل النشر
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
+      <PageHeader
+        eyebrow="المحتوى"
+        title="الصفحات"
+        description="كل صفحة منشورة، وهل فورم الأوردر فيها لسه بياخد أوردر. الصفحة القديمة بتفضل زي ما اتبنت لحد ما تتعاد."
+        actions={
+          <>
+            <Badge tone="neutral">{toArabicDigits(String(rows.length))} صفحة</Badge>
+            <Badge tone={stale.length ? "warning" : "success"}>
+              {stale.length ? `${toArabicDigits(String(stale.length))} بفورم قديم` : "كله على الفورم الجديد"}
+            </Badge>
+            <Button onClick={() => void republish(stale.map((row) => row.id))} disabled={busy || stale.length === 0} loading={busy}>
+              أعد نشر الكل
+            </Button>
+          </>
+        }
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+        {note ? <Banner tone="info" onClose={() => setNote(null)}>{note}</Banner> : null}
+
+        {loading ? (
+          <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بنقرا الصفحات…</p>
+        ) : (
+          <Table<Row>
+            rows={rows}
+            empty={
+              <EmptyState
+                art="generic"
+                title="مفيش صفحات منشورة لسه"
+                description="أول ما تنشر صفحة من الاستوديو، هتلاقيها هنا بحالة فورمها."
+              />
+            }
+            columns={[
+              {
+                key: "page",
+                label: "الصفحة",
+                render: (row) => (
+                  <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                      {row.headline ?? row.campaign_promise ?? "بدون عنوان"}
+                    </strong>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                      {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG"))} ·{" "}
+                      <Link href={`/l/${row.id}`} target="_blank" style={{ color: "var(--accent-text)" }}>
+                        افتح الصفحة
+                      </Link>
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: "state",
+                label: "الفورم",
+                width: 200,
+                render: (row) =>
+                  (row.body?.html ?? "").includes(CURRENT_FORM) ? (
+                    <Badge tone="success">الفورم الجديد</Badge>
+                  ) : (
+                    <Badge tone="error">فورم قديم</Badge>
+                  ),
+              },
+              {
+                key: "actions",
+                label: "إجراء",
+                align: "end",
+                width: 230,
+                render: (row) => {
+                  const current = (row.body?.html ?? "").includes(CURRENT_FORM);
+                  return (
+                    <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                      {!current ? (
+                        <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
+                          أعد نشرها
+                        </Button>
+                      ) : null}
+                      {row.body?.backup ? (
+                        <Button kind="tertiary" size="sm" onClick={() => void restore([row.id])} disabled={busy}>
+                          رجّع اللي قبلها
+                        </Button>
+                      ) : null}
+                    </div>
+                  );
+                },
+              },
+            ]}
+          />
+        )}
       </div>
     </Shell>
   );
