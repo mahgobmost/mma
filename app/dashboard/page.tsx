@@ -4,7 +4,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { STATUSES, money } from "@/lib/orders/status";
 import { AuthGuard } from "@/components/auth-guard";
+import Link from "next/link";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table, Toast } from "@/components/ui/kit";
+
+/** A single number with its name above it and one line of context under it. */
+function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "var(--space-5)" }}>
+      <div style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>{label}</div>
+      <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, color: "var(--text-primary)", margin: "4px 0 2px", fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {note ? <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{note}</div> : null}
+    </div>
+  );
+}
+
+/** The order state as one of the kit's four tones, so a badge means the same thing on every screen. */
+function toneOf(key: string): "success" | "warning" | "error" | "info" | "neutral" {
+  if (key === "confirmed" || key === "delivered") return "success";
+  if (key === "cancelled" || key === "returned" || key === "shipment_returned") return "error";
+  if (key === "new" || key === "return_requested" || key === "returning") return "warning";
+  if (key === "preparing" || key === "awaiting_shipment" || key === "shipped") return "info";
+  return "neutral";
+}
 
 type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
 
@@ -159,117 +181,89 @@ export default function DashboardPage() {
   return (
     <AuthGuard>
       <Shell title="نظرة عامة">
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
-        {[7, 30].map((option) => (
-          <button key={option} onClick={() => setDays(option)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: days === option ? "#00163A" : "#fff", color: days === option ? "#fff" : "#00163A", font: "inherit", cursor: "pointer" }}>
-            آخر {option} يوم
-          </button>
-        ))}
-        <div style={{ marginInlineStart: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
-          تصدير Sheets
-        </button>
-        <button onClick={exportCsv} disabled={!orders?.length} style={{ padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
-          تصدير CSV
-        </button>
-        </div>
+      <PageHeader
+        eyebrow="الفترة"
+        title="نظرة عامة"
+        description="أرقام المتجر في الفترة المختارة، من الأوردرات نفسها."
+        actions={
+          <>
+            {[7, 30].map((option) => (
+              <Button key={option} kind={days === option ? "primary" : "secondary"} size="sm" onClick={() => setDays(option)}>
+                آخر {option} يوم
+              </Button>
+            ))}
+            <Button kind="secondary" size="sm" disabled={!orders?.length} onClick={() => void exportSheet()}>تصدير Sheets</Button>
+            <Button kind="secondary" size="sm" disabled={!orders?.length} onClick={exportCsv}>تصدير CSV</Button>
+          </>
+        }
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        {sheetNote ? <Banner tone="success" onClose={() => setSheetNote(null)}>{sheetNote}</Banner> : null}
+        {error ? <Banner tone="error" title="قراية الأوردرات فشلت">{error}</Banner> : null}
+        {staleSince ? <Banner tone="warning" title="الأرقام من آخر قراية ناجحة">آخر تحديث فشل — أعد تحميل الصفحة قبل ما تقرر عليها.</Banner> : null}
+
+        {orders === null && !error ? (
+          <Card title="بيقرا الأوردرات">
+            <div style={{ display: "grid", gap: 8 }}>
+              <Skeleton height={14} width="40%" />
+              <Skeleton />
+              <Skeleton width="70%" />
+            </div>
+          </Card>
+        ) : null}
+
+        {orders ? (
+          <>
+            <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))" }}>
+              <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note={stats ? `النهاردة: ${stats.today}` : "مفيش أوردرات في الفترة"} />
+              <Stat label="الإيراد" value={stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH} note={stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : undefined} />
+              <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH} />
+              <Stat label="اللاندنجات اللي جابت أوردرات" value={stats ? String(stats.byLanding.length) : DASH} />
+            </div>
+
+            <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وأوردراته وإيراده في الفترة.">
+              <Table
+                columns={[
+                  { key: "landing", label: "اللاندنج", render: (row) => <span style={{ direction: "ltr", fontVariantNumeric: "tabular-nums", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{row.id.slice(0, 8)}</span> },
+                  { key: "count", label: "أوردرات", align: "end" },
+                  { key: "revenue", label: "إيراد", align: "end", render: (row) => (row.revenue ? `${row.revenue.toLocaleString("en-US")} ج.م` : DASH) },
+                ]}
+                rows={stats ? stats.byLanding.map(([landing, row]) => ({ id: landing, count: row.count, revenue: row.revenue })) : []}
+                empty={<EmptyState title="مفيش أوردرات في الفترة دي" description="الأرقام هتظهر أول ما يوصل أول أوردر حقيقي." />}
+              />
+            </Card>
+
+            <Card
+              title="آخر الأوردرات"
+              description="آخر ٨ أوردرات في الفترة."
+              actions={<Link href="/orders/" prefetch={false} style={{ fontSize: "var(--text-13)", fontWeight: 600, color: "var(--accent-text)", textDecoration: "none" }}>كل الأوردرات ←</Link>}
+            >
+              <Table
+                columns={[
+                  { key: "created_at", label: "التاريخ", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</span> },
+                  {
+                    key: "name",
+                    label: "العميل",
+                    render: (row) => (
+                      <span style={{ display: "grid", gap: 2 }}>
+                        <Link href={`/orders/${row.id}/`} prefetch={false} style={{ color: "var(--text-primary)", fontWeight: 600, textDecoration: "none" }}>{row.name}</Link>
+                        <span style={{ direction: "ltr", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.phone}</span>
+                      </span>
+                    ),
+                  },
+                  { key: "governorate", label: "المحافظة" },
+                  { key: "total", label: "الإجمالي", align: "end", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{money(row.total ?? null)}</span> },
+                  { key: "status", label: "الحالة", render: (row) => <Badge tone={toneOf(row.status)}>{STATUSES.find((item) => item.key === row.status)?.label ?? row.status}</Badge> },
+                ]}
+                rows={orders.slice(0, 8).map((order) => ({ ...order }))}
+                empty={<EmptyState title="مفيش أوردرات لسه" description="أول أوردر هيظهر هنا أول ما ييجي." />}
+              />
+            </Card>
+          </>
+        ) : null}
       </div>
-      {sheetNote && <p style={{ fontSize: 12, margin: "0 0 10px", color: "#0b7a3b" }}>{sheetNote}</p>}
-
-      {toast && (
-        <div style={{ position: "fixed", insetInlineEnd: 14, bottom: 14, zIndex: 40, background: "var(--primary)", color: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 13, fontWeight: 700, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
-          {toast}
-        </div>
-      )}
-      {error && <p style={{ color: "#a11" }}>{error}</p>}
-      {orders === null && !error && <p style={{ color: "#5a6472" }}>بيقرا الأوردرات…</p>}
-      {staleSince && (
-        <p style={{ color: "#8a5a00", background: "#fff6e5", border: "1px solid #f0d9a8", padding: "6px 10px", borderRadius: 6, fontSize: 12 }}>
-          الأرقام اللي تحت من آخر قراية ناجحة — آخر تحديث فشل. أعد تحميل الصفحة قبل ما تقرر عليها.
-        </p>
-      )}
-
-      {orders && (
-        <>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-            {card("أوردرات الفترة", stats ? String(stats.count) : DASH, stats ? `النهاردة: ${stats.today}` : "مفيش أوردرات في الفترة")}
-            {card("الإيراد", stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH, stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : "")}
-            {card("متوسط الأوردر", stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH, "")}
-            {card("اللاندنجات اللي جابت أوردرات", stats ? String(stats.byLanding.length) : DASH)}
-          </div>
-
-          {stats ? (
-            <div style={{ background: "#fff", borderRadius: 12, padding: 12, border: "1px solid var(--hairline, #e8e7e4)", overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead>
-                  <tr style={{ color: "#5a6472", textAlign: "right" }}>
-                    <th style={{ padding: 8 }}>اللاندنج</th>
-                    <th style={{ padding: 8 }}>أوردرات</th>
-                    <th style={{ padding: 8 }}>إيراد</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.byLanding.map(([landing, row]) => (
-                    <tr key={landing} style={{ borderTop: "1px solid #eef1f6" }}>
-                      <td style={{ padding: 8, direction: "ltr", textAlign: "right", fontSize: 11 }}>{landing.slice(0, 8)}</td>
-                      <td style={{ padding: 8 }}>{row.count}</td>
-                      <td style={{ padding: 8 }}>{row.revenue ? `${row.revenue.toLocaleString("en-US")} ج.م` : DASH}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : SHOW_EMPTY_NOTE ? (
-            <p style={{ color: "#5a6472" }}>مفيش أوردرات في الفترة دي — الأرقام هتظهر أول ما يوصل أول أوردر حقيقي.</p>
-          ) : null}
-
-          {/* The last few orders, so whoever opens the board sees their actual work and not only totals. */}
-          <div style={{ background: "#fff", borderRadius: 12, padding: 12, border: "1px solid var(--hairline, #e8e7e4)", marginTop: 14, overflowX: "auto" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
-              <strong style={{ fontSize: 14 }}>آخر الأوردرات</strong>
-              <a href="/orders" style={{ fontSize: 12, color: "#0b63ce", marginInlineStart: "auto" }}>كل الأوردرات →</a>
-            </div>
-            {orders.length === 0 ? (
-              <p style={{ color: "#5a6472", fontSize: 13, margin: 0 }}>مفيش أوردرات لسه.</p>
-            ) : (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead>
-                  <tr style={{ color: "#5a6472", textAlign: "right" }}>
-                    <th style={{ padding: 8 }}>التاريخ</th>
-                    <th style={{ padding: 8 }}>العميل</th>
-                    <th style={{ padding: 8 }}>المحافظة</th>
-                    <th style={{ padding: 8 }}>الإجمالي</th>
-                    <th style={{ padding: 8 }}>الحالة</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.slice(0, 8).map((order) => {
-                    const status = STATUSES.find((item) => item.key === order.status);
-                    return (
-                      <tr key={order.id} style={{ borderTop: "1px solid #eef1f6" }}>
-                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>
-                          {new Date(order.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}
-                        </td>
-                        <td style={{ padding: 8 }}>
-                          <a href={`/orders/${order.id}`} style={{ color: "#00163A", fontWeight: 700 }}>{order.name}</a>
-                          <div style={{ direction: "ltr", textAlign: "right", fontSize: 11, color: "#5a6472" }}>{order.phone}</div>
-                        </td>
-                        <td style={{ padding: 8 }}>{order.governorate}</td>
-                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>{money(order.total ?? null)}</td>
-                        <td style={{ padding: 8 }}>
-                          <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, color: status?.tone ?? "#5a6472", border: `1px solid ${status?.tone ?? "#cfd6e4"}` }}>
-                            {status?.label ?? order.status}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </>
-      )}
+      {toast ? <Toast message={toast} onDone={() => setToast(null)} /> : null}
       </Shell>
     </AuthGuard>
   );
