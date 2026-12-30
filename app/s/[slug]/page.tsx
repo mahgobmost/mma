@@ -19,6 +19,7 @@ import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/she
 import { StoreHero } from "../../../components/store/hero";
 import HeroSlider, { type HeroSlide } from "../../../components/store/hero-slider";
 import { StoreSections } from "../../../components/store/sections";
+import { StoreMarquee } from "../../../components/store/marquee";
 import { ProductImage } from "../../../components/store/product-image";
 import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
@@ -169,6 +170,15 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </ul>
         </section>
       </main>
+      <StoreMarquee
+        theme={theme}
+        items={[
+          "Cash on delivery",
+          free ? "Free shipping" : "Nationwide shipping",
+          "14-day returns",
+          "No account needed",
+        ]}
+      />
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} />
       <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
