@@ -5,8 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { shippingFrom, storePath } from "../../../../../lib/store/slice";
-import { PRESTIGE, sectionPad } from "../../../../../components/store/prestige";
-import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
+import { sectionPad, themeById } from "../../../../../lib/store/themes";
+import { Eyebrow, StoreFooter, StoreHeader, TrustBadges, buttonStyle } from "../../../../../components/store/shell";
 import BuyForm from "./buy-form";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { facts?: Facts; options?: { shipping?: Record<string, number> } };
+    body?: { theme?: string; facts?: Facts; options?: { shipping?: Record<string, number> } };
   } | null;
   if (!store) return notFound();
 
@@ -52,22 +52,23 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
   const images = row.image_url ? [row.image_url, ...gallery.filter((url) => url !== row.image_url)].slice(0, 5) : gallery;
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
+  const theme = themeById(store.body?.theme);
   const shipping = shippingFrom(rates);
 
   return (
-    <div style={{ background: PRESTIGE.paper, color: PRESTIGE.ink, fontFamily: PRESTIGE.font, minHeight: "100vh" }}>
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader slug={slug} brand={brand} />
-      <main style={{ maxWidth: PRESTIGE.maxWidth, margin: "0 auto", padding: `0 ${PRESTIGE.gutter}px` }}>
-        <nav style={{ padding: "14px 0", fontSize: 12, color: PRESTIGE.muted }}>
-          <Link href={storePath(slug)} style={{ color: PRESTIGE.muted, textDecoration: "none", fontWeight: 700 }}>المتجر</Link>
+      <StoreHeader slug={slug} brand={brand} theme={theme} />
+      <main style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+        <nav style={{ padding: "14px 0", fontSize: 12, color: theme.muted }}>
+          <Link href={storePath(slug)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>المتجر</Link>
           <span> / </span>
           <span>{row.name}</span>
         </nav>
 
         <section style={{ display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", padding: `0 0 ${sectionPad(true)}`, alignItems: "start" }}>
           <div>
-            <div style={{ border: `1px solid ${PRESTIGE.line}`, background: PRESTIGE.card, borderRadius: PRESTIGE.radius, overflow: "hidden", aspectRatio: "1 / 1" }}>
+            <div style={{ border: `1px solid ${theme.line}`, background: theme.card, borderRadius: theme.radius, overflow: "hidden", aspectRatio: "1 / 1" }}>
               {images[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={images[0]} alt={row.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -76,7 +77,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {images.length > 1 ? (
               <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gridTemplateColumns: `repeat(${Math.min(images.length, 5)}, 1fr)`, gap: 8 }}>
                 {images.map((url) => (
-                  <li key={url} style={{ border: `1px solid ${PRESTIGE.line}`, borderRadius: PRESTIGE.radius, overflow: "hidden", aspectRatio: "1 / 1", background: PRESTIGE.card }}>
+                  <li key={url} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", aspectRatio: "1 / 1", background: theme.card }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={url} alt={row.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                   </li>
@@ -86,22 +87,22 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
 
           <div>
-            <Eyebrow>{brand}</Eyebrow>
-            <h1 style={{ fontSize: `clamp(24px, 5vw, ${PRESTIGE.h2.size + 6}px)`, lineHeight: 1.4, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
+            <Eyebrow theme={theme}>{brand}</Eyebrow>
+            <h1 style={{ fontSize: `clamp(24px, 5vw, ${theme.h2.size + 6}px)`, lineHeight: 1.4, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
             <p style={{ margin: "14px 0 0", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 26, fontWeight: 700, color: PRESTIGE.ink }}>{price === null ? "السعر مش مسجّل" : `${Math.round(price)} ${currency}`}</strong>
+              <strong style={{ fontSize: 26, fontWeight: 700, color: theme.ink }}>{price === null ? "السعر مش مسجّل" : `${Math.round(price)} ${currency}`}</strong>
               {wasPrice ? (
-                <span style={{ fontSize: 15, color: PRESTIGE.muted, textDecoration: "line-through" }}>{Math.round(wasPrice)} {currency}</span>
+                <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{Math.round(wasPrice)} {currency}</span>
               ) : null}
             </p>
             {shipping !== null ? (
-              <p style={{ margin: "6px 0 0", fontSize: 13, color: PRESTIGE.muted }}>
+              <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>
                 الشحن يبدأ من {shipping} {currency} · الدفع عند الاستلام
               </p>
             ) : (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: "#a11", fontWeight: 700 }}>مفيش أسعار شحن مسجّلة — الطلب هيتوقف على المحافظة.</p>
             )}
-            <TrustBadges />
+            <TrustBadges theme={theme} />
 
             <div id="order" style={{ marginTop: 22 }}>
               <BuyForm
@@ -117,11 +118,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
             {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
               <section style={{ marginTop: 26 }}>
-                <Eyebrow>المواصفات</Eyebrow>
+                <Eyebrow theme={theme}>المواصفات</Eyebrow>
                 <dl style={{ margin: "10px 0 0", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 18px", fontSize: 13 }}>
                   {facts.specs.slice(0, 10).map((spec) => (
-                    <div key={spec.label} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderBottom: `1px solid ${PRESTIGE.line}`, paddingBottom: 6 }}>
-                      <dt style={{ color: PRESTIGE.muted }}>{spec.label}</dt>
+                    <div key={spec.label} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderBottom: `1px solid ${theme.line}`, paddingBottom: 6 }}>
+                      <dt style={{ color: theme.muted }}>{spec.label}</dt>
                       <dd style={{ margin: 0, fontWeight: 700 }}>{spec.value}</dd>
                     </div>
                   ))}
@@ -133,15 +134,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </main>
 
       {/* The phone bar: the price and the way to the form, always within reach. */}
-      <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: PRESTIGE.card, borderTop: `1px solid ${PRESTIGE.line}`, padding: "10px 14px", alignItems: "center", gap: 12 }}>
+      <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12 }}>
         <span style={{ fontSize: 15, fontWeight: 700 }}>{price === null ? "السعر مش مسجّل" : `${Math.round(price)} ${currency}`}</span>
-        <a href="#order" style={{ marginInlineStart: "auto", background: PRESTIGE.accent, color: "#fff", textDecoration: "none", padding: "12px 20px", borderRadius: PRESTIGE.radius, fontWeight: 700, fontSize: 15 }}>
+        <a href="#order" style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block" }}>
           اطلبي دلوقتي
         </a>
       </div>
 
       <div style={{ height: 72 }} />
-      <StoreFooter slug={slug} brand={brand} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} />
     </div>
   );
 }

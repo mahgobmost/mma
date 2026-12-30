@@ -1,0 +1,51 @@
+// The five themes are the store's looks, so the things a page needs from a theme are checked here
+// rather than discovered on a live page: every theme carries every token the storefront reads, the
+// picker's order names real themes, and a page with no choice (or an unknown one) still opens.
+import { describe, expect, it } from "vitest";
+import { THEMES, THEME_ORDER, sectionPad, themeById, themeSummaries } from "./themes";
+
+describe("store themes", () => {
+  it("offers five looks, Prestige first", () => {
+    expect(THEME_ORDER).toHaveLength(5);
+    expect(THEME_ORDER[0]).toBe("prestige");
+    expect(THEME_ORDER.map((id) => THEMES[id]?.id)).toEqual([...THEME_ORDER]);
+  });
+
+  it("gives every theme the tokens the store pages read", () => {
+    for (const id of THEME_ORDER) {
+      const theme = THEMES[id];
+      for (const key of ["ink", "muted", "line", "paper", "card", "accent", "accentInk", "font"] as const) {
+        expect(theme[key], `${id}.${key}`).toMatch(/^#|^"/);
+      }
+      expect(theme.radius, `${id}.radius`).toBeGreaterThanOrEqual(0);
+      expect(theme.grid.min, `${id}.grid.min`).toBeGreaterThan(150);
+      expect(theme.h1.size, `${id}.h1.size`).toBeGreaterThan(theme.body.size);
+      expect(theme.maxWidth, `${id}.maxWidth`).toBeGreaterThan(900);
+    }
+  });
+
+  it("keeps the looks apart", () => {
+    const accents = new Set(THEME_ORDER.map((id) => THEMES[id].accent));
+    expect(accents.size).toBe(THEME_ORDER.length);
+    const names = new Set(THEME_ORDER.map((id) => THEMES[id].name));
+    expect(names.size).toBe(THEME_ORDER.length);
+  });
+
+  it("falls back to Prestige for a page that never chose", () => {
+    expect(themeById(undefined).id).toBe("prestige");
+    expect(themeById(null).id).toBe("prestige");
+    expect(themeById("nope").id).toBe("prestige");
+    expect(themeById("impact").id).toBe("impact");
+  });
+
+  it("summarises without losing the colour a card draws with", () => {
+    const list = themeSummaries();
+    expect(list.map((row) => row.id)).toEqual([...THEME_ORDER]);
+    expect(list.every((row) => row.accent.startsWith("#") && row.paper.startsWith("#"))).toBe(true);
+  });
+
+  it("pads a section more on a wide screen than a compact one", () => {
+    expect(sectionPad()).toContain("clamp");
+    expect(sectionPad(true)).toBe("28px 0");
+  });
+});
