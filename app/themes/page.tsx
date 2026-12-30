@@ -43,6 +43,9 @@ export default function ThemesPage() {
   // an account with a template library is not always the store the merchant is looking at — she pressed
   // «استخدمي الثيم ده», read «الثيم بقى…», and her shop was unchanged because another page was written.
   const [stores, setStores] = useState<Page[]>([]);
+  // «اعملي متجرك»: the empty state used to send the merchant to the brand brain to build a campaign
+  // before she could pick a look. A shop is a page with a slug, so this makes one.
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -84,6 +87,39 @@ export default function ThemesPage() {
       setState("ready");
     })();
   }, []);
+
+  async function createStore() {
+    setCreating(true);
+    setNote(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        setNote("لازم تسجلي دخول الأول عشان المتجر يتعمل.");
+        return;
+      }
+      const res = await fetch("/api/store/create", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      const out = (await res.json().catch(() => ({}))) as { ok?: boolean; created?: boolean; slug?: string; message?: string };
+      if (!res.ok || !out.ok) {
+        setNote(out.message ?? "المتجر ماتعملش.");
+        return;
+      }
+      const products = await supabase().from("store_products").select("id", { count: "exact" }).limit(1);
+      const count = products.count ?? 0;
+      setNote(
+        out.created
+          ? count
+            ? `متجرك جاهز على /s/${out.slug} — وفيه ${count} منتج. اختاري ثيم وافتحيه.`
+            : `متجرك جاهز على /s/${out.slug} — ضيفي منتجاتك من شاشة المنتجات وهتظهر عليه.`
+          : `عندك متجر بالفعل على /s/${out.slug}.`,
+      );
+      window.location.reload();
+    } catch (failure) {
+      setNote(failure instanceof Error ? failure.message : "المتجر ماتعملش.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   /** Choosing which shop is being themed: the page, its theme and its overrides all follow. */
   async function pickStore(id: string) {
@@ -284,7 +320,12 @@ export default function ThemesPage() {
               art="generic"
               title="مفيش صفحة متجر منشورة لسه"
               description="الثيم بيتلبس على صفحة المتجر. اعملي المتجر من البراند برين الأول، وبعدها الثيمات والقوالب هتظهر هنا."
-              action={<Button onClick={() => window.location.assign("/brand")}>افتحي البراند برين</Button>}
+              action={
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                  <Button loading={creating} onClick={() => void createStore()}>اعملي متجرك</Button>
+                  <Button kind="secondary" onClick={() => window.location.assign("/brand")}>افتحي البراند برين</Button>
+                </div>
+              }
             />
           </Card>
         ) : null}
