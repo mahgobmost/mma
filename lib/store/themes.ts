@@ -168,7 +168,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 11, weight: 700, letter: "2.5px", transform: "uppercase" },
     body: { size: 15, line: 1.9 },
     header: "thin",
-    hero: "split",
+    hero: "band",
     button: { radius: 4, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 250 },
   },

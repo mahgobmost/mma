@@ -58,10 +58,12 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             a solid band — because a shopper decides in one screen whether this shop looks like the thing
             they were told about, and five looks that differ only in colour are one look. */}
         {theme.hero === "band" ? (
-          <section style={{ background: theme.ink, color: theme.accentInk, padding: `${sectionPad()}px ${theme.gutter}px`, marginInline: `-${theme.gutter}px` }}>
-            <div style={{ maxWidth: theme.maxWidth, margin: "0 auto" }}>
+          // The band spans the content column, not the viewport: a negative margin here pushed it past the
+          // page's own padding and cut the headline off at the right edge on a wide screen.
+          <section style={{ background: theme.ink, color: theme.accentInk, padding: `${sectionPad()}px 0`, borderRadius: theme.radius }}>
+            <div style={{ paddingInline: theme.gutter, boxSizing: "border-box" }}>
               <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.accentInk, opacity: 0.75 }}>{brand}</span>
-              <h1 style={{ fontSize: `clamp(30px, 7vw, ${Math.round(theme.h1.size * 1.25)}px)`, lineHeight: 1.15, fontWeight: 800, letterSpacing: theme.h1.letter, margin: "12px 0 0", maxWidth: 820 }}>
+              <h1 style={{ fontSize: `clamp(26px, 5.2vw, ${Math.round(theme.h1.size * 1.1)}px)`, lineHeight: 1.2, fontWeight: 800, letterSpacing: theme.h1.letter, margin: "12px 0 0", maxWidth: 820 }}>
                 {store.headline ?? brand}
               </h1>
               <p style={{ margin: "16px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, maxWidth: 640, color: theme.accentInk, opacity: 0.85 }}>
