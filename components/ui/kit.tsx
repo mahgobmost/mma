@@ -132,7 +132,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div style={{ display: "grid", gap: 6 }}>
+    <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
       <label htmlFor={htmlFor} style={{ fontSize: "var(--text-13)", fontWeight: "var(--weight-strong)" as unknown as number, color: t.text }}>
         {label}
         {required ? <span style={{ color: "var(--error)", marginInlineStart: 3 }}>*</span> : null}
@@ -160,6 +160,7 @@ const fieldSkin = (invalid: boolean): CSSProperties => ({
   padding: "9px 12px",
   minHeight: 40,
   width: "100%",
+  minWidth: 0,
   boxSizing: "border-box",
   outline: "none",
 });
@@ -265,7 +266,7 @@ export function Card({
   padding?: string;
 }) {
   return (
-    <section className="kit-card" style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard, height: "100%", display: "flex", flexDirection: "column" }}>
+    <section className="kit-card" style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard, height: "100%", display: "flex", flexDirection: "column", minWidth: 0 }}>
       {title || actions ? (
         <header style={{ display: "flex", alignItems: "flex-start", gap: 12, justifyContent: "space-between", padding, paddingBottom: children ? 0 : padding, borderBottom: children ? `1px solid ${t.lineHair}` : "none" }}>
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
@@ -275,7 +276,7 @@ export function Card({
           {actions ? <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>{actions}</div> : null}
         </header>
       ) : null}
-      {children ? <div style={{ padding: title || actions ? "var(--space-5) var(--space-6) var(--space-6)" : padding, flex: 1 }}>{children}</div> : null}
+      {children ? <div style={{ padding: title || actions ? "var(--space-5) var(--space-6) var(--space-6)" : padding, flex: 1, minWidth: 0 }}>{children}</div> : null}
     </section>
   );
 }
