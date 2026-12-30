@@ -1,0 +1,192 @@
+"use client";
+// المجموعات: كل مجموعة على المتجر، عدد المنتجات اللي فيها، واسمها اللي بيتغيّر من هنا.
+//
+// المجموعة مش جدول — هي لافتة على كل منتج، والقايمة هنا بتتبني من المنتجات نفسها. عشان كده إعادة
+// التسمية بتتكتب على كل منتج بالاسم القديم، والشاشة بتقرا الرد من السيرفر مش من نفسها: لو نص
+// المنتجات فضلت بالاسم القديم، المتجر هيبقى فيه مجموعتين لنفس الحاجة.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
+import { supabase } from "@/lib/supabase";
+import { toArabicDigits } from "@/lib/text/digits";
+
+type Row = { id: string; name: string; collection: string | null; active: boolean; price: number | null };
+
+export default function CollectionsPage() {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    const read = await supabase().from("store_products").select("id,name,collection,active,price").order("name").limit(200);
+    if (read.error) {
+      setError(read.error.message);
+      setState("error");
+      return;
+    }
+    setRows((read.data ?? []) as Row[]);
+    setState("ready");
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Row[]>();
+    for (const row of rows) {
+      const key = (row.collection ?? "").trim();
+      if (!key) continue;
+      const list = map.get(key) ?? [];
+      list.push(row);
+      map.set(key, list);
+    }
+    return [...map.entries()]
+      .map(([name, items]) => ({ name, items, live: items.filter((item) => item.active).length, priced: items.filter((item) => item.price !== null).length }))
+      .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name, "ar"));
+  }, [rows]);
+
+  const ungrouped = rows.filter((row) => !(row.collection ?? "").trim()).length;
+
+  const call = async (name: string, payload: { action: string; from: string; to?: string }, done: (moved: number) => string) => {
+    setBusy(name);
+    setNote(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      const reply = await fetch("/api/products/collections", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload),
+      });
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; moved?: number; message?: string };
+      if (!reply.ok || !body.ok) {
+        setNote({ tone: "error", text: body.message ?? "التعديل مااتحفظش." });
+        return;
+      }
+      setNote({ tone: "success", text: done(body.moved ?? 0) });
+      setEditing(null);
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Shell title="المجموعات">
+      <PageHeader
+        eyebrow="المنتجات"
+        title="المجموعات"
+        description="المجموعات اللي بتظهر في المتجر وفي قايمة التنقّل، وعدد المنتجات في كل واحدة."
+        actions={
+          <div className="w-full sm:w-auto">
+            <Link href="/products" prefetch={false} style={{ textDecoration: "none", display: "block" }}>
+              <Button kind="secondary" size="sm" full>المنتجات</Button>
+            </Link>
+          </div>
+        }
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${toArabicDigits(String(groups.length))} مجموعة`}</Badge>
+          {state === "ready" ? <Badge tone="info">{toArabicDigits(String(rows.length - ungrouped))} منتج في مجموعات</Badge> : null}
+          {state === "ready" && ungrouped ? <Badge tone="warning">{toArabicDigits(String(ungrouped))} من غير مجموعة</Badge> : null}
+        </div>
+
+        {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
+        {note ? <Banner tone={note.tone} onClose={() => setNote(null)}>{note.text}</Banner> : null}
+
+        {state === "loading" ? (
+          <Card title="بنقرا المجموعات">
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton height={14} width="45%" />
+              <Skeleton />
+              <Skeleton width="75%" />
+            </div>
+          </Card>
+        ) : null}
+
+        {state === "ready" && !groups.length ? (
+          <Card>
+            <EmptyState
+              art="products"
+              title="مفيش مجموعات لسه"
+              description="المجموعة بتتكتب على المنتج من شاشة المنتجات — اكتبي «عروض» أو «العناية بالبشرة» في خانة المجموعة، وهتظهر هنا ومعاها صفحتها على المتجر."
+              action={<Link href="/products" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm">افتحي المنتجات</Button></Link>}
+            />
+          </Card>
+        ) : null}
+
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "var(--space-3)" }}>
+          {groups.map((group) => (
+            <li
+              key={group.name}
+              className="kit-card"
+              style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "var(--space-4)" }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text-primary)" }}>{group.name}</span>
+                <Badge tone="neutral">{`${toArabicDigits(String(group.items.length))} منتج`}</Badge>
+                <Badge tone={group.live ? "success" : "neutral"}>{`${toArabicDigits(String(group.live))} ظاهر`}</Badge>
+                {group.priced < group.items.length ? <Badge tone="warning">{`${toArabicDigits(String(group.items.length - group.priced))} بلا سعر`}</Badge> : null}
+              </div>
+
+              <div style={{ marginTop: 8, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>
+                {group.items.slice(0, 6).map((item) => item.name).join(" · ")}
+                {group.items.length > 6 ? ` · و${toArabicDigits(String(group.items.length - 6))} كمان` : ""}
+              </div>
+
+              {editing === group.name ? (
+                <div style={{ display: "grid", gap: 8, marginTop: 10, maxWidth: 420 }}>
+                  <Input label="اسم المجموعة" value={draft} onChange={setDraft} placeholder="اسم جديد" help="الاسم بيتغيّر على كل منتج في المجموعة مرة واحدة." />
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <Button
+                      size="sm"
+                      loading={busy === group.name}
+                      disabled={!draft.trim() || draft.trim() === group.name}
+                      onClick={() => void call(group.name, { action: "rename", from: group.name, to: draft.trim() }, (moved) => `«${group.name}» بقت «${draft.trim()}» على ${toArabicDigits(String(moved))} منتج.`)}
+                    >
+                      احفظي الاسم
+                    </Button>
+                    <Button kind="tertiary" size="sm" onClick={() => setEditing(null)}>إلغاء</Button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                  <Button
+                    kind="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setEditing(group.name);
+                      setDraft(group.name);
+                      setNote(null);
+                    }}
+                  >
+                    غيّري الاسم
+                  </Button>
+                  <Button
+                    kind="tertiary"
+                    size="sm"
+                    loading={busy === group.name}
+                    onClick={() => void call(group.name, { action: "clear", from: group.name }, (moved) => `المنتجات (${toArabicDigits(String(moved))}) خرجت من «${group.name}» — المجموعة اتشالت.`)}
+                  >
+                    شيل المجموعة
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>
+          المنتج بيبقى في مجموعة واحدة. «شيل المجموعة» بتشيل اللافتة من المنتجات ومابتمسحش منتج.
+        </p>
+      </div>
+    </Shell>
+  );
+}

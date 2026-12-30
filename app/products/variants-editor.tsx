@@ -13,7 +13,19 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 
-type Variant = { id: string; label: string; price: number | null; stock: number | null; position: number; active: boolean };
+type Variant = {
+  id: string;
+  label: string;
+  price: number | null;
+  stock: number | null;
+  position: number;
+  active: boolean;
+  // What the shop's own shelf label says, and what the courier weighs: the code a merchant scans and
+  // the grams a parcel costs by. All three are optional — an empty field is «not stated», not zero.
+  sku: string | null;
+  barcode: string | null;
+  weight_g: number | null;
+};
 type Draft = Variant & { isNew?: boolean; removed?: boolean };
 
 const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "8px 10px", fontSize: 14 };
@@ -35,7 +47,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
   const load = async () => {
     const read = await supabase()
       .from("store_variants")
-      .select("id,label,price,stock,position,active")
+      .select("id,label,price,stock,position,active,sku,barcode,weight_g")
       .eq("product_id", productId)
       .order("position")
       .order("created_at");
@@ -87,7 +99,16 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
       return;
     }
     const writes = named.map((row, index) => {
-      const payload = { label: row.label.trim(), price: row.price, stock: row.stock, position: index, active: row.active };
+      const payload = {
+        label: row.label.trim(),
+        price: row.price,
+        stock: row.stock,
+        position: index,
+        active: row.active,
+        sku: row.sku?.trim() ? row.sku.trim() : null,
+        barcode: row.barcode?.trim() ? row.barcode.trim() : null,
+        weight_g: row.weight_g,
+      };
       return row.isNew
         ? supabase().from("store_variants").insert({ ...payload, product_id: productId, workspace_id: workspaceId })
         : supabase().from("store_variants").update(payload).eq("id", row.id);
@@ -110,32 +131,35 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     <div style={{ display: "grid", gap: 10, borderTop: "1px solid var(--hairline, #e8e7e4)", marginTop: 10, paddingTop: 12 }} data-variants-editor>
       <p style={{ margin: 0, fontSize: 12, color: "#6b7280", lineHeight: 1.6 }}>
         الخيارات اللي العميل يختار منها (مقاس، لون، عبوة) — بلا حد أقصى. سعر فاضي = سعر المنتج
-        {productPrice === null ? "" : ` (${Math.round(productPrice)})`}. عدد فاضي = مش بنعدّه؛ <strong>0</strong> = خلص.
+        {productPrice === null ? "" : ` (${Math.round(productPrice)})`}. عدد فاضي = مش بنعدّه؛ <strong>0</strong> = خلص. الكود والباركود والوزن اختياريين — الوزن بالجرام وبيتحسب على الشحنة.
       </p>
       {state === "loading" ? <span style={{ fontSize: 13, color: "#6b7280" }}>بنقرا الخيارات…</span> : null}
       {active.length ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 80px auto auto", gap: 8, fontSize: 11, color: "#6b7280", fontWeight: 700 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 84px 76px", gap: 8, fontSize: 11, color: "#6b7280", fontWeight: 700 }}>
             <span>الاسم</span>
             <span>السعر</span>
             <span>العدد</span>
-            <span>الترتيب</span>
-            <span>الحالة</span>
           </div>
           {drafts.map((row, index) =>
             row.removed ? null : (
-              <div key={row.id || `new-${index}`} style={{ display: "grid", gridTemplateColumns: "1fr 90px 80px auto auto", gap: 8, alignItems: "center" }} data-variant-row>
-                <input value={row.label} onChange={(event) => patch(index, { label: event.target.value })} style={FIELD} placeholder="أسود · M" aria-label="اسم الخيار" />
-                <input value={row.price === null ? "" : String(row.price)} onChange={(event) => patch(index, { price: numOrNull(event.target.value) })} style={FIELD} inputMode="decimal" placeholder="سعر المنتج" aria-label="سعر الخيار" />
-                <input value={row.stock === null ? "" : String(row.stock)} onChange={(event) => patch(index, { stock: numOrNull(event.target.value) })} style={FIELD} inputMode="numeric" placeholder="مش بنعدّ" aria-label="عدد الخيار" />
-                <span style={{ display: "flex", gap: 4 }}>
-                  <button type="button" onClick={() => move(index, -1)} style={SMALL} aria-label="لأعلى">↑</button>
-                  <button type="button" onClick={() => move(index, 1)} style={SMALL} aria-label="لأسفل">↓</button>
-                </span>
-                <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <button type="button" onClick={() => patch(index, { active: !row.active })} style={{ ...SMALL, color: row.active ? "#0b7a3b" : "#9aa4b2" }}>{row.active ? "متاح" : "موقوف"}</button>
-                  <button type="button" onClick={() => patch(index, { removed: true })} style={{ ...SMALL, color: "#a11" }} aria-label="شيل الخيار">✕</button>
-                </span>
+              <div key={row.id || `new-${index}`} style={{ display: "grid", gap: 6, border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: 8 }} data-variant-row>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 84px 76px", gap: 8, alignItems: "center" }}>
+                  <input value={row.label} onChange={(event) => patch(index, { label: event.target.value })} style={FIELD} placeholder="أسود · M" aria-label="اسم الخيار" />
+                  <input value={row.price === null ? "" : String(row.price)} onChange={(event) => patch(index, { price: numOrNull(event.target.value) })} style={FIELD} inputMode="decimal" placeholder="سعر المنتج" aria-label="سعر الخيار" />
+                  <input value={row.stock === null ? "" : String(row.stock)} onChange={(event) => patch(index, { stock: numOrNull(event.target.value) })} style={FIELD} inputMode="numeric" placeholder="مش بنعدّ" aria-label="عدد الخيار" />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 76px auto", gap: 8, alignItems: "center" }}>
+                  <input value={row.sku ?? ""} onChange={(event) => patch(index, { sku: event.target.value })} style={FIELD} placeholder="SKU" aria-label="كود الخيار" />
+                  <input value={row.barcode ?? ""} onChange={(event) => patch(index, { barcode: event.target.value })} style={FIELD} placeholder="باركود" aria-label="باركود الخيار" />
+                  <input value={row.weight_g === null ? "" : String(row.weight_g)} onChange={(event) => patch(index, { weight_g: numOrNull(event.target.value) })} style={FIELD} inputMode="numeric" placeholder="جرام" aria-label="وزن الخيار بالجرام" />
+                  <span style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                    <button type="button" onClick={() => move(index, -1)} style={SMALL} aria-label="لأعلى">↑</button>
+                    <button type="button" onClick={() => move(index, 1)} style={SMALL} aria-label="لأسفل">↓</button>
+                    <button type="button" onClick={() => patch(index, { active: !row.active })} style={{ ...SMALL, color: row.active ? "#0b7a3b" : "#9aa4b2" }}>{row.active ? "متاح" : "موقوف"}</button>
+                    <button type="button" onClick={() => patch(index, { removed: true })} style={{ ...SMALL, color: "#a11" }} aria-label="شيل الخيار">✕</button>
+                  </span>
+                </div>
               </div>
             ),
           )}
@@ -144,7 +168,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         <span style={{ fontSize: 13, color: "#6b7280" }}>مفيش خيارات — المنتج بيتباع زي ما هو.</span>
       ) : null}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
+        <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, sku: null, barcode: null, weight_g: null, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
           + خيار جديد
         </button>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...SMALL, background: "var(--accent-solid)", color: "#fff", borderColor: "var(--accent-solid)", opacity: busy ? 0.6 : 1 }} data-variant-save>

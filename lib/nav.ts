@@ -31,7 +31,7 @@ export const SETTINGS: Array<{ href: string; label: string }> = [
 export const STAGE_PAGES: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/project", "/onboarding", "/plan", "/decisions"],
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
-  "/products": ["/products"],
+  "/products": ["/products", "/collections"],
   "/pages": ["/pages", "/landing", "/store-pages"],
   "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
   "/shipping": ["/shipping"],
@@ -85,6 +85,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/coupons": "الكوبونات",
   "/customers": "العملاء",
   "/carts": "السلال المتروكة",
+  "/collections": "المجموعات",
   "/settings": "الإعدادات",
   "/team": "الفريق والأدوار",
   "/security": "الأمان",
@@ -145,6 +146,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "المنتجات",
     items: [
       { href: "/products", label: "المنتجات" },
+      { href: "/collections", label: "المجموعات" },
       { href: "/shipping", label: "الشحن والمحافظات" },
       { href: "/coupons", label: "الكوبونات" },
     ],
