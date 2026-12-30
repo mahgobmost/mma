@@ -11,6 +11,9 @@ import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics"
 import { storeReport } from "@/lib/bi/store";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 
+// Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
+const SHOW_INTRO = false;
+
 type OrderRow = CodOrder & { phone: string | null; id: string; bundle?: string | null };
 
 function number(value: unknown): number | null {
@@ -141,7 +144,9 @@ function BiPage() {
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
             <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-              كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسبب — مش صفر.
+              {/* Hidden 2026-12-30 (cleanup #4): every row already carries its own formula note.
+                  Restore by setting SHOW_INTRO to true. */}
+              {SHOW_INTRO && "كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسبب — مش صفر."}
             </p>
 
             <Card title="أرقام المتجر" note="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">

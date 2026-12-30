@@ -16,6 +16,7 @@ import { badgesOf } from "@/lib/orders/blocklist";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
 import { sheetDate } from "@/lib/orders/sheet";
 import {
+
   NOT_RECORDED,
   PAYMENT_STATES,
   TABS,
@@ -25,6 +26,9 @@ import {
   stampParts,
   type Risk,
 } from "@/lib/orders/parity";
+
+// Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
+const SHOW_PAGE_NOTE = false;
 
 type OrderRow = {
   id: string;
@@ -299,7 +303,9 @@ function OrdersDesk() {
       <header className="eo-head">
         <div className="eo-head-text">
           <h1>الطلبات</h1>
-          <p>يمكنك التحكم في طلباتك وفلترتها حسب الحالة و يمكنك عرض اي طلب بالضغط عليه وتعديل حالته.</p>
+          {/* Hidden 2026-12-30 (cleanup #1): it described what the tabs and the row click already do.
+              Restore by setting SHOW_PAGE_NOTE to true. */}
+          {SHOW_PAGE_NOTE && <p>يمكنك التحكم في طلباتك وفلترتها حسب الحالة و يمكنك عرض اي طلب بالضغط عليه وتعديل حالته.</p>}
         </div>
         <div className="eo-head-actions">
           <button type="button" className="eo-btn eo-btn-ghost" onClick={exportCsv} disabled={rows.length === 0}>
@@ -519,7 +525,9 @@ function OrdersDesk() {
       <section className="eo-card">
         {/* The bar is always there, the way the reference has it: at zero it says so and every action is
             disabled, so the desk knows what a selection would offer before it makes one. */}
-        <div className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`}>
+        {/* Hidden 2026-12-30 (cleanup #2): four disabled actions over an empty selection read as broken.
+            It appears as soon as a row is picked. */}
+        <div className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`} style={{ display: picked.size > 0 ? undefined : "none" }}>
           {/* A phone gets one button, because five stacked buttons at zero selection ate a quarter of
               the screen before the first order. It opens the same actions; as soon as one order is
               picked the bar unfolds by itself. A desk keeps the reference's always-open bar. */}

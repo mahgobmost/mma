@@ -10,6 +10,9 @@ type Order = { id: string; landing_id: string | null; name: string; phone: strin
 
 const DASH = "—";
 
+// Cleanup switches: the screen hides these, the code and the copy stay.
+const SHOW_EMPTY_NOTE = false;
+
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,8 +193,8 @@ export default function DashboardPage() {
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
             {card("أوردرات الفترة", stats ? String(stats.count) : DASH, stats ? `النهاردة: ${stats.today}` : "مفيش أوردرات في الفترة")}
-            {card("الإيراد", stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH, stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : "من عمود الإجمالي")}
-            {card("متوسط الأوردر", stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH, "بيتحسب من الأوردرات اللي لها إجمالي")}
+            {card("الإيراد", stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH, stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : "")}
+            {card("متوسط الأوردر", stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH, "")}
             {card("اللاندنجات اللي جابت أوردرات", stats ? String(stats.byLanding.length) : DASH)}
           </div>
 
@@ -216,9 +219,9 @@ export default function DashboardPage() {
                 </tbody>
               </table>
             </div>
-          ) : (
+          ) : SHOW_EMPTY_NOTE ? (
             <p style={{ color: "#5a6472" }}>مفيش أوردرات في الفترة دي — الأرقام هتظهر أول ما يوصل أول أوردر حقيقي.</p>
-          )}
+          ) : null}
 
           {/* The last few orders, so whoever opens the board sees their actual work and not only totals. */}
           <div style={{ background: "#fff", borderRadius: 12, padding: 12, border: "1px solid var(--hairline, #e8e7e4)", marginTop: 14, overflowX: "auto" }}>
