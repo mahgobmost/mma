@@ -7,6 +7,7 @@
 // engine never rewrites it silently.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
+import { shapeFor } from "@/lib/social/shape";
 import { Shell } from "@/components/shell";
 
 type Channel = { key: string; label: string; maxChars: number; hashtags: number; linkAllowed: boolean };
@@ -42,6 +43,7 @@ export default function DistributionPage() {
   const [hashtags, setHashtags] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [needs, setNeeds] = useState<string[]>([]);
 
   useEffect(() => {
     void (async () => {
@@ -62,13 +64,17 @@ export default function DistributionPage() {
   const send = useCallback(async () => {
     setBusy(true);
     setResult(null);
-    const posts = picked.map((key) => ({
-      channel: key,
+    // Every channel gets the shape it is read in — a subject and a greeting for email, one line for
+    // SMS, a script for a call — built from the merchant's own words and fitted to the channel's limit.
+    const tags = hashtags.split(/[\s,]+/).filter(Boolean);
+    const shaped = picked.map((key) => shapeFor(key, { hook, body, cta, hashtags: tags, link, brand }));
+    const posts = shaped.map((row) => ({
+      channel: row.channel,
       journey,
-      hook,
-      body,
-      cta,
-      hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
+      hook: row.hook,
+      body: row.body,
+      cta: row.cta,
+      hashtags: row.hashtags,
       tag,
       source,
       confidence: confidence ? Number(confidence) : undefined,
@@ -82,6 +88,7 @@ export default function DistributionPage() {
       return (await res.json()) as Result;
     };
 
+    setNeeds(shaped.flatMap((row) => row.needs));
     const first = await post(posts);
     // One channel refusing is not the whole set refusing: the channels that pass get their copy, and
     // the ones that do not keep their reason. So a failed set is sent again with only the survivors —
@@ -211,6 +218,12 @@ export default function DistributionPage() {
                     ))}
                   </ul>
                 </section>
+              ) : null}
+
+              {needs.length ? (
+                <p className="text-sm" style={{ margin: 0, color: "var(--muted-foreground)" }}>
+                  ناقص منك: {needs.join(" · ")}
+                </p>
               ) : null}
 
               {(result.missing ?? []).length ? (
