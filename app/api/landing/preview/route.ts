@@ -39,8 +39,19 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
   // The per-element overrides ride in one parameter as JSON. They are read here, where every other
   // option is read, so the preview shows exactly what a publish would write.
   const elementStyles = params.get("elementStyles");
+  // The merchant's own CSS travels the same way: the page's in one parameter, each section's as
+  // `css_<key>`. Without this the box in the editor would do nothing until a publish, which is the
+  // one place a person cannot check it.
+  const customCss = params.get("customCss") ?? "";
+  const sectionCss = Object.fromEntries(
+    [...params.entries()]
+      .filter(([key, value]) => key.startsWith("css_") && value.trim().length > 0)
+      .map(([key, value]): [string, string] => [key.slice(4), value]),
+  );
   const out: Partial<RenderOptions> = {
     ...(elementStyles ? { elementStyles: normalizeElementStylesOption(elementStyles) } : {}),
+    ...(customCss.trim() ? { customCss } : {}),
+    ...(Object.keys(sectionCss).length ? { sectionCss } : {}),
     theme: str("theme", "b") as RenderOptions["theme"],
     font: str("font", "cairo") as RenderOptions["font"],
     hero: str("hero", "full") as RenderOptions["hero"],
