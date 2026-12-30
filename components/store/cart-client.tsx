@@ -15,7 +15,7 @@ import { buttonStyle } from "./shell";
 
 type Product = { id: string; name: string; price: number | null; image_url: string | null; collection?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
-type Quote = { goods: number; shipping: number; discount: number; total: number; coupon: string | null };
+type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
 
 const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج`;
@@ -101,7 +101,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         return;
       }
       if (preview) {
-        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
+        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: Number(data.fee ?? 0), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
         setStep(3);
       } else {
         setPlaced({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: Number(data.total) });
@@ -306,6 +306,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods)}</span></span>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping)}</span></span>
+                {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم الدفع عند الاستلام</span><span data-q-fee>{money(quote.fee)}</span></span> : null}
                 {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount)}</span></span> : null}
                 <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total)}</span></strong>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>

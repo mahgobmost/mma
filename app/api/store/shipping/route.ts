@@ -13,7 +13,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 
 export const dynamic = "force-dynamic";
 
-type Body = { pageId?: string; rates?: Record<string, number> };
+type Body = { pageId?: string; rates?: Record<string, number>; rules?: { freeOver?: number | null; codFee?: number | null } };
 
 type PageRow = { id: string; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
 
@@ -39,6 +39,15 @@ export async function POST(request: Request) {
     clean[governorate] = Math.round(Number(value));
   });
 
+  // The two rules are numbers or they are nothing: an empty box means «no threshold», not zero.
+  const rules = body.rules ?? {};
+  const rule = (input: unknown): number | null => {
+    if (input === null || input === undefined || input === "") return null;
+    const parsed = Number(input);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+  };
+  const cleanRules = { freeOver: rule(rules.freeOver), codFee: rule(rules.codFee) };
+
   // The write runs under the caller's own token: the database's membership policy decides whether they
   // may, and this route carries no service key and widens nobody's rights.
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
@@ -48,7 +57,7 @@ export async function POST(request: Request) {
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
   const before = row.body ?? {};
-  const nextBody = { ...before, options: { ...(before.options ?? {}), shipping: clean } };
+  const nextBody = { ...before, options: { ...(before.options ?? {}), shipping: clean, shippingRules: cleanRules } };
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
   }

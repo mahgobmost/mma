@@ -61,11 +61,24 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
-  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null; collection: string | null } | null;
+  const row = product.data as {
+    id: string;
+    name: string;
+    price: number | null;
+    sale_price: number | null;
+    displayed_price: number | null;
+    currency: string | null;
+    image_url: string | null;
+    collection: string | null;
+    // The merchant's own words and gallery, written from the products screen. Null and empty are the
+    // normal case for a product that came from a page generator.
+    description: string | null;
+    images: unknown;
+  } | null;
   if (!row) return notFound();
 
   // The options this product is sold in. Only the live ones: a variant switched off is one the shop
@@ -122,7 +135,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // The row's own crossed-out price wins; the page's facts only speak when they are about this product.
   const wasPrice = rowWas ?? (sameProduct && facts.wasPrice && facts.wasPrice > price ? facts.wasPrice : null);
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
-  const images = row.image_url ? [row.image_url, ...gallery.filter((url) => url !== row.image_url)].slice(0, 5) : gallery;
+  // The merchant's own gallery comes first: she wrote it for this product, and a page's images are only
+  // ever about the product the page was written for.
+  const own = Array.isArray(row.images) ? (row.images as unknown[]).filter((url): url is string => typeof url === "string" && Boolean(url.trim())) : [];
+  const images = [row.image_url, ...own, ...gallery]
+    .filter((url): url is string => typeof url === "string" && Boolean(url))
+    .filter((url, index, all) => all.indexOf(url) === index)
+    .slice(0, 5);
+  const description = (row.description ?? "").trim();
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
   const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
   const shipping = shippingFrom(rates);
@@ -249,6 +269,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 theme={theme}
               />
             </div>
+
+            {description ? (
+              <section style={{ marginTop: 26 }} data-product-description>
+                <Eyebrow theme={theme}>عن المنتج</Eyebrow>
+                <div style={{ margin: "10px 0 0", display: "grid", gap: 10 }}>
+                  {description.split(/\n{2,}/).filter((block) => block.trim()).map((block, index) => (
+                    <p key={index} style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.ink, whiteSpace: "pre-line" }}>{block.trim()}</p>
+                  ))}
+                </div>
+              </section>
+            ) : null}
 
             {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
               <section style={{ marginTop: 26 }}>

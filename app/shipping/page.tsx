@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, PageHeader } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, Field, Input, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 
 const GOVERNORATES = [
@@ -22,7 +22,7 @@ const GOVERNORATES = [
   "الوادي الجديد", "مطروح",
 ];
 
-type Body = { slug?: string; options?: { shipping?: Record<string, number>; [key: string]: unknown }; [key: string]: unknown };
+type Body = { slug?: string; options?: { shipping?: Record<string, number>; shippingRules?: { freeOver?: number | null; codFee?: number | null }; [key: string]: unknown }; [key: string]: unknown };
 type Page = { id: string; headline: string | null; body?: Body };
 
 const FIELD: CSSProperties = { minWidth: 0, width: 74, boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "7px 8px", fontSize: 13, textAlign: "center", background: "var(--surface-sunken)", fontVariantNumeric: "tabular-nums" };
@@ -39,6 +39,8 @@ function readRate(value: string): number | null {
 export default function ShippingPage() {
   const [page, setPage] = useState<Page | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const [freeOver, setFreeOver] = useState("");
+  const [codFee, setCodFee] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -69,6 +71,9 @@ export default function ShippingPage() {
       const chosen = withRates ?? pages[0] ?? null;
       setPage(chosen);
       const shipping = chosen?.body?.options?.shipping ?? {};
+      const storedRules = chosen?.body?.options?.shippingRules ?? {};
+      setFreeOver(storedRules.freeOver === null || storedRules.freeOver === undefined ? "" : String(storedRules.freeOver));
+      setCodFee(storedRules.codFee === null || storedRules.codFee === undefined ? "" : String(storedRules.codFee));
       setDraft(Object.fromEntries(GOVERNORATES.map((gov) => [gov, shipping[gov] === undefined ? "" : String(shipping[gov])])));
       setState("ready");
     })();
@@ -115,7 +120,7 @@ export default function ShippingPage() {
     const response = await fetch("/api/store/shipping", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, rates: shipping }),
+      body: JSON.stringify({ pageId: page.id, rates: shipping, rules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null } }),
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; saved?: number };
     if (!response.ok || data.ok !== true) {
@@ -123,7 +128,7 @@ export default function ShippingPage() {
       setBusy(false);
       return;
     }
-    setPage({ ...page, body: { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping } } });
+    setPage({ ...page, body: { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping, shippingRules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null } } } });
     setNote(`اتحفظ ${data.saved ?? Object.keys(shipping).length} محافظة — المتجر بيقرا الأسعار دي على طول.`);
     setBusy(false);
   };
@@ -143,6 +148,17 @@ export default function ShippingPage() {
           {state === "ready" ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
           {state === "ready" && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
         </div>
+
+        <Card title="قاعدتين على كل الأوردرات">
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            <Field label="شحن مجاني فوق مبلغ" help="بالجنيه، على مجموع المنتجات قبل الشحن. فاضي = مفيش شحن مجاني.">
+              <Input label="شحن مجاني فوق مبلغ" value={freeOver} onChange={setFreeOver} inputMode="numeric" placeholder="500" />
+            </Field>
+            <Field label="رسوم الدفع عند الاستلام" help="تظهر كسطر منفصل في السلة وفي الأوردر. فاضي = مفيش رسوم.">
+              <Input label="رسوم الدفع عند الاستلام" value={codFee} onChange={setCodFee} inputMode="numeric" placeholder="10" />
+            </Field>
+          </div>
+        </Card>
 
         <Banner tone="info" title="٠ ج = شحن مجاني">
           اكتبي السعر بالجنيه في الخانة اللي جنب اسم المحافظة، أو دوسي <strong>مجاني</strong>. سيبيها <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.

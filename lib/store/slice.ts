@@ -18,13 +18,27 @@ export type StoreProduct = {
 
 export type ShippingRates = Record<string, number>;
 
+/** Two rules the merchant sets once: when delivery becomes free, and what the courier's cash costs. */
+export type ShippingRules = { freeOver?: number | null; codFee?: number | null };
+
+/** The rules as the page states them: a rule that is not a positive number is no rule at all. */
+export function shippingRules(raw: unknown): ShippingRules {
+  const value = (raw ?? {}) as { freeOver?: unknown; codFee?: unknown };
+  const num = (input: unknown): number | null => {
+    const parsed = typeof input === "number" ? input : Number(input);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+  };
+  return { freeOver: num(value.freeOver), codFee: num(value.codFee) };
+}
+
 /** The total for one line, or the reason it cannot be computed. */
 export function lineTotal(
   price: number | null,
   quantity: number,
   rates: ShippingRates,
   governorate: string,
-): { ok: true; unit: number; shipping: number; total: number } | { ok: false; code: string; message: string } {
+  rules: ShippingRules = {},
+): { ok: true; unit: number; shipping: number; fee: number; total: number } | { ok: false; code: string; message: string } {
   if (price === null || !Number.isFinite(price) || price <= 0) {
     return { ok: false, code: "price_unknown", message: "المنتج ده مش ليه سعر مسجّل، فمش هينفع يتطلب." };
   }
@@ -37,7 +51,15 @@ export function lineTotal(
     return { ok: false, code: "no_rate", message: `مفيش سعر شحن مسجّل لمحافظة «${key}» — تتضاف من إعدادات الشحن.` };
   }
   const unit = Math.round(price);
-  return { ok: true, unit, shipping: Math.round(shipping), total: unit * qty + Math.round(shipping) };
+  const goods = unit * qty;
+  // Free over a threshold is decided on the goods, never on the goods plus delivery: a shop that says
+  // «الشحن مجاني فوق ٥٠٠» means the basket, and counting delivery towards it would give it away at ٤٧٠.
+  const free = rules.freeOver !== null && rules.freeOver !== undefined && goods >= rules.freeOver;
+  const ship = free ? 0 : Math.round(shipping);
+  // The courier collects cash, and the shop may charge for that. It is a fee the customer sees, not a
+  // number folded into the total.
+  const fee = rules.codFee ?? 0;
+  return { ok: true, unit, shipping: ship, fee, total: goods + ship + fee };
 }
 
 /** The cheapest rate, used for the «يبدأ من» line before a governorate is picked. */

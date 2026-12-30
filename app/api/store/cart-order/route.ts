@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/cart";
+import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import type { ShippingRates } from "../../../../lib/store/slice";
@@ -106,14 +107,20 @@ export async function POST(request: Request) {
     if (!check.ok) return fail(422, "coupon_refused", check.message);
     discount = check.discount;
   }
-  const total = Math.max(0, pricing.total - discount);
+  // Free over a threshold is decided on the goods, and the cash fee is a line the customer sees.
+  const rules = shippingRules((store as { body?: { options?: { shippingRules?: unknown } } }).body?.options?.shippingRules);
+  const freeShip = rules.freeOver !== null && rules.freeOver !== undefined && pricing.goods >= rules.freeOver;
+  const shipping = freeShip ? 0 : pricing.shipping;
+  const fee = rules.codFee ?? 0;
+  const total = Math.max(0, pricing.goods + shipping - discount + fee);
 
   if (preview) {
     return NextResponse.json({
       ok: true,
       preview: true,
       goods: pricing.goods,
-      shipping: pricing.shipping,
+      shipping,
+      fee,
       discount,
       total,
       coupon: coupon?.code ?? null,
@@ -180,7 +187,8 @@ export async function POST(request: Request) {
     orderId: id,
     number: id ? id.slice(0, 8) : null,
     goods: pricing.goods,
-    shipping: pricing.shipping,
+    shipping,
+    fee,
     discount,
     total,
     coupon: coupon?.code ?? null,

@@ -12,7 +12,7 @@ import { NextResponse } from "next/server";
 import { shownPrice } from "../../../../lib/store/money";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
-import { lineTotal, type ShippingRates } from "../../../../lib/store/slice";
+import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle();
   if (page.error) return fail(400, "store_read_failed", page.error.message);
-  const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
+  const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates; shippingRules?: unknown } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
   const product = await sb
@@ -99,7 +99,8 @@ export async function POST(request: Request) {
   }
 
   const unitPrice = chosen && chosen.price !== null ? chosen.price : shownPrice(row);
-  const money = lineTotal(unitPrice, quantity, rates, governorate);
+  const rules = shippingRules(store.body?.options?.shippingRules);
+  const money = lineTotal(unitPrice, quantity, rates, governorate, rules);
   if (!money.ok) return fail(money.code === "no_rate" ? 422 : 400, money.code, money.message);
 
   // The code is resolved against this store only, matched without regard to letter case, and every
@@ -134,6 +135,7 @@ export async function POST(request: Request) {
       preview: true,
       unit: money.unit,
       shipping: money.shipping,
+      fee: money.fee,
       quantity: Math.floor(quantity),
       discount,
       total,
@@ -206,6 +208,7 @@ export async function POST(request: Request) {
     number: id ? id.slice(0, 8) : null,
     unit: money.unit,
     shipping: money.shipping,
+    fee: money.fee,
     total,
     discount,
     coupon: coupon?.code ?? null,

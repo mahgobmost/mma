@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { lineTotal, shippingFrom, storePath } from "./slice";
+import { lineTotal, shippingRules, shippingFrom, storePath } from "./slice";
 
 const rates = { "القاهرة": 50, "الجيزة": 60, "أسوان": 90 };
 
 describe("the store slice's money", () => {
   it("adds the shipping for the governorate to the unit price", () => {
-    expect(lineTotal(699, 1, rates, "القاهرة")).toEqual({ ok: true, unit: 699, shipping: 50, total: 749 });
-    expect(lineTotal(699, 2, rates, "أسوان")).toEqual({ ok: true, unit: 699, shipping: 90, total: 1488 });
+    expect(lineTotal(699, 1, rates, "القاهرة")).toEqual({ ok: true, unit: 699, shipping: 50, fee: 0, total: 749 });
+    expect(lineTotal(699, 2, rates, "أسوان")).toEqual({ ok: true, unit: 699, shipping: 90, fee: 0, total: 1488 });
+  });
+
+  it("gives delivery away once the goods reach the threshold, and never counts delivery towards it", () => {
+    // 699 of goods with a 700 threshold: the delivery is still charged, because the rule is about the
+    // basket and not about the basket plus delivery.
+    expect(lineTotal(699, 1, rates, "القاهرة", { freeOver: 700 })).toEqual({ ok: true, unit: 699, shipping: 50, fee: 0, total: 749 });
+    expect(lineTotal(699, 2, rates, "القاهرة", { freeOver: 700 })).toEqual({ ok: true, unit: 699, shipping: 0, fee: 0, total: 1398 });
+  });
+
+  it("adds the cash-on-delivery fee as its own number, not inside the shipping", () => {
+    const out = lineTotal(699, 1, rates, "القاهرة", { codFee: 10 });
+    expect(out).toEqual({ ok: true, unit: 699, shipping: 50, fee: 10, total: 759 });
+  });
+
+  it("treats a rule that is not a positive number as no rule at all", () => {
+    expect(shippingRules({ freeOver: 0, codFee: -5 })).toEqual({ freeOver: null, codFee: null });
+    expect(shippingRules({ freeOver: "500", codFee: "10" })).toEqual({ freeOver: 500, codFee: 10 });
+    expect(shippingRules(undefined)).toEqual({ freeOver: null, codFee: null });
   });
 
   it("refuses a product with no price instead of calling it free", () => {
