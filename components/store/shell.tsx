@@ -10,11 +10,12 @@ export function StoreHeader({ slug, brand, cartCount = 0 }: { slug: string; bran
   const link = { color: PRESTIGE.ink, textDecoration: "none", fontSize: 13, fontWeight: 700, letterSpacing: "0.5px" } as const;
   return (
     <header style={{ borderBottom: `1px solid ${PRESTIGE.line}`, background: PRESTIGE.card, position: "sticky", top: 0, zIndex: 20 }}>
-      <div style={{ maxWidth: PRESTIGE.maxWidth, margin: "0 auto", padding: `0 ${PRESTIGE.gutter}px`, display: "flex", alignItems: "center", gap: 18, minHeight: 64 }}>
-        <Link href={storePath(slug)} style={{ color: PRESTIGE.ink, textDecoration: "none", fontSize: 19, fontWeight: 700, letterSpacing: "1px" }}>
+      <div style={{ maxWidth: PRESTIGE.maxWidth, margin: "0 auto", padding: `0 ${PRESTIGE.gutter}px`, display: "flex", alignItems: "center", gap: 14, minHeight: 60 }}>
+        {/* The brand is one line on a phone: a two-line wordmark pushes the navigation off the screen. */}
+        <Link href={storePath(slug)} style={{ color: PRESTIGE.ink, textDecoration: "none", fontSize: "clamp(15px, 3.6vw, 19px)", fontWeight: 700, letterSpacing: "1px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "46%" }}>
           {brand}
         </Link>
-        <nav style={{ display: "flex", gap: 18, marginInlineStart: "auto" }} aria-label="تنقل المتجر">
+        <nav style={{ display: "flex", gap: 16, marginInlineStart: "auto", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none" }} aria-label="تنقل المتجر">
           <Link href={storePath(slug)} style={link}>الرئيسية</Link>
           <Link href={storePath(slug)} style={link}>كل المنتجات</Link>
           <Link href={`${storePath(slug)}#contact`} style={link}>تواصل</Link>
