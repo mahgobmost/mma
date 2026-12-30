@@ -77,6 +77,9 @@ function OrderPage() {
   const [riskUnknown, setRiskUnknown] = useState(false);
   const [blockedUnknown, setBlockedUnknown] = useState(false);
   const [error, setError] = useState("");
+  // A page that never finds its row must say so: before this, a wrong or deleted id showed
+  // «بيحمّل…» for as long as the tab stayed open, which reads as a hang, not as an answer.
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState("");
@@ -98,6 +101,7 @@ function OrderPage() {
       .maybeSingle();
     if (readError) {
       setError(readError.message);
+      setLoaded(true);
       return;
     }
     const row = (data ?? null) as Order | null;
@@ -145,6 +149,7 @@ function OrderPage() {
       }));
       setBlockedUnknown(Boolean(blockedError));
     }
+    setLoaded(true);
   }, [id]);
 
   useEffect(() => {
@@ -297,7 +302,19 @@ function OrderPage() {
     <AuthGuard>
       <Shell title="أوردر">
         {error ? <Banner tone="error" title="قراية الأوردر فشلت">{error}</Banner> : null}
-        {!order && !error ? <p className="eo-d-muted">بيحمّل…</p> : null}
+        {!loaded && !error ? <p className="eo-d-muted">بيحمّل…</p> : null}
+        {loaded && !order && !error ? (
+          <EmptyState
+            art="orders"
+            title="الأوردر مش موجود"
+            description="مفيش أوردر بالرقم ده في متجرك — ممكن يكون اتحذف، أو اللينك من متجر تاني."
+            action={
+              <Link href="/orders" className="eo-d-btn">
+                → كل الأوردرات
+              </Link>
+            }
+          />
+        ) : null}
 
         {order && state && pay ? (
           <>
