@@ -1207,7 +1207,16 @@ export default function StudioPage() {
   const query = useMemo(() => {
     const params = new URLSearchParams();
     params.set("id", sourceId);
-    for (const [k, v] of Object.entries(values)) params.set(k, Array.isArray(v) ? v.join(",") : String(v));
+    for (const [k, v] of Object.entries(values)) {
+      // An object in the settings (shipping rates, the copies map) stringified to «[object Object]»,
+      // so the preview never saw the section copies: a page that renders differently once published.
+      // The preview reads its own shipping table, so that key is left out; anything else object-shaped
+      // travels as JSON, which is what the route parses.
+      if (k === "shipping") continue;
+      if (Array.isArray(v)) params.set(k, v.join(","));
+      else if (v && typeof v === "object") params.set(k, JSON.stringify(v));
+      else params.set(k, String(v));
+    }
     if (Object.keys(instances).length) params.set("instances", JSON.stringify(instances));
     return params.toString();
   }, [sourceId, values, instances]);
