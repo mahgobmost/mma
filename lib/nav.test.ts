@@ -47,9 +47,10 @@ describe("the rail and the tabs are one map", () => {
     }
   });
 
-  it("draws no tabs for a screen that belongs to no stage, and none for settings", () => {
+  it("draws no tabs for a screen that belongs to no stage", () => {
     expect(tabsFor("/login")).toEqual([]);
-    expect(tabsFor("/settings")).toEqual([]);
+    // Settings is a stage of its own now, so it has its own tabs; an internal tool is still not a tab.
+    expect(tabsFor("/settings").map((tab) => tab.href)).toContain("/settings");
     expect(SETTINGS.map((item) => item.href)).not.toContain("/ab");
   });
 
