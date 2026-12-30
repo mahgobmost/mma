@@ -105,13 +105,13 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
   const total = FONTS.length;
   return (
     <div>
-      <button type="button" onClick={() => setOpen((was) => !was)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer", minHeight: 40 }}>
+      <button type="button" onClick={() => setOpen((was) => !was)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", cursor: "pointer", minHeight: 40 }}>
         <span style={{ flex: 1, textAlign: "start", fontFamily: current ? `${current.family}, sans-serif` : undefined, fontSize: 16 }}>{current ? current.label : value}</span>
-        <span style={{ fontSize: 11, color: "#5a6472" }}>{open ? "▲" : "▼"}</span>
+        <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>{open ? "▲" : "▼"}</span>
       </button>
       {open ? (
-        <div style={{ marginTop: 6, border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, background: "#fff" }}>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`ابحثي في ${total} خط…`} style={{ width: "100%", padding: 8, border: "none", borderBottom: "1px solid #eef1f6", font: "inherit", boxSizing: "border-box" }} />
+        <div style={{ marginTop: 6, border: "1px solid var(--hairline, var(--border-hair))", borderRadius: 8, background: "#fff" }}>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`ابحثي في ${total} خط…`} style={{ width: "100%", padding: 8, border: "none", borderBottom: "1px solid var(--border-hair)", font: "inherit", boxSizing: "border-box" }} />
           <div ref={listRef} style={{ maxHeight: "min(52vh, 420px)", overflow: "auto" }}>
             {matches.map((font) => (
               <button
@@ -119,15 +119,15 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
                 type="button"
                 data-href={font.href}
                 onClick={() => { onChange(font.key); setOpen(false); }}
-                style={{ display: "block", width: "100%", textAlign: "start", padding: "7px 10px", border: "none", borderBottom: "1px solid #f4f6fa", background: font.key === value ? "#eef4ff" : "#fff", cursor: "pointer", font: "inherit", minHeight: 36 }}
+                style={{ display: "block", width: "100%", textAlign: "start", padding: "7px 10px", border: "none", borderBottom: "1px solid var(--surface-sunken)", background: font.key === value ? "#eef4ff" : "#fff", cursor: "pointer", font: "inherit", minHeight: 36 }}
               >
                 <span style={{ fontFamily: `${font.family}, sans-serif`, fontSize: 16 }}>{font.label}</span>
                 <span style={{ fontSize: 10, color: "#8892a4", marginInlineStart: 6, direction: "ltr", display: "inline-block" }}>{font.script === "la" ? "la" : "ع"}</span>
               </button>
             ))}
-            {matches.length === 0 ? <p style={{ padding: 10, fontSize: 12, color: "#5a6472" }}>مفيش خط بالاسم ده.</p> : null}
+            {matches.length === 0 ? <p style={{ padding: 10, fontSize: 12, color: "var(--text-secondary)" }}>مفيش خط بالاسم ده.</p> : null}
           </div>
-          <p style={{ margin: 0, padding: "6px 10px", fontSize: 11, color: "#5a6472", borderTop: "1px solid #eef1f6" }}>{total} خط · العربي الأول · اللي يبان على الشاشة بس هو اللي بيتحمّل</p>
+          <p style={{ margin: 0, padding: "6px 10px", fontSize: 11, color: "var(--text-secondary)", borderTop: "1px solid var(--border-hair)" }}>{total} خط · العربي الأول · اللي يبان على الشاشة بس هو اللي بيتحمّل</p>
         </div>
       ) : null}
     </div>
@@ -202,7 +202,7 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
   const note = upsellUnavailableNote(value, all);
   return (
     <div>
-      <select value={value} onChange={(event) => onChange(event.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }}>
+      <select value={value} onChange={(event) => onChange(event.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit" }}>
         <option value="">— هكتب الاسم والسعر واللينك بالإيد —</option>
         {list.map((product) => (
           <option key={product.id} value={product.id}>
@@ -217,11 +217,11 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
           <input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} />
           اعرض المخفي
         </label>
-        <button type="button" onClick={load} style={{ font: "inherit", fontSize: 12, padding: "4px 10px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", minHeight: 32 }}>
+        <button type="button" onClick={load} style={{ font: "inherit", fontSize: 12, padding: "4px 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", cursor: "pointer", minHeight: 32 }}>
           حدّث القايمة
         </button>
-        {rows === null ? <small style={{ color: "#5a6472" }}>بقرا منتجات متجرك…</small> : null}
-        {rows !== null && all.length === 0 && !failed ? <small style={{ color: "#5a6472" }}>مفيش منتجات متجر مقروءة لسه</small> : null}
+        {rows === null ? <small style={{ color: "var(--text-secondary)" }}>بقرا منتجات متجرك…</small> : null}
+        {rows !== null && all.length === 0 && !failed ? <small style={{ color: "var(--text-secondary)" }}>مفيش منتجات متجر مقروءة لسه</small> : null}
       </div>
       {note ? <small style={{ display: "block", marginTop: 4, color: "#a11", fontWeight: 400 }}>{note}</small> : null}
       {failed ? <small style={{ display: "block", marginTop: 4, color: "#a11", fontWeight: 400 }}>{failed}</small> : null}
@@ -259,7 +259,7 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
   }
   if (field.type === "select") {
     return (
-      <select value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }}>
+      <select value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit" }}>
         {(field.options ?? []).map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}
@@ -274,7 +274,7 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
     return (
       <div>
         <input type="range" min={field.min} max={field.max} step={field.step ?? 1} value={Number(shown)} onChange={(e) => setDraft(e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} style={{ width: "100%" }} />
-        <small style={{ color: "#5a6472" }}>{shown} {field.unit ?? ""}</small>
+        <small style={{ color: "var(--text-secondary)" }}>{shown} {field.unit ?? ""}</small>
       </div>
     );
   }
@@ -295,7 +295,7 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
             width: 44,
             height: 32,
             borderRadius: 8,
-            border: "1px solid #cfd6e4",
+            border: "1px solid var(--border-default)",
             overflow: "hidden",
             cursor: "pointer",
             background: set ? raw : "repeating-conic-gradient(#e6eaf1 0% 25%, #ffffff 0% 50%) 50% / 10px 10px",
@@ -315,10 +315,10 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
           value={raw}
           placeholder="مفيش لون محدد"
           onChange={(e) => onChange(e.target.value)}
-          style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", font: "inherit" }}
+          style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 8, border: "1px solid var(--border-default)", direction: "ltr", font: "inherit" }}
         />
         {set ? (
-          <button type="button" onClick={() => onChange("")} style={{ minHeight: 32, padding: "0 10px", borderRadius: 8, border: "1px solid #E3E7EE", background: "#fff", font: "inherit", fontSize: 12, cursor: "pointer" }}>
+          <button type="button" onClick={() => onChange("")} style={{ minHeight: 32, padding: "0 10px", borderRadius: 8, border: "1px solid var(--border-hair)", background: "#fff", font: "inherit", fontSize: 12, cursor: "pointer" }}>
             مسح
           </button>
         ) : null}
@@ -358,10 +358,10 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
             // keeps its own undo for what she typed.
             if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z") && onUndo?.()) e.preventDefault();
           }}
-          style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid #cfd6e4", font: "inherit", lineHeight: 1.7, resize: "vertical", boxSizing: "border-box" }}
+          style={{ width: "100%", padding: 8, borderRadius: 8, border: hint?.tone === "bad" ? "1px solid #a11" : "1px solid var(--border-default)", font: "inherit", lineHeight: 1.7, resize: "vertical", boxSizing: "border-box" }}
         />
-        {!shown && placeholder ? <small style={{ display: "block", marginTop: 4, color: "#5a6472" }}>فاضي → هيطلع: «{placeholder}»</small> : null}
-        {hint ? <small style={{ display: "block", marginTop: 4, color: hint.tone === "bad" ? "#a11" : "#5a6472" }}>{hint.text}</small> : null}
+        {!shown && placeholder ? <small style={{ display: "block", marginTop: 4, color: "var(--text-secondary)" }}>فاضي → هيطلع: «{placeholder}»</small> : null}
+        {hint ? <small style={{ display: "block", marginTop: 4, color: hint.tone === "bad" ? "#a11" : "var(--text-secondary)" }}>{hint.text}</small> : null}
       </div>
     );
   }
@@ -432,7 +432,7 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
                 alignItems: "center",
                 gap: 6,
                 padding: "5px 6px",
-                borderBottom: "1px solid #eef1f6",
+                borderBottom: "1px solid var(--border-hair)",
                 borderRadius: 8,
                 background: dragging === i ? "#eaf1ff" : "#fff",
                 opacity: dragging === i ? 0.55 : 1,
@@ -442,14 +442,14 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
               }}
             >
               <span style={{ color: "#8b95a6", fontSize: 14, lineHeight: 1, touchAction: "none" }} title="اسحبي من هنا">⋮⋮</span>
-              <button onClick={() => move(i, -1)} aria-label="تحريك لأعلى" style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, width: 44, height: 44, cursor: "pointer" }}>↑</button>
-              <button onClick={() => move(i, 1)} aria-label="تحريك لأسفل" style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, width: 44, height: 44, cursor: "pointer" }}>↓</button>
+              <button onClick={() => move(i, -1)} aria-label="تحريك لأعلى" style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 8, width: 44, height: 44, cursor: "pointer" }}>↑</button>
+              <button onClick={() => move(i, 1)} aria-label="تحريك لأسفل" style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 8, width: 44, height: 44, cursor: "pointer" }}>↓</button>
               <span style={{ fontSize: 13 }}>{labels[key] ?? key}</span>
             </div>
           </div>
         ))}
         {dragging !== null && dropAt === list.length && line("line-end")}
-        <small style={{ color: "#5a6472" }}>اسحبي أي سطر (باللمس أو بالماوس) وحطيه في المكان اللي عايزاه — الخط الغامق بيوريكي مكان الوقوع بالظبط، والترتيب بيتحفظ مع الإعدادات</small>
+        <small style={{ color: "var(--text-secondary)" }}>اسحبي أي سطر (باللمس أو بالماوس) وحطيه في المكان اللي عايزاه — الخط الغامق بيوريكي مكان الوقوع بالظبط، والترتيب بيتحفظ مع الإعدادات</small>
       </div>
     );
   }
@@ -1035,7 +1035,7 @@ export default function StudioPage() {
           addAtEdge(event.dataTransfer.getData("text/section"), edge);
         }}
         style={{
-          border: `2px dashed ${active ? "#0ABB45" : "#E5E7EB"}`,
+          border: `2px dashed ${active ? "#0ABB45" : "var(--border-hair)"}`,
           background: active ? "#E8F8EE" : "#EFF6FF",
           borderRadius: 8,
           padding: "12px 16px",
@@ -1044,8 +1044,8 @@ export default function StudioPage() {
           transition: "background .12s ease, border-color .12s ease",
         }}
       >
-        <div style={{ fontSize: 16, fontWeight: 500, color: "#111827" }}>{title}</div>
-        <div style={{ fontSize: 14, color: "#6B7280" }}>اسحبي أي قسم من مكتبة الأقسام على الشريط ده</div>
+        <div style={{ fontSize: 16, fontWeight: 500, color: "var(--text-primary)" }}>{title}</div>
+        <div style={{ fontSize: 14, color: "var(--text-muted)" }}>اسحبي أي قسم من مكتبة الأقسام على الشريط ده</div>
       </div>
     );
   };
@@ -1371,7 +1371,7 @@ export default function StudioPage() {
     padding: narrow ? "0 12px" : "0 20px",
     borderRadius: narrow ? 12 : 14,
     border: fill === "solid" ? "1px solid transparent" : "1px solid rgba(255,255,255,.35)",
-    background: fill === "solid" ? "#0E7C4A" : "transparent",
+    background: fill === "solid" ? "var(--accent-text)" : "transparent",
     color: "#FFFFFF",
     font: "inherit",
     fontSize: narrow ? 14 : 15,
@@ -1382,7 +1382,7 @@ export default function StudioPage() {
   });
 
   return (
-    <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "#101828", background: "#F4F7F5", minHeight: "100vh" }}>
+    <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "var(--text-primary)", background: "#F4F7F5", minHeight: "100vh" }}>
       {/* The editor's own top bar: save, preview, theme settings, the page being edited, and the two
           widths. Everything under it keeps the behaviour it had — this is the shell, not a rewrite. */}
       <header style={{ height: narrow ? 64 : 72, display: "flex", alignItems: "center", gap: narrow ? 6 : 12, padding: narrow ? "0 12px" : "0 24px", background: "var(--accent-solid)", color: "#FFFFFF", overflowX: "hidden" }}>
@@ -1395,14 +1395,14 @@ export default function StudioPage() {
         <button type="button" onClick={() => { setOpenArea("identity"); setEasyMode(false); if (narrow) setSheetOpen(true); }} style={barButton("outline")}>
           إعدادات الثيم
         </button>
-        <label style={{ display: narrow ? "none" : "inline-flex", alignItems: "center", gap: 8, height: 60, padding: "0 16px", borderRadius: 16, border: "1px solid #E1E3E7", background: "#FBFBFB", fontSize: 15, color: "#343A40", whiteSpace: "nowrap" }}>
+        <label style={{ display: narrow ? "none" : "inline-flex", alignItems: "center", gap: 8, height: 60, padding: "0 16px", borderRadius: 16, border: "1px solid #E1E3E7", background: "#FBFBFB", fontSize: 15, color: "var(--text-primary)", whiteSpace: "nowrap" }}>
           الصفحة
           <select
             value={sourceId}
             onChange={(event) => setSourceId(event.target.value)}
             aria-label="الصفحة اللي بتتعدل"
             title={sourceId}
-            style={{ maxWidth: 200, border: "none", background: "transparent", font: "inherit", fontSize: 15, color: "#343A40", cursor: "pointer" }}
+            style={{ maxWidth: 200, border: "none", background: "transparent", font: "inherit", fontSize: 15, color: "var(--text-primary)", cursor: "pointer" }}
           >
             {(pages.some((page) => page.id === sourceId) ? pages : [{ id: sourceId, name: "الصفحة الرئيسية", currency: null }, ...pages]).map((page) => (
               <option key={page.id} value={page.id}>
@@ -1418,7 +1418,7 @@ export default function StudioPage() {
               type="button"
               onClick={() => setWidth(option)}
               aria-label={option === 390 ? "عرض موبايل" : "عرض ديسكتوب"}
-              style={{ width: narrow ? 44 : 60, height: narrow ? 44 : 60, borderRadius: narrow ? 12 : 16, border: "1px solid " + (width === option ? "#343A40" : "#E1E3E7"), background: width === option ? "#343A40" : "#FFFFFF", color: width === option ? "#FFFFFF" : "#343A40", font: "inherit", fontSize: 13, cursor: "pointer", direction: "ltr" }}
+              style={{ width: narrow ? 44 : 60, height: narrow ? 44 : 60, borderRadius: narrow ? 12 : 16, border: "1px solid " + (width === option ? "var(--text-primary)" : "#E1E3E7"), background: width === option ? "var(--text-primary)" : "#FFFFFF", color: width === option ? "#FFFFFF" : "var(--text-primary)", font: "inherit", fontSize: 13, cursor: "pointer", direction: "ltr" }}
             >
               {option === 390 ? "▯" : "▭"}
             </button>
@@ -1451,13 +1451,13 @@ export default function StudioPage() {
       ) : null}
       {tab === "outputs" ? <OutputsPanel getToken={token} onClose={() => setTab("settings")} /> : null}
       <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: 0 }}>
-      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", border: "1px solid #E3E7EE", borderRadius: 16, margin: "16px 0 16px 16px", padding: 16, height: "calc(100vh - 104px)", maxHeight: "calc(100vh - 104px)", overflow: "auto", flex: "0 0 320px", minWidth: 0, maxWidth: 320, position: "sticky", top: 88 }}>
+      <aside style={narrow ? { position: "fixed", insetInline: 0, bottom: 0, maxHeight: sheetOpen ? "52vh" : 68, overflow: "auto", background: "#fff", borderRadius: "16px 16px 0 0", boxShadow: "0 -10px 30px rgba(0,0,0,.14)", padding: 14, zIndex: 60 } : { order: 3, background: "#fff", border: "1px solid var(--border-hair)", borderRadius: 16, margin: "16px 0 16px 16px", padding: 16, height: "calc(100vh - 104px)", maxHeight: "calc(100vh - 104px)", overflow: "auto", flex: "0 0 320px", minWidth: 0, maxWidth: 320, position: "sticky", top: 88 }}>
         {narrow ? (
-          <button type="button" onClick={() => setSheetOpen((was) => !was)} style={{ width: "100%", minHeight: 44, marginBottom: 8, border: "1px solid #cfd6e4", background: "#f4f6fa", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}>
+          <button type="button" onClick={() => setSheetOpen((was) => !was)} style={{ width: "100%", minHeight: 44, marginBottom: 8, border: "1px solid var(--border-default)", background: "var(--surface-sunken)", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}>
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
           </button>
         ) : null}
-        <div style={{ border: "1px solid #E3E7EE", borderRadius: 12, padding: 10, marginBottom: 8, background: "#FBFCFE" }}>
+        <div style={{ border: "1px solid var(--border-hair)", borderRadius: 12, padding: 10, marginBottom: 8, background: "var(--surface-sunken)" }}>
           <button type="button" onClick={() => setThemeOpen((was) => !was)} style={{ width: "100%", border: 0, background: "transparent", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", textAlign: "right", padding: 0 }}>
             {themeOpen ? "نسخ الثيم ▾" : "نسخ الثيم ▸"}
           </button>
@@ -1465,21 +1465,21 @@ export default function StudioPage() {
             <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <button type="button" onClick={() => copyTheme("all")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid var(--accent-solid)", background: "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الثيم كامل</button>
-                <button type="button" onClick={() => copyTheme("type")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الخط والحجم</button>
-                <button type="button" onClick={() => copyTheme("colors")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الألوان</button>
+                <button type="button" onClick={() => copyTheme("type")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الخط والحجم</button>
+                <button type="button" onClick={() => copyTheme("colors")} style={{ flex: 1, minHeight: 34, borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>الألوان</button>
               </div>
               <textarea
                 value={themeText}
                 onChange={(e) => setThemeText(e.target.value)}
                 placeholder='الصقي ثيم هنا: {"font":"cairo","palette":"wine"}'
-                style={{ width: "100%", minHeight: 64, border: "1px solid #cfd6e4", borderRadius: 8, padding: 8, font: "inherit", fontSize: 11, direction: "ltr", resize: "vertical" }}
+                style={{ width: "100%", minHeight: 64, border: "1px solid var(--border-default)", borderRadius: 8, padding: 8, font: "inherit", fontSize: 11, direction: "ltr", resize: "vertical" }}
               />
-              <button type="button" onClick={pasteTheme} disabled={!themeText.trim()} style={{ minHeight: 34, borderRadius: 8, border: "1px solid #0b7a3b", background: "#fff", color: "#0b7a3b", font: "inherit", fontWeight: 800, fontSize: 12, cursor: themeText.trim() ? "pointer" : "not-allowed" }}>طبّقي الثيم على الصفحة دي</button>
-              {themeNote ? <span style={{ fontSize: 11, fontWeight: 700, color: themeNote.startsWith("اتطبق") || themeNote.startsWith("جاهز") ? "#0b7a3b" : "#a11" }}>{themeNote}</span> : null}
+              <button type="button" onClick={pasteTheme} disabled={!themeText.trim()} style={{ minHeight: 34, borderRadius: 8, border: "1px solid var(--accent-text)", background: "#fff", color: "var(--accent-text)", font: "inherit", fontWeight: 800, fontSize: 12, cursor: themeText.trim() ? "pointer" : "not-allowed" }}>طبّقي الثيم على الصفحة دي</button>
+              {themeNote ? <span style={{ fontSize: 11, fontWeight: 700, color: themeNote.startsWith("اتطبق") || themeNote.startsWith("جاهز") ? "var(--accent-text)" : "#a11" }}>{themeNote}</span> : null}
             </div>
           ) : null}
         </div>
-        <div style={{ border: "1px solid #E3E7EE", borderRadius: 12, padding: 10, marginBottom: 8, background: "#FBFCFE" }}>
+        <div style={{ border: "1px solid var(--border-hair)", borderRadius: 12, padding: 10, marginBottom: 8, background: "var(--surface-sunken)" }}>
           <button type="button" onClick={() => setElementOpen((was) => !was)} style={{ width: "100%", border: 0, background: "transparent", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", textAlign: "right", padding: 0 }}>
             {elementOpen ? "تحكم كل عنصر ▾" : "تحكم كل عنصر ▸"}
           </button>
@@ -1487,7 +1487,7 @@ export default function StudioPage() {
             <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {ELEMENT_SLOTS.map((slot) => (
-                  <button key={slot.key} type="button" onClick={() => setElementKey(slot.key)} style={{ minHeight: 32, padding: "0 8px", borderRadius: 8, border: "1px solid " + (elementKey === slot.key ? "var(--accent-solid)" : "#cfd6e4"), background: elementKey === slot.key ? "var(--accent-solid)" : "#fff", color: elementKey === slot.key ? "#fff" : "#0b1220", font: "inherit", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
+                  <button key={slot.key} type="button" onClick={() => setElementKey(slot.key)} style={{ minHeight: 32, padding: "0 8px", borderRadius: 8, border: "1px solid " + (elementKey === slot.key ? "var(--accent-solid)" : "var(--border-default)"), background: elementKey === slot.key ? "var(--accent-solid)" : "#fff", color: elementKey === slot.key ? "#fff" : "var(--text-primary)", font: "inherit", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
                     {slot.label}
                   </button>
                 ))}
@@ -1502,7 +1502,7 @@ export default function StudioPage() {
                       value={style[property] ?? ""}
                       placeholder={placeholder}
                       onChange={(e) => patchElement({ [property]: e.target.value } as ElementStyle)}
-                      style={{ minHeight: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: "0 8px", font: "inherit", fontSize: 12, direction: "ltr" }}
+                      style={{ minHeight: 32, border: "1px solid var(--border-default)", borderRadius: 8, padding: "0 8px", font: "inherit", fontSize: 12, direction: "ltr" }}
                     />
                   </label>
                 );
@@ -1514,9 +1514,9 @@ export default function StudioPage() {
                       اللون
                       <input
                         type="color"
-                        value={style.color && /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : "#0b1220"}
+                        value={style.color && /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : "var(--text-primary)"}
                         onChange={(e) => patchElement({ color: e.target.value })}
-                        style={{ minHeight: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: 2, background: "#fff" }}
+                        style={{ minHeight: 32, border: "1px solid var(--border-default)", borderRadius: 8, padding: 2, background: "#fff" }}
                       />
                     </label>
                     {field("فوق", "marginTop", "0px")}
@@ -1527,7 +1527,7 @@ export default function StudioPage() {
                       <select
                         value={style.align ?? ""}
                         onChange={(e) => patchElement({ align: e.target.value })}
-                        style={{ minHeight: 32, border: "1px solid #cfd6e4", borderRadius: 8, padding: "0 6px", font: "inherit", fontSize: 12 }}
+                        style={{ minHeight: 32, border: "1px solid var(--border-default)", borderRadius: 8, padding: "0 6px", font: "inherit", fontSize: 12 }}
                       >
                         <option value="">افتراضي</option>
                         <option value="right">يمين</option>
@@ -1541,10 +1541,10 @@ export default function StudioPage() {
               })()}
               <span style={{ fontSize: 11, color: "#5b6577" }}>{describeElementStyle(elementStyles[elementKey])}</span>
               <div style={{ display: "flex", gap: 6 }}>
-                <button type="button" onClick={() => setValues((current) => ({ ...current, elementStyles: JSON.stringify(setElementStyle(elementStyles, elementKey, {})) }) as typeof current)} style={{ flex: 1, minHeight: 32, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>
+                <button type="button" onClick={() => setValues((current) => ({ ...current, elementStyles: JSON.stringify(setElementStyle(elementStyles, elementKey, {})) }) as typeof current)} style={{ flex: 1, minHeight: 32, borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>
                   شيل تعديل العنصر
                 </button>
-                <button type="button" onClick={() => setValues((current) => ({ ...current, elementStyles: "" }) as typeof current)} style={{ flex: 1, minHeight: 32, borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>
+                <button type="button" onClick={() => setValues((current) => ({ ...current, elementStyles: "" }) as typeof current)} style={{ flex: 1, minHeight: 32, borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>
                   شيل كل التعديلات
                 </button>
               </div>
@@ -1558,7 +1558,7 @@ export default function StudioPage() {
                 key={key}
                 type="button"
                 onClick={() => { setTab(key); setSheetOpen(true); }}
-                style={{ flex: 1, minHeight: 44, border: "1px solid " + (tab === key ? "var(--accent-solid)" : "#cfd6e4"), background: tab === key ? "var(--accent-solid)" : "#fff", color: tab === key ? "#fff" : "#0b1220", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}
+                style={{ flex: 1, minHeight: 44, border: "1px solid " + (tab === key ? "var(--accent-solid)" : "var(--border-default)"), background: tab === key ? "var(--accent-solid)" : "#fff", color: tab === key ? "#fff" : "var(--text-primary)", borderRadius: 10, font: "inherit", fontWeight: 800, cursor: "pointer" }}
               >
                 {label}
               </button>
@@ -1592,13 +1592,13 @@ export default function StudioPage() {
         <a href="/pages/" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, marginBottom: 8, fontSize: 13, color: "var(--accent-text)", textDecoration: "none", fontWeight: 700 }}>← الصفحات</a>
         <button
           onClick={() => setEasyMode(!easyMode)}
-          style={{ width: "100%", marginBottom: 10, padding: "10px 12px", borderRadius: 10, border: "none", background: easyMode ? "#0b7a3b" : "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}
+          style={{ width: "100%", marginBottom: 10, padding: "10px 12px", borderRadius: 10, border: "none", background: easyMode ? "var(--accent-text)" : "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}
         >
           {easyMode ? "افتحي الإعدادات الكاملة" : "الوضع السهل — ٧ قرارات بس"}
         </button>
         {easyMode && (
           <div>
-            <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 8px" }}>
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 8px" }}>
               ٧ قرارات وخلاص. الباقي مقفول على قيم مضبوطة، وتقدري تفتحيه في أي وقت.
             </p>
             {([
@@ -1623,11 +1623,11 @@ export default function StudioPage() {
                     onClick={() => setOpenSetting(open ? "" : key)}
                     style={{ width: "100%", minHeight: 48, display: "flex", alignItems: "center", gap: 8, padding: "0 4px", background: "transparent", border: "none", borderBottom: "1px solid #EEF1F4", font: "inherit", cursor: "pointer", textAlign: "start" }}
                   >
-                    <span style={{ fontSize: 13, fontWeight: 700, color: "#101828" }}>{label}</span>
-                    <span style={{ marginInlineStart: "auto", fontSize: 12, color: "#6B7280", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{label}</span>
+                    <span style={{ marginInlineStart: "auto", fontSize: 12, color: "var(--text-muted)", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {valueLabelOf(field, values[key] ?? field.value)}
                     </span>
-                    <span aria-hidden style={{ fontSize: 11, color: "#6B7280", transform: open ? "rotate(180deg)" : "none", transition: "transform .18s ease" }}>⌄</span>
+                    <span aria-hidden style={{ fontSize: 11, color: "var(--text-muted)", transform: open ? "rotate(180deg)" : "none", transition: "transform .18s ease" }}>⌄</span>
                   </button>
                   <div style={{ display: "grid", gridTemplateRows: open ? "1fr" : "0fr", transition: "grid-template-rows .18s ease", overflow: "hidden" }}>
                     <div style={{ minHeight: 0, padding: open ? "10px 4px 12px" : 0 }}>
@@ -1642,7 +1642,7 @@ export default function StudioPage() {
                 setEasyMode(false);
                 showToast("فتحتي كل الإعدادات");
               }}
-              style={{ width: "100%", marginTop: 10, padding: "8px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}
+              style={{ width: "100%", marginTop: 10, padding: "8px 12px", borderRadius: 10, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", cursor: "pointer" }}
             >
               افتحي كل الإعدادات
             </button>
@@ -1650,7 +1650,7 @@ export default function StudioPage() {
         )}
         <div style={{ display: easyMode ? "none" : "block" }}>
         <h1 style={{ fontSize: 18, margin: "0 0 4px" }}>إعدادات اللاندنج</h1>
-        <p style={{ fontSize: 12, color: "#5a6472", margin: "0 0 10px" }}>
+        <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "0 0 10px" }}>
           {FIELDS.length} إعداد في {GROUPS.length} مجموعات ·{" "}
           {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
         </p>
@@ -1683,27 +1683,27 @@ export default function StudioPage() {
           })}
         </div>
 
-        <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 8px", fontSize: 11, color: "#5a6472" }}>
-          <span style={{ color: saveState === "saved" ? "#0b7a3b" : "#8a5a00" }}>{saveState === "saving" ? "بيحفظ…" : saveState === "saved" ? "اتحفظ" : "—"}</span>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "0 0 8px", fontSize: 11, color: "var(--text-secondary)" }}>
+          <span style={{ color: saveState === "saved" ? "var(--accent-text)" : "var(--warning)" }}>{saveState === "saving" ? "بيحفظ…" : saveState === "saved" ? "اتحفظ" : "—"}</span>
           {publishedSig !== null && publishedSig !== JSON.stringify(values) && (
             <span style={{ color: "#a11", fontWeight: 800 }} title="التعديلات دي لسه على المعاينة بس — اضغطي نشر عشان تظهر على اللينك">● تعديلات مش منشورة</span>
           )}
-          <button onClick={undo} disabled={!history.length} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: history.length ? "pointer" : "default", opacity: history.length ? 1 : .5 }}>تراجع</button>
-          <button onClick={redo} disabled={!future.length} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: future.length ? "pointer" : "default", opacity: future.length ? 1 : .5 }}>إعادة</button>
+          <button onClick={undo} disabled={!history.length} style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: history.length ? "pointer" : "default", opacity: history.length ? 1 : .5 }}>تراجع</button>
+          <button onClick={redo} disabled={!future.length} style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: future.length ? "pointer" : "default", opacity: future.length ? 1 : .5 }}>إعادة</button>
         </div>
         {metrics && (
-          <p style={{ fontSize: 11, margin: "0 0 8px", color: metrics.overflow > 1 ? "#a11" : "#0b7a3b" }}>
+          <p style={{ fontSize: 11, margin: "0 0 8px", color: metrics.overflow > 1 ? "#a11" : "var(--accent-text)" }}>
             قياس 390: الهيرو {metrics.heroRatio}× الشاشة · الزرار عند {metrics.ctaTop}px من {metrics.fold} · مقاسه {metrics.ctaHeight}px
             {metrics.overflow > 1 ? ` · سكرول أفقي ${metrics.overflow}px` : " · مفيش سكرول أفقي"}
           </p>
         )}
         {priceState && !priceState.storeUrl && (
-          <p style={{ fontSize: 11, margin: "0 0 10px", color: "#8a5a00" }}>
+          <p style={{ fontSize: 11, margin: "0 0 10px", color: "var(--warning)" }}>
             السعر مكتوب يدوي — مفيش لينك صفحة متجر للمزامنة، فالسعر مش بيتفحص لوحده.
           </p>
         )}
         {priceState?.storeUrl && (
-          <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "#0b7a3b" }}>
+          <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "var(--accent-text)" }}>
             {priceState.priceStale
               ? `السعر مش متأكد منه — فشلت ${priceState.priceFailures ?? 3} قراءات ورا بعض`
               : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
@@ -1711,11 +1711,11 @@ export default function StudioPage() {
           </p>
         )}
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 10px" }}>
-          <button onClick={runPriceSync} disabled={syncRun !== null && syncRun.stopped === null && syncRun.checked < syncRun.total} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, padding: "6px 10px", font: "inherit", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+          <button onClick={runPriceSync} disabled={syncRun !== null && syncRun.stopped === null && syncRun.checked < syncRun.total} style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 8, padding: "6px 10px", font: "inherit", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
             زامن أسعار المتجر
           </button>
           {syncRun && (
-            <span style={{ fontSize: 11, color: syncRun.stopped ? "#a11" : syncRun.failed ? "#8a5a00" : "#0b7a3b" }}>
+            <span style={{ fontSize: 11, color: syncRun.stopped ? "#a11" : syncRun.failed ? "var(--warning)" : "var(--accent-text)" }}>
               {syncRun.stopped
                 ? `وقفت عند ${syncRun.checked} من ${syncRun.total} — ${syncRun.stopped}`
                 : `اتفحص ${syncRun.checked} من ${syncRun.total || "…"}${syncRun.failed ? ` · ${syncRun.failed} صفحة معرفتش تتكتب` : ""}`}
@@ -1727,12 +1727,12 @@ export default function StudioPage() {
             آخر مزامنة معرفتش تكتب على الصفحة دي، فالسعر اللي فوق ممكن يكون قديم: {syncFailed[sourceId]}
           </p>
         )}
-        <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", direction: "ltr", fontSize: 11, marginBottom: 10 }} />
+        <input value={sourceId} onChange={(e) => setSourceId(e.target.value)} placeholder="معرّف الصفحة المصدر" style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid var(--border-default)", direction: "ltr", fontSize: 11, marginBottom: 10 }} />
 
-        <div style={{ border: "1px solid #eef1f6", borderRadius: 10, padding: 8, marginBottom: 10, background: "#fbfcfe" }}>
+        <div style={{ border: "1px solid var(--border-hair)", borderRadius: 10, padding: 8, marginBottom: 10, background: "#fbfcfe" }}>
           <button onClick={() => setNewOpen(!newOpen)} style={{ width: "100%", display: "flex", justifyContent: "space-between", background: "none", border: "none", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", padding: 0 }}>
             <span>منتج جديد</span>
-            <span style={{ color: "#5a6472" }}>{newOpen ? "−" : "+"}</span>
+            <span style={{ color: "var(--text-secondary)" }}>{newOpen ? "−" : "+"}</span>
           </button>
           {newOpen && (
             <div style={{ marginTop: 8 }}>
@@ -1756,14 +1756,14 @@ export default function StudioPage() {
                       onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
                       placeholder={hint}
                       rows={2}
-                      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
+                      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit", fontSize: 11 }}
                     />
                   ) : (
                     <input
                       value={draft[key]}
                       onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
                       placeholder={hint}
-                      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
+                      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit", fontSize: 11 }}
                     />
                   )}
                   {key === "images" && (
@@ -1830,24 +1830,24 @@ export default function StudioPage() {
               >
                 أنشئ المنتج واستخدمه
               </button>
-              {newMsg && <p style={{ fontSize: 11, margin: "6px 0 0", color: newMsg.startsWith("اتعمل") ? "#0b7a3b" : "#a11" }}>{newMsg}</p>}
+              {newMsg && <p style={{ fontSize: 11, margin: "6px 0 0", color: newMsg.startsWith("اتعمل") ? "var(--accent-text)" : "#a11" }}>{newMsg}</p>}
             </div>
           )}
         </div>
 
         {openArea === "identity" && (
-          <div style={{ borderTop: "1px solid #eef1f6", paddingTop: 10, marginBottom: 10 }}>
+          <div style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 10, marginBottom: 10 }}>
             <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>الخط</p>
-            <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 6px" }}>
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 6px" }}>
               {FONTS.length} خط · عربي ولاتيني · كل خط مكتوب بنفسه عشان تشوفيه قبل ما تختاريه
             </p>
             <input
               value={fontQuery}
               onChange={(e) => setFontQuery(e.target.value)}
               placeholder="دوّري باسم الخط: Cairo · Amiri · Inter"
-              style={{ width: "100%", padding: 7, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 12, marginBottom: 6 }}
+              style={{ width: "100%", padding: 7, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit", fontSize: 12, marginBottom: 6 }}
             />
-            <div style={{ maxHeight: 190, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+            <div style={{ maxHeight: 190, overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: 10 }}>
               {FONTS.filter((font) => font.label.toLowerCase().includes(fontQuery.trim().toLowerCase())).map((font) => {
                 const on = String(values.font) === font.key;
                 return (
@@ -1859,17 +1859,17 @@ export default function StudioPage() {
                       width: "100%",
                       textAlign: "right",
                       border: "none",
-                      borderBottom: "1px solid #f4f6fa",
+                      borderBottom: "1px solid var(--surface-sunken)",
                       background: on ? "#f2f6ff" : "#fff",
                       padding: "7px 10px",
                       cursor: "pointer",
                       font: "inherit",
                     }}
                   >
-                    <span style={{ display: "block", fontFamily: font.family, fontSize: 16, fontWeight: on ? 800 : 400, color: "#0b1220" }}>
+                    <span style={{ display: "block", fontFamily: font.family, fontSize: 16, fontWeight: on ? 800 : 400, color: "var(--text-primary)" }}>
                       {font.label} — ساعتك الجديدة
                     </span>
-                    <span style={{ display: "block", fontFamily: font.family, fontSize: 11, color: "#5a6472", direction: "ltr", textAlign: "right" }}>
+                    <span style={{ display: "block", fontFamily: font.family, fontSize: 11, color: "var(--text-secondary)", direction: "ltr", textAlign: "right" }}>
                       {font.label} — your new watch {font.script === "la" ? "(لاتيني)" : font.script === "both" ? "(الاتنين)" : "(عربي)"}
                     </span>
                   </button>
@@ -1880,9 +1880,9 @@ export default function StudioPage() {
         )}
 
         {openArea === "identity" && (
-          <div style={{ borderTop: "1px solid #eef1f6", paddingTop: 10, marginBottom: 10 }}>
+          <div style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 10, marginBottom: 10 }}>
             <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>لكل عنصر</p>
-            <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 8px" }}>
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 8px" }}>
               {TYPE_ELEMENTS.length} عنصر · ٣ كنترولات لكل واحد (حجم · لون · وزن) و٣ اقتراحات جاهزة، والباقي تحت «متقدم».
             </p>
             {TYPE_ELEMENTS.map((element) => {
@@ -1921,19 +1921,19 @@ export default function StudioPage() {
                 </button>
               );
               return (
-                <div key={element.key} style={{ border: "1px solid #eef1f6", borderRadius: 10, padding: "6px 10px", marginBottom: 6 }}>
+                <div key={element.key} style={{ border: "1px solid var(--border-hair)", borderRadius: 10, padding: "6px 10px", marginBottom: 6 }}>
                   <button
                     onClick={() => setOpenElement(isOpen ? "" : element.key)}
                     style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: "4px 0", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer" }}
                   >
                     <span>{element.label}</span>
-                    <span style={{ color: "#5a6472", fontSize: 11, fontWeight: 400 }}>{isOpen ? "−" : `${size}px · ${color}`}</span>
+                    <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 400 }}>{isOpen ? "−" : `${size}px · ${color}`}</span>
                   </button>
                   {isOpen && (
                     <div style={{ paddingBottom: 6 }}>
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         الحجم
-                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "#5a6472" }}>
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "var(--text-secondary)" }}>
                           أكبر = أوضح على الموبايل، وأصغر = الصفحة تلمّ أكتر. فوق ٤٠px العنوان بياخد سطرين على ٣٩٠.
                         </span>
                         <Control field={sizeField} value={values[sizeKey] ?? sizeField.value} onChange={(v) => set(sizeKey, v)} />
@@ -1950,7 +1950,7 @@ export default function StudioPage() {
                       </div>
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         اللون
-                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "#5a6472" }}>
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "var(--text-secondary)" }}>
                           دي ألوان ستورك نفسها: الكحلي اللي على الزرار، وحبر النص، والرمادي للسعر القديم.
                         </span>
                         <Control field={colorField} value={values[colorKey] ?? colorField.value} onChange={(v) => set(colorKey, v)} />
@@ -1970,7 +1970,7 @@ export default function StudioPage() {
                       </div>
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         الوزن
-                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "#5a6472" }}>
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "var(--text-secondary)" }}>
                           العريض بيتقري أسرع في الإعلان، والعادي أنسب للنص الطويل.
                         </span>
                         <Control field={weightField} value={values[weightKey] ?? weightField.value} onChange={(v) => set(weightKey, v)} />
@@ -1982,8 +1982,8 @@ export default function StudioPage() {
                         })}
                       </div>
                       <details>
-                        <summary style={{ fontSize: 11, color: "#5a6472", cursor: "pointer" }}>متقدم — {element.selector}</summary>
-                        <p style={{ fontSize: 11, color: "#5a6472", margin: "6px 0 0" }}>
+                        <summary style={{ fontSize: 11, color: "var(--text-secondary)", cursor: "pointer" }}>متقدم — {element.selector}</summary>
+                        <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "6px 0 0" }}>
                           العنصر ده بيتحكم في <code dir="ltr">{element.selector}</code> في الصفحة المنشورة. التباعد والظل والحدود لكل عنصر جايين في الدفعة اللي بعدها.
                         </p>
                       </details>
@@ -2002,17 +2002,17 @@ export default function StudioPage() {
           const fields = FIELDS.filter((f) => f.group === group.key && !(group.key === "type" && perElement.has(f.key)));
           const isOpen = openGroup === group.key;
           return (
-            <div key={group.key} style={{ borderTop: "1px solid #eef1f6" }}>
+            <div key={group.key} style={{ borderTop: "1px solid var(--border-hair)" }}>
               <button
                 onClick={() => setOpenGroup(isOpen ? "" : group.key)}
                 style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: "10px 0", font: "inherit", fontWeight: 800, cursor: "pointer" }}
               >
                 <span>{group.label}</span>
-                <span style={{ color: "#5a6472", fontSize: 12 }}>{isOpen ? "−" : `+ ${fields.length}`}</span>
+                <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{isOpen ? "−" : `+ ${fields.length}`}</span>
               </button>
               {isOpen && (
                 <div style={{ paddingBottom: 10 }}>
-                  {group.note && <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 8px" }}>{group.note}</p>}
+                  {group.note && <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 8px" }}>{group.note}</p>}
                   {group.key === "preset" && values.activity ? (
                     <p style={{ fontSize: 11, color: "var(--accent-text)", background: "#f2f6ff", borderRadius: 8, padding: 8, margin: "0 0 8px" }}>
                       {(() => {
@@ -2028,11 +2028,11 @@ export default function StudioPage() {
                         // The overlay prints white words on a dark plate. A colour picked here would be
                         // overruled by the plate's own rule, and a control that saves and changes nothing
                         // is worse than one that says why it is closed.
-                        <small style={{ display: "block", marginTop: 4, color: "#5a6472", fontWeight: 400 }}>في هيرو «overlay» العنوان والسعر أبيض على لوح غامق — اللون مقفول هنا عشان يفضل مقروء</small>
+                        <small style={{ display: "block", marginTop: 4, color: "var(--text-secondary)", fontWeight: 400 }}>في هيرو «overlay» العنوان والسعر أبيض على لوح غامق — اللون مقفول هنا عشان يفضل مقروء</small>
                       ) : (
                         <Control field={field} value={values[field.key] ?? field.value} onChange={(v) => set(field.key, v)} placeholder={field.key === "t_headline" ? liveHeadline : undefined} where={sourceId} />
                       )}
-                      {field.help && <small style={{ color: "#5a6472", fontWeight: 400 }}>{field.help}</small>}
+                      {field.help && <small style={{ color: "var(--text-secondary)", fontWeight: 400 }}>{field.help}</small>}
                       {field.key === "htmlCode" && String(values[field.key] ?? field.value).trim() ? (
                         // The same function the page uses, run here so the merchant sees what will be
                         // removed before he publishes — not after.
@@ -2056,29 +2056,29 @@ export default function StudioPage() {
 
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button onClick={save} style={{ flex: 1, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--accent-solid)", background: "#fff", color: "var(--accent-text)", font: "inherit", fontWeight: 800, cursor: "pointer" }}>احفظ الإعدادات</button>
-          <button onClick={() => { setValues(schemaDefaults()); setSaved(null); localStorage.removeItem(STORAGE_KEY); }} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}>افتراضي</button>
+          <button onClick={() => { setValues(schemaDefaults()); setSaved(null); localStorage.removeItem(STORAGE_KEY); }} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", cursor: "pointer" }}>افتراضي</button>
         </div>
-        {saved && <p style={{ fontSize: 11, color: "#0b7a3b", margin: "6px 0 0" }}>اتحفظت في المتصفح {saved}</p>}
+        {saved && <p style={{ fontSize: 11, color: "var(--accent-text)", margin: "6px 0 0" }}>اتحفظت في المتصفح {saved}</p>}
 
-        <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+        <div style={{ marginTop: 14, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
           <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>مكتبة القوالب ({TEMPLATES.length})</p>
-          <input value={templateFilter} onChange={(e) => setTemplateFilter(e.target.value)} placeholder="فلتر: نيتش · نمط · اسم" style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11, marginBottom: 6 }} />
-          <div style={{ maxHeight: 240, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+          <input value={templateFilter} onChange={(e) => setTemplateFilter(e.target.value)} placeholder="فلتر: نيتش · نمط · اسم" style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit", fontSize: 11, marginBottom: 6 }} />
+          <div style={{ maxHeight: 240, overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: 10 }}>
             {TEMPLATES.filter((t) => `${t.name} ${t.niche} ${t.style} ${t.doc.reference}`.includes(templateFilter.trim())).map((t) => (
-              <div key={t.id} style={{ borderBottom: "1px solid #f4f6fa", padding: "6px 8px" }}>
+              <div key={t.id} style={{ borderBottom: "1px solid var(--surface-sunken)", padding: "6px 8px" }}>
                 <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <span style={{ flex: 1, fontSize: 11, fontWeight: 700 }}>{t.name}</span>
                   <button onClick={() => setValues((v) => ({ ...v, ...(t.options as Values) }))} style={{ border: "1px solid var(--accent-solid)", background: "#fff", color: "var(--accent-text)", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 11, cursor: "pointer" }}>استخدم</button>
-                  <button onClick={() => setOpenTemplate(openTemplate === t.id ? null : t.id)} style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 6px", font: "inherit", fontSize: 11, cursor: "pointer" }}>بطاقة</button>
+                  <button onClick={() => setOpenTemplate(openTemplate === t.id ? null : t.id)} style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 6, padding: "2px 6px", font: "inherit", fontSize: 11, cursor: "pointer" }}>بطاقة</button>
                 </div>
                 {openTemplate === t.id && (
-                  <div style={{ fontSize: 10.5, color: "#5a6472", marginTop: 4, lineHeight: 1.7 }}>
+                  <div style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 4, lineHeight: 1.7 }}>
                     <div><b>المرجع:</b> <a href={t.doc.referenceUrl} target="_blank" rel="noopener" style={{ color: "var(--accent-text)" }}>{t.doc.reference}</a></div>
                     <div style={{ color: "var(--accent-text)" }}><b>الاختيار:</b> الترتيب والألوان والنصوص اختيارنا للنيتش — المرجع بيتوثّق البنية بس.</div>
                     <div><b>الأقسام:</b> {t.doc.sections.join(" → ")}</div>
                     <div><b>ليه بيبيع:</b> {t.doc.whySells.join(" · ")}</div>
                     <div><b>البالِت والخط:</b> {t.palette} · {t.font}</div>
-                    <div style={{ color: "#0b7a3b" }}><b>التوثيق:</b> {t.doc.evidence}</div>
+                    <div style={{ color: "var(--accent-text)" }}><b>التوثيق:</b> {t.doc.evidence}</div>
                   </div>
                 )}
               </div>
@@ -2086,25 +2086,25 @@ export default function StudioPage() {
           </div>
         </div>
 
-        <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+        <div style={{ marginTop: 14, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
           <button
             onClick={() => setAdvancedOpen(!advancedOpen)}
             style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", textAlign: "right" }}
           >
             <span style={{ fontSize: 13, fontWeight: 800 }}>متقدم (مستورد)</span>
-            <span style={{ fontSize: 11, color: "#5a6472" }}>
+            <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
               {importedStats().closed} إعداد مقفول ليه سبب · {advancedOpen ? "−" : "+"}
             </span>
           </button>
           {!advancedOpen && (
-            <p style={{ fontSize: 11, color: "#5a6472", margin: "4px 0 0" }}>
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "4px 0 0" }}>
               إعدادات متجرك المستوردة اللي مش بتتحكم في صفحة اللاندنج — موجودة هنا للفهرسة والبحث، مش في وش الشغل اليومي.
             </p>
           )}
           {advancedOpen && (
             <>
           <p style={{ fontSize: 13, fontWeight: 800, margin: "10px 0 4px" }}>إعدادات المنصتين (مستوردة)</p>
-          <p style={{ fontSize: 11, color: "#5a6472", margin: "0 0 6px" }}>
+          <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 6px" }}>
             {importedStats().settings} خيار في {importedStats().groups} مجموعة · مطبّق هنا: {importedStats().live} · مقفول بسببه: {importedStats().closed} · لسه من غير قرار: {importedStats().pending}
             {importedStats().unconfirmed ? ` · ${importedStats().unconfirmed} افتراضي غير مؤكد` : ""}
           </p>
@@ -2113,9 +2113,9 @@ export default function StudioPage() {
               value={settingsQuery}
               onChange={(event) => setSettingsQuery(event.target.value)}
               placeholder="دوّري في الـ1010 خيار…"
-              style={{ flex: 1, padding: "6px 8px", borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit", fontSize: 11 }}
+              style={{ flex: 1, padding: "6px 8px", borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit", fontSize: 11 }}
             />
-            <label style={{ fontSize: 11, color: "#5a6472", display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
+            <label style={{ fontSize: 11, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
               <input type="checkbox" checked={showAllSettings} onChange={(event) => setShowAllSettings(event.target.checked)} />
               متقدم
             </label>
@@ -2134,32 +2134,32 @@ export default function StudioPage() {
             return (
               <>
                 {needle || showAllSettings ? null : (
-                  <p style={{ fontSize: 10, color: "#5a6472", margin: "0 0 6px" }}>
+                  <p style={{ fontSize: 10, color: "var(--text-secondary)", margin: "0 0 6px" }}>
                     مخفي الزحمة: {all.length - matched.length} مجموعة مالهاش ولا خيار شغال · علّمي «متقدم» تشوفيها
                   </p>
                 )}
                 {needle ? <p style={{ fontSize: 10, color: "var(--accent-text)", margin: "0 0 6px" }}>{hits} نتيجة في {matched.length} مجموعة</p> : null}
-                <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #eef1f6", borderRadius: 10 }}>
+                <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: 10 }}>
             {matched.map((group) => (
-              <div key={group.key} style={{ borderBottom: "1px solid #f4f6fa" }}>
+              <div key={group.key} style={{ borderBottom: "1px solid var(--surface-sunken)" }}>
                 <button
                   onClick={() => setOpenImported(openImported === group.key ? null : group.key)}
                   style={{ width: "100%", display: "flex", justifyContent: "space-between", gap: 6, background: "none", border: "none", padding: "6px 8px", font: "inherit", fontSize: 11, cursor: "pointer", textAlign: "right" }}
                 >
                   <span>{group.label}</span>
-                  <span style={{ color: "#5a6472" }}>{group.settings.length}</span>
+                  <span style={{ color: "var(--text-secondary)" }}>{group.settings.length}</span>
                 </button>
                 {(openImported === group.key || settingsQuery.trim().length > 0) && (
                   <ul style={{ listStyle: "none", margin: 0, padding: "0 8px 6px" }}>
                     {group.settings.map((setting, i) => (
                       <li key={`${group.key}-${i}`} style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", padding: "2px 0", fontSize: 11 }}>
                         <span style={{ flex: 1, direction: "ltr", textAlign: "right" }}>{setting.label}</span>
-                        <span style={{ color: "#5a6472" }}>{setting.type}</span>
-                        <span style={{ borderRadius: 6, padding: "0 6px", background: setting.support === "live" ? "#e7f6ec" : setting.support === "closed" ? "#fff5e5" : "#f1f2f4", color: setting.support === "live" ? "#0b7a3b" : setting.support === "closed" ? "#8a5a00" : "#8b95a6" }}>
+                        <span style={{ color: "var(--text-secondary)" }}>{setting.type}</span>
+                        <span style={{ borderRadius: 6, padding: "0 6px", background: setting.support === "live" ? "#e7f6ec" : setting.support === "closed" ? "#fff5e5" : "#f1f2f4", color: setting.support === "live" ? "var(--accent-text)" : setting.support === "closed" ? "var(--warning)" : "#8b95a6" }}>
                           {setting.support === "live" ? `مطبّق: ${setting.field.startsWith("text:") ? `نص ${setting.field.slice(5)}` : setting.field}` : setting.support === "closed" ? "مقفول — ليه سبب" : "لسه من غير قرار"}
                         </span>
-                        {setting.unconfirmed && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 6, padding: "0 6px" }}>افتراضي غير مؤكد</span>}
-                        {setting.reason ? <span style={{ flexBasis: "100%", color: "#8a5a00", fontSize: 10 }}>{setting.reason}</span> : null}
+                        {setting.unconfirmed && <span style={{ background: "#fff4e5", color: "var(--warning)", borderRadius: 6, padding: "0 6px" }}>افتراضي غير مؤكد</span>}
+                        {setting.reason ? <span style={{ flexBasis: "100%", color: "var(--warning)", fontSize: 10 }}>{setting.reason}</span> : null}
                       </li>
                     ))}
                   </ul>
@@ -2175,21 +2175,21 @@ export default function StudioPage() {
           )}
         </div>
 
-        <div style={{ marginTop: 14, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+        <div style={{ marginTop: 14, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
           <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 6px" }}>القوالب</p>
           <div style={{ display: "flex", gap: 6 }}>
-            <input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="اسم القالب" style={{ flex: 1, padding: 8, borderRadius: 8, border: "1px solid #cfd6e4", font: "inherit" }} />
+            <input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="اسم القالب" style={{ flex: 1, padding: 8, borderRadius: 8, border: "1px solid var(--border-default)", font: "inherit" }} />
             <button onClick={saveTemplate} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--accent-solid)", background: "#fff", color: "var(--accent-text)", font: "inherit", fontWeight: 800, cursor: "pointer" }}>احفظ كقالب</button>
           </div>
-          {tplMsg && <p style={{ fontSize: 11, color: tplMsg.startsWith("اتحفظ") ? "#0b7a3b" : "#a11", margin: "6px 0 0" }}>{tplMsg}</p>}
+          {tplMsg && <p style={{ fontSize: 11, color: tplMsg.startsWith("اتحفظ") ? "var(--accent-text)" : "#a11", margin: "6px 0 0" }}>{tplMsg}</p>}
           {templates.length > 0 && (
             <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
               {templates.map((t) => (
-                <li key={t.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 0", borderBottom: "1px solid #eef1f6" }}>
+                <li key={t.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 0", borderBottom: "1px solid var(--border-hair)" }}>
                   <span style={{ flex: 1, fontSize: 12 }}>{t.name}{t.activity ? ` · ${t.activity}` : ""}</span>
                   <button
                     onClick={() => setValues((v) => ({ ...v, ...(t.options as Values) }))}
-                    style={{ border: "1px solid #cfd6e4", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 12, cursor: "pointer" }}
+                    style={{ border: "1px solid var(--border-default)", background: "#fff", borderRadius: 6, padding: "2px 8px", font: "inherit", fontSize: 12, cursor: "pointer" }}
                   >
                     استخدمه
                   </button>
@@ -2215,42 +2215,42 @@ export default function StudioPage() {
           </div>
         ) : null}
         {contrast.blocking.length ? (
-          <button type="button" onClick={() => { setValues(schemaDefaults()); localStorage.removeItem(STORAGE_KEY); }} style={{ width: "100%", marginTop: 6, minHeight: 44, border: "1px solid #cfd6e4", background: "#fff", borderRadius: 10, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>ابدأ من الإعدادات الافتراضية</button>
+          <button type="button" onClick={() => { setValues(schemaDefaults()); localStorage.removeItem(STORAGE_KEY); }} style={{ width: "100%", marginTop: 6, minHeight: 44, border: "1px solid var(--border-default)", background: "#fff", borderRadius: 10, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>ابدأ من الإعدادات الافتراضية</button>
         ) : null}
         {contrast.warnings.length ? (
-          <p style={{ marginTop: 10, fontSize: 11, color: "#5a6472" }}>تحذير مش مانع: {contrast.warnings.map((w) => w.pair).join(" · ")}</p>
+          <p style={{ marginTop: 10, fontSize: 11, color: "var(--text-secondary)" }}>تحذير مش مانع: {contrast.warnings.map((w) => w.pair).join(" · ")}</p>
         ) : null}
         <button onClick={publish} disabled={publishing || contrast.blocking.length > 0} style={{ width: "100%", marginTop: 12, padding: "12px 16px", borderRadius: 12, border: "none", background: contrast.blocking.length ? "#9aa4b2" : "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, cursor: contrast.blocking.length ? "not-allowed" : "pointer" }}>
           {publishing ? "بنشر…" : "انشر وطلّع لينك"}
         </button>
         {result && (
-          <div style={{ marginTop: 10, fontSize: 12, color: result.ok ? "#0b7a3b" : "#a11" }}>
-            {result.ok ? <a href={result.url} target="_blank" rel="noopener" style={{ color: "#0b7a3b", fontWeight: 800 }}>اتنشرت: {result.url}</a> : <>متنشرتش — {(result.failed ?? []).join(" · ")}</>}
+          <div style={{ marginTop: 10, fontSize: 12, color: result.ok ? "var(--accent-text)" : "#a11" }}>
+            {result.ok ? <a href={result.url} target="_blank" rel="noopener" style={{ color: "var(--accent-text)", fontWeight: 800 }}>اتنشرت: {result.url}</a> : <>متنشرتش — {(result.failed ?? []).join(" · ")}</>}
             {result.ok && slugState ? (
               <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
-                <label style={{ fontSize: 11, fontWeight: 800, color: "#0b1220" }}>اللينك المقروء</label>
+                <label style={{ fontSize: 11, fontWeight: 800, color: "var(--text-primary)" }}>اللينك المقروء</label>
                 <div style={{ display: "flex", gap: 6, direction: "ltr" }}>
-                  <span style={{ fontSize: 11, color: "#5a6472", alignSelf: "center" }}>/l/</span>
+                  <span style={{ fontSize: 11, color: "var(--text-secondary)", alignSelf: "center" }}>/l/</span>
                   <input
                     value={slugDraft}
                     onChange={(e) => setSlugDraft(e.target.value)}
                     placeholder="sa3a-t-ultra"
-                    style={{ flex: 1, minHeight: 34, border: "1px solid #cfd6e4", borderRadius: 8, padding: "0 8px", font: "inherit", fontSize: 12, direction: "ltr" }}
+                    style={{ flex: 1, minHeight: 34, border: "1px solid var(--border-default)", borderRadius: 8, padding: "0 8px", font: "inherit", fontSize: 12, direction: "ltr" }}
                   />
                   <button type="button" onClick={() => void saveSlug()} disabled={slugBusy} style={{ minHeight: 34, padding: "0 10px", borderRadius: 8, border: "1px solid var(--accent-solid)", background: "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>
                     {slugBusy ? "بنحفظ…" : "احفظ اللينك"}
                   </button>
                 </div>
-                <span style={{ fontSize: 11, color: "#5a6472" }}>اللينك بالرقم شغال زي ما هو: <span style={{ direction: "ltr", display: "inline-block" }}>{slugState.idUrl}</span></span>
-                {slugNote ? <span style={{ fontSize: 11, color: slugNote.startsWith("اللينك بقى") ? "#0b7a3b" : "#a11", fontWeight: 700 }}>{slugNote}</span> : null}
+                <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>اللينك بالرقم شغال زي ما هو: <span style={{ direction: "ltr", display: "inline-block" }}>{slugState.idUrl}</span></span>
+                {slugNote ? <span style={{ fontSize: 11, color: slugNote.startsWith("اللينك بقى") ? "var(--accent-text)" : "#a11", fontWeight: 700 }}>{slugNote}</span> : null}
               </div>
             ) : null}
           </div>
         )}
         {result?.gates && (
-          <ul style={{ fontSize: 11, color: "#5a6472", paddingInlineStart: 16, marginTop: 8 }}>
+          <ul style={{ fontSize: 11, color: "var(--text-secondary)", paddingInlineStart: 16, marginTop: 8 }}>
             {result.gates.map((g) => (
-              <li key={g.gate} style={{ color: g.ok ? "#0b7a3b" : "#a11" }}>{g.gate}: {g.note}</li>
+              <li key={g.gate} style={{ color: g.ok ? "var(--accent-text)" : "#a11" }}>{g.gate}: {g.note}</li>
             ))}
           </ul>
         )}
@@ -2262,7 +2262,7 @@ export default function StudioPage() {
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
                 placeholder="اكتبي أمر… (نشر · احفظ · بريست · موبايل · قالب)"
-                style={{ width: "100%", padding: 10, borderRadius: 10, border: "1px solid #cfd6e4", font: "inherit" }}
+                style={{ width: "100%", padding: 10, borderRadius: 10, border: "1px solid var(--border-default)", font: "inherit" }}
               />
               <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0, maxHeight: 260, overflow: "auto" }}>
                 {[
@@ -2290,7 +2290,7 @@ export default function StudioPage() {
                     </li>
                   ))}
               </ul>
-              <p style={{ fontSize: 11, color: "#5a6472", margin: "6px 0 0" }}>
+              <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "6px 0 0" }}>
                 Ctrl/⌘+K لفتحها · Esc للإغلاق{paletteMs !== null ? ` · فتحت في ${paletteMs}ms` : ""}
               </p>
             </div>
@@ -2317,7 +2317,7 @@ export default function StudioPage() {
             <button
               key={option}
               onClick={() => setWidth(option)}
-              style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: width === option ? "var(--accent-solid)" : "#fff", color: width === option ? "#fff" : "var(--accent-solid)", cursor: "pointer", font: "inherit", fontSize: 13, direction: "ltr" }}
+              style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: width === option ? "var(--accent-solid)" : "#fff", color: width === option ? "#fff" : "var(--accent-solid)", cursor: "pointer", font: "inherit", fontSize: 13, direction: "ltr" }}
             >
               {option}
             </button>
@@ -2332,9 +2332,9 @@ export default function StudioPage() {
               setZoom(next ?? shown);
             };
             return (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 2, border: "1px solid #cfd6e4", borderRadius: 8, padding: 2 }} role="group" aria-label="تكبير المعاينة">
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 2, border: "1px solid var(--border-default)", borderRadius: 8, padding: 2 }} role="group" aria-label="تكبير المعاينة">
                 <button type="button" onClick={() => step(-1)} aria-label="تصغير" title="تصغير" style={{ width: 30, height: 30, border: "none", background: "#fff", borderRadius: 6, font: "inherit", fontSize: 16, cursor: "pointer" }}>−</button>
-                <span style={{ minWidth: 44, textAlign: "center", fontSize: 12, color: "#343A40", direction: "ltr" }}>{shown}%</span>
+                <span style={{ minWidth: 44, textAlign: "center", fontSize: 12, color: "var(--text-primary)", direction: "ltr" }}>{shown}%</span>
                 <button type="button" onClick={() => step(1)} aria-label="تكبير" title="تكبير" style={{ width: 30, height: 30, border: "none", background: "#fff", borderRadius: 6, font: "inherit", fontSize: 16, cursor: "pointer" }}>+</button>
                 <button
                   type="button"
@@ -2347,14 +2347,14 @@ export default function StudioPage() {
               </div>
             );
           })()}
-          <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cfd6e4", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
+          <button onClick={() => setQrOpen(true)} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>QR للموبايل</button>
           <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={{ marginInlineStart: "auto", fontSize: 13, alignSelf: "center", color: "var(--accent-text)", display: "inline-flex", alignItems: "center", minHeight: 44, paddingInline: 8 }}>افتح المعاينة في تاب</a>
         </div>
         {/* Where the page starts: the reference editor names it, and offers the two places a section
             can be dropped straight into without opening a menu. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 8px", flexWrap: "wrap" }}>
           <h2 style={{ margin: 0, fontSize: narrow ? 20 : 32, fontWeight: 700, color: "#0ABB45" }}>محتوى الصفحة الرئيسية</h2>
-          <span style={{ fontSize: 12, color: "#6B7280" }}>{orderList().length} قسم · اسحبي قسم من اليمين وحطيه هنا</span>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{orderList().length} قسم · اسحبي قسم من اليمين وحطيه هنا</span>
         </div>
         {dropZone("start", "أضف قسمًا ثابت أعلى الهيدر")}
         <div
@@ -2383,11 +2383,11 @@ export default function StudioPage() {
               transformOrigin: "top left",
             } as const;
             return (
-              <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid var(--hairline, #e8e7e4)", background: "#fff" }}>
+              <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid var(--hairline, var(--border-hair))", background: "#fff" }}>
                 {shownSrc ? (
                   <iframe src={`/api/landing/preview?${shownSrc}`} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
                 ) : (
-                  <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#5a6472", fontSize: 12 }}>بنجهّز المعاينة…</div>
+                  <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--text-secondary)", fontSize: 12 }}>بنجهّز المعاينة…</div>
                 )}
                 {target ? (
                   <iframe
@@ -2413,7 +2413,7 @@ export default function StudioPage() {
                   const bar = { width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "none", background: "transparent", color: "#9CA3AF", fontSize: 16, lineHeight: 1, cursor: "pointer", borderRadius: 6, padding: 0 } as const;
                   return (
                     <div
-                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale - 56), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 2, height: 54, zIndex: 20, direction: "rtl", background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 8, padding: "0 6px", boxShadow: "0 6px 18px rgba(0,0,0,.06)" }}
+                      style={{ position: "absolute", top: Math.max(2, hoverBlock.top * scale - 56), left: Math.max(2, hoverBlock.left * scale + 6), display: "flex", alignItems: "center", gap: 2, height: 54, zIndex: 20, direction: "rtl", background: "#FFFFFF", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "0 6px", boxShadow: "0 6px 18px rgba(0,0,0,.06)" }}
                       onMouseLeave={() => setHoverBlock(null)}
                     >
                       <button
@@ -2424,11 +2424,11 @@ export default function StudioPage() {
                           gripRef.current = hoverBlock.key;
                           setGrip(hoverBlock.key);
                         }}
-                        style={{ ...bar, cursor: "grab", color: grip === hoverBlock.key ? "#111827" : "#9CA3AF" }}
+                        style={{ ...bar, cursor: "grab", color: grip === hoverBlock.key ? "var(--text-primary)" : "#9CA3AF" }}
                       >
                         ⠿
                       </button>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", padding: "0 6px", whiteSpace: "nowrap" }}>{block?.label ?? hoverBlock.key}{hoverBlock.key.includes("#") ? " · نسخة" : ""}</span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", padding: "0 6px", whiteSpace: "nowrap" }}>{block?.label ?? hoverBlock.key}{hoverBlock.key.includes("#") ? " · نسخة" : ""}</span>
                       <button type="button" style={bar} title="تحريك لأعلى" aria-label="تحريك لأعلى" onClick={() => moveBlock(hoverBlock.key, -1)} disabled={at <= 0}>▲</button>
                       <button type="button" style={bar} title="تحريك لأسفل" aria-label="تحريك لأسفل" onClick={() => moveBlock(hoverBlock.key, 1)}>▼</button>
                       <button type="button" style={bar} title="نسخ القسم" aria-label="نسخ القسم" onClick={() => copyBlock(hoverBlock.key)}>⧉</button>
@@ -2448,7 +2448,7 @@ export default function StudioPage() {
           const block = BLOCK_BY_KEY[baseSection(drawerBlock)];
           if (!block) return null;
           const fieldOf = (key: string) => FIELDS.find((field) => field.key === key);
-          const chip = { border: "1px solid #cfd6e4", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 13, padding: "8px 12px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
+          const chip = { border: "1px solid var(--border-default)", background: "#fff", borderRadius: 999, font: "inherit", fontSize: 13, padding: "8px 12px", cursor: "pointer", minHeight: 44, minWidth: 44 } as const;
           // The suggested copies for this section type. A copy is a suggestion and never the shop's
           // words: it lands in the field the merchant picks, keeps a gap as a gap, and refuses to
           // replace words she has already made her own.
@@ -2523,25 +2523,25 @@ export default function StudioPage() {
           };
           const undoStack = undoField ? (undos.current[undoField] ?? []) : [];
           return (
-            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid var(--hairline, #e8e7e4)", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
-              <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid #eef1f6" }}>
+            <aside style={{ position: "fixed", left: 0, right: "auto", top: 0, bottom: 0, width: narrow ? "100%" : 340, maxWidth: narrow ? "100%" : "92vw", background: "#fff", borderRight: "1px solid var(--hairline, var(--border-hair))", boxShadow: "0 0 40px rgba(0,0,0,.14)", zIndex: 70, display: "flex", flexDirection: "column" }}>
+              <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderBottom: "1px solid var(--border-hair)" }}>
                 <strong style={{ fontSize: 15 }}>{block.label}{drawerBlock.includes("#") ? ` · نسخة ${drawerBlock.split("#")[1]}` : ""}</strong>
                 <button type="button" onClick={() => { setDrawerBlock(null); setFrozenScale(null); }} style={{ ...chip, marginInlineStart: "auto" }}>إغلاق</button>
               </header>
               <div style={{ overflowY: "auto", overflowX: "hidden", padding: "12px 14px", display: "grid", gap: 14, minWidth: 0 }}>
                 {textFields.length > 0 ? (
-                  <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 10, border: "1px solid #E3E7EE", borderRadius: 16, padding: 12, background: "#FBFCFE" }}>
+                  <section aria-label="نسخ مقترحة" style={{ display: "grid", gap: 10, border: "1px solid var(--border-hair)", borderRadius: 16, padding: 12, background: "var(--surface-sunken)" }}>
                     {copies.length > 0 ? (
-                      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472", whiteSpace: "normal", overflowWrap: "anywhere" }}>{COPY_LIBRARY_NOTICE}</p>
+                      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "var(--text-secondary)", whiteSpace: "normal", overflowWrap: "anywhere" }}>{COPY_LIBRARY_NOTICE}</p>
                     ) : null}
                     {copies.length > 0 && textFields.length > 1 ? (
-                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4, minWidth: 0 }}>
+                      <label style={{ fontSize: 12, color: "var(--text-secondary)", display: "grid", gap: 4, minWidth: 0 }}>
                         الخانة
                         <select
                           aria-label="الخانة"
                           value={copyTarget}
                           onChange={(event) => setCopyField((was) => ({ ...was, [drawerBlock]: event.target.value }))}
-                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid var(--border-hair)", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
                         >
                           {textFields.map((field) => (
                             <option key={field.key} value={field.key}>{label(field.label)}</option>
@@ -2557,29 +2557,29 @@ export default function StudioPage() {
                       onClick={() => setCopyFolded((was) => ({ ...was, [drawerBlock]: !was[drawerBlock] }))}
                       style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 2px", background: "transparent", border: "none", font: "inherit", cursor: "pointer", textAlign: "start" }}
                     >
-                      <span style={{ fontSize: 13, fontWeight: 700, color: "#101828" }}>النسخ ({copies.length})</span>
-                      <span aria-hidden style={{ marginInlineStart: "auto", fontSize: 11, color: "#6B7280", transform: copyFolded[drawerBlock] ? "none" : "rotate(180deg)", transition: "transform .18s ease" }}>⌄</span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>النسخ ({copies.length})</span>
+                      <span aria-hidden style={{ marginInlineStart: "auto", fontSize: 11, color: "var(--text-muted)", transform: copyFolded[drawerBlock] ? "none" : "rotate(180deg)", transition: "transform .18s ease" }}>⌄</span>
                     </button>
                     <div style={{ display: "grid", gridTemplateRows: copyFolded[drawerBlock] ? "0fr" : "1fr", transition: "grid-template-rows .18s ease", overflow: "hidden" }}>
                     <div style={{ display: "grid", gap: 8, minHeight: 0 }}>
                       {copies.map((copy) => (
-                        <div key={copy.id} style={{ display: "grid", gap: 8, border: "1px solid #E3E7EE", borderRadius: 12, background: "#fff", padding: "10px 12px" }}>
+                        <div key={copy.id} style={{ display: "grid", gap: 8, border: "1px solid var(--border-hair)", borderRadius: 12, background: "#fff", padding: "10px 12px" }}>
                           <div style={{ fontSize: 13, lineHeight: 1.7, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}>
                             {copy.text}
-                            {copy.answer ? <span style={{ display: "block", color: "#5A6472", fontSize: 12 }}>{copy.answer}</span> : null}
+                            {copy.answer ? <span style={{ display: "block", color: "var(--text-secondary)", fontSize: 12 }}>{copy.answer}</span> : null}
                           </div>
                           <div style={{ display: "flex", gap: 8 }}>
                             <button
                               type="button"
                               onClick={() => pickCopy(copy, "insert")}
-                              style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid #0E7C4A", background: "#0E7C4A", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                              style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid var(--accent-text)", background: "var(--accent-text)", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
                             >
                               حط عند المؤشر
                             </button>
                             <button
                               type="button"
                               onClick={() => pickCopy(copy, "replace")}
-                              style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", color: "#101828", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                              style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid var(--border-hair)", background: "#fff", color: "var(--text-primary)", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
                             >
                               استبدل
                             </button>
@@ -2590,15 +2590,15 @@ export default function StudioPage() {
                     </div>
                     </>
                     ) : null}
-                    <div style={{ borderTop: copies.length > 0 ? "1px dashed #E3E7EE" : "none", paddingTop: 10, display: "grid", gap: 8 }}>
-                      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#5A6472" }}>كتبتي حاجة عجبتك؟ احفظيها في المكتبة وترجعي لها بعدين.</p>
-                      <label style={{ fontSize: 12, color: "#374151", display: "grid", gap: 4, minWidth: 0 }}>
+                    <div style={{ borderTop: copies.length > 0 ? "1px dashed var(--border-hair)" : "none", paddingTop: 10, display: "grid", gap: 8 }}>
+                      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "var(--text-secondary)" }}>كتبتي حاجة عجبتك؟ احفظيها في المكتبة وترجعي لها بعدين.</p>
+                      <label style={{ fontSize: 12, color: "var(--text-secondary)", display: "grid", gap: 4, minWidth: 0 }}>
                         القسم اللي هتتحفظ فيه
                         <select
                           aria-label="القسم اللي هتتحفظ فيه"
                           value={saveSection[drawerBlock] ?? (sectionsWithCopy().includes(sectionKey) ? sectionKey : sectionsWithCopy()[0])}
                           onChange={(event) => setSaveSection((was) => ({ ...was, [drawerBlock]: event.target.value }))}
-                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid #E3E7EE", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
+                          style={{ font: "inherit", fontSize: 13, minHeight: 44, padding: "6px 8px", borderRadius: 10, border: "1px solid var(--border-hair)", background: "#fff", width: "100%", maxWidth: "100%", minWidth: 0 }}
                         >
                           {sectionsWithCopy().map((key) => (
                             <option key={key} value={key}>{BLOCK_BY_KEY[key]?.label ?? key}</option>
@@ -2608,7 +2608,7 @@ export default function StudioPage() {
                       <button
                         type="button"
                         onClick={() => keepInLibrary()}
-                        style={{ minHeight: 44, borderRadius: 10, border: "1px solid #0E7C4A", background: "#0E7C4A", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                        style={{ minHeight: 44, borderRadius: 10, border: "1px solid var(--accent-text)", background: "var(--accent-text)", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
                       >
                         احفظ في المكتبة
                       </button>
@@ -2645,7 +2645,7 @@ export default function StudioPage() {
                   {block.suggestions.map((suggestion) => {
                     const on = Object.entries(suggestion.set).every(([key, value]) => String(values[key] ?? schemaDefaults()[key]) === String(value));
                     return (
-                      <button key={suggestion.label} type="button" style={{ ...chip, background: on ? "#eef4ff" : "#fff", borderColor: on ? "var(--accent-solid)" : "#cfd6e4" }} onClick={() => commit({ ...values, ...suggestion.set })}>
+                      <button key={suggestion.label} type="button" style={{ ...chip, background: on ? "#eef4ff" : "#fff", borderColor: on ? "var(--accent-solid)" : "var(--border-default)" }} onClick={() => commit({ ...values, ...suggestion.set })}>
                         {suggestion.label}{on ? " ✓" : ""}
                       </button>
                     );
@@ -2653,7 +2653,7 @@ export default function StudioPage() {
                 </div>
                 {block.advanced.length ? (
                   <details>
-                    <summary style={{ cursor: "pointer", fontSize: 12, color: "#5a6472" }}>متقدم — {block.advanced.length} إعداد</summary>
+                    <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--text-secondary)" }}>متقدم — {block.advanced.length} إعداد</summary>
                     {block.advanced.map((key) => {
                       const field = fieldOf(key);
                       if (!field) return null;
@@ -2684,7 +2684,7 @@ export default function StudioPage() {
                 ) : null}
               </div>
               {undoField ? (
-                <div style={{ borderTop: "1px solid #E3E7EE", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))", display: "flex", gap: 8, background: "#fff" }}>
+                <div style={{ borderTop: "1px solid var(--border-hair)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))", display: "flex", gap: 8, background: "#fff" }}>
                   <button
                     type="button"
                     aria-label="تراجع"
@@ -2696,7 +2696,7 @@ export default function StudioPage() {
                       writeAt(drawerBlock, undoField, previous);
                       setToast({ text: "رجعت الخطوة اللي فاتت", tone: "ok" });
                     }}
-                    style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #E3E7EE", background: "#fff", color: "#101828", font: "inherit", fontSize: 14, fontWeight: 700, cursor: undoStack.length === 0 ? "default" : "pointer", opacity: undoStack.length === 0 ? 0.5 : 1 }}
+                    style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid var(--border-hair)", background: "#fff", color: "var(--text-primary)", font: "inherit", fontSize: 14, fontWeight: 700, cursor: undoStack.length === 0 ? "default" : "pointer", opacity: undoStack.length === 0 ? 0.5 : 1 }}
                   >
                     تراجع
                   </button>
@@ -2720,7 +2720,7 @@ export default function StudioPage() {
               maxWidth: "min(420px, calc(100vw - 32px))",
               marginInlineEnd: "auto",
               zIndex: 80,
-              background: toast.tone === "ok" ? "#0b7a3b" : "#a11",
+              background: toast.tone === "ok" ? "var(--accent-text)" : "#a11",
               color: "#fff",
               padding: "10px 16px",
               borderRadius: 10,
@@ -2743,17 +2743,17 @@ export default function StudioPage() {
             <div style={{ position: "fixed", inset: 0, background: "rgba(10,18,32,.4)", zIndex: 70, display: "flex", justifyContent: "center", alignItems: "center", padding: 16 }} onClick={() => setQrOpen(false)}>
               <div style={{ background: "#fff", borderRadius: 16, padding: 18, width: 320, textAlign: "center" }} onClick={(event) => event.stopPropagation()}>
                 <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>افتحيها على تليفونك</h3>
-                <p style={{ margin: "0 0 12px", fontSize: 12, color: "#5a6472" }}>{target ? "امسحي الكود بكاميرا التليفون" : "لسه مفيش لينك منشور — الكود بيشاور على المعاينة"}</p>
+                <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--text-secondary)" }}>{target ? "امسحي الكود بكاميرا التليفون" : "لسه مفيش لينك منشور — الكود بيشاور على المعاينة"}</p>
                 {shareUrl ? (
                   <img
                     alt="QR"
                     width={220}
                     height={220}
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(shareUrl)}`}
-                    style={{ borderRadius: 8, border: "1px solid #eef1f6" }}
+                    style={{ borderRadius: 8, border: "1px solid var(--border-hair)" }}
                   />
                 ) : null}
-                <p style={{ fontSize: 10, color: "#5a6472", wordBreak: "break-all", direction: "ltr", margin: "8px 0" }}>{shareUrl}</p>
+                <p style={{ fontSize: 10, color: "var(--text-secondary)", wordBreak: "break-all", direction: "ltr", margin: "8px 0" }}>{shareUrl}</p>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
                     onClick={async () => {
@@ -2765,7 +2765,7 @@ export default function StudioPage() {
                         setCopied(false);
                       }
                     }}
-                    style={{ flex: 1, padding: "8px 12px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", cursor: "pointer" }}
+                    style={{ flex: 1, padding: "8px 12px", borderRadius: 10, border: "1px solid var(--border-default)", background: "#fff", font: "inherit", cursor: "pointer" }}
                   >
                     {copied ? "اتنسخ ✓" : "انسخي اللينك"}
                   </button>
@@ -2778,7 +2778,7 @@ export default function StudioPage() {
       </main>
 
       {!narrow ? (
-        <section aria-label="شجرة الصفحة" style={{ order: 1, background: "#FFFFFF", borderInlineEnd: "1px solid #E5E7EB", padding: "16px 8px", width: 280, flex: "0 0 280px", maxHeight: "calc(100vh - 93px)", overflow: "auto", position: "sticky", top: 93 }}>
+        <section aria-label="شجرة الصفحة" style={{ order: 1, background: "#FFFFFF", borderInlineEnd: "1px solid var(--border-hair)", padding: "16px 8px", width: 280, flex: "0 0 280px", maxHeight: "calc(100vh - 93px)", overflow: "auto", position: "sticky", top: 93 }}>
           <BriefGenerator onApply={applyBriefPage} />
           <SectionLibrary
             order={orderList()}
