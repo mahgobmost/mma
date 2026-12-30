@@ -69,12 +69,13 @@ export function shapeFor(key: string, input: ShapeInput): Shaped {
   if (key === "sms") {
     const room = max - (link ? link.length + 1 : 0);
     const line = fit(`${hook}${hook && body ? " — " : ""}${body}`, Math.max(20, room));
-    return { channel: key, hook: "", body: line, cta: "", hashtags: [], preview: `${line}${link ? ` ${link}` : ""}`, needs: [] };
+    return { channel: key, hook: line, body: "", cta: "", hashtags: [], preview: `${line}${link ? ` ${link}` : ""}`, needs: [] };
   }
 
   if (key === "whatsapp" || key === "dm") {
-    const personal = `مساء الخير 👋\n${fit(`${hook}. ${body}`, max - 80)}`;
-    return { channel: key, hook: "", body: personal, cta, hashtags: [], preview: `${personal}\n${cta}${link ? `\n${link}` : ""}`, needs: [] };
+    const opener = "مساء الخير 👋";
+    const personal = fit(`${hook}. ${body}`, max - 80);
+    return { channel: key, hook: opener, body: personal, cta, hashtags: [], preview: `${opener}\n${personal}\n${cta}${link ? `\n${link}` : ""}`, needs: [] };
   }
 
   if (key === "call") {
@@ -117,7 +118,7 @@ export function shapeFor(key: string, input: ShapeInput): Shaped {
   if (key === "google") {
     // 90 characters is the whole ad: the hook carries it, and the call to action only if it fits.
     const line = fit(`${hook}${body ? ` — ${body}` : ""}`, max);
-    return { channel: key, hook: "", body: line, cta: "", hashtags: [], preview: line, needs: [] };
+    return { channel: key, hook: line, body: "", cta: "", hashtags: [], preview: line, needs: [] };
   }
 
   // meta · instagram · tiktok: hook, then the body, then the call, then the hashtags the channel takes.

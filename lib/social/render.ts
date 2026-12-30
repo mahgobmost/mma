@@ -93,10 +93,13 @@ export function checkPosts(input: unknown, options: { bannedWords?: string[] } =
     const confidenceRaw = raw.confidence;
     const confidence = typeof confidenceRaw === "number" ? confidenceRaw : Number(confidenceRaw);
 
+    // Google's 90 characters and an SMS's 160 have no separate hook or call to action: the single line
+    // is all of it. Every other channel keeps both, because a post without them is a post nobody acts on.
+    const oneLine = channel?.key === "google" || channel?.key === "sms";
     if (!channel) reasons.push(`unknown_channel: «${String(raw.channel ?? "")}» مش قناة من القايمة.`);
     if (!journey) reasons.push(`unknown_journey: «${String(raw.journey ?? "")}» مش مرحلة من مراحل الرحلة.`);
-    if (!hook) reasons.push("empty_hook: مفيش هوك — أول سطر هو اللي بيوقف السكرول.");
-    if (!cta) reasons.push("empty_cta: مفيش طلب واضح في آخر البوست.");
+    if (!hook && !oneLine) reasons.push("empty_hook: مفيش هوك — أول سطر هو اللي بيوقف السكرول.");
+    if (!cta && !oneLine) reasons.push("empty_cta: مفيش طلب واضح في آخر البوست.");
     if (!tag) reasons.push("untagged: البوست لازم يتعلّم FACT أو INFERENCE أو ASSUMPTION.");
     if (tag === "FACT" && !source) reasons.push("fact_without_source: FACT من غير مصدر = تخمين مكتوب بثقة.");
     if (tag === "ASSUMPTION" && !(Number.isFinite(confidence) && confidence >= 0 && confidence <= 100)) {

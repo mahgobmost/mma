@@ -48,6 +48,14 @@ describe("every channel gets its own shape", () => {
     expect(shapeFor("dm", input).preview).toBe(shaped.preview);
   });
 
+  it("a one-line channel carries everything in the line the engine checks", () => {
+    for (const key of ["google", "sms"]) {
+      const shaped = shapeFor(key, input);
+      expect(shaped.hook.length, key).toBeGreaterThan(0);
+      expect(shaped.cta, key).toBe("");
+    }
+  });
+
   it("a call is a script with an opener, a pitch, a close and three objections", () => {
     const shaped = shapeFor("call", input);
     expect(shaped.preview).toContain("الافتتاحية:");
