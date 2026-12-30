@@ -79,7 +79,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
-  const viewAllHref = groups.length ? storePath(slug, `collection/${encodeURIComponent(groups[0])}`) : storePath(slug);
+  const firstGroup = groups[0] ?? null;
+  const viewAllHref = firstGroup ? storePath(slug, `collection/${encodeURIComponent(firstGroup)}`) : storePath(slug);
 
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
@@ -166,7 +167,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   fontFamily: theme.fontDisplay, fontSize: 12, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", textDecoration: "none",
                 }}
               >
-                {groups.length ? `View all ${groups[0]}` : "View all"}
+                {firstGroup ? `View all ${firstGroup}` : "View all"}
               </Link>
             </div>
           ) : null}
