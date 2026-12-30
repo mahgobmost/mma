@@ -215,12 +215,24 @@ export default function ThemesPage() {
                 return (
                   <label key={field.key} style={{ display: "grid", gap: 6, fontSize: 13, minWidth: 0 }}>
                     {field.label}
-                    <input
-                      type={field.kind === "colour" ? "color" : field.kind === "number" ? "number" : "text"}
-                      value={String(value)}
-                      onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
-                      style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "#fff" }}
-                    />
+                    {field.kind === "text" ? (
+                      // A font stack is longer than a one-line field: showing its tail made a correct
+                      // value look like a broken one. The field wraps instead.
+                      <textarea
+                        value={String(value)}
+                        onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
+                        rows={2}
+                        dir="ltr"
+                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px", fontSize: 13, background: "#fff", resize: "vertical" }}
+                      />
+                    ) : (
+                      <input
+                        type={field.kind === "colour" ? "color" : "number"}
+                        value={String(value)}
+                        onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
+                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "#fff" }}
+                      />
+                    )}
                     {field.hint ? <span style={{ fontSize: 11, color: "#9ca3af" }}>{field.hint}</span> : null}
                   </label>
                 );
