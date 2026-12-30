@@ -40,16 +40,20 @@ create index if not exists store_variants_workspace_idx on store_variants (works
 
 alter table store_variants enable row level security;
 
-do $$
-begin
-  if not exists (select 1 from pg_policies where tablename = 'store_variants' and policyname = 'store_variants_read_members') then
-    create policy store_variants_read_members on store_variants
-      for select using (is_workspace_member(workspace_id));
-  end if;
-  if not exists (select 1 from pg_policies where tablename = 'store_variants' and policyname = 'store_variants_write_editors') then
-    create policy store_variants_write_editors on store_variants
-      for all using (can_edit_workspace(workspace_id)) with check (can_edit_workspace(workspace_id));
-  end if;
-end $$;
+drop policy if exists store_variants_read on store_variants;
+create policy store_variants_read on store_variants for select to authenticated
+  using (is_workspace_member(workspace_id));
+
+drop policy if exists store_variants_insert on store_variants;
+create policy store_variants_insert on store_variants for insert to authenticated
+  with check (is_workspace_editor(workspace_id));
+
+drop policy if exists store_variants_update on store_variants;
+create policy store_variants_update on store_variants for update to authenticated
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
+
+-- No delete policy: a variant that is no longer sold is switched off, so an order that named it keeps
+-- pointing at something a person can read.
 
 commit;
