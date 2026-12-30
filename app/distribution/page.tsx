@@ -73,13 +73,27 @@ export default function DistributionPage() {
       source,
       confidence: confidence ? Number(confidence) : undefined,
     }));
-    const res = await fetch("/api/social", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ posts, brandName: brand, link, bannedWords: [] }),
-    });
-    const json = (await res.json()) as Result;
-    setResult(json);
+    const post = async (rows: typeof posts) => {
+      const res = await fetch("/api/social", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ posts: rows, brandName: brand, link, bannedWords: [] }),
+      });
+      return (await res.json()) as Result;
+    };
+
+    const first = await post(posts);
+    // One channel refusing is not the whole set refusing: the channels that pass get their copy, and
+    // the ones that do not keep their reason. So a failed set is sent again with only the survivors —
+    // the merchant sees nine channels ready and one telling her exactly what to fix.
+    if (first.ok === false && (first.dropped ?? []).length && posts.length > (first.dropped ?? []).length) {
+      const rejected = new Set((first.dropped ?? []).map((row) => row.channel));
+      const survivors = posts.filter((row) => !rejected.has(row.channel));
+      const second = await post(survivors);
+      setResult({ ...second, dropped: first.dropped, message: first.message });
+    } else {
+      setResult(first);
+    }
     setBusy(false);
   }, [picked, journey, hook, body, cta, hashtags, tag, source, confidence, brand, link]);
 
