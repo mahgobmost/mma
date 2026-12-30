@@ -21,54 +21,60 @@ export function StoreHeader(props: { slug: string; brand: string; theme: StoreTh
 }
 
 export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[] }) {
-  // Four short columns on a wide screen, two on a phone: each one a real destination, none of them a
-  // paragraph. The policy links live here because a COD buyer checks them before paying.
+  // The reference shop's footer: two columns of short link groups over a quiet bottom bar. The groups
+  // are the shop's own pages — nothing is invented to fill a column, and a page the shop does not have
+  // is not listed.
   const shop = menu.length
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
         { href: storePath(slug), label: "Home" },
-        { href: storePath(slug, "track"), label: "Track order" },
-        { href: storePath(slug, "pages/about"), label: "About us" },
-        { href: storePath(slug, "pages/faq"), label: "FAQ" },
-        ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
+        { href: storePath(slug, "track"), label: "Track your order" },
+        { href: storePath(slug, "orders"), label: "My orders" },
       ];
-  const pages = [
-    { href: storePath(slug, "pages/about"), label: "About us" },
+  const help = [
     { href: storePath(slug, "pages/faq"), label: "FAQ" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
-    { href: storePath(slug, "track"), label: "Track order" },
-    { href: storePath(slug, "orders"), label: "My orders" },
+    ...POLICY_KEYS.map((key) => ({ href: storePath(slug, `policies/${key}`), label: policyTitle(key) })),
   ];
+  const about = [
+    { href: storePath(slug, "pages/about"), label: "About us" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
+  ];
+  const groups = [
+    { title: "Shop", links: shop },
+    { title: "Help", links: help },
+    { title: "About", links: about },
+  ];
+  const heading = { display: "block", fontSize: 13, lineHeight: 1.2, letterSpacing: "0.12em", textTransform: "uppercase" as const, fontWeight: 600, color: theme.ink, margin: 0 };
   return (
-    <footer className="st-footer" id="contact">
-      <div className="st-footer-in">
-        <div className="st-footer-col">
-          <h4>{brand}</h4>
-          <span><Icon name="cash" size={18} />Cash on delivery</span>
-          <span><Icon name="truck" size={18} />Nationwide shipping</span>
-          <span><Icon name="returns" size={18} />14-day returns</span>
-        </div>
-        <div className="st-footer-col">
-          <h4><Icon name="bag" size={18} />Shop</h4>
-          {/* Every page the shop has, reachable from the foot of every page. A merchant's own menu
-              decides the order at the top, but no page may be stranded because she did not list it. */}
-          {[...shop, ...pages.filter((page) => !shop.some((item) => item.href === page.href))].map((item) => (
-            <Link key={item.href} href={item.href}>{item.label}</Link>
+    <footer id="contact" style={{ borderTop: `1px solid ${theme.line}`, background: theme.paper }}>
+      <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: "clamp(40px, 5vw, 64px) " + theme.gutter + "px 0" }}>
+        <div style={{ display: "grid", gap: "clamp(28px, 4vw, 56px)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
+          {groups.map((group) => (
+            <div key={group.title}>
+              <h4 style={heading}>{group.title}</h4>
+              <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexDirection: "column", gap: 11 }}>
+                {group.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} style={{ color: theme.muted, textDecoration: "none", fontSize: 14, lineHeight: 1.5 }}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
+          <div>
+            <h4 style={heading}>{brand}</h4>
+            <p style={{ margin: "14px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "30ch" }}>
+              Cash on delivery, nationwide shipping and 14-day returns.
+            </p>
+          </div>
         </div>
-        <div className="st-footer-col">
-          <h4><Icon name="shield" size={18} />Policies</h4>
-          {POLICY_KEYS.map((key) => (
-            <Link key={key} href={storePath(slug, `policies/${key}`)}>{policyTitle(key)}</Link>
-          ))}
+        <div style={{ marginTop: "clamp(32px, 4vw, 56px)", borderTop: `1px solid ${theme.line}`, padding: "18px 0 28px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
+          <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · Prices in Egyptian pounds</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: theme.muted }}>
+            <Icon name="cash" size={18} />
+            Cash on delivery
+          </span>
         </div>
-        <div className="st-footer-col">
-          <h4><Icon name="truck" size={18} />Order</h4>
-          <span>No account</span>
-          <span>Your details at checkout</span>
-          <span>Track every order</span>
-        </div>
-        <div className="st-footer-note">© {brand} · Prices in Egyptian pounds · Cash on delivery</div>
       </div>
     </footer>
   );
