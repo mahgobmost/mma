@@ -900,7 +900,7 @@ const EO_CSS = `
   .eo-table tbody { display: block; }
   .eo-table tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; border: 1px solid #E3E8EF; border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
   .eo-table td { display: block; width: auto; padding: 0; border: 0; }
-  .eo-c-addr, .eo-c-ip, .eo-c-date, .eo-c-pay { display: none; }
+  .eo-table td.eo-c-addr, .eo-table td.eo-c-ip, .eo-table td.eo-c-date, .eo-table td.eo-c-pay { display: none; }
   .eo-c-check { grid-column: 1; grid-row: 1; }
   .eo-c-client { grid-column: 2; grid-row: 1; }
   .eo-c-status { grid-column: 3; grid-row: 1; }
