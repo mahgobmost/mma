@@ -29,6 +29,10 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
+  // Three steps, because a cash-on-delivery buyer answers three different questions in turn: what am I
+  // buying, where does it go, and what will it cost. One long form asks all three at once and reads as
+  // work; a step with one question reads as a checkout.
+  const [step, setStep] = useState(1);
 
   useEffect(() => {
     try {
@@ -73,6 +77,7 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
       }
       if (preview) {
         setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
+        setStep(3);
       } else {
         setPlaced({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: Number(data.total) });
         save([]);
@@ -99,9 +104,45 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
     );
   }
 
+  const steps = ["السلة", "البيانات", "التأكيد"] as const;
+  const rail = (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }} data-cart-steps>
+      {steps.map((title, index) => {
+        const number = index + 1;
+        const active = step === number;
+        const done = step > number;
+        return (
+          <button
+            key={title}
+            type="button"
+            onClick={() => (number < step ? setStep(number) : undefined)}
+            style={{
+              display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", padding: 0,
+              cursor: number < step ? "pointer" : "default", fontFamily: theme.font, fontSize: 13, fontWeight: 700,
+              color: active ? theme.ink : theme.muted, opacity: number > step ? 0.55 : 1,
+            }}
+          >
+            <span
+              style={{
+                width: 22, height: 22, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
+                fontSize: 12, background: active || done ? theme.accent : "transparent", color: active || done ? theme.accentInk : theme.muted,
+                border: `1px solid ${active || done ? theme.accent : theme.line}`,
+              }}
+            >
+              {done ? "✓" : number}
+            </span>
+            {title}
+            {number < steps.length ? <span style={{ color: theme.line, marginInlineStart: 2 }}>—</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div style={card} data-cart-lines>
+      {rail}
+      <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
           <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
           <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{count} قطعة</span>
@@ -135,10 +176,18 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
             })}
           </div>
         )}
+        {priced.length > 0 ? (
+          <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
+            <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
+              كمّلي — {money(joined.reduce((sum, item) => sum + (item.row.price ?? 0) * item.line.qty, 0))} قبل الشحن
+            </button>
+            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب على حسب المحافظة في الخطوة الجاية.</span>
+          </div>
+        ) : null}
       </div>
 
       {priced.length > 0 ? (
-        <div style={card}>
+        <div style={{ ...card, display: step === 2 ? "block" : "none" }} data-cart-details>
           <div style={{ display: "grid", gap: 10 }}>
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
@@ -167,21 +216,41 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
               <label style={label} htmlFor="ad">العنوان</label>
               <input id="ad" value={address} onChange={(event) => setAddress(event.target.value)} style={input} autoComplete="street-address" />
             </div>
-            <button type="button" disabled={busy || !governorate} onClick={() => post(true)} style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate ? 0.55 : 1, cursor: busy || !governorate ? "not-allowed" : "pointer" }} data-cart-quote>
-              احسبي الإجمالي
+            <button
+              type="button"
+              disabled={busy || !governorate || !name || !phone || !address}
+              onClick={() => post(true)}
+              style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phone || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phone || !address ? "not-allowed" : "pointer" }}
+              data-cart-quote
+            >
+              {busy ? "بيتحسب…" : "راجعي الطلب"}
             </button>
-            {quote ? (
-              <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink, borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-quote-box>
+            <button type="button" onClick={() => setStep(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>ارجعي للسلة</button>
+            {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {priced.length > 0 && quote ? (
+        <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
+          <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods)}</span></span>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping)}</span></span>
                 {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount)}</span></span> : null}
                 <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total)}</span></strong>
-                <button type="button" disabled={busy || !name || !phone || !address} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy || !name || !phone || !address ? 0.55 : 1 }} data-cart-place>
+                <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>
+                  <span>التوصيل</span>
+                  <span>{governorate} · {name} · {phone}</span>
+                </span>
+                <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>
+                  <span>العنوان</span>
+                  <span style={{ textAlign: "left" }}>{address}</span>
+                </span>
+                <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy ? 0.55 : 1 }} data-cart-place>
                   {busy ? "بيتسجل…" : "أكدي الطلب — الدفع عند الاستلام"}
                 </button>
-              </div>
-            ) : null}
-            {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
+                <button type="button" onClick={() => setStep(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>ارجعي للبيانات</button>
+                {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
         </div>
       ) : null}
