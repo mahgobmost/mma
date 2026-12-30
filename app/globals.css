@@ -560,11 +560,11 @@ select.field-input { padding-inline-end: 28px; }
 /* ---------- theme toggle: floats on desktop, sits in the flow's safe area on phones ---------- */
 
 .theme-toggle { position: fixed; left: 24px; bottom: 24px; z-index: 50; }
-/* on phones the toggle lives in the header flow so it never floats over a block */
-.theme-toggle[data-variant="inline"] { display: none; }
+/* the switch now sits in the header at every width; only the floating copy is hidden on phones, where
+   it used to hover over the content */
+.theme-toggle[data-variant="inline"] { display: grid; position: static; }
 @media (max-width: 767px) {
   .theme-toggle[data-variant="float"] { display: none; }
-  .theme-toggle[data-variant="inline"] { display: grid; position: static; }
 }
 
 /* ---------- dense tables on phones: label + tag, details on open ---------- */
