@@ -84,7 +84,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The opening screen, in the composition this theme asks for. It sits outside <main> so a
             band theme can run edge to edge instead of floating in white strips. */}
-        <section style={{ padding: sectionPad(true) }}>
+        <section id="products" style={{ padding: sectionPad(true) }}>
           <Eyebrow theme={theme}>Products</Eyebrow>
           {products.error ? (
             <p style={{ color: theme.ink, fontWeight: 700, marginTop: 12 }}>! Could not load the products — try refreshing the page.</p>

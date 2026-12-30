@@ -43,22 +43,69 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
   });
 
   if (theme.hero === "band") {
-    // Full-bleed: the band runs edge to edge, and only its words and picture sit in the content
-    // column. An inset band floating in the middle with white strips beside it reads as a mistake.
+    // Full-bleed: one photograph across the whole width, a warm scrim over it, and the words sitting in
+    // the quiet part of the picture. The band used to be an accent-coloured panel with a photo in a
+    // column; under a strong accent that read as two pink walls around a small picture.
+    const photo = withPhoto[0];
     return (
-      <section style={{ background: theme.accent, color: theme.accentInk }}>
-        <div style={{ ...container(theme), paddingTop: sectionPad(), paddingBottom: sectionPad() }}>
-          <div style={{ display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", alignItems: "center" }}>
-            <div>
-              <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.accentInk, opacity: 0.7 }}>{brand}</span>
-              <h1 style={{ ...h1(Math.round(theme.h1.size * 1.12), 72), color: theme.accentInk, maxWidth: 760 }}>{title}</h1>
-              <p style={{ margin: "16px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.accentInk, opacity: 0.85, maxWidth: 620 }}>{line}</p>
-              <div style={{ marginTop: 20 }}>
-                <TrustBadges theme={theme} />
-              </div>
-            </div>
-            {withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio="4 / 3" /> : null}
-          </div>
+      <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: "#fff", isolation: "isolate" }}>
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photo.image_url ?? ""}
+            alt={photo.name}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          />
+        ) : null}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "linear-gradient(to top, rgba(58,22,36,.9) 0%, rgba(58,22,36,.55) 42%, rgba(58,22,36,.14) 74%), linear-gradient(to left, rgba(58,22,36,.5) 0%, rgba(58,22,36,.12) 48%, rgba(58,22,36,0) 72%)",
+          }}
+        />
+        <div
+          style={{
+            ...container(theme),
+            position: "relative",
+            zIndex: 1,
+            minHeight: "clamp(380px, 62vh, 580px)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "flex-end",
+            gap: 12,
+            paddingTop: sectionPad(),
+            paddingBottom: "clamp(34px, 6vh, 68px)",
+          }}
+        >
+          <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, textTransform: theme.label.transform, opacity: 0.9 }}>{brand}</span>
+          <h1 style={{ ...h1(Math.round(theme.h1.size * 1.5), 68), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
+          {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
+          <a
+            href="#products"
+            style={{
+              alignSelf: "flex-start",
+              marginTop: 8,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: 50,
+              padding: "0 30px",
+              borderRadius: theme.button.radius,
+              background: theme.accent,
+              color: theme.accentInk,
+              border: "1px solid rgba(255,255,255,.35)",
+              fontFamily: theme.fontDisplay,
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: 1.6,
+              textTransform: "uppercase",
+              textDecoration: "none",
+            }}
+          >
+            Shop now
+          </a>
         </div>
       </section>
     );
