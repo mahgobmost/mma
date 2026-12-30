@@ -12,6 +12,7 @@ import { storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storePath } from "../../../../../lib/store/slice";
+import { orderChatLink } from "../../../../../lib/store/whatsapp";
 import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
@@ -61,6 +62,10 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+  // The shop's own number, in the order a customer would reach it: the one the merchant gave for
+  // WhatsApp first, then the phone.
+  const shopNumber = store.body?.options?.contact?.whatsapp?.trim() || store.body?.options?.contact?.phone?.trim() || "";
+  const chatLink = orderChatLink(shopNumber, number);
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -98,14 +103,24 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
             >
               رجوعي للمتجر
             </Link>
-            <a
-              href={`https://wa.me/2${order.phone.replace(/^0/, "")}`}
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              href={storePath(slug, "track")}
               style={{ border: `1px solid ${theme.line}`, color: theme.ink, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: 700, textDecoration: "none", fontSize: 15 }}
             >
-              واتساب على رقم الأوردر
-            </a>
+              تتبعي أوردرك
+            </Link>
+            {/* The WhatsApp button is the shop's number, not the customer's: a button that opens a chat
+                with yourself is a dead end. No number on the store, no button. */}
+            {chatLink ? (
+              <a
+                href={chatLink}
+                target="_blank"
+                rel="noreferrer"
+                style={{ border: `1px solid ${theme.line}`, color: theme.ink, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: 700, textDecoration: "none", fontSize: 15 }}
+              >
+                كلّمي المتجر على واتساب
+              </a>
+            ) : null}
           </div>
         </section>
       </main>
