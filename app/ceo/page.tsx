@@ -11,19 +11,21 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { buildCeoWidgets, lightSummary, type OrderRow, type StageRow, type Widget } from "@/lib/dashboard/ceo";
+import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
-const LIGHT: Record<Widget["state"], { dot: string; label: string }> = {
-  green: { dot: "#0a7", label: "تمام" },
-  yellow: { dot: "#b45309", label: "محتاج نظر" },
-  red: { dot: "#b91c1c", label: "خطر" },
-  unknown: { dot: "#9ca3af", label: "مفيش داتا" },
+const LIGHT: Record<Widget["state"], { tone: "success" | "warning" | "error" | "neutral"; label: string }> = {
+  green: { tone: "success", label: "تمام" },
+  yellow: { tone: "warning", label: "محتاج نظر" },
+  red: { tone: "error", label: "خطر" },
+  unknown: { tone: "neutral", label: "مفيش داتا" },
 };
 
 function show(widget: Widget): string {
   if (widget.value === null) return widget.note;
   if (widget.unit === "currency") return `${Math.round(widget.value).toLocaleString("ar-EG")} ج`;
-  if (widget.unit === "percent") return `${widget.value}%`;
-  return String(widget.value);
+  if (widget.unit === "percent") return `${toArabicDigits(String(widget.value))}%`;
+  return toArabicDigits(String(widget.value));
 }
 
 function CeoPage() {
@@ -35,6 +37,7 @@ function CeoPage() {
   const load = useCallback(async () => {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
     setProjectId(id);
+    setLoading(true);
     const sb = supabase();
     const [orders, experiments, brain, runs, catalog] = await Promise.all([
       sb.from("landing_orders").select("status,total,created_at,ship_attempts").order("created_at", { ascending: false }).limit(1000),
@@ -81,45 +84,72 @@ function CeoPage() {
   const suffix = projectId ? `?id=${projectId}` : "";
 
   return (
-    <Shell title="نظرة المدير">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--destructive)", color: "var(--destructive)" }}>{error}</p>}
-      {loading && <p className="text-sm text-muted">بيتحمّل…</p>}
-      {!loading && (
-        <>
-          <p className="mb-4 text-sm">
-            <span style={{ color: LIGHT.green.dot }}>● {summary.green} تمام</span>{"  "}
-            <span style={{ color: LIGHT.yellow.dot }}>● {summary.yellow} محتاج نظر</span>{"  "}
-            <span style={{ color: LIGHT.red.dot }}>● {summary.red} خطر</span>{"  "}
-            <span style={{ color: LIGHT.unknown.dot }}>● {summary.unknown} مفيش داتا</span>
-          </p>
-          <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {widgets.map((widget) => (
-              <Link
-                key={widget.key}
-                href={`${widget.href}/${suffix}`}
-                className="block border p-3"
-                style={{ borderColor: "var(--border)", borderRadius: 12 }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <strong className="text-sm">{widget.label}</strong>
-                  <span className="text-xs" style={{ color: LIGHT[widget.state].dot }}>
-                    ● {LIGHT[widget.state].label}
-                  </span>
-                </div>
-                <p style={{ fontSize: widget.unit === "text" ? 14 : 24, margin: "8px 0 4px", fontWeight: 700 }}>
-                  {show(widget)}
-                </p>
-                <p className="text-xs text-muted">{widget.note}</p>
-                <p className="text-xs" style={{ marginTop: 6 }}>
-                  السبب الجذري: {widget.root_cause}
-                </p>
-                {widget.estimated && <p className="text-xs" style={{ marginTop: 4, color: LIGHT.yellow.dot }}>ده تقدير محسوب، مش قياس.</p>}
-              </Link>
-            ))}
-          </section>
-        </>
-      )}
-    </Shell>
+    <AuthGuard>
+      <Shell title="نظرة المدير">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="نظرة المدير"
+          description="أحد عشر مؤشرًا، وثلاث حالات، وطريق من كل مؤشر لسببه الجذري. المؤشر اللي الداتا مش بتجاوب عليه بيقول كده — مش صفر."
+          actions={
+            <>
+              <Badge tone="success">{`${toArabicDigits(String(summary.green))} تمام`}</Badge>
+              <Badge tone="warning">{`${toArabicDigits(String(summary.yellow))} محتاج نظر`}</Badge>
+              <Badge tone="error">{`${toArabicDigits(String(summary.red))} خطر`}</Badge>
+              <Badge tone="neutral">{`${toArabicDigits(String(summary.unknown))} مفيش داتا`}</Badge>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="34%" height={14} />
+              <Skeleton height={110} />
+              <Skeleton height={110} />
+            </div>
+          ) : widgets.length === 0 ? (
+            <Card>
+              <EmptyState
+                art="generic"
+                title="مفيش مؤشرات لسه"
+                description="أول ما يبدأ التشغيل وتوصلك أوردرات، المؤشرات هتتقاس من الصفوف نفسها."
+              />
+            </Card>
+          ) : (
+            <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", minWidth: 0 }}>
+              {widgets.map((widget) => (
+                <Link key={widget.key} href={`${widget.href}/${suffix}`} style={{ textDecoration: "none", color: "inherit", display: "block", minWidth: 0 }}>
+                  <Card>
+                    <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{widget.label}</strong>
+                        <Badge tone={LIGHT[widget.state].tone}>{LIGHT[widget.state].label}</Badge>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: widget.unit === "text" ? "var(--text-sm)" : "var(--text-xl)",
+                          fontWeight: "var(--weight-title)" as unknown as number,
+                          color: "var(--text-primary)",
+                          fontVariantNumeric: "tabular-nums",
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {show(widget)}
+                      </span>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{widget.note}</span>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{`السبب الجذري: ${widget.root_cause}`}</span>
+                      {widget.estimated ? <Badge tone="warning">ده تقدير محسوب، مش قياس</Badge> : null}
+                    </div>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 

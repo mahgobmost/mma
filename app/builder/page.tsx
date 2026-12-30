@@ -5,15 +5,19 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Agent = { id: string; name: string; key: string; order_no: number; is_builtin: boolean };
+
+const EMPTY = { name: "", mission: "", role: "", inputs: "", successCriteria: "", memory: "", validation: "", tests: "", retry: "", approval: "", escalation: "", prompt: "" };
 
 function Builder() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ name: "", mission: "", role: "", inputs: "", successCriteria: "", memory: "", validation: "", tests: "", retry: "", approval: "", escalation: "", prompt: "" });
+  const [form, setForm] = useState(EMPTY);
 
   const load = useCallback(async () => {
     const { data, error: readError } = await supabase()
@@ -45,81 +49,123 @@ function Builder() {
   async function create() {
     const body = await send({ action: "create", ...form });
     if (body) {
-      setOk(`الوكيل اتضاف بترتيب ${body.orderNo} — بقى في السلسلة من أول تشغيلة جاية.`);
-      setForm({ name: "", mission: "", role: "", inputs: "", successCriteria: "", memory: "", validation: "", tests: "", retry: "", approval: "", escalation: "", prompt: "" });
+      setOk(`الوكيل اتضاف بترتيب ${toArabicDigits(String(body.orderNo ?? agents.length + 1))} — بقى في السلسلة من أول تشغيلة جاية.`);
+      setForm(EMPTY);
     }
   }
 
-  const custom = agents.filter((a) => !a.is_builtin);
+  const custom = agents.filter((agent) => !agent.is_builtin);
   const promptChars = form.prompt.trim().length;
 
   return (
-    <Shell title="بناء وكيل">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {ok && <p className="mb-4 border border-line px-3 py-2 text-xs">{ok}</p>}
+    <AuthGuard>
+      <Shell title="بناء وكيل">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="بناء وكيل"
+          description="وكيل واحد بالعقد الكامل: مهمته، مدخلاته، معايير نجاحه، تحققه، اختباراته، وإعادة المحاولة. البرومت لازم ١٢٠ حرف على الأقل، والسلسلة بتتقري من فوق لتحت."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(agents.length))} مرحلة`}</Badge>
+              <Badge tone={custom.length ? "info" : "neutral"}>{`${toArabicDigits(String(custom.length))} من عندك`}</Badge>
+              <Button onClick={() => void create()} loading={busy} disabled={promptChars < 120}>ضيف الوكيل للسلسلة</Button>
+            </>
+          }
+        />
 
-      <section className="mb-6 border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">وكيل جديد</h2>
-        <div className="flex flex-wrap gap-2">
-          <label className="min-w-[200px] flex-1 text-xs">الاسم
-            <input className="mt-1 w-full border border-line px-2 py-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="محلل عروض المنافسين" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">الدور
-            <input className="mt-1 w-full border border-line px-2 py-1" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} placeholder="تحليل عروض وتحديد الفجوة" />
-          </label>
-        </div>
-        <label className="mt-2 block text-xs">المهمة
-          <input className="mt-1 w-full border border-line px-2 py-1" value={form.mission} onChange={(e) => setForm({ ...form, mission: e.target.value })} placeholder="يقارن عروض المنافسين ويطلع فرق واحد قابل للتنفيذ" />
-        </label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <label className="min-w-[200px] flex-1 text-xs">المدخلات (سطر لكل واحد)
-            <textarea className="mt-1 h-20 w-full border border-line px-2 py-1" value={form.inputs} onChange={(e) => setForm({ ...form, inputs: e.target.value })} placeholder="برين البراند&#10;مخرج مرحلة البحث" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">معايير النجاح
-            <textarea className="mt-1 h-20 w-full border border-line px-2 py-1" value={form.successCriteria} onChange={(e) => setForm({ ...form, successCriteria: e.target.value })} placeholder="كل رقم مصدره مذكور&#10;مفيش فصحى" />
-          </label>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <label className="min-w-[200px] flex-1 text-xs">الذاكرة (سطر لكل واحد)
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.memory} onChange={(e) => setForm({ ...form, memory: e.target.value })} placeholder="فريموركات المرحلة السابقة&#10;اعتراضات الجمهور المسجّلة" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">التحقق (إيه اللي يخلي المخرج مقبول)
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.validation} onChange={(e) => setForm({ ...form, validation: e.target.value })} placeholder="كل رقم مصدره مذكور&#10;مفيش ادعاء طبي" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">الاختبارات (إزاي نتأكد إنه لسه شغال)
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.tests} onChange={(e) => setForm({ ...form, tests: e.target.value })} placeholder="مخرج فيه مصدر وهمي يترفض&#10;مخرج بلا CTA يترفض" />
-          </label>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <label className="min-w-[200px] flex-1 text-xs">الإعادة (لما المخرج يترفض)
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.retry} onChange={(e) => setForm({ ...form, retry: e.target.value })} placeholder="محاولة تصحيح واحدة بالأخطاء نفسها&#10;بعدها يتعلّم للمراجعة" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">الاعتماد (إيه اللي ميتعملش من غير إنسان)
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.approval} onChange={(e) => setForm({ ...form, approval: e.target.value })} placeholder="مفيش نشر&#10;مفيش صرف" />
-          </label>
-          <label className="min-w-[200px] flex-1 text-xs">التصعيد (إمتى يسأل بدل ما يخمّن)
-            <textarea className="mt-1 h-16 w-full border border-line px-2 py-1" value={form.escalation} onChange={(e) => setForm({ ...form, escalation: e.target.value })} placeholder="لو لغة الجمهور مش مسجّلة&#10;لو الرقم مش موجود في البرين" />
-          </label>
-        </div>
-        <label className="mt-2 block text-xs">البرومت ({promptChars} حرف — أقل من ١٢٠ مرفوض)
-          <textarea className="mt-1 h-40 w-full border border-line px-2 py-1" value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} placeholder="انت محلل عروض… اقرا برين البراند… اطلع ٣ فروق…" />
-        </label>
-        <button onClick={create} disabled={busy || promptChars < 120} className="btn btn-primary mt-2">ضيف الوكيل للسلسلة</button>
-        <p className="mt-2 text-xs text-muted">البرومت بيتلف حوليه نفس قواعد المنصة: عامية مصرية، مفيش فصحى، JSON داخلي بمفاتيح، ووسم مصدر لكل رقم.</p>
-      </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {ok ? <Banner tone="success">{ok}</Banner> : null}
 
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">السلسلة ({agents.length} مرحلة · منها {custom.length} من عندك)</h2>
-        <ol className="space-y-1 text-xs">
-          {agents.map((a, i) => (
-            <li key={a.id} className="flex items-baseline justify-between gap-2 border-b border-line py-1">
-              <span>{i + 1}. {a.name}{!a.is_builtin && <span className="text-muted"> · من عندك</span>}</span>
-              {!a.is_builtin && <button onClick={() => send({ action: "delete", id: a.id })} disabled={busy} className="btn">احذف</button>}
-            </li>
-          ))}
-        </ol>
-      </section>
-    </Shell>
+          <Card title="الهوية" description="اسم الوكيل ودوره في سطر واحد.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", minWidth: 0 }}>
+              <Input label="الاسم" value={form.name} onChange={(next) => setForm({ ...form, name: next })} placeholder="محلل عروض المنافسين" required />
+              <Input label="الدور" value={form.role} onChange={(next) => setForm({ ...form, role: next })} placeholder="تحليل عروض وتحديد الفجوة" />
+            </div>
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Input label="المهمة" value={form.mission} onChange={(next) => setForm({ ...form, mission: next })} placeholder="يقارن عروض المنافسين ويطلع فرق واحد قابل للتنفيذ" />
+            </div>
+          </Card>
+
+          <Card title="المدخلات ومعايير النجاح" description="سطر لكل مدخل — والمخرج بيتقبل أو يترفض على المعايير دي.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", minWidth: 0 }}>
+              <Textarea label="المدخلات" value={form.inputs} onChange={(next) => setForm({ ...form, inputs: next })} rows={4} placeholder={"برين البراند\nمخرج مرحلة البحث"} help="سطر لكل مدخل." />
+              <Textarea label="معايير النجاح" value={form.successCriteria} onChange={(next) => setForm({ ...form, successCriteria: next })} rows={4} placeholder={"كل رقم مصدره مذكور\nمفيش فصحى"} help="سطر لكل معيار." />
+            </div>
+          </Card>
+
+          <Card title="الذاكرة والتحقق" description="إيه اللي بيفضل معاه من تشغيلة لتشغيلة، وإيه اللي بيخلي المخرج مقبول.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", minWidth: 0 }}>
+              <Textarea label="الذاكرة" value={form.memory} onChange={(next) => setForm({ ...form, memory: next })} rows={3} placeholder={"فريموركات المرحلة السابقة\nاعتراضات الجمهور المسجّلة"} help="سطر لكل عنصر." />
+              <Textarea label="التحقق" value={form.validation} onChange={(next) => setForm({ ...form, validation: next })} rows={3} placeholder={"كل رقم مصدره مذكور\nمفيش ادعاء طبي"} />
+              <Textarea label="الاختبارات" value={form.tests} onChange={(next) => setForm({ ...form, tests: next })} rows={3} placeholder={"مخرج فيه مصدر وهمي يترفض\nمخرج بلا CTA يترفض"} />
+            </div>
+          </Card>
+
+          <Card title="الحوكمة" description="لما يترفض، لما يستأذن، ولما يسأل بدل ما يخمّن.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", minWidth: 0 }}>
+              <Textarea label="الإعادة" value={form.retry} onChange={(next) => setForm({ ...form, retry: next })} rows={3} placeholder={"محاولة تصحيح واحدة بالأخطاء نفسها\nبعدها يتعلّم للمراجعة"} />
+              <Textarea label="الاعتماد" value={form.approval} onChange={(next) => setForm({ ...form, approval: next })} rows={3} placeholder={"مفيش نشر\nمفيش صرف"} help="إيه اللي ميتعملش من غير إنسان." />
+              <Textarea label="التصعيد" value={form.escalation} onChange={(next) => setForm({ ...form, escalation: next })} rows={3} placeholder={"لو لغة الجمهور مش مسجّلة\nلو الرقم مش موجود في البرين"} help="إمتى يسأل بدل ما يخمّن." />
+            </div>
+          </Card>
+
+          <Card title="البرومت" description="البرومت بيتلف حوليه نفس قواعد المنصة: عامية مصرية، مفيش فصحى، JSON داخلي بمفاتيح، ووسم مصدر لكل رقم.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <Textarea
+                label="نص البرومت"
+                value={form.prompt}
+                onChange={(next) => setForm({ ...form, prompt: next })}
+                rows={8}
+                placeholder="انت محلل عروض… اقرا برين البراند… اطلع ٣ فروق…"
+                error={promptChars > 0 && promptChars < 120 ? "أقل من ١٢٠ حرف — البرومت القصير بيترفض." : null}
+                help={`${toArabicDigits(String(promptChars))} حرف — أقل من ١٢٠ مرفوض.`}
+              />
+              <div>
+                <Button onClick={() => void create()} loading={busy} disabled={promptChars < 120}>ضيف الوكيل للسلسلة</Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card title="السلسلة" description="الترتيب اللي المراحل بتشتغل بيه، ومنها اللي انت ضفته.">
+            {agents.length === 0 ? (
+              <EmptyState
+                art="generic"
+                title="مفيش مراحل مسجلة"
+                description="أول ما تضيف وكيل، هيظهر هنا بترتيبه في السلسلة."
+              />
+            ) : (
+              <ol style={{ display: "grid", gap: 0, listStyle: "none", padding: 0, margin: 0 }}>
+                {agents.map((agent, index) => (
+                  <li
+                    key={agent.id}
+                    style={{
+                      display: "flex",
+                      gap: 10,
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      borderTop: index === 0 ? "none" : "1px solid var(--border-hair)",
+                      padding: "10px 0",
+                    }}
+                  >
+                    <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{`${toArabicDigits(String(index + 1))}. ${agent.name}`}</strong>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{agent.is_builtin ? "من مكتبة المنصة" : "من عندك"}</span>
+                    </div>
+                    {agent.is_builtin ? (
+                      <Badge tone="neutral">أساسي</Badge>
+                    ) : (
+                      <Button kind="secondary" size="sm" disabled={busy} onClick={() => void send({ action: "delete", id: agent.id })}>احذف</Button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 

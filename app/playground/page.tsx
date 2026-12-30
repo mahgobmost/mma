@@ -6,6 +6,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Run = { id: string; prompt_text: string; model: string; output_text: string | null; tokens_out: number | null; duration_ms: number | null; created_at: string };
 
@@ -18,8 +20,10 @@ function Playground() {
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const { data, error: readError } = await sb
       .from("prompt_runs")
@@ -28,6 +32,7 @@ function Playground() {
       .limit(20);
     if (readError) setError(readError.message);
     else setRuns((data ?? []) as Run[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -55,45 +60,86 @@ function Playground() {
   }
 
   return (
-    <Shell title="الملعب — برومت واحد">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      <section className="mb-6 border border-line p-4">
-        <p className="mb-2 text-xs text-muted">اكتب البرومت زي ما هو، والنداء بيتسجل بموديله وتوكّناته عشان تقدر تقارن بعدين.</p>
-        <textarea className="h-32 w-full border border-line px-2 py-1 text-sm" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="اكتب البرومت هنا…" />
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="text-xs">الوكيل (اختياري)
-            <input className="mt-1 border border-line px-2 py-1" value={agentKey} onChange={(e) => setAgentKey(e.target.value)} placeholder="agent_15" />
-          </label>
-          <button onClick={run} disabled={busy || !prompt.trim()} className="btn btn-primary">{busy ? "بينادي…" : "شغّل"}</button>
-        </div>
-        {answer !== null && (
-          <div className="mt-3 border border-line p-3">
-            <h2 className="mb-1 text-sm font-semibold">المخرج</h2>
-            <pre className="whitespace-pre-wrap text-sm">{answer}</pre>
-          </div>
-        )}
-      </section>
+    <AuthGuard>
+      <Shell title="الملعب">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="الملعب"
+          description="اكتب البرومت زي ما هو، وشوف الرد من غير ما تشغّل سلسلة. كل نداء بيتسجل بموديله وتوكناته عشان تقدر تقارن بعدين."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(runs.length))} تجربة · آخر ٢٠`}</Badge>
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+            </>
+          }
+        />
 
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">آخر التجارب ({runs.length})</h2>
-        {runs.length === 0 && <p className="text-xs text-muted">مفيش تجارب مسجلة.</p>}
-        <div className="space-y-2">
-          {runs.map((r) => (
-            <article key={r.id} className="border border-line px-3 py-2 text-sm">
-              <div className="mb-1 flex flex-wrap justify-between gap-2 text-xs text-muted">
-                <span>{r.model}</span>
-                <span>{r.tokens_out ?? "—"} توكن · {r.duration_ms ?? "—"} م.ث</span>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+
+          <Card title="برومت واحد" description="النداء بيتسجل تلقائيًا في آخر التجارب تحت.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <Textarea label="البرومت" value={prompt} onChange={setPrompt} rows={6} placeholder="اكتب البرومت هنا…" required />
+              <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+                <Input label="الوكيل" value={agentKey} onChange={setAgentKey} placeholder="agent_15" help="اختياري — لو عايز النداء يتحسب على وكيل معيّن." />
+                <Button onClick={() => void run()} loading={busy} disabled={!prompt.trim()} full>شغّل</Button>
               </div>
-              <p className="text-xs text-muted">{r.prompt_text.slice(0, 140)}</p>
-              <p className="mt-1 text-sm">{(r.output_text ?? "").slice(0, 240)}</p>
-            </article>
-          ))}
+            </div>
+          </Card>
+
+          {answer !== null ? (
+            <Card title="المخرج" description="نص الرد كما وصل، من غير تعديل.">
+              <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: "var(--text-13)", lineHeight: 1.9, color: "var(--text-primary)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-4)", maxHeight: 460, overflow: "auto" }}>
+                {answer}
+              </pre>
+            </Card>
+          ) : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={80} />
+            </div>
+          ) : (
+            <Card title="آخر التجارب" description={`${toArabicDigits(String(runs.length))} نداء محفوظ.`}>
+              {runs.length === 0 ? (
+                <EmptyState
+                  art="generic"
+                  title="مفيش تجارب مسجلة"
+                  description="أول برومت تشغّله هيظهر هنا بموديله وتوكناته وزمنه، وتقدر تقارن بينهم."
+                />
+              ) : (
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {runs.map((entry) => (
+                    <div key={entry.id} style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{entry.model}</span>
+                        <Badge tone="neutral">{`${toArabicDigits(String(entry.tokens_out ?? 0))} توكن`}</Badge>
+                        <Badge tone="neutral">{`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي`}</Badge>
+                        <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                          {new Date(entry.created_at).toLocaleString("ar-EG")}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{entry.prompt_text.slice(0, 140)}</span>
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", lineHeight: 1.8 }}>{(entry.output_text ?? "").slice(0, 240)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
         </div>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 
 export default function Page() {
-  return <AuthGuard><Suspense fallback={<p className="p-6 text-sm text-muted">بيتحمّل…</p>}><Playground /></Suspense></AuthGuard>;
+  return (
+    <AuthGuard>
+      <Suspense fallback={<div style={{ padding: 24 }}><Skeleton width="40%" height={16} /></div>}>
+        <Playground />
+      </Suspense>
+    </AuthGuard>
+  );
 }

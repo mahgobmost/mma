@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { fieldLabel } from "@/lib/brand-brain/labels";
 import { toArabicDigits } from "@/lib/text/digits";
 import { sentence } from "@/lib/ui/messages";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui/kit";
 
 type Row = { field: string; value: string; tag: string; source: string | null; reason: string | null };
 
@@ -17,11 +18,17 @@ function Generate() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
-    if (!projectId) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
+    if (!projectId) {
+      setError("الصفحة محتاجة مشروع — افتحها من شاشة المشاريع.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     const sb = supabase();
     const { data, error: readError } = await sb
       .from("brand_brain_fields")
@@ -30,7 +37,7 @@ function Generate() {
       .in("tag", ["INFERENCE", "ASSUMPTION"])
       .is("deleted_at", null)
       .limit(200);
-    if (readError) { setError(readError.message); return; }
+    if (readError) { setError(readError.message); setLoading(false); return; }
     setRows(((data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string; source: string | null }>).map((r) => ({
       field: `${r.section_key}.${r.field_key}`,
       value: typeof r.value === "string" ? r.value : r.value === null ? "" : JSON.stringify(r.value),
@@ -38,6 +45,7 @@ function Generate() {
       source: r.source,
       reason: null,
     })));
+    setLoading(false);
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -52,7 +60,7 @@ function Generate() {
       const res = await fetch("/api/brain/generate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId }) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; generated?: number; asked?: number; skipped?: number; warning?: string };
       if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
-      setNote(`اتولّد ${body.generated} من ${body.asked} حقل${body.skipped ? ` · ${body.skipped} الموديل قال إنه مش قادر يستنتجه من الأدلة` : ""}${body.warning ? ` · ${body.warning}` : ""}.`);
+      setNote(`اتولّد ${toArabicDigits(String(body.generated ?? 0))} من ${toArabicDigits(String(body.asked ?? 0))} حقل${body.skipped ? ` · ${toArabicDigits(String(body.skipped))} الموديل قال إنه مش قادر يستنتجه من الأدلة` : ""}${body.warning ? ` · ${body.warning}` : ""}.`);
       await load();
     } finally {
       setBusy(false);
@@ -78,54 +86,81 @@ function Generate() {
         p_author: "owner",
       });
       if (writeError) { setError(writeError.message); return; }
-      setNote(`اتعدّل ${field}.`);
-      setEdits((e) => ({ ...e, [field]: "" }));
+      setNote(`اتعدّل: ${fieldLabel(field)}.`);
+      setEdits((current) => ({ ...current, [field]: "" }));
       await load();
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <Shell title="توليد البرين">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{note}</p>}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button onClick={generate} disabled={busy} className="btn btn-primary">{busy ? "بيولّد…" : "ولّد الحقول الناقصة بالـAI"}</button>
-        <span className="text-xs text-muted">الموديل بيستنتج من أدلة البرين المسجلة، وكل حقل بيطلع بثقته وأساسه. مفيش خانة مطلوب منك تملأها.</span>
-      </div>
+  const assumptions = rows.filter((row) => row.tag === "ASSUMPTION").length;
 
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">حقول مولّدة ({rows.length})</h2>
-        {rows.length === 0 && <p className="text-xs text-muted">مفيش حقول مولّدة لسه. اضغط الزرار فوق.</p>}
-        <div className="space-y-2">
-          {rows.map((row) => (
-            <article key={row.field} className="border border-line px-3 py-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-semibold">{fieldLabel(row.field)}</h3>
-                  <p className="text-[10px] text-muted">{row.field}</p>
-                </div>
-                <span className="text-xs text-muted">{row.tag === "INFERENCE" ? "استنتاج" : "افتراض — عدّله لو غلط"}</span>
-              </div>
-              <p className="mt-1 text-xs">{toArabicDigits(row.value)}</p>
-              {row.source && <p className="mt-1 text-xs text-muted">المصدر: {row.source}</p>}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <input
-                  className="min-w-[220px] flex-1 border border-line px-2 py-1 text-xs"
-                  placeholder="عدّل القيمة"
-                  value={edits[row.field] ?? ""}
-                  onChange={(e) => setEdits((x) => ({ ...x, [row.field]: e.target.value }))}
+  return (
+    <AuthGuard>
+      <Shell title="توليد البرين">
+        <PageHeader
+          eyebrow="البراند"
+          title="توليد البرين"
+          description="الموديل بيستنتج الحقول الناقصة من أدلة البرين المسجّلة، وكل حقل بيطلع بثقته وبأساسه. مفيش خانة مطلوب منك تملأها — وكل حقل تقدر تعدّله."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} حقل مولّد`}</Badge>
+              {assumptions ? <Badge tone="warning">{`${toArabicDigits(String(assumptions))} افتراض`}</Badge> : null}
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+              <Button onClick={() => void generate()} loading={busy}>ولّد الحقول الناقصة</Button>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={90} />
+              <Skeleton height={90} />
+            </div>
+          ) : (
+            <Card title="حقول مولّدة" description="الاستنتاج بيتقبل، والافتراض بيتقال — وعدّل اللي مش مظبوط.">
+              {rows.length === 0 ? (
+                <EmptyState
+                  art="generic"
+                  title="مفيش حقول مولّدة لسه"
+                  description="اضغط «ولّد الحقول الناقصة» وهتلاقي هنا كل حقل استنتجه الموديل، بثقته وبأساسه، وجنب كل واحد خانة تعديل."
+                  action={<Button onClick={() => void generate()} loading={busy}>ولّد الحقول الناقصة</Button>}
                 />
-                {(edits[row.field] ?? "").trim() !== "" && (edits[row.field] ?? "").trim() !== row.value.trim() && (
-                  <button onClick={() => save(row.field, edits[row.field] ?? "", row)} disabled={busy} className="btn">احفظ التعديل</button>
-                )}
-              </div>
-            </article>
-          ))}
+              ) : (
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {rows.map((row) => {
+                    const draft = edits[row.field] ?? "";
+                    const changed = draft.trim() !== "" && draft.trim() !== row.value.trim();
+                    return (
+                      <div key={row.field} style={{ display: "grid", gap: 8, borderTop: "1px solid var(--border-hair)", paddingTop: "var(--space-3)", minWidth: 0 }}>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+                          <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{fieldLabel(row.field)}</strong>
+                          <Badge tone={row.tag === "INFERENCE" ? "info" : "warning"}>{row.tag === "INFERENCE" ? "استنتاج" : "افتراض — عدّله لو غلط"}</Badge>
+                        </div>
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>{toArabicDigits(row.value)}</span>
+                        {row.source ? (
+                          <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{`المصدر: ${row.source}`}</span>
+                        ) : null}
+                        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", alignItems: "end" }}>
+                          <Input label="عدّل القيمة" value={draft} onChange={(next) => setEdits((current) => ({ ...current, [row.field]: next }))} placeholder={row.value.slice(0, 40)} />
+                          <Button kind="secondary" disabled={!changed || busy} onClick={() => void save(row.field, draft, row)} full>احفظ التعديل</Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          )}
         </div>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 
