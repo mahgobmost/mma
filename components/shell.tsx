@@ -79,18 +79,20 @@ function RailLink({ item, active, onClick, count }: { item: { href: string; labe
         display: "flex",
         alignItems: "center",
         gap: 10,
-        borderRadius: 12,
-        padding: "9px 12px",
+        borderRadius: 10,
+        padding: "8px 10px",
+        minHeight: 36,
         fontSize: 13.5,
         fontWeight: active ? 600 : 500,
-        color: active ? "var(--accent-text)" : "var(--text-secondary)",
-        background: active ? "var(--accent-soft)" : "transparent",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
+        background: active ? "var(--surface-card)" : "transparent",
+        boxShadow: active ? "inset 0 0 0 1px var(--border-hair), 0 1px 2px #0000000a" : "none",
         textDecoration: "none",
-        transition: "background 150ms ease",
+        transition: "background 220ms ease, box-shadow 220ms ease, color 220ms ease",
       }}
     >
       {active ? <span aria-hidden="true" style={{ position: "absolute", insetInlineStart: 0, top: 7, bottom: 7, width: 3, borderRadius: 999, background: "var(--accent)" }} /> : null}
-      <span aria-hidden="true" style={{ width: 20, height: 20, flexShrink: 0, display: "grid", placeItems: "center", opacity: active ? 1 : 0.82 }}>
+      <span aria-hidden="true" style={{ width: 20, height: 20, flexShrink: 0, display: "grid", placeItems: "center", color: active ? "var(--accent-text)" : "inherit", opacity: active ? 1 : 0.82 }}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{ICONS[item.href] ?? ICONS["/dashboard"]}</svg>
       </span>
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
@@ -168,7 +170,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   const rail = (onNavigate?: () => void, showBrand = true) => (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       {showBrand ? (
-        <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid var(--border-hair)" }}>
+        <div style={{ padding: "18px 18px 14px", borderBottom: "1px solid var(--border-hair)" }}>
           <Link href="/dashboard/" prefetch={false} style={{ display: "inline-flex", alignItems: "center", gap: 9, color: "var(--text-primary)", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
             <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 26, height: 26, borderRadius: 8, background: "var(--accent-solid)", color: "var(--text-on-accent)", boxShadow: "0 6px 14px -8px var(--accent-solid)" }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -196,11 +198,12 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
             fontFamily: "var(--font-body)",
             fontSize: "var(--text-13)",
             color: "var(--text-primary)",
-            background: "var(--surface-sunken)",
+            background: "var(--surface-card)",
             border: "1px solid var(--border-hair)",
-            borderRadius: "var(--radius-field)",
-            padding: "8px 10px",
+            borderRadius: 10,
+            padding: "8px 11px",
             minHeight: 36,
+            outlineOffset: 2,
           }}
         />
       </div>
@@ -226,9 +229,10 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                   border: 0,
                   background: "transparent",
                   fontFamily: "var(--font-body)",
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: 700,
-                  letterSpacing: "0.6px",
+                  letterSpacing: "1.1px",
+                  textTransform: "uppercase",
                   color: "var(--text-muted)",
                   cursor: "pointer",
                   textAlign: "start",
@@ -293,7 +297,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       }
     >
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ background: "var(--surface-page)", color: "var(--text-primary)", borderInlineStart: "1px solid var(--border-hair)" }}>
+        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ background: "var(--sidebar-paper)", color: "var(--text-primary)", borderInlineEnd: "1px solid var(--border-hair)" }}>
           {rail()}
         </aside>
 
