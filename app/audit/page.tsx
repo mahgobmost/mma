@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type AuditRow = {
   id: number;
@@ -49,72 +51,89 @@ function Audit() {
 
   useEffect(() => { load(); }, [load]);
 
+  const opened = rows.find((row) => row.id === openId) ?? null;
+  const tableRows: Array<Omit<AuditRow, "id"> & { id: string }> = rows.map((row) => ({ ...row, id: String(row.id) }));
+
   return (
     <Shell title="سجل التدقيق">
-      {error && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
+      <PageHeader
+        eyebrow="الحساب"
+        title="سجل التدقيق"
+        description="السجل للإضافة بس — مفيش تعديل ولا حذف عليه (trigger في القاعدة بيرفض الاتنين). كل سطر بيوري مين عمل إيه، والقيم قبل وبعد."
+        actions={
+          <>
+            <Badge tone="neutral">{toArabicDigits(String(rows.length))} سطر · آخر ١٠٠</Badge>
+            <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+          </>
+        }
+      />
 
-      <p className="mb-6 text-sm text-muted">
-        السجل ده للإضافة بس — مفيش تعديل ولا حذف عليه (trigger في القاعدة بيرفض الاتنين). كل سطر بيوري مين عمل إيه، والقيم قبل وبعد.
-      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)", minWidth: 0 }}>
+        {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
 
-      {loading ? (
-        <p className="text-sm text-muted">بيتحمّل…</p>
-      ) : rows.length === 0 ? (
-        <div className="empty">
-          <p className="empty-title">السجل فاضي</p>
-          <p className="empty-hint">أول تعديل في البراند برين أو قرار موافقة أو تغيير حالة تشغيل هيظهر هنا بقيمه قبل وبعد.</p>
-        </div>
-      ) : (
-        <div className="card overflow-hidden">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>الإجراء</th>
-                <th>الكيان</th>
-                <th>المعرّف</th>
-                <th className="num">الوقت</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const changed = diffKeys(r.before, r.after);
-                const open = openId === r.id;
-                return (
-                  <>
-                    <tr key={r.id} onClick={() => setOpenId(open ? null : r.id)} className="cursor-pointer">
-                      <td className="font-medium">{ACTION_LABEL[r.action] ?? r.action}</td>
-                      <td className="text-muted">{r.entity}</td>
-                      <td className="text-muted">{r.entity_id ?? "—"}</td>
-                      <td className="num text-muted">{new Date(r.at).toLocaleString("ar-EG")}</td>
-                    </tr>
-                    {changed.length > 0 && !open && (
-                      <tr key={`${r.id}-sum`} onClick={() => setOpenId(r.id)} className="cursor-pointer">
-                        <td colSpan={4} className="!py-2 text-xs text-muted">اتغير: {changed.join(" · ")}</td>
-                      </tr>
-                    )}
-                    {open && (
-                      <tr key={`${r.id}-open`}>
-                        <td colSpan={4} className="!py-3">
-                          <div className="grid gap-3 md:grid-cols-2">
-                            <div className="rounded-md border p-3" style={{ borderColor: "var(--border)" }}>
-                              <div className="mb-1 text-xs text-muted">قبل</div>
-                              <pre className="overflow-x-auto text-xs leading-relaxed" dir="ltr">{JSON.stringify(r.before, null, 2)}</pre>
-                            </div>
-                            <div className="rounded-md border p-3" style={{ borderColor: "var(--border)" }}>
-                              <div className="mb-1 text-xs text-muted">بعد</div>
-                              <pre className="overflow-x-auto text-xs leading-relaxed" dir="ltr">{JSON.stringify(r.after, null, 2)}</pre>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {loading ? (
+          <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بيتحمّل…</p>
+        ) : (
+          <Table<Omit<AuditRow, "id"> & { id: string }>
+            rows={tableRows}
+            onRowClick={(row) => setOpenId(openId === Number(row.id) ? null : Number(row.id))}
+            empty={
+              <EmptyState
+                art="generic"
+                title="السجل فاضي"
+                description="أول تعديل في البراند برين أو قرار موافقة أو تغيير حالة تشغيل هيظهر هنا بقيمه قبل وبعد."
+              />
+            }
+            columns={[
+              {
+                key: "action",
+                label: "الإجراء",
+                render: (row) => {
+                  const changed = diffKeys(row.before, row.after);
+                  return (
+                    <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                        {ACTION_LABEL[row.action] ?? row.action}
+                      </strong>
+                      {changed.length ? (
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>اتغير: {changed.join(" · ")}</span>
+                      ) : null}
+                    </div>
+                  );
+                },
+              },
+              { key: "entity", label: "الكيان", width: 160, render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{row.entity}</span> },
+              { key: "entity_id", label: "المعرّف", width: 190, render: (row) => <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.entity_id ?? "—"}</span> },
+              { key: "at", label: "الوقت", align: "end", width: 190, render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.at).toLocaleString("ar-EG")}</span> },
+            ]}
+          />
+        )}
+
+        {!loading && rows.length ? (
+          opened ? (
+            <Card
+              title={`القيم قبل وبعد — ${ACTION_LABEL[opened.action] ?? opened.action}`}
+              description={`${opened.entity} · ${new Date(opened.at).toLocaleString("ar-EG")}`}
+              actions={<Button kind="tertiary" size="sm" onClick={() => setOpenId(null)}>إغلاق</Button>}
+            >
+              <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+                {(["قبل", "بعد"] as const).map((label, index) => (
+                  <div key={label} style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: 12, background: "var(--surface-sunken)", minWidth: 0 }}>
+                    <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginBottom: 6 }}>{label}</div>
+                    <pre dir="ltr" style={{ margin: 0, overflowX: "auto", fontSize: "var(--text-xs)", lineHeight: 1.7, color: "var(--text-primary)" }}>
+                      {JSON.stringify(index === 0 ? opened.before : opened.after, null, 2)}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ) : (
+            <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+              اضغطي على أي سطر تشوفي القيم قبل وبعد.
+            </p>
+          )
+        ) : null}
+      </div>
     </Shell>
   );
 }
