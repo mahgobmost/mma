@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
-import { THEME_ORDER, THEMES, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
+import { OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
 
 type Page = { id: string; headline: string | null; slug?: string | null; theme?: string | null; facts?: { brandName?: string } };
 
@@ -19,6 +19,10 @@ export default function ThemesPage() {
   const [state, setState] = useState<"loading" | "ready" | "empty" | "error">("loading");
   const [saving, setSaving] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // What the merchant changed on top of the theme. Flat keys, the same shape a file carries, so the
+  // export and the form cannot drift apart.
+  const [overrides, setOverrides] = useState<Record<string, string | number>>({});
+  const [importText, setImportText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,6 +50,9 @@ export default function ThemesPage() {
       }
       setPage(store);
       setChosen(themeById(store.theme).id as ThemeId);
+      const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
+      const body = (full.data as { body?: { themeOverrides?: Record<string, string | number> } } | null)?.body;
+      setOverrides(body?.themeOverrides ?? {});
       setState("ready");
     })();
   }, []);
@@ -72,6 +79,65 @@ export default function ThemesPage() {
     setPage({ ...page, theme: id });
     setChosen(id);
     setNote(`الثيم بقى ${THEMES[id].name} على صفحة المتجر. افتحيها وشوفيها.`);
+  }
+
+  /** Writing one key of the page's body, always from a fresh read so nothing else is overwritten. */
+  async function writeBody(patch: Record<string, unknown>, message: string) {
+    if (!page) return false;
+    const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
+    if (current.error) {
+      setNote(`قراية الصفحة فشلت: ${current.error.message}`);
+      return false;
+    }
+    const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), ...patch };
+    const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id").maybeSingle();
+    if (write.error) {
+      setNote(`الحفظ فشل: ${write.error.message}`);
+      return false;
+    }
+    setNote(message);
+    return true;
+  }
+
+  async function saveOverrides() {
+    const ok = await writeBody({ themeOverrides: overrides }, "التخصيص اتحفظ على المتجر.");
+    if (ok) setPage((current) => (current ? { ...current } : current));
+  }
+
+  function exportTheme() {
+    const file = JSON.stringify({ theme: chosen, overrides }, null, 2);
+    const blob = new Blob([file], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `theme-${chosen}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNote("الثيم اتصدّر كملف — الملف فيه الثيم والتخصيص بس، مش المنتجات ولا الكلام.");
+  }
+
+  async function importTheme() {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(importText);
+    } catch {
+      setNote("النص مش JSON صالح.");
+      return;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      setNote("الملف لازم يكون كائن JSON.");
+      return;
+    }
+    const record = parsed as { theme?: string; overrides?: Record<string, unknown> };
+    const nextTheme = themeById(record.theme).id as ThemeId;
+    const nextOverrides: Record<string, string | number> = {};
+    for (const [key, value] of Object.entries(record.overrides ?? {})) {
+      if (typeof value === "string" || typeof value === "number") nextOverrides[key] = value;
+    }
+    setChosen(nextTheme);
+    setOverrides(nextOverrides);
+    const ok = await writeBody({ theme: nextTheme, themeOverrides: nextOverrides }, `اتطبّق ثيم ${THEMES[nextTheme].name} بتخصيصه.`);
+    if (ok) setPage((current) => (current ? { ...current, theme: nextTheme } : current));
   }
 
   const slug = page?.slug ?? "";
@@ -135,6 +201,61 @@ export default function ThemesPage() {
               );
             })}
           </ul>
+        ) : null}
+
+        {state === "ready" ? (
+          <section style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 15 }}>تخصيص {THEMES[chosen].name}</strong>
+              <span style={{ fontSize: 12, color: "#6b7280" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))", gap: 10 }}>
+              {OVERRIDE_FIELDS.map((field) => {
+                const value = overrides[field.key] ?? overrideValue(THEMES[chosen], field.key);
+                return (
+                  <label key={field.key} style={{ display: "grid", gap: 6, fontSize: 13, minWidth: 0 }}>
+                    {field.label}
+                    <input
+                      type={field.kind === "colour" ? "color" : field.kind === "number" ? "number" : "text"}
+                      value={String(value)}
+                      onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
+                      style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "#fff" }}
+                    />
+                    {field.hint ? <span style={{ fontSize: 11, color: "#9ca3af" }}>{field.hint}</span> : null}
+                  </label>
+                );
+              })}
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" onClick={() => void saveOverrides()} style={{ background: "#1f3b2c", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                احفظي التخصيص
+              </button>
+              <button type="button" onClick={exportTheme} style={{ background: "#fff", color: "#111", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                صدّري الثيم كملف
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverrides({})}
+                style={{ background: "#fff", color: "#6b7280", border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+              >
+                رجّعي الأصل
+              </button>
+            </div>
+            <details>
+              <summary style={{ fontSize: 13, fontWeight: 700, cursor: "pointer" }}>استيراد ثيم من ملف</summary>
+              <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                <textarea
+                  value={importText}
+                  onChange={(event) => setImportText(event.target.value)}
+                  placeholder='{"theme":"impact","overrides":{"accent":"#d40000"}}'
+                  style={{ minHeight: 90, minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, fontSize: 13, direction: "ltr" }}
+                />
+                <button type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                  طبّقي الملف
+                </button>
+              </div>
+            </details>
+          </section>
         ) : null}
       </div>
     </Shell>

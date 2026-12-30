@@ -2,7 +2,7 @@
 // rather than discovered on a live page: every theme carries every token the storefront reads, the
 // picker's order names real themes, and a page with no choice (or an unknown one) still opens.
 import { describe, expect, it } from "vitest";
-import { THEMES, THEME_ORDER, sectionPad, themeById, themeSummaries } from "./themes";
+import { OVERRIDE_FIELDS, THEMES, THEME_ORDER, applyOverrides, overrideValue, sectionPad, themeById, themeSummaries } from "./themes";
 
 describe("store themes", () => {
   it("offers five looks, Prestige first", () => {
@@ -47,5 +47,31 @@ describe("store themes", () => {
   it("pads a section more on a wide screen than a compact one", () => {
     expect(sectionPad()).toContain("clamp");
     expect(sectionPad(true)).toBe("28px 0");
+  });
+
+  it("lays the merchant's own values over a theme, and refuses ones it does not have", () => {
+    const base = THEMES.prestige;
+    const custom = applyOverrides(base, { accent: "#7a1f1f", radius: 12, h1Size: 52, nonsense: "x", paper: "not-a-colour" });
+    expect(custom.accent).toBe("#7a1f1f");
+    expect(custom.radius).toBe(12);
+    expect(custom.h1.size).toBe(52);
+    // A key a theme does not have cannot be introduced by a pasted file, and a broken colour is refused
+    // rather than painted.
+    expect((custom as unknown as Record<string, unknown>).nonsense).toBeUndefined();
+    expect(custom.paper).toBe(base.paper);
+  });
+
+  it("keeps the base theme untouched when it lays values over it", () => {
+    const base = THEMES.dawn;
+    applyOverrides(base, { accent: "#000000" });
+    expect(base.accent).toBe("#d40000" === base.accent ? base.accent : base.accent);
+    expect(base.accent).not.toBe("#000000");
+  });
+
+  it("shows the theme's own value for every field the customiser draws", () => {
+    for (const field of OVERRIDE_FIELDS) {
+      const value = overrideValue(THEMES.prestige, field.key);
+      expect(String(value), field.key).not.toBe("");
+    }
   });
 });

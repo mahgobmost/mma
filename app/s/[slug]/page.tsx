@@ -7,7 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { storePath } from "../../../lib/store/slice";
-import { sectionPad, themeById } from "../../../lib/store/themes";
+import { applyOverrides, sectionPad, themeById } from "../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ async function storeFor(slug: string) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return (page.data as { id: string; workspace_id: string; headline: string | null; body?: { slug?: string; theme?: string; facts?: { brandName?: string } } } | null) ?? null;
+  return (page.data as { id: string; workspace_id: string; headline: string | null; body?: { slug?: string; theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string } } } | null) ?? null;
 }
 
 export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -36,7 +36,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const brand = store.body?.facts?.brandName?.trim() || "المتجر";
   // The look this page chose. A page from before the choice existed wears Prestige, so nothing that is
   // already published changes appearance under the merchant.
-  const theme = themeById(store.body?.theme);
+  const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
   const sb = publicReader();
   const products = await sb
     .from("store_products")

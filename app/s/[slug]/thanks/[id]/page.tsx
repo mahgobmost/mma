@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePath } from "../../../../../lib/store/slice";
-import { sectionPad, themeById } from "../../../../../lib/store/themes";
+import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; facts?: { brandName?: string } } } | null;
+  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string } } } | null;
   if (!store) return notFound();
 
   const found = await sb
@@ -49,7 +49,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
   const order = found.data as Order | null;
   if (!order) return notFound();
 
-  const theme = themeById(store.body?.theme);
+  const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
   const brand = store.body?.facts?.brandName?.trim() || "المتجر";
   const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
   const number = order.id.slice(0, 8);

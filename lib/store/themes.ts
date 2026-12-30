@@ -169,6 +169,86 @@ export function themeById(id: string | null | undefined): StoreTheme {
   return THEMES[key] ?? THEMES.prestige;
 }
 
+/**
+ * What a merchant changed on top of a theme. Flat keys, because this is what a form edits and what a
+ * file carries: `{ accent: "#7a1f1f", radius: 8 }`. Only keys a theme actually has are applied, so a
+ * pasted file cannot introduce a token the pages do not read.
+ */
+export type ThemeOverrides = Record<string, string | number>;
+
+const COLOUR_KEYS = ["ink", "muted", "line", "paper", "card", "accent", "accentInk"] as const;
+
+/** A theme with the merchant's own values laid over it. A key the theme does not have is ignored. */
+export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | null | undefined): StoreTheme {
+  if (!overrides || typeof overrides !== "object") return base;
+  const next: StoreTheme = { ...base, h1: { ...base.h1 }, h2: { ...base.h2 }, label: { ...base.label }, body: { ...base.body }, button: { ...base.button }, grid: { ...base.grid } };
+  for (const key of COLOUR_KEYS) {
+    const value = overrides[key];
+    if (typeof value === "string" && /^#[0-9a-fA-F]{3,8}$/.test(value)) next[key] = value;
+  }
+  const num = (key: string): number | null => {
+    const value = Number(overrides[key]);
+    return Number.isFinite(value) ? value : null;
+  };
+  const radius = num("radius");
+  if (radius !== null && radius >= 0 && radius <= 60) next.radius = Math.round(radius);
+  const gutter = num("gutter");
+  if (gutter !== null && gutter >= 0 && gutter <= 80) next.gutter = Math.round(gutter);
+  const maxWidth = num("maxWidth");
+  if (maxWidth !== null && maxWidth >= 720 && maxWidth <= 1920) next.maxWidth = Math.round(maxWidth);
+  const h1Size = num("h1Size");
+  if (h1Size !== null && h1Size >= 18 && h1Size <= 96) next.h1 = { ...next.h1, size: Math.round(h1Size) };
+  const h1Weight = num("h1Weight");
+  if (h1Weight !== null && h1Weight >= 300 && h1Weight <= 900) next.h1 = { ...next.h1, weight: Math.round(h1Weight / 100) * 100 };
+  const bodySize = num("bodySize");
+  if (bodySize !== null && bodySize >= 12 && bodySize <= 24) next.body = { ...next.body, size: Math.round(bodySize) };
+  const bodyLine = num("bodyLine");
+  if (bodyLine !== null && bodyLine >= 1.2 && bodyLine <= 2.6) next.body = { ...next.body, line: Math.round(bodyLine * 100) / 100 };
+  const btnRadius = num("btnRadius");
+  if (btnRadius !== null && btnRadius >= 0 && btnRadius <= 999) next.button = { ...next.button, radius: Math.round(btnRadius) };
+  const btnWeight = num("btnWeight");
+  if (btnWeight !== null && btnWeight >= 400 && btnWeight <= 900) next.button = { ...next.button, weight: Math.round(btnWeight / 100) * 100 };
+  if (typeof overrides.gridRatio === "string" && /^\d+\s*\/\s*\d+$/.test(overrides.gridRatio)) next.grid = { ...next.grid, ratio: overrides.gridRatio };
+  const gridMin = num("gridMin");
+  if (gridMin !== null && gridMin >= 160 && gridMin <= 420) next.grid = { ...next.grid, min: Math.round(gridMin) };
+  if (typeof overrides.font === "string" && overrides.font.trim().length >= 3 && overrides.font.length <= 200) next.font = overrides.font.trim();
+  return next;
+}
+
+/** The keys the customiser edits, in the order it shows them, with what each one is in Arabic. */
+export const OVERRIDE_FIELDS: Array<{ key: string; label: string; kind: "colour" | "number" | "text"; hint?: string }> = [
+  { key: "accent", label: "لون البراند", kind: "colour" },
+  { key: "paper", label: "خلفية الصفحة", kind: "colour" },
+  { key: "card", label: "خلفية الكروت", kind: "colour" },
+  { key: "ink", label: "لون النص", kind: "colour" },
+  { key: "line", label: "لون الخطوط", kind: "colour" },
+  { key: "radius", label: "استدارة الكروت (px)", kind: "number" },
+  { key: "h1Size", label: "حجم العنوان الكبير (px)", kind: "number" },
+  { key: "bodySize", label: "حجم النص (px)", kind: "number" },
+  { key: "btnRadius", label: "استدارة الزرار (px)", kind: "number", hint: "٩٩٩ = زرار دائري" },
+  { key: "gridMin", label: "أقل عرض لكارت منتج (px)", kind: "number" },
+  { key: "font", label: "الخط", kind: "text", hint: "اسم خط أو قايمة خطوط CSS" },
+];
+
+/** What a theme currently says for one of the customiser's keys, so a field starts filled. */
+export function overrideValue(theme: StoreTheme, key: string): string | number {
+  switch (key) {
+    case "h1Size": return theme.h1.size;
+    case "h1Weight": return theme.h1.weight;
+    case "bodySize": return theme.body.size;
+    case "bodyLine": return theme.body.line;
+    case "btnRadius": return theme.button.radius;
+    case "btnWeight": return theme.button.weight;
+    case "gridRatio": return theme.grid.ratio;
+    case "gridMin": return theme.grid.min;
+    case "font": return theme.font;
+    default: {
+      const flat = (theme as unknown as Record<string, unknown>)[key];
+      return typeof flat === "string" || typeof flat === "number" ? flat : "";
+    }
+  }
+}
+
 /** The list the picker draws: enough to preview a card without shipping the whole token set. */
 export function themeSummaries(): Array<Pick<StoreTheme, "id" | "name" | "note" | "accent" | "paper" | "ink" | "muted" | "line" | "radius" | "card">> {
   return THEME_ORDER.map((id) => {

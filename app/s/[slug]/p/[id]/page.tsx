@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { shippingFrom, storePath } from "../../../../../lib/store/slice";
-import { sectionPad, themeById } from "../../../../../lib/store/themes";
+import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges, buttonStyle } from "../../../../../components/store/shell";
 import BuyForm from "./buy-form";
 
@@ -27,7 +27,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; facts?: Facts; options?: { shipping?: Record<string, number> } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number> } };
   } | null;
   if (!store) return notFound();
 
@@ -52,7 +52,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
   const images = row.image_url ? [row.image_url, ...gallery.filter((url) => url !== row.image_url)].slice(0, 5) : gallery;
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
-  const theme = themeById(store.body?.theme);
+  const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
   const shipping = shippingFrom(rates);
 
   return (
