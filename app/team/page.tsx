@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { Card, DataTable } from "@/components/ui";
+import { Badge, Banner, Card, PageHeader, Table } from "@/components/ui/kit";
 
 type Member = { user_id: string; role_key: string; created_at: string };
 type Role = { key: string; label: string };
@@ -77,45 +77,96 @@ function TeamPage() {
   return (
     <AuthGuard>
       <Shell title="الفريق والأدوار">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+        <PageHeader
+          eyebrow="الحساب"
+          title="الفريق والأدوار"
+          description="مين جوه المنظمة، وإيه الدور اللي معاه، والصلاحيات اللي الدور ده بيديها."
+          actions={
+            <>
+              <Badge tone="neutral">{members.length} عضو</Badge>
+              <Badge tone={canManage ? "success" : "warning"}>
+                {canManage ? "عندك صلاحية تغيير الأدوار" : "عرض بس — محتاج صلاحية إدارة المستخدمين"}
+              </Badge>
+            </>
+          }
+        />
 
-        <Card title="الأعضاء" note={canManage ? "عندك صلاحية تغيير الأدوار." : "عرض بس — تغيير الأدوار محتاج صلاحية إدارة المستخدمين."}>
-          <DataTable
-            rows={members as unknown as Record<string, unknown>[]}
-            rowKey={(row) => String(row.user_id)}
-            empty="مفيش أعضاء."
-            columns={[
-              { key: "user_id", title: "العضو" },
-              {
-                key: "role_key",
-                title: "الدور",
-                render: (row) => (
-                  <select className="field-input" value={String(row.role_key)} disabled={!canManage} onChange={(e) => void setRole(row as unknown as Member, e.target.value)}>
-                    {roles.map((role) => (
-                      <option key={role.key} value={role.key}>{role.label}</option>
-                    ))}
-                  </select>
-                ),
-              },
-              { key: "created_at", title: "من", render: (row) => new Date(String(row.created_at)).toLocaleDateString("ar-EG") },
-            ]}
-          />
-        </Card>
+        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 
-        <div style={{ height: 12 }} />
+          <Card title="الأعضاء" description="تغيير الدور بيتحقق منه في الداتابيز نفسها — الصلاحية مش مكتوبة هنا.">
+            <Table<{ id: string; user_id: string; role_key: string; created_at: string }>
+              rows={members.map((member) => ({ id: member.user_id, ...member }))}
+              empty={<p style={{ margin: 0, padding: "var(--space-4)", fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء.</p>}
+              columns={[
+                { key: "user_id", label: "العضو", render: (row) => <span dir="ltr" style={{ fontSize: "var(--text-13)" }}>{row.user_id}</span> },
+                {
+                  key: "role_key",
+                  label: "الدور",
+                  width: 220,
+                  render: (row) => (
+                    <select
+                      value={row.role_key}
+                      disabled={!canManage}
+                      onChange={(event) => void setRole(row, event.target.value)}
+                      style={{
+                        width: "100%",
+                        height: 34,
+                        borderRadius: "var(--radius-field)",
+                        border: "1px solid var(--border-default)",
+                        background: canManage ? "var(--surface-card)" : "var(--surface-sunken)",
+                        color: canManage ? "var(--text-primary)" : "var(--text-muted)",
+                        fontSize: "var(--text-13)",
+                        fontFamily: "inherit",
+                        padding: "0 10px",
+                        cursor: canManage ? "pointer" : "not-allowed",
+                      }}
+                    >
+                      {roles.map((role) => (
+                        <option key={role.key} value={role.key}>{role.label}</option>
+                      ))}
+                    </select>
+                  ),
+                },
+                {
+                  key: "created_at",
+                  label: "من",
+                  width: 140,
+                  render: (row) => (
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                      {new Date(row.created_at).toLocaleDateString("ar-EG")}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </Card>
 
-        <Card title="الأدوار وصلاحياتها" note="المصفوفة من جدول الصلاحيات نفسه، مش مكتوبة هنا.">
-          <DataTable
-            rows={matrix as unknown as Record<string, unknown>[]}
-            rowKey={(row) => String(row.key)}
-            empty="مفيش أدوار."
-            columns={[
-              { key: "label", title: "الدور" },
-              { key: "permissions", title: "الصلاحيات", render: (row) => (Array.isArray(row.permissions) ? (row.permissions as string[]).join(" · ") : "—") },
-            ]}
-          />
-        </Card>
+          <Card title="الأدوار وصلاحياتها" description="المصفوفة من جدول الصلاحيات نفسه، مش مكتوبة هنا.">
+            <Table<{ id: string; label: string; permissions: string[] }>
+              rows={matrix.map((role) => ({ id: role.key, label: role.label, permissions: role.permissions }))}
+              empty={<p style={{ margin: 0, padding: "var(--space-4)", fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أدوار.</p>}
+              columns={[
+                { key: "label", label: "الدور", width: 200, render: (row) => <strong style={{ fontSize: "var(--text-13)" }}>{row.label}</strong> },
+                {
+                  key: "permissions",
+                  label: "الصلاحيات",
+                  render: (row) =>
+                    row.permissions.length ? (
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {row.permissions.map((permission) => (
+                          <Badge key={permission} tone="neutral">{permission}</Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>—</span>
+                    ),
+                },
+              ]}
+            />
+          </Card>
+        </div>
       </Shell>
     </AuthGuard>
   );
