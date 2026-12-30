@@ -1,5 +1,5 @@
 "use client";
-// The frame: a vertical rail on the right, a dark page header, a tab row for the current stage,
+// The frame: a light rail on the right (surface card + hairline, Shopify-admin style), a page header, a tab row for the current stage,
 // and content on cards.
 //
 // The owner asked for a sidebar like the flow tool he already uses, and for the rail to hold
@@ -83,13 +83,13 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
         padding: "9px 12px",
         fontSize: 13.5,
         fontWeight: active ? 600 : 500,
-        color: active ? "#ffffff" : "#d6d5d1",
-        background: active ? "#ffffff14" : "transparent",
+        color: active ? "var(--accent-text)" : "var(--text-secondary)",
+        background: active ? "var(--accent-soft)" : "transparent",
         textDecoration: "none",
         transition: "background 150ms ease",
       }}
     >
-      {active ? <span aria-hidden="true" style={{ position: "absolute", insetInlineStart: 0, top: 7, bottom: 7, width: 3, borderRadius: 999, background: "#00674d" }} /> : null}
+      {active ? <span aria-hidden="true" style={{ position: "absolute", insetInlineStart: 0, top: 7, bottom: 7, width: 3, borderRadius: 999, background: "var(--accent)" }} /> : null}
       <span aria-hidden="true" style={{ width: 20, height: 20, flexShrink: 0, display: "grid", placeItems: "center", opacity: active ? 1 : 0.82 }}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{ICONS[item.href] ?? ICONS["/dashboard"]}</svg>
       </span>
@@ -122,8 +122,8 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   const rail = (onNavigate?: () => void, showBrand = true) => (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       {showBrand ? (
-        <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid #ffffff17" }}>
-          <Link href="/dashboard/" prefetch={false} style={{ color: "#ffffff", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
+        <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid var(--border-hair)" }}>
+          <Link href="/dashboard/" prefetch={false} style={{ color: "var(--text-primary)", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
             {PRODUCT_NAME}
           </Link>
         </div>
@@ -137,7 +137,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
           { title: "الحساب", items: SETTINGS },
         ].map((group) => (
           <div key={group.title} style={{ display: "grid", gap: 3 }}>
-            <p style={{ margin: "0 0 3px", padding: "0 12px", fontSize: 11, fontWeight: 600, letterSpacing: "0.9px", textTransform: "uppercase", color: "#a8a7a2" }}>{group.title}</p>
+            <p style={{ margin: "0 0 3px", padding: "0 12px", fontSize: 11, fontWeight: 600, letterSpacing: "0.9px", textTransform: "uppercase", color: "var(--text-muted)" }}>{group.title}</p>
             {group.items.map((item) => (
               <RailLink key={item.href} item={item} active={item.href === "/settings" ? pathname.startsWith(item.href) : item.href === "/team" || item.href === "/security" ? pathname.startsWith(item.href) : isStage(pathname, item.href)} onClick={onNavigate} />
             ))}
@@ -146,19 +146,19 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       </nav>
 
       {/* The account stays put at the bottom while the list above scrolls. */}
-      <div style={{ borderTop: "1px solid #ffffff17", padding: "12px 14px 14px", display: "grid", gap: 10 }}>
+      <div style={{ borderTop: "1px solid var(--border-hair)", padding: "12px 14px 14px", display: "grid", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 999, background: "#ffffff1a", color: "#ffffff", display: "grid", placeItems: "center", fontSize: 12.5, fontWeight: 700, flexShrink: 0 }}>
+          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 999, background: "var(--accent-soft)", color: "var(--accent-text)", display: "grid", placeItems: "center", fontSize: 12.5, fontWeight: 700, flexShrink: 0 }}>
             {accountName.slice(0, 1).toUpperCase()}
           </span>
           <span style={{ display: "grid", minWidth: 0 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 600, color: "#ffffff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{accountName}</span>
-            <span style={{ fontSize: 11.5, color: "#a8a7a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{email || "—"}</span>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{accountName}</span>
+            <span style={{ fontSize: 11.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{email || "—"}</span>
           </span>
         </div>
         <button
           onClick={signOut}
-          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 34, borderRadius: 10, border: "1px solid #ffffff24", background: "transparent", color: "#d6d5d1", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 34, borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
         >
           خروج
         </button>
@@ -183,17 +183,17 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       }
     >
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ borderLeftWidth: 1, background: "var(--sidebar, #070a10)", color: "var(--sidebar-foreground, #d5d8dc)", borderLeft: "1px solid var(--sidebar-border, #ffffff17)" }}>
+        <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 lg:block" style={{ background: "var(--surface-card)", color: "var(--text-primary)", borderInlineStart: "1px solid var(--border-hair)" }}>
           {rail()}
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 px-4 py-3 sm:px-6" style={{ background: "rgba(250,250,247,.85)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#12161d", borderBottom: "1px solid #e8e7e4" }}>
+          <header className="sticky top-0 z-20 px-4 py-3 sm:px-6" style={{ background: "rgba(250,250,247,.85)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#12161d", borderBottom: "1px solid var(--border-hair)" }}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <button
                   className="rounded-lg border px-2 py-1 text-sm lg:hidden"
-                  style={{ borderColor: "#d6d5d1", color: "#12161d", minWidth: 34, minHeight: 34 }}
+                  style={{ borderColor: "var(--border-default)", color: "var(--text-primary)", minWidth: 34, minHeight: 34 }}
                   aria-label="افتح القائمة"
                   onClick={() => setOpen(true)}
                 >
@@ -208,7 +208,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                   href="/notifications/"
                   prefetch={false}
                   aria-label="الإشعارات"
-                  style={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 10, border: "1px solid #e8e7e4", background: "#ffffff", color: "#52514b", textDecoration: "none" }}
+                  style={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 10, border: "1px solid var(--border-hair)", background: "var(--surface-card)", color: "var(--text-secondary)", textDecoration: "none" }}
                 >
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.4 5.4 1.4 5.4H5.1S6.5 14 6.5 10Z" />
@@ -239,14 +239,14 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
           aria-label="قائمة التنقل"
           style={{
             position: "absolute", top: 0, bottom: 0, insetInlineStart: 0, width: "86%", maxWidth: 340,
-            background: "#070a10", borderInlineEnd: "1px solid #ffffff17",
+            background: "var(--surface-card)", borderInlineEnd: "1px solid var(--border-hair)",
             transform: open ? "none" : "translateX(100%)", transition: "transform 200ms ease",
             display: "flex", flexDirection: "column", minHeight: 0,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderBottom: "1px solid #ffffff17" }}>
-            <strong style={{ color: "#ffffff", fontSize: 14 }}>{PRODUCT_NAME}</strong>
-            <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق القائمة" style={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 10, border: "1px solid #ffffff24", background: "transparent", color: "#ffffff", cursor: "pointer" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderBottom: "1px solid var(--border-hair)" }}>
+            <strong style={{ color: "var(--text-primary)", fontSize: 14 }}>{PRODUCT_NAME}</strong>
+            <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق القائمة" style={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", cursor: "pointer" }}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
