@@ -69,14 +69,16 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 20,
     maxWidth: 1180,
     font: ARABIC,
-    h1: { size: 40, line: 1.25, weight: 700, letter: "-0.5px" },
-    h2: { size: 26, line: 1.35, weight: 700 },
+    // Measured against the theme's own demo shop: a full-bleed picture hero with the words on it, four
+    // cards across at 1440, tight leading, and small uppercase labels tracked wide.
+    h1: { size: 42, line: 1.2, weight: 700, letter: "-0.5px" },
+    h2: { size: 26, line: 1.3, weight: 700 },
     label: { size: 11, weight: 700, letter: "2px", transform: "uppercase" },
-    body: { size: 15, line: 1.9 },
+    body: { size: 15, line: 1.75 },
     header: "thin",
-    hero: "stacked",
-    button: { radius: 2, weight: 700, transform: "none" },
-    grid: { ratio: "4 / 5", min: 240 },
+    hero: "band",
+    button: { radius: 2, weight: 700, transform: "uppercase" },
+    grid: { ratio: "4 / 5", min: 280 },
   },
   impact: {
     id: "impact",
