@@ -28,16 +28,27 @@ export async function GET(request: Request) {
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
   const sb = clientFor(token);
 
+  // The file carries the list the merchant is looking at, not every order ever: the screen's tab,
+  // search and filters ride along as query parameters and go through the same `orders_page` read, so
+  // a sheet made from a filtered list has the filtered rows in it.
+  const params = new URL(request.url).searchParams;
   // A window, because the sheet is a working file: 500 rows is a month of a busy COD store, and a
   // read with no bound is the read this app has been burned by before.
   const limit = 500;
-  const rows = await sb
-    .from("landing_orders")
-    .select("created_at,name,phone,governorate,address,bundle,total,status")
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const rows = await sb.rpc("orders_page", {
+    p_tab: params.get("tab") || "all",
+    p_search: params.get("search") ?? "",
+    p_limit: limit,
+    p_offset: 0,
+    p_sort: "desc",
+    p_status: params.get("status") || null,
+    p_payment: params.get("payment") || null,
+    p_from: params.get("from") || null,
+    p_to: params.get("to") || null,
+  });
   if (rows.error) return fail(400, "orders_read_failed", rows.error.message);
-  const orders = (rows.data ?? []) as SheetOrder[];
+  const body = (rows.data ?? {}) as { rows?: SheetOrder[] };
+  const orders = body.rows ?? [];
   if (!orders.length) return fail(404, "no_orders", "مفيش أوردرات تتصدّر لسه.");
 
   const tsv = ordersToTsv(orders);

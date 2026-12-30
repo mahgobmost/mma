@@ -14,6 +14,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { badgesOf } from "@/lib/orders/blocklist";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
+import { sheetDate } from "@/lib/orders/sheet";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -179,7 +180,14 @@ function OrdersDesk() {
     try {
       const t = await token();
       if (!t) throw new Error("لازم تسجل دخول الأول.");
-      const res = await fetch("/api/orders/sheet", { headers: { authorization: `Bearer ${t}` } });
+      const params = new URLSearchParams({ tab, search: search.trim() });
+      if (filters.status) params.set("status", filters.status);
+      if (filters.payment) params.set("payment", filters.payment);
+      const from = parseDayInput(filters.from);
+      const to = parseDayInput(filters.to);
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      const res = await fetch(`/api/orders/sheet?${params.toString()}`, { headers: { authorization: `Bearer ${t}` } });
       if (!res.ok) {
         const out = (await res.json().catch(() => ({}))) as { message?: string };
         throw new Error(out.message || "التصدير فشل");
@@ -269,14 +277,14 @@ function OrdersDesk() {
       paymentStateOf(row.payment_status).label,
       orderStateOf(row.status).label,
       row.ip_country ?? "",
-      new Date(row.created_at).toISOString(),
+      sheetDate(row.created_at),
     ]);
     const csv = [header, ...body].map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `orders-${sheetDate(new Date().toISOString()).slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
