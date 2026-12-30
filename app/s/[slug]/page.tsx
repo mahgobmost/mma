@@ -115,7 +115,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                       <div
                         aria-hidden="true"
                         data-card-placeholder
-                        style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", background: theme.line, color: theme.muted }}
+                        style={{ width: "100%", height: "100%", aspectRatio: "4 / 5", display: "grid", placeItems: "center", background: theme.paper, color: theme.muted, border: `1px dashed ${theme.line}` }}
                       >
                         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.45 }}>
                           <path d="M5.5 8h13l-1.1 11.2a1.8 1.8 0 0 1-1.8 1.6H8.4a1.8 1.8 0 0 1-1.8-1.6Z" />

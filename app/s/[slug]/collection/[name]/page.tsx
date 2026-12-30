@@ -133,7 +133,7 @@ export default async function CollectionPage({
               <span
                 aria-hidden="true"
                 data-card-placeholder
-                style={{ width: "100%", aspectRatio: theme.grid.ratio, background: theme.line, display: "grid", placeItems: "center", color: theme.muted }}
+                style={{ width: "100%", aspectRatio: "4 / 5", background: theme.paper, display: "grid", placeItems: "center", color: theme.muted, border: `1px dashed ${theme.line}` }}
               >
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.45 }}>
                           <path d="M5.5 8h13l-1.1 11.2a1.8 1.8 0 0 1-1.8 1.6H8.4a1.8 1.8 0 0 1-1.8-1.6Z" />

@@ -26,7 +26,10 @@ type Cart = {
   recovered_order_id: string | null;
 };
 
+// Priced by what the line actually names: a cart line that picked «٦٠ مل» costs what that option
+// costs, and showing the base price would put a wrong number on the screen the merchant calls from.
 const priceOf = new Map<string, { name: string; price: number | null }>();
+const variantPrice = new Map<string, number | null>();
 
 /** «قبل ٣ ساعات» من وقت آخر زيارة، بالأرقام العربية زي باقي الشاشات. */
 function ago(iso: string): string {
@@ -69,6 +72,14 @@ export default function CartsPage() {
       for (const row of (products.data ?? []) as Array<{ id: string; name: string; price: number | null; displayed_price: number | null; sale_price: number | null }>) {
         const shown = row.displayed_price ?? row.sale_price ?? row.price;
         priceOf.set(row.id, { name: row.name, price: shown === null ? null : Number(shown) });
+      }
+      // The options those lines chose, with their own prices.
+      const variantIds = [...new Set(rows.flatMap((cart) => (cart.lines ?? []).map((line) => line.variantId)).filter((id): id is string => Boolean(id)))];
+      if (variantIds.length) {
+        const options = await supabase().from("store_variants").select("id,label,price").in("id", variantIds);
+        for (const row of (options.data ?? []) as Array<{ id: string; label: string; price: number | null }>) {
+          variantPrice.set(row.id, row.price === null ? null : Number(row.price));
+        }
       }
       // One more render with the names in place.
       setCarts([...rows]);
@@ -131,8 +142,14 @@ export default function CartsPage() {
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "var(--space-3)" }}>
           {shown.map((cart) => {
             const lines = cart.lines ?? [];
-            const total = lines.reduce((sum, line) => sum + (priceOf.get(line.productId)?.price ?? 0) * line.qty, 0);
-            const anyUnknown = lines.some((line) => (priceOf.get(line.productId)?.price ?? null) === null);
+            // The option's price when the line names one that has a price of its own; the product's
+            // price otherwise. Never a number that belongs to a different size.
+            const unitOf = (line: Line) => {
+              const own = line.variantId ? variantPrice.get(line.variantId) : null;
+              return own === undefined || own === null ? priceOf.get(line.productId)?.price ?? null : own;
+            };
+            const total = lines.reduce((sum, line) => sum + (unitOf(line) ?? 0) * line.qty, 0);
+            const anyUnknown = lines.some((line) => unitOf(line) === null);
             return (
               <li
                 key={cart.id}
