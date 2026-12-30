@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { REQUIRED_FIELD_COUNT } from "@/lib/brand/required-fields";
 import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
@@ -42,6 +43,56 @@ function asText(value: unknown): string {
       .join(" · ");
   }
   return String(value);
+}
+
+
+type PickerProject = { id: string; product_name: string; website: string | null };
+
+/** The way in when the link has no id: every project, by the name the merchant gave it. */
+function ProjectPicker() {
+  const [rows, setRows] = useState<PickerProject[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const sb = supabase();
+      const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      if (wsError || !workspaceId) {
+        setError(wsError ?? "مفيش مساحة عمل مرتبطة بحسابك.");
+        setRows([]);
+        return;
+      }
+      const read = await sb.from("projects").select("id,product_name,website").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: false });
+      if (read.error) setError(read.error.message);
+      setRows((read.data ?? []) as PickerProject[]);
+    })();
+  }, []);
+
+  return (
+    <section className="mb-6 border border-line p-4">
+      <h2 className="mb-1 text-sm font-semibold">اختاري المشروع</h2>
+      <p className="mb-3 text-xs text-muted">البراند برين بيتكتب لمشروع واحد: المنتج اللي بتسوّقي له.</p>
+      {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
+      {rows === null && <p className="text-sm text-muted">بيقرا المشاريع…</p>}
+      {rows !== null && rows.length === 0 && !error && (
+        <p className="text-sm text-muted">
+          مفيش مشروع لسه. <Link href="/projects/new" className="btn btn-quiet">اعملي أول مشروع</Link>
+        </p>
+      )}
+      {rows !== null && rows.length > 0 && (
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+          {rows.map((row) => (
+            <li key={row.id}>
+              <Link href={`/brand/?id=${row.id}`} className="btn btn-quiet" style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                <span style={{ fontWeight: 700 }}>{row.product_name}</span>
+                {row.website ? <span className="text-xs text-muted">{row.website}</span> : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 function BrandBrain() {
@@ -186,7 +237,9 @@ function BrandBrain() {
         ) : null
       }
     >
-      {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
+      {/* Opening this screen from the sidebar carries no project id, and «اللينك ناقص» is a dead end
+          for anyone who came from the menu. The list of projects is the way in. */}
+      {!projectId && <ProjectPicker />}
       {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
       {notice && <p className="mb-4 border border-line px-3 py-2 text-xs text-muted">{notice}</p>}
 
