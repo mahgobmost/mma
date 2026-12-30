@@ -16,7 +16,7 @@ export function ThemeToggle({ variant = "float" }: { variant?: "float" | "inline
       aria-label="تبديل الوضع الليلي"
       title={dark ? "الوضع النهاري" : "الوضع الليلي"}
       className="theme-toggle grid h-9 w-9 place-items-center border text-sm"
-      data-variant={variant} style={{ borderColor: "var(--border)", borderRadius: "var(--radius-md)", background: "var(--card)", color: "var(--muted-foreground)" }}
+      data-variant={variant} style={{ position: variant === "float" ? "fixed" : "static", borderColor: "var(--border)", borderRadius: "var(--radius-md)", background: "var(--card)", color: "var(--muted-foreground)" }}
     >
       {dark ? "☀︎" : "☾"}
     </button>
