@@ -22,6 +22,7 @@ import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
 import { ProductImage } from "../../../components/store/product-image";
 import { Shelf } from "../../../components/store/shelf";
+import { ReviewsCarousel } from "../../../components/store/reviews-carousel";
 import { QuickAdd } from "../../../components/store/quick-add";
 import { NO_REVIEWS_LINE, allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: meta.brand, description: storeDescription(meta) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; created_at?: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; created_at?: string | null; collection?: string | null };
 
 export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
   const { slug } = await params;
@@ -50,7 +51,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const sb = publicReader();
   const products = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,created_at")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,created_at,collection")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(24);
@@ -93,13 +94,15 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       }
     : null;
 
-  // One tile per room, each with a different picture from the shelf — two tiles showing the same
-  // photo would read as a mistake, not as two rooms.
-  const shelfPhotos = rows.map((row) => row.image_url).filter((url): url is string => Boolean(url));
-  const groupTiles = groups.slice(0, 2).map((name, index) => {
-    const image = shelfPhotos[index] ?? shelfPhotos[0];
-    return image ? { name, image } : null;
-  }).filter((tile): tile is { name: string; image: string } => tile !== null);
+  // One tile per collection, with its own picture and its own count. The count is the shop's own
+  // catalogue, not a claim: it is how many products the group actually holds right now.
+  const groupTiles = groups
+    .map((name) => {
+      const inGroup = rows.filter((row) => (row.collection ?? "").trim() === name);
+      const withPhoto = inGroup.find((row) => Boolean(row.image_url));
+      return withPhoto ? { name, image: withPhoto.image_url as string, count: inGroup.length } : null;
+    })
+    .filter((tile): tile is { name: string; image: string; count: number } => tile !== null);
 
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
@@ -142,7 +145,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
         {groupTiles.length ? (
           <section style={{ padding: sectionPad(true) }}>
-            <Eyebrow theme={theme}>Shop by room</Eyebrow>
+            <Eyebrow theme={theme}>Collections</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
               {groupTiles.map((tile) => (
                 <li key={tile.name}>
@@ -150,7 +153,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={tile.image} alt={tile.name} style={{ width: "100%", height: "clamp(220px, 30vw, 340px)", objectFit: "cover", display: "block" }} />
                     <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(58,22,36,.72), rgba(58,22,36,.08))" }} />
-                    <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
+                    <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, display: "grid", gap: 4 }}>
+                      <span style={{ fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", opacity: 0.85 }}>{tile.count} {tile.count === 1 ? "product" : "products"}</span>
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -160,14 +166,39 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
         <Shelf title="The full shelf" items={rows} slug={slug} theme={theme} />
 
-        {/* Reviews: there is no reviews table behind this shop yet, so the block says so instead of
-            printing a rating nobody gave. */}
-        <section style={{ padding: sectionPad(true), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
-          <Eyebrow theme={theme}>Reviews</Eyebrow>
-          <p style={{ margin: `${TITLE_GAP} 0 0`, fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 2.6vw, 30px)", lineHeight: 1.35, maxWidth: "34ch", letterSpacing: "-0.02em" }}>
-            {NO_REVIEWS_LINE}
-          </p>
-        </section>
+        {/* Complete the look: a real section, and only when the shop holds enough to make one. Two
+            products are the minimum for a pair; with fewer the block would repeat the shelf above it. */}
+        {rows.length >= 2 ? (
+          <section style={{ padding: sectionPad(true), borderTop: `1px solid ${theme.line}` }}>
+            <Eyebrow theme={theme}>Complete the look</Eyebrow>
+            <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "52ch" }}>
+              Two or three pieces that work together — chosen from this shop&apos;s own shelf.
+            </p>
+            <ul className="st-grid" style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}>
+              {rows.slice(-3).map((product) => (
+                <li key={product.id} className="st-tile">
+                  <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+                    <div className="st-tile-media">
+                      <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" />
+                      {shownPrice(product) === null ? null : (
+                        <div className="st-tile-add">
+                          <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ padding: "10px 0 0" }}>
+                      <strong className="st-tile-name st-display">{product.name}</strong>
+                      <span className="st-tile-price st-num">{shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}</span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* Reviews: the same strip the reference shop runs, filled only from real reviews. */}
+        <ReviewsCarousel theme={theme} items={[]} />
       </main>
       <StoreMarquee
         theme={theme}
