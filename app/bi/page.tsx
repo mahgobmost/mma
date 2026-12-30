@@ -8,9 +8,10 @@ import { Shell } from "@/components/shell";
 import { Card, Stat } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics";
+import { storeReport } from "@/lib/bi/store";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 
-type OrderRow = CodOrder & { phone: string | null; id: string };
+type OrderRow = CodOrder & { phone: string | null; id: string; bundle?: string | null };
 
 function number(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -33,6 +34,23 @@ function average(products: Record<string, unknown>[], key: string): number | nul
   const values = products.map((row) => number(row[key])).filter((v): v is number => v !== null);
   if (values.length === 0) return null;
   return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+function money(value: number): string {
+  return `${value.toLocaleString("ar-EG", { maximumFractionDigits: 2 })} ج.م`;
+}
+
+/** One store number, with the arithmetic written under it the same way the catalogue does. */
+function Line({ label, value, formula }: { label: string; value: string; formula: string }) {
+  return (
+    <div style={{ display: "grid", gap: 2, padding: "8px 10px", borderRadius: 10, background: "var(--surface)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+        <strong className="text-sm">{label}</strong>
+        <span className="text-sm">{value}</span>
+      </div>
+      <span className="text-sm" style={{ color: "var(--muted-foreground)" }}>{formula}</span>
+    </div>
+  );
 }
 
 function show(metric: Metric): string {
@@ -59,7 +77,7 @@ function BiPage() {
     const [orderRows, brain] = await Promise.all([
       sb
         .from("landing_orders")
-        .select("id,phone,status,total,governorate,created_at,ship_attempts")
+        .select("id,phone,status,total,governorate,created_at,ship_attempts,bundle")
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(1000),
@@ -104,6 +122,11 @@ function BiPage() {
     });
   }, [orders, products, campaigns]);
 
+  // The shop's own numbers come from the same rows, so the screen is useful before a single campaign
+  // row exists. Campaign numbers stay «مش مقاس» because the source really is missing — the shop's
+  // numbers never are.
+  const shop = useMemo(() => storeReport(orders.map((order) => ({ phone: order.phone, status: order.status, total: order.total, created_at: order.created_at, bundle: order.bundle ?? null })), new Date()), [orders]);
+
   const groups = byArea(metrics);
   const gaps = unmeasured(metrics);
 
@@ -118,6 +141,18 @@ function BiPage() {
             <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
               كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسبب — مش صفر.
             </p>
+
+            <Card title="أرقام المتجر" note="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
+              <div style={{ display: "grid", gap: 8 }}>
+                <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع total للأوردرات اللي مش ملغية ولا مرتجعة" />
+                <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل صف في landing_orders في آخر ٩٠ يوم" />
+                <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
+                <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />
+                <Line label="آخر ٧ أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر ٧ أيام وإيرادها" />
+                <Line label="آخر ٣٠ يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر ٣٠ يوم وإيرادها" />
+                <Line label="أفضل منتج" value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش مقاس — مفيش أوردر بمنتج"} formula="المنتج اللي جاب أكتر إيراد (مش أكتر عدد أوردرات)" />
+              </div>
+            </Card>
 
             {orders.length === 0 && (
               <Card title="مفيش أوردرات في آخر ٩٠ يوم" note="الكتالوج بيظهر كامل، وكل رقم محتاج أوردر بيتطبع «مش مقاس» بسببه.">
