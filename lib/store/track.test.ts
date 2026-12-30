@@ -22,8 +22,8 @@ describe("order number", () => {
   });
   it("matches the order whose id starts with it, and refuses a number too short to be one", () => {
     const orders = [{ id: "3f96e36f-e5ae-4682-b14e-4dc5c926d3cd" }, { id: "7546c15b-ea9c-4533-a768-1a2958bf013e" }];
-    expect(matchOrder(orders, "3f96e36f")?.id).toBe(orders[0].id);
-    expect(matchOrder(orders, "7546c15b")?.id).toBe(orders[1].id);
+    expect(matchOrder(orders, "3f96e36f")?.id).toBe("3f96e36f-e5ae-4682-b14e-4dc5c926d3cd");
+    expect(matchOrder(orders, "7546c15b")?.id).toBe("7546c15b-ea9c-4533-a768-1a2958bf013e");
     expect(matchOrder(orders, "3f")).toBeNull();
     expect(matchOrder(orders, "abcdef12")).toBeNull();
   });
