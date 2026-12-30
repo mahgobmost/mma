@@ -47,8 +47,6 @@ export type StoreTheme = {
   button: { radius: number; weight: number; transform: "uppercase" | "none" };
   /** The product tile: its picture ratio and the narrowest a column may get. */
   grid: { ratio: string; min: number };
-  /** A soft lift under cards. Absent on the themes that want a flat sheet. */
-  shadow?: string;
 };
 
 // The store pages are rendered by this app, so the font they name has to be one this app actually
@@ -88,10 +86,10 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     fontDisplay: DISPLAY,
     // Measured against the theme's own demo shop: a full-bleed picture hero with the words on it, four
     // cards across at 1440, tight leading, and small uppercase labels tracked wide.
-    h1: { size: 42, line: 1.2, weight: 700, letter: "-0.5px" },
-    h2: { size: 26, line: 1.3, weight: 700 },
-    label: { size: 11, weight: 700, letter: "2px", transform: "uppercase" },
-    body: { size: 16, line: 1.7 },
+    h1: { size: 76, line: 1.04, weight: 400, letter: "-0.02em" },
+    h2: { size: 34, line: 1.18, weight: 400 },
+    label: { size: 11, weight: 600, letter: "0.22em", transform: "uppercase" },
+    body: { size: 16, line: 1.75 },
     header: "thin",
     hero: "band",
     button: { radius: 2, weight: 700, transform: "uppercase" },
@@ -109,18 +107,18 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
-    radius: 0,
+    radius: 2,
     gutter: 16,
     maxWidth: 1320,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 50, line: 1.08, weight: 800, letter: "-1.5px" },
-    h2: { size: 28, line: 1.2, weight: 800 },
-    label: { size: 11, weight: 800, letter: "1.5px", transform: "uppercase" },
-    body: { size: 16, line: 1.7 },
+    h1: { size: 76, line: 1.04, weight: 400, letter: "-0.02em" },
+    h2: { size: 34, line: 1.18, weight: 400 },
+    label: { size: 11, weight: 600, letter: "0.22em", transform: "uppercase" },
+    body: { size: 16, line: 1.75 },
     header: "band",
     hero: "band",
-    button: { radius: 0, weight: 800, transform: "uppercase" },
+    button: { radius: 2, weight: 800, transform: "uppercase" },
     grid: { ratio: "1 / 1", min: 260 },
   },
   dawn: {
@@ -135,18 +133,18 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
-    radius: 14,
+    radius: 2,
     gutter: 22,
     maxWidth: 1200,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 38, line: 1.3, weight: 600, letter: "-0.3px" },
-    h2: { size: 24, line: 1.4, weight: 600 },
-    label: { size: 12, weight: 700, letter: "1px", transform: "none" },
-    body: { size: 16, line: 1.7 },
+    h1: { size: 72, line: 1.06, weight: 400, letter: "-0.02em" },
+    h2: { size: 34, line: 1.18, weight: 400 },
+    label: { size: 11, weight: 600, letter: "0.22em", transform: "none" },
+    body: { size: 16, line: 1.75 },
     header: "centered",
     hero: "split",
-    button: { radius: 10, weight: 700, transform: "none" },
+    button: { radius: 2, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 230 },
   },
   sense: {
@@ -161,18 +159,18 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
-    radius: 20,
+    radius: 2,
     gutter: 22,
     maxWidth: 1120,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 36, line: 1.35, weight: 600, letter: "0" },
-    h2: { size: 23, line: 1.45, weight: 600 },
-    label: { size: 12, weight: 600, letter: "0.5px", transform: "none" },
-    body: { size: 16, line: 1.7 },
+    h1: { size: 72, line: 1.06, weight: 400, letter: "-0.02em" },
+    h2: { size: 34, line: 1.18, weight: 400 },
+    label: { size: 11, weight: 600, letter: "0.22em", transform: "none" },
+    body: { size: 16, line: 1.75 },
     header: "thin",
     hero: "mosaic",
-    button: { radius: 999, weight: 700, transform: "none" },
+    button: { radius: 2, weight: 700, transform: "none" },
     grid: { ratio: "1 / 1", min: 220 },
   },
   // The look the owner pointed at: the product photo carries the page, the type is quiet and large,
@@ -190,20 +188,19 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
-    radius: 12,
+    radius: 2,
     gutter: 24,
     maxWidth: 1240,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 44, line: 1.18, weight: 700, letter: "-0.8px" },
-    h2: { size: 28, line: 1.3, weight: 700 },
-    label: { size: 12, weight: 700, letter: "0.5px", transform: "none" },
-    body: { size: 16, line: 1.7 },
+    h1: { size: 76, line: 1.04, weight: 400, letter: "-0.02em" },
+    h2: { size: 34, line: 1.18, weight: 400 },
+    label: { size: 11, weight: 600, letter: "0.22em", transform: "none" },
+    body: { size: 16, line: 1.75 },
     header: "thin",
     hero: "split",
-    button: { radius: 12, weight: 700, transform: "none" },
+    button: { radius: 2, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 260 },
-    shadow: "0 1px 2px #12161d0a, 0 12px 32px -24px #12161d1f",
   },
   craft: {
     id: "craft",
@@ -217,18 +214,18 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     soft: SOFT,
     accent: ACCENT,
     accentInk: "#ffffff",
-    radius: 6,
+    radius: 2,
     gutter: 24,
     maxWidth: 1160,
     font: ARABIC,
     fontDisplay: DISPLAY,
-    h1: { size: 42, line: 1.22, weight: 600, letter: "-0.4px" },
-    h2: { size: 25, line: 1.35, weight: 600 },
-    label: { size: 11, weight: 700, letter: "2.5px", transform: "uppercase" },
-    body: { size: 16, line: 1.7 },
+    h1: { size: 72, line: 1.06, weight: 400, letter: "-0.02em" },
+    h2: { size: 34, line: 1.18, weight: 400 },
+    label: { size: 11, weight: 600, letter: "0.22em", transform: "uppercase" },
+    body: { size: 16, line: 1.75 },
     header: "thin",
     hero: "reverse",
-    button: { radius: 4, weight: 700, transform: "none" },
+    button: { radius: 2, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 250 },
   },
 };
@@ -333,5 +330,10 @@ export function themeSummaries(): Array<Pick<StoreTheme, "id" | "name" | "note" 
 
 /** A section's vertical rhythm: generous on a desktop, tighter on a phone. */
 export function sectionPad(compact = false): string {
-  return compact ? "24px 0" : "clamp(26px, 4.4vw, 56px) 0";
+  // The reference shop breathes: 96px above and below a section on a wide screen, 56px on a phone.
+  // Sections used to sit 26–56px apart, which is why the page read as one long strip.
+  return compact ? "clamp(32px, 5vw, 64px) 0" : "clamp(56px, 8vw, 96px) 0";
 }
+
+/** The space between a section's title and what sits under it. */
+export const TITLE_GAP = "clamp(28px, 4vw, 48px)";

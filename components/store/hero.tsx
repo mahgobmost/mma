@@ -24,7 +24,7 @@ const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0
 
 function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; theme: StoreTheme; ratio: string; maxHeight?: number }) {
   return (
-    <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: ratio, maxHeight, boxShadow: theme.shadow }}>
+    <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: ratio, maxHeight, boxShadow: "none" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={product.image_url ?? ""} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
     </div>
@@ -78,7 +78,7 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
             ...container(theme),
             position: "relative",
             zIndex: 1,
-            minHeight: "clamp(380px, 62vh, 580px)",
+            minHeight: "clamp(460px, 80vh, 760px)",
             display: "flex",
             flexDirection: "column",
             justifyContent: "flex-end",
@@ -87,8 +87,8 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
             paddingBottom: "clamp(34px, 6vh, 68px)",
           }}
         >
-          <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, textTransform: theme.label.transform, opacity: 0.9 }}>{brand}</span>
-          <h1 style={{ ...h1(Math.round(theme.h1.size * 1.5), 68), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
+          <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.9 }}>{brand}</span>
+          <h1 style={{ ...h1(theme.h1.size, 76), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
           {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
@@ -144,7 +144,7 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
 
   if (theme.hero === "reverse") {
     const words = (
-      <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: theme.shadow }}>
+      <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: "none" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
         <h1 style={{ ...h1(theme.h1.size, 52), maxWidth: 420 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>

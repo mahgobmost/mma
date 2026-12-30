@@ -149,7 +149,7 @@ export default function BuyForm({
         event.preventDefault();
         void submit();
       }}
-      style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, background: theme.card, boxShadow: theme.shadow, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
+      style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, background: theme.card, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
     >
       <strong style={{ fontSize: 16, color: theme.ink }}>Order with cash on delivery</strong>
       <span style={{ fontSize: 13, color: theme.muted }}>

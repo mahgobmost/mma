@@ -124,7 +124,7 @@ export default async function CollectionPage({
       ) : null}
       <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
         {rows.map((product) => (
-          <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ position: "relative", textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}>
+          <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ position: "relative", textDecoration: "none", color: theme.ink, border: 0, overflow: "hidden", background: "transparent", display: "grid" }}>
             {(() => {
               const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
               if (!fresh) return null;

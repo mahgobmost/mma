@@ -71,9 +71,9 @@ export function StoreFaqList({ theme, items }: { theme: StoreTheme; items: Array
         <details
           key={item.q}
           open={index === 0}
-          style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "16px 18px", boxShadow: theme.shadow }}
+          style={{ background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "18px 0" }}
         >
-          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, lineHeight: 1.7 }}>{item.q}</summary>
+          <summary className="st-display" style={{ cursor: "pointer", fontSize: 18, fontWeight: 500, lineHeight: 1.5 }}>{item.q}</summary>
           <p style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.7, color: theme.muted }}>{item.a}</p>
         </details>
       ))}

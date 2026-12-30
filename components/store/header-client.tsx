@@ -130,10 +130,16 @@ export default function StoreHeaderBar({
 .st-card a:active .st-card-media img{transform:scale(1.02)}
 .st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:10px;padding:0 14px;border:1px solid var(--st-accent);background:var(--st-accent);color:#fff;font-family:var(--st-display);font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;transition:background .2s ease,color .2s ease}
 .st-quickadd:hover{background:color-mix(in srgb,var(--st-accent) 76%,#000)}
-.st-tile{transition:transform .25s ease,box-shadow .25s ease}
-.st-tile:hover{transform:translateY(-2px);box-shadow:0 16px 36px -26px rgba(17,17,17,.55)}
-.st-tile:hover img{transform:scale(1.04)}
-@media(prefers-reduced-motion:reduce){.st-tile,.st-tile:hover{transition:none;transform:none}.st-tile:hover img{transform:none}}
+.st-tile{position:relative}
+.st-tile-media{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--st-soft,#fdf2f5);border-radius:2px}
+.st-tile-media img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;transition:transform .4s ease}
+.st-tile:hover .st-tile-media img{transform:scale(1.04)}
+.st-tile-add{position:absolute;inset-inline:10px;bottom:10px;opacity:0;transform:translateY(6px);transition:opacity .25s ease,transform .25s ease}
+.st-tile:hover .st-tile-add,.st-tile:focus-within .st-tile-add{opacity:1;transform:none}
+@media(hover:none){.st-tile-add{position:static;opacity:1;transform:none;margin-top:10px;inset:auto}}
+.st-tile-name{display:block;font-size:15px;font-weight:500;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-tile-price{display:block;font-size:15px;font-weight:500;margin-top:4px;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.st-tile-media img{transition:none}.st-tile:hover .st-tile-media img{transform:none}}
 .st-card-body{padding:9px 2px 0}
 .st-card:hover .st-card-name{color:var(--st-accent)}
 .st-card-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.55;font-weight:600;color:var(--st-ink)}

@@ -57,7 +57,10 @@ describe("store themes", () => {
 
   it("pads a section more on a wide screen than a compact one", () => {
     expect(sectionPad()).toContain("clamp");
-    expect(sectionPad(true)).toBe("24px 0");
+    expect(sectionPad(true)).toContain("clamp");
+    // The breathing room the reference shop gives a section, in its own words.
+    expect(sectionPad()).toContain("96px");
+    expect(sectionPad(true)).toContain("64px");
   });
 
   it("lays the merchant's own values over a theme, and refuses ones it does not have", () => {

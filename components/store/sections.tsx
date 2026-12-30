@@ -2,7 +2,7 @@
 // merchant wrote. Every promise and answer comes from lib/store/sections, which reads only the
 // store's own numbers; the reviews block states that there are none rather than inventing any.
 import type { StoreTheme } from "../../lib/store/themes";
-import { sectionPad } from "../../lib/store/themes";
+import { TITLE_GAP, sectionPad } from "../../lib/store/themes";
 import { Eyebrow } from "./shell";
 import type { Faq, Feature } from "../../lib/store/sections";
 import { visibleSections, type StorePageSection } from "../../lib/store/page-sections";
@@ -39,11 +39,11 @@ export function StoreSections({
         <section style={{ padding: sectionPad(), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
           <div style={container(theme)}>
             <Eyebrow theme={theme}>Why buy here</Eyebrow>
-            <ul style={{ listStyle: "none", padding: 0, margin: "18px 0 0", display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
+            <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))" }}>
               {features.map((feature) => (
-                <li key={feature.title} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "18px 18px 20px", boxShadow: theme.shadow }}>
-                  <strong style={{ display: "block", fontSize: 16, fontWeight: 700, lineHeight: 1.6 }}>{feature.title}</strong>
-                  <span style={{ display: "block", marginTop: 8, fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{feature.body}</span>
+                <li key={feature.title} style={{ borderTop: `1px solid ${theme.line}`, paddingTop: 18 }}>
+                  <strong className="st-display" style={{ display: "block", fontSize: 18, fontWeight: 500, lineHeight: 1.4 }}>{feature.title}</strong>
+                  <span style={{ display: "block", marginTop: 8, fontSize: 16, lineHeight: 1.75, color: theme.muted }}>{feature.body}</span>
                 </li>
               ))}
             </ul>
@@ -57,11 +57,11 @@ export function StoreSections({
               and a metre of empty space beside it reads as a broken table, so the column narrows. */}
           <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
             <Eyebrow theme={theme}>Common questions</Eyebrow>
-            <div style={{ marginTop: 18, display: "grid", gap: 10 }}>
+            <div style={{ marginTop: TITLE_GAP, display: "grid" }}>
               {faqs.map((faq, index) => (
-                <details key={faq.q} open={index === 0} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px", boxShadow: theme.shadow }}>
-                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 700, lineHeight: 1.8 }}>{faq.q}</summary>
-                  <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{faq.a}</p>
+                <details key={faq.q} open={index === 0} style={{ borderTop: `1px solid ${theme.line}`, padding: "18px 0" }}>
+                  <summary className="st-display" style={{ cursor: "pointer", fontSize: 18, fontWeight: 500, lineHeight: 1.5 }}>{faq.q}</summary>
+                  <p style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.75, color: theme.muted }}>{faq.a}</p>
                 </details>
               ))}
             </div>
@@ -103,11 +103,11 @@ function ArrangedSection({
       <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <Eyebrow theme={theme}>{section.title ?? "ليه تشتري من هنا"}</Eyebrow>
-          <ul style={{ listStyle: "none", padding: 0, margin: "18px 0 0", display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
+          <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))" }}>
             {features.map((feature) => (
-              <li key={feature.title} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "18px 18px 20px", boxShadow: theme.shadow }}>
-                <strong style={{ display: "block", fontSize: 16, fontWeight: 700, lineHeight: 1.6 }}>{feature.title}</strong>
-                <span style={{ display: "block", marginTop: 8, fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{feature.body}</span>
+              <li key={feature.title} style={{ borderTop: `1px solid ${theme.line}`, paddingTop: 18 }}>
+                <strong className="st-display" style={{ display: "block", fontSize: 18, fontWeight: 500, lineHeight: 1.4 }}>{feature.title}</strong>
+                <span style={{ display: "block", marginTop: 8, fontSize: 16, lineHeight: 1.75, color: theme.muted }}>{feature.body}</span>
               </li>
             ))}
           </ul>
@@ -122,11 +122,11 @@ function ArrangedSection({
       <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
         <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
           <Eyebrow theme={theme}>{section.title ?? "أسئلة بتتكرر"}</Eyebrow>
-          <div style={{ marginTop: 18, display: "grid", gap: 10 }}>
+          <div style={{ marginTop: TITLE_GAP, display: "grid" }}>
             {faqs.map((faq, index) => (
-              <details key={faq.q} open={index === 0} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px", boxShadow: theme.shadow }}>
-                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 700, lineHeight: 1.8 }}>{faq.q}</summary>
-                <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{faq.a}</p>
+              <details key={faq.q} open={index === 0} style={{ borderTop: `1px solid ${theme.line}`, padding: "18px 0" }}>
+                <summary className="st-display" style={{ cursor: "pointer", fontSize: 18, fontWeight: 500, lineHeight: 1.5 }}>{faq.q}</summary>
+                <p style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.75, color: theme.muted }}>{faq.a}</p>
               </details>
             ))}
           </div>

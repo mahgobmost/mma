@@ -72,6 +72,23 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const firstGroup = groups[0] ?? null;
   const viewAllHref = firstGroup ? storePath(slug, `collection/${encodeURIComponent(firstGroup)}`) : storePath(slug);
 
+  // The editorial block: one wide picture with one line on it. The merchant writes it in
+  // options.editorial {image, title, line}; without it, the shop's own second product photo carries it.
+  const writtenEditorial = (store.body?.options as { editorial?: { image?: unknown; title?: unknown; line?: unknown } } | undefined)?.editorial;
+  const secondRow = rows[1] ?? null;
+  const editorialImage = typeof writtenEditorial?.image === "string" && writtenEditorial.image.trim()
+    ? writtenEditorial.image.trim()
+    : secondRow?.image_url ?? null;
+  const editorial = editorialImage
+    ? {
+        image: editorialImage,
+        title: typeof writtenEditorial?.title === "string" && writtenEditorial.title.trim()
+          ? writtenEditorial.title.trim()
+          : "Skin, considered.",
+        line: typeof writtenEditorial?.line === "string" && writtenEditorial.line.trim() ? writtenEditorial.line.trim() : null,
+      }
+    : null;
+
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
   const faqs = storeFaqs(sectionInput);
@@ -121,33 +138,32 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             className="st-grid"
           >
             {rows.map((product) => (
-              <li key={product.id} className="st-tile" style={{ position: "relative", background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden" }}>
-                {/* «جديد» is a fact about the row, not a marketing claim: a product added in the last
+              <li key={product.id} className="st-tile">
+                {/* «New» is a fact about the row, not a marketing claim: a product added in the last
                     fortnight. Nothing here invents «best seller» — that needs order history we can count. */}
-                {(() => {
-                  const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
-                  if (!fresh) return null;
-                  return (
-                    <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.accent, color: theme.accentInk, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>New</span>
-                  );
-                })()}
-
                 <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                  <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius={`${theme.radius}px ${theme.radius}px 0 0`} />
-                  <div style={{ padding: "14px 14px 0" }}>
-                    <strong className="st-display" style={{ display: "block", fontSize: 15.5, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
+                  <div className="st-tile-media">
+                    <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="2px" />
+                    {(() => {
+                      const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
+                      if (!fresh) return null;
+                      return (
+                        <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.accent, color: theme.accentInk, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", textTransform: "uppercase" }}>New</span>
+                      );
+                    })()}
+                    {shownPrice(product) === null ? null : (
+                      <div className="st-tile-add">
+                        <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ padding: "12px 2px 0" }}>
+                    <strong className="st-tile-name st-display">{product.name}</strong>
+                    <span className="st-tile-price st-num">
+                      {shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}
+                    </span>
                   </div>
                 </Link>
-                {/* The price and the button sit outside the link: a button inside a link is a tap the
-                    browser has to guess about, and half the guesses open the product instead. */}
-                <div style={{ padding: "8px 14px 16px" }}>
-                  <span className="st-num" style={{ display: "block", fontSize: 16, fontWeight: 800, color: theme.ink }}>
-                    {shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}
-                  </span>
-                  {shownPrice(product) === null ? null : (
-                    <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
-                  )}
-                </div>
               </li>
             ))}
           </ul>
@@ -167,6 +183,24 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           ) : null}
         </section>
       </main>
+      {editorial ? (
+        <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: "#fff" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={editorial.image} alt="" style={{ width: "100%", height: "clamp(280px, 46vw, 520px)", objectFit: "cover", display: "block" }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(58,22,36,.78) 0%, rgba(58,22,36,.28) 55%, rgba(58,22,36,.08) 100%)" }} />
+          <div
+            style={{
+              position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 10,
+              maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px clamp(28px, 5vw, 56px)`,
+            }}
+          >
+            <h2 className="st-display" style={{ margin: 0, fontSize: "clamp(28px, 4.4vw, 54px)", lineHeight: 1.08, fontWeight: 400, letterSpacing: "-0.02em", maxWidth: "20ch" }}>
+              {editorial.title}
+            </h2>
+            {editorial.line ? <p style={{ margin: 0, fontSize: 16, lineHeight: 1.7, opacity: 0.92, maxWidth: "52ch" }}>{editorial.line}</p> : null}
+          </div>
+        </section>
+      ) : null}
       <StoreMarquee
         theme={theme}
         items={[

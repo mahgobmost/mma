@@ -101,7 +101,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
             <Link
               key={product.id}
               href={storePath(slug, `p/${product.id}`)}
-              style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}
+              style={{ textDecoration: "none", color: theme.ink, border: 0, overflow: "hidden", background: "transparent", display: "grid" }}
             >
               <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
               <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
