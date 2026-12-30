@@ -815,7 +815,7 @@ const EO_CSS = `
 .eo-btn-ghost { background: #fff; color: #303030; border-color: #CDD5DF; font-size: 13px; height: 32px; padding: 5px 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.08); }
 .eo-btn-outline { background: #fff; color: #303030; border-color: #CDD5DF; font-size: 13px; height: 32px; padding: 5px 12px; }
 .eo-btn-danger { background: transparent; color: #b42318; font-size: 12.5px; font-weight: 700; height: 32px; padding: 3px 10px; }
-.eo-btn-danger:disabled { opacity: 1; color: #b42318; }
+.eo-btn.eo-btn-danger:disabled { opacity: 1; color: #b42318; }
 .eo-btn-danger:disabled:hover { background: transparent; }
 .eo-btn:disabled { opacity: .45; cursor: not-allowed; }
 .eo-tabcard { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
