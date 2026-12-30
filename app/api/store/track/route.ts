@@ -47,8 +47,9 @@ export async function POST(request: Request) {
     .select("id,status,created_at,total,bundle,governorate")
     .eq("workspace_id", store.workspace_id)
     .in("phone", phones)
-    .order("created_at", { ascending: false })
-    .limit(100);
+    // The number is filtered in the database, not by reading her whole history: one order, one row.
+    .filter("id::text", "like", `${number}%`)
+    .limit(5);
   if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
 
   const found = matchOrder((rows.data ?? []) as TrackedOrder[], number);
