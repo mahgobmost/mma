@@ -31,7 +31,9 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const found = await storeFor(slug);
   if (!found) return notFound();
   const store = found;
-  const brand = store.body?.facts?.brandName ?? store.headline ?? "المتجر";
+  // The wordmark is the brand's name, not the page's headline: a headline is a sentence and reads as
+  // one in a 60px header.
+  const brand = store.body?.facts?.brandName?.trim() || "المتجر";
   const sb = publicReader();
   const products = await sb
     .from("store_products")

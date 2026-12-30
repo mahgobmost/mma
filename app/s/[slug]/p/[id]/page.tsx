@@ -11,7 +11,7 @@ import BuyForm from "./buy-form";
 
 export const dynamic = "force-dynamic";
 
-type Facts = { name?: string; price?: number; wasPrice?: number; images?: string[]; specs?: Array<{ label: string; value: string }>; inBox?: string[] };
+type Facts = { name?: string; brandName?: string; price?: number; wasPrice?: number; images?: string[]; specs?: Array<{ label: string; value: string }>; inBox?: string[] };
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -51,7 +51,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const wasPrice = sameProduct && facts.wasPrice && facts.wasPrice > price ? facts.wasPrice : null;
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
   const images = row.image_url ? [row.image_url, ...gallery.filter((url) => url !== row.image_url)].slice(0, 5) : gallery;
-  const brand = facts.name && sameProduct ? facts.name : (store.headline ?? "المتجر");
+  const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
   const shipping = shippingFrom(rates);
 
   return (
