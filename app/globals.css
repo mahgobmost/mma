@@ -769,3 +769,12 @@ select.field-input { padding-inline-end: 28px; }
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-raised: 0 24px 60px -24px rgb(0 0 0 / 0.75);
 }
+
+/* On a phone the page header's actions take the full width under the description: a thumb reaching the
+   far side of a 390 screen for a lone button is the one thing that header should not ask. */
+@media (max-width: 640px) {
+  .kit-page-actions { width: 100%; }
+  .kit-page-actions > * { flex: 1 1 100%; display: block; }
+  .kit-page-actions > * > button,
+  .kit-page-actions > button { width: 100%; }
+}
