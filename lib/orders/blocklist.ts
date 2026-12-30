@@ -11,11 +11,11 @@ export type BlockAction = "block" | "unblock" | "spam" | "unspam";
 export const ACTION_LABEL: Record<BlockAction, string> = {
   block: "حظر رقم العميل",
   unblock: "فك حظر الرقم",
-  spam: "الإبلاغ إنه spam",
+  spam: "الإبلاغ إنه سبام",
   unspam: "إلغاء الإبلاغ",
 };
 
-export const SPAM_LABEL = "spam";
+export const SPAM_LABEL = "سبام";
 export const BLOCKED_LABEL = "محظور";
 
 /**

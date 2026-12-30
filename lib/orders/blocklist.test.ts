@@ -32,7 +32,7 @@ describe("the buttons", () => {
   it("names each action in the reference's words", () => {
     expect(ACTION_LABEL.block).toBe("حظر رقم العميل");
     expect(ACTION_LABEL.unblock).toBe("فك حظر الرقم");
-    expect(ACTION_LABEL.spam).toBe("الإبلاغ إنه spam");
+    expect(ACTION_LABEL.spam).toBe("الإبلاغ إنه سبام");
     expect(ACTION_LABEL.unspam).toBe("إلغاء الإبلاغ");
   });
 });

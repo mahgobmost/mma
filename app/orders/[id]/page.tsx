@@ -252,8 +252,8 @@ function OrderPage() {
           : action === "unblock"
             ? "الحظر اتشال عن الرقم."
             : action === "spam"
-              ? "الأوردر اتعلّم spam."
-              : "علامة spam اتشالت.",
+              ? "الأوردر اتعلّم سبام."
+              : "علامة السبام اتشالت.",
       );
       await load();
     } catch (caught) {
@@ -331,7 +331,7 @@ function OrderPage() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <WhatsIcon /> التاكيد عبر واتساب
+                    <WhatsIcon /> التأكيد عبر واتساب
                   </a>
                 </div>
 
@@ -719,6 +719,10 @@ const DETAIL_CSS = `
 }
 @media (max-width: 1100px) {
   .eo-d-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  /* The five-bar meter reads as a broken dashed line at this width, so the words carry it alone. */
+  .eo-d-dashes { display: none; }
 }
 `;
 
