@@ -61,7 +61,7 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
       // these screens; the other twelve can wait until she does.
       prefetch={false}
       className="block rounded-xl px-3 py-2 text-sm transition-colors"
-      style={active ? { background: "var(--tint, #eef2ee)", fontWeight: 700, color: "var(--accent, #1f3b2c)" } : { color: "#111111" }}
+      style={active ? { background: "var(--sidebar-accent, #ffffff12)", fontWeight: 700, color: "var(--sidebar-accent-foreground, #ffffff)" } : { color: "var(--sidebar-foreground, #d5d8dc)" }}
     >
       {item.label}
     </Link>
@@ -82,19 +82,19 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
 
   const rail = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col gap-6 p-4">
-      <Link href="/dashboard/" prefetch={false} className="px-3 text-base font-extrabold tracking-tight">{PRODUCT_NAME}</Link>
+      <Link href="/dashboard/" prefetch={false} className="px-3 text-base font-extrabold tracking-tight" style={{ color: "var(--sidebar-accent-foreground, #ffffff)" }}>{PRODUCT_NAME}</Link>
       <nav aria-label="التنقل الرئيسي" className="flex flex-col gap-1">
         {STAGES.map((item) => <RailLink key={item.href} item={item} active={isStage(pathname, item.href)} onClick={onNavigate} />)}
       </nav>
-      <div className="mt-2 border-t border-line pt-4">
-        <p className="mb-2 px-3 text-[11px] font-semibold text-muted">الحساب</p>
+      <div className="mt-2 pt-4" style={{ borderTop: "1px solid var(--sidebar-border, #ffffff17)" }}>
+        <p className="mb-2 px-3 text-[11px] font-semibold" style={{ color: "var(--sidebar-foreground, #d5d8dc)", opacity: 0.6 }}>الحساب</p>
         <nav className="flex flex-col gap-1" aria-label="الإعدادات">
           {SETTINGS.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
         </nav>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 px-3">
         <ThemeToggle variant="inline" />
-        <button onClick={signOut} className="btn btn-quiet">خروج</button>
+        <button onClick={signOut} className="btn btn-quiet" style={{ color: "var(--sidebar-foreground, #d5d8dc)", borderColor: "var(--sidebar-border, #ffffff17)" }}>خروج</button>
       </div>
     </div>
   );
@@ -116,7 +116,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       }
     >
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-l border-line bg-white lg:block" style={{ borderLeftWidth: 1 }}>
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block" style={{ borderLeftWidth: 1, background: "var(--sidebar, #070a10)", borderLeft: "1px solid var(--sidebar-border, #ffffff17)" }}>
           {rail()}
         </aside>
 
@@ -157,7 +157,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0" style={{ background: "rgba(0,0,0,.45)" }} onClick={() => setOpen(false)} />
-          <aside className="absolute right-0 top-0 h-full w-72 bg-white shadow-xl">
+          <aside className="absolute right-0 top-0 h-full w-72 shadow-xl" style={{ background: "var(--sidebar, #070a10)" }}>
             {rail(() => setOpen(false))}
           </aside>
         </div>
