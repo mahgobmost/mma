@@ -11,7 +11,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
-import { REQUIRED_FIELD_COUNT } from "@/lib/brand/required-fields";
+import { REQUIRED_FIELDS, REQUIRED_FIELD_COUNT } from "@/lib/brand/required-fields";
 import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
 import { BrainEditor } from "@/components/brain-editor";
@@ -133,6 +133,7 @@ function BrandBrain() {
   // The link to the next stage appears when the brain can actually run, not before: a button that
   // opens a screen saying "nothing here yet" is worse than no button.
   const [brainCount, setBrainCount] = useState<number | null>(null);
+  const [missingRequired, setMissingRequired] = useState<string[]>([]);
   const projectId = params.get("id") ?? "";
   const [project, setProject] = useState<Project | null>(null);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -167,17 +168,38 @@ function BrandBrain() {
     else setProposals((propRes.data ?? []) as Proposal[]);
   }, [projectId, showAuto]);
 
-  useEffect(() => {
+  // The count that decides whether the run can start. It used to be read once, on mount, so approving
+  // fields never moved it: the screen kept saying «لسه ١٤ حقل» after the fields were written.
+  const refreshCount = useCallback(async () => {
     if (!projectId) return;
-    let live = true;
-    void supabase()
-      .from("brand_brain_fields")
-      .select("id", { count: "exact", head: true })
-      .eq("project_id", projectId)
-      .is("deleted_at", null)
-      .then(({ count }) => { if (live) setBrainCount(count ?? 0); });
-    return () => { live = false; };
+    const [total, filled] = await Promise.all([
+      supabase()
+        .from("brand_brain_fields")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", projectId)
+        .is("deleted_at", null),
+      supabase()
+        .from("brand_brain_fields")
+        .select("section_key,field_key,value")
+        .eq("project_id", projectId)
+        .is("deleted_at", null),
+    ]);
+    setBrainCount(total.count ?? 0);
+    const present = new Set(
+      ((filled.data ?? []) as { section_key: string; field_key: string; value: unknown }[])
+        .filter((row) => row.value !== null && String(row.value ?? "").trim() !== "" && String(row.value) !== "[]" && String(row.value) !== "{}")
+        .map((row) => `${row.section_key}.${row.field_key}`),
+    );
+    setMissingRequired(REQUIRED_FIELDS.filter((item) => !present.has(item.field)).map((item) => item.label));
   }, [projectId]);
+
+  useEffect(() => { void refreshCount(); }, [refreshCount]);
+
+  useEffect(() => {
+    const onFocus = () => void refreshCount();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refreshCount]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -259,6 +281,7 @@ function BrandBrain() {
           : `اتسحب من الصفحة ${body.written} مقترح. ${body.missing} حقل الصفحة مش بتقوله — مكتوبين تحت.`,
       );
       await load();
+      void refreshCount();
     } catch (failure) {
       // A thrown fetch (offline, HTML error page, timeout) used to leave the form exactly as it was,
       // with no line anywhere: it read as «the button does nothing». It says what happened instead.
@@ -293,6 +316,7 @@ function BrandBrain() {
       const { error: statusError } = await sb.from("brand_brain_proposals").update({ status: "approved" }).eq("id", proposal.id);
       if (statusError) setError(statusError.message);
       setProposals((current) => current.filter((p) => p.id !== proposal.id));
+      void refreshCount();
     } finally {
       setBusy(null);
     }
@@ -314,6 +338,7 @@ function BrandBrain() {
       await approve(proposal, auto.includes(proposal) ? "auto" : "owner");
     }
     setBusy(null);
+    void refreshCount();
     setNotice(`اتعمد ${pending.length} مقترح: ${auto.length} بقاعدة «مصدره صفحته» و${pending.length - auto.length} بقرارك انت (مصدرهم مش الصفحة).`);
   }
 
@@ -338,7 +363,14 @@ function BrandBrain() {
           brainCount !== null && brainCount >= REQUIRED_FIELD_COUNT ? (
             <Button onClick={() => router.push(`/run/?id=${projectId}`)}>اعملي المحتوى</Button>
           ) : brainCount !== null ? (
-            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{`لسه ${Math.max(0, REQUIRED_FIELD_COUNT - brainCount)} حقل قبل ما التشغيل ينفع`}</span>
+            <span
+              style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", minWidth: 0, lineHeight: 1.7 }}
+              title={missingRequired.length ? `الناقص: ${missingRequired.join(" · ")}` : undefined}
+            >
+              {missingRequired.length
+                ? `لسه ${missingRequired.length} حقل قبل ما التشغيل ينفع: ${missingRequired.slice(0, 4).join(" · ")}${missingRequired.length > 4 ? ` و${missingRequired.length - 4} كمان` : ""}`
+                : "البرين كامل — التشغيل ينفع يبدأ"}
+            </span>
           ) : null
         }
       />
