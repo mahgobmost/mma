@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -60,7 +61,7 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
       // these screens; the other twelve can wait until she does.
       prefetch={false}
       className="block rounded-xl px-3 py-2 text-sm transition-colors"
-      style={active ? { background: "var(--soft, #f3f4f6)", fontWeight: 700 } : undefined}
+      style={active ? { background: "var(--tint, #eef2ee)", fontWeight: 700, color: "var(--accent, #1f3b2c)" } : { color: "#111111" }}
     >
       {item.label}
     </Link>
@@ -99,26 +100,40 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   );
 
   return (
-    <div className="min-h-screen" style={{ background: "var(--page, #f7f8fa)" }}>
+    <div
+      className="min-h-screen"
+      style={
+        {
+          // One accent for the whole product, set once here: every screen inherits it, so the
+          // dashboard and the storefront read as the same brand instead of two.
+          "--accent": "#1f3b2c",
+          "--tint": "#eef2ee",
+          "--page": "#fbfaf8",
+          "--soft": "#f4f2ee",
+          background: "var(--page)",
+          color: "#111111",
+        } as CSSProperties
+      }
+    >
       <div className="mx-auto flex w-full max-w-[1400px]">
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-l border-line bg-white lg:block" style={{ borderLeftWidth: 1 }}>
           {rail()}
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 px-4 py-3 sm:px-6" style={{ background: "#111827", color: "#fff" }}>
+          <header className="sticky top-0 z-20 px-4 py-4 sm:px-6" style={{ background: "#fff", color: "#111111", borderBottom: "1px solid #e7e3dc" }}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <button
                   className="rounded-lg border px-2 py-1 text-sm lg:hidden"
-                  style={{ borderColor: "rgba(255,255,255,.28)" }}
+                  style={{ borderColor: "#e7e3dc", color: "#111111" }}
                   aria-label="افتح القائمة"
                   onClick={() => setOpen(true)}
                 >
                   ☰
                 </button>
                 <h1
-                  className="text-lg font-bold"
+                  className="text-xl font-extrabold tracking-tight sm:text-2xl"
                   // Two lines, then a cut. One line with an ellipsis turned a page name into
                   // «البراند برين — …uct» on a phone, which tells the reader nothing.
                   style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}
