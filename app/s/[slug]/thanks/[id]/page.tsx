@@ -5,12 +5,14 @@
 // that leaks names and phone numbers. A cancelled or unknown order says so plainly instead of
 // congratulating the customer on an order that is not going to ship.
 import { egp } from "../../../../../lib/store/money";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
+import { storeMeta, withBrand } from "../../../metadata";
 import { storePath } from "../../../../../lib/store/slice";
 import { orderChatLink } from "../../../../../lib/store/whatsapp";
 import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
@@ -18,6 +20,14 @@ import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/
 import { StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
+  const { slug, id } = await params;
+  const meta = await storeMeta(slug);
+  // The order number, not the customer's name: a tab and a shared link must not carry a person's name.
+  return { title: withBrand(`أوردر #${id.slice(0, 8)}`, meta.brand), description: `${meta.brand} — ${"تم تسجيل أوردرك، والدفع عند الاستلام."}` };
+}
+
 
 type Order = {
   id: string;
