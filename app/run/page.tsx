@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { requiresApprovalAfter } from "@/lib/runs/state-machine";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Project = { id: string; product_name: string; country: string; status: string };
 type Run = { id: string; mode: string; status: string; started_at: string | null; finished_at: string | null; cost_usd: number; created_at: string };
@@ -226,7 +227,7 @@ function Runs() {
     const pRes = await sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle();
     // Without the project row the screen loses its title and its gates, so a failed read is an error
     // on the page, not a project that quietly is not there.
-    if (pRes.error) setError(pRes.error.message);
+    if (pRes.error) setError(humanError(pRes.error));
     setProject((pRes.data as Project) ?? null);
 
     const bRes = await sb.from("brand_brain_fields").select("id", { count: "exact", head: true })
@@ -240,7 +241,7 @@ function Runs() {
       // The run tables arrive with migration 0008. Until it is applied this page
       // must say so plainly instead of showing a database error.
       if (/does not exist|schema cache|relation/i.test(rRes.error.message)) setNotApplied(true);
-      else setError(rRes.error.message);
+      else setError(humanError(rRes.error));
       setLoading(false);
       return;
     }
@@ -250,7 +251,7 @@ function Runs() {
     if (latest) {
       const sRes = await sb.from("run_stages").select("id,stage_no,agent_key,status,score,rounds,started_at,finished_at")
         .eq("run_id", latest.id).order("stage_no");
-      if (sRes.error) setError(sRes.error.message);
+      if (sRes.error) setError(humanError(sRes.error));
       const stageRows = (sRes.data ?? []) as Stage[];
       const orderedRows = [...stageRows].sort((a, b) => a.stage_no - b.stage_no);
       setStageOrder(Object.fromEntries(orderedRows.map((row, index) => [row.stage_no, index + 1])));

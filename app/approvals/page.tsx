@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Button, EmptyState, PageHeader, Skeleton, Table, Tabs } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Approval = {
   id: string;
@@ -53,7 +54,7 @@ function Approvals() {
       .select("id,type,status,payload,created_at,decided_at,project_id,projects(product_name)")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) setError(error.message);
+    if (error) setError(humanError(error));
     setRows((data ?? []) as unknown as Approval[]);
     setLoading(false);
   }, []);
@@ -67,18 +68,18 @@ function Approvals() {
       .from("approvals")
       .update({ status, decided_at: new Date().toISOString() })
       .eq("id", id);
-    if (error) { setError(error.message); return; }
+    if (error) { setError(humanError(error)); return; }
     // A run paused at the gate stays paused until somebody decides, so the decision is
     // what moves it: approved lets the chain go on, rejected sends the gated stage back
     // for a retry. Either way the run is never left stopped with no way forward.
     const runId = typeof row?.payload?.run_id === "string" ? row.payload.run_id : null;
     if (runId) {
       const resumed = await supabase().from("runs").update({ status: "running", finished_at: null }).eq("id", runId);
-      if (resumed.error) { setError(resumed.error.message); return; }
+      if (resumed.error) { setError(humanError(resumed.error)); return; }
       const stageNo = typeof row?.payload?.stage_no === "number" ? row.payload.stage_no : null;
       if (status === "rejected" && stageNo !== null) {
         const back = await supabase().from("run_stages").update({ status: "rejected" }).eq("run_id", runId).eq("stage_no", stageNo);
-        if (back.error) { setError(back.error.message); return; }
+        if (back.error) { setError(humanError(back.error)); return; }
       }
     }
     setNotice(status === "approved" ? "اتعمد الطلب، والتشغيل كمّل من المرحلة اللي بعدها." : "اترفض الطلب، والمرحلة رجعت لإعادة التشغيل.");

@@ -10,6 +10,7 @@ import { fieldLabel } from "@/lib/brand-brain/labels";
 import { toArabicDigits } from "@/lib/text/digits";
 import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui/kit";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 /** What a stored value says when it is not a string: words, not a serialised object. */
 function readableValue(value: unknown): string {
@@ -56,7 +57,7 @@ function Generate() {
       .in("tag", ["INFERENCE", "ASSUMPTION"])
       .is("deleted_at", null)
       .limit(200);
-    if (readError) { setError(readError.message); setLoading(false); return; }
+    if (readError) { setError(humanError(readError)); setLoading(false); return; }
     setRows(((data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string; source: string | null }>).map((r) => ({
       field: `${r.section_key}.${r.field_key}`,
       value: readableValue(r.value),
@@ -104,7 +105,7 @@ function Generate() {
         p_reason: "المالك عدّل قيمة مولّدة",
         p_author: "owner",
       });
-      if (writeError) { setError(writeError.message); return; }
+      if (writeError) { setError(humanWriteError(writeError)); return; }
       setNote(`اتعدّل: ${fieldLabel(field)}.`);
       setEdits((current) => ({ ...current, [field]: "" }));
       await load();

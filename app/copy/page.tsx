@@ -8,6 +8,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } 
 import { toArabicDigits } from "@/lib/text/digits";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
+import { humanError } from "@/lib/ui/error-text";
 
 type Row = { id: string; hook: string; body: string; cta: string; core_promise: string | null; violations: string[]; channel: string; created_at: string; framework?: string | null; angle?: string | null; hook_type?: string | null };
 
@@ -32,7 +33,7 @@ function Copies() {
       .eq("project_id", projectId)
       .order("created_at", { ascending: false })
       .limit(1000);
-    if (readError) { setError(readError.message); setLoading(false); return; }
+    if (readError) { setError(humanError(readError)); setLoading(false); return; }
     setRows((data ?? []) as Row[]);
     setLoading(false);
   }, [projectId]);
@@ -116,12 +117,12 @@ function Copies() {
       const res = await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, want }) });
       const body = (await res.json()) as { ok?: boolean; job?: Job; code?: string; message?: string };
       if (!res.ok || !body.ok || !body.job) {
-        setError(body.message ?? `الطابور مش متاح (${res.status}).`);
+        setError(humanError(body.message, "الطابور مش متاح دلوقتي — جرّب تاني."));
         return;
       }
       await followJob(body.job);
     } catch (failure) {
-      setError(failure instanceof Error ? `النداء وقف: ${failure.message}` : "النداء وقف — مفيش رد من السيرفر.");
+      setError(humanError(failure, "النداء وقف — مفيش رد من السيرفر."));
     } finally {
       setProgress(null);
       setBusy(false);

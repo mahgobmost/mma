@@ -9,6 +9,7 @@ import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/ac
 import { advance, type Cadence } from "@/lib/jobs/schedule";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Row = {
   id: string;
@@ -68,7 +69,7 @@ function SchedulesPage() {
     setLoading(true);
     const sb = supabase();
     const read = await sb.from("schedules").select("id,kind,cadence,enabled,next_run_at,last_run_at,timezone").order("next_run_at", { ascending: true }).limit(100);
-    if (read.error) setError(read.error.message);
+    if (read.error) setError(humanError(read.error));
     else setRows((read.data ?? []) as Row[]);
     setLoading(false);
   }, []);
@@ -102,7 +103,7 @@ function SchedulesPage() {
       created_by: userId,
     });
     setBusy(false);
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else {
       setNote("الجدول اتضاف.");
       void load();
@@ -113,7 +114,7 @@ function SchedulesPage() {
     setError(null);
     const sb = supabase();
     const write = await sb.from("schedules").update({ enabled: !row.enabled }).eq("id", row.id);
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else {
       setNote(row.enabled ? "الجدول اتوقّف." : "الجدول اشتغل.");
       void load();

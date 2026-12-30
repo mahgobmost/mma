@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { ALL_FIELDS } from "@/lib/brand-brain/catalog";
 import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Step = { key: string; title: string; done: boolean; detail: string; href: string };
 
@@ -27,7 +28,7 @@ function OnboardingPage() {
     const sb = supabase();
     const projects = await sb.from("projects").select("id,product_name").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (projects.error) {
-      setError(projects.error.message);
+      setError(humanError(projects.error));
       return;
     }
     const projectId = (projects.data as { id: string } | null)?.id ?? null;

@@ -11,6 +11,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, T
 import { supabase } from "@/lib/supabase";
 import { MIN_IMPRESSIONS_PER_VARIANT, scoreExperiment, type Variant } from "@/lib/ab/score";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Experiment = {
   id: string;
@@ -69,12 +70,12 @@ function ExperimentsPage() {
     const sb = supabase();
     const base = sb.from("experiments").select("id,project_id,name,hypothesis,metric,status,winner_label,decision_note,decided_at,created_at").is("deleted_at", null).order("created_at", { ascending: false }).limit(100);
     const rows = id ? await base.eq("project_id", id) : await base;
-    if (rows.error) setError(rows.error.message);
+    if (rows.error) setError(humanError(rows.error));
     const list = (rows.data ?? []) as Experiment[];
     setExperiments(list);
     if (list.length) {
       const vs = await sb.from("experiment_variants").select("id,experiment_id,label,content,impressions,conversions").in("experiment_id", list.map((row) => row.id)).limit(500);
-      if (vs.error) setError(vs.error.message);
+      if (vs.error) setError(humanError(vs.error));
       setVariants((vs.data ?? []) as VariantRow[]);
     } else {
       setVariants([]);
@@ -115,7 +116,7 @@ function ExperimentsPage() {
     setError(null);
     const { error: writeError } = await supabase().from("experiments").insert({ project_id: projectId, name: draft.name.trim(), hypothesis: draft.hypothesis.trim() || null });
     setBusy(false);
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else {
       setNote("التجربة اتسجلت كمسودة.");
       setDraft({ name: "", hypothesis: "" });
@@ -130,7 +131,7 @@ function ExperimentsPage() {
       return;
     }
     const { error: writeError } = await supabase().from("experiment_variants").insert({ experiment_id: experimentId, label: entry.label.trim(), content: entry.content.trim() });
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else {
       setVariantDraft((current) => ({ ...current, [experimentId]: { label: "", content: "" } }));
       void load();
@@ -147,7 +148,7 @@ function ExperimentsPage() {
       return;
     }
     const { error: writeError } = await supabase().from("experiment_variants").update({ impressions, conversions }).eq("id", variant.id);
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else void load();
   }
 
@@ -161,7 +162,7 @@ function ExperimentsPage() {
       .from("experiments")
       .update({ status: "decided", winner_label: verdict.winner, decision_note: verdict.detail, decided_at: new Date().toISOString() })
       .eq("id", experiment.id);
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else {
       setNote(`اتحسمت: ${verdict.winner}`);
       void load();

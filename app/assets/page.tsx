@@ -9,6 +9,7 @@ import { ASSET_KINDS, assetProblems, assetStats, kindFromMime, latestByLineage, 
 import { Stat } from "@/components/ui";
 import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 // What each stored kind is called on screen. The row keeps its own key.
 const KIND_LABEL: Record<string, string> = {
@@ -33,7 +34,7 @@ function AssetsPage() {
     const sb = supabase();
     const query = sb.from("project_assets").select("id,project_id,kind,name,url,mime,byte_size,version,parent_asset_id,created_at,deleted_at").order("created_at", { ascending: false }).limit(200);
     const rows = id ? await query.eq("project_id", id) : await query;
-    if (rows.error) setError(rows.error.message);
+    if (rows.error) setError(humanError(rows.error));
     setAssets((rows.data ?? []) as Asset[]);
 
     const [outputs, runs, brain, agents] = await Promise.all([
@@ -93,7 +94,7 @@ function AssetsPage() {
     });
     setBusy(false);
     if (write.error) {
-      setError(write.error.message);
+      setError(humanWriteError(write.error));
       return;
     }
     setNote(parent ? `نسخة ${toArabicDigits(String(version.version))} اتضافت.` : "الملف اتضاف.");

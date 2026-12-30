@@ -8,6 +8,7 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Table, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Case = { id: string; kind: string; name: string; input: string; expectations: unknown };
 type Run = { case_id: string; score: number | null; passed: boolean | null; created_at: string };
@@ -46,8 +47,8 @@ function Benchmarks() {
       sb.from("benchmark_cases").select("id,kind,name,input,expectations").order("created_at", { ascending: false }).limit(50),
       sb.from("benchmark_runs").select("case_id,score,passed,created_at").order("created_at", { ascending: false }).limit(100),
     ]);
-    if (cRes.error) setError(cRes.error.message); else setCases((cRes.data ?? []) as Case[]);
-    if (rRes.error) setError(rRes.error.message); else setRuns((rRes.data ?? []) as Run[]);
+    if (cRes.error) setError(humanError(cRes.error)); else setCases((cRes.data ?? []) as Case[]);
+    if (rRes.error) setError(humanError(rRes.error)); else setRuns((rRes.data ?? []) as Run[]);
     setLoading(false);
   }, []);
 
@@ -73,7 +74,7 @@ function Benchmarks() {
       expectations,
       created_by: session.session?.user.id ?? null,
     });
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else { setDraft({ ...draft, name: "", input: "", contains: "" }); await load(); }
     setBusy(null);
   }

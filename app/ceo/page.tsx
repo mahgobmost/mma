@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { buildCeoWidgets, lightSummary, type OrderRow, type StageRow, type Widget } from "@/lib/dashboard/ceo";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 const LIGHT: Record<Widget["state"], { tone: "success" | "warning" | "error" | "neutral"; label: string }> = {
   green: { tone: "success", label: "تمام" },
@@ -53,12 +54,12 @@ function CeoPage() {
       (brain as { error: { message: string } | null }).error ??
       (runs as { error: { message: string } | null }).error ??
       (catalog as { error: { message: string } | null }).error;
-    if (first) setError(first.message);
+    if (first) setError(humanError(first));
     const runIds = ((runs as { data: { id: string }[] | null }).data ?? []).map((r) => r.id);
     const stages = runIds.length
       ? await sb.from("run_stages").select("status").in("run_id", runIds).limit(500)
       : { data: [] as StageRow[], error: null };
-    if (stages.error) setError(stages.error.message);
+    if (stages.error) setError(humanError(stages.error));
     const brainMap: Record<string, unknown> = {};
     for (const row of ((brain as { data: { section_key: string; field_key: string; value: unknown }[] | null }).data ?? [])) {
       brainMap[`${row.section_key}.${row.field_key}`] = row.value;

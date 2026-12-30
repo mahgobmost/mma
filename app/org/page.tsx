@@ -9,6 +9,7 @@ import { budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProble
 import { Stat } from "@/components/ui";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Org = { id: string; name: string };
 
@@ -29,7 +30,7 @@ function OrgPage() {
     const sb = supabase();
     const orgs = await sb.from("organizations").select("id,name").order("created_at", { ascending: true }).limit(1).maybeSingle();
     if (orgs.error) {
-      setError(orgs.error.message);
+      setError(humanError(orgs.error));
       return;
     }
     if (!orgs.data) return;
@@ -39,8 +40,8 @@ function OrgPage() {
       sb.from("organization_settings").select("organization_id,ai_model_deep,ai_model_cheap,monthly_token_budget,tokens_used,templates").eq("organization_id", found.id).maybeSingle(),
       sb.from("organization_api_keys").select("id,label,prefix,created_at,last_used_at,revoked_at").eq("organization_id", found.id).order("created_at", { ascending: false }).limit(50),
     ]);
-    if (row.error) setError(row.error.message);
-    if (keysRead.error) setError(keysRead.error.message);
+    if (row.error) setError(humanError(row.error));
+    if (keysRead.error) setError(humanError(keysRead.error));
     setSettings((row.data as OrgSettings) ?? { organization_id: found.id, templates: [] });
     setKeys((keysRead.data ?? []) as ApiKey[]);
   }, []);
@@ -69,7 +70,7 @@ function OrgPage() {
       updated_at: new Date().toISOString(),
     });
     setBusy(false);
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else setNote("الإعدادات اتحفظت.");
   };
 
@@ -85,7 +86,7 @@ function OrgPage() {
     const write = await sb.from("organization_api_keys").insert({ organization_id: org.id, label: label.trim(), prefix: keyPrefix(key), hash: await hashKey(key) });
     setBusy(false);
     if (write.error) {
-      setError(write.error.message);
+      setError(humanWriteError(write.error));
       return;
     }
     setFreshKey(key);
@@ -97,7 +98,7 @@ function OrgPage() {
   const revoke = async (key: ApiKey) => {
     const sb = supabase();
     const write = await sb.from("organization_api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", key.id);
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else {
       setNote("المفتاح اتلغى.");
       void load();

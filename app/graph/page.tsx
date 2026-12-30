@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { buildBrainGraph, graphStats } from "@/lib/graph/brain";
 import { buildEntityGraph, entityStats, kindLabel, linksToEdges } from "@/lib/graph/entities";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Row = { section_key: string; field_key: string; item_key: string | null; value: unknown; tag: string | null; source?: string | null };
 type Project = { id: string; product_name: string };
@@ -36,7 +37,7 @@ function Graph() {
     if (!p.data) { setError("المشروع ده مش موجود أو مش من حقك تشوفه."); setLoading(false); return; }
     setProject(p.data as Project);
     const f = await sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source").eq("project_id", (p.data as Project).id);
-    if (f.error) { setError(f.error.message); setLoading(false); return; }
+    if (f.error) { setError(humanError(f.error)); setLoading(false); return; }
     setRows((f.data ?? []) as Row[]);
     const outputs = await sb.from("stage_outputs").select("body").eq("project_id", (p.data as Project).id).limit(200);
     if (!outputs.error) {

@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Run = { id: string; prompt_text: string; model: string; output_text: string | null; tokens_out: number | null; duration_ms: number | null; created_at: string };
 
@@ -30,7 +31,7 @@ function Playground() {
       .select("id,prompt_text,model,output_text,tokens_out,duration_ms,created_at")
       .order("created_at", { ascending: false })
       .limit(20);
-    if (readError) setError(readError.message);
+    if (readError) setError(humanError(readError));
     else setRuns((data ?? []) as Run[]);
     setLoading(false);
   }, []);

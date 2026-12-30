@@ -13,6 +13,7 @@ import { rejectionReason, stageStatusLabel } from "@/lib/runs/stage-labels";
 import { spread, type Spread } from "@/lib/runs/spread";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Verdict = { rubric?: string; percent?: number; average?: number; dimensions?: Record<string, number>; notes?: string[]; judged?: boolean };
 
@@ -109,7 +110,7 @@ function RunDetail() {
     const sb = supabase();
     const runRead = await sb.from("runs").select("id,status,started_at,finished_at,project_id").eq("id", id).maybeSingle();
     if (runRead.error) {
-      setError(runRead.error.message);
+      setError(humanError(runRead.error));
       setLoading(false);
       return;
     }
@@ -119,7 +120,7 @@ function RunDetail() {
       .select("id,stage_no,agent_key,status,score,judge,rounds,tokens_in,tokens_out,started_at,finished_at,last_error")
       .eq("run_id", id)
       .order("stage_no");
-    if (stageRead.error) setError(stageRead.error.message);
+    if (stageRead.error) setError(humanError(stageRead.error));
     const stageRows = (stageRead.data ?? []) as Stage[];
     setStages(stageRows);
     if (stageRows.length) {

@@ -17,6 +17,7 @@ import { sectionPad } from "../../../lib/store/themes";
 import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
+import HeroSlider, { type HeroSlide } from "../../../components/store/hero-slider";
 import { StoreSections } from "../../../components/store/sections";
 import { ProductImage } from "../../../components/store/product-image";
 import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
@@ -61,6 +62,43 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const heroLine = rows.length
     ? `${rows.length} منتج متاح · الدفع عند الاستلام · ${free ? "شحن مجاني" : places.length ? `شحن لـ${places.length} محافظة${cheapest === null ? "" : ` من ${cheapest} ج.م`}` : "شحن لكل المحافظات"}`
     : "المنتجات هتظهر هنا أول ما تتزامن من المتجر.";
+  // The opening band: the slides the merchant wrote in her page options, or — when she wrote none — the
+  // products she actually holds, with their own pictures and prices. A shop with one picture gets the
+  // plain band, not a carousel with a single frame.
+  const written = Array.isArray((store.body?.options as { slides?: unknown } | undefined)?.slides)
+    ? ((store.body?.options as { slides: Array<Record<string, unknown>> }).slides ?? [])
+    : [];
+  const configured: HeroSlide[] = written
+    .map((item) => {
+      const image = typeof item.image === "string" ? item.image.trim() : "";
+      const title = typeof item.title === "string" ? item.title.trim() : "";
+      if (!image || !title) return null;
+      const href = typeof item.href === "string" && item.href.trim() ? item.href.trim() : storePath(slug);
+      return {
+        image,
+        title,
+        line: typeof item.line === "string" && item.line.trim() ? item.line.trim() : null,
+        href: href.startsWith("/") || href.startsWith("http") ? href : storePath(slug, href),
+        label: typeof item.label === "string" && item.label.trim() ? item.label.trim() : "اشتري دلوقتي",
+      };
+    })
+    .filter((item): item is HeroSlide => item !== null)
+    .slice(0, 6);
+  const fromProducts: HeroSlide[] = rows
+    .filter((product) => Boolean(product.image_url))
+    .slice(0, 3)
+    .map((product) => {
+      const shown = shownPrice(product);
+      return {
+        image: product.image_url as string,
+        title: product.name,
+        line: shown === null ? null : `${egp(shown, product.currency ?? "ج.م")} · الدفع عند الاستلام`,
+        href: storePath(slug, `p/${product.id}`),
+        label: "اشتري دلوقتي",
+      };
+    });
+  const slides: HeroSlide[] = configured.length ? configured : fromProducts;
+
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
   const faqs = storeFaqs(sectionInput);
@@ -72,7 +110,11 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
-      <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
+      {slides.length > 1 ? (
+        <HeroSlider slides={slides} theme={theme} eyebrow={brand} />
+      ) : (
+        <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
+      )}
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The opening screen, in the composition this theme asks for. It sits outside <main> so a
             band theme can run edge to edge instead of floating in white strips. */}

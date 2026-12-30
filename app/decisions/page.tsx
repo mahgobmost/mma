@@ -15,6 +15,7 @@ import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine"
 import { ladderLine, priceLadder } from "@/lib/profit/optimize";
 import { planExperiment, planLine } from "@/lib/growth/plan";
 import { decide, decisionLine, type Option } from "@/lib/decisions/engine";
+import { humanError } from "@/lib/ui/error-text";
 
 type DraftOption = { key: string; label: string; cost: string; value: string; probability: string; source: string };
 
@@ -60,7 +61,7 @@ function DecisionsPage() {
       id ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
-    if (firstError) setError(firstError.message);
+    if (firstError) setError(humanError(firstError));
     setOrders((orderRows.data ?? []) as CodOrder[]);
     const products = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []).find((row) => row.field_key === "products")?.value;
     const rows = Array.isArray(products) ? products.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object") : [];

@@ -20,6 +20,7 @@ import {
 } from "@/lib/runs/reasoning";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 const KIND_LABEL: Record<TreeNodeKind, string> = {
   goal: "الهدف",
@@ -77,7 +78,7 @@ function ReasoningPage() {
     const sb = supabase();
     const run = await sb.from("runs").select("id,project_id").eq("project_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (run.error) {
-      setError(run.error.message);
+      setError(humanError(run.error));
       setLoading(false);
       return;
     }
@@ -88,7 +89,7 @@ function ReasoningPage() {
     const runId = (run.data as { id: string }).id;
     const rows = await sb.from("run_stages").select("id,stage_no,agent,status").eq("run_id", runId).order("stage_no", { ascending: true });
     if (rows.error) {
-      setError(rows.error.message);
+      setError(humanError(rows.error));
       setLoading(false);
       return;
     }
@@ -96,7 +97,7 @@ function ReasoningPage() {
     const outputs = stageRows.length
       ? await sb.from("stage_outputs").select("run_stage_id,reasoning,claims,assumptions,recommendations,self_score,next_action").in("run_stage_id", stageRows.map((s) => s.id))
       : { data: [], error: null };
-    if (outputs.error) setError(outputs.error.message);
+    if (outputs.error) setError(humanError(outputs.error));
     const byStage = new Map<string, OutputRow>();
     for (const row of ((outputs.data ?? []) as OutputRow[])) byStage.set(row.run_stage_id, row);
     setStages(

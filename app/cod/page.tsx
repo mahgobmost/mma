@@ -11,6 +11,7 @@ import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "@/li
 import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 import { REVENUE_LABELS } from "@/lib/cod/revenue";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type OrderRow = CodOrder & { id: string };
 
@@ -88,7 +89,7 @@ function CodPage() {
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
-    if (firstError) setError(firstError.message);
+    if (firstError) setError(humanError(firstError));
     setOrders((orderRows.data ?? []) as OrderRow[]);
     const productRow = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []).find((row) => row.field_key === "products");
     setNumbers(unitNumbers(productRow?.value));

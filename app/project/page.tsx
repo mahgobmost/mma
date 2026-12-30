@@ -14,7 +14,6 @@ import { supabase } from "@/lib/supabase";
 import {
   completeness,
   isComplete,
-  readableDbError,
   validateWrite,
   TAG_LABELS,
   CONFIDENCE_LABELS,
@@ -24,6 +23,7 @@ import {
   type Tag,
 } from "@/lib/brand-brain/rules";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type FieldDef = { key: string; label: string; type: string; question: string; columns: { key: string; label: string }[] | null };
 type Section = { key: string; label: string; fields: FieldDef[] };
@@ -72,14 +72,14 @@ function BrandBrain() {
       sb.from("brand_brain_field_defs").select("section_key,field_key,label,field_type,missing_question,columns,order_no").order("order_no"),
       sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,confidence,version").eq("project_id", projectId),
     ]);
-    if (pRes.error) setError(readableDbError(pRes.error.message));
+    if (pRes.error) setError(humanError(pRes.error));
     else if (!pRes.data) setError("المشروع مش موجود أو مش من حقك تشوفه.");
     // The catalogue of fields is the screen. A failed read used to leave `defs` empty, so every
     // section rendered with no fields and the completeness read 0% — "the brain is empty" printed
     // for a database that was simply not read.
-    if (defRes.error) setError(readableDbError(defRes.error.message));
-    if (secRes.error) setError(readableDbError(secRes.error.message));
-    if (rowRes.error) setError(readableDbError(rowRes.error.message));
+    if (defRes.error) setError(humanError(defRes.error));
+    if (secRes.error) setError(humanError(secRes.error));
+    if (rowRes.error) setError(humanError(rowRes.error));
     const defs = (defRes.data ?? []) as Array<{ section_key: string; field_key: string; label: string; field_type: string; missing_question: string; columns: { key: string; label: string }[] | null }>;
     const built: Section[] = ((secRes.data ?? []) as Array<{ key: string; label: string }>).map((s) => ({
       key: s.key,
@@ -125,7 +125,7 @@ function BrandBrain() {
     });
     setSaving(null);
     if (writeError) {
-      setError(readableDbError(writeError.message));
+      setError(humanError(writeError));
       if (writeError.message.includes("tag_promotion_requires_approval")) {
         setPromotion({ section: section.key, field: field.key, label: field.label });
       }
@@ -145,7 +145,7 @@ function BrandBrain() {
       status: "pending",
       payload: { field: `${promotion.section}.${promotion.field}.default`, note: `ترقية وسم «${promotion.label}» لحقيقة` },
     });
-    if (writeError) { setError(writeError.message); return; }
+    if (writeError) { setError(humanWriteError(writeError)); return; }
     setNotice("اتسجل طلب الموافقة. افتح شاشة الموافقات واعتمده، وبعدها تقدر ترقّي الوسم.");
     setPromotion(null);
   }

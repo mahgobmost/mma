@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Agent = { id: string; name: string; key: string; order_no: number; is_builtin: boolean };
 
@@ -25,7 +26,7 @@ function Builder() {
       .select("id,name,key,order_no,is_builtin")
       .is("deleted_at", null)
       .order("order_no");
-    if (readError) setError(readError.message); else setAgents((data ?? []) as Agent[]);
+    if (readError) setError(humanError(readError)); else setAgents((data ?? []) as Agent[]);
   }, []);
 
   useEffect(() => { void load(); }, [load]);

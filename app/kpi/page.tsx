@@ -9,6 +9,7 @@ import { isOutputSection } from "@/lib/brand/coverage";
 import { completeness, type FieldRow } from "@/lib/brand-brain/rules";
 import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Run = { id: string; status: string; created_at: string };
 type Stage = { run_id: string; status: string };
@@ -38,14 +39,14 @@ function KpiPage() {
       sb.from("brand_brain_field_defs").select("id", { count: "exact", head: true }),
     ]);
     const first = r.error ?? s.error ?? c.error ?? defs.error;
-    if (first) setError(first.message);
+    if (first) setError(humanError(first));
     setRuns((r.data ?? []) as Run[]);
     setStages((s.data ?? []) as Stage[]);
     setCalls((c.data ?? []) as Call[]);
     let filled = 0;
     if (id) {
       const f = await sb.from("brand_brain_fields").select("id", { count: "exact", head: true }).eq("project_id", id);
-      if (f.error) setError(f.error.message);
+      if (f.error) setError(humanError(f.error));
       filled = f.count ?? 0;
     }
     if (id) {
@@ -64,7 +65,7 @@ function KpiPage() {
       const coverageRead = secRows.error ?? defRows.error ?? fieldRows.error;
       if (coverageRead) {
         setCoverage(null);
-        setError(coverageRead.message);
+        setError(humanError(coverageRead));
       } else {
         const defs = (defRows.data ?? []) as Array<{ section_key: string; field_key: string; label: string }>;
         const sections = ((secRows.data ?? []) as Array<{ key: string; label: string }>).map((section) => ({

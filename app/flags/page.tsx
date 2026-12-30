@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { ENFORCED_FLAGS, flagDetail, flagProblems, resolveAll, unenforced, type Flag, type OrgFlag, type Resolution } from "@/lib/flags/flags";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type FlagRow = Resolution & { id: string };
 
@@ -30,7 +31,7 @@ function FlagsPage() {
       sb.from("feature_flags").select("key,default_enabled,description").order("key"),
       id ? sb.from("organization_flags").select("organization_id,flag_key,enabled,updated_at").eq("organization_id", id) : Promise.resolve({ data: [], error: null }),
     ]);
-    if (all.error) setError(all.error.message);
+    if (all.error) setError(humanError(all.error));
     if ((orgFlags as { error: { message: string } | null }).error) setError((orgFlags as { error: { message: string } }).error.message);
     setFlags((all.data ?? []) as Flag[]);
     setOverrides(((orgFlags as { data: OrgFlag[] | null }).data ?? []) as OrgFlag[]);
@@ -49,7 +50,7 @@ function FlagsPage() {
     setError(null);
     const sb = supabase();
     const write = await sb.from("organization_flags").upsert({ organization_id: orgId, flag_key: key, enabled, updated_at: new Date().toISOString() });
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else {
       setNote(enabled ? "العلم اتفتح للمنظمة." : "العلم اتقفل للمنظمة.");
       void load();
@@ -64,7 +65,7 @@ function FlagsPage() {
     }
     const sb = supabase();
     const write = await sb.from("feature_flags").insert({ key: draft.key.trim(), default_enabled: false, description: draft.description.trim() });
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else {
       setNote("العلم اتسجل — مقفول افتراضيًا.");
       setDraft({ key: "", description: "" });

@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { buildPlan, goalFieldLabels, planErrors, type Plan, type PlanGoal } from "@/lib/plan/plan";
 import { Badge, Banner, Button, Card, Input, PageHeader, Select } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type SavedPlan = { id: string; status: string; goal: Partial<PlanGoal> | null; created_at: string; approved_at: string | null };
 
@@ -48,7 +49,7 @@ function PlanPage() {
       sb.from("project_plans").select("id,status,goal,created_at,approved_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
     ]);
     const first = project.error ?? fields.error ?? plans.error;
-    if (first) setError(first.message);
+    if (first) setError(humanError(first));
     setProduct((project.data as { product_name?: string } | null)?.product_name ?? "");
     const keys = ((fields.data ?? []) as { field_key: string; value: unknown }[])
       .filter((row) => {
@@ -91,7 +92,7 @@ function PlanPage() {
     const project = await sb.from("projects").select("workspace_id,organization_id").eq("id", projectId).maybeSingle();
     if (project.error || !project.data) {
       setBusy(false);
-      setError(project.error?.message ?? "المشروع مش موجود.");
+      setError(project.error ? humanError(project.error) : "المشروع مش موجود.");
       return;
     }
     const row = project.data as { workspace_id: string; organization_id: string | null };
@@ -100,7 +101,7 @@ function PlanPage() {
       const cleared = await sb.from("project_plans").update({ status: "draft" }).eq("project_id", projectId).eq("status", "approved");
       if (cleared.error) {
         setBusy(false);
-        setError(cleared.error.message);
+        setError(humanError(cleared.error));
         return;
       }
     }
@@ -119,7 +120,7 @@ function PlanPage() {
     }).select("id,status,goal,created_at,approved_at").maybeSingle();
     setBusy(false);
     if (insert.error) {
-      setError(insert.error.message);
+      setError(humanWriteError(insert.error));
       return;
     }
     setSaved(insert.data as SavedPlan);

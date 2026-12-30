@@ -10,6 +10,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Ske
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Playbook = { id: string; kind: string; title: string; body: string; status: string };
 type Goal = { id: string; kind: string; statement: string; metric: string | null; target: number | null; status: string };
@@ -55,9 +56,9 @@ function Company() {
       sb.from("playbooks").select("id,kind,title,body,status").order("created_at", { ascending: false }).limit(100),
       sb.from("ceo_memory").select("id,kind,statement,metric,target,status").order("created_at", { ascending: false }).limit(100),
     ]);
-    if (pRes.error) setError(pRes.error.message);
+    if (pRes.error) setError(humanError(pRes.error));
     else setPlaybooks((pRes.data ?? []) as Playbook[]);
-    if (gRes.error) setError(gRes.error.message);
+    if (gRes.error) setError(humanError(gRes.error));
     else setGoals((gRes.data ?? []) as Goal[]);
     setLoading(false);
   }, []);
@@ -79,7 +80,7 @@ function Company() {
       status: "active",
       created_by: session.session?.user.id ?? null,
     });
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else { setNotice("اتحفظ البلايبوك — كل المراحل الجاية هتقراه."); setPb({ ...pb, title: "", body: "" }); await load(); }
     setBusy(false);
   }
@@ -100,7 +101,7 @@ function Company() {
       source: "المالك",
       created_by: session.session?.user.id ?? null,
     });
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else { setNotice("اتحفظ الهدف — كل مرحلة بتقراه وبتقول لو تعارضت معاه."); setGoal({ ...goal, statement: "", metric: "", target: "" }); await load(); }
     setBusy(false);
   }

@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Project = { id: string; product_name: string; country: string | null; website: string | null; created_at: string };
 
@@ -49,7 +50,7 @@ function ProjectsPage() {
       .eq("workspace_id", workspaceId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
-    if (readError) setError(readError.message);
+    if (readError) setError(humanError(readError));
     else setProjects((data ?? []) as Project[]);
   }, []);
 

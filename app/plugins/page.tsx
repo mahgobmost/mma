@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { WIRED_KINDS, pluginProblems, pluginSummary, runnable, type PluginRow } from "@/lib/plugins/registry";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Plugin = { id: string; key: string; name: string; kind: string; description: string | null; enabled: boolean; is_builtin: boolean; config: Record<string, unknown> | null };
 type Run = { id: string; plugin_id: string; ok: boolean; duration_ms: number | null; error_text: string | null; created_at: string };
@@ -34,7 +35,7 @@ function Plugins() {
       sb.from("plugin_runs").select("id,plugin_id,ok,duration_ms,error_text,created_at").order("created_at", { ascending: false }).limit(20),
     ]);
     const first = p.error ?? r.error;
-    if (first) setError(first.message);
+    if (first) setError(humanError(first));
     setPlugins((p.data ?? []) as Plugin[]);
     setRuns((r.data ?? []) as Run[]);
   }, []);
@@ -50,7 +51,7 @@ function Plugins() {
       const res = await fetch("/api/plugins", { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; output?: unknown; error?: string | null; durationMs?: number };
       // The code is for a developer reading logs; the person in front of this screen gets the message.
-      if (!res.ok && body.code !== undefined) { setError(body.message ?? "العملية مامشيتش — جرّب تاني."); await load(); return null; }
+      if (!res.ok && body.code !== undefined) { setError(humanError(body.message, "العملية مامشيتش — جرّب تاني.")); await load(); return null; }
       await load();
       return body;
     } finally {

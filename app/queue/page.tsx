@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { canCancel, kindProblem, JOB_KINDS } from "@/lib/jobs/cancel";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table, Tooltip } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type JobRow = {
   id: string;
@@ -62,7 +63,7 @@ function QueuePage() {
       .select("id,kind,status,priority,attempts,max_attempts,run_after,created_at,last_error")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (rows.error) setError(rows.error.message);
+    if (rows.error) setError(humanError(rows.error));
     else setJobs((rows.data ?? []) as JobRow[]);
     setLoading(false);
   }, []);
@@ -98,7 +99,7 @@ function QueuePage() {
       .in("status", ["queued", "running"]);
     setBusy(false);
     if (write.error) {
-      setError(write.error.message);
+      setError(humanWriteError(write.error));
       return;
     }
     setNote("الشغلانة اتلغت.");

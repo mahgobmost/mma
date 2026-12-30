@@ -10,6 +10,7 @@ import type { Job } from "@/lib/jobs/queue";
 import { BarChart, Stat } from "@/components/ui";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type ModelRow = { model: string; calls: number; tokens: number; failures: number };
 
@@ -29,7 +30,7 @@ function ObsPage() {
       sb.from("jobs").select("id,kind,status,priority,attempts,max_attempts,run_after,created_at").order("created_at", { ascending: false }).limit(500),
     ]);
     const first = callRows.error ?? jobRows.error;
-    if (first) setError(first.message);
+    if (first) setError(humanError(first));
     setCalls((callRows.data ?? []) as Call[]);
     setJobs((jobRows.data ?? []) as Job[]);
     setLoading(false);

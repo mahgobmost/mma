@@ -13,6 +13,7 @@ import { Stat } from "@/components/ui";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { agentLabel } from "@/lib/runs/agent-labels";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Review = {
   id: string;
@@ -52,7 +53,7 @@ function PeersPage() {
     ]);
     if (rows.error) {
       if (/peer_reviews/i.test(rows.error.message) && /does not exist|relation/i.test(rows.error.message)) setNotApplied(true);
-      else setError(rows.error.message);
+      else setError(humanError(rows.error));
     }
     setReviews((rows.data ?? []) as Review[]);
     const runId = (run.data as { id: string } | null)?.id ?? null;

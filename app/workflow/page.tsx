@@ -14,6 +14,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { NODE_KINDS, NODE_TITLES, compileWorkflow, rosterWorkflow, workflowProblems, type NodeKind, type Workflow, type WorkflowNode } from "@/lib/chain/builder";
 import { agentLabel } from "@/lib/runs/agent-labels";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 /** A workflow seeded from the roster carries the agent key as its node label; the canvas says «المرحلة ٨». */
 const shown = (label: string) => ((STAGE_ORDER as readonly string[]).includes(label) ? agentLabel(label) : label);
@@ -37,7 +38,7 @@ function WorkflowPage() {
     const existing = id
       ? await sb.from("workflows").select("id,name,definition,status,updated_at").eq("project_id", id).order("updated_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null, error: null };
-    if (existing.error) setError(existing.error.message);
+    if (existing.error) setError(humanError(existing.error));
     const found = (existing.data ?? null) as Row | null;
     setRow(found);
     setWorkflow(found?.definition?.nodes ? found.definition : rosterWorkflow());
@@ -80,14 +81,14 @@ function WorkflowPage() {
     const sb = supabase();
     const project = await sb.from("projects").select("workspace_id,organization_id").eq("id", projectId).maybeSingle();
     if (project.error || !project.data) {
-      setError(project.error?.message ?? "المشروع مش موجود.");
+      setError(project.error ? humanError(project.error) : "المشروع مش موجود.");
       return;
     }
     const projectRow = project.data as { workspace_id: string; organization_id: string | null };
     if (status === "active") {
       const cleared = await sb.from("workflows").update({ status: "archived" }).eq("project_id", projectId).eq("status", "active");
       if (cleared.error) {
-        setError(cleared.error.message);
+        setError(humanError(cleared.error));
         return;
       }
     }
@@ -104,7 +105,7 @@ function WorkflowPage() {
       ? await sb.from("workflows").update(payload).eq("id", row.id).select("id,name,definition,status,updated_at").maybeSingle()
       : await sb.from("workflows").insert(payload).select("id,name,definition,status,updated_at").maybeSingle();
     if (write.error) {
-      setError(write.error.message);
+      setError(humanWriteError(write.error));
       return;
     }
     setRow(write.data as Row);
