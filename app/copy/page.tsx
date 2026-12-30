@@ -18,6 +18,7 @@ function Copies() {
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [job, setJob] = useState<{ id: string; want: number; done: number; status: string; lastError: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
@@ -38,83 +39,89 @@ function Copies() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // One press writes the whole batch. The route works in windows (about ten copies inside its time
-  // budget and then answers with `remaining`), so the screen keeps asking until the number she typed
-  // is stored — «اضغط تاني» was the screen handing its own job back to her.
+  // One press hands the batch to the queue and then follows it. The row in `jobs` holds the target and
+  // the progress, so closing the tab pauses the batch instead of losing it: reopening this screen finds
+  // the job and continues from the last stored copy. Nothing is written twice — the copy route drops
+  // duplicates — which is what makes a repeated step safe.
+  type Job = { id: string; want: number; done: number; status: "queued" | "running" | "done" | "failed" | "canceled"; lastError: string | null };
+
+  async function tokenNow(): Promise<string | null> {
+    const { data } = await supabase().auth.getSession();
+    return data.session?.access_token ?? null;
+  }
+
+  async function followJob(initial: Job) {
+    let job = initial;
+    setJob(job);
+    let guard = 0;
+    while (job.status === "running" || job.status === "queued") {
+      guard += 1;
+      if (guard > 60) break;
+      setProgress(`بيولّد… ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))}`);
+      // The step does the work; the pause keeps the batch inside the platform's limit.
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      const token = await tokenNow();
+      if (!token) { setError("لازم تسجل دخول الأول."); break; }
+      const res = await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, step: true }) });
+      const text = await res.text();
+      type JobAnswer = { ok?: boolean; job?: Job; code?: string; message?: string };
+      let body: JobAnswer | null = null;
+      try { body = JSON.parse(text) as JobAnswer; } catch { body = null; }
+      if (!body?.ok || !body.job) {
+        // A deploy in flight answers HTML; the row still holds the progress, so a retry resumes.
+        if (guard > 4) { setError(`مقدرناش نكمل (${res.status}) — اللي اتخزن محفوظ، واضغط «كمّلي» تاني.`); break; }
+        continue;
+      }
+      job = body.job;
+      setJob(job);
+    }
+    setProgress(null);
+    await load();
+    if (job.status === "done") {
+      setNote(`خلص ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))} — الملف جاهز للتنزيل.`);
+    } else if (job.status === "failed") {
+      setError(job.lastError ?? "الدفعة وقفت. اللي اتخزن محفوظ.");
+    } else {
+      setNote(`الدفعة ماشية: ${toArabicDigits(String(job.done))} من ${toArabicDigits(String(job.want))} — كمّلي من نفس الزرار.`);
+    }
+  }
+
   async function generate() {
     const want = Math.max(1, Math.floor(Number(count) || 1));
     setBusy(true); setError(null); setNote(null); setProgress(null);
     try {
-      const { data } = await supabase().auth.getSession();
-      const token = data.session?.access_token;
+      const token = await tokenNow();
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
-      let stored = 0;
-      let written = 0;
-      let dropped = 0;
-      let failed = 0;
-      const warnings: string[] = [];
-      let rounds = 0;
-      let emptyRounds = 0;
-      // A ceiling on rounds so a model that keeps failing cannot spin here for ever.
-      while (stored < want && rounds < Math.ceil(want / 5) + 4) {
-        rounds += 1;
-        setProgress(`بيولّد… ${toArabicDigits(String(stored))} من ${toArabicDigits(String(want))}`);
-        const ask = Math.min(10, want - stored);
-        // The platform starts answering 503 after a few back-to-back rounds (measured: rounds 5-10 of a
-        // hundred-copy request). A short pause between rounds keeps the batch inside the limit, and the
-        // pause is visible as progress rather than a frozen button.
-        if (rounds > 1) await new Promise((resolve) => setTimeout(resolve, 2500));
-        const res = await fetch("/api/copy", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, count: ask }) });
-        // A deploy in flight answers with an HTML error page, not JSON. Parsing it threw and the whole
-        // batch died on a page that said nothing; a round like that is a round to retry.
-        const raw = await res.text();
-        let body: { ok?: boolean; code?: string; message?: string; requested?: number; generated?: number; failed?: number; duplicates_dropped?: number; remaining?: number; total_stored?: number | null; warnings?: string[] };
-        try {
-          body = JSON.parse(raw) as typeof body;
-        } catch {
-          if (emptyRounds < 2) { emptyRounds += 1; continue; }
-          setError(`السيرفر مش بيرد صح (${res.status}) — غالبًا ضغط على التوليد. اللي اتخزن محفوظ؛ جرّب تكملة الباقي بعد شوية.`);
-          setProgress(null);
-          break;
-        }
-        if (!res.ok || !body.ok) {
-          // A round that writes nothing is not the end of the batch: the model sometimes answers with
-          // an empty shape, and one empty round used to stop a hundred-copy request at ten. Quota and
-          // refusals are different — those stop it and say why.
-          const quota = /quota|limit|rate/i.test(`${body.code ?? ""} ${body.message ?? ""}`);
-          if (!quota && emptyRounds < 2) {
-            emptyRounds += 1;
-            continue;
-          }
-          setError(sentence(body.code, body.message));
-          setProgress(null);
-          break;
-        }
-        stored += body.generated ?? 0;
-        written += body.generated ?? 0;
-        dropped += body.duplicates_dropped ?? 0;
-        failed += body.failed ?? 0;
-        for (const warning of body.warnings ?? []) if (!warnings.includes(warning)) warnings.push(warning);
-        if ((body.generated ?? 0) === 0) break;
+      const res = await fetch("/api/copy/job", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, want }) });
+      const body = (await res.json()) as { ok?: boolean; job?: Job; code?: string; message?: string };
+      if (!res.ok || !body.ok || !body.job) {
+        setError(body.message ?? `الطابور مش متاح (${res.status}).`);
+        return;
       }
-      setProgress(null);
-      const parts = [
-        `طلبت ${toArabicDigits(String(want))}`,
-        `اتخزن ${toArabicDigits(String(stored))}`,
-        `مكرر اتشال ${toArabicDigits(String(dropped))}`,
-        `فشل ${toArabicDigits(String(failed))}`,
-      ];
-      if (stored < want) parts.push(`وقف عند ${toArabicDigits(String(stored))} — جرّب تاني لتكملة الباقي`);
-      if (warnings.length) parts.push(`تحذيرات: ${warnings.join(" · ")}`);
-      setNote(parts.join(" · "));
-      await load();
+      await followJob(body.job);
     } catch (failure) {
-      setProgress(null);
       setError(failure instanceof Error ? `النداء وقف: ${failure.message}` : "النداء وقف — مفيش رد من السيرفر.");
     } finally {
+      setProgress(null);
       setBusy(false);
     }
   }
+
+  // Opening the screen finds the batch it left behind and continues it.
+  useEffect(() => {
+    if (!projectId) return;
+    void (async () => {
+      const token = await tokenNow();
+      if (!token) return;
+      const res = await fetch(`/api/copy/job?projectId=${encodeURIComponent(projectId)}`, { headers: { authorization: `Bearer ${token}` } });
+      const body = (await res.json()) as { ok?: boolean; job?: Job } | null;
+      if (body && body.ok && body.job) {
+        setJob(body.job);
+        if (body.job.status === "running" && body.job.done < body.job.want) void followJob(body.job);
+      }
+    })().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
 
   /** The batch as a file she can send: one copy per block, with its promise and the rule it broke. */
   function download() {
