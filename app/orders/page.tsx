@@ -906,5 +906,7 @@ const EO_CSS = `
   .eo-c-status { grid-column: 3; grid-row: 1; }
   .eo-c-id { grid-column: 2; grid-row: 2; }
   .eo-c-total { grid-column: 3; grid-row: 2; text-align: left; font-weight: 700; }
+  /* The seen/unseen dot floats over the row on desktop; in a card it lands on the customer line. */
+  .eo-view { display: none; }
 }
 `;
