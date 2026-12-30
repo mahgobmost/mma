@@ -50,8 +50,8 @@ export function StoreSections({
           <div style={container(theme)}>
             <Eyebrow theme={theme}>أسئلة بتتكرر</Eyebrow>
             <div style={{ marginTop: 18, display: "grid", gap: 10 }}>
-              {faqs.map((faq) => (
-                <details key={faq.q} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px" }}>
+              {faqs.map((faq, index) => (
+                <details key={faq.q} open={index === 0} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px" }}>
                   <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 700, lineHeight: 1.8 }}>{faq.q}</summary>
                   <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{faq.a}</p>
                 </details>
