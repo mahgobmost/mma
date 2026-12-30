@@ -47,9 +47,11 @@ export async function POST(request: Request) {
     .select("id,status,created_at,total,bundle,governorate")
     .eq("workspace_id", store.workspace_id)
     .in("phone", phones)
-    // The number is filtered in the database, not by reading her whole history: one order, one row.
-    .filter("id::text", "like", `${number}%`)
-    .limit(5);
+    // PostgREST will not pattern-match a uuid column (`id::text like` is refused by Postgres), so the
+    // number is matched here on the rows her own phone returns. A window, not her whole history: an
+    // order she can look up is one of her recent ones, and twenty is far more than a COD shop sees.
+    .order("created_at", { ascending: false })
+    .limit(20);
   if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
 
   const found = matchOrder((rows.data ?? []) as TrackedOrder[], number);

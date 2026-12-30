@@ -47,10 +47,9 @@ export default async function StoreOwnPage({ params }: { params: Promise<{ slug:
     shipping: store.body?.options?.shipping ?? null,
     contact: store.body?.options?.contact ?? null,
   });
-  const others = STORE_PAGE_KEYS.filter((other) => other !== key);
-
-  // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
+  // A shop with no published phone gets no «تواصل» chip: an empty contact page is worse than none.
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+  const others = STORE_PAGE_KEYS.filter((other) => other !== key && (other !== "contact" || contactReady));
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
