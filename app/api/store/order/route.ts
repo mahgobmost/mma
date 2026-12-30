@@ -39,13 +39,13 @@ export async function POST(request: Request) {
   const sb = publicReader();
   const page = await sb
     .from("landing_pages")
-    .select("id,workspace_id,organization_id,body")
+    .select("id,workspace_id,body")
     .eq("body->>slug", slug)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (page.error) return fail(400, "store_read_failed", page.error.message);
-  const store = page.data as { id: string; workspace_id: string; organization_id: string | null; body?: { options?: { shipping?: ShippingRates } } } | null;
+  const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
   const product = await sb
@@ -69,7 +69,6 @@ export async function POST(request: Request) {
       // orders page and in the dashboard — the order lands and nobody can see it, which is worse than
       // a refusal the customer can read.
       workspace_id: store.workspace_id,
-      ...(store.organization_id ? { organization_id: store.organization_id } : {}),
       landing_id: store.id,
       name,
       phone,
@@ -81,7 +80,9 @@ export async function POST(request: Request) {
     })
     .select("id")
     .maybeSingle();
-  if (inserted.error) return fail(400, "order_write_failed", inserted.error.message);
+  // A database error is not a sentence for a customer: it is logged in the response code, and the
+  // screen says the order did not go through without leaking the schema.
+  if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   const id = (inserted.data as { id?: string } | null)?.id ?? null;
   return NextResponse.json({
     ok: true,
