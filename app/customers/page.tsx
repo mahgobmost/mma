@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
+import { orderStateOf } from "@/lib/orders/parity";
 
 type OrderRow = {
   id: string;
@@ -30,7 +31,14 @@ type Customer = {
   cancelled: number;
 };
 
-const CANCELLED = new Set(["cancelled", "canceled", "ملغي", "مرتجع", "returned"]);
+// The order's own state words, from the one file that names them, so this screen and the orders
+// screen cannot disagree about what «cancelled» is called in Arabic.
+const CANCELLED = new Set(["cancelled", "canceled", "returned", "shipment_returned"]);
+
+function stateOf(raw: string): { label: string; tone: string } {
+  const state = orderStateOf(raw ?? "");
+  return { label: state.label, tone: state.tone };
+}
 
 function money(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ج.م`;
@@ -152,11 +160,11 @@ export default function CustomersPage() {
                     borderRadius: 999,
                     padding: "3px 9px",
                     border: `1px solid ${CANCELLED.has(row.lastStatus.toLowerCase()) ? "#f3c9c9" : "#e5e7eb"}`,
-                    color: CANCELLED.has(row.lastStatus.toLowerCase()) ? "#a11" : "#4b5563",
+                    color: CANCELLED.has(row.lastStatus.toLowerCase()) ? stateOf(row.lastStatus).tone : "#4b5563",
                     background: CANCELLED.has(row.lastStatus.toLowerCase()) ? "#fdf2f2" : "#f9fafb",
                   }}
                 >
-                  آخر حالة: {row.lastStatus || "مش مسجلة"}
+                  آخر حالة: {row.lastStatus ? stateOf(row.lastStatus).label : "مش مسجلة"}
                 </span>
                 <span style={{ marginInlineStart: "auto", display: "flex", gap: 10, alignItems: "center" }}>
                   <strong style={{ fontSize: 14, color: "#1f3b2c" }}>{money(row.spent)}</strong>
