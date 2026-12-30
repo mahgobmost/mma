@@ -896,6 +896,8 @@ const EO_CSS = `
   .eo-head { flex-direction: column; }
   .eo-tabcard { flex-wrap: wrap; }
   .eo-filter { order: 2; width: 100%; }
+  /* The panel takes the width its fields need and never wider than the screen. */
+  .eo-pop-filter { width: max-content; max-width: calc(100vw - 24px); }
   .eo-search { flex: 1; min-width: 0; }
   .eo-head-actions { width: 100%; }
   /* A phone gets a card per order, not a nine-column sheet she has to drag sideways: who and where the
@@ -917,7 +919,9 @@ const EO_CSS = `
   .eo-c-client { grid-column: 2 / 4; grid-row: 1; }
   /* The cell rule above outranks a bare class, so a hidden cell has to name the table too. */
   .eo-table td.eo-c-id { display: none; }
-  .eo-c-total { grid-column: 2; grid-row: 2; justify-self: end; text-align: start; font-weight: 700; }
+  /* Money sits on the row's start edge (the right in Arabic) and the pill on the far end, so the gap
+     between them reads as the separator instead of one clump in the middle. */
+  .eo-c-total { grid-column: 1 / 3; grid-row: 2; justify-self: start; text-align: start; font-weight: 700; }
   .eo-c-status { grid-column: 3; grid-row: 2; }
   /* Order number, customer and phone share the first line; the money and the status pill sit together
      on the second one. The reference's risk meter reads as a broken dashed line in Arabic, so the
