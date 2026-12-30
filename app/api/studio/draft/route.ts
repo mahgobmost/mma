@@ -73,3 +73,21 @@ export async function POST(request: Request) {
   });
   return NextResponse.json({ ok: true, sourceId, saved: Object.keys(incoming).length, proof });
 }
+
+/** What the editor reads on open: the settings this page actually holds, not a browser's leftovers. */
+export async function GET(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
+  if (!sourceId) return NextResponse.json({ ok: false, code: "missing_source" }, { status: 400 });
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const read = await sb.from("landing_pages").select("body").eq("id", sourceId).maybeSingle();
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  const options = (((read.data as PageRow | null)?.body?.options as Record<string, unknown> | undefined) ?? {});
+  return NextResponse.json({ ok: true, sourceId, options });
+}

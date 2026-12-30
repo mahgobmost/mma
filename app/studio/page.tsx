@@ -889,13 +889,31 @@ export default function StudioPage() {
   }, [sourceId]);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setValues((current) => ({ ...current, ...(JSON.parse(stored) as Values) }));
-    } catch {
-      /* a broken saved state falls back to the defaults */
-    }
-  }, []);
+    // The saved settings live on the page's own row, so opening the editor on another device shows the
+    // work that was saved, not the schema defaults. The browser copy is a cache of the last save here,
+    // and it wins only because it cannot be older than the server copy it was written with.
+    void (async () => {
+      try {
+        const { supabase } = await import("@/lib/supabase");
+        const { data } = await supabase().auth.getSession();
+        const token = data.session?.access_token;
+        if (token && sourceId) {
+          const res = await fetch(`/api/studio/draft?sourceId=${encodeURIComponent(sourceId)}`, { headers: { authorization: `Bearer ${token}` } });
+          const json = (await res.json()) as { ok?: boolean; options?: Record<string, unknown> };
+          if (json.ok && json.options) setValues((current) => ({ ...current, ...(json.options as Values) }));
+        }
+      } catch {
+        /* no session or no network: the defaults still open, and nothing is claimed to be saved */
+      }
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) setValues((current) => ({ ...current, ...(JSON.parse(stored) as Values) }));
+      } catch {
+        /* a broken saved state falls back to the defaults */
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceId]);
 
   const commit = (next: Values) => {
     setHistory((h) => [...h.slice(-49), values]);
