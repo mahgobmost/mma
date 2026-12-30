@@ -29,6 +29,7 @@ export default function StorePagesScreen() {
   // text is shown underneath so the merchant knows what the customer reads right now.
   const [policies, setPolicies] = useState<Record<string, string>>({});
   const [brand, setBrand] = useState("");
+  const [name, setName] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -57,6 +58,7 @@ export default function StorePagesScreen() {
       setPolicies((chosen?.body?.policies ?? {}) as Record<string, string>);
       const facts = (chosen?.body as { facts?: { brandName?: string } } | undefined)?.facts;
       setBrand(facts?.brandName?.trim() || "");
+      setName(facts?.brandName?.trim() || "");
       setState("ready");
     })();
   }, []);
@@ -75,7 +77,7 @@ export default function StorePagesScreen() {
     const response = await fetch("/api/store/page-content", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies }),
+      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies, brandName: name }),
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[] };
     if (!response.ok || data.ok !== true) {
@@ -84,6 +86,7 @@ export default function StorePagesScreen() {
       return;
     }
     setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp } }, policies } });
+    setBrand(name.trim());
     const written = (data.savedPolicies ?? []).length;
     setNote(`اتحفظ — الصفحات بتقرا الكلام ده على طول. (${(data.savedPages ?? []).length} صفحة · ${written} سياسة مكتوبة بيدك)`);
     setBusy(false);
@@ -105,6 +108,14 @@ export default function StorePagesScreen() {
 
         {page ? (
           <>
+            <section style={{ display: "grid", gap: 8 }}>
+              <strong style={{ fontSize: 14 }}>اسم المتجر</strong>
+              <input value={name} onChange={(event) => setName(event.target.value)} style={{ ...FIELD, maxWidth: 420 }} placeholder="اسم متجرك زي ما يتكتب في الهيدر والفواتير" />
+              <span style={{ fontSize: 12, color: "#6b7280" }}>
+                الاسم ده بيظهر في هيدر المتجر، وفي نص السياسات الافتراضي، وفي عنوان الصفحة. لو الاسم لاتيني، اتجاهه بيتظبط لوحده جوه الجملة العربي.
+              </span>
+            </section>
+
             <section style={{ display: "grid", gap: 8 }}>
               <strong style={{ fontSize: 14 }}>من نحن</strong>
               <textarea value={about} onChange={(event) => setAbout(event.target.value)} style={AREA} placeholder="سيبيه فاضي ليكتب نفسه من بيانات المتجر" />

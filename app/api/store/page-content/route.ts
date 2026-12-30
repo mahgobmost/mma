@@ -17,6 +17,7 @@ type Body = {
   pages?: { about?: string; contact?: string };
   contact?: { phone?: string; whatsapp?: string };
   policies?: Record<string, string>;
+  brandName?: string;
 };
 
 type PageRow = { id: string; body?: { slug?: string; pages?: Record<string, unknown>; options?: Record<string, unknown>; policies?: Record<string, unknown>; [key: string]: unknown } | null };
@@ -81,6 +82,11 @@ export async function POST(request: Request) {
     policies[key] = text;
   });
 
+  // The store's name is a fact, not copy: it goes in the header, the policy text and the page titles.
+  // Empty means «leave what is there»; the screen never sends an empty name by accident because the
+  // field is filled from the row it just read.
+  const brandName = typeof body.brandName === "string" ? body.brandName.trim().slice(0, 60) : null;
+
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const read = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
@@ -99,6 +105,7 @@ export async function POST(request: Request) {
     pages: nextPages,
     options: { ...(before.options ?? {}), contact: nextContact },
     policies: nextPolicies,
+    facts: brandName ? { ...((before.facts ?? {}) as Record<string, unknown>), brandName } : { ...((before.facts ?? {}) as Record<string, unknown>) },
   };
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
@@ -119,6 +126,7 @@ export async function POST(request: Request) {
   const storedPages = (after?.pages ?? {}) as Record<string, string>;
   const storedContact = ((after?.options ?? {}) as { contact?: Record<string, string> }).contact ?? {};
   const storedPolicies = (after?.policies ?? {}) as Record<string, string>;
+  const storedBrand = ((after?.facts ?? {}) as { brandName?: string }).brandName ?? "";
   const mismatch = [
     ...Object.entries(pages).filter(([key, value]) => storedPages[key] !== value),
     ...Object.entries(contact).filter(([key, value]) => storedContact[key] !== value),
@@ -129,5 +137,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "not_stored", message: `الحفظ ماثبتش في الداتابيز: ${mismatch.map(([key]) => key).join(" · ")}` }, { status: 409 });
   }
 
-  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, slug: after.slug });
+  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, slug: after.slug });
 }
