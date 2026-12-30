@@ -7,6 +7,14 @@ import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { POLICY_KEYS, policyText, policyTitle, type PolicyKey } from "@/lib/store/policies";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import {
+  SECTION_KINDS,
+  SECTION_LABELS,
+  SECTION_LIMITS,
+  readSections,
+  type SectionKind,
+  type StorePageSection,
+} from "@/lib/store/page-sections";
 import { humanError } from "@/lib/ui/error-text";
 
 type Body = {
@@ -14,6 +22,7 @@ type Body = {
   options?: { contact?: { phone?: string; whatsapp?: string }; pixels?: { meta?: string; tiktok?: string } };
   pages?: { about?: string; contact?: string };
   policies?: Record<string, string>;
+  sections?: unknown;
 };
 type Page = { id: string; headline: string | null; body?: Body };
 
@@ -35,6 +44,9 @@ export default function StorePagesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The merchant's own order of the shop's sections. Empty means the shop keeps its standing order.
+  const [sections, setSections] = useState<StorePageSection[]>([]);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -62,6 +74,7 @@ export default function StorePagesScreen() {
       const facts = (chosen?.body as { facts?: { brandName?: string } } | undefined)?.facts;
       setBrand(facts?.brandName?.trim() || "");
       setName(facts?.brandName?.trim() || "");
+      setSections(readSections((chosen?.body as { sections?: unknown } | undefined)?.sections));
       setState("ready");
     })();
   }, []);
@@ -80,9 +93,9 @@ export default function StorePagesScreen() {
     const response = await fetch("/api/store/page-content", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies, brandName: name, pixels: { meta: metaPixel, tiktok: tiktokPixel } }),
+      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies, brandName: name, pixels: { meta: metaPixel, tiktok: tiktokPixel }, sections }),
     });
-    const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[] };
+    const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[]; sections?: unknown };
     if (!response.ok || data.ok !== true) {
       setNote(`الحفظ فشل: ${data.message ?? "الخادم رفض التعديل."}`);
       setBusy(false);
@@ -91,6 +104,7 @@ export default function StorePagesScreen() {
     const savedPixels = { ...(metaPixel.trim() ? { meta: metaPixel.trim() } : {}), ...(tiktokPixel.trim() ? { tiktok: tiktokPixel.trim() } : {}) };
     setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp }, pixels: savedPixels }, policies } });
     setBrand(name.trim());
+    setSections(readSections(data.sections));
     const written = (data.savedPolicies ?? []).length;
     setNote(`اتحفظ — الصفحات بتقرا الكلام ده على طول. (${(data.savedPages ?? []).length} صفحة · ${written} سياسة مكتوبة بيدك)`);
     setBusy(false);
@@ -178,6 +192,98 @@ export default function StorePagesScreen() {
               </div>
             </Card>
 
+            <Card title="أقسام الصفحة الرئيسية" description="ترتيب الأقسام اللي تحت المنتجات على صفحة المتجر. اسحبي الصف أو استخدمي الأسهم — والحفظ بيطبّق على المتجر على طول.">
+              <div style={{ display: "grid", gap: 10 }}>
+                {sections.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.8, color: "var(--text-muted)" }}>
+                    المتجر دلوقتي بيرتّب الأقسام بنفسه (بانر العرض · ليه تشتري من هنا · أسئلة بتتكرر). أضيفي قسم من تحت عشان تبدأي ترتّبي بنفسك — أول ما تضيفي واحد، الترتيب هنا هو اللي المتجر بيمشي عليه.
+                  </p>
+                ) : null}
+                {sections.map((section, index) => (
+                  <div
+                    key={section.id}
+                    draggable
+                    onDragStart={() => setDragFrom(index)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => {
+                      if (dragFrom === null || dragFrom === index) return;
+                      setSections((rows) => move(rows, dragFrom, index));
+                      setDragFrom(null);
+                    }}
+                    onDragEnd={() => setDragFrom(null)}
+                    style={{
+                      display: "grid",
+                      gap: 8,
+                      border: "1px solid var(--border-default)",
+                      borderRadius: "var(--radius-card)",
+                      background: "var(--surface-card)",
+                      padding: "var(--space-3)",
+                      cursor: "grab",
+                      opacity: section.visible === false ? 0.6 : 1,
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <span aria-hidden="true" style={{ color: "var(--text-muted)", fontSize: 14 }}>⠿</span>
+                      <Badge tone="neutral">{SECTION_LABELS[section.kind]}</Badge>
+                      <span style={{ marginInlineStart: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <Button kind="tertiary" size="sm" disabled={index === 0} onClick={() => setSections((rows) => move(rows, index, index - 1))}>فوق</Button>
+                        <Button kind="tertiary" size="sm" disabled={index === sections.length - 1} onClick={() => setSections((rows) => move(rows, index, index + 1))}>تحت</Button>
+                        <Button
+                          kind="tertiary"
+                          size="sm"
+                          onClick={() => setSections((rows) => rows.map((row) => (row.id === section.id ? { ...row, visible: row.visible === false } : row)))}
+                        >
+                          {section.visible === false ? "بيّنيها" : "خبّيها"}
+                        </Button>
+                        <Button kind="destructive" size="sm" onClick={() => setSections((rows) => rows.filter((row) => row.id !== section.id))}>احذف</Button>
+                      </span>
+                    </div>
+                    <Input
+                      label="العنوان"
+                      value={section.title ?? ""}
+                      onChange={(next) => setSections((rows) => rows.map((row) => (row.id === section.id ? { ...row, title: next } : row)))}
+                      placeholder={section.kind === "offer" ? "سطر البانر" : "عنوان القسم"}
+                    />
+                    {section.kind === "rich" || section.kind === "offer" ? (
+                      <Textarea
+                        label={section.kind === "offer" ? "نص البانر" : "النص"}
+                        value={section.body ?? ""}
+                        onChange={(next) => setSections((rows) => rows.map((row) => (row.id === section.id ? { ...row, body: next } : row)))}
+                        rows={section.kind === "offer" ? 2 : 4}
+                        placeholder="اكتبي اللي عايزة العميل يقراه"
+                      />
+                    ) : null}
+                    {section.kind === "rich" ? (
+                      <Input
+                        label="لينك الصورة"
+                        value={section.image ?? ""}
+                        onChange={(next) => setSections((rows) => rows.map((row) => (row.id === section.id ? { ...row, image: next } : row)))}
+                        placeholder="https://"
+                      />
+                    ) : null}
+                  </div>
+                ))}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }}>ضيفي قسم:</span>
+                  {SECTION_KINDS.map((kind) => {
+                    const used = sections.filter((section) => section.kind === kind).length;
+                    const full = used >= SECTION_LIMITS[kind];
+                    return (
+                      <Button
+                        key={kind}
+                        kind="secondary"
+                        size="sm"
+                        disabled={full}
+                        onClick={() => setSections((rows) => [...rows, { id: newSectionId(kind, rows), kind, visible: true }])}
+                      >
+                        {full ? `${SECTION_LABELS[kind]} (خلص العدد)` : SECTION_LABELS[kind]}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            </Card>
+
             <Card title="التتبع والإعلانات" description="بيكسل ميتا وتيك توك بيتحمّلوا على صفحة المتجر وصفحة المنتج وصفحة الشكر. سيبيه فاضي لو مش عايزة بيكسل.">
               <div style={{ display: "grid", gap: "var(--space-4)" }}>
                 <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
@@ -196,3 +302,21 @@ export default function StorePagesScreen() {
   );
 }
 
+
+/** Move one section to another place, keeping the rest in order. */
+function move(rows: StorePageSection[], from: number, to: number): StorePageSection[] {
+  if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return rows;
+  const next = [...rows];
+  const [row] = next.splice(from, 1);
+  if (!row) return rows;
+  next.splice(to, 0, row);
+  return next;
+}
+
+/** A new row's id: stable inside the page, and never a repeat of one already there. */
+function newSectionId(kind: SectionKind, rows: StorePageSection[]): string {
+  const taken = new Set(rows.map((row) => row.id));
+  let index = rows.length + 1;
+  while (taken.has(`${kind}-${index}`)) index += 1;
+  return `${kind}-${index}`;
+}

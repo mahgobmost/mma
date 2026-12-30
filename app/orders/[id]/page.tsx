@@ -31,6 +31,7 @@ import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, EmptyState, PageHeader } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 type Order = {
   id: string;
@@ -102,7 +103,7 @@ function OrderPage() {
       .eq("id", id)
       .maybeSingle();
     if (readError) {
-      setError(readError.message);
+      setError(humanError(readError));
       setLoaded(true);
       return;
     }

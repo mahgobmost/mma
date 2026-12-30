@@ -16,6 +16,7 @@ import { splitFields } from "@/lib/brand/approval";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
 import { BrainEditor } from "@/components/brain-editor";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Project = { id: string; product_name: string; website: string | null };
 type Proposal = {
@@ -79,7 +80,7 @@ function ProjectPicker() {
         return;
       }
       const read = await sb.from("projects").select("id,product_name,website").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: false });
-      if (read.error) setError(read.error.message);
+      if (read.error) setError(humanError(read.error));
       setRows((read.data ?? []) as PickerProject[]);
     })();
   }, []);
@@ -156,7 +157,7 @@ function BrandBrain() {
       sb.from("projects").select("id,product_name,website").eq("id", projectId).maybeSingle(),
       sb.from("brand_brain_proposals").select("id,field,value,tag,source,rationale,status").eq("project_id", projectId).in("status", showAuto ? ["pending", "approved"] : ["pending"]).order("proposed_at", { ascending: false }).limit(200),
     ]);
-    if (pRes.error) setError(pRes.error.message);
+    if (pRes.error) setError(humanError(pRes.error));
     else {
       setProject(pRes.data as Project);
       // A website column holding a page title (or any non-address) used to be copied straight into the
@@ -164,7 +165,7 @@ function BrandBrain() {
       setUrl((current) => current || validUrl(String(pRes.data?.website ?? "")) || "");
       setProductName((current) => current || String(pRes.data?.product_name ?? ""));
     }
-    if (propRes.error) setError(propRes.error.message);
+    if (propRes.error) setError(humanError(propRes.error));
     else setProposals((propRes.data ?? []) as Proposal[]);
   }, [projectId, showAuto]);
 
@@ -312,9 +313,9 @@ function BrandBrain() {
           : `اعتماد بقرار المستخدم — ${proposal.rationale ?? "مصدره مش صفحة"}`,
         p_author: mode === "auto" ? "auto" : "owner",
       });
-      if (writeError) { setError(`مقدرناش نكتب الحقل: ${writeError.message}`); return; }
+      if (writeError) { setError(humanWriteError(writeError, "مقدرناش نكتب الحقل.")); return; }
       const { error: statusError } = await sb.from("brand_brain_proposals").update({ status: "approved" }).eq("id", proposal.id);
-      if (statusError) setError(statusError.message);
+      if (statusError) setError(humanError(statusError));
       setProposals((current) => current.filter((p) => p.id !== proposal.id));
       void refreshCount();
     } finally {

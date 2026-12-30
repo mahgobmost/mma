@@ -7,8 +7,9 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { alertsFor, byModel, percentiles, queueHealth, repairs, usage, type Call } from "@/lib/obs/metrics";
 import type { Job } from "@/lib/jobs/queue";
-import { BarChart, Stat } from "@/components/ui";
+import { BarChart } from "@/components/ui";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { StatTile } from "@/components/stat-tile";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -106,17 +107,17 @@ function ObsPage() {
 
               <Card title="النداءات" description="الأرقام من النداءات المسجّلة نفسها.">
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
-                  <Stat label="نداءات" value={toArabicDigits(String(totals.calls))} hint={`${toArabicDigits(String(totals.ok))} ناجح`} />
-                  <Stat
+                  <StatTile label="نداءات" value={toArabicDigits(String(totals.calls))} hint={`${toArabicDigits(String(totals.ok))} ناجح`} />
+                  <StatTile
                     label="نسبة الفشل"
                     value={totals.failureRate === null ? "—" : `${toArabicDigits(String(totals.failureRate))}%`}
                     tone={totals.failureRate !== null && totals.failureRate >= 20 ? "bad" : "ok"}
                   />
-                  <Stat label="p50" value={latency.p50 === null ? "—" : `${toArabicDigits(String(latency.p50))}ms`} />
-                  <Stat label="p95" value={latency.p95 === null ? "—" : `${toArabicDigits(String(latency.p95))}ms`} />
-                  <Stat label="توكِنات داخلة" value={toArabicDigits(String(totals.tokensIn))} />
-                  <Stat label="توكِنات خارجة" value={toArabicDigits(String(totals.tokensOut))} />
-                  <Stat
+                  <StatTile label="p50" value={latency.p50 === null ? "—" : `${toArabicDigits(String(latency.p50))}ms`} />
+                  <StatTile label="p95" value={latency.p95 === null ? "—" : `${toArabicDigits(String(latency.p95))}ms`} />
+                  <StatTile label="توكِنات داخلة" value={toArabicDigits(String(totals.tokensIn))} />
+                  <StatTile label="توكِنات خارجة" value={toArabicDigits(String(totals.tokensOut))} />
+                  <StatTile
                     label="إصلاحات"
                     value={toArabicDigits(String(repairCounts.repair))}
                     hint={`${toArabicDigits(String(repairCounts.writer))} كتابة · ${toArabicDigits(String(repairCounts.judge))} تحكيم`}

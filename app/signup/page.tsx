@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME, EMAIL_CONFIRMATION_ENABLED, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { humanError } from "@/lib/ui/error-text";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function SignupPage() {
     setBusy(true); setError(null); setMsg(null);
     const { data, error } = await supabase().auth.signUp({ email, password });
     setBusy(false);
-    if (error) setError("مقدرناش ننشئ الحساب: " + error.message);
+    if (error) setError(humanError(error, "مقدرناش ننشئ الحساب: "));
     else if (data.session) router.replace("/onboarding/");
     else setMsg("تم إنشاء الحساب. محتاج تأكيد الإيميل قبل الدخول.");
   }

@@ -7,6 +7,8 @@
 // checkout all call this one function, so a price cannot be written two ways in the same shop.
 const SYMBOLS: Record<string, string> = {
   EGP: "EGP",
+  // The rows in the database still carry the Arabic symbol; the shop writes EGP everywhere.
+  "ج.م": "EGP",
   USD: "$",
   SAR: "ر.س",
   AED: "د.إ",
@@ -18,7 +20,7 @@ const SYMBOLS: Record<string, string> = {
 export function egp(value: number | null | undefined, currency = "EGP"): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   const raw = (currency ?? "").trim();
-  const label = SYMBOLS[raw.toUpperCase()] ?? (raw || "EGP");
+  const label = SYMBOLS[raw.toUpperCase()] ?? SYMBOLS[raw] ?? (raw || "EGP");
   return `${Math.round(value).toLocaleString("en-US")} ${label}`;
 }
 

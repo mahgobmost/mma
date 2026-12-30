@@ -10,6 +10,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
+import { humanError } from "@/lib/ui/error-text";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
 // types, and the renderer must never reach the browser bundle.
 type Template = {
@@ -81,7 +82,7 @@ export default function ThemesPage() {
         .order("created_at", { ascending: false })
         .limit(50);
       if (read.error) {
-        setError(read.error.message);
+        setError(humanError(read.error));
         setState("error");
         return;
       }

@@ -5,6 +5,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type AuditRow = {
   id: number;
@@ -44,7 +45,7 @@ function Audit() {
       .select("id,action,entity,entity_id,before,after,at")
       .order("at", { ascending: false })
       .limit(100);
-    if (error) setError(error.message);
+    if (error) setError(humanError(error));
     setRows((data ?? []) as AuditRow[]);
     setLoading(false);
   }, []);

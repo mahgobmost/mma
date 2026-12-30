@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
 import { SLOTS } from "@/lib/landing/render";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 const SLOT_LABEL = new Map(SLOTS.map((s) => [s.key, s.label]));
 
@@ -46,7 +47,7 @@ function Landing() {
       .eq("project_id", projectId)
       .order("created_at", { ascending: false })
       .limit(1);
-    if (readError) { setError(readError.message); return; }
+    if (readError) { setError(humanError(readError)); return; }
     setRow(((data ?? [])[0] ?? null) as Row | null);
   }, [projectId]);
 
@@ -60,7 +61,7 @@ function Landing() {
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
       const res = await fetch("/api/landing/generate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId }) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; filled?: number; slots_total?: number; promise_match?: boolean; violations?: string[]; conflicts?: string[]; omitted?: string[] };
-      if (!res.ok || !body.ok) { setError(body.message ?? "البناء فشل — السبب مش واضح."); setNeedsBrain(body.code === "brain_incomplete"); return; }
+      if (!res.ok || !body.ok) { setError(humanError(body.message, "البناء فشل — السبب مش واضح.")); setNeedsBrain(body.code === "brain_incomplete"); return; }
       setNote(`اتبنى ${body.filled} من ${body.slots_total} خانة · وعد الكامبين ${body.promise_match ? "موجود على الصفحة" : "مش موجود"} · ${(body.violations ?? []).length} مخالفة · ${(body.conflicts ?? []).length} تعارض`);
       await load();
     } finally {

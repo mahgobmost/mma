@@ -15,6 +15,7 @@ import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from ".
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 type Row = {
   id: string;
@@ -62,7 +63,7 @@ export default function ProductsPage() {
       .order("name")
       .limit(60);
     if (read.error) {
-      setError(read.error.message);
+      setError(humanError(read.error));
       setState("error");
       return;
     }

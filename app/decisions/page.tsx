@@ -8,8 +8,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Stat } from "@/components/ui";
 import { Banner, Card, Input, PageHeader, Skeleton } from "@/components/ui/kit";
+import { StatTile } from "@/components/stat-tile";
 import { supabase } from "@/lib/supabase";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { ladderLine, priceLadder } from "@/lib/profit/optimize";
@@ -149,8 +149,8 @@ function DecisionsPage() {
               ) : (
                 <>
                   <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-                    <Stat label="نسبة التسليم المقاسة" value={cod.rates.delivery === null ? "مش مقاسة" : `${cod.rates.delivery}%`} hint="من الأوردرات" />
-                    <Stat label="أعلى مساهمة" value={money(ladder.best?.contributionPerPlaced ?? null)} hint={ladder.best ? `عند ${ladder.best.price}` : "مش مقاسة"} />
+                    <StatTile label="نسبة التسليم المقاسة" value={cod.rates.delivery === null ? "مش مقاسة" : `${cod.rates.delivery}%`} hint="من الأوردرات" />
+                    <StatTile label="أعلى مساهمة" value={money(ladder.best?.contributionPerPlaced ?? null)} hint={ladder.best ? `عند ${ladder.best.price}` : "مش مقاسة"} />
                   </div>
                   <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
                     {ladder.points.map((point) => (

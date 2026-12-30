@@ -6,8 +6,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { ASSET_KINDS, assetProblems, assetStats, kindFromMime, latestByLineage, nextVersionFor, type Asset } from "@/lib/workspace/assets";
-import { Stat } from "@/components/ui";
 import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
+import { StatTile } from "@/components/stat-tile";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -127,11 +127,11 @@ function AssetsPage() {
 
           <Card title="الأرقام" description="كل رقم من صفوف حقيقية.">
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
-              <Stat label="أصول حيّة" value={toArabicDigits(String(stats.live))} hint={`${toArabicDigits(String(stats.versions))} نسخة متعدّية`} />
-              <Stat label="مخرجات مراحل" value={toArabicDigits(String(counts.outputs))} />
-              <Stat label="تشغيلات" value={toArabicDigits(String(counts.runs))} />
-              <Stat label="نسخ البراند برين" value={toArabicDigits(String(counts.brainVersions))} />
-              <Stat label="نسخ برومتات الوكلاء" value={toArabicDigits(String(counts.agentVersions))} />
+              <StatTile label="أصول حيّة" value={toArabicDigits(String(stats.live))} hint={`${toArabicDigits(String(stats.versions))} نسخة متعدّية`} />
+              <StatTile label="مخرجات مراحل" value={toArabicDigits(String(counts.outputs))} />
+              <StatTile label="تشغيلات" value={toArabicDigits(String(counts.runs))} />
+              <StatTile label="نسخ البراند برين" value={toArabicDigits(String(counts.brainVersions))} />
+              <StatTile label="نسخ برومتات الوكلاء" value={toArabicDigits(String(counts.agentVersions))} />
             </div>
           </Card>
 

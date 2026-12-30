@@ -12,6 +12,7 @@ import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/k
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
+import { humanError } from "@/lib/ui/error-text";
 
 type OrderRow = {
   id: string;
@@ -108,7 +109,7 @@ export default function CustomersPage() {
         .order("created_at", { ascending: false })
         .limit(500);
       if (read.error) {
-        setError(read.error.message);
+        setError(humanError(read.error));
         setState("error");
         return;
       }

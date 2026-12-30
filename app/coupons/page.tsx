@@ -10,6 +10,7 @@ import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Field, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 type Kind = "percent" | "fixed" | "free_shipping";
 
@@ -68,7 +69,7 @@ export default function CouponsPage() {
       .order("created_at", { ascending: false })
       .limit(100);
     if (read.error) {
-      setError(read.error.message);
+      setError(humanError(read.error));
       setState("error");
       return;
     }

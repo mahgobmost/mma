@@ -10,6 +10,7 @@ import { TeamInvites } from "@/components/team-invites";
 import { TelegramChannel } from "@/components/telegram-channel";
 import { Badge, Banner, Button, Card, Input, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -40,7 +41,7 @@ function Settings() {
     setWorkspaceId(activeId);
     setWorkspaceName(workspaces.find((row) => row.id === activeId)?.name ?? "");
     const { data: rows, error: setErr } = await sb.from("settings").select("key,value").eq("workspace_id", activeId);
-    if (setErr) setError(setErr.message);
+    if (setErr) setError(humanWriteError(setErr));
     const map: Record<string, string> = {};
     for (const r of (rows ?? []) as SettingRow[]) {
       if (r.value && typeof r.value.value === "number") map[r.key] = String(r.value.value);
@@ -48,7 +49,7 @@ function Settings() {
     setValues(map);
 
     const { data: rates, error: rateErr } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", activeId);
-    if (rateErr) setError(rateErr.message);
+    if (rateErr) setError(humanError(rateErr));
     const shipMap: Record<string, string> = {};
     for (const row of (rates ?? []) as ShippingRow[]) {
       if (row?.governorate) shipMap[row.governorate] = String(rateValue(row.price));
@@ -63,7 +64,7 @@ function Settings() {
     if (!workspaceId) return;
     setError(null); setNotice(null);
     const { error: nameErr } = await supabase().from("workspaces").update({ name: workspaceName.trim() }).eq("id", workspaceId);
-    if (nameErr) { setError(nameErr.message); return; }
+    if (nameErr) { setError(humanError(nameErr)); return; }
     for (const item of EDITABLE) {
       const raw = values[item.key];
       if (raw === undefined || raw === "") continue;
@@ -72,7 +73,7 @@ function Settings() {
       const { error } = await supabase()
         .from("settings")
         .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num } }, { onConflict: "workspace_id,key" });
-      if (error) { setError(error.message); return; }
+      if (error) { setError(humanError(error)); return; }
     }
     const rows = GOVERNORATES.map((governorate) => ({
       workspace_id: workspaceId,
@@ -81,7 +82,7 @@ function Settings() {
       updated_at: new Date().toISOString(),
     }));
     const { error: shipErr } = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
-    if (shipErr) { setError(shipErr.message); return; }
+    if (shipErr) { setError(humanWriteError(shipErr)); return; }
 
     setNotice("اتحفظت الإعدادات.");
     load();

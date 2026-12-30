@@ -9,6 +9,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { PushToggle } from "@/components/push-toggle";
 import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Notification = {
   id: string;
@@ -58,7 +59,7 @@ function Feed() {
       .select("id,event,title,body,status,created_at")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (readError) setError(readError.message);
+    if (readError) setError(humanError(readError));
     else setRows((data ?? []) as Notification[]);
   }, []);
 
@@ -68,7 +69,7 @@ function Feed() {
     setBusy(id);
     const sb = supabase();
     const { error: writeError } = await sb.from("notifications").update({ status: "read", read_at: new Date().toISOString() }).eq("id", id);
-    if (writeError) setError(writeError.message);
+    if (writeError) setError(humanWriteError(writeError));
     else setRows((current) => current.map((row) => (row.id === id ? { ...row, status: "read" } : row)));
     setBusy(null);
   }

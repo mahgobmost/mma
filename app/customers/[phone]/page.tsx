@@ -14,6 +14,7 @@ import { arabicStamp, amountCell, orderStateOf, paymentStateOf } from "@/lib/ord
 import { toArabicDigits } from "@/lib/text/digits";
 import { normalizePhone } from "@/lib/orders/blocklist";
 import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 type OrderRow = {
   id: string;
@@ -55,7 +56,7 @@ export default function CustomerPage() {
         .order("created_at", { ascending: false })
         .limit(500);
       if (read.error) {
-        setError(read.error.message);
+        setError(humanError(read.error));
         setState("error");
         return;
       }

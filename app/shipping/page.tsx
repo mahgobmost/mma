@@ -14,6 +14,7 @@ import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 const GOVERNORATES = [
   "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
@@ -59,7 +60,7 @@ export default function ShippingPage() {
         // that edits a draft would change a number nobody is charged.
         .limit(60);
       if (read.error) {
-        setError(read.error.message);
+        setError(humanError(read.error));
         setState("error");
         return;
       }

@@ -10,6 +10,7 @@ import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table, T
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSteps } from "@/lib/onboarding/store-path";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -104,10 +105,10 @@ export default function DashboardPage() {
           .order("created_at", { ascending: false })
           .limit(500);
         if (!alive) return;
-        if (readError) setError(readError.message);
+        if (readError) setError(humanError(readError));
         else setOrders((data ?? []) as Order[]);
       } catch (caught) {
-        if (alive) setError(String(caught));
+        if (alive) setError(humanError(caught));
       }
     })();
     return () => {

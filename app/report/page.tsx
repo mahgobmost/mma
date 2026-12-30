@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { ProjectPicker } from "@/components/project-picker";
 import { Shell } from "@/components/shell";
 import { PageHeader } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 function ReportView() {
   const params = useSearchParams();
@@ -46,7 +47,7 @@ function ReportView() {
         // A failed read here used to fall through to "the report did not come out", which reads like a
         // missing report. It is a read that failed, and it says so.
         if (run.error) {
-          if (alive) setError(`مقدرناش نقرا الرن ده: ${run.error.message}`);
+          if (alive) setError(humanError(run.error, "مقدرناش نقرا الرن ده."));
           return;
         }
         const found = (run.data as { project_id?: string } | null)?.project_id;

@@ -9,8 +9,8 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { coverage, reviewPairs } from "@/lib/runs/peer";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
-import { Stat } from "@/components/ui";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { StatTile } from "@/components/stat-tile";
 import { agentLabel } from "@/lib/runs/agent-labels";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
@@ -112,9 +112,9 @@ function PeersPage() {
             <>
               <Card title="التغطية" description="المراجع = المرحلة اللي بتقرا المرحلة، من قواعد القراءة نفسها.">
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", minWidth: 0 }}>
-                  <Stat label="أزواج مراجعة" value={toArabicDigits(String(pairs.length))} />
-                  <Stat label="مراحل من غير مراجع" value={toArabicDigits(String(cov.unreviewed.length))} hint={cov.unreviewed.map((key) => agentLabel(key, names)).join(" · ") || "مفيش"} />
-                  <Stat label="خلافات مسجّلة" value={toArabicDigits(String(reviews.length))} hint={`منها ${toArabicDigits(String(conflicts.length))} تعارض صريح`} tone={conflicts.length > 0 ? "warn" : "muted"} />
+                  <StatTile label="أزواج مراجعة" value={toArabicDigits(String(pairs.length))} />
+                  <StatTile label="مراحل من غير مراجع" value={toArabicDigits(String(cov.unreviewed.length))} hint={cov.unreviewed.map((key) => agentLabel(key, names)).join(" · ") || "مفيش"} />
+                  <StatTile label="خلافات مسجّلة" value={toArabicDigits(String(reviews.length))} hint={`منها ${toArabicDigits(String(conflicts.length))} تعارض صريح`} tone={conflicts.length > 0 ? "warn" : "muted"} />
                 </div>
               </Card>
 

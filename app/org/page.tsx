@@ -6,8 +6,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
-import { Stat } from "@/components/ui";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
+import { StatTile } from "@/components/stat-tile";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -217,7 +217,7 @@ function OrgPage() {
 
           <Card title="القوالب" description="قالب = اسم + الإعدادات اللي المشروع بيبدأ منها.">
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignItems: "start" }}>
-              <Stat label="عدد القوالب" value={toArabicDigits(String((settings.templates ?? []).length))} />
+              <StatTile label="عدد القوالب" value={toArabicDigits(String((settings.templates ?? []).length))} />
             </div>
             <p style={{ ...line, marginTop: "var(--space-3)" }}>
               القوالب بتتحفظ مع إعدادات المنظمة لما تدوس «احفظ الإعدادات».

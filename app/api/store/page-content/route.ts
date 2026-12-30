@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { POLICY_KEYS } from "../../../../lib/store/policies";
 import { isValidMetaPixel, isValidTikTokPixel } from "../../../../lib/store/pixels";
+import { readSections } from "../../../../lib/store/page-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ type Body = {
   policies?: Record<string, string>;
   brandName?: string;
   pixels?: { meta?: string; tiktok?: string };
+  /** The merchant's section order. Sent whole: an order is not something to merge key by key. */
+  sections?: unknown;
 };
 
 type PageRow = { id: string; body?: { slug?: string; pages?: Record<string, unknown>; options?: Record<string, unknown>; policies?: Record<string, unknown>; [key: string]: unknown } | null };
@@ -105,6 +108,12 @@ export async function POST(request: Request) {
   // The store's name is a fact, not copy: it goes in the header, the policy text and the page titles.
   // Empty means «leave what is there»; the screen never sends an empty name by accident because the
   // field is filled from the row it just read.
+  // Sections are an ordered list, so they are replaced whole — merging them by id would keep a
+  // section the merchant just deleted. `readSections` is the same reader the shop uses, so what the
+  // editor sends is exactly what the storefront can draw: unknown kinds are dropped here, not stored.
+  const sectionsSent = body.sections !== undefined;
+  const nextSections = sectionsSent ? readSections(body.sections) : [];
+
   const brandName = typeof body.brandName === "string" ? body.brandName.trim().slice(0, 60) : null;
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
@@ -131,7 +140,11 @@ export async function POST(request: Request) {
     options: nextOptions,
     policies: nextPolicies,
     facts: brandName ? { ...((before.facts ?? {}) as Record<string, unknown>), brandName } : { ...((before.facts ?? {}) as Record<string, unknown>) },
-  };
+  } as Record<string, unknown>;
+  if (sectionsSent) {
+    if (nextSections.length) nextBody.sections = nextSections;
+    else delete nextBody.sections;
+  }
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
   }
@@ -153,6 +166,8 @@ export async function POST(request: Request) {
   const storedPolicies = (after?.policies ?? {}) as Record<string, string>;
   const storedBrand = ((after?.facts ?? {}) as { brandName?: string }).brandName ?? "";
   const storedPixels = (((after?.options ?? {}) as { pixels?: Record<string, string> }).pixels ?? {});
+  const storedSections = after?.sections;
+  const sectionsMatch = !sectionsSent || JSON.stringify(readSections(storedSections)) === JSON.stringify(nextSections);
   const mismatch = [
     ...Object.entries(pages).filter(([key, value]) => storedPages[key] !== value),
     ...Object.entries(contact).filter(([key, value]) => storedContact[key] !== value),
@@ -165,9 +180,10 @@ export async function POST(request: Request) {
         ]
       : []),
   ];
+  if (!sectionsMatch) mismatch.push(["sections", "الترتيب ماتحفظش"] as const);
   if (mismatch.length) {
     return NextResponse.json({ ok: false, code: "not_stored", message: `الحفظ ماثبتش في الداتابيز: ${mismatch.map(([key]) => key).join(" · ")}` }, { status: 409 });
   }
 
-  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, pixels: storedPixels, slug: after.slug });
+  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, pixels: storedPixels, sections: readSections(storedSections), slug: after.slug });
 }

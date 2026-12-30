@@ -15,6 +15,7 @@ import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from ".
 import { supabase } from "@/lib/supabase";
 import { waNumber } from "@/lib/store/whatsapp";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Line = { productId: string; variantId?: string | null; qty: number };
 type Cart = {
@@ -57,7 +58,7 @@ export default function CartsPage() {
         .order("last_seen_at", { ascending: false })
         .limit(60);
       if (read.error) {
-        setError(read.error.message);
+        setError(humanError(read.error));
         setState("error");
         return;
       }

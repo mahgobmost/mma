@@ -7,6 +7,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Card, PageHeader, Table } from "@/components/ui/kit";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Member = { user_id: string; role_key: string; created_at: string };
 type Role = { key: string; label: string };
@@ -33,7 +34,7 @@ function TeamPage() {
       sb.from("role_permissions").select("role_key,permission_key").limit(500),
     ]);
     const first = memberRows.error ?? roleRows.error ?? permRows.error;
-    if (first) setError(first.message);
+    if (first) setError(humanError(first));
     setMembers((memberRows.data ?? []) as Member[]);
     setRoles((roleRows.data ?? []) as Role[]);
     setPermissions((permRows.data ?? []) as Permission[]);
@@ -42,7 +43,7 @@ function TeamPage() {
     // A failed read here used to make the role empty, so `users.manage` was never found and the
     // screen quietly said "you may not manage the team". A permission answer needs a real read.
     if (mine.error) {
-      setError(`مقدرناش نقرا صلاحيتك: ${mine.error.message}`);
+      setError(humanError(mine.error, "مقدرناش نقرا صلاحيتك."));
       return;
     }
     const roleKey = (mine.data as { role_key: string } | null)?.role_key ?? "";
@@ -61,7 +62,7 @@ function TeamPage() {
     }
     const sb = supabase();
     const write = await sb.from("org_members").update({ role_key: roleKey }).eq("organization_id", orgId).eq("user_id", member.user_id);
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else {
       setNote("الدور اتغيّر.");
       void load();

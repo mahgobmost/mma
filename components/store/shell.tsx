@@ -66,7 +66,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
           <h4><Icon name="truck" size={18} />Order</h4>
           <span>No account</span>
           <span>Your details at checkout</span>
-          <span>14-day returns</span>
+          <span>Track every order</span>
         </div>
         <div className="st-footer-note">© {brand} · Prices in Egyptian pounds · Cash on delivery</div>
       </div>

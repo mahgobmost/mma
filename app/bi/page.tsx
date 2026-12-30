@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics";
 import { storeReport } from "@/lib/bi/store";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
+import { humanError } from "@/lib/ui/error-text";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_INTRO = false;
@@ -102,7 +103,7 @@ function BiPage() {
         : Promise.resolve({ data: [], error: null }),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
-    if (firstError) setError(firstError.message);
+    if (firstError) setError(humanError(firstError));
     setOrders((orderRows.data ?? []) as OrderRow[]);
     const brainRows = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []);
     setProducts(rows(brainRows.find((row) => row.field_key === "products")?.value));

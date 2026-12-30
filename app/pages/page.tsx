@@ -11,6 +11,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
 import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 type Row = {
   id: string;
@@ -44,7 +45,7 @@ function Pages() {
       .order("created_at", { ascending: false })
       .limit(300);
     setLoading(false);
-    if (readError) { setError(readError.message); return; }
+    if (readError) { setError(humanError(readError)); return; }
     setError(null);
     setRows(((data ?? []) as Row[]).filter((row) => row.body?.html));
   }, []);
@@ -67,7 +68,7 @@ function Pages() {
         body: JSON.stringify({ restore: true, ids }),
       });
       const body = (await res.json()) as { ok?: boolean; updated?: number; skipped?: Array<{ id: string; reason: string }>; message?: string; code?: string };
-      if (!res.ok || !body.ok) { setError(body.message ?? body.code ?? "الرجوع ماحصلش."); return; }
+      if (!res.ok || !body.ok) { setError(humanError(body.message, "الرجوع ماحصلش.")); return; }
       const skipped = body.skipped ?? [];
       setNote(`اترجّعت ${toArabicDigits(String(body.updated ?? 0))} صفحة للنسخة اللي قبل النشر.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت: ${skipped[0]!.reason}` : ""}`);
       await load();
@@ -89,7 +90,7 @@ function Pages() {
         body: JSON.stringify({ ids }),
       });
       const body = (await res.json()) as { ok?: boolean; total?: number; updated?: number; skipped?: Array<{ id: string; reason: string }>; message?: string; code?: string };
-      if (!res.ok || !body.ok) { setError(body.message ?? body.code ?? "إعادة النشر ماحصلتش."); return; }
+      if (!res.ok || !body.ok) { setError(humanError(body.message, "إعادة النشر ماحصلتش.")); return; }
       const skipped = body.skipped ?? [];
       setNote(`اتعاد نشر ${toArabicDigits(String(body.updated ?? 0))} صفحة من ${toArabicDigits(String(body.total ?? 0))}.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت: ${skipped.slice(0, 3).map((item) => item.reason).join(" · ")}` : ""}`);
       await load();

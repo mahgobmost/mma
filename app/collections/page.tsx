@@ -10,6 +10,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError } from "@/lib/ui/error-text";
 
 type Row = { id: string; name: string; collection: string | null; active: boolean; price: number | null };
 
@@ -25,7 +26,7 @@ export default function CollectionsPage() {
   const load = useCallback(async () => {
     const read = await supabase().from("store_products").select("id,name,collection,active,price").order("name").limit(200);
     if (read.error) {
-      setError(read.error.message);
+      setError(humanError(read.error));
       setState("error");
       return;
     }

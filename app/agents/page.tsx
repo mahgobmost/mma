@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { AGENT_CATEGORIES, CATEGORY_TITLES, byCategory, canEdit, canShare, cloneOf, type AgentLike } from "@/lib/agents/library";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { statsByVersion, type CallRow, type VersionStats } from "@/lib/agents/version-stats";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Row = AgentLike & { id: string };
 
@@ -24,7 +25,7 @@ function AgentsPage() {
     const sb = supabase();
     const rows = await sb.from("agent_definitions").select("id,key,name,order_no,is_builtin,category,shared,deleted_at").is("deleted_at", null).order("order_no").limit(200);
     if (rows.error) {
-      setError(rows.error.message);
+      setError(humanError(rows.error));
       return;
     }
     const list = (rows.data ?? []) as AgentLike[];
@@ -32,7 +33,7 @@ function AgentsPage() {
     const versions = list.length
       ? await sb.from("agent_versions").select("id,agent_definition_id,source_text,is_active").in("agent_definition_id", list.map((a) => a.id)).eq("is_active", true)
       : { data: [], error: null };
-    if ((versions as { error: { message: string } | null }).error) setError((versions as { error: { message: string } }).error.message);
+    if ((versions as { error: { message: string } | null }).error) setError(humanError((versions as { error: { message: string } }).error));
     const map: Record<string, string> = {};
     const ids: Record<string, string> = {};
     for (const row of ((versions as { data: { id: string; agent_definition_id: string; source_text: string }[] | null }).data ?? [])) {
@@ -85,7 +86,7 @@ function AgentsPage() {
     }).select("id").single();
     if (def.error || !def.data) {
       setBusy(false);
-      setError(def.error?.message ?? "فشل إنشاء النسخة.");
+      setError(def.error ? humanError(def.error) : "فشل إنشاء النسخة.");
       return;
     }
     const source = prompts[agent.id] ?? "";
@@ -100,7 +101,7 @@ function AgentsPage() {
     setBusy(false);
     if (version.error) {
       await sb.from("agent_definitions").delete().eq("id", def.data.id);
-      setError(version.error.message);
+      setError(humanError(version.error));
       return;
     }
     setNote(`اتعملت نسخة: ${shape.name}`);
@@ -114,7 +115,7 @@ function AgentsPage() {
     }
     const sb = supabase();
     const write = await sb.from("agent_definitions").update({ category }).eq("id", agent.id);
-    if (write.error) setError(write.error.message);
+    if (write.error) setError(humanWriteError(write.error));
     else void load();
   };
 

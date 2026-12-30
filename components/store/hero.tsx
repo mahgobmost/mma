@@ -49,9 +49,17 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
     const photo = withPhoto[0];
     return (
       <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: "#fff", isolation: "isolate" }}>
+        {/* The picture breathes: a slow drift from 1.0 to 1.08 and back, ten seconds each way. It is
+            the same motion on every theme and it stops for anyone who asked their system for less. */}
+        <style>{`
+.st-hero-photo{animation:st-hero-drift 10s ease-in-out infinite alternate;will-change:transform}
+@keyframes st-hero-drift{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(-1.4%,-1%,0)}}
+@media(prefers-reduced-motion:reduce){.st-hero-photo{animation:none}}
+`}</style>
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            className="st-hero-photo"
             src={photo.image_url ?? ""}
             alt={photo.name}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}

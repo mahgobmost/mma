@@ -12,6 +12,7 @@ import { Shell } from "@/components/shell";
 import { Banner, Button, Card, Input, PageHeader, Select, Skeleton, Textarea } from "@/components/ui/kit";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Order = {
   id: string;
@@ -50,7 +51,7 @@ function EditOrder() {
       .eq("id", id)
       .maybeSingle();
     if (readError) {
-      setError(readError.message);
+      setError(humanError(readError));
       setLoading(false);
       return;
     }
@@ -102,7 +103,7 @@ function EditOrder() {
         })
         .eq("id", order.id);
       if (writeError) {
-        setError(writeError.message);
+        setError(humanWriteError(writeError));
         return;
       }
 
@@ -123,7 +124,7 @@ function EditOrder() {
         });
         const out = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; note?: string; tracking?: boolean };
         if (!res.ok || !out.ok) {
-          setError(out.message ?? "المبلغ ماتعدلش.");
+          setError(humanError(out.message, "المبلغ ماتعدلش."));
           return;
         }
         setDone(out.tracking === false ? `${out.note ?? ""} — بس السجل مش اتكتب` : (out.note ?? "اتحفظ التعديل"));

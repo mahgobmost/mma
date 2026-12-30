@@ -27,6 +27,7 @@ import {
   stampParts,
   type Risk,
 } from "@/lib/orders/parity";
+import { humanError } from "@/lib/ui/error-text";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_PAGE_NOTE = false;
@@ -116,7 +117,7 @@ function OrdersDesk() {
         p_to: parseDayInput(filters.to),
       });
       if (readError) {
-        setError(readError.message);
+        setError(humanError(readError));
         setRows([]);
         setTotal(0);
         return;
@@ -126,7 +127,7 @@ function OrdersDesk() {
       setRows(body.rows ?? []);
       setTotal(body.total ?? 0);
     } catch (caught) {
-      setError(String(caught));
+      setError(humanError(caught));
     } finally {
       setLoading(false);
     }
