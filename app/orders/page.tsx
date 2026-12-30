@@ -905,7 +905,10 @@ const EO_CSS = `
   .eo-table thead { display: none; }
   .eo-table tbody { display: block; }
   .eo-table tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; border: 1px solid #E3E8EF; border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
-  .eo-table td { display: block; width: auto; height: auto; padding: 0; border: 0; }
+  .eo-table td { display: block; width: auto; height: auto; padding: 0; }
+  /* The row rule is more specific than the cell rule above, so a card needs it named to lose its
+     table borders: two hairlines used to cut across the customer block. */
+  .eo-table tbody td { border: 0; }
   /* A row cell is a 60px table cell on a desk; in a card it has to grow with what it holds, and the
      avatar has to sit beside the first line instead of above it. */
   .eo-table td.eo-c-client { display: flex; align-items: flex-start; gap: 8px; }
