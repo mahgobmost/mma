@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, Card, EmptyState, Field, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 
 type Kind = "percent" | "fixed" | "free_shipping";
@@ -141,79 +142,73 @@ export default function CouponsPage() {
 
   return (
     <Shell title="الكوبونات">
-      <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, color: "#4b5563" }}>
-          <strong style={{ color: "#111111", fontSize: 15 }}>
-            {state === "loading" ? "بنقرا…" : state === "error" ? "قراية الكوبونات فشلت" : `${rows.length} كوبون`}
-          </strong>
-          {state === "ready" ? <span>· {active} مفعّل · {used} استخدام</span> : null}
-        </section>
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>{error}</p> : null}
-        {note ? <p style={{ fontSize: 14, fontWeight: 700, color: note.includes("فشل") || note.includes("لازم") ? "#a11" : "#1f3b2c" }}>{note}</p> : null}
+      <PageHeader
+        eyebrow="العروض"
+        title="الكوبونات"
+        description="أكواد الخصم وحدود استخدامها، والمتجر بيحسبها في السلة."
+      />
 
-        <section style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
-          <strong style={{ fontSize: 15 }}>كوبون جديد</strong>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 10 }}>
-            <label style={LABEL}>
-              الكود
-              <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="EID10" style={FIELD} />
-            </label>
-            <label style={LABEL}>
-              النوع
-              <select value={kind} onChange={(event) => setKind(event.target.value as Kind)} style={FIELD}>
-                <option value="percent">نسبة %</option>
-                <option value="fixed">مبلغ ثابت</option>
-                <option value="free_shipping">شحن مجاني</option>
-              </select>
-            </label>
-            <label style={LABEL}>
-              القيمة
-              <input value={kind === "free_shipping" ? "0" : value} disabled={kind === "free_shipping"} onChange={(event) => setValue(event.target.value)} inputMode="decimal" style={{ ...FIELD, background: kind === "free_shipping" ? "#f3f4f6" : "#fff" }} />
-            </label>
-            <label style={LABEL}>
-              أقل مبلغ للأوردر
-              <input value={minTotal} onChange={(event) => setMinTotal(event.target.value)} inputMode="decimal" style={FIELD} />
-            </label>
-            <label style={LABEL}>
-              أقصى استخدامات (فاضي = بلا حد)
-              <input value={maxUses} onChange={(event) => setMaxUses(event.target.value)} inputMode="numeric" style={FIELD} />
-            </label>
-            <label style={LABEL}>
-              لكل عميل (فاضي = بلا حد)
-              <input value={perCustomer} onChange={(event) => setPerCustomer(event.target.value)} inputMode="numeric" style={FIELD} />
-            </label>
+      <div style={{ display: "grid", gap: "var(--space-5)", minWidth: 0 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : state === "error" ? "قراية الكوبونات فشلت" : `${rows.length} كوبون`}</Badge>
+          {state === "ready" ? <Badge tone="success">{active} مفعّل</Badge> : null}
+          {state === "ready" ? <Badge tone="info">{used} استخدام</Badge> : null}
+        </div>
+
+        {state === "error" ? <Banner tone="error" title="قراية الكوبونات فشلت">{error}</Banner> : null}
+        {note ? <Banner tone={note.includes("فشل") || note.includes("لازم") ? "error" : "success"} onClose={() => setNote("")}>{note}</Banner> : null}
+
+        <Card title="كوبون جديد" description="الكود والنوع والقيمة، وبعدها حدود الاستخدام لو ليكي حد.">
+          <div style={{ display: "grid", gap: "var(--space-4)" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: "var(--space-3)" }}>
+              <Field label="الكود" required htmlFor="coupon-code">
+                <input id="coupon-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="EID10" style={FIELD} />
+              </Field>
+              <Field label="النوع" htmlFor="coupon-kind">
+                <select id="coupon-kind" value={kind} onChange={(event) => setKind(event.target.value as Kind)} style={FIELD}>
+                  <option value="percent">نسبة %</option>
+                  <option value="fixed">مبلغ ثابت</option>
+                  <option value="free_shipping">شحن مجاني</option>
+                </select>
+              </Field>
+              <Field label="القيمة" help={kind === "free_shipping" ? "الشحن المجاني مالوش قيمة." : undefined} htmlFor="coupon-value">
+                <input id="coupon-value" value={kind === "free_shipping" ? "0" : value} disabled={kind === "free_shipping"} onChange={(event) => setValue(event.target.value)} inputMode="decimal" style={{ ...FIELD, background: kind === "free_shipping" ? "var(--surface-sunken)" : "var(--surface-card)", color: kind === "free_shipping" ? "var(--text-disabled)" : "var(--text-primary)" }} />
+              </Field>
+              <Field label="أقل مبلغ للأوردر" htmlFor="coupon-min">
+                <input id="coupon-min" value={minTotal} onChange={(event) => setMinTotal(event.target.value)} inputMode="decimal" style={FIELD} />
+              </Field>
+              <Field label="أقصى استخدامات" help="فاضي = بلا حد" htmlFor="coupon-max">
+                <input id="coupon-max" value={maxUses} onChange={(event) => setMaxUses(event.target.value)} inputMode="numeric" style={FIELD} />
+              </Field>
+              <Field label="لكل عميل" help="فاضي = بلا حد" htmlFor="coupon-per">
+                <input id="coupon-per" value={perCustomer} onChange={(event) => setPerCustomer(event.target.value)} inputMode="numeric" style={FIELD} />
+              </Field>
+            </div>
+            <div>
+              <Button loading={busy} onClick={() => void create()}>أضيفي الكوبون</Button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void create()}
-            disabled={busy}
-            style={{ justifySelf: "start", background: "#1f3b2c", color: "#fff", border: "none", borderRadius: 10, padding: "11px 20px", fontWeight: 700, fontSize: 14, cursor: busy ? "default" : "pointer" }}
-          >
-            {busy ? "بنحفظ…" : "أضيفي الكوبون"}
-          </button>
-        </section>
+        </Card>
 
-        {state === "ready" && !rows.length ? <p style={{ fontSize: 14, color: "#4b5563" }}>مفيش كوبونات لسه — أول كود تضيفيه هيظهر هنا.</p> : null}
+        {state === "ready" && !rows.length ? (
+          <Card>
+            <EmptyState title="مفيش كوبونات لسه" description="أول كود تضيفيه هيظهر هنا بحالته وعدّاد استخدامه." />
+          </Card>
+        ) : null}
 
         {rows.length ? (
-          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "var(--space-2)" }}>
             {rows.map((row) => (
-              <li key={row.id} style={{ background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
-                <strong style={{ fontSize: 15, letterSpacing: "0.5px" }}>{row.code}</strong>
-                <span style={{ fontSize: 13, color: "#4b5563" }}>{ruleOf(row)}</span>
-                <span style={{ fontSize: 12, color: "#6b7280" }}>
+              <li key={row.id} style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+                <strong style={{ fontSize: "var(--text-base)", letterSpacing: "0.5px", color: "var(--text-primary)" }}>{row.code}</strong>
+                <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{ruleOf(row)}</span>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                   {row.uses_count}{row.max_uses ? ` / ${row.max_uses}` : ""} استخدام
                   {row.per_customer ? ` · ${row.per_customer} لكل عميل` : ""}
                 </span>
                 <span style={{ marginInlineStart: "auto", display: "flex", gap: 8, alignItems: "center" }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: row.active ? "#1f3b2c" : "#9ca3af" }}>{row.active ? "مفعّل" : "موقوف"}</span>
-                  <button
-                    type="button"
-                    onClick={() => void toggle(row)}
-                    style={{ background: row.active ? "#f3f4f6" : "#1f3b2c", color: row.active ? "#374151" : "#fff", border: "none", borderRadius: 8, padding: "7px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-                  >
-                    {row.active ? "وقّفيه" : "فعّليه"}
-                  </button>
+                  <Badge tone={row.active ? "success" : "neutral"}>{row.active ? "مفعّل" : "موقوف"}</Badge>
+                  <Button kind="secondary" size="sm" onClick={() => void toggle(row)}>{row.active ? "وقّفيه" : "فعّليه"}</Button>
                 </span>
               </li>
             ))}
