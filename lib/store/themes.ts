@@ -39,7 +39,7 @@ export type StoreTheme = {
    * beside the words, or a solid band that carries the headline. This is the difference a shopper sees
    * in the first screen, so two looks that differ only in colour read as one theme.
    */
-  hero: "stacked" | "split" | "band";
+  hero: "stacked" | "split" | "band" | "mosaic" | "reverse";
   button: { radius: number; weight: number; transform: "uppercase" | "none" };
   /** The product tile: its picture ratio and the narrowest a column may get. */
   grid: { ratio: string; min: number };
@@ -144,7 +144,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 12, weight: 600, letter: "0.5px", transform: "none" },
     body: { size: 15, line: 1.9 },
     header: "thin",
-    hero: "stacked",
+    hero: "mosaic",
     button: { radius: 999, weight: 700, transform: "none" },
     grid: { ratio: "1 / 1", min: 220 },
   },
@@ -168,7 +168,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 11, weight: 700, letter: "2.5px", transform: "uppercase" },
     body: { size: 15, line: 1.9 },
     header: "thin",
-    hero: "band",
+    hero: "reverse",
     button: { radius: 4, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 250 },
   },
