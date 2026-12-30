@@ -38,6 +38,7 @@ export const GROUPS: Array<{ key: string; label: string; note?: string }> = [
   { key: "checkout", label: "الفورم والدفع", note: "٤ أشكال، ٤ حقول كحد أقصى، دفع عند الاستلام" },
   { key: "buttons", label: "الأزرار", note: "المقاس والحواف واللون والنص" },
   { key: "policy", label: "السياسات", note: "المحتوى من حقائق مؤكدة بس" },
+  { key: "code", label: "كود مخصص", note: "CSS للصفحة أو لسكشن واحد — معزول ومأمّن، وبيتطبق بعد ستايل الصفحة فبيغلب" },
   { key: "type", label: "الخط لكل عنصر", note: "حجم ووزن ولون لكل عنصر على حدة — مش للمتجر كله" },
 ];
 
@@ -107,6 +108,9 @@ const LAYOUT_FIELDS: Field[] = [
   { key: "offerEndsAt", label: "العرض بينتهي في (تاريخ ووقت)", group: "hero", type: "text", value: "", help: "اكتبي التاريخ بصيغة 2026-12-31T23:59 — لو فاضي أو عدّى، العدّاد مش بيتولد" },
   { key: "showStock", label: "إظهار عدّاد المخزون (لو المتجر باعت رقم)", group: "hero", type: "toggle", value: true },
   { key: "metaPixelId", label: "Meta Pixel ID", group: "policy", type: "text", value: "", help: "لو فاضي مفيش سكربت بيتحمّل خالص" },
+  // A developer's own CSS. The page-level box writes rules as they are; a per-section box is
+  // `css_<key>` (e.g. `css_hero`) and its rules are scoped to that section by the renderer.
+  { key: "customCss", label: "CSS للصفحة", group: "code", type: "text", value: "", help: "قواعد عادية بتتطبق على الصفحة كلها. لو فاضي مفيش حاجة بتتضاف" },
   { key: "tiktokPixelId", label: "TikTok Pixel ID", group: "policy", type: "text", value: "" },
   { key: "ga4Id", label: "GA4 Measurement ID", group: "policy", type: "text", value: "" },
 ];

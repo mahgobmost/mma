@@ -93,8 +93,17 @@ export async function POST(request: Request) {
     }
   }
   const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
+  // A section's own CSS is stored as `css_<section>` beside the page's, because the settings panel is a
+  // flat list of fields and a nested object would have no box to type in. The renderer scopes each one.
+  const sectionCss: Record<string, string> = {};
+  for (const [key, value] of Object.entries((body.options ?? {}) as Record<string, unknown>)) {
+    if (!key.startsWith("css_") || typeof value !== "string") continue;
+    const section = key.slice(4).trim();
+    if (section && value.trim()) sectionCss[section] = value;
+  }
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), {
     ...options,
+    sectionCss: Object.keys(sectionCss).length ? sectionCss : undefined,
     elementStyles: normalizeElementStylesOption((options as { elementStyles?: unknown }).elementStyles),
   });
   const failed = gates.filter((g) => !g.ok);
