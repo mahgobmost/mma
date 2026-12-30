@@ -50,6 +50,12 @@ function windowOf(orders: StoreOrder[]): StoreWindow {
   return { orders: orders.length, revenue: live.reduce((sum, order) => sum + (order.total ?? 0), 0) };
 }
 
+/** An order's line reads «اسم المنتج × ٢ · كود EID10» — the product is the part before the ×. */
+export function productName(bundle: string | null | undefined): string {
+  const line = (bundle ?? "").split("×")[0]?.split("·")[0] ?? "";
+  return line.trim();
+}
+
 export function storeReport(orders: StoreOrder[], now: Date): StoreNumbers {
   const cancelled = orders.filter((order) => isCancelled(order.status)).length;
   const live = orders.filter((order) => !isCancelled(order.status));
@@ -67,7 +73,7 @@ export function storeReport(orders: StoreOrder[], now: Date): StoreNumbers {
   // are not better than one that pays the rent.
   const perProduct = new Map<string, { orders: number; revenue: number }>();
   live.forEach((order) => {
-    const name = (order.bundle ?? "").trim();
+    const name = productName(order.bundle);
     if (!name) return;
     const current = perProduct.get(name) ?? { orders: 0, revenue: 0 };
     perProduct.set(name, { orders: current.orders + 1, revenue: current.revenue + (order.total ?? 0) });

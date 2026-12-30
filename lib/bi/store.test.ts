@@ -1,6 +1,6 @@
 // The shop's own numbers: counted, not estimated, and a cancelled order never counts as money.
 import { describe, expect, it } from "vitest";
-import { storeReport, type StoreOrder } from "./store";
+import { productName, storeReport, type StoreOrder } from "./store";
 
 const now = new Date("2026-12-30T12:00:00Z");
 const order = (over: Partial<StoreOrder>): StoreOrder => ({
@@ -48,6 +48,17 @@ describe("store numbers", () => {
       now,
     );
     expect(report.topProduct).toEqual({ name: "watch", orders: 1, revenue: 1300 });
+  });
+
+  it("reads the product out of the order line, not the quantity", () => {
+    expect(productName("T Ultra × 2")).toBe("T Ultra");
+    expect(productName("T Ultra × 1 · كود EID10 (-130)")).toBe("T Ultra");
+    expect(productName(null)).toBe("");
+  });
+
+  it("groups two orders of the same product under one name", () => {
+    const report = storeReport([order({ bundle: "T Ultra × 1", total: 1300 }), order({ bundle: "T Ultra × 2", total: 2600 })], now);
+    expect(report.topProduct).toEqual({ name: "T Ultra", orders: 2, revenue: 3900 });
   });
 
   it("says nothing rather than zero when there is nothing to average", () => {
