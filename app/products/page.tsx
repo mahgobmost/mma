@@ -7,20 +7,24 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
+import VariantsEditor from "./variants-editor";
 import { supabase } from "@/lib/supabase";
 
-type Row = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null; active: boolean };
+type Row = { id: string; name: string; price: number | null; currency: string | null; image_url: string | null; active: boolean; workspace_id: string };
 
 export default function ProductsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
+  // Which product's options are open. One at a time: a page of twelve expanded editors is a page nobody
+  // can read, and the merchant is editing one product anyway.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
       const read = await supabase()
         .from("store_products")
-        .select("id,name,price,currency,image_url,active")
+        .select("id,name,price,currency,image_url,active,workspace_id")
         .order("name")
         .limit(60);
       if (read.error) {
@@ -50,7 +54,8 @@ export default function ProductsPage() {
         ) : null}
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
           {rows.map((product) => (
-            <li key={product.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 12 }}>
+            <li key={product.id} style={{ display: "grid", gap: 0, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               {product.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={product.image_url} alt={product.name} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 10, display: "block" }} />
@@ -62,6 +67,16 @@ export default function ProductsPage() {
                 {product.price === null ? "بلا سعر" : `${Math.round(product.price)} ${product.currency ?? "ج.م"}`}
               </span>
               <span style={{ fontSize: 12, color: product.active ? "#0b7a3b" : "#9aa4b2", fontWeight: 700 }}>{product.active ? "ظاهر" : "موقوف"}</span>
+                <button
+                  type="button"
+                  onClick={() => setOpenId(openId === product.id ? null : product.id)}
+                  style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151", minWidth: 0 }}
+                  data-variants-toggle
+                >
+                  {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
+                </button>
+              </div>
+              {openId === product.id ? <VariantsEditor productId={product.id} workspaceId={product.workspace_id} productPrice={product.price} /> : null}
             </li>
           ))}
         </ul>

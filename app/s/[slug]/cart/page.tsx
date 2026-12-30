@@ -38,6 +38,17 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
     .eq("active", true)
     .limit(100);
   const rows = (products.data ?? []) as ProductRow[];
+  // The options of the products in the cart, read in one query: a cart of three things should not be
+  // three round trips, and a line whose variant is gone simply drops back to the product's own name.
+  const variantRead = rows.length
+    ? await sb.from("store_variants").select("id,product_id,label,price,stock").in("product_id", rows.map((row) => row.id)).eq("active", true).order("position")
+    : { data: [] as Array<{ id: string; product_id: string; label: string; price: number | null; stock: number | null }> };
+  const variantsByProduct: Record<string, Array<{ id: string; label: string; price: number | null; stock: number | null }>> = {};
+  ((variantRead.data ?? []) as Array<{ id: string; product_id: string; label: string; price: number | null; stock: number | null }>).forEach((variant) => {
+    const list = variantsByProduct[variant.product_id] ?? [];
+    list.push({ id: variant.id, label: variant.label, price: variant.price === null ? null : Number(variant.price), stock: variant.stock });
+    variantsByProduct[variant.product_id] = list;
+  });
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
@@ -53,7 +64,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
               راجعي اللي في السلة، اختاري المحافظة، والإجمالي بيظهر قبل ما تأكدي. <Link href={storePath(slug)} style={{ color: theme.accent, fontWeight: 700, textDecoration: "none" }}>كمّلي تسوق</Link>
             </p>
           </div>
-          <CartClient slug={slug} theme={theme} products={rows} rates={store.body?.options?.shipping ?? {}} />
+          <CartClient slug={slug} theme={theme} products={rows} rates={store.body?.options?.shipping ?? {}} variantsByProduct={variantsByProduct} />
           <TrustBadges theme={theme} />
         </section>
       </main>

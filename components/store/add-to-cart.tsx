@@ -7,12 +7,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { StoreTheme } from "../../lib/store/themes";
-import { normalizeCart } from "../../lib/store/cart";
+import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { storePath } from "../../lib/store/slice";
 
-export default function AddToCart({ slug, productId, theme }: { slug: string; productId: string; theme: StoreTheme }) {
+export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
+
+export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null }) {
   const key = `mma-cart:${slug}`;
   const [count, setCount] = useState(0);
+  // A product sold in sizes is not bought until a size is chosen: adding «the product» would leave the
+  // shop guessing what to pack, and a line with no variant is refused by the server on purpose.
+  const [chosen, setChosen] = useState<string | null>(variants.length === 1 ? variants[0]?.id ?? null : null);
+  const soldOut = (variant: VariantChoice) => variant.stock !== null && variant.stock <= 0;
 
   useEffect(() => {
     try {
@@ -23,16 +29,18 @@ export default function AddToCart({ slug, productId, theme }: { slug: string; pr
   }, [key]);
 
   const add = () => {
+    if (variants.length && !chosen) return;
     let lines: ReturnType<typeof normalizeCart> = [];
     try {
       lines = normalizeCart(JSON.parse(localStorage.getItem(key) ?? "[]"));
     } catch {
       lines = [];
     }
-    const found = lines.find((line) => line.productId === productId);
+    const same = (line: CartLine) => line.productId === productId && (line.variantId ?? null) === (chosen ?? null);
+    const found = lines.find(same);
     const next = found
-      ? lines.map((line) => (line.productId === productId ? { ...line, qty: Math.min(99, line.qty + 1) } : line))
-      : [...lines, { productId, qty: 1 }];
+      ? lines.map((line) => (same(line) ? { ...line, qty: Math.min(99, line.qty + 1) } : line))
+      : [...lines, chosen ? { productId, variantId: chosen, qty: 1 } : { productId, qty: 1 }];
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -41,20 +49,55 @@ export default function AddToCart({ slug, productId, theme }: { slug: string; pr
     setCount(next.reduce((sum, line) => sum + line.qty, 0));
   };
 
+  const unit = chosen ? variants.find((item) => item.id === chosen)?.price ?? basePrice : basePrice;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 4 }} data-add-cart>
+    <div style={{ display: "grid", gap: 10, marginTop: 4 }} data-add-cart>
+      {variants.length ? (
+        <div style={{ display: "grid", gap: 6 }} data-variant-picker>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>{variants.length === 1 ? "الخيار" : "اختاري الخيار"}</span>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {variants.map((variant) => {
+              const out = soldOut(variant);
+              const active = chosen === variant.id;
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  disabled={out}
+                  onClick={() => setChosen(variant.id)}
+                  style={{
+                    background: active ? theme.ink : "transparent",
+                    color: active ? theme.paper : out ? theme.muted : theme.ink,
+                    border: `1.5px solid ${active ? theme.ink : theme.line}`,
+                    borderRadius: 8, padding: "9px 14px", fontSize: 14, fontWeight: 700, fontFamily: theme.font,
+                    cursor: out ? "not-allowed" : "pointer", opacity: out ? 0.55 : 1,
+                  }}
+                  data-variant-option
+                >
+                  {variant.label}
+                  {variant.price !== null ? ` — ${Math.round(variant.price)} ج` : ""}
+                  {out ? " · خلص" : ""}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <button
         type="button"
         onClick={add}
-        style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: "pointer" }}
+        disabled={variants.length > 0 && !chosen}
+        style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: variants.length && !chosen ? "not-allowed" : "pointer", opacity: variants.length && !chosen ? 0.55 : 1 }}
       >
-        ضيفيه للسلة
+        {variants.length && !chosen ? "اختاري الخيار الأول" : unit ? `ضيفيه للسلة — ${Math.round(unit)} ج` : "ضيفيه للسلة"}
       </button>
       {count > 0 ? (
         <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, fontSize: 14, textDecoration: "none" }} data-cart-link>
           السلة ({count}) ←
         </Link>
       ) : null}
+      </div>
     </div>
   );
 }

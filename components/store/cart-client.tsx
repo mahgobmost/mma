@@ -11,12 +11,13 @@ import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { buttonStyle } from "./shell";
 
 type Product = { id: string; name: string; price: number | null; image_url: string | null };
+type Variant = { id: string; label: string; price: number | null; stock: number | null };
 type Quote = { goods: number; shipping: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
 
 const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج`;
 
-export default function CartClient({ slug, theme, products, rates }: { slug: string; theme: StoreTheme; products: Product[]; rates: Record<string, number> }) {
+export default function CartClient({ slug, theme, products, rates, variantsByProduct = {} }: { slug: string; theme: StoreTheme; products: Product[]; rates: Record<string, number>; variantsByProduct?: Record<string, Variant[]> }) {
   const key = `mma-cart:${slug}`;
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
@@ -53,9 +54,13 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
   };
   const byId = useMemo(() => Object.fromEntries(products.map((row) => [row.id, row])), [products]);
   // A product that left the store between visits drops out here rather than becoming a broken line.
+  // A line carries the variant it was added with, so the screen says what will be packed and prices
+  // what the shop will charge — the same rule the server applies when the order is written.
   const joined = lines.flatMap((line) => {
     const row = byId[line.productId];
-    return row ? [{ line, row }] : [];
+    if (!row) return [];
+    const variant = line.variantId ? (variantsByProduct[line.productId] ?? []).find((item) => item.id === line.variantId) : undefined;
+    return [{ line, row, variant }];
   });
   const priced = joined.map((item) => item.line);
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
@@ -151,7 +156,9 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
           <p style={{ margin: "12px 0 0", color: theme.muted, lineHeight: theme.body.line }}>السلة فاضية — اختاري منتج وارجعي هنا.</p>
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-            {joined.map(({ line, row }) => {
+            {joined.map(({ line, row, variant }) => {
+              const unitPrice = variant?.price ?? row.price;
+              const label = variant ? `${row.name} · ${variant.label}` : row.name;
               return (
                 <div key={line.productId} style={{ display: "grid", gridTemplateColumns: "56px 1fr auto", gap: 12, alignItems: "center", borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-line>
                   {row.image_url ? (
@@ -161,8 +168,8 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
                     <div style={{ width: 56, height: 56, borderRadius: 8, border: `1px solid ${theme.line}`, background: theme.paper }} />
                   )}
                   <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis" }}>{row.name}</span>
-                    <span style={{ fontSize: 13, color: theme.muted }}>{row.price === null ? "بدون سعر" : money(row.price)}</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+                    <span style={{ fontSize: 13, color: theme.muted }}>{unitPrice === null ? "بدون سعر" : money(unitPrice)}</span>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
                       <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
@@ -170,7 +177,7 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
                       <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيله</button>
                     </div>
                   </div>
-                  <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{row.price === null ? "—" : money(row.price * line.qty)}</strong>
+                  <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{unitPrice === null ? "—" : money(unitPrice * line.qty)}</strong>
                 </div>
               );
             })}
@@ -179,7 +186,7 @@ export default function CartClient({ slug, theme, products, rates }: { slug: str
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              كمّلي — {money(joined.reduce((sum, item) => sum + (item.row.price ?? 0) * item.line.qty, 0))} قبل الشحن
+              كمّلي — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? item.row.price ?? 0) * item.line.qty, 0))} قبل الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب على حسب المحافظة في الخطوة الجاية.</span>
           </div>

@@ -41,6 +41,21 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const row = product.data as { id: string; name: string; price: number | null; currency: string | null; image_url: string | null } | null;
   if (!row) return notFound();
 
+  // The options this product is sold in. Only the live ones: a variant switched off is one the shop
+  // stopped selling, and showing it greyed out would be a button that never works.
+  const variantRead = await sb
+    .from("store_variants")
+    .select("id,label,price,stock,position")
+    .eq("product_id", row.id)
+    .eq("active", true)
+    .order("position")
+    .order("created_at");
+  const variants = ((variantRead.data ?? []) as Array<{ id: string; label: string; price: number | null; stock: number | null }>).map((variant) => ({
+    id: variant.id,
+    label: variant.label,
+    price: variant.price === null ? null : Number(variant.price),
+    stock: variant.stock,
+  }));
   const facts = store.body?.facts ?? {};
   const rates = store.body?.options?.shipping ?? {};
   const currency = row.currency ?? "ج.م";
@@ -106,8 +121,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <TrustBadges theme={theme} />
 
             <div id="order" style={{ marginTop: 22 }}>
-              {price !== null ? <AddToCart slug={slug} productId={row.id} theme={theme} /> : null}
-              <BuyForm
+              {price !== null ? <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} /> : null}
+              {variants.length ? (
+                <p style={{ margin: "10px 0 0", fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
+                  المنتج ده ليه {variants.length} خيار — اختاري الخيار، ضيفيه للسلة، وكمّلي الدفع عند الاستلام من السلة.
+                </p>
+              ) : null}
+              {variants.length === 0 ? <BuyForm
                 slug={slug}
                 productId={row.id}
                 productName={row.name}
@@ -115,7 +135,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 currency={currency}
                 governorates={Object.keys(rates)}
                 shippingFrom={shipping}
-              />
+              /> : null}
             </div>
 
             {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
