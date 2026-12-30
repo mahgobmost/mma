@@ -202,6 +202,7 @@ export function Textarea({
   help,
   error,
   required,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -210,11 +211,12 @@ export function Textarea({
   help?: string;
   error?: string | null;
   required?: boolean;
+  placeholder?: string;
 }) {
   const id = useId();
   return (
     <Field label={label} help={help} error={error} required={required} htmlFor={id}>
-      <textarea id={id} rows={rows} value={value} onChange={(event) => onChange(event.target.value)} style={{ ...fieldSkin(Boolean(error)), resize: "vertical", lineHeight: 1.6 }} />
+      <textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} style={{ ...fieldSkin(Boolean(error)), resize: "vertical", lineHeight: 1.6 }} />
     </Field>
   );
 }

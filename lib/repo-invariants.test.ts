@@ -124,6 +124,7 @@ describe("the protected folders stay protected", () => {
       // the ready-made templates the library's last two shelves list
       "lib/landing/templates.ts",
     ]);
+    // One server-only module is allowed to reach the public reader; see SERVER_ONLY below.
     const specifiers = (file: string): string[] => {
       const source = readFileSync(join(root, file), "utf8");
       return [...source.matchAll(/from\s+"([^"]+)"|import\s+"([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "").filter(Boolean);
@@ -152,10 +153,20 @@ describe("the protected folders stay protected", () => {
       }
       return seen;
     };
+    // `lib/store/page.ts` opens the store page by slug for the storefront's own server components. It
+    // carries no "use client", and the check right below fails if any client file ever imports it — so
+    // the reader stays server-side while the module is not counted as a browser file.
+    const SERVER_ONLY = new Set(["lib/store/page.ts"]);
+    for (const file of walk("app").concat(walk("components"))) {
+      if (!/^["']use client["']/.test(readFileSync(join(root, file), "utf8").trimStart())) continue;
+      for (const spec of specifiers(file)) {
+        expect(SERVER_ONLY.has(resolveSpec(file, spec) ?? ""), `${file} (client) imports ${spec}`).toBe(false);
+      }
+    }
     const files = walk("app")
       .concat(walk("lib"), walk("components"))
       // Server routes are not downloaded, and the landing screens own the library.
-      .filter((file) => !/\.test\.tsx?$/.test(file) && !landingAllowed(file) && !file.startsWith("app/api/"));
+      .filter((file) => !/\.test\.tsx?$/.test(file) && !landingAllowed(file) && !file.startsWith("app/api/") && !SERVER_ONLY.has(file));
     const offenders: string[] = [];
     for (const file of files) {
       const reached = [...graph(file)].filter((module) => module.startsWith("lib/landing/"));

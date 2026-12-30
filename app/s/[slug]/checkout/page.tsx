@@ -1,0 +1,72 @@
+// The checkout URL: the same cart and the same form, under the name a link or an ad would use.
+//
+// There is one checkout in this store, not two. `/cart` and `/checkout` render the same component with
+// the same data, so a shopper who arrives from an ad at `/checkout` and one who tapped the bag land in
+// the same three steps — and a change to the form cannot reach one and miss the other.
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { publicReader } from "../../../../lib/landing/public-reader";
+import { collectionsFor } from "../../collections";
+import { storePath } from "../../../../lib/store/slice";
+import { sectionPad } from "../../../../lib/store/themes";
+import { storePage } from "../../../../lib/store/page";
+import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../components/store/shell";
+import CartClient from "../../../../components/store/cart-client";
+
+export const dynamic = "force-dynamic";
+
+type ProductRow = { id: string; name: string; price: number | null; image_url: string | null };
+type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
+
+export default async function CheckoutPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const store = await storePage(slug);
+  if (!store) return notFound();
+  const { theme, brand } = store;
+  const sb = publicReader();
+
+  const products = await sb
+    .from("store_products")
+    .select("id,name,price,image_url")
+    .eq("workspace_id", store.workspace_id)
+    .eq("active", true)
+    .limit(100);
+  const rows = (products.data ?? []) as ProductRow[];
+  // The options of the products in the cart, read in one query: a cart of three things should not be
+  // three round trips, and a line whose variant is gone simply drops back to the product's own name.
+  const variantRead = rows.length
+    ? await sb.from("store_variants").select("id,product_id,label,price,stock").in("product_id", rows.map((row) => row.id)).eq("active", true).order("position")
+    : { data: [] as VariantRow[] };
+  const variantsByProduct: Record<string, Array<{ id: string; label: string; price: number | null; stock: number | null }>> = {};
+  ((variantRead.data ?? []) as VariantRow[]).forEach((variant) => {
+    const list = variantsByProduct[variant.product_id] ?? [];
+    list.push({ id: variant.id, label: variant.label, price: variant.price === null ? null : Number(variant.price), stock: variant.stock });
+    variantsByProduct[variant.product_id] = list;
+  });
+
+  return (
+    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} />
+      <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
+      <main className="store-cart-main" style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, display: "flex", flexDirection: "column" }}>
+        <section style={{ paddingBlock: sectionPad(), display: "grid", gap: 16 }}>
+          <div>
+            <Eyebrow theme={theme}>الدفع عند الاستلام</Eyebrow>
+            <h1 style={{ fontSize: `clamp(24px, 5.4vw, ${Math.round(theme.h1.size * 0.7)}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "8px 0 0" }}>
+              الدفع
+            </h1>
+            <p style={{ margin: "8px 0 0", color: theme.muted, fontSize: theme.body.size, lineHeight: theme.body.line }}>
+              الاسم والموبايل والعنوان، وبعدها الإجمالي بيظهر قبل التأكيد.{" "}
+              <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, textDecoration: "none" }}>
+                راجع السلة
+              </Link>
+            </p>
+          </div>
+          <CartClient slug={slug} theme={theme} products={rows} rates={store.body.options?.shipping ?? {}} variantsByProduct={variantsByProduct} />
+          <TrustBadges theme={theme} />
+        </section>
+      </main>
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} />
+    </div>
+  );
+}

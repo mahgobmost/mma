@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { Badge, Banner, Button, Card, PageHeader } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 import { NODE_KINDS, NODE_TITLES, compileWorkflow, rosterWorkflow, workflowProblems, type NodeKind, type Workflow, type WorkflowNode } from "@/lib/chain/builder";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
 
@@ -108,46 +110,57 @@ function WorkflowPage() {
   const selectedNode = workflow.nodes.find((n) => n.id === selected) ?? null;
 
   return (
-    <Shell
-      title="باني سير العمل"
-      actions={
-        <div style={{ display: "flex", gap: 8 }}>
-          <button className="btn" onClick={() => void save("draft")} disabled={!projectId}>حفظ مسودة</button>
-          <button className="btn btn-quiet" onClick={() => void save("active")} disabled={!projectId || problems.length > 0}>فعّل</button>
-        </div>
-      }
-    >
-      {!projectId && <p className="text-sm text-muted">اللينك ناقص — لازم يكون فيه ?id=&lt;المشروع&gt;.</p>}
-      {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+    <Shell title="باني سير العمل">
+      <PageHeader
+        eyebrow="الخطة"
+        title="باني سير العمل"
+        description="اسحب العقد ووصّلهم ببعض، والباني بيقولك ينفع يتنفّذ ولا لأ وليه. الرسم نفسه مش هو اللي بيقرر — القواعد في lib/chain/builder.ts وبتظهر تحت اللوحة بالاسم."
+        actions={
+          <>
+            <Badge tone={row?.status === "active" ? "success" : "neutral"}>{row?.status === "active" ? "مفعّل" : "مسودة"}</Badge>
+            <Badge tone="neutral">{`${toArabicDigits(String(workflow.nodes.length))} عقدة · ${toArabicDigits(String(workflow.edges.length))} وصلة`}</Badge>
+            <Button kind="secondary" disabled={!projectId} onClick={() => void save("draft")}>حفظ مسودة</Button>
+            <Button disabled={!projectId || problems.length > 0} onClick={() => void save("active")}>فعّل</Button>
+          </>
+        }
+      />
 
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-        {NODE_KINDS.map((kind) => (
-          <button key={kind} className="btn btn-quiet" onClick={() => addNode(kind)}>+ {NODE_TITLES[kind]}</button>
-        ))}
-        <button
-          className="btn btn-quiet"
-          onClick={() => {
-            setLinkFrom(selected);
-            setNote(selected ? "اختار العقدة اللي بعدها عشان توصّلهم." : null);
-          }}
-        >
-          اربط من المختارة
-        </button>
-        <button
-          className="btn btn-danger"
-          disabled={!selected}
-          onClick={() => {
-            setWorkflow((w) => ({ nodes: w.nodes.filter((n) => n.id !== selected), edges: w.edges.filter((e) => e.from !== selected && e.to !== selected) }));
-            setSelected(null);
-          }}
-        >
-          احذف المختارة
-        </button>
-      </div>
+      <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+        {!projectId ? <Banner tone="warning" title="الصفحة محتاجة مشروع">افتحها من شاشة المشاريع عشان تتبني على مشروع معيّن.</Banner> : null}
+        {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+        {note ? <Banner tone="info">{note}</Banner> : null}
+
+        <Card title="الأدوات" description="ضيف عقدة، وصّل من المختارة، أو احذف المختارة.">
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {NODE_KINDS.map((kind) => (
+              <Button key={kind} kind="secondary" size="sm" onClick={() => addNode(kind)}>{`+ ${NODE_TITLES[kind]}`}</Button>
+            ))}
+            <Button
+              kind="secondary"
+              size="sm"
+              onClick={() => {
+                setLinkFrom(selected);
+                setNote(selected ? "اختار العقدة اللي بعدها عشان توصّلهم." : null);
+              }}
+            >
+              اربط من المختارة
+            </Button>
+            <Button
+              kind="destructive"
+              size="sm"
+              disabled={!selected}
+              onClick={() => {
+                setWorkflow((w) => ({ nodes: w.nodes.filter((n) => n.id !== selected), edges: w.edges.filter((e) => e.from !== selected && e.to !== selected) }));
+                setSelected(null);
+              }}
+            >
+              احذف المختارة
+            </Button>
+          </div>
+        </Card>
 
       <div
-        style={{ position: "relative", height: 520, border: "1px solid var(--border)", borderRadius: 12, overflow: "auto", background: "var(--card, #fff)" }}
+        style={{ position: "relative", height: 520, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", overflow: "auto", background: "var(--surface-card)" }}
         onPointerMove={(e) => {
           const active = drag.current;
           if (!active) return;
@@ -173,7 +186,7 @@ function WorkflowPage() {
                 y1={from.y + 24}
                 x2={to.x + 70}
                 y2={to.y + 24}
-                stroke="var(--border)"
+                stroke="var(--border-strong)"
                 strokeWidth={2}
               />
             );
@@ -198,24 +211,24 @@ function WorkflowPage() {
               top: node.y,
               width: 150,
               padding: 8,
-              borderRadius: 10,
-              border: `2px solid ${selected === node.id ? "var(--primary)" : "var(--border)"}`,
-              background: node.kind === "agent" ? "var(--card, #fff)" : "var(--soft, #f6f7f9)",
+              borderRadius: "var(--radius-field)",
+              border: `2px solid ${selected === node.id ? "var(--accent-solid)" : "var(--border-default)"}`,
+              background: node.kind === "agent" ? "var(--surface-card)" : "var(--surface-sunken)",
+              boxShadow: selected === node.id ? "var(--shadow-raised)" : "none",
               cursor: "grab",
               userSelect: "none",
               touchAction: "none",
             }}
           >
-            <div style={{ fontSize: 11, color: "var(--muted-foreground)" }}>{NODE_TITLES[node.kind]}</div>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{node.label}</div>
-            {node.ref && <div style={{ fontSize: 11, color: "var(--muted-foreground)" }}>{node.ref}</div>}
+            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{NODE_TITLES[node.kind]}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{node.label}</div>
+            {node.ref && <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{node.ref}</div>}
           </div>
         ))}
       </div>
 
       {selectedNode && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <p className="text-sm">المختارة: {selectedNode.label} ({NODE_TITLES[selectedNode.kind]})</p>
+        <Card title="العقدة المختارة" description={`${selectedNode.label} — ${NODE_TITLES[selectedNode.kind]}`}>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             <input
               className="field-input"
@@ -244,26 +257,26 @@ function WorkflowPage() {
               />
             )}
           </div>
-        </div>
+        </Card>
       )}
 
-      <section className="card" style={{ marginTop: 12 }}>
-        <h2 className="text-lg font-semibold">هل ينفع يتنفّذ؟</h2>
+      <Card title="هل ينفع يتنفّذ؟" description="الحكم من القواعد، مش من الرسم.">
         {problems.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>
-            سليم. الترتيب اللي هيتنفّذ بيه: {compiled.ok ? compiled.order.map((n) => n.label).join(" → ") : "—"}
+          <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--success)", lineHeight: 1.8 }}>
+            {`سليم. الترتيب اللي هيتنفّذ بيه: ${compiled.ok ? compiled.order.map((n) => n.label).join(" → ") : "—"}`}
           </p>
         ) : (
-          <ul className="text-sm" style={{ color: "var(--destructive)", marginTop: 6 }}>
+          <ul style={{ display: "grid", gap: 4, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--error)", lineHeight: 1.8 }}>
             {problems.map((problem, i) => (
               <li key={`${problem.code}-${i}`}>{problem.message}</li>
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted" style={{ marginTop: 8 }}>
-          {workflow.nodes.length} عقدة · {workflow.edges.length} وصلة · الحالة: {row?.status === "active" ? "مفعّل" : "مسودة"}
+        <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+          {`${toArabicDigits(String(workflow.nodes.length))} عقدة · ${toArabicDigits(String(workflow.edges.length))} وصلة · الحالة: ${row?.status === "active" ? "مفعّل" : "مسودة"}`}
         </p>
-      </section>
+      </Card>
+      </div>
     </Shell>
   );
 }

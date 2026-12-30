@@ -1,0 +1,53 @@
+// One read for every store page.
+//
+// Nine pages used to open with the same five lines: read the landing page by slug, take the brand out
+// of its facts, resolve the theme, apply the merchant's overrides, work out whether a contact link is
+// worth showing. That is nine places that can drift, and a tenth page that forgets one of them is a
+// page in the wrong clothes. This module owns the read, so a page's job is its own content.
+import { publicReader } from "../landing/public-reader";
+import { applyOverrides, themeById, type StoreTheme } from "./themes";
+
+export type StoreContact = { phone?: string; whatsapp?: string };
+
+export type StoreBody = {
+  slug?: string;
+  theme?: string;
+  themeOverrides?: Record<string, string | number>;
+  facts?: { brandName?: string };
+  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact };
+  policies?: Record<string, unknown>;
+  pages?: Record<string, unknown>;
+};
+
+export type StorePageData = {
+  /** The landing page row this store is published from. */
+  id: string;
+  workspace_id: string;
+  headline: string | null;
+  body: StoreBody;
+  /** The wordmark: the brand's name, never the headline (a headline is a sentence). */
+  brand: string;
+  theme: StoreTheme;
+  /** A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none. */
+  hasContact: boolean;
+};
+
+export async function storePage(slug: string, previewTheme?: string | null): Promise<StorePageData | null> {
+  const sb = publicReader();
+  const page = await sb
+    .from("landing_pages")
+    .select("id,workspace_id,headline,body")
+    .eq("body->>slug", slug)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const row = page.data as { id: string; workspace_id: string; headline: string | null; body?: StoreBody } | null;
+  if (!row) return null;
+  const body = row.body ?? {};
+  // `?theme=` renders the store in another look without writing anything; an unknown name falls back
+  // to the page's own rather than to a blank page.
+  const theme = applyOverrides(themeById(previewTheme ?? body.theme), body.themeOverrides);
+  const brand = body.facts?.brandName?.trim() || "المتجر";
+  const hasContact = Boolean(body.options?.contact?.phone?.trim() || body.options?.contact?.whatsapp?.trim());
+  return { id: row.id, workspace_id: row.workspace_id, headline: row.headline ?? null, body, brand, theme, hasContact };
+}

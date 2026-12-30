@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { egp } from "../../../../../lib/store/money";
+import type { StoreTheme } from "../../../../../lib/store/themes";
 
 export default function BuyForm({
   slug,
@@ -13,6 +14,7 @@ export default function BuyForm({
   currency,
   governorates,
   shippingFrom,
+  theme,
 }: {
   slug: string;
   productId: string;
@@ -21,6 +23,8 @@ export default function BuyForm({
   currency: string;
   governorates: string[];
   shippingFrom: number | null;
+  /** The store's own look: the form is part of the page, not a widget dropped onto it. */
+  theme: StoreTheme;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -89,18 +93,18 @@ export default function BuyForm({
 
   if (done) {
     return (
-      <div style={{ border: "1px solid #b4e3c0", background: "#f1fdf4", borderRadius: 12, padding: 16 }}>
-        <strong style={{ display: "block", fontSize: 17 }}>وصلنا أوردرك</strong>
-        <p style={{ margin: "8px 0 0", fontSize: 14 }}>
+      <div style={{ border: `1px solid ${theme.line}`, background: theme.card, borderRadius: theme.radius, padding: 16 }}>
+        <strong style={{ display: "block", fontSize: 17, color: theme.ink }}>✓ وصلنا أوردرك</strong>
+        <p style={{ margin: "8px 0 0", fontSize: 14, color: theme.ink }}>
           رقم الأوردر <strong>{done.number}</strong> · الإجمالي <strong>{egp(done.total, currency)}</strong> · الدفع عند الاستلام.
         </p>
-        <p style={{ margin: "6px 0 0", fontSize: 13, color: "#5a6472" }}>هنكلمك على الرقم اللي كتبته قبل الشحن.</p>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>هنكلمك على الرقم اللي كتبته قبل الشحن.</p>
       </div>
     );
   }
 
   const field = (label: string, node: React.ReactNode) => (
-    <label style={{ display: "grid", gap: 4, fontSize: 13, fontWeight: 700 }}>
+    <label style={{ display: "grid", gap: 4, fontSize: 13, fontWeight: 700, color: theme.ink }}>
       {label}
       {node}
     </label>
@@ -108,7 +112,20 @@ export default function BuyForm({
   // `minmax(0, 1fr)` on the form and `minWidth: 0` here: a grid column defaults to its widest child's
   // min-content, and the governorate select lists every governorate in one line — which pushed the
   // whole form 60px past a 390 screen and gave the page a horizontal scrollbar.
-  const input: React.CSSProperties = { minHeight: 44, border: "1px solid #cfd6e4", borderRadius: 10, padding: "0 10px", font: "inherit", fontSize: 15, minWidth: 0, maxWidth: "100%", boxSizing: "border-box" };
+  const input: React.CSSProperties = {
+    minHeight: 44,
+    border: `1px solid ${theme.line}`,
+    borderRadius: 10,
+    padding: "0 10px",
+    font: "inherit",
+    fontSize: 15,
+    minWidth: 0,
+    maxWidth: "100%",
+    boxSizing: "border-box",
+    background: theme.paper,
+    color: theme.ink,
+    fontFamily: theme.font,
+  };
 
   return (
     <form
@@ -116,10 +133,10 @@ export default function BuyForm({
         event.preventDefault();
         void submit();
       }}
-      style={{ display: "grid", gap: 10, border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, background: "#fff", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
+      style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, background: theme.card, boxShadow: theme.shadow, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
     >
-      <strong style={{ fontSize: 16 }}>اطلبي بالدفع عند الاستلام</strong>
-      <span style={{ fontSize: 13, color: "#5a6472" }}>
+      <strong style={{ fontSize: 16, color: theme.ink }}>اطلبي بالدفع عند الاستلام</strong>
+      <span style={{ fontSize: 13, color: theme.muted }}>
         {price === null
           ? "المنتج ده مش ليه سعر مسجّل — مش هينفع يتطلب."
           : `${egp(price, currency)}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + شحن يبدأ من ${egp(shippingFrom, currency)}`}`}
@@ -153,17 +170,17 @@ export default function BuyForm({
             type="button"
             onClick={() => void applyCoupon()}
             disabled={checking || price === null}
-            style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontWeight: 700, fontSize: 14, cursor: checking ? "progress" : "pointer" }}
+            style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: `1px solid ${theme.line}`, background: theme.card, color: theme.ink, font: "inherit", fontWeight: 700, fontSize: 14, cursor: checking ? "progress" : "pointer" }}
           >
             {checking ? "بنتأكد…" : "طبّقيه"}
           </button>
         </div>
-        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount > 0 ? "#0b7a3b" : "#a11" }}>{couponNote}</span> : null}
+        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{discount > 0 ? "✓ " : "! "}{couponNote}</span> : null}
       </div>
-      <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: 12, border: 0, background: price === null ? "#9aa4b2" : "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 16, cursor: busy ? "progress" : "pointer" }}>
+      <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: price === null ? theme.line : theme.accent, color: price === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {busy ? "بنسجّل…" : `اطلبي ${productName}`}
       </button>
-      {note ? <span style={{ fontSize: 13, fontWeight: 700, color: note.startsWith("تم") ? "#0b7a3b" : "#a11" }}>{note}</span> : null}
+      {note ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{note.startsWith("تم") ? "✓ " : "! "}{note}</span> : null}
     </form>
   );
 }

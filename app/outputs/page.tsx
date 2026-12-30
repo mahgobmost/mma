@@ -7,6 +7,8 @@
 import { useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type LandingResult = {
   ok?: boolean;
@@ -55,6 +57,24 @@ const SOCIAL_SAMPLE = `[
     "source": ""
   }
 ]`;
+
+// A JSON box reads left-to-right whatever the page direction is: the braces and the keys are Latin.
+const jsonSkin = {
+  fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+  fontSize: "var(--text-xs)",
+  lineHeight: 1.7,
+  color: "var(--text-primary)",
+  background: "var(--surface-sunken)",
+  border: "1px solid var(--border-default)",
+  borderRadius: "var(--radius-field)",
+  padding: "10px 12px",
+  width: "100%",
+  minWidth: 0,
+  minHeight: 180,
+  boxSizing: "border-box",
+  outline: "none",
+  resize: "vertical",
+} as const;
 
 function parseJson(text: string): { value: unknown; error: string | null } {
   if (!text.trim()) return { value: undefined, error: null };
@@ -151,120 +171,137 @@ function Outputs() {
     }
   }
 
+  const postCount = Object.values(social?.coverage ?? {}).reduce((n, row) => n + row.total, 0);
+  const list = { display: "grid", gap: 4, margin: "8px 0 0", paddingInlineStart: 18, fontSize: "var(--text-xs)", lineHeight: 1.8 } as const;
+
   return (
-    <Shell title="المخرجات">
-      <div className="container-page py-8">
-        <h1 className="text-lg font-semibold">المخرجات الجاهزة</h1>
-        <p className="mt-1 text-sm text-muted">
-          البوابة دي بتاخد النص اللي المراحل طلعته وترجّعه جاهز للنشر. السلات الفاضية بترجع سؤالها، والبوست اللي مش عدّي شروط قناته بيرجع سببه — مفيش حاجة بتتكتب من دماغها.
-        </p>
+    <AuthGuard>
+      <Shell title="المخرجات">
+        <PageHeader
+          eyebrow="المخرجات"
+          title="المخرجات الجاهزة"
+          description="البوابة دي بتاخد النص اللي المراحل طلعته وترجّعه جاهز للنشر. السلات الفاضية بترجع سؤالها، والبوست اللي مش عدّي شروط قناته بيرجع سببه — مفيش حاجة بتتكتب من دماغها."
+          actions={<Badge tone="neutral">صفحة هبوط · بوستات قنوات</Badge>}
+        />
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <section className="card p-5">
-            <h2 className="font-semibold">صفحة الهبوط</h2>
-            <p className="mt-1 text-xs text-muted">السلات بس — الصفحة نفسها قالب في الريبو، والموديل ما بيكتبش HTML.</p>
-
-            <label className="field-label mt-4 block" htmlFor="brand">اسم البراند</label>
-            <input id="brand" className="field-input mt-1 w-full" value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder="XT Stores" />
-
-            <label className="field-label mt-3 block" htmlFor="cta">رابط الطلب في المتجر</label>
-            <input id="cta" className="field-input mt-1 w-full" value={ctaHref} onChange={(e) => setCtaHref(e.target.value)} placeholder="https://xtstores.online/order" />
-
-            <label className="field-label mt-3 block" htmlFor="product">اسم المنتج (اختياري)</label>
-            <input id="product" className="field-input mt-1 w-full" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="T Ultra" />
-
-            <label className="field-label mt-3 block" htmlFor="slots">السلات (JSON)</label>
-            <textarea id="slots" dir="ltr" className="field-input mt-1 min-h-48 w-full font-mono text-xs" value={slotsText} onChange={(e) => setSlotsText(e.target.value)} />
-
-            <button onClick={buildLanding} disabled={landingBusy} className="btn btn-primary mt-3">
-              {landingBusy ? "بيبني…" : "ابنِ الصفحة"}
-            </button>
-
-            {landing && (
-              <div className="mt-4 text-sm">
-                {landing.ok ? (
-                  <>
-                    <p className="font-semibold">الصفحة جاهزة{landing.omitted?.length ? ` — من غير: ${landing.omitted.join(" · ")}` : ""}</p>
-                    <button onClick={openLanding} className="btn btn-quiet mt-2 text-xs">افتح الصفحة في تاب جديد</button>
-                  </>
-                ) : (
-                  <p className="font-semibold">{landing.message ?? "الصفحة مبنيتش"}</p>
-                )}
-                {!!landing.questions?.length && (
-                  <ul className="mt-2 list-disc pe-5 text-xs">
-                    {landing.questions.map((q) => (
-                      <li key={q}>{q}</li>
-                    ))}
-                  </ul>
-                )}
-                {!!landing.errors?.length && (
-                  <ul className="mt-2 list-disc pe-5 text-xs text-muted">
-                    {landing.errors.map((e) => (
-                      <li key={e}>{e}</li>
-                    ))}
-                  </ul>
-                )}
+        <div style={{ display: "grid", gap: "var(--space-5)", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", alignItems: "start", minWidth: 0 }}>
+          <Card title="صفحة الهبوط" description="السلات بس — الصفحة نفسها قالب في الريبو، والموديل ما بيكتبش HTML.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <Input label="اسم البراند" value={brandName} onChange={setBrandName} placeholder="XT Stores" />
+              <Field label="رابط الطلب في المتجر">
+                <input
+                  dir="ltr"
+                  value={ctaHref}
+                  onChange={(event) => setCtaHref(event.target.value)}
+                  placeholder="https://xtstores.online/order"
+                  style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
+                />
+              </Field>
+              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="T Ultra" help="اختياري." />
+              <Field label="السلات" help="كل سلة فاضية بترجع سؤالها بدل ما تتكتب من دماغها.">
+                <textarea dir="ltr" value={slotsText} onChange={(event) => setSlotsText(event.target.value)} style={jsonSkin} spellCheck={false} />
+              </Field>
+              <div>
+                <Button onClick={() => void buildLanding()} loading={landingBusy}>ابنِ الصفحة</Button>
               </div>
-            )}
-          </section>
 
-          <section className="card p-5">
-            <h2 className="font-semibold">بوستات القنوات</h2>
-            <p className="mt-1 text-xs text-muted">كل بوست بيطلع نسختين: نسخة تتنشر، ونسخة معلّمة بالقناة والرحلة والمصدر.</p>
+              {landing ? (
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {landing.ok ? (
+                    <>
+                      <Banner tone="success" title="الصفحة جاهزة">
+                        {landing.omitted?.length ? `اتبنيت من غير: ${landing.omitted.join(" · ")}` : "كل السلات اتعبّت."}
+                      </Banner>
+                      <div>
+                        <Button kind="secondary" onClick={openLanding}>افتح الصفحة في تاب جديد</Button>
+                      </div>
+                    </>
+                  ) : (
+                    <Banner tone="error" title="الصفحة مبنيتش">{landing.message ?? "الصفحة مبنيتش."}</Banner>
+                  )}
+                  {landing.questions?.length ? (
+                    <div>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>أسئلة محتاجة إجابة:</span>
+                      <ul style={list}>{landing.questions.map((question) => <li key={question}>{question}</li>)}</ul>
+                    </div>
+                  ) : null}
+                  {landing.errors?.length ? (
+                    <div>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>ملاحظات:</span>
+                      <ul style={{ ...list, color: "var(--text-muted)" }}>{landing.errors.map((item) => <li key={item}>{item}</li>)}</ul>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </Card>
 
-            <label className="field-label mt-4 block" htmlFor="social-link">رابط الطلب (اختياري)</label>
-            <input id="social-link" className="field-input mt-1 w-full" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://xtstores.online/order" />
-
-            <label className="field-label mt-3 block" htmlFor="banned">كلمات ممنوعة (بينهم فاصلة)</label>
-            <input id="banned" className="field-input mt-1 w-full" value={bannedWords} onChange={(e) => setBannedWords(e.target.value)} placeholder="أرخص، مضمون ١٠٠٪" />
-
-            <label className="field-label mt-3 block" htmlFor="posts">البوستات (JSON)</label>
-            <textarea id="posts" dir="ltr" className="field-input mt-1 min-h-48 w-full font-mono text-xs" value={postsText} onChange={(e) => setPostsText(e.target.value)} />
-
-            <button onClick={buildSocial} disabled={socialBusy} className="btn btn-primary mt-3">
-              {socialBusy ? "بيتحقق…" : "اتحقّق وطلع البوستات"}
-            </button>
-
-            {social && (
-              <div className="mt-4 text-sm">
-                {social.ok ? (
-                  <>
-                    <p className="font-semibold">عدّت — {Object.values(social.coverage ?? {}).reduce((n, row) => n + row.total, 0)} بوست</p>
-                    <button onClick={copyPublish} className="btn btn-quiet mt-2 text-xs">{copied ? "اتنسخت" : "انسخ النسخة اللي تتنشر"}</button>
-                    <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap border border-line p-3 text-xs">{social.publish}</pre>
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-xs font-semibold">النسخة المعلّمة</summary>
-                      <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap border border-line p-3 text-xs">{social.annotated}</pre>
-                    </details>
-                  </>
-                ) : (
-                  <p className="font-semibold">
-                    {social.message ?? "البوستات معدّتش"}
-                    {typeof social.kept === "number" ? ` — ${social.kept} بوست عدّى وفضل في الطابور` : ""}
-                  </p>
-                )}
-                {!!social.dropped?.length && (
-                  <ul className="mt-2 list-disc pe-5 text-xs">
-                    {social.dropped.map((d) => (
-                      <li key={d.index}>
-                        بوست {(d.index ?? 0) + 1}{d.channel ? ` (${d.channel})` : ""}: {d.reasons.join(" · ")}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!!social.questions?.length && (
-                  <ul className="mt-2 list-disc pe-5 text-xs">
-                    {social.questions.map((q) => (
-                      <li key={q}>{q}</li>
-                    ))}
-                  </ul>
-                )}
+          <Card title="بوستات القنوات" description="كل بوست بيطلع نسختين: نسخة تتنشر، ونسخة معلّمة بالقناة والرحلة والمصدر.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <Field label="رابط الطلب" help="اختياري.">
+                <input
+                  dir="ltr"
+                  value={link}
+                  onChange={(event) => setLink(event.target.value)}
+                  placeholder="https://xtstores.online/order"
+                  style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
+                />
+              </Field>
+              <Input label="كلمات ممنوعة" value={bannedWords} onChange={setBannedWords} placeholder="أرخص، مضمون ١٠٠٪" help="افصل بينهم بفاصلة." />
+              <Field label="البوستات" help="كل بوست لازم يكون فيه قناة ورسالة ووسم مصدر.">
+                <textarea dir="ltr" value={postsText} onChange={(event) => setPostsText(event.target.value)} style={jsonSkin} spellCheck={false} />
+              </Field>
+              <div>
+                <Button onClick={() => void buildSocial()} loading={socialBusy}>اتحقّق وطلع البوستات</Button>
               </div>
-            )}
-          </section>
+
+              {social ? (
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {social.ok ? (
+                    <>
+                      <Banner tone="success" title="عدّت">
+                        {`${toArabicDigits(String(postCount))} بوست جاهز للنشر.`}
+                      </Banner>
+                      <div>
+                        <Button kind="secondary" onClick={() => void copyPublish()}>{copied ? "اتنسخت" : "انسخ النسخة اللي تتنشر"}</Button>
+                      </div>
+                      <pre style={{ ...jsonSkin, minHeight: 0, maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap" }}>{social.publish}</pre>
+                      <details>
+                        <summary style={{ cursor: "pointer", fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--text-secondary)" }}>النسخة المعلّمة</summary>
+                        <pre style={{ ...jsonSkin, minHeight: 0, maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap", marginTop: 8 }}>{social.annotated}</pre>
+                      </details>
+                    </>
+                  ) : (
+                    <Banner tone="error" title="البوستات معدّتش">
+                      {social.message ?? "البوستات معدّتش."}
+                      {typeof social.kept === "number" ? ` — ${toArabicDigits(String(social.kept))} بوست عدّى وفضل في الطابور.` : ""}
+                    </Banner>
+                  )}
+                  {social.dropped?.length ? (
+                    <div>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>بوستات اتشالت وليه:</span>
+                      <ul style={list}>
+                        {social.dropped.map((drop) => (
+                          <li key={drop.index}>
+                            {`بوست ${toArabicDigits(String((drop.index ?? 0) + 1))}${drop.channel ? ` (${drop.channel})` : ""}: ${drop.reasons.join(" · ")}`}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {social.questions?.length ? (
+                    <div>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>أسئلة محتاجة إجابة:</span>
+                      <ul style={list}>{social.questions.map((question) => <li key={question}>{question}</li>)}</ul>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </Card>
         </div>
-      </div>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 

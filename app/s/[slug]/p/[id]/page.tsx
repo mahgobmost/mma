@@ -154,7 +154,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {shippingLine(shipping, currency)} · الدفع عند الاستلام
               </p>
             ) : (
-              <p style={{ margin: "6px 0 0", fontSize: 13, color: "#a11", fontWeight: 700 }}>مفيش أسعار شحن مسجّلة — الطلب هيتوقف على المحافظة.</p>
+              <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.ink, fontWeight: 700 }}>! مفيش أسعار شحن مسجّلة — الطلب هيتوقف على المحافظة.</p>
             )}
             <TrustBadges theme={theme} />
 
@@ -173,6 +173,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 currency={currency}
                 governorates={Object.keys(rates)}
                 shippingFrom={shipping}
+                theme={theme}
               /> : null}
             </div>
 

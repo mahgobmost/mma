@@ -13,6 +13,8 @@ import { Shell } from "@/components/shell";
 import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { buildPlan, goalFieldLabels, planErrors, type Plan, type PlanGoal } from "@/lib/plan/plan";
+import { Badge, Banner, Button, Card, Input, PageHeader, Select } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type SavedPlan = { id: string; status: string; goal: Partial<PlanGoal> | null; created_at: string; approved_at: string | null };
 
@@ -21,6 +23,9 @@ const PRIORITIES: { value: PlanGoal["priority"]; label: string }[] = [
   { value: "normal", label: "عادية" },
   { value: "high", label: "عالية" },
 ];
+
+const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 } as const;
+const mutedLine = { ...line, color: "var(--text-muted)" } as const;
 
 function PlanPage() {
   const [projectId, setProjectId] = useState("");
@@ -121,113 +126,132 @@ function PlanPage() {
     setNote(status === "approved" ? "الخطة معتمدة. السلسلة ماشية على الخطة دي." : "الخطة محفوظة كمسودة.");
   };
 
+  const approved = saved?.status === "approved";
+
   return (
-    <Shell
-      title="خطة المشروع"
-      actions={projectId ? <Link href={`/run/?id=${projectId}`} className="btn btn-quiet">افتح التشغيل</Link> : null}
-    >
-      {!projectId && <ProjectPicker basePath="/plan" title="خطة المشروع" description="الخطة بتتبني لمشروع واحد. اختاري المشروع وهنفتح خطته." />}
-      {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+    <AuthGuard>
+      <Shell title="خطة المشروع">
+        <PageHeader
+          eyebrow="الخطة"
+          title={product ? `خطة ${product}` : "خطة المشروع"}
+          description="الخطة بتتكتب قبل أي تشغيل: الهدف بكلامك، تقسيمه لخمس مراحل، اللي ناقص من معرفة، وخريطة التنفيذ. الحقل الفاضي بيفضل فاضي وبيتسجل إنه ناقص — مش بيتخمن."
+          actions={
+            <>
+              <Badge tone={approved ? "success" : "neutral"}>{approved ? "الخطة معتمدة" : saved ? "مسودة" : "لسه مفيش خطة"}</Badge>
+              {projectId ? (
+                <>
+                  <Link
+                    href={`/run/?id=${projectId}`}
+                    style={{ display: "inline-flex", alignItems: "center", minHeight: 40, padding: "0 14px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-sm)", fontWeight: 600, textDecoration: "none" }}
+                  >
+                    افتح التشغيل
+                  </Link>
+                  <Button kind="secondary" onClick={() => void save("draft")} loading={busy}>احفظ مسودة</Button>
+                  <Button onClick={() => void save("approved")} loading={busy}>اعتمد الخطة</Button>
+                </>
+              ) : null}
+            </>
+          }
+        />
 
-      {projectId && (
-        <>
-          <section className="card" style={{ marginBottom: 16 }}>
-            <h2 className="text-lg font-semibold">١) الهدف{product ? ` — ${product}` : ""}</h2>
-            <p className="text-sm text-muted">الخطة مبنيّة على اللي بتكتبه هنا. الحقل الفاضي بيفضل فاضي، وبيتسجل إنه ناقص.</p>
-            <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-              {goalFieldLabels().map(({ key, label }) => (
-                <label key={key} style={{ display: "grid", gap: 4 }}>
-                  <span className="text-sm">{label}</span>
-                  {key === "priority" ? (
-                    <select
-                      className="field-input"
-                      value={goal.priority ?? "normal"}
-                      onChange={(e) => setGoal((g) => ({ ...g, priority: e.target.value as PlanGoal["priority"] }))}
-                    >
-                      {PRIORITIES.map((p) => (
-                        <option key={p.value} value={p.value}>{p.label}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      className="field-input"
-                      value={(goal[key] as string | undefined) ?? ""}
-                      placeholder={key === "deadline" ? "2027-03-31" : ""}
-                      onChange={(e) => setGoal((g) => ({ ...g, [key]: e.target.value }))}
-                    />
-                  )}
-                </label>
-              ))}
-            </div>
-            {plan.missing_goal_fields.length > 0 && (
-              <p className="text-sm" style={{ marginTop: 10 }}>
-                ناقص في الهدف: <strong>{plan.missing_goal_fields.join(" · ")}</strong>
-              </p>
-            )}
-            <div style={{ display: "flex", gap: 8, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
-              <button className="btn" onClick={() => void save("draft")} disabled={busy}>احفظ مسودة</button>
-              <button className="btn btn-quiet" onClick={() => void save("approved")} disabled={busy}>اعتمد الخطة</button>
-              <span className="text-sm text-muted">
-                {saved
-                  ? `آخر نسخة: ${saved.status === "approved" ? "معتمدة" : "مسودة"} · ${new Date(saved.created_at).toLocaleString("ar-EG")}`
-                  : "مفيش خطة محفوظة بعد"}
-              </span>
-            </div>
-          </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
 
-          <section className="card" style={{ marginBottom: 16 }}>
-            <h2 className="text-lg font-semibold">٢) تقسيم الهدف</h2>
-            <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
-              {plan.phases.map((phase, i) => (
-                <div key={phase.key} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <strong>{i + 1}. {phase.title}</strong>
-                    <span className="text-sm text-muted">{phase.stages.length} مرحلة</span>
-                  </div>
-                  <p className="text-sm" style={{ margin: "6px 0" }}>{phase.titles.join(" · ")}</p>
-                  {phase.blocked_by.length > 0 ? (
-                    <p className="text-sm" style={{ color: "var(--warn, #b45309)" }}>
-                      محتاج من البراند برين: {phase.blocked_by.join(" · ")}
-                    </p>
-                  ) : (
-                    <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>كل اللي محتاجه موجود في البراند برين.</p>
+          {!projectId ? (
+            <Card>
+              <ProjectPicker basePath="/plan" title="خطة المشروع" description="الخطة بتتبني لمشروع واحد. اختار المشروع وهنفتح خطته." />
+            </Card>
+          ) : (
+            <>
+              <Card
+                title="١) الهدف"
+                description="الخطة مبنيّة على اللي بتكتبه هنا. الحقل الفاضي بيفضل فاضي، وبيتسجل إنه ناقص."
+              >
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", minWidth: 0 }}>
+                  {goalFieldLabels().map(({ key, label }) =>
+                    key === "priority" ? (
+                      <Select
+                        key={key}
+                        label={label}
+                        value={goal.priority ?? "normal"}
+                        onChange={(next) => setGoal((current) => ({ ...current, priority: next as PlanGoal["priority"] }))}
+                        options={PRIORITIES.map((priority) => ({ value: priority.value, label: priority.label }))}
+                      />
+                    ) : (
+                      <Input
+                        key={key}
+                        label={label}
+                        value={(goal[key] as string | undefined) ?? ""}
+                        onChange={(next) => setGoal((current) => ({ ...current, [key]: next }))}
+                        placeholder={key === "deadline" ? "2027-03-31" : ""}
+                      />
+                    ),
                   )}
                 </div>
-              ))}
-            </div>
-          </section>
+                {plan.missing_goal_fields.length > 0 ? (
+                  <div style={{ marginTop: "var(--space-3)" }}>
+                    <Banner tone="warning" title="ناقص في الهدف">{plan.missing_goal_fields.join(" · ")}</Banner>
+                  </div>
+                ) : null}
+                <p style={{ ...mutedLine, marginTop: "var(--space-3)" }}>
+                  {saved
+                    ? `آخر نسخة: ${saved.status === "approved" ? "معتمدة" : "مسودة"} · ${new Date(saved.created_at).toLocaleString("ar-EG")}`
+                    : "مفيش خطة محفوظة بعد"}
+                </p>
+              </Card>
 
-          <section className="card" style={{ marginBottom: 16 }}>
-            <h2 className="text-lg font-semibold">٣) التبعيات</h2>
-            <p className="text-sm" style={{ marginTop: 8 }}>
-              الوكلاء: {plan.dependencies.agents.length} · مصادر شغالة:{" "}
-              {plan.dependencies.apis.length ? plan.dependencies.apis.join(" · ") : "مفيش مصادر خارجية متصلة"} · ملفات:{" "}
-              {plan.dependencies.files.length || "مفيش"}
-            </p>
-            <p className="text-sm">
-              موافقات بشرية عند: {plan.dependencies.approvals.length ? plan.dependencies.approvals.join(" · ") : "مفيش"}
-            </p>
-            <p className="text-sm">
-              معرفة ناقصة في البراند برين ({plan.dependencies.missing_knowledge.length}):{" "}
-              {plan.dependencies.missing_knowledge.length ? plan.dependencies.missing_knowledge.join(" · ") : "مفيش"}
-            </p>
-          </section>
+              <Card title="٢) تقسيم الهدف" description="خمس مراحل، وكل مرحلة بتقول إيه اللي محتاجاه من البراند برين قبل ما تشتغل.">
+                <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                  {plan.phases.map((phase, index) => (
+                    <div key={phase.key} style={{ display: "grid", gap: 6, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3) var(--space-4)", minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                          {`${toArabicDigits(String(index + 1))}. ${phase.title}`}
+                        </strong>
+                        <Badge tone="neutral">{`${toArabicDigits(String(phase.stages.length))} مرحلة`}</Badge>
+                      </div>
+                      <p style={line}>{phase.titles.join(" · ")}</p>
+                      {phase.blocked_by.length > 0 ? (
+                        <p style={{ ...line, color: "var(--warning)" }}>{`محتاج من البراند برين: ${phase.blocked_by.join(" · ")}`}</p>
+                      ) : (
+                        <p style={{ ...line, color: "var(--success)" }}>كل اللي محتاجه موجود في البراند برين.</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Card>
 
-          <section className="card">
-            <h2 className="text-lg font-semibold">٤) خريطة التنفيذ</h2>
-            <p className="text-sm" style={{ marginTop: 8 }}>
-              المسار الحرج ({plan.graph.critical_path.length} مرحلة): {plan.graph.critical_path.join(" ← ")}
-            </p>
-            <p className="text-sm">
-              مراحل تنفع تشتغل مع بعض:{" "}
-              {plan.graph.parallel.length ? plan.graph.parallel.map((g) => `[${g.join(" · ")}]`).join("  ") : "مفيش"}
-            </p>
-            {problems.length > 0 && <p className="text-sm" style={{ color: "var(--destructive)" }}>{problems.join(" · ")}</p>}
-          </section>
-        </>
-      )}
-    </Shell>
+              <Card title="٣) التبعيات" description="مين بيعمل إيه، وإيه اللي برّه النظام، وفين محتاج موافقة بشرية.">
+                <div style={{ display: "grid", gap: 6 }}>
+                  <p style={line}>
+                    {`الوكلاء: ${toArabicDigits(String(plan.dependencies.agents.length))} · مصادر شغالة: ${plan.dependencies.apis.length ? plan.dependencies.apis.join(" · ") : "مفيش مصادر خارجية متصلة"} · ملفات: ${plan.dependencies.files.length ? toArabicDigits(String(plan.dependencies.files.length)) : "مفيش"}`}
+                  </p>
+                  <p style={line}>
+                    {`موافقات بشرية عند: ${plan.dependencies.approvals.length ? plan.dependencies.approvals.join(" · ") : "مفيش"}`}
+                  </p>
+                  <p style={line}>
+                    {`معرفة ناقصة في البراند برين (${toArabicDigits(String(plan.dependencies.missing_knowledge.length))}): ${plan.dependencies.missing_knowledge.length ? plan.dependencies.missing_knowledge.join(" · ") : "مفيش"}`}
+                  </p>
+                </div>
+              </Card>
+
+              <Card title="٤) خريطة التنفيذ" description="الترتيب اللي السلسلة هتمشي عليه، والمراحل اللي تنفع تشتغل مع بعض.">
+                <div style={{ display: "grid", gap: 6 }}>
+                  <p style={line}>
+                    {`المسار الحرج (${toArabicDigits(String(plan.graph.critical_path.length))} مرحلة): ${plan.graph.critical_path.join(" ← ")}`}
+                  </p>
+                  <p style={line}>
+                    {`مراحل تنفع تشتغل مع بعض: ${plan.graph.parallel.length ? plan.graph.parallel.map((group) => `[${group.join(" · ")}]`).join("  ") : "مفيش"}`}
+                  </p>
+                  {problems.length > 0 ? <Banner tone="error" title="مشاكل في الخطة">{problems.join(" · ")}</Banner> : null}
+                </div>
+              </Card>
+            </>
+          )}
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 

@@ -5,14 +5,14 @@
 // stage was refused, and the output the stage wrote. Nothing is estimated here, and a stage that
 // needs a person gets one button that puts it back in the queue.
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { rejectionReason, stageStatusLabel } from "@/lib/runs/stage-labels";
 import { spread, type Spread } from "@/lib/runs/spread";
-import { Button, EmptyState } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Verdict = { rubric?: string; percent?: number; average?: number; dimensions?: Record<string, number>; notes?: string[]; judged?: boolean };
 
@@ -35,6 +35,49 @@ type Output = { run_stage_id: string; body: string | null; next_action: string |
 
 type RunRow = { id: string; status: string; started_at: string | null; finished_at: string | null; project_id: string };
 
+type Tone = "success" | "warning" | "error" | "info" | "neutral";
+
+const RUN_STATUS: Record<string, string> = {
+  queued: "في الطابور",
+  running: "بيشتغل",
+  paused_approval: "واقف على موافقة",
+  paused_quota: "واقف على الحصة",
+  done: "خلص",
+  failed: "فشل",
+  canceled: "اتلغى",
+};
+
+const RUN_TONE: Record<string, Tone> = {
+  queued: "neutral",
+  running: "info",
+  paused_approval: "warning",
+  paused_quota: "warning",
+  done: "success",
+  failed: "error",
+  canceled: "neutral",
+};
+
+const STAGE_TONE: Record<string, Tone> = {
+  done: "success",
+  flagged: "info",
+  needs_user: "warning",
+  rejected: "error",
+  pending: "neutral",
+  running: "info",
+};
+
+const meta = { fontSize: "var(--text-xs)", color: "var(--text-muted)" } as const;
+
+function num(value: number | null | undefined, suffix = ""): string {
+  if (value === null || value === undefined) return "—";
+  return `${toArabicDigits(String(value))}${suffix}`;
+}
+
+function clock(value: string | null, kind: "date" | "time"): string {
+  if (!value) return "—";
+  return kind === "date" ? new Date(value).toLocaleString("ar-EG") : new Date(value).toLocaleTimeString("ar-EG");
+}
+
 function RunDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -46,6 +89,7 @@ function RunDetail() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   // The last three runs of the same project, by stage: one run is a sample, and a stage that scored
   // 40 and then 100 has to say so on the screen instead of showing one number as the truth.
   const [recent, setRecent] = useState<Record<number, Spread>>({});
@@ -57,11 +101,16 @@ function RunDetail() {
   const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
   const load = useCallback(async () => {
-    if (!id || !validId) return;
+    if (!id || !validId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     const sb = supabase();
     const runRead = await sb.from("runs").select("id,status,started_at,finished_at,project_id").eq("id", id).maybeSingle();
     if (runRead.error) {
       setError(runRead.error.message);
+      setLoading(false);
       return;
     }
     setRun((runRead.data ?? null) as RunRow | null);
@@ -113,14 +162,15 @@ function RunDetail() {
         // The run's own reading: the average of each run, then the median of those averages. It is
         // the same question the stage line answers, asked once for the whole run.
         const runAverages: number[] = [];
-        for (const id of runIds) {
-          const percents = byRun[id] ?? [];
+        for (const runId of runIds) {
+          const percents = byRun[runId] ?? [];
           if (!percents.length) continue;
           runAverages.push(Math.round(percents.reduce((a, b) => a + b, 0) / percents.length));
         }
         setRunSpread(spread(runAverages));
       }
     }
+    setLoading(false);
   }, [id, validId]);
 
   useEffect(() => {
@@ -140,117 +190,167 @@ function RunDetail() {
         body: JSON.stringify({ projectId: run.project_id, action: "retry", stageNo: stage.stage_no }),
       });
       const body = (await res.json()) as { ok?: boolean; message?: string };
-      setNote(body.ok ? `المرحلة ${stage.stage_no} رجعت للطابور.` : (body.message ?? "مقدرناش نرجّعها."));
+      setNote(body.ok ? `المرحلة ${toArabicDigits(String(stage.stage_no))} رجعت للطابور.` : (body.message ?? "مقدرناش نرجّعها."));
       await load();
     } finally {
       setBusy(null);
     }
   }
 
+  const done = stages.filter((stage) => stage.status === "done").length;
+
   return (
     <AuthGuard>
       <Shell title="رن">
-        <Link href="/runs" className="text-xs" style={{ display: "inline-block", marginBottom: 10 }}>→ كل الرنات</Link>
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-xs text-muted mb-2">{note}</p>}
-        {!validId && (
-          <EmptyState
-            art="generic"
-            title="مفيش رن بالرقم ده"
-            description="الرابط مش رقم رن. افتحي قايمة الرنات واختاري واحد منها، أو اعملي رن جديد من شاشة التشغيل."
-            action={<Button onClick={() => router.push("/runs")}>كل الرنات</Button>}
-          />
-        )}
-        {validId && !run && !error && <p className="text-sm text-muted">بيحمّل…</p>}
-        {run && (
-          <div style={{ display: "grid", gap: 10 }}>
-            <div className="card" style={{ padding: 12, border: "1px solid var(--border)", borderRadius: 12 }}>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }} className="text-sm">
-                <strong>{run.status}</strong>
-                <span className="text-muted" dir="ltr">{run.id.slice(0, 8).toUpperCase()}</span>
-                <span className="text-muted">بدأ: {run.started_at ? new Date(run.started_at).toLocaleString("ar-EG") : "مش مسجّل"}</span>
-                <span className="text-muted">خلص: {run.finished_at ? new Date(run.finished_at).toLocaleString("ar-EG") : "لسه"}</span>
-              </div>
-              {run.status === "paused_quota" && (
-                <p className="text-xs" style={{ marginTop: 6 }}>
-                  الحصة اليومية للمزوّد خلصت — الرن هيكمّل من نفس المرحلة لما ترجع، أو غيّر المزوّد من الإعدادات (ai.provider_first). ده مش عيب في الشغل.
-                </p>
-              )}
-              {runSpread && runSpread.runs > 1 && (
-                <p className="text-xs text-muted" style={{ marginTop: 6 }}>
-                  قراءة الرن على {runSpread.runs} رنّات: وسيط {runSpread.median}٪ (المدى {runSpread.min}–{runSpread.max}٪) — رقم واحد من غير مدى بيكدب.
-                </p>
-              )}
+        <PageHeader
+          eyebrow="التشغيل"
+          title={run ? `رن ${run.id.slice(0, 8).toUpperCase()}` : "رن"}
+          description="مرحلة مرحلة، بكل رقم مخزّن: الحالة، الدرجة، المحاولات، التوكنز، والوقت. واللي محتاج تدخلك ليه زرار واحد بيرجّعه للطابور."
+          actions={
+            <>
+              {run ? <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge> : null}
+              {stages.length ? <Badge tone="neutral">{`${toArabicDigits(String(done))} من ${toArabicDigits(String(stages.length))} مرحلة خلصت`}</Badge> : null}
+              <Button kind="secondary" onClick={() => router.push("/runs")}>كل الرنات</Button>
+              {validId ? <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button> : null}
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="info">{note}</Banner> : null}
+
+          {!validId ? (
+            <Card>
+              <EmptyState
+                art="generic"
+                title="مفيش رن بالرقم ده"
+                description="الرابط مش رقم رن. افتح قايمة الرنات واختار واحد منها، أو اعمل رن جديد من شاشة التشغيل."
+                action={<Button onClick={() => router.push("/runs")}>كل الرنات</Button>}
+              />
+            </Card>
+          ) : loading && !run ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="40%" height={16} />
+              <Skeleton height={96} />
+              <Skeleton height={96} />
             </div>
+          ) : null}
 
-            {stages.map((stage) => {
-              const output = outputs[stage.id];
-              const isOpen = open === stage.id;
-              return (
-                <div key={stage.id} className="card" style={{ padding: 12, border: "1px solid var(--border)", borderRadius: 12 }}>
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                    <strong className="text-sm">المرحلة {stage.stage_no}</strong>
-                    <span className="text-xs text-muted" dir="ltr">{stage.agent_key}</span>
-                    <span className="text-xs" style={{ fontWeight: 700 }}>{stageStatusLabel(stage.status)}</span>
-                    {typeof stage.judge?.percent === "number" && (
-                      <span className="text-xs" style={{ fontWeight: 700 }}>
-                        المحكّم: {stage.judge.percent}٪ ({stage.judge.average ?? stage.score ?? "—"}/10)
-                        {stage.judge.judged === false ? " · من غير محكّم" : ""}
-                      </span>
-                    )}
-                    <span className="text-xs text-muted">محاولات: {stage.rounds}</span>
-                    <span className="text-xs text-muted">توكنز: {stage.tokens_in ?? "—"} إدخال · {stage.tokens_out ?? "—"} إخراج</span>
-                    <span className="text-xs text-muted">
-                      {stage.started_at ? `بدأ ${new Date(stage.started_at).toLocaleTimeString("ar-EG")}` : "مفيش وقت بداية مسجّل"}
-                      {" · "}
-                      {stage.finished_at
-                        ? `خلص ${new Date(stage.finished_at).toLocaleTimeString("ar-EG")}`
-                        : stage.status === "pending" || stage.status === "running"
-                          ? "لسه"
-                          : "خلص من غير وقت مسجّل"}
-                    </span>
+          {run ? (
+            <>
+              <Card title="ملخّص الرن">
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", minWidth: 0 }}>
+                  <div style={{ display: "grid", gap: 4 }}>
+                    <span style={meta}>الحالة</span>
+                    <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
                   </div>
-
-                  {(stage.status === "rejected" || stage.status === "needs_user") && (
-                    <p className="text-xs" style={{ marginTop: 6, color: "var(--destructive)" }}>{rejectionReason(stage.last_error)}</p>
-                  )}
-
-                  {recent[stage.stage_no] && recent[stage.stage_no]!.runs > 1 && (
-                    <p className="text-xs text-muted" style={{ marginTop: 4 }}>
-                      وسيط آخر {recent[stage.stage_no]!.runs} رنّات: {recent[stage.stage_no]!.median}٪
-                      {" "}({recent[stage.stage_no]!.min}–{recent[stage.stage_no]!.max}٪)
-                      {recent[stage.stage_no]!.max - recent[stage.stage_no]!.min > 20 ? " · الدرجة بتتحرك بين الرنّات — متقراهاش كرقم نهائي" : ""}
-                    </p>
-                  )}
-
-                  {Array.isArray(stage.judge?.notes) && stage.judge.notes.length > 0 && (
-                    <p className="text-xs text-muted" style={{ marginTop: 6 }}>
-                      {stage.judge.notes[0]}
-                      {stage.judge.notes.length > 1 ? ` (+${stage.judge.notes.length - 1})` : ""}
-                    </p>
-                  )}
-
-                  <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-                    {output?.body && (
-                      <button className="btn btn-quiet" style={{ fontSize: 12 }} onClick={() => setOpen(isOpen ? null : stage.id)}>
-                        {isOpen ? "اقفل المخرج" : "افتح المخرج"}
-                      </button>
-                    )}
-                    {stage.status === "needs_user" && (
-                      <button className="btn btn-primary" style={{ fontSize: 12 }} disabled={busy === stage.id} onClick={() => void retry(stage)}>
-                        {busy === stage.id ? "بيرجّعها…" : "أعد المرحلة دي"}
-                      </button>
-                    )}
+                  <div style={{ display: "grid", gap: 4 }}>
+                    <span style={meta}>الرقم</span>
+                    <span dir="ltr" style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{run.id.slice(0, 8).toUpperCase()}</span>
                   </div>
-
-                  {isOpen && output?.body && (
-                    <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, marginTop: 8, background: "var(--surface, #f7f8fa)", padding: 8, borderRadius: 8 }}>{output.body}</pre>
-                  )}
+                  <div style={{ display: "grid", gap: 4 }}>
+                    <span style={meta}>بدأ</span>
+                    <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{clock(run.started_at, "date")}</span>
+                  </div>
+                  <div style={{ display: "grid", gap: 4 }}>
+                    <span style={meta}>خلص</span>
+                    <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{run.finished_at ? clock(run.finished_at, "date") : "لسه"}</span>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                {runSpread && runSpread.runs > 1 ? (
+                  <p style={{ margin: "var(--space-3) 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+                    {`قراءة الرن على ${toArabicDigits(String(runSpread.runs))} رنّات: وسيط ${toArabicDigits(String(runSpread.median))}٪ (المدى ${toArabicDigits(String(runSpread.min))}–${toArabicDigits(String(runSpread.max))}٪) — رقم واحد من غير مدى بيكدب.`}
+                  </p>
+                ) : null}
+              </Card>
+
+              {run.status === "paused_quota" ? (
+                <Banner tone="warning" title="الرن واقف على حصة المزوّد">
+                  الحصة اليومية خلصت. الرن هيكمّل من نفس المرحلة لما ترجع، أو غيّر المزوّد من الإعدادات. ده مش عيب في الشغل.
+                </Banner>
+              ) : null}
+
+              {stages.map((stage) => {
+                const output = outputs[stage.id];
+                const isOpen = open === stage.id;
+                const judgePercent = typeof stage.judge?.percent === "number" ? stage.judge.percent : null;
+                return (
+                  <Card key={stage.id} title={`المرحلة ${toArabicDigits(String(stage.stage_no))}`}>
+                    <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        <Badge tone={STAGE_TONE[stage.status] ?? "neutral"}>{stageStatusLabel(stage.status)}</Badge>
+                        {judgePercent !== null ? (
+                          <Badge tone={judgePercent >= 70 ? "success" : judgePercent >= 50 ? "warning" : "error"}>
+                            {`المحكّم ${toArabicDigits(String(judgePercent))}٪`}
+                          </Badge>
+                        ) : null}
+                        <span style={meta}>{`محاولات ${toArabicDigits(String(stage.rounds))}`}</span>
+                        <span style={meta}>{`توكنز ${num(stage.tokens_in)} إدخال · ${num(stage.tokens_out)} إخراج`}</span>
+                      </div>
+
+                      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                        <span style={meta}>{stage.started_at ? `بدأ ${clock(stage.started_at, "time")}` : "مفيش وقت بداية مسجّل"}</span>
+                        <span style={meta}>
+                          {stage.finished_at
+                            ? `خلص ${clock(stage.finished_at, "time")}`
+                            : stage.status === "pending" || stage.status === "running"
+                              ? "لسه"
+                              : "خلص من غير وقت مسجّل"}
+                        </span>
+                      </div>
+
+                      {(stage.status === "rejected" || stage.status === "needs_user") ? (
+                        <Banner tone="error" title="محتاجة تدخلك">{rejectionReason(stage.last_error)}</Banner>
+                      ) : null}
+
+                      {recent[stage.stage_no] && recent[stage.stage_no]!.runs > 1 ? (
+                        <p style={{ margin: 0, ...meta, lineHeight: 1.7 }}>
+                          {`وسيط آخر ${toArabicDigits(String(recent[stage.stage_no]!.runs))} رنّات: ${toArabicDigits(String(recent[stage.stage_no]!.median))}٪ (${toArabicDigits(String(recent[stage.stage_no]!.min))}–${toArabicDigits(String(recent[stage.stage_no]!.max))}٪)`}
+                          {recent[stage.stage_no]!.max - recent[stage.stage_no]!.min > 20 ? " · الدرجة بتتحرك بين الرنّات — متقراهاش كرقم نهائي" : ""}
+                        </p>
+                      ) : null}
+
+                      {Array.isArray(stage.judge?.notes) && stage.judge.notes.length > 0 ? (
+                        <p style={{ margin: 0, ...meta, lineHeight: 1.7 }}>
+                          {stage.judge.notes[0]}
+                          {stage.judge.notes.length > 1 ? ` (+${toArabicDigits(String(stage.judge.notes.length - 1))})` : ""}
+                        </p>
+                      ) : null}
+
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        {output?.body ? (
+                          <Button kind="secondary" size="sm" onClick={() => setOpen(isOpen ? null : stage.id)}>
+                            {isOpen ? "اقفل المخرج" : "افتح المخرج"}
+                          </Button>
+                        ) : null}
+                        {stage.status === "needs_user" ? (
+                          <Button size="sm" loading={busy === stage.id} onClick={() => void retry(stage)}>أعد المرحلة دي</Button>
+                        ) : null}
+                      </div>
+
+                      {isOpen && output?.body ? (
+                        <pre style={{ whiteSpace: "pre-wrap", fontSize: "var(--text-xs)", lineHeight: 1.8, margin: 0, background: "var(--surface-sunken)", border: "1px solid var(--border-hair)", padding: "var(--space-4)", borderRadius: "var(--radius-field)", maxHeight: 420, overflow: "auto", color: "var(--text-secondary)" }}>
+                          {output.body}
+                        </pre>
+                      ) : null}
+                    </div>
+                  </Card>
+                );
+              })}
+
+              {!loading && stages.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    art="generic"
+                    title="الرن ده من غير مراحل"
+                    description="مفيش صفوف مراحل مسجّلة على الرن. لو التشغيل لسه ما بدأش، المراحل هتظهر هنا أول ما يبدأ."
+                  />
+                </Card>
+              ) : null}
+            </>
+          ) : null}
+        </div>
       </Shell>
     </AuthGuard>
   );

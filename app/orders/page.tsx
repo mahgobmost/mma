@@ -45,6 +45,8 @@ type OrderRow = {
   created_at: string;
   viewed_at: string | null;
   ip_country: string | null;
+  /** The store the order was placed from, copied onto the row at order time (migration 0098). */
+  source?: string | null;
   spam_at?: string | null;
   blocked?: boolean | null;
   risk?: string | null;
@@ -159,7 +161,10 @@ function OrdersDesk() {
      table instead of two columns of the same word. */
   const showPay = rows.some((row) => Boolean(row.payment_status));
   const showCountry = rows.some((row) => Boolean(row.ip_country));
-  const tableMin = 1110 - (showPay ? 0 : 124) - (showCountry ? 0 : 78);
+  /* The store column is the one that answers «الطلب ده جاي من أنهي متجر» when a merchant runs more than
+     one. It hides itself when every row on the page came from a page older than the column. */
+  const showSource = rows.some((row) => Boolean(row.source));
+  const tableMin = 1240 - (showPay ? 0 : 124) - (showCountry ? 0 : 78) - (showSource ? 0 : 130);
 
   function toggle(id: string) {
     setPicked((current) => {
@@ -655,6 +660,7 @@ function OrdersDesk() {
                 {showPay && <th className="eo-c-pay">حالة الدفع</th>}
                 <th className="eo-c-status">حالة الطلب</th>
                 {showCountry && <th className="eo-c-ip">الدولة</th>}
+                {showSource && <th className="eo-c-src" style={{ width: 130 }}>المتجر</th>}
                 <th className="eo-c-date">
                   <button
                     type="button"
@@ -673,12 +679,12 @@ function OrdersDesk() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={9 - (showPay ? 0 : 1) - (showCountry ? 0 : 1)} className="eo-empty">بيحمّل…</td>
+                  <td colSpan={10 - (showPay ? 0 : 1) - (showCountry ? 0 : 1) - (showSource ? 0 : 1)} className="eo-empty">بيحمّل…</td>
                 </tr>
               )}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={9 - (showPay ? 0 : 1) - (showCountry ? 0 : 1)} className="eo-empty">
+                  <td colSpan={10 - (showPay ? 0 : 1) - (showCountry ? 0 : 1) - (showSource ? 0 : 1)} className="eo-empty">
                     {/* An empty table says what is missing and offers the way out of it, instead of one
                         grey sentence the reader has to interpret. */}
                     <EmptyState
@@ -767,6 +773,11 @@ function OrdersDesk() {
                       {showCountry && (
                         <td className="eo-c-ip">
                           {row.ip_country ? row.ip_country.toUpperCase() : <span className="eo-blank">—</span>}
+                        </td>
+                      )}
+                      {showSource && (
+                        <td className="eo-c-src" title={row.source ?? undefined}>
+                          {row.source ? row.source : <span className="eo-blank">—</span>}
                         </td>
                       )}
                       <td className="eo-c-date">

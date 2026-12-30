@@ -126,6 +126,9 @@ export async function POST(request: Request) {
     .insert({
       workspace_id: store.workspace_id,
       landing_id: store.id,
+      // The shop this cart was bought from, kept on the order: a page can be renamed or deleted later,
+      // and the order still has to say where it came from.
+      source: slug,
       name,
       phone,
       governorate,

@@ -6,6 +6,8 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { sentence } from "@/lib/ui/messages";
+import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Table, Textarea } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Case = { id: string; kind: string; name: string; input: string; expectations: unknown };
 type Run = { case_id: string; score: number | null; passed: boolean | null; created_at: string };
@@ -15,15 +17,30 @@ const KINDS: Array<[string, string]> = [
   ["positioning", "تموضع"], ["messaging", "رسائل"], ["offers", "عروض"], ["analytics", "تحليلات"],
 ];
 
+function kindLabel(kind: string): string {
+  return KINDS.find(([value]) => value === kind)?.[1] ?? "نوع تاني";
+}
+
+const checkRow = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  minHeight: 40,
+  fontSize: "var(--text-13)",
+  color: "var(--text-primary)",
+} as const;
+
 function Benchmarks() {
   const [cases, setCases] = useState<Case[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState({ kind: "copywriting", name: "", input: "", contains: "", tagged: true, noMsa: true });
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const [cRes, rRes] = await Promise.all([
       sb.from("benchmark_cases").select("id,kind,name,input,expectations").order("created_at", { ascending: false }).limit(50),
@@ -31,6 +48,7 @@ function Benchmarks() {
     ]);
     if (cRes.error) setError(cRes.error.message); else setCases((cRes.data ?? []) as Case[]);
     if (rRes.error) setError(rRes.error.message); else setRuns((rRes.data ?? []) as Run[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -71,7 +89,7 @@ function Benchmarks() {
       const body = (await res.json()) as { ok?: boolean; score?: { score: number; passed: boolean; checks: Array<{ expectation: string; ok: boolean; detail: string }> }; previous?: number | null; message?: string; code?: string };
       if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       const s = body.score!;
-      setResult(`الدرجة ${s.score}% · ${s.passed ? "عدّى" : "وقع"} · قبل كده: ${body.previous ?? "أول مرة"} · ${s.checks.map((c) => `${c.ok ? "✓" : "✗"} ${c.expectation}`).join(" · ")}`);
+      setResult(`الدرجة ${toArabicDigits(String(s.score))}% · ${s.passed ? "عدّى" : "وقع"} · قبل كده: ${body.previous === null || body.previous === undefined ? "أول مرة" : `${toArabicDigits(String(body.previous))}%`} · ${s.checks.map((c) => `${c.ok ? "✓" : "✗"} ${c.expectation}`).join(" · ")}`);
       await load();
     } finally {
       setBusy(null);
@@ -79,53 +97,116 @@ function Benchmarks() {
   }
 
   return (
-    <Shell title="البنشمارك">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {result && <p className="mb-4 border border-line px-3 py-2 text-xs">{result}</p>}
+    <AuthGuard>
+      <Shell title="البنشمارك">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="البنشمارك"
+          description="كل حالة بتقول إيه اللي لازم يكون في الإجابة الكويسة، وآخر تشغيل جاب كام. الدرجة بتتحسب من الشروط اللي انت كتبتها، مش من رأي."
+          actions={
+            <>
+              <Badge tone="neutral">{toArabicDigits(String(cases.length))} حالة</Badge>
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+            </>
+          }
+        />
 
-      <section className="mb-6 border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">حالة جديدة</h2>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs">النوع
-            <select className="mt-1 border border-line px-2 py-1" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
-              {KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <label className="min-w-[180px] flex-1 text-xs">الاسم
-            <input className="mt-1 w-full border border-line px-2 py-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="كوبي ساعة T Ultra" />
-          </label>
-          <label className="text-xs">لازم يحتوي على
-            <input className="mt-1 w-32 border border-line px-2 py-1" value={draft.contains} onChange={(e) => setDraft({ ...draft, contains: e.target.value })} placeholder="٦٩٩" />
-          </label>
-          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={draft.tagged} onChange={(e) => setDraft({ ...draft, tagged: e.target.checked })} /> وسم مصدر</label>
-          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={draft.noMsa} onChange={(e) => setDraft({ ...draft, noMsa: e.target.checked })} /> بلا فصحى</label>
-        </div>
-        <label className="mt-2 block text-xs">المدخل (البرومت)
-          <textarea className="mt-1 h-20 w-full border border-line px-2 py-1" value={draft.input} onChange={(e) => setDraft({ ...draft, input: e.target.value })} placeholder="اكتب ٣ إعلانات لساعة T Ultra بالعامية المصرية…" />
-        </label>
-        <button onClick={addCase} disabled={busy !== null} className="btn btn-primary mt-2">ضيف الحالة</button>
-      </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {result ? <Banner tone="success" title="نتيجة التشغيل">{result}</Banner> : null}
 
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">الحالات ({cases.length})</h2>
-        {cases.length === 0 && <p className="text-xs text-muted">مفيش حالات. ضيف واحدة فوق.</p>}
-        <div className="space-y-2">
-          {cases.map((c) => {
-            const last = runs.find((r) => r.case_id === c.id);
-            return (
-              <article key={c.id} className="border border-line px-3 py-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold">{c.name}</h3>
-                  <span className="text-xs text-muted">{KINDS.find(([v]) => v === c.kind)?.[1] ?? c.kind}{last ? ` · آخر درجة ${last.score}%` : " · لسه ما اتجربتش"}</span>
+          <Card title="حالة جديدة" description="اكتب الحالة والشروط اللي لازم تتحقق، وبعدها شغّلها على أي مشروع.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "start" }}>
+              <Select label="النوع" value={draft.kind} onChange={(next) => setDraft({ ...draft, kind: next })} options={KINDS.map(([value, label]) => ({ value, label }))} />
+              <Input label="اسم الحالة" value={draft.name} onChange={(next) => setDraft({ ...draft, name: next })} placeholder="كوبي ساعة T Ultra" required />
+              <Input label="لازم يحتوي على" value={draft.contains} onChange={(next) => setDraft({ ...draft, contains: next })} placeholder="٦٩٩" help="سيبه فاضي لو مش لازم." />
+            </div>
+
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: "var(--space-3)" }}>
+              <Field label="شروط إضافية">
+                <div style={{ display: "grid", gap: 4 }}>
+                  <label style={checkRow}>
+                    <input type="checkbox" checked={draft.tagged} onChange={(event) => setDraft({ ...draft, tagged: event.target.checked })} />
+                    الإجابة لازم تحمل وسم مصدر
+                  </label>
+                  <label style={checkRow}>
+                    <input type="checkbox" checked={draft.noMsa} onChange={(event) => setDraft({ ...draft, noMsa: event.target.checked })} />
+                    الإجابة بلا فصحى
+                  </label>
                 </div>
-                <p className="mt-1 text-xs text-muted">{c.input.slice(0, 160)}</p>
-                <button onClick={() => runCase(c.id)} disabled={busy !== null} className="btn mt-2">{busy === c.id ? "بيجري…" : "شغّل الحالة"}</button>
-              </article>
-            );
-          })}
+              </Field>
+            </div>
+
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Textarea label="المدخل" value={draft.input} onChange={(next) => setDraft({ ...draft, input: next })} rows={4} placeholder="اكتب ٣ إعلانات لساعة T Ultra بالعامية المصرية…" required />
+            </div>
+
+            <div style={{ marginTop: "var(--space-4)" }}>
+              <Button onClick={() => void addCase()} loading={busy === "add"}>ضيف الحالة</Button>
+            </div>
+          </Card>
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={52} />
+              <Skeleton height={52} />
+            </div>
+          ) : (
+            <Table<Case>
+              rows={cases}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش حالات لسه"
+                  description="ضيف حالة من فوق: اسم، مدخل، والشروط اللي لازم تتحقق في الإجابة. بعدها شغّلها وقارن الدرجات."
+                />
+              }
+              columns={[
+                {
+                  key: "name",
+                  label: "الحالة",
+                  render: (row) => (
+                    <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.name}</strong>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.6 }}>{row.input.slice(0, 120)}</span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "kind",
+                  label: "النوع",
+                  width: 130,
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{kindLabel(row.kind)}</span>,
+                },
+                {
+                  key: "score",
+                  label: "آخر درجة",
+                  width: 150,
+                  render: (row) => {
+                    const last = runs.find((run) => run.case_id === row.id);
+                    if (!last) return <Badge tone="neutral">لسه ما اتجربتش</Badge>;
+                    const tone = last.passed ? "success" : "error";
+                    return <Badge tone={tone}>{`${toArabicDigits(String(last.score ?? 0))}%`}</Badge>;
+                  },
+                },
+                {
+                  key: "run",
+                  label: "",
+                  align: "end",
+                  width: 140,
+                  render: (row) => (
+                    <Button kind="secondary" size="sm" loading={busy === row.id} disabled={busy !== null && busy !== row.id} onClick={() => void runCase(row.id)}>
+                      شغّل الحالة
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          )}
         </div>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 

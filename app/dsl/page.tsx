@@ -8,6 +8,8 @@ import { supabase } from "@/lib/supabase";
 import { programProblems, programSteps, renderProgram, type Program } from "@/lib/dsl/marketing";
 import { promptProblems, renderPrompt, type PromptDef } from "@/lib/dsl/prompt";
 import { compileStep } from "@/lib/dsl/compile";
+import { Badge, Banner, Button, Card, PageHeader } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 const STARTER: Program = {
   name: "إطلاق منتج",
@@ -54,6 +56,24 @@ const PROMPT: PromptDef = {
   },
 };
 
+const codeBlock = {
+  whiteSpace: "pre-wrap",
+  wordBreak: "break-word",
+  direction: "rtl",
+  margin: 0,
+  padding: "var(--space-4)",
+  background: "var(--surface-sunken)",
+  border: "1px solid var(--border-hair)",
+  borderRadius: "var(--radius-field)",
+  fontSize: "var(--text-xs)",
+  lineHeight: 1.9,
+  color: "var(--text-secondary)",
+  maxHeight: 420,
+  overflow: "auto",
+} as const;
+
+const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 } as const;
+
 function DslPage() {
   const [brain, setBrain] = useState<Record<string, unknown>>({});
   const [stepId, setStepId] = useState("s5");
@@ -90,41 +110,81 @@ function DslPage() {
   const preview = useMemo(() => renderPrompt(PROMPT, { Brand: String(brain["company.brand_name"] ?? ""), Audience: String(brain["audience.persona"] ?? ""), Offer: String(brain["offers.offers"] ?? ""), Channel: String(brain["campaigns.campaigns"] ?? "") }), [brain]);
 
   return (
-    <Shell title="لغة التسويق">
-      {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-      <section className="card" style={{ marginBottom: 16 }}>
-        <h2 className="text-lg font-semibold">البرنامج</h2>
-        <p className="text-sm" style={{ color: problems.length ? "var(--destructive)" : "var(--ok, #0a7)" }}>
-          {problems.length ? problems.map((p) => p.message).join(" · ") : "سليم: بيبدأ ببحث، كل فعل على كائن معلن، كل توليد بيكتب في البرين، ومفيش نشر من غير تحقق."}
-        </p>
-        <pre className="text-xs" style={{ whiteSpace: "pre-wrap", marginTop: 10, direction: "rtl" }}>{renderProgram(STARTER)}</pre>
-      </section>
+    <AuthGuard>
+      <Shell title="لغة التسويق">
+        <PageHeader
+          eyebrow="الخطة"
+          title="لغة التسويق"
+          description="البرنامج زي ما بيتقرا، والبرومت كتعريف بعشرة أقسام، والنداء اللي المُصرِّف بيطلعه لخطوة واحدة — بالحقول اللي دخلت السياق واللي اتشالت منه."
+          actions={
+            <>
+              <Badge tone={problems.length ? "error" : "success"}>{problems.length ? "البرنامج فيه مشاكل" : "البرنامج سليم"}</Badge>
+              <Badge tone={promptIssues.length ? "error" : "success"}>{promptIssues.length ? "البرومت ناقص" : "البرومت كامل"}</Badge>
+            </>
+          }
+        />
 
-      <section className="card" style={{ marginBottom: 16 }}>
-        <h2 className="text-lg font-semibold">البرومت كتعريف</h2>
-        <p className="text-sm" style={{ color: promptIssues.length ? "var(--destructive)" : "var(--ok, #0a7)" }}>
-          {promptIssues.length ? promptIssues.map((p) => p.message).join(" · ") : "١٠ أقسام كاملة، والمتغيرات معلنة."}
-        </p>
-        <p className="text-xs text-muted" style={{ marginTop: 6 }}>متغيرات مش متعبّية في البرين: {preview.missing_variables.length ? preview.missing_variables.join(" · ") : "مفيش"}</p>
-      </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
 
-      <section className="card">
-        <h2 className="text-lg font-semibold">المُصرِّف</h2>
-        <div style={{ display: "flex", gap: 8, margin: "8px 0", flexWrap: "wrap" }}>
-          {steps.map((s) => (
-            <button key={s.id} className={s.id === step.id ? "btn" : "btn btn-quiet"} onClick={() => setStepId(s.id)}>
-              {s.id} · {s.action}
-            </button>
-          ))}
+          <Card title="البرنامج" description="الخطوات كترتيب منطقي: بحث، تحليل، تموضع، توليد، تحقق، نشر.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <Banner tone={problems.length ? "error" : "success"} title={problems.length ? "مشاكل في البرنامج" : "سليم"}>
+                {problems.length
+                  ? problems.map((problem) => problem.message).join(" · ")
+                  : "بيبدأ ببحث، كل فعل على كائن معلن، كل توليد بيكتب في البرين، ومفيش نشر من غير تحقق."}
+              </Banner>
+              <pre style={codeBlock}>{renderProgram(STARTER)}</pre>
+            </div>
+          </Card>
+
+          <Card title="البرومت كتعريف" description="الأقسام العشرة اللي أي مرحلة بتشتغل عليها.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <Banner tone={promptIssues.length ? "error" : "success"} title={promptIssues.length ? "ناقص" : "كامل"}>
+                {promptIssues.length ? promptIssues.map((issue) => issue.message).join(" · ") : "عشرة أقسام كاملة، والمتغيرات معلنة."}
+              </Banner>
+              <p style={line}>
+                {`متغيرات مش متعبّية في البرين: ${preview.missing_variables.length ? preview.missing_variables.join(" · ") : "مفيش"}`}
+              </p>
+            </div>
+          </Card>
+
+          <Card title="المُصرِّف" description="اختار خطوة وشوف النداء اللي بيتولد منها بالظبط.">
+            <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {steps.map((item) => (
+                  <Button
+                    key={item.id}
+                    size="sm"
+                    kind={item.id === step.id ? "primary" : "secondary"}
+                    onClick={() => setStepId(item.id)}
+                  >
+                    {`${item.id} · ${item.action}`}
+                  </Button>
+                ))}
+              </div>
+
+              <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+                <p style={line}>{`الموديل: ${compiled.model} · تقدير التوكِنات: ${toArabicDigits(String(compiled.tokenEstimate))}`}</p>
+                <p style={line}>
+                  {`حزمة السياق: ${toArabicDigits(String(compiled.contextPackage.length))} حقل · اتشال ${toArabicDigits(String(compiled.dropped.length))} حقل`}
+                </p>
+                <p style={line}>{`أدوات متاحة: ${compiled.toolCalls.length ? compiled.toolCalls.map((tool) => tool.name).join(" · ") : "مفيش"}`}</p>
+              </div>
+
+              {compiled.dropped.length > 0 ? (
+                <p style={{ ...line, color: "var(--text-muted)" }}>
+                  {`اتشال: ${compiled.dropped.slice(0, 12).join(" · ")}`}
+                </p>
+              ) : null}
+
+              <pre style={codeBlock}>{compiled.developer}</pre>
+              <pre style={codeBlock}>{compiled.task}</pre>
+            </div>
+          </Card>
         </div>
-        <p className="text-sm">الموديل: {compiled.model} · تقدير التوكِنات: {compiled.tokenEstimate}</p>
-        <p className="text-sm">حزمة السياق: {compiled.contextPackage.length} حقل · اتشال {compiled.dropped.length} حقل</p>
-        {compiled.dropped.length > 0 && <p className="text-xs text-muted">اتشال: {compiled.dropped.slice(0, 12).join(" · ")}</p>}
-        <p className="text-sm">أدوات متاحة: {compiled.toolCalls.length ? compiled.toolCalls.map((t) => t.name).join(" · ") : "مفيش"}</p>
-        <pre className="text-xs" style={{ whiteSpace: "pre-wrap", marginTop: 10, direction: "rtl" }}>{compiled.developer}</pre>
-        <pre className="text-xs" style={{ whiteSpace: "pre-wrap", marginTop: 10, direction: "rtl" }}>{compiled.task}</pre>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 

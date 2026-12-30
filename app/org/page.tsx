@@ -6,9 +6,13 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
-import { Card, Stat } from "@/components/ui";
+import { Stat } from "@/components/ui";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Org = { id: string; name: string };
+
+const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 } as const;
 
 function OrgPage() {
   const [org, setOrg] = useState<Org | null>(null);
@@ -19,6 +23,7 @@ function OrgPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -84,6 +89,7 @@ function OrgPage() {
       return;
     }
     setFreshKey(key);
+    setCopied(false);
     setLabel("");
     void load();
   };
@@ -99,80 +105,130 @@ function OrgPage() {
   };
 
   const budget = budgetState(settings.tokens_used ?? 0, settings.monthly_token_budget ?? null);
+  const budgetTone = budget.state === "exceeded" ? "error" : budget.state === "warn" ? "warning" : "success";
 
   return (
     <AuthGuard>
       <Shell title={org ? `المنظمة — ${org.name}` : "المنظمة"}>
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+        <PageHeader
+          eyebrow="الحساب"
+          title={org ? org.name : "المنظمة"}
+          description="الموديلات اللي المنظمة بتشتغل عليها، وسقف الصرف، والمفاتيح اللي طلعت منها، والقوالب اللي المشاريع بتبدأ منها."
+          actions={
+            <>
+              <Badge tone={budgetTone}>{budget.message}</Badge>
+              <Badge tone="neutral">{`${toArabicDigits(String(keys.length))} مفتاح`}</Badge>
+              <Button kind="secondary" onClick={() => void save()} loading={busy}>احفظ</Button>
+            </>
+          }
+        />
 
-        <div style={{ display: "grid", gap: 12 }}>
-          <Card title="الموديلات والميزانية" note="الموديل العميق بيتستخدم للمحكّم، والخفيف للتحليل والإصلاح.">
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-              <label style={{ display: "grid", gap: 4 }}>
-                <span className="text-sm">موديل المهام العميقة</span>
-                <input className="field-input" value={settings.ai_model_deep ?? ""} onChange={(e) => setSettings((s) => ({ ...s, ai_model_deep: e.target.value }))} />
-              </label>
-              <label style={{ display: "grid", gap: 4 }}>
-                <span className="text-sm">موديل المهام الخفيفة</span>
-                <input className="field-input" value={settings.ai_model_cheap ?? ""} onChange={(e) => setSettings((s) => ({ ...s, ai_model_cheap: e.target.value }))} />
-              </label>
-              <label style={{ display: "grid", gap: 4 }}>
-                <span className="text-sm">سقف التوكِنات الشهري</span>
-                <input
-                  className="field-input"
-                  type="number"
-                  value={settings.monthly_token_budget ?? ""}
-                  onChange={(e) => setSettings((s) => ({ ...s, monthly_token_budget: e.target.value === "" ? null : Number(e.target.value) }))}
-                />
-              </label>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
+
+          <Card title="الموديلات والميزانية" description="الموديل العميق بيتستخدم للمحكّم، والخفيف للتحليل والإصلاح.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", minWidth: 0 }}>
+              <Input label="موديل المهام العميقة" value={settings.ai_model_deep ?? ""} onChange={(next) => setSettings((current) => ({ ...current, ai_model_deep: next }))} />
+              <Input label="موديل المهام الخفيفة" value={settings.ai_model_cheap ?? ""} onChange={(next) => setSettings((current) => ({ ...current, ai_model_cheap: next }))} />
+              <Input
+                label="سقف التوكِنات الشهري"
+                value={settings.monthly_token_budget === null || settings.monthly_token_budget === undefined ? "" : String(settings.monthly_token_budget)}
+                onChange={(next) => setSettings((current) => ({ ...current, monthly_token_budget: next === "" ? null : Number(next) }))}
+                inputMode="numeric"
+                help="سيبه فاضي لو مفيش سقف."
+              />
             </div>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-              <button className="btn" onClick={() => void save()} disabled={busy}>احفظ</button>
-              <span className="text-sm" style={{ color: budget.state === "exceeded" ? "var(--destructive)" : budget.state === "warn" ? "#b45309" : undefined }}>
-                {budget.message}
-              </span>
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Button onClick={() => void save()} loading={busy}>احفظ الإعدادات</Button>
             </div>
           </Card>
 
-          <Card title="مفاتيح الـAPI" note="المفتاح بيتعرض مرة واحدة وقت الإنشاء. المخزّن هاش + بادئة بس.">
-            <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-              <input className="field-input" placeholder="اسم المفتاح" value={label} onChange={(e) => setLabel(e.target.value)} />
-              <button className="btn" onClick={() => void createKey()} disabled={busy}>أنشئ مفتاح</button>
+          <Card title="مفاتيح الوصول" description="المفتاح بيتعرض مرة واحدة وقت الإنشاء. المخزّن بادئة وهاش بس.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", alignItems: "end" }}>
+              <Input label="اسم المفتاح" value={label} onChange={setLabel} placeholder="سيرفر الشركة" />
+              <Button onClick={() => void createKey()} loading={busy} full>أنشئ مفتاح</Button>
             </div>
-            {freshKey && (
-              <div style={{ border: "1px solid var(--warn, #b45309)", borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                <p className="text-sm">المفتاح الجديد (هيتعرض مرة واحدة):</p>
-                <code style={{ display: "block", wordBreak: "break-all", fontSize: 12, marginTop: 4 }}>{freshKey}</code>
-                <button className="btn btn-quiet" style={{ marginTop: 6 }} onClick={() => void navigator.clipboard.writeText(freshKey)}>انسخ</button>
+
+            {freshKey ? (
+              <div style={{ marginTop: "var(--space-3)" }}>
+                <Banner tone="warning" title="المفتاح الجديد — هيتعرض مرة واحدة">
+                  <span dir="ltr" style={{ display: "block", wordBreak: "break-all", fontFamily: "ui-monospace, monospace", fontSize: "var(--text-xs)", marginTop: 4 }}>{freshKey}</span>
+                  <span style={{ display: "inline-block", marginTop: 8 }}>
+                    <Button
+                      kind="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(freshKey).then(() => setCopied(true)).catch(() => setCopied(false));
+                      }}
+                    >
+                      {copied ? "اتنسخ" : "انسخ المفتاح"}
+                    </Button>
+                  </span>
+                </Banner>
               </div>
-            )}
-            {keys.length === 0 && <p className="text-sm text-muted">مفيش مفاتيح.</p>}
-            {keys.map((key) => (
-              <div key={key.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, borderBottom: "1px solid var(--border)", padding: "6px 0", alignItems: "center" }}>
-                <span className="text-sm">
-                  {key.label} · <code>{key.prefix}…</code>{" "}
-                  {!keyUsable(key) && <span className="text-xs" style={{ color: "var(--destructive)" }}>ملغي</span>}
-                </span>
-                <span className="text-xs text-muted">{new Date(key.created_at).toLocaleDateString("ar-EG")}</span>
-                {keyUsable(key) && (
-                  <button className="btn btn-quiet" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => void revoke(key)}>الغي</button>
-                )}
-              </div>
-            ))}
+            ) : null}
+
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Table<ApiKey>
+                rows={keys}
+                empty={
+                  <EmptyState
+                    art="generic"
+                    title="مفيش مفاتيح"
+                    description="أنشئ مفتاح لو عندك سيرفر بيقرا من النظام. المفتاح بيتعرض مرة واحدة بس، وبعدها البادئة فقط."
+                  />
+                }
+                columns={[
+                  {
+                    key: "label",
+                    label: "المفتاح",
+                    render: (key) => (
+                      <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{key.label}</span>
+                        <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontFamily: "ui-monospace, monospace" }}>{`${key.prefix}…`}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "state",
+                    label: "الحالة",
+                    width: 120,
+                    render: (key) => <Badge tone={keyUsable(key) ? "success" : "neutral"}>{keyUsable(key) ? "شغّال" : "ملغي"}</Badge>,
+                  },
+                  {
+                    key: "created_at",
+                    label: "اتعمل",
+                    width: 140,
+                    render: (key) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(key.created_at).toLocaleDateString("ar-EG")}</span>,
+                  },
+                  {
+                    key: "revoke",
+                    label: "",
+                    align: "end",
+                    width: 90,
+                    render: (key) => (keyUsable(key) ? <Button kind="tertiary" size="sm" onClick={() => void revoke(key)}>الغي</Button> : null),
+                  },
+                ]}
+              />
+            </div>
           </Card>
 
-          <Card title="القوالب" note="قالب = اسم + الإعدادات اللي بيبدأ منها المشروع.">
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-              <Stat label="عدد القوالب" value={String((settings.templates ?? []).length)} />
+          <Card title="القوالب" description="قالب = اسم + الإعدادات اللي المشروع بيبدأ منها.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignItems: "start" }}>
+              <Stat label="عدد القوالب" value={toArabicDigits(String((settings.templates ?? []).length))} />
             </div>
-            <button
-              className="btn btn-quiet"
-              style={{ marginTop: 10 }}
-              onClick={() => setSettings((s) => ({ ...s, templates: [...(s.templates ?? []), { name: `قالب ${(s.templates ?? []).length + 1}`, settings: {} }] }))}
-            >
-              ضيف قالب
-            </button>
+            <p style={{ ...line, marginTop: "var(--space-3)" }}>
+              القوالب بتتحفظ مع إعدادات المنظمة لما تدوس «احفظ الإعدادات».
+            </p>
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Button
+                kind="secondary"
+                onClick={() => setSettings((current) => ({ ...current, templates: [...(current.templates ?? []), { name: `قالب ${(current.templates ?? []).length + 1}`, settings: {} }] }))}
+              >
+                ضيف قالب
+              </Button>
+            </div>
           </Card>
         </div>
       </Shell>

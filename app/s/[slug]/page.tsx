@@ -13,7 +13,8 @@ import { StorePixels } from "../../../components/store/pixels";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
-import { applyOverrides, sectionPad, themeById } from "../../../lib/store/themes";
+import { sectionPad } from "../../../lib/store/themes";
+import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
 import { StoreSections } from "../../../components/store/sections";
@@ -29,33 +30,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null };
 
-async function storeFor(slug: string) {
-  const sb = publicReader();
-  const page = await sb
-    .from("landing_pages")
-    .select("id,workspace_id,headline,body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return (page.data as { id: string; workspace_id: string; headline: string | null; body?: { slug?: string; theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { shipping?: Record<string, number>; offer?: string; contact?: { phone?: string; whatsapp?: string } } } } | null) ?? null;
-}
-
 export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
   const { slug } = await params;
   // A look can be tried without publishing it: `?theme=impact` renders this store in that theme and
   // writes nothing. A merchant comparing five looks should not have to publish each one to see it, and
   // an unlisted theme name falls back to the page's own rather than to a blank page.
   const preview = (await searchParams)?.theme ?? null;
-  const found = await storeFor(slug);
-  if (!found) return notFound();
-  const store = found;
-  // The wordmark is the brand's name, not the page's headline: a headline is a sentence and reads as
-  // one in a 60px header.
-  const brand = store.body?.facts?.brandName?.trim() || "المتجر";
-  // The look this page chose. A page from before the choice existed wears Prestige, so nothing that is
-  // already published changes appearance under the merchant.
-  const theme = applyOverrides(themeById(preview ?? store.body?.theme), store.body?.themeOverrides);
+  // One read for the whole store: the brand, the look, and whether a contact link is worth showing.
+  // The home page keeps its own composition (the hero runs edge to edge above the products), so it
+  // takes the read and the tokens without the shared frame.
+  const store = await storePage(slug, preview);
+  if (!store) return notFound();
+  const { brand, theme } = store;
   const sb = publicReader();
   const products = await sb
     .from("store_products")
@@ -66,8 +52,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const rows = (products.data ?? []) as ProductRow[];
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
-  const shipping = store.body?.options?.shipping ?? null;
-  const offer = store.body?.options?.offer?.trim() || null;
+  const shipping = store.body.options?.shipping ?? null;
+  const offer = store.body.options?.offer?.trim() || null;
   const places = shippingPlaces(shipping);
   const free = allFree(shipping);
   const cheapest = cheapestRate(shipping);
@@ -79,7 +65,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const faqs = storeFaqs(sectionInput);
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
-  const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+  const contactReady = store.hasContact;
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -92,7 +78,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         <section style={{ padding: sectionPad(true) }}>
           <Eyebrow theme={theme}>المنتجات</Eyebrow>
           {products.error ? (
-            <p style={{ color: "#a11", fontWeight: 700, marginTop: 12 }}>قراية المنتجات فشلت: {products.error.message}</p>
+            <p style={{ color: theme.ink, fontWeight: 700, marginTop: 12 }}>! قراية المنتجات فشلت — جرّب تحديث الصفحة.</p>
           ) : null}
           {!rows.length && !products.error ? (
             /* The visitor is not the owner. «زامني المتجر من البراند برين» is an instruction to the

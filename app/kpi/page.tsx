@@ -7,12 +7,16 @@ import { supabase } from "@/lib/supabase";
 import { buildKpis, meetsTarget, type Kpi } from "@/lib/kpi/score";
 import { isOutputSection } from "@/lib/brand/coverage";
 import { completeness, type FieldRow } from "@/lib/brand-brain/rules";
+import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Run = { id: string; status: string; created_at: string };
 type Stage = { run_id: string; status: string };
 type Call = { outcome: string; prompt_tokens: number | null; completion_tokens: number | null; duration_ms: number | null };
 
 const UNIT: Record<Kpi["unit"], string> = { percent: "%", count: "", seconds: "ث", tokens: "توكِن" };
+
+const NO_DATA = "مفيش داتا";
 
 function KpiPage() {
   const [runs, setRuns] = useState<Run[]>([]);
@@ -21,8 +25,10 @@ function KpiPage() {
   const [brain, setBrain] = useState<{ filled: number; total: number }>({ filled: 0, total: 0 });
   const [coverage, setCoverage] = useState<{ inputs: { percent: number | null; filled: number; total: number }; outputs: { percent: number | null; filled: number; total: number } } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const id = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
     const [r, s, c, defs] = await Promise.all([
@@ -79,6 +85,7 @@ function KpiPage() {
       }
     }
     setBrain({ filled, total: defs.count ?? 0 });
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -110,53 +117,87 @@ function KpiPage() {
     [latestStages, brain, calls, tokens, avgMs, runs],
   );
 
+  const measured = kpis.filter((kpi) => kpi.value !== null).length;
+
   return (
-    <Shell title="مؤشرات الأداء">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {kpis.map((k) => {
-          const verdict = meetsTarget(k);
-          return (
-            <div key={k.key} className="border border-line p-3">
-              <p className="text-xs text-muted">{k.label}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {k.value === null ? "مفيش داتا" : `${k.value.toLocaleString("ar-EG")}${UNIT[k.unit]}`}
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                {k.target === null ? "بلا هدف" : `الهدف ${k.target}${UNIT[k.unit]}`} · {k.note}
-              </p>
-              <p className="mt-1 text-xs" style={{ color: verdict === "misses" ? "var(--destructive)" : undefined }}>
-                {verdict === "meets" ? "في الهدف" : verdict === "misses" ? "تحت الهدف" : "مش مقاس"}
-              </p>
+    <AuthGuard>
+      <Shell title="مؤشرات الأداء">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="مؤشرات الأداء"
+          description="الأرقام اللي بتهم: كل مؤشر بقيمته وهدفه ومنين اتقاس. اللي مش مقاس بيقول «مفيش داتا» — مش صفر."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(measured))} من ${toArabicDigits(String(kpis.length))} مقاس`}</Badge>
+              <Badge tone={runs.length ? "info" : "neutral"}>{`${toArabicDigits(String(runs.length))} رن`}</Badge>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+          <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            {kpis.map((kpi) => {
+              const verdict = meetsTarget(kpi);
+              const tone = verdict === "meets" ? "success" : verdict === "misses" ? "error" : "neutral";
+              const verdictLabel = verdict === "meets" ? "في الهدف" : verdict === "misses" ? "تحت الهدف" : "مش مقاس";
+              return (
+                <Card key={kpi.key}>
+                  <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{kpi.label}</span>
+                    <strong style={{ fontSize: "var(--text-xl)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+                      {kpi.value === null ? NO_DATA : `${kpi.value.toLocaleString("ar-EG")}${UNIT[kpi.unit]}`}
+                    </strong>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+                      {kpi.target === null ? "بلا هدف" : `الهدف ${toArabicDigits(String(kpi.target))}${UNIT[kpi.unit]}`} · {kpi.note}
+                    </span>
+                    <span><Badge tone={tone}>{verdictLabel}</Badge></span>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {coverage ? (
+            <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+              <Card title="مدخلات البرين" description="بتتعبأ من صفحات البراند برين أو منك.">
+                <strong style={{ fontSize: "var(--text-xl)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+                  {coverage.inputs.percent === null ? NO_DATA : `${toArabicDigits(String(coverage.inputs.percent))}%`}
+                </strong>
+                <p style={{ margin: "6px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                  {`${toArabicDigits(String(coverage.inputs.filled))} من ${toArabicDigits(String(coverage.inputs.total))} حقل`}
+                </p>
+              </Card>
+              <Card title="مخرجات المراحل" description="مش بتتعبأ غير لما السلسلة تشتغل.">
+                <strong style={{ fontSize: "var(--text-xl)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+                  {coverage.outputs.percent === null ? NO_DATA : `${toArabicDigits(String(coverage.outputs.percent))}%`}
+                </strong>
+                <p style={{ margin: "6px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                  {`${toArabicDigits(String(coverage.outputs.filled))} من ${toArabicDigits(String(coverage.outputs.total))} حقل`}
+                </p>
+              </Card>
             </div>
-          );
-        })}
-      </section>
-      {coverage && (
-        <section className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="border border-line p-3">
-            <p className="text-xs text-muted">مدخلات البرين (بتتعبأ من صفحاته أو منك)</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{coverage.inputs.percent === null ? "مفيش داتا" : `${coverage.inputs.percent}%`}</p>
-            <p className="mt-1 text-xs text-muted">{coverage.inputs.filled} من {coverage.inputs.total} حقل</p>
-          </div>
-          <div className="border border-zinc-300 p-3">
-            <p className="text-xs text-muted">مخرجات المراحل (مش بتتعبأ غير لما السلسلة تشتغل)</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{coverage.outputs.percent === null ? "مفيش داتا" : `${coverage.outputs.percent}%`}</p>
-            <p className="mt-1 text-xs text-muted">{coverage.outputs.filled} من {coverage.outputs.total} حقل</p>
-          </div>
-        </section>
-      )}
-      {(tokensCounted < calls.length || msCounted < calls.length) && (
-        <p className="mt-3 text-xs text-muted">
-          {tokensCounted < calls.length && `${calls.length - tokensCounted} نداء من ${calls.length} مالوش توكنات مقاسة — مجموع التوكنات أقل من الحقيقي.`}
-          {tokensCounted < calls.length && msCounted < calls.length ? " " : ""}
-          {msCounted < calls.length && `متوسط الزمن محسوب على ${msCounted} نداء من ${calls.length}.`}
-        </p>
-      )}
-      <p className="mt-4 text-xs text-muted">
-        الأرقام من `runs` · `run_stages` · `stage_calls` · `brand_brain_fields`. اللي مش مقاس بيقول «مفيش داتا» — مش صفر.
-      </p>
-    </Shell>
+          ) : null}
+
+          {tokensCounted < calls.length || msCounted < calls.length ? (
+            <Banner tone="info" title="أرقام مش مقاسة بالكامل">
+              {tokensCounted < calls.length
+                ? `${toArabicDigits(String(calls.length - tokensCounted))} نداء من ${toArabicDigits(String(calls.length))} مالوش توكنات مقاسة — مجموع التوكنات أقل من الحقيقي.`
+                : ""}
+              {tokensCounted < calls.length && msCounted < calls.length ? " " : ""}
+              {msCounted < calls.length ? `متوسط الزمن محسوب على ${toArabicDigits(String(msCounted))} نداء من ${toArabicDigits(String(calls.length))}.` : ""}
+            </Banner>
+          ) : null}
+
+          {!loading && runs.length === 0 ? (
+            <Banner tone="neutral" title="لسه مفيش تشغيل">
+              أول ما تشغّل مشروع، المؤشرات هتتقاس من التشغيلة نفسها. لحد ساعتها كل مؤشر بيقول «مفيش داتا».
+            </Banner>
+          ) : null}
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 

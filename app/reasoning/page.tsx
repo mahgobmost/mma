@@ -18,6 +18,8 @@ import {
   type TreeStage,
   type TreeNodeKind,
 } from "@/lib/runs/reasoning";
+import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 const KIND_LABEL: Record<TreeNodeKind, string> = {
   goal: "الهدف",
@@ -31,7 +33,18 @@ const KIND_LABEL: Record<TreeNodeKind, string> = {
 };
 
 const STATE_LABEL: Record<string, string> = { done: "خلص", waiting: "مستني", blocked: "متحجّم", unbuilt: "مفيش وكيل" };
-const STATE_COLOR: Record<string, string> = { done: "#0a7", waiting: "#9ca3af", blocked: "#b45309", unbuilt: "#b91c1c" };
+const STATE_COLOR: Record<string, string> = {
+  done: "var(--success)",
+  waiting: "var(--icon-muted)",
+  blocked: "var(--warning)",
+  unbuilt: "var(--error)",
+};
+const STATE_TONE: Record<string, "success" | "neutral" | "warning" | "error"> = {
+  done: "success",
+  waiting: "neutral",
+  blocked: "warning",
+  unbuilt: "error",
+};
 
 type StageRow = { id: string; stage_no: number; agent: string; status: string };
 type OutputRow = {
@@ -43,6 +56,9 @@ type OutputRow = {
   self_score: number | null;
   next_action: string | null;
 };
+
+const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 } as const;
+const tile = { display: "grid", gap: 6, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3) var(--space-4)", minWidth: 0, background: "var(--surface-card)" } as const;
 
 function ReasoningPage() {
   const [projectId, setProjectId] = useState("");
@@ -57,6 +73,7 @@ function ReasoningPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
     const sb = supabase();
     const run = await sb.from("runs").select("id,project_id").eq("project_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (run.error) {
@@ -119,70 +136,104 @@ function ReasoningPage() {
   const unreached = useMemo(() => unreachedStages(stages.map((s) => ({ agent: s.agent }))), [stages]);
 
   return (
-    <Shell title="شجرة التفكير">
-      {!projectId && <ProjectPicker basePath="/reasoning" title="شجرة التفكير" description="الشجرة بتتبني من مراحل رن مشروع واحد. اختاري المشروع." />}
-      {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-      {loading && <p className="text-sm text-muted">بيتحمّل…</p>}
-      {!loading && projectId && (
-        <>
-          <section className="card" style={{ marginBottom: 16 }}>
-            <h2 className="text-lg font-semibold">خريطة مجالات الشغل</h2>
-            <p className="text-sm text-muted">المجال اللي بيعتمد على مجال لسه ما خلصش بيتحجّم. المجال اللي مالوش وكيل بيتقال مش بيتخبّى.</p>
-            <div className="grid gap-2 md:grid-cols-4" style={{ marginTop: 10 }}>
-              {domains.map((node) => (
-                <div key={node.domain} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 10 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                    <strong className="text-sm">{node.title}</strong>
-                    <span className="text-xs" style={{ color: STATE_COLOR[node.state] }}>● {STATE_LABEL[node.state]}</span>
-                  </div>
-                  <p className="text-xs text-muted" style={{ marginTop: 4 }}>{node.agents.length ? node.agents.join(" · ") : "مفيش وكيل"}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+    <AuthGuard>
+      <Shell title="شجرة التفكير">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="شجرة التفكير"
+          description="اللي اتخزن فعلًا: مجالات الشغل وحالتها، وشجرة القرار بمستوياتها، والفراغات اللي الرن ما وصلهاش. الشاشة مش بتكمّل فرع عشان يبان كامل."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(tree.nodes.length))} عقدة`}</Badge>
+              <Badge tone={tree.confidence === null ? "neutral" : "info"}>
+                {tree.confidence === null ? "الثقة مش مسجّلة" : `متوسط الثقة ${toArabicDigits(String(tree.confidence))}%`}
+              </Badge>
+            </>
+          }
+        />
 
-          <section className="card" style={{ marginBottom: 16 }}>
-            <h2 className="text-lg font-semibold">شجرة القرار</h2>
-            <p className="text-sm text-muted">
-              {tree.nodes.length} عقدة · {tree.edges.length} وصلة · متوسط الثقة {tree.confidence === null ? "مش مسجّل" : `${tree.confidence}%`}
-            </p>
-            <div className="grid gap-2 md:grid-cols-4" style={{ marginTop: 10 }}>
-              {TREE_ORDER.map((kind) => {
-                const level = levels.find((l) => l.kind === kind);
-                const nodes = tree.nodes.filter((n) => n.kind === kind);
-                return (
-                  <div key={kind} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 10 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between" }}>
-                      <strong className="text-sm">{KIND_LABEL[kind]}</strong>
-                      <span className="text-xs text-muted">{level?.count ?? 0}</span>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+          {!projectId ? (
+            <Card>
+              <ProjectPicker basePath="/reasoning" title="شجرة التفكير" description="الشجرة بتتبني من مراحل رن مشروع واحد. اختار المشروع." />
+            </Card>
+          ) : loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="34%" height={14} />
+              <Skeleton height={90} />
+              <Skeleton height={90} />
+            </div>
+          ) : stages.length === 0 ? (
+            <Card>
+              <EmptyState
+                art="generic"
+                title="مفيش رن على المشروع ده لسه"
+                description="أول ما تشغّل المشروع، مراحله ومخرجاتها هتتبني هنا شجرة قرار بمستوياتها."
+              />
+            </Card>
+          ) : (
+            <>
+              <Card title="خريطة مجالات الشغل" description="المجال اللي بيعتمد على مجال لسه ما خلصش بيتحجّم. المجال اللي مالوش وكيل بيتقال مش بيتخبّى.">
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", minWidth: 0 }}>
+                  {domains.map((node) => (
+                    <div key={node.domain} style={tile}>
+                      <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{node.title}</strong>
+                        <Badge tone={STATE_TONE[node.state] ?? "neutral"}>{STATE_LABEL[node.state] ?? node.state}</Badge>
+                      </div>
+                      <span style={{ fontSize: "var(--text-xs)", color: STATE_COLOR[node.state] ?? "var(--text-muted)" }}>
+                        {node.agents.length ? node.agents.join(" · ") : "مفيش وكيل"}
+                      </span>
                     </div>
-                    <ul className="text-xs" style={{ marginTop: 6 }}>
-                      {nodes.slice(0, 4).map((node) => (
-                        <li key={node.id} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 3, marginBottom: 3 }}>
-                          <span className="break-words">{node.label}</span>
-                          {node.detail && <span className="block text-muted">{node.detail.slice(0, 120)}</span>}
-                        </li>
-                      ))}
-                      {nodes.length === 0 && <li className="text-muted">مفيش حاجة في المستوى ده لسه.</li>}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  ))}
+                </div>
+              </Card>
 
-          <section className="card">
-            <h2 className="text-lg font-semibold">الفراغات</h2>
-            <p className="text-sm" style={{ marginTop: 6 }}>
-              مراحل من غير سبب مكتوب: {tree.without_reasoning.length ? tree.without_reasoning.join(" · ") : "مفيش"}
-            </p>
-            <p className="text-sm">
-              مراحل السلسلة اللي لسه ما وصلتش: {unreached.length ? `${unreached.length} (${unreached.slice(0, 6).join(" · ")}${unreached.length > 6 ? " …" : ""})` : "مفيش"}
-            </p>
-          </section>
-        </>
-      )}
-    </Shell>
+              <Card title="شجرة القرار" description={`${toArabicDigits(String(tree.nodes.length))} عقدة · ${toArabicDigits(String(tree.edges.length))} وصلة.`}>
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", minWidth: 0 }}>
+                  {TREE_ORDER.map((kind) => {
+                    const level = levels.find((item) => item.kind === kind);
+                    const nodes = tree.nodes.filter((node) => node.kind === kind);
+                    return (
+                      <div key={kind} style={tile}>
+                        <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{KIND_LABEL[kind]}</strong>
+                          <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(level?.count ?? 0))}</span>
+                        </div>
+                        <ul style={{ display: "grid", gap: 6, margin: 0, padding: 0, listStyle: "none" }}>
+                          {nodes.slice(0, 4).map((node) => (
+                            <li key={node.id} style={{ display: "grid", gap: 2, borderTop: "1px solid var(--border-hair)", paddingTop: 6, minWidth: 0 }}>
+                              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)", overflowWrap: "anywhere" }}>{node.label}</span>
+                              {node.detail ? (
+                                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.6 }}>{node.detail.slice(0, 120)}</span>
+                              ) : null}
+                            </li>
+                          ))}
+                          {nodes.length === 0 ? <li style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش حاجة في المستوى ده لسه.</li> : null}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+
+              <Card title="الفراغات" description="اللي الشجرة ما وصلتوش، بالاسم.">
+                <div style={{ display: "grid", gap: 6 }}>
+                  <p style={line}>
+                    {`مراحل من غير سبب مكتوب: ${tree.without_reasoning.length ? tree.without_reasoning.join(" · ") : "مفيش"}`}
+                  </p>
+                  <p style={line}>
+                    {`مراحل السلسلة اللي لسه ما وصلتش: ${unreached.length ? `${toArabicDigits(String(unreached.length))} (${unreached.slice(0, 6).join(" · ")}${unreached.length > 6 ? " …" : ""})` : "مفيش"}`}
+                  </p>
+                </div>
+              </Card>
+            </>
+          )}
+        </div>
+      </Shell>
+    </AuthGuard>
   );
 }
 

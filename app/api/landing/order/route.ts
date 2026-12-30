@@ -116,9 +116,13 @@ export async function POST(request: Request) {
 
   // No returning clause: reading the row back needs a select policy, and a visitor placing an order
   // has no business reading orders. The insert alone is the proof the order landed.
+  // The page's own slug, copied onto the order so the row keeps saying which shop it came from even
+  // after the page is edited or deleted. Absent on a page with no slug: the column stays null.
+  const sourceSlug = String((row?.body as { slug?: string } | undefined)?.slug ?? "").trim();
   const written = await sb.from("landing_orders").insert({
     ...(orderId ? { id: orderId } : {}),
     landing_id: landingId,
+    ...(sourceSlug ? { source: sourceSlug } : {}),
     workspace_id: workspaceId,
     name,
     phone,

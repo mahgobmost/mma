@@ -16,8 +16,11 @@ import { storeMeta, withBrand } from "../../../metadata";
 import { storePath } from "../../../../../lib/store/slice";
 import { orderChatLink } from "../../../../../lib/store/whatsapp";
 import { TEXT_PAGE_MAX } from "../../../../../lib/store/widths";
-import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
-import { StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
+import { sectionPad, type StoreTheme } from "../../../../../lib/store/themes";
+import { storePage } from "../../../../../lib/store/page";
+import { StoreFrame } from "../../../../../components/store/frame";
+import { StoreNotFound } from "../../../../../components/store/not-found";
+import { TrustBadges } from "../../../../../components/store/shell";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +30,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // The order number, not the customer's name: a tab and a shared link must not carry a person's name.
   return { title: withBrand(`أوردر #${id.slice(0, 8)}`, meta.brand), description: `${meta.brand} — ${"تم تسجيل أوردرك، والدفع عند الاستلام."}` };
 }
-
 
 type Order = {
   id: string;
@@ -45,105 +47,100 @@ const CANCELLED = new Set(["cancelled", "canceled", "returned", "shipment_return
 
 export default async function ThanksPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
-  const sb = publicReader();
-  const page = await sb
-    .from("landing_pages")
-    .select("id,workspace_id,headline,body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { contact?: { phone?: string; whatsapp?: string } } } } | null;
+  const store = await storePage(slug);
   if (!store) return notFound();
+  const { theme, brand } = store;
 
-  const found = await sb
+  const found = await publicReader()
     .from("landing_orders")
     .select("id,name,phone,governorate,address,bundle,total,status,created_at")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
   const order = found.data as Order | null;
-  if (!order) return notFound();
+  // An order id that is not this store's is not a page: the shop's own 404 says so, and never shows a
+  // stranger's name and phone number.
+  if (!order) {
+    return <StoreNotFound slug={slug} kind="order" theme={theme} brand={brand} hasContact={store.hasContact} />;
+  }
 
-  const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
-  const brand = store.body?.facts?.brandName?.trim() || "المتجر";
   const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
   const number = order.id.slice(0, 8);
-
-  // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
-  const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
   // The shop's own number, in the order a customer would reach it: the one the merchant gave for
   // WhatsApp first, then the phone.
-  const shopNumber = store.body?.options?.contact?.whatsapp?.trim() || store.body?.options?.contact?.phone?.trim() || "";
+  const shopNumber = store.body.options?.contact?.whatsapp?.trim() || store.body.options?.contact?.phone?.trim() || "";
   const chatLink = orderChatLink(shopNumber, number);
 
   return (
-    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+    <StoreFrame
+      slug={slug}
+      brand={brand}
+      theme={theme}
+      hasContact={store.hasContact}
+      collections={await collectionsFor(store.workspace_id)}
+      maxWidth={TEXT_PAGE_MAX}
+    >
       <StorePixels pixels={await storePixels(slug)} />
-      <main style={{ flex: 1, width: "100%", maxWidth: TEXT_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
-        <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
-          <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
-            {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
-          </span>
-          <h1 style={{ margin: 0, fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
-            {cancelled ? "الأوردر ده ملغي" : "وصلنا أوردرك"}
-          </h1>
-          <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>
-            {cancelled
-              ? "الأوردر مسجّل عندنا كملغي، فمش هيتشحن ومش هيتحسب. لو ده مش مقصود كلّمينا على واتساب وهنراجعه."
-              : `رقم الأوردر ${number}. هنكلمك على ${order.phone} قبل الشحن — الدفع عند الاستلام.`}
-          </p>
+      <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
+        <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
+          {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
+        </span>
+        <h1 style={{ margin: 0, fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
+          {cancelled ? "الأوردر ده ملغي" : "وصلنا أوردرك"}
+        </h1>
+        <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>
+          {cancelled
+            ? "الأوردر مسجّل عندنا كملغي، فمش هيتشحن ومش هيتحسب. لو ده مش مقصود كلّمينا على واتساب وهنراجعه."
+            : `رقم الأوردر ${number}. هنكلمك على ${order.phone} قبل الشحن — الدفع عند الاستلام.`}
+        </p>
 
-          <div style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, display: "grid", gap: 10, marginTop: 6 }}>
-            <Row theme={theme} label="الأوردر" value={`#${number}`} />
-            <Row theme={theme} label="اللي طلبتيه" value={order.bundle ?? "—"} />
-            <Row theme={theme} label="المحافظة" value={order.governorate} />
-            <Row theme={theme} label="العنوان" value={order.address} />
-            <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : egp(order.total)} strong />
-            <Row theme={theme} label="الدفع" value={cancelled ? "—" : "عند الاستلام"} />
-          </div>
+        <div style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, display: "grid", gap: 10, marginTop: 6 }}>
+          <Row theme={theme} label="الأوردر" value={`#${number}`} />
+          <Row theme={theme} label="اللي طلبتيه" value={order.bundle ?? "—"} />
+          <Row theme={theme} label="المحافظة" value={order.governorate} />
+          <Row theme={theme} label="العنوان" value={order.address} />
+          <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : egp(order.total)} strong />
+          <Row theme={theme} label="الدفع" value={cancelled ? "—" : "عند الاستلام"} />
+        </div>
 
-          {!cancelled ? <TrustBadges theme={theme} /> : null}
+        {!cancelled ? <TrustBadges theme={theme} /> : null}
 
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-            <Link
-              href={storePath(slug)}
-              style={{ background: theme.accent, color: theme.accentInk, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: theme.button.weight, textDecoration: "none", fontSize: 15 }}
-            >
-              رجوعي للمتجر
-            </Link>
-            <Link
-              href={storePath(slug, "track")}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+          <Link
+            href={storePath(slug)}
+            style={{ background: theme.accent, color: theme.accentInk, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: theme.button.weight, textDecoration: "none", fontSize: 15 }}
+          >
+            رجوعي للمتجر
+          </Link>
+          <Link
+            href={storePath(slug, "track")}
+            style={{ border: `1px solid ${theme.line}`, color: theme.ink, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: 700, textDecoration: "none", fontSize: 15 }}
+          >
+            تتبعي أوردرك
+          </Link>
+          {/* The WhatsApp button is the shop's number, not the customer's: a button that opens a chat
+              with yourself is a dead end. No number on the store, no button. */}
+          {chatLink ? (
+            <a
+              href={chatLink}
+              target="_blank"
+              rel="noreferrer"
               style={{ border: `1px solid ${theme.line}`, color: theme.ink, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: 700, textDecoration: "none", fontSize: 15 }}
             >
-              تتبعي أوردرك
-            </Link>
-            {/* The WhatsApp button is the shop's number, not the customer's: a button that opens a chat
-                with yourself is a dead end. No number on the store, no button. */}
-            {chatLink ? (
-              <a
-                href={chatLink}
-                target="_blank"
-                rel="noreferrer"
-                style={{ border: `1px solid ${theme.line}`, color: theme.ink, borderRadius: theme.button.radius, padding: "12px 20px", fontWeight: 700, textDecoration: "none", fontSize: 15 }}
-              >
-                كلّمي المتجر على واتساب
-              </a>
-            ) : null}
-          </div>
-        </section>
-      </main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-    </div>
+              كلّمي المتجر على واتساب
+            </a>
+          ) : null}
+        </div>
+      </section>
+    </StoreFrame>
   );
 }
 
-function Row({ theme, label, value, strong = false }: { theme: ReturnType<typeof themeById>; label: string; value: string; strong?: boolean }) {
+function Row({ theme, label, value, strong = false }: { theme: StoreTheme; label: string; value: string; strong?: boolean }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderBottom: `1px solid ${theme.line}`, paddingBottom: 8, fontSize: 14 }}>
       <span style={{ color: theme.muted }}>{label}</span>
-      <span style={{ fontWeight: strong ? 800 : 700, textAlign: "left" }}>{value}</span>
+      <span style={{ fontWeight: strong ? 800 : 700, textAlign: "left", color: theme.ink }}>{value}</span>
     </div>
   );
 }

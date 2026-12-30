@@ -6,7 +6,17 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { ASSET_KINDS, assetProblems, assetStats, kindFromMime, latestByLineage, nextVersionFor, type Asset } from "@/lib/workspace/assets";
-import { Card, DataTable, Stat } from "@/components/ui";
+import { Stat } from "@/components/ui";
+import { Badge, Banner, Button, Card, EmptyState, Field, Input, PageHeader, Select, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
+
+// What each stored kind is called on screen. The row keeps its own key.
+const KIND_LABEL: Record<string, string> = {
+  image: "صورة",
+  document: "مستند",
+  video: "فيديو",
+  other: "ملف تاني",
+};
 
 function AssetsPage() {
   const [projectId, setProjectId] = useState("");
@@ -47,8 +57,12 @@ function AssetsPage() {
   const latest = useMemo(() => latestByLineage(assets), [assets]);
   const stats = useMemo(() => assetStats(assets), [assets]);
 
-  const add = async (parent?: Asset) => {
-    const problems = assetProblems({ ...draft, kind: parent ? parent.kind : draft.kind });
+  // `url` is passed in rather than read from state: the "نسخة" button hands the new link straight to
+  // this call, and reading the draft would have used the previous link (the first version of a file
+  // failed with an empty URL because the state had not landed yet).
+  const add = async (parent?: Asset, url?: string) => {
+    const nextUrl = (url ?? draft.url).trim();
+    const problems = assetProblems({ ...draft, url: nextUrl, kind: parent ? parent.kind : draft.kind });
     if (problems.length > 0) {
       setError(problems.map((p) => p.message).join(" · "));
       return;
@@ -62,7 +76,7 @@ function AssetsPage() {
     const row = project.data as { workspace_id: string; organization_id: string | null } | null;
     if (!row) {
       setBusy(false);
-      setError("اختار مشروع الأول (?id=).");
+      setError("افتح الصفحة من مشروع الأول — الملف بيتسجل على مشروع.");
       return;
     }
     const version = parent ? nextVersionFor(parent, assets) : { parent_asset_id: null, version: 1 };
@@ -72,7 +86,7 @@ function AssetsPage() {
       project_id: projectId,
       kind: parent ? parent.kind : draft.kind,
       name: parent ? parent.name : draft.name.trim(),
-      url: draft.url.trim(),
+      url: nextUrl,
       mime: parent ? parent.mime : null,
       version: version.version,
       parent_asset_id: version.parent_asset_id,
@@ -82,7 +96,7 @@ function AssetsPage() {
       setError(write.error.message);
       return;
     }
-    setNote(parent ? `نسخة ${version.version} اتضافت.` : "الملف اتضاف.");
+    setNote(parent ? `نسخة ${toArabicDigits(String(version.version))} اتضافت.` : "الملف اتضاف.");
     setDraft({ name: "", url: "", kind: "image" });
     void load();
   };
@@ -90,60 +104,118 @@ function AssetsPage() {
   return (
     <AuthGuard>
       <Shell title="أصول المشروع">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+        <PageHeader
+          eyebrow="البراند"
+          title="أصول المشروع"
+          description="ملفات المشروع بنسخها، وأرقام الشغل، والذاكرة. الأصل ما بيتكتبش عليه — النسخة الجديدة صف جديد والتاريخ بيفضل."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(stats.live))} أصل`}</Badge>
+              <Badge tone="info">{`${toArabicDigits(String(stats.versions))} نسخة`}</Badge>
+              <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
+            </>
+          }
+        />
 
-        <div style={{ display: "grid", gap: 12 }}>
-          <Card title="الأرقام" note="كل رقم من صفوف حقيقية.">
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-              <Stat label="أصول حيّة" value={String(stats.live)} hint={`${stats.versions} نسخة متعدّية`} />
-              <Stat label="مخرجات مراحل" value={String(counts.outputs)} />
-              <Stat label="تشغيلات" value={String(counts.runs)} />
-              <Stat label="نسخ البراند برين" value={String(counts.brainVersions)} />
-              <Stat label="نسخ برومتات الوكلاء" value={String(counts.agentVersions)} />
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
+
+          <Card title="الأرقام" description="كل رقم من صفوف حقيقية.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
+              <Stat label="أصول حيّة" value={toArabicDigits(String(stats.live))} hint={`${toArabicDigits(String(stats.versions))} نسخة متعدّية`} />
+              <Stat label="مخرجات مراحل" value={toArabicDigits(String(counts.outputs))} />
+              <Stat label="تشغيلات" value={toArabicDigits(String(counts.runs))} />
+              <Stat label="نسخ البراند برين" value={toArabicDigits(String(counts.brainVersions))} />
+              <Stat label="نسخ برومتات الوكلاء" value={toArabicDigits(String(counts.agentVersions))} />
             </div>
           </Card>
 
-          <Card title="ملف جديد" note="الرابط لازم https. النوع بيتحدد منك أو من الـmime.">
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <input className="field-input" placeholder="الاسم" value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
-              <input className="field-input" placeholder="https://" value={draft.url} onChange={(e) => setDraft((d) => ({ ...d, url: e.target.value, kind: draft.kind || kindFromMime(null) }))} />
-              <select className="field-input" value={draft.kind} onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value }))}>
-                {ASSET_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>{kind}</option>
-                ))}
-              </select>
-              <button className="btn" onClick={() => void add()} disabled={busy}>ضيف</button>
+          <Card title="ملف جديد" description="الرابط لازم https، والنوع بتختاره أو بيتحدد من نوع الملف.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+              <Input label="الاسم" value={draft.name} onChange={(next) => setDraft((current) => ({ ...current, name: next }))} placeholder="صورة المنتج الأساسية" required />
+              <Field label="الرابط">
+                <input
+                  dir="ltr"
+                  value={draft.url}
+                  onChange={(event) => setDraft((current) => ({ ...current, url: event.target.value, kind: current.kind || kindFromMime(null) }))}
+                  placeholder="https://"
+                  style={{
+                    fontFamily: "var(--font-body)",
+                    fontSize: "var(--text-sm)",
+                    color: "var(--text-primary)",
+                    background: "var(--surface-card)",
+                    border: "1px solid var(--border-default)",
+                    borderRadius: "var(--radius-field)",
+                    padding: "9px 12px",
+                    minHeight: 40,
+                    width: "100%",
+                    minWidth: 0,
+                    boxSizing: "border-box",
+                    outline: "none",
+                  }}
+                />
+              </Field>
+              <Select label="النوع" value={draft.kind} onChange={(next) => setDraft((current) => ({ ...current, kind: next }))} options={ASSET_KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind] ?? "ملف" }))} />
+              <Button onClick={() => void add()} loading={busy} full>ضيف الملف</Button>
             </div>
           </Card>
 
-          <Card title="الأصول الحالية" note="الجدول بيعرض آخر نسخة من كل أصل. النسخة الجديدة بتتضاف من عمود «نسخة».">
-            <DataTable
-              rows={latest as unknown as Record<string, unknown>[]}
-              rowKey={(row) => String(row.id)}
-              empty="مفيش أصول لسه."
+          <Card title="الأصول الحالية" description="الجدول بيعرض آخر نسخة من كل أصل. النسخة الجديدة بتتضاف من زر «نسخة».">
+            <Table<Asset>
+              rows={latest}
+              empty={
+                <EmptyState
+                  art="products"
+                  title="مفيش أصول لسه"
+                  description="ضيف صورة أو مستند أو فيديو من فوق. كل استبدال بيسجل نسخة جديدة والتاريخ بيفضل."
+                />
+              }
               columns={[
-                { key: "name", title: "الاسم" },
-                { key: "kind", title: "النوع" },
-                { key: "version", title: "النسخة" },
-                { key: "url", title: "الرابط", render: (row) => <a href={String(row.url)} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>{String(row.url).slice(0, 40)}</a> },
+                {
+                  key: "name",
+                  label: "الاسم",
+                  render: (row) => (
+                    <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.name}</span>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{KIND_LABEL[row.kind] ?? "ملف"}</span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "version",
+                  label: "النسخة",
+                  width: 100,
+                  render: (row) => <Badge tone="neutral">{toArabicDigits(String(row.version))}</Badge>,
+                },
+                {
+                  key: "url",
+                  label: "الرابط",
+                  render: (row) => (
+                    <a href={row.url} target="_blank" rel="noreferrer" dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--accent-text)", textDecoration: "underline", overflowWrap: "anywhere" }}>
+                      {row.url.slice(0, 44)}
+                    </a>
+                  ),
+                },
                 {
                   key: "replace",
-                  title: "",
+                  label: "",
+                  align: "end",
+                  width: 110,
                   render: (row) => (
-                    <button
-                      className="btn btn-quiet"
-                      style={{ fontSize: 11, padding: "2px 8px" }}
+                    <Button
+                      kind="tertiary"
+                      size="sm"
                       onClick={() => {
                         const url = window.prompt("رابط النسخة الجديدة (https)");
                         if (url) {
-                          setDraft({ name: String(row.name), url, kind: String(row.kind) });
-                          void add(row as unknown as Asset);
+                          setDraft({ name: row.name, url, kind: row.kind });
+                          void add(row, url);
                         }
                       }}
                     >
                       نسخة
-                    </button>
+                    </Button>
                   ),
                 },
               ]}

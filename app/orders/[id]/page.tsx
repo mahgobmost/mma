@@ -59,6 +59,8 @@ type Order = {
   campaign_source: string | null;
   campaign_name: string | null;
   session_source: string | null;
+  /** The store slug the order was placed from, copied onto the row at order time. */
+  source: string | null;
   session_seconds: number | null;
   sessions: number | null;
   first_seen_at: string | null;
@@ -95,7 +97,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -576,6 +578,7 @@ function OrderPage() {
                       <div className="eo-d-row"><span className="eo-d-k">اسم الحملة</span><span className="eo-d-v">{order.campaign_name || NOT_RECORDED}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">IP</span><span className="eo-d-v" dir="ltr">{order.ip || NOT_RECORDED}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">الدولة</span><span className="eo-d-v">{order.ip_country ? order.ip_country.toUpperCase() : NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">المتجر</span><span className="eo-d-v">{order.source || NOT_RECORDED}</span></div>
                     </div>
                   </section>
 
