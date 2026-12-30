@@ -856,7 +856,7 @@ const EO_CSS = `
 .eo-avatar { width: 30px; height: 30px; border-radius: 50%; background: rgba(14,164,79,0.1); color: #0EA44F; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
 .eo-client { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .eo-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eo-phone { font-size: 12px; color: #616161; }
+.eo-phone { font-size: 12px; color: #616161; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eo-risk { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
 .eo-risk b { font-weight: 500; font-size: 11px; }
 .eo-dashes { display: inline-flex; gap: 2px; }
@@ -892,6 +892,14 @@ const EO_CSS = `
   .eo-filter { order: 2; width: 100%; }
   .eo-search { flex: 1; min-width: 0; }
   .eo-head-actions { width: 100%; }
-  .eo-table { min-width: 980px; }
+  /* A phone gets the four things a merchant needs to act on an order, not a nine-column sheet she has
+     to drag sideways: who, which order, how much, and where it stands. */
+  .eo-table { min-width: 0; }
+  .eo-c-addr, .eo-c-ip, .eo-c-date, .eo-c-pay { display: none; }
+  .eo-c-check { width: 36px; }
+  .eo-c-id { width: 72px; }
+  .eo-c-client { width: auto; }
+  .eo-c-total { width: 84px; }
+  .eo-c-status { width: 112px; }
 }
 `;

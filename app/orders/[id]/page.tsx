@@ -413,7 +413,7 @@ function OrderPage() {
                   <section className="eo-d-card">
                     <header>
                       <h3>الدفع</h3>
-                      <span className="eo-d-tag">Cod</span>
+                      <span className="eo-d-tag">الدفع عند الاستلام</span>
                     </header>
                     <div className="eo-d-rows">
                       <div className="eo-d-row">
