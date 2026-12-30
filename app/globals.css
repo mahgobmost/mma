@@ -880,3 +880,7 @@ select.field-input { padding-inline-end: 28px; }
   .kit-card { transition: none; }
   .kit-card:hover { transform: none; }
 }
+
+.kit-table tbody tr { transition: background 120ms ease; }
+.kit-table tbody tr:hover { background: var(--surface-sunken); }
+@media (prefers-reduced-motion: reduce) { .kit-table tbody tr { transition: none; } }

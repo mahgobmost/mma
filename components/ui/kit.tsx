@@ -424,7 +424,7 @@ export function Table<Row extends { id: string }>({
   return (
     <div style={{ border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, background: t.card, overflow: "hidden" }}>
       <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: font, fontSize: "var(--text-13)" }}>
+        <table className="kit-table" style={{ width: "100%", borderCollapse: "collapse", fontFamily: font, fontSize: "var(--text-13)" }}>
           <thead>
             <tr>
               {columns.map((column) => (
