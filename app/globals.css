@@ -1030,3 +1030,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   .sec-tiles > div { padding: 12px 10px; }
   .sec-tiles strong { font-size: var(--text-2xl); }
 }
+
+/* A page's own column: minmax(0,1fr) so a field's intrinsic width can never widen it. */
+.kit-main > div { min-width: 0; }

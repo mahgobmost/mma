@@ -103,7 +103,7 @@ function Settings() {
         }
       />
 
-      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)", minWidth: 0 }}>
         {error ? <Banner tone="error" title="الحفظ ماحصلش">{error}</Banner> : null}
         {notice ? <Banner tone="success" onClose={() => setNotice(null)}>{notice}</Banner> : null}
 

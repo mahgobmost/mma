@@ -124,7 +124,7 @@ export default function DistributionPage() {
           }
         />
 
-        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)", minWidth: 0 }}>
           {result && result.ok === false ? (
             <Banner tone="error" title="التوزيع ماحصلش">{result.message ?? "السبب مش واضح."}</Banner>
           ) : null}
@@ -194,7 +194,7 @@ export default function DistributionPage() {
           </Card>
 
           {result ? (
-            <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)", minWidth: 0 }}>
               {result.publish ? (
                 <Card title="الكوبي الجاهز للنشر" description="النص النهائي زي ما القنوات هتقراه.">
                   <pre style={{ whiteSpace: "pre-wrap", margin: 0, fontFamily: "inherit", fontSize: "var(--text-13)", lineHeight: 1.9, color: "var(--text-primary)" }}>{result.publish}</pre>
