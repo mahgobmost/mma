@@ -51,19 +51,49 @@ function StageTabs({ pathname }: { pathname: string }) {
   );
 }
 
+const ICONS: Record<string, React.ReactNode> = {
+  "/dashboard": <><path d="M3.5 10.5 12 3.8l8.5 6.7" /><path d="M5.6 9.6V19a1.2 1.2 0 0 0 1.2 1.2h3.4v-4.6h3.6v4.6h3.4A1.2 1.2 0 0 0 18.4 19V9.6" /></>,
+  "/orders": <><path d="M6 3.6h9.2L18.4 7v13.4H6z" /><path d="M8.8 9h6.4M8.8 12.6h6.4M8.8 16.2h4" /></>,
+  "/products": <><path d="M12 3.4 20 7.6v8.8L12 20.6 4 16.4V7.6z" /><path d="M4 7.6 12 12l8-4.4M12 12v8.6" /></>,
+  "/pages": <><rect x="4.4" y="3.8" width="15.2" height="16.4" rx="2.2" /><path d="M8 8.6h8M8 12.2h8M8 15.8h5" /></>,
+  "/studio": <><path d="M12 3.6 20.4 8 12 12.4 3.6 8z" /><path d="M3.6 12.4 12 16.8l8.4-4.4M3.6 16.4 12 20.8l8.4-4.4" /></>,
+  "/shipping": <><path d="M2.8 6.6h10.4v9.2H2.8z" /><path d="M13.2 10.2h4l3 3v2.6h-7z" /><circle cx="6.6" cy="18.2" r="1.6" /><circle cx="17" cy="18.2" r="1.6" /></>,
+  "/coupons": <><path d="M4 6.6h16v3.2a2.2 2.2 0 0 0 0 4.4v3.2H4v-3.2a2.2 2.2 0 0 0 0-4.4z" /><path d="M12.6 9.4v5.2" /></>,
+  "/brand": <><path d="M12 3.4a5.6 5.6 0 0 0-5.6 5.6c0 2 .9 3 1.6 4.2.5.8.8 1.6.8 2.6h6.4c0-1 .3-1.8.8-2.6.7-1.2 1.6-2.2 1.6-4.2A5.6 5.6 0 0 0 12 3.4Z" /><path d="M9.8 19.4h4.4" /></>,
+  "/bi": <><path d="M4 19.4h16" /><path d="M7 19.4v-5.2M12 19.4V8.2M17 19.4v-8" /></>,
+  "/settings": <><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2M12 18.4v2.2M4.9 7.8l1.9 1.1M17.2 15.1l1.9 1.1M4.9 16.2l1.9-1.1M17.2 8.9l1.9-1.1" /></>,
+  "/team": <><circle cx="9.2" cy="8.6" r="3" /><path d="M3.6 19.4c0-3 2.5-5.2 5.6-5.2s5.6 2.2 5.6 5.2" /><path d="M16 5.8a3 3 0 0 1 0 5.6M17.6 14.6c1.8.7 2.8 2.3 2.8 4.8" /></>,
+  "/security": <><path d="M12 3.6 19 6v6c0 4-2.8 7-7 8.4C7.8 19 5 16 5 12V6z" /><path d="M9.2 12.2l2 2 3.6-3.8" /></>,
+};
+
+// One rail item: an icon, the name, and — when it is the screen you are on — a light fill with a
+// green bar on the edge. The bar is what the eye catches first, so the current place is never a guess.
 function RailLink({ item, active, onClick }: { item: { href: string; label: string }; active: boolean; onClick?: () => void }) {
   return (
     <Link
       href={`${item.href}/`}
       onClick={onClick}
-      // Every link in the frame is a prefetch Next would fire on load: eighteen requests before the
-      // merchant has clicked anything, on an account metered per request. She is going to one of
-      // these screens; the other twelve can wait until she does.
       prefetch={false}
-      className="block rounded-xl px-3 py-2 text-sm transition-colors"
-      style={active ? { background: "var(--sidebar-accent, #ffffff12)", fontWeight: 600, color: "var(--sidebar-accent-foreground, #ffffff)" } : { color: "var(--sidebar-foreground, #d5d8dc)", opacity: 0.8 }}
+      style={{
+        position: "relative",
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        borderRadius: 12,
+        padding: "9px 12px",
+        fontSize: 13.5,
+        fontWeight: active ? 600 : 500,
+        color: active ? "#ffffff" : "#d6d5d1",
+        background: active ? "#ffffff14" : "transparent",
+        textDecoration: "none",
+        transition: "background 150ms ease",
+      }}
     >
-      {item.label}
+      {active ? <span aria-hidden="true" style={{ position: "absolute", insetInlineStart: 0, top: 7, bottom: 7, width: 3, borderRadius: 999, background: "#00674d" }} /> : null}
+      <span aria-hidden="true" style={{ width: 20, height: 20, flexShrink: 0, display: "grid", placeItems: "center", opacity: active ? 1 : 0.82 }}>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{ICONS[item.href] ?? ICONS["/dashboard"]}</svg>
+      </span>
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
     </Link>
   );
 }
@@ -72,8 +102,17 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
 
   useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    supabase().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+  }, []);
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
+  const accountName = (email ? email.split("@")[0] : "") || "الحساب";
 
   async function signOut() {
     await supabase().auth.signOut();
@@ -81,19 +120,46 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   }
 
   const rail = (onNavigate?: () => void) => (
-    <div className="flex h-full flex-col gap-6 p-4">
-      <Link href="/dashboard/" prefetch={false} className="px-3 text-base font-extrabold tracking-tight" style={{ color: "var(--sidebar-accent-foreground, #ffffff)" }}>{PRODUCT_NAME}</Link>
-      <nav aria-label="التنقل الرئيسي" className="flex flex-col gap-1">
-        {STAGES.map((item) => <RailLink key={item.href} item={item} active={isStage(pathname, item.href)} onClick={onNavigate} />)}
-      </nav>
-      <div className="mt-2 pt-4" style={{ borderTop: "1px solid var(--sidebar-border, #ffffff17)" }}>
-        <p className="mb-2 px-3 text-[11px] font-semibold" style={{ color: "var(--sidebar-foreground, #d5d8dc)", opacity: 0.6 }}>الحساب</p>
-        <nav className="flex flex-col gap-1" aria-label="الإعدادات">
-          {SETTINGS.map((item) => <RailLink key={item.href} item={item} active={pathname.startsWith(item.href)} onClick={onNavigate} />)}
-        </nav>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid #ffffff17" }}>
+        <Link href="/dashboard/" prefetch={false} style={{ color: "#ffffff", fontSize: 15.5, fontWeight: 800, letterSpacing: "0.2px", textDecoration: "none" }}>
+          {PRODUCT_NAME}
+        </Link>
       </div>
-      <div className="mt-auto flex items-center justify-between gap-2 px-3">
-        <button onClick={signOut} className="btn btn-quiet" style={{ color: "var(--sidebar-foreground, #d5d8dc)", borderColor: "var(--sidebar-border, #ffffff17)" }}>خروج</button>
+
+      {/* Three groups with small titles, because thirteen equal lines is a list, not a map. */}
+      <nav aria-label="التنقل الرئيسي" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 10px", display: "grid", gap: 16, alignContent: "start" }}>
+        {[
+          { title: "المتجر", items: STAGES.slice(0, 7) },
+          { title: "النمو", items: STAGES.slice(7) },
+          { title: "الحساب", items: SETTINGS },
+        ].map((group) => (
+          <div key={group.title} style={{ display: "grid", gap: 3 }}>
+            <p style={{ margin: "0 0 3px", padding: "0 12px", fontSize: 11, fontWeight: 600, letterSpacing: "0.9px", textTransform: "uppercase", color: "#a8a7a2" }}>{group.title}</p>
+            {group.items.map((item) => (
+              <RailLink key={item.href} item={item} active={item.href === "/settings" ? pathname.startsWith(item.href) : item.href === "/team" || item.href === "/security" ? pathname.startsWith(item.href) : isStage(pathname, item.href)} onClick={onNavigate} />
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      {/* The account stays put at the bottom while the list above scrolls. */}
+      <div style={{ borderTop: "1px solid #ffffff17", padding: "12px 14px 14px", display: "grid", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 999, background: "#ffffff1a", color: "#ffffff", display: "grid", placeItems: "center", fontSize: 12.5, fontWeight: 700, flexShrink: 0 }}>
+            {accountName.slice(0, 1).toUpperCase()}
+          </span>
+          <span style={{ display: "grid", minWidth: 0 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: "#ffffff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{accountName}</span>
+            <span style={{ fontSize: 11.5, color: "#a8a7a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{email || "—"}</span>
+          </span>
+        </div>
+        <button
+          onClick={signOut}
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 34, borderRadius: 10, border: "1px solid #ffffff24", background: "transparent", color: "#d6d5d1", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
+        >
+          خروج
+        </button>
       </div>
     </div>
   );
@@ -120,27 +186,33 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 px-4 py-4 sm:px-6" style={{ background: "rgba(250,250,247,.85)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#13181f", borderBottom: "1px solid #e8e7e4" }}>
+          <header className="sticky top-0 z-20 px-4 py-3 sm:px-6" style={{ background: "rgba(250,250,247,.85)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#12161d", borderBottom: "1px solid #e8e7e4" }}>
             <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-2">
                 <button
                   className="rounded-lg border px-2 py-1 text-sm lg:hidden"
-                  style={{ borderColor: "#e7e3dc", color: "#111111" }}
+                  style={{ borderColor: "#d6d5d1", color: "#12161d", minWidth: 34, minHeight: 34 }}
                   aria-label="افتح القائمة"
                   onClick={() => setOpen(true)}
                 >
                   ☰
                 </button>
-                <h1
-                  className="text-xl font-extrabold tracking-tight sm:text-2xl"
-                  // Two lines, then a cut. One line with an ellipsis turned a page name into
-                  // «البراند برين — …uct» on a phone, which tells the reader nothing.
-                  style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}
-                >
+                <h1 className="text-lg font-extrabold tracking-tight sm:text-xl" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {title}
                 </h1>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <Link
+                  href="/notifications/"
+                  prefetch={false}
+                  aria-label="الإشعارات"
+                  style={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 10, border: "1px solid #e8e7e4", background: "#ffffff", color: "#52514b", textDecoration: "none" }}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.4 5.4 1.4 5.4H5.1S6.5 14 6.5 10Z" />
+                    <path d="M10.2 18.4a2 2 0 0 0 3.6 0" />
+                  </svg>
+                </Link>
                 <ThemeToggle variant="inline" />
                 <WorkspaceSwitcher />
                 {actions}
@@ -154,14 +226,35 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         </div>
       </div>
 
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0" style={{ background: "rgba(0,0,0,.45)" }} onClick={() => setOpen(false)} />
-          <aside className="absolute right-0 top-0 h-full w-72 shadow-xl" style={{ background: "var(--sidebar, #070a10)" }}>
+      {/* The drawer covers the screen: a strip of the page showing beside it read as a broken layout,
+          so the scrim takes the whole width and the panel takes 86% of it from the right. */}
+      <div aria-hidden={!open} style={{ position: "fixed", inset: 0, zIndex: 60, pointerEvents: open ? "auto" : "none" }}>
+        <div
+          onClick={() => setOpen(false)}
+          style={{ position: "absolute", inset: 0, background: "rgba(7,10,16,.48)", opacity: open ? 1 : 0, transition: "opacity 200ms ease" }}
+        />
+        <aside
+          aria-label="قائمة التنقل"
+          style={{
+            position: "absolute", top: 0, bottom: 0, insetInlineStart: 0, width: "86%", maxWidth: 340,
+            background: "#070a10", borderInlineEnd: "1px solid #ffffff17",
+            transform: open ? "none" : "translateX(100%)", transition: "transform 200ms ease",
+            display: "flex", flexDirection: "column", minHeight: 0,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderBottom: "1px solid #ffffff17" }}>
+            <strong style={{ color: "#ffffff", fontSize: 14 }}>{PRODUCT_NAME}</strong>
+            <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق القائمة" style={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 10, border: "1px solid #ffffff24", background: "transparent", color: "#ffffff", cursor: "pointer" }}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <div style={{ flex: 1, minHeight: 0 }}>
             {rail(() => setOpen(false))}
-          </aside>
-        </div>
-      )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
