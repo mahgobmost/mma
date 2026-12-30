@@ -14,7 +14,7 @@ describe("store policies", () => {
 
   it("falls back to the standing text, which never invents a number", () => {
     const text = policyText("returns", null, "متجري");
-    expect(text).toContain("١٤");
+    expect(text).toContain("14 days");
     // Nothing here may claim a courier, an address or a registration the merchant never gave.
     expect(text).not.toMatch(/شركة شحن معينة|سجل تجاري|رقم ضريبي/);
   });

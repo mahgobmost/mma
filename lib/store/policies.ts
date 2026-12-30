@@ -34,48 +34,49 @@ export function policyList(written: Record<string, unknown> | null | undefined, 
 }
 
 function DEFAULT_POLICIES(brand: string): Record<PolicyKey, Policy> {
-  // The brand name only goes in when the store actually has one. Printing «المتجر» as a stand-in
-  // would put a word nobody wrote into a policy the customer is asked to trust; without a name the
-  // sentence is simply phrased without one.
+  // The brand name only goes in when the store actually has one. Printing a stand-in would put a word
+  // nobody wrote into a policy the customer is asked to trust; without a name the sentence is simply
+  // phrased without one.
   const name = brand.trim();
   return {
     returns: {
       key: "returns",
       title: "Returns & exchanges",
       body: [
-        `بنقبل استبدال أو استرجاع خلال ١٤ يوم من استلام Order، بشرط إن المنتج يكون في حالته الأصلية وعلبته سليمة.`,
-        `لو المنتج وصل تالف أو مش زي What you ordered، كلّمينا على نفس رقم Order وهنستبدله على حسابنا.`,
-        `الاسترجاع بيتم بعد ما نستلم المنتج ونراجعه، والفلوس بترجع بنفس طريقة الدفع (Cash on delivery بيرجع كاش أو تحويل).`,
-        `Shipping اللي اتدفع على أوردر مرتجع لسبب من عندنا بيرجع معاه.`,
+        `We accept an exchange or a return within 14 days of delivery, as long as the product is unused and its packaging is intact.`,
+        `If the product arrives damaged or is not what you ordered, message us with the order number and we cover the exchange.`,
+        `A refund is issued once we receive and check the product, by the same payment route (a cash-on-delivery order is refunded in cash or by transfer).`,
+        `Shipping paid on an order returned for a reason on our side comes back with it.`,
       ].join("\n\n"),
     },
     shipping: {
       key: "shipping",
-      title: "سياسة Shipping & delivery",
+      title: "Shipping & delivery",
       body: [
-        name ? `«${name}» بيشحن لكل محافظات مصر، وCash on delivery.` : `بنشحن لكل محافظات مصر، وCash on delivery.`,
-        `سعر Shipping is set by governorate وبيظهر لك قبل ما تأكدي Order — مش بعديه.`,
-        `بنكلمك على الرقم اللي كتبتيه قبل Shipping للتأكيد. لو الرقم مش بيرد More من مرة، Order بيتأجل لحد ما نوصلك.`,
-        `مفيش موعد تسليم مضمون بنعلنه قبل Confirm: الموعد بيتفق عليه في المكالمة.`,
+        name ? `${name} ships across Egypt, and everything is cash on delivery.` : `We ship across Egypt, and everything is cash on delivery.`,
+        `The shipping price depends on the governorate and is shown before you confirm the order, never after.`,
+        `We call the number you gave us before shipping to confirm. If the number does not answer more than once, the order waits until we reach you.`,
+        `We do not announce a guaranteed delivery time before you confirm: the time is agreed on that call.`,
       ].join("\n\n"),
     },
     privacy: {
       key: "privacy",
-      title: "سياسة الخصوصية",
+      title: "Privacy policy",
       body: [
-        `بنجمع Name وPhone وAddress عشان نوصّل Order ونكلمك بشأنه، وبنستخدمهم في حاجات المتجر بس.`,
-        `مبنبيعش بياناتك ولا بنشاركها مع حد غير شركة Shipping اللي بيوصّل أوردرك.`,
-        `لو عايزة بياناتك تتمسح، كلّمينا على رقم المتجر وهنمسحها بعد ما نSold out أي أوردر مفتوح.`,
+        `We collect your name, phone and address so we can deliver the order and call you about it, and we use them for the shop only.`,
+        `We never sell your data and never share it with anyone except the courier delivering your order.`,
+        `If you want your data deleted, message the shop and we delete it once no order is open.`,
       ].join("\n\n"),
     },
     terms: {
       key: "terms",
-      title: "الشروط والأحكام",
+      title: "Terms & conditions",
       body: [
-        `Order بيتأكد بعد مكالمة Confirm. لو مقدرناش نوصلك على الرقم أو Address اللي كتبتيه، Order بيتلغي.`,
-        `الأسعار اللي على الصفحة هي الأسعار النهائية وقت Order، وأي خصم بيظهر قبل تأكيد Order.`,
-        `Cash on delivery: بتدفعي للمندوب وقت التسليم، ومفيش دفع أونلاين على المتجر ده.`,
+        `An order is confirmed after the confirmation call. If we cannot reach you on the number or address you gave, the order is cancelled.`,
+        `The prices on the page are the final prices at the time of the order, and any discount is shown before you confirm.`,
+        `Cash on delivery: you pay the courier on delivery. There is no online payment on this shop.`,
       ].join("\n\n"),
     },
   };
 }
+

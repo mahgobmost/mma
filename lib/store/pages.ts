@@ -50,16 +50,16 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   const free = allFree(ctx.shipping);
   const cheapest = cheapestRate(ctx.shipping);
   if (key === "about") {
-    const lines = [`${ctx.brand} متجر مصري، وCash on delivery.`];
-    if (ctx.productCount > 0) lines.push(`بنعرض ${arabicCount(ctx.productCount, PRODUCT_FORMS)}، وبنبيع اللي متاح فعلًا بس.`);
+    const lines = [`${ctx.brand} is an Egyptian shop, and everything is cash on delivery.`];
+    if (ctx.productCount > 0) lines.push(`We list ${ctx.productCount} products, and we only sell what we actually hold.`);
     if (places.length) {
       lines.push(
         free
-          ? "بنNationwide shipping المتاحة وShipping مجاني."
-          : `بنشحن لـ${arabicCount(places.length, PLACE_FORMS)}${cheapest === null ? "" : `، وLess سعر شحن ${egp(cheapest)}`}.`,
+          ? "We ship to every governorate we serve, and shipping is free."
+          : `We ship to ${places.length} governorates${cheapest === null ? "" : `, from ${egp(cheapest)}`}.`,
       );
     }
-    if (hasContact(ctx.contact)) lines.push("لو حابة تسألي عن حاجة قبل ما تطلبي، صفحة «Contact» فيها الطريقة.");
+    if (hasContact(ctx.contact)) lines.push("If you want to ask something before ordering, the contact page has the way to reach us.");
     return lines.join("\n\n");
   }
   if (key === "faq") {
@@ -69,16 +69,16 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   }
   const contact = ctx.contact ?? {};
   const lines: string[] = [];
-  if (contact.phone) lines.push(`موبايل: ${contact.phone}`);
-  if (contact.whatsapp) lines.push(`واتساب: ${contact.whatsapp}`);
+  if (contact.phone) lines.push(`Phone: ${contact.phone}`);
+  if (contact.whatsapp) lines.push(`WhatsApp: ${contact.whatsapp}`);
   if (!lines.length) {
     // Nothing about the dashboard belongs on a page a customer reads: she cannot see one, and telling
     // her a number is missing only tells her the shop is half-built.
-    lines.push("المتجر مش ناشر رقم Contact على النت.");
-    lines.push("لو عندك أوردر، تقدر تتابعي حالته من صفحة «Track order».");
+    lines.push("The shop has not published a contact number online.");
+    lines.push("If you already ordered, you can follow it from the track order page.");
     return lines.join("\n\n");
   }
-  lines.push("بنجاوب على الأسئلة عن Products وOrderات في مواعيد العمل.");
+  lines.push("We answer questions about products and orders during working hours.");
   return lines.join("\n\n");
 }
 
@@ -94,19 +94,19 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
 export function storePageFaqs(ctx: StorePageContext): Faq[] {
   const faqs = storeFaqs({ slug: "", productCount: ctx.productCount, shipping: ctx.shipping, offer: null });
   faqs.push({
-    q: "أقدر أرجّع أو أستبدل؟",
-    a: "أيوه، خلال ١٤ يوم من الاستلام، بشرط إن المنتج في حالته الأصلية وعلبته سليمة. لو وصل تالف، الاستبدال على حساب المتجر.",
+    q: "Can I return or exchange something?",
+    a: "Yes — within 14 days of delivery, as long as the product is unused and its packaging is intact. If it arrives damaged, the exchange is on us.",
   });
   faqs.push({
-    q: "Order بيوصل إمتى؟",
-    a: "مفيش موعد تسليم مضمون بنعلنه قبل Confirm: بنكلمك على الرقم اللي كتبتيه ونحدد الموعد معاك.",
+    q: "When will my order arrive?",
+    a: "We do not promise a delivery time before you confirm: we call the number you gave us and agree the time with you.",
   });
   const phone = ctx.contact?.phone?.trim();
   const whatsapp = ctx.contact?.whatsapp?.trim();
   if (phone || whatsapp) {
     faqs.push({
-      q: "أكلمكم إزاي؟",
-      a: [phone ? `موبايل: ${phone}` : null, whatsapp ? `واتساب: ${whatsapp}` : null].filter(Boolean).join(" · ") + ". بنجاوب في مواعيد العمل.",
+      q: "How do I reach you?",
+      a: [phone ? `Phone: ${phone}` : null, whatsapp ? `WhatsApp: ${whatsapp}` : null].filter(Boolean).join(" · ") + ". We answer during working hours.",
     });
   }
   return faqs;
