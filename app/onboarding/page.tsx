@@ -7,7 +7,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { ALL_FIELDS } from "@/lib/brand-brain/catalog";
-import { Card } from "@/components/ui";
+import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Step = { key: string; title: string; done: boolean; detail: string; href: string };
 
@@ -70,27 +71,76 @@ function OnboardingPage() {
   }, [state]);
 
   const done = steps.filter((step) => step.done).length;
+  const percent = Math.round((done / steps.length) * 100);
 
   return (
     <AuthGuard>
       <Shell title="البداية">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        <Card title={`${done} من ${steps.length} خطوات`} note="كل خطوة بتتحقق من صفوف حقيقية، مش من علامة اتأشرت.">
-          <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {steps.map((step, i) => (
-              <li key={step.key} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", borderBottom: "1px solid var(--border)", padding: "10px 0" }}>
-                <span className="text-sm">
-                  <strong>{i + 1}. {step.title}</strong>
-                  <span className="block text-xs text-muted">{step.detail}</span>
-                </span>
-                <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span className="text-xs" style={{ color: step.done ? "var(--ok, #0a7)" : "#b45309" }}>{step.done ? "خلص" : "مستني"}</span>
-                  <Link href={step.href} className="btn btn-quiet" style={{ fontSize: 12, padding: "2px 8px" }}>افتح</Link>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </Card>
+        <PageHeader
+          eyebrow="البداية"
+          title="من مساحة فاضية لأول مخرج"
+          description="خمس خطوات من غير مشروع لأول مخرج. كل خطوة بتتحقق من صفوف حقيقية في القاعدة، مش من علامة اتأشرت."
+          actions={
+            <>
+              <Badge tone={done === steps.length ? "success" : "neutral"}>{`${toArabicDigits(String(done))} من ${toArabicDigits(String(steps.length))} خطوات`}</Badge>
+              <Badge tone={percent >= 60 ? "info" : "neutral"}>{`${toArabicDigits(String(percent))}%`}</Badge>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+          <Card title="الخطوات" description="الترتيب هو الترتيب: مشروع، برين، خطة، تشغيل، مخرجات.">
+            <div style={{ display: "grid", gap: 2, height: 6, borderRadius: 999, background: "var(--surface-sunken)", overflow: "hidden", marginBottom: "var(--space-4)" }}>
+              <span style={{ display: "block", width: `${percent}%`, background: "var(--accent-solid)", borderRadius: 999, transition: "width 240ms ease" }} />
+            </div>
+            <ol style={{ display: "grid", gap: 0, listStyle: "none", padding: 0, margin: 0 }}>
+              {steps.map((step, index) => (
+                <li
+                  key={step.key}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    borderTop: index === 0 ? "none" : "1px solid var(--border-hair)",
+                    padding: "12px 0",
+                  }}
+                >
+                  <div style={{ display: "grid", gap: 3, minWidth: 0, flex: "1 1 200px" }}>
+                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                      {`${toArabicDigits(String(index + 1))}. ${step.title}`}
+                    </strong>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{step.detail}</span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <Badge tone={step.done ? "success" : "warning"}>{step.done ? "خلص" : "مستني"}</Badge>
+                    <Link
+                      href={step.href}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        minHeight: 32,
+                        padding: "6px 12px",
+                        borderRadius: "var(--radius-field)",
+                        border: "1px solid var(--border-default)",
+                        background: "var(--surface-card)",
+                        color: "var(--text-primary)",
+                        fontSize: "var(--text-13)",
+                        fontWeight: 600,
+                        textDecoration: "none",
+                      }}
+                    >
+                      افتح
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
       </Shell>
     </AuthGuard>
   );

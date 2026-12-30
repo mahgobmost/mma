@@ -5,6 +5,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { WIRED_KINDS, pluginProblems, pluginSummary, runnable, type PluginRow } from "@/lib/plugins/registry";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Plugin = { id: string; key: string; name: string; kind: string; description: string | null; enabled: boolean; is_builtin: boolean; config: Record<string, unknown> | null };
 type Run = { id: string; plugin_id: string; ok: boolean; duration_ms: number | null; error_text: string | null; created_at: string };
@@ -47,7 +49,8 @@ function Plugins() {
       if (!token) { setError("لازم تسجل دخول الأول."); return null; }
       const res = await fetch("/api/plugins", { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
       const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; output?: unknown; error?: string | null; durationMs?: number };
-      if (!res.ok && body.code !== undefined) { setError(`${body.code}: ${body.message ?? "فشل."}`); await load(); return null; }
+      // The code is for a developer reading logs; the person in front of this screen gets the message.
+      if (!res.ok && body.code !== undefined) { setError(body.message ?? "العملية مامشيتش — جرّب تاني."); await load(); return null; }
       await load();
       return body;
     } finally {
@@ -55,95 +58,156 @@ function Plugins() {
     }
   }
 
-  async function run(p: Plugin) {
-    const body = await call("POST", { action: "run", id: p.id });
+  async function run(plugin: Plugin) {
+    const body = await call("POST", { action: "run", id: plugin.id });
     if (!body) return;
-    if (body.ok) setNote(`${p.name}: نجح في ${body.durationMs}مللي — ${JSON.stringify(body.output)}`);
-    else setNote(`${p.name}: فشل — ${body.error ?? "بلا سبب مسجل"}`);
+    if (body.ok) setNote(`${plugin.name}: نجح في ${toArabicDigits(String(body.durationMs ?? 0))} مللي.`);
+    else setNote(`${plugin.name}: فشل — ${body.error ?? "بلا سبب مسجل"}`);
   }
 
+  const open = plugins.filter((plugin) => plugin.enabled).length;
+
   return (
-    <Shell title="البلاگنز">
-      {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {note && <p className="mb-4 border border-line px-3 py-2 text-xs break-all">{note}</p>}
+    <AuthGuard>
+      <Shell title="البلاگنز">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="البلاگنز"
+          description="قدرات برّه سلسلة المراحل: مصدر بيقرا، أو تصدير بيرجّع لينك، أو قناة لسه مش موصولة. الحالة بتتحسب من السجل نفسه — مش من الاسم."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(plugins.length))} بلاگن`}</Badge>
+              <Badge tone={open ? "success" : "neutral"}>{`${toArabicDigits(String(open))} مفتوح`}</Badge>
+              <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
+            </>
+          }
+        />
 
-      <section className="mb-6 border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">بلاگن جديد</h2>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs">المفتاح
-            <input className="mt-1 w-40 border border-line px-2 py-1" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="brand-brain-source" />
-          </label>
-          <label className="min-w-[160px] flex-1 text-xs">الاسم
-            <input className="mt-1 w-full border border-line px-2 py-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="مصدر برين البراند" />
-          </label>
-          <label className="text-xs">النوع
-            <select className="mt-1 border border-line px-2 py-1" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-              {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <button
-            onClick={async () => { const body = await call("POST", { ...form }); if (body) setNote("اتسجل مقفول — افتحه لما تكون واصل."); }}
-            disabled={busy !== null}
-            className="btn btn-primary"
-          >ضيف</button>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="info">{note}</Banner> : null}
+
+          <Card title="بلاگن جديد" description="أي بلاگن بيتسجل مقفول، وبتفتحه لما يبقى موصول فعلًا.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+              <Input label="المفتاح" value={form.key} onChange={(next) => setForm({ ...form, key: next })} placeholder="brand-brain-source" help="حروف صغيرة وأرقام وشُرَط." />
+              <Input label="الاسم" value={form.name} onChange={(next) => setForm({ ...form, name: next })} placeholder="مصدر برين البراند" required />
+              <Select label="النوع" value={form.kind} onChange={(next) => setForm({ ...form, kind: next })} options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} help={KIND_READY[form.kind]} />
+              <Button
+                onClick={async () => { const body = await call("POST", { ...form }); if (body) setNote("اتسجل مقفول — افتحه لما تكون واصل."); }}
+                loading={busy !== null}
+                full
+              >
+                ضيف البلاگن
+              </Button>
+            </div>
+          </Card>
+
+          <Card title="المسجلين" description="كل بلاگن بحالته وآخر نداء.">
+            <Table<Plugin>
+              rows={plugins}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش بلاگنز"
+                  description="ضيف واحد من فوق. البلاگن المسجّل بيفضل مقفول لحد ما توصّله بمزوّد."
+                />
+              }
+              columns={[
+                {
+                  key: "name",
+                  label: "البلاگن",
+                  render: (plugin) => (
+                    <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{plugin.name}</strong>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                        {`${KIND_LABEL[plugin.kind] ?? "بلاگن"}${plugin.description ? ` · ${plugin.description}` : ""}`}
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "state",
+                  label: "الحالة",
+                  width: 150,
+                  render: (plugin) => <Badge tone={plugin.enabled ? "success" : "neutral"}>{plugin.enabled ? "مفتوح" : "مقفول"}</Badge>,
+                },
+                {
+                  key: "summary",
+                  label: "التقييم",
+                  render: (plugin) => {
+                    // The registry's judgement, not a guess from the row: kind wired, config safe, and open.
+                    const summary = pluginSummary(plugin as PluginRow);
+                    const details = pluginProblems(plugin as PluginRow).map((problem) => problem.message).join(" · ");
+                    const wired = (WIRED_KINDS as string[]).includes(plugin.kind);
+                    return (
+                      <div style={{ display: "grid", gap: 3, minWidth: 0 }} title={details}>
+                        <span style={{ fontSize: "var(--text-xs)", color: summary.tone === "bad" ? "var(--error)" : summary.tone === "warn" ? "var(--warning)" : "var(--text-secondary)", lineHeight: 1.7 }}>
+                          {summary.label}
+                        </span>
+                        {wired ? null : <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>النوع ده مسجّل ومش موصول بمزوّد</span>}
+                      </div>
+                    );
+                  },
+                },
+                {
+                  key: "last",
+                  label: "آخر نداء",
+                  width: 150,
+                  render: (plugin) => {
+                    const last = runs.find((entry) => entry.plugin_id === plugin.id);
+                    if (!last) return <Badge tone="neutral">ما اشتغلش</Badge>;
+                    return (
+                      <div style={{ display: "grid", gap: 2 }}>
+                        <Badge tone={last.ok ? "success" : "error"}>{last.ok ? "نجح" : "فشل"}</Badge>
+                        {!last.ok && last.error_text ? (
+                          <span style={{ fontSize: "var(--text-xs)", color: "var(--error)", lineHeight: 1.6 }}>{last.error_text}</span>
+                        ) : null}
+                      </div>
+                    );
+                  },
+                },
+                {
+                  key: "actions",
+                  label: "",
+                  align: "end",
+                  width: 190,
+                  render: (plugin) => {
+                    const allowed = runnable(plugin as PluginRow);
+                    return (
+                      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                        <Button kind="secondary" size="sm" disabled={busy !== null} onClick={() => void call("PATCH", { id: plugin.id, enabled: !plugin.enabled })}>
+                          {plugin.enabled ? "اقفله" : "افتحه"}
+                        </Button>
+                        <Button size="sm" disabled={busy !== null || !allowed.ok} title={allowed.reason ?? undefined} onClick={() => void run(plugin)} loading={busy === plugin.id}>
+                          شغّله
+                        </Button>
+                      </div>
+                    );
+                  },
+                },
+              ]}
+            />
+          </Card>
+
+          <Card title="آخر النداءات" description={`${toArabicDigits(String(runs.length))} نداء مسجّل.`}>
+            {runs.length === 0 ? (
+              <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش نداءات متسجلة.</p>
+            ) : (
+              <ul style={{ display: "grid", gap: 0, margin: 0, padding: 0, listStyle: "none" }}>
+                {runs.map((entry) => (
+                  <li key={entry.id} style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "baseline", borderTop: "1px solid var(--border-hair)", padding: "8px 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                    <span>{`${plugins.find((plugin) => plugin.id === entry.plugin_id)?.name ?? "بلاگن"} · ${entry.ok ? "نجح" : "فشل"}`}</span>
+                    <span style={{ color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                      {`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي · ${new Date(entry.created_at).toLocaleTimeString("ar-EG")}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </div>
-        <p className="mt-2 text-xs text-muted">{KIND_READY[form.kind]}</p>
-      </section>
-
-      <section className="mb-6 border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">المسجلين ({plugins.length})</h2>
-        {plugins.length === 0 && <p className="text-xs text-muted">مفيش بلاگنز. ضيف واحد فوق.</p>}
-        <div className="space-y-2">
-          {plugins.map((p) => {
-            const last = runs.find((r) => r.plugin_id === p.id);
-            return (
-              <article key={p.id} className="border border-line px-3 py-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold">{p.name} <span className="text-xs text-muted">· {KIND_LABEL[p.kind] ?? p.kind} · {p.key}</span></h3>
-                  <span className="text-xs">{p.enabled ? "مفتوح" : "مقفول"}{last ? ` · آخر نداء ${last.ok ? "نجح" : "فشل"}` : " · ما اشتغلش"}</span>
-                </div>
-                {(() => {
-                  // The registry's judgement, not a guess from the row: kind wired, config safe, and open.
-                  const summary = pluginSummary(p as PluginRow);
-                  const color = summary.tone === "bad" ? "var(--destructive)" : summary.tone === "warn" ? "#b45309" : undefined;
-                  const details = pluginProblems(p as PluginRow).map((problem) => problem.message).join(" · ");
-                  return (
-                    <p className="mt-1 text-xs" style={{ color }} title={details}>
-                      {summary.label}
-                      {(WIRED_KINDS as string[]).includes(p.kind) ? "" : " · النوع ده مسجّل ومش موصول بمزوّد"}
-                    </p>
-                  );
-                })()}
-                {p.description && <p className="mt-1 text-xs text-muted">{p.description}</p>}
-                {last && !last.ok && last.error_text && <p className="mt-1 text-xs" style={{ color: "var(--destructive)" }}>{last.error_text}</p>}
-                <div className="mt-2 flex gap-2">
-                  <button onClick={() => call("PATCH", { id: p.id, enabled: !p.enabled })} disabled={busy !== null} className="btn">{p.enabled ? "اقفله" : "افتحه"}</button>
-                  <button
-                    onClick={() => run(p)}
-                    disabled={busy !== null || !runnable(p as PluginRow).ok}
-                    title={runnable(p as PluginRow).reason ?? ""}
-                    className="btn"
-                  >{busy === p.id ? "بيجري…" : "شغّله"}</button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="border border-line p-4">
-        <h2 className="mb-2 text-sm font-semibold">آخر النداءات ({runs.length})</h2>
-        {runs.length === 0 && <p className="text-xs text-muted">مفيش نداءات متسجلة.</p>}
-        <ul className="space-y-1 text-xs">
-          {runs.map((r) => (
-            <li key={r.id} className="flex items-baseline justify-between gap-2 border-b border-line py-1">
-              <span>{plugins.find((p) => p.id === r.plugin_id)?.name ?? r.plugin_id.slice(0, 8)} · {r.ok ? "نجح" : "فشل"}</span>
-              <span className="tabular-nums text-muted">{r.duration_ms ?? 0}مللي · {new Date(r.created_at).toLocaleTimeString("ar-EG")}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 

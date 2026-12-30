@@ -6,7 +6,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
-import { Card, DataTable } from "@/components/ui";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Client = { id: string; name: string; country: string | null; currency: string | null; notes: string | null; created_at: string };
 
@@ -39,7 +40,7 @@ function ClientsPage() {
     const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     if (wsError || !workspaceId) {
       setBusy(false);
-      setError(wsError ?? "مفيش مساحة عمل.");
+      setError(wsError ?? "مفيش مساحة عمل مرتبطة بحسابك.");
       return;
     }
     const write = await sb.from("clients").insert({
@@ -61,34 +62,62 @@ function ClientsPage() {
   return (
     <AuthGuard>
       <Shell title="العملاء">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+        <PageHeader
+          eyebrow="البراند"
+          title="العملاء"
+          description="العميل صف بحاله، مش اسم فولدر: الاسم والبلد والعملة هما اللي الفاتورة والتقرير بيحتاجوهم."
+          actions={
+            <>
+              <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} عميل`}</Badge>
+              <Button kind="secondary" onClick={() => void load()}>حدّث</Button>
+            </>
+          }
+        />
 
-        <Card title="عميل جديد">
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input className="field-input" placeholder="الاسم" value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
-            <input className="field-input" placeholder="البلد" value={draft.country} onChange={(e) => setDraft((d) => ({ ...d, country: e.target.value }))} />
-            <input className="field-input" placeholder="العملة" value={draft.currency} onChange={(e) => setDraft((d) => ({ ...d, currency: e.target.value }))} />
-            <input className="field-input" placeholder="ملاحظات" value={draft.notes} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} />
-            <button className="btn" onClick={() => void add()} disabled={busy}>ضيف</button>
-          </div>
-        </Card>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
 
-        <div style={{ height: 12 }} />
+          <Card title="عميل جديد" description="الاسم لوحده كفاية للبداية. البلد والعملة بيخلّوا الفواتير والتقارير أدق.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+              <Input label="الاسم" value={draft.name} onChange={(next) => setDraft((current) => ({ ...current, name: next }))} placeholder="XT Stores" required />
+              <Input label="البلد" value={draft.country} onChange={(next) => setDraft((current) => ({ ...current, country: next }))} placeholder="مصر" />
+              <Input label="العملة" value={draft.currency} onChange={(next) => setDraft((current) => ({ ...current, currency: next }))} placeholder="EGP" help="الكود اللي الفواتير بتتحسب بيه." />
+              <Input label="ملاحظات" value={draft.notes} onChange={(next) => setDraft((current) => ({ ...current, notes: next }))} placeholder="اتفاق، مواعيد، أي حاجة" />
+              <Button onClick={() => void add()} loading={busy} full>ضيف العميل</Button>
+            </div>
+          </Card>
 
-        <Card title="العملاء">
-          <DataTable
-            rows={rows as unknown as Record<string, unknown>[]}
-            rowKey={(row) => String(row.id)}
-            empty="مفيش عملاء لسه."
+          <Table<Client>
+            rows={rows}
+            empty={
+              <EmptyState
+                art="customers"
+                title="مفيش عملاء لسه"
+                description="ضيف عميل من فوق. كل مشروع بيتعلّق بعميل، والفاتورة والتقرير بياخدوا اسمه وبلده وعملته."
+              />
+            }
             columns={[
-              { key: "name", title: "الاسم" },
-              { key: "country", title: "البلد", render: (row) => String(row.country ?? "—") },
-              { key: "currency", title: "العملة", render: (row) => String(row.currency ?? "—") },
-              { key: "notes", title: "ملاحظات", render: (row) => String(row.notes ?? "—").slice(0, 50) },
+              {
+                key: "name",
+                label: "العميل",
+                render: (row) => (
+                  <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                    <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.name}</strong>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleDateString("ar-EG")}</span>
+                  </div>
+                ),
+              },
+              { key: "country", label: "البلد", width: 130, render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{row.country ?? "—"}</span> },
+              { key: "currency", label: "العملة", width: 110, render: (row) => <Badge tone="neutral">{row.currency ?? "—"}</Badge> },
+              {
+                key: "notes",
+                label: "ملاحظات",
+                render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{row.notes ? row.notes.slice(0, 50) : "—"}</span>,
+              },
             ]}
           />
-        </Card>
+        </div>
       </Shell>
     </AuthGuard>
   );

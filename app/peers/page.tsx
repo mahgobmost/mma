@@ -8,7 +8,9 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { coverage, reviewPairs } from "@/lib/runs/peer";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
-import { Card, DataTable, Stat } from "@/components/ui";
+import { Stat } from "@/components/ui";
+import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Review = {
   id: string;
@@ -22,6 +24,8 @@ type Review = {
   created_at: string;
 };
 
+const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 } as const;
+
 function PeersPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stages, setStages] = useState<string[]>([]);
@@ -32,6 +36,7 @@ function PeersPage() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const [rows, run] = await Promise.all([
       sb.from("peer_reviews").select("id,run_id,reviewer_agent,reviewed_agent,kind,reviewer_score,writer_score,detail,created_at").order("created_at", { ascending: false }).limit(100),
@@ -57,54 +62,105 @@ function PeersPage() {
   const pairs = useMemo(() => reviewPairs(), []);
   const cov = useMemo(() => coverage(pairs), [pairs]);
   const conflicts = reviews.filter((row) => row.kind === "conflict");
+  const checked = pairs.filter((pair) => stages.includes(pair.reviewer) && stages.includes(pair.reviewed)).length;
 
   return (
     <AuthGuard>
       <Shell title="مراجعة الندّ لندّ">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {notApplied && (
-          <p className="text-sm" style={{ color: "#b45309" }}>
-            جدول <code>peer_reviews</code> لسه مش موجود في القاعدة — الميجريشن 0052 محتاج يتطبّق. لحد ساعتها مفيش خلافات مسجّلة،
-            وده مش معناه إن مفيش خلاف.
-          </p>
-        )}
-        {loading && <p className="text-sm text-muted">بيتحمّل…</p>}
+        <PageHeader
+          eyebrow="التشغيل"
+          title="مراجعة الندّ لندّ"
+          description="مين بيراجع مين، والتشغيلة الأخيرة غطّت كام، وفين المراجعين اختلفوا. الفراغ هنا ممكن يعني «مفيش خلاف» أو «التسجيل مقفول» — والشاشة بتقول أنهي واحد."
+          actions={
+            <>
+              <Badge tone={conflicts.length ? "error" : "neutral"}>{`${toArabicDigits(String(conflicts.length))} خلاف`}</Badge>
+              <Badge tone="neutral">{`${toArabicDigits(String(pairs.length))} زوج مراجعة`}</Badge>
+            </>
+          }
+        />
 
-        <div style={{ display: "grid", gap: 12 }}>
-          <Card title="التغطية" note="المراجع = المرحلة اللي بتقرا المرحلة، من قواعد القراءة نفسها.">
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-              <Stat label="أزواج مراجعة" value={String(pairs.length)} />
-              <Stat label="مراحل من غير مراجع" value={String(cov.unreviewed.length)} hint={cov.unreviewed.join(" · ") || "مفيش"} />
-              <Stat label="خلافات مسجّلة" value={String(reviews.length)} hint={`منها ${conflicts.length} تعارض صريح`} tone={conflicts.length > 0 ? "warn" : "muted"} />
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+          {notApplied ? (
+            <Banner tone="warning" title="تسجيل الخلافات لسه متظبطش">
+              جدول الخلافات لسه مش موجود في القاعدة، فمفيش خلافات مسجّلة لحد ما يتفعّل — وده مش معناه إن مفيش خلاف.
+            </Banner>
+          ) : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={80} />
             </div>
-          </Card>
+          ) : (
+            <>
+              <Card title="التغطية" description="المراجع = المرحلة اللي بتقرا المرحلة، من قواعد القراءة نفسها.">
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", minWidth: 0 }}>
+                  <Stat label="أزواج مراجعة" value={toArabicDigits(String(pairs.length))} />
+                  <Stat label="مراحل من غير مراجع" value={toArabicDigits(String(cov.unreviewed.length))} hint={cov.unreviewed.join(" · ") || "مفيش"} />
+                  <Stat label="خلافات مسجّلة" value={toArabicDigits(String(reviews.length))} hint={`منها ${toArabicDigits(String(conflicts.length))} تعارض صريح`} tone={conflicts.length > 0 ? "warn" : "muted"} />
+                </div>
+              </Card>
 
-          <Card title="الخلافات" note={reviews.length === 0 ? "مفيش صفوف: يا إما مفيش خلاف، يا إما التسجيل مقفول (PEER_REVIEW مش on)." : "الفرق أكبر من ١٥ درجة، أو ناقد قال تعارض."}>
-            <DataTable
-              rows={reviews as unknown as Record<string, unknown>[]}
-              rowKey={(row) => String(row.id)}
-              empty="مفيش خلافات مسجّلة."
-              columns={[
-                { key: "reviewed_agent", title: "المراجَع" },
-                { key: "reviewer_agent", title: "المراجع" },
-                { key: "kind", title: "النوع" },
-                { key: "reviewer_score", title: "سكور المراجع", render: (row) => (row.reviewer_score === null ? "—" : String(row.reviewer_score)) },
-                { key: "writer_score", title: "سكور الكاتب", render: (row) => (row.writer_score === null ? "—" : String(row.writer_score)) },
-                { key: "detail", title: "السبب", render: (row) => String(row.detail).slice(0, 80) },
-              ]}
-            />
-          </Card>
+              <Table<Review>
+                rows={reviews}
+                empty={
+                  <EmptyState
+                    art="generic"
+                    title="مفيش خلافات مسجّلة"
+                    description={notApplied ? "التسجيل لسه مش مفعّل، فمفيش صفوف تظهر." : "يا إما مفيش خلاف، يا إما التسجيل مقفول. الاتنين مش واحد، والشاشة مبتخمنش."}
+                  />
+                }
+                columns={[
+                  {
+                    key: "agents",
+                    label: "مين راجع مين",
+                    render: (row) => (
+                      <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                        <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{`${row.reviewer_agent} راجع ${row.reviewed_agent}`}</span>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleString("ar-EG")}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "kind",
+                    label: "النوع",
+                    width: 120,
+                    render: (row) => <Badge tone={row.kind === "conflict" ? "error" : "neutral"}>{row.kind === "conflict" ? "تعارض" : "فرق درجات"}</Badge>,
+                  },
+                  {
+                    key: "reviewer_score",
+                    label: "المراجع",
+                    align: "end",
+                    width: 110,
+                    render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{row.reviewer_score === null ? "—" : toArabicDigits(String(row.reviewer_score))}</span>,
+                  },
+                  {
+                    key: "writer_score",
+                    label: "الكاتب",
+                    align: "end",
+                    width: 110,
+                    render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{row.writer_score === null ? "—" : toArabicDigits(String(row.writer_score))}</span>,
+                  },
+                  {
+                    key: "detail",
+                    label: "السبب",
+                    render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{row.detail.slice(0, 80)}</span>,
+                  },
+                ]}
+              />
 
-          <Card title="آخر تشغيلة: مين راجع مين">
-            {stages.length === 0 ? (
-              <p className="text-sm text-muted">مفيش تشغيلة لسه.</p>
-            ) : (
-              <p className="text-sm">
-                {pairs.filter((pair) => stages.includes(pair.reviewer) && stages.includes(pair.reviewed)).length} زوج اتحقق من {pairs.length} ·
-                مراحل التشغيلة: {stages.filter((stage) => (STAGE_ORDER as readonly string[]).includes(stage)).length}
-              </p>
-            )}
-          </Card>
+              <Card title="آخر تشغيلة: مين راجع مين" description="اللي اتحقق فعلًا في التشغيلة الأخيرة.">
+                {stages.length === 0 ? (
+                  <p style={line}>مفيش تشغيلة لسه.</p>
+                ) : (
+                  <p style={line}>
+                    {`${toArabicDigits(String(checked))} زوج اتحقق من ${toArabicDigits(String(pairs.length))} · مراحل التشغيلة: ${toArabicDigits(String(stages.filter((stage) => (STAGE_ORDER as readonly string[]).includes(stage)).length))}`}
+                  </p>
+                )}
+              </Card>
+            </>
+          )}
         </div>
       </Shell>
     </AuthGuard>
