@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Card, Stat } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics";
 import { storeReport } from "@/lib/bi/store";
@@ -48,12 +48,23 @@ function money(value: number): string {
 /** One store number, with the arithmetic written under it the same way the catalogue does. */
 function Line({ label, value, formula }: { label: string; value: string; formula: string }) {
   return (
-    <div style={{ display: "grid", gap: 2, padding: "8px 10px", borderRadius: 10, background: "var(--surface)" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-        <strong className="text-sm">{label}</strong>
-        <span className="text-sm">{value}</span>
+    <div style={{ display: "grid", gap: 3, padding: "10px 12px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
+        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{label}</strong>
+        <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{value}</span>
       </div>
-      <span className="text-sm" style={{ color: "var(--muted-foreground)" }}>{formula}</span>
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{formula}</span>
+    </div>
+  );
+}
+
+function Tile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "ok" | "warn" }) {
+  const color = tone === "ok" ? "var(--success)" : tone === "warn" ? "var(--warning)" : "var(--text-primary)";
+  return (
+    <div className="kit-card" style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "14px 16px", display: "grid", gap: 2, minWidth: 0 }}>
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{label}</span>
+      <strong style={{ fontSize: "var(--text-3xl)", color, fontVariantNumeric: "tabular-nums", fontFamily: "var(--font-heading)" }}>{value}</strong>
+      {hint ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.6 }}>{hint}</span> : null}
     </div>
   );
 }
@@ -137,88 +148,105 @@ function BiPage() {
 
   return (
     <AuthGuard>
-      <Shell title="المقاييس">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {loading ? (
-          <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>بيحسب…</p>
-        ) : (
-          <div style={{ display: "grid", gap: 12 }}>
-            <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-              {/* Hidden 2026-12-30 (cleanup #4): every row already carries its own formula note.
-                  Restore by setting SHOW_INTRO to true. */}
-              {SHOW_INTRO && "كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسبب — مش صفر."}
-            </p>
+      <Shell title="التحليلات">
+        <PageHeader
+          eyebrow="النمو"
+          title="التحليلات"
+          description="كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسببه — مش صفر."
+          actions={
+            <Badge tone={gaps.length === 0 ? "success" : "warning"}>
+              {gaps.length === 0 ? `كل الـ${metrics.length} مقياس متقاس` : `${metrics.length - gaps.length} من ${metrics.length} متقاس`}
+            </Badge>
+          }
+        />
 
-            <Card title="أرقام المتجر" note="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
+        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+          {error && (
+            <div role="status" style={{ border: "1px solid var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)", borderRadius: "var(--radius-field)", padding: "10px 12px", fontSize: "var(--text-13)" }}>{error}</div>
+          )}
+
+          {loading ? (
+            <Card title="أرقام المتجر">
               <div style={{ display: "grid", gap: 8 }}>
-                <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع total للأوردرات اللي مش ملغية ولا مرتجعة" />
-                <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل صف في landing_orders في آخر ٩٠ يوم" />
-                <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
-                <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />
-                <Line label="آخر ٧ أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر ٧ أيام وإيرادها" />
-                <Line label="آخر ٣٠ يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر ٣٠ يوم وإيرادها" />
-                <Line label="أفضل منتج" value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش مقاس — مفيش أوردر بمنتج"} formula="المنتج اللي جاب أكتر إيراد (مش أكتر عدد أوردرات)" />
+                {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={44} />)}
               </div>
             </Card>
+          ) : (
+            <>
+              <div className="kit-tiles">
+                <Tile label="مقاييس متقاسة" value={String(metrics.length - gaps.length)} hint={`من ${metrics.length} في الكتالوج`} tone={gaps.length === 0 ? "ok" : undefined} />
+                <Tile label="أوردرات في الفترة" value={String(orders.length)} hint="آخر ٩٠ يوم" />
+                <Tile label="أرقام المنتج والحملات" value={projectId ? "مقروءة" : "مش مقروءة"} hint={projectId ? "من البراند برين" : "افتحي الشاشة بـ?id=<project>"} tone={projectId ? "ok" : "warn"} />
+              </div>
 
-            {orders.length === 0 && (
-              <Card title="مفيش أوردرات في آخر ٩٠ يوم" note="الكتالوج بيظهر كامل، وكل رقم محتاج أوردر بيتطبع «مش مقاس» بسببه.">
-                <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-                  الحالة الفاضية مقصودة: المعادلات والمصادر بتفضل مقروءة من غير داتا، والقيمة بتفضل «مش مقاس» لحد ما يبقى فيه صف واحد يتقاس عليه.
-                </p>
-              </Card>
-            )}
-
-            {groups.map((group) => (
-              <Card key={group.area} title={group.label} note={`${group.metrics.filter((m) => m.value !== null).length} من ${group.metrics.length} متقاس`}>
+              <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
                 <div style={{ display: "grid", gap: 8 }}>
-                  {group.metrics.map((metric) => (
-                    <div
-                      key={metric.key}
-                      style={{
-                        display: "grid",
-                        gap: 4,
-                        padding: "10px 12px",
-                        borderRadius: 12,
-                        background: "var(--surface)",
-                        borderInlineStart: `3px solid ${metric.value === null ? "var(--warning-line)" : "var(--primary)"}`,
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-                        <strong className="text-sm">{metric.label}</strong>
-                        <span className="text-sm" style={{ color: metric.value === null ? "var(--muted-foreground)" : "var(--foreground)" }}>{show(metric)}</span>
-                      </div>
-                      <span className="text-sm" style={{ color: "var(--muted-foreground)" }}>{metric.formula}</span>
-                      <span className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-                        المصدر: {metric.inputs.join(" · ")} — {metric.note}
-                      </span>
-                    </div>
-                  ))}
+                  <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع total للأوردرات اللي مش ملغية ولا مرتجعة" />
+                  <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل صف في landing_orders في آخر ٩٠ يوم" />
+                  <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
+                  <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />
+                  <Line label="آخر ٧ أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر ٧ أيام وإيرادها" />
+                  <Line label="آخر ٣٠ يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر ٣٠ يوم وإيرادها" />
+                  <Line label="أفضل منتج" value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش مقاس — مفيش أوردر بمنتج"} formula="المنتج اللي جاب أكتر إيراد (مش أكتر عدد أوردرات)" />
                 </div>
               </Card>
-            ))}
 
-            <Card title="اللي مش مقاس" note="قايمة شغل لصاحب الداتا: كل سطر هنا حقل أو جدول ناقص، والاسم مكتوب.">
-              {gaps.length === 0 ? (
-                <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>كل مقياس في الكتالوج متقاس من صفوف موجودة.</p>
-              ) : (
-                <ul className="text-sm" style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 18 }}>
-                  {gaps.map((metric) => (
-                    <li key={metric.key}>
-                      <strong>{metric.label}:</strong> {metric.note}
-                    </li>
-                  ))}
-                </ul>
+              {orders.length === 0 && (
+                <Card title="مفيش أوردرات في آخر ٩٠ يوم" description="الكتالوج بيظهر كامل، وكل رقم محتاج أوردر بيتطبع «مش مقاس» بسببه.">
+                  <EmptyState
+                    art="orders"
+                    title="مفيش أوردر يتقاس عليه"
+                    description="المعادلات والمصادر بتفضل مقروءة من غير داتا، والقيمة بتفضل «مش مقاس» لحد ما يبقى فيه صف واحد."
+                  />
+                </Card>
               )}
-            </Card>
 
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
-              <Stat label="مقاييس متقاسة" value={String(metrics.length - gaps.length)} hint={`من ${metrics.length}`} />
-              <Stat label="أوردرات في الفترة" value={String(orders.length)} hint="آخر ٩٠ يوم" />
-              {!projectId && <Stat label="أرقام المنتج والحملات" value="مش مقروءة" hint="افتح الشاشة بـ?id=<project>" tone="warn" />}
-            </div>
-          </div>
-        )}
+              {groups.map((group) => (
+                <Card key={group.area} title={group.label} description={`${group.metrics.filter((m) => m.value !== null).length} من ${group.metrics.length} متقاس`}>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {group.metrics.map((metric) => (
+                      <div
+                        key={metric.key}
+                        style={{
+                          display: "grid",
+                          gap: 4,
+                          padding: "10px 12px",
+                          borderRadius: "var(--radius-field)",
+                          background: "var(--surface-sunken)",
+                          borderInlineStart: `3px solid ${metric.value === null ? "var(--warning-line)" : "var(--accent)"}`,
+                          minWidth: 0,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{metric.label}</strong>
+                          <span style={{ fontSize: "var(--text-13)", color: metric.value === null ? "var(--text-muted)" : "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{show(metric)}</span>
+                        </div>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{metric.formula}</span>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+                          المصدر: {metric.inputs.join(" · ")} — {metric.note}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+
+              <Card title="اللي مش مقاس" description="قايمة شغل لصاحب الداتا: كل سطر هنا حقل أو جدول ناقص، والاسم مكتوب.">
+                {gaps.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--success)" }}>كل مقياس في الكتالوج متقاس من صفوف موجودة.</p>
+                ) : (
+                  <ul style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
+                    {gaps.map((metric) => (
+                      <li key={metric.key}>
+                        <strong style={{ color: "var(--text-primary)" }}>{metric.label}:</strong> {metric.note}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </>
+          )}
+        </div>
       </Shell>
     </AuthGuard>
   );

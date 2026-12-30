@@ -89,7 +89,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/team": "الفريق والأدوار",
   "/security": "الأمان",
   "/cod": "الدفع عند الاستلام",
-  "/bi": "المقاييس",
+  "/bi": "التحليلات",
   "/kpi": "مؤشرات الأداء",
   "/ceo": "نظرة المدير",
   "/learning": "التعلّم",

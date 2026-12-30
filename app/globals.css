@@ -1038,3 +1038,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
    minmax() mins used to hold 454px and made the whole settings page scroll sideways. */
 .invite-form { display: grid; gap: 8px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
 @media (max-width: 640px) { .invite-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* Stat tiles, shared: one row of equal tiles on a desk, three across on a phone.
+   Same shape the security page uses, so two screens never show two tile systems. */
+.kit-tiles { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+@media (max-width: 640px) {
+  .kit-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kit-tiles > div { padding: 12px 10px; }
+  .kit-tiles strong { font-size: var(--text-2xl); }
+}
