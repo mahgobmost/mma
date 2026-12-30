@@ -32,7 +32,8 @@ const t = {
   shadowRaised: "var(--shadow-raised)",
 } as const;
 
-const font = "var(--font-plex, 'IBM Plex Sans Arabic', system-ui, sans-serif)";
+const font = "var(--font-body)";
+const fontDisplay = "var(--font-heading)";
 
 /* ---------------------------------------------------------------- button */
 
@@ -283,7 +284,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
     <header style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: "var(--space-6)" }}>
       <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
         {eyebrow ? <span style={{ fontSize: "var(--text-xs)", fontWeight: "var(--weight-strong)" as unknown as number, letterSpacing: "0.6px", textTransform: "uppercase", color: t.muted }}>{eyebrow}</span> : null}
-        <h1 style={{ margin: 0, fontSize: "var(--text-xl)", lineHeight: 1.3, fontWeight: "var(--weight-title)" as unknown as number, color: t.text }}>{title}</h1>
+        <h1 style={{ margin: 0, fontFamily: fontDisplay, fontSize: "var(--text-xl)", lineHeight: 1.28, fontWeight: "var(--weight-title)" as unknown as number, color: t.text, letterSpacing: 0 }}>{title}</h1>
         {description ? <p style={{ margin: 0, fontSize: "var(--text-sm)", color: t.muted, lineHeight: 1.7, maxWidth: "68ch" }}>{description}</p> : null}
       </div>
       {actions ? (
