@@ -6,6 +6,7 @@
 // actually needs — who ordered, how many times, how much, and when last — without inventing a record
 // nobody agreed to keep.
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
@@ -60,7 +61,8 @@ const CSS = `
 .cust-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .cust-row { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
 .cust-name { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.cust-name strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cust-link { font-size: 15px; font-weight: 800; color: #1f3b2c; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cust-link:hover { text-decoration: underline; }
 .cust-flag { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; border: 1px solid #f3c9c9; color: #b42318; background: #fdf2f2; }
 .cust-phone { font-size: 13px; color: #4b5563; text-align: start; }
 .cust-gov { font-size: 12px; color: #6b7280; }
@@ -233,7 +235,7 @@ export default function CustomersPage() {
               return (
                 <li key={row.phone} className="cust-row">
                   <div className="cust-name">
-                    <strong>{row.name}</strong>
+                    <Link href={`/customers/${row.phone}`} className="cust-link">{row.name}</Link>
                     {isBlocked ? <span className="cust-flag">محظور</span> : null}
                   </div>
                   <div className="cust-phone" dir="ltr">{row.phone}</div>
