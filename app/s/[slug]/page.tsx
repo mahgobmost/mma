@@ -95,11 +95,13 @@ export default async function StorePage({ params, searchParams }: { params: Prom
               padding: 0,
               display: "grid",
               gap: 22,
-              ...(rows.length === 1
-                ? { margin: "18px auto 0", maxWidth: 460, gridTemplateColumns: "minmax(0, 1fr)" }
-                : rows.length === 2
-                  ? { margin: "18px auto 0", maxWidth: 820, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }
-                  : { margin: "18px 0 0", gridTemplateColumns: `repeat(auto-fill, minmax(${theme.grid.min}px, 1fr))` }),
+              // One card size for one product or twelve: a shop with a single product used to stretch its
+              // card across half the screen, which reads as a page still loading. 260px is a product
+              // picture at a phone's width, and the row fills itself as the catalogue grows.
+              margin: "18px auto 0",
+              maxWidth: 1080,
+              gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))",
+              justifyItems: "stretch",
             }}
           >
             {rows.map((product) => (
