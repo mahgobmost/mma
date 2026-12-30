@@ -56,7 +56,7 @@ export default async function StoreCatchAll({ params }: { params: Promise<{ slug
       id: product.id,
       name: product.name,
       href: storePath(slug, `p/${product.id}`),
-      price: shownPrice(product) === null ? null : egp(shownPrice(product), product.currency ?? "ج.م"),
+      price: shownPrice(product) === null ? null : egp(shownPrice(product), product.currency ?? "EGP"),
     }),
   );
 

@@ -130,6 +130,8 @@ export default function StoreHeaderBar({
 .st-card-media{aspect-ratio:4/5;overflow:hidden;background:var(--st-card);border-radius:var(--st-radius)}
 .st-card-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
 .st-card a:active .st-card-media img{transform:scale(1.02)}
+.st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:10px;padding:0 14px;border:1px solid var(--st-accent);background:var(--st-accent);color:#fff;font-family:var(--st-display);font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;transition:background .2s ease,color .2s ease}
+.st-quickadd:hover{background:color-mix(in srgb,var(--st-accent) 76%,#000)}
 .st-tile{transition:transform .25s ease,box-shadow .25s ease}
 .st-tile:hover{transform:translateY(-2px);box-shadow:0 16px 36px -26px rgba(17,17,17,.55)}
 .st-tile:hover img{transform:scale(1.04)}

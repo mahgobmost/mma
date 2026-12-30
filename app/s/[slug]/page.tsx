@@ -17,10 +17,12 @@ import { sectionPad } from "../../../lib/store/themes";
 import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
-import HeroSlider, { type HeroSlide } from "../../../components/store/hero-slider";
+import { StoreHeroMedia } from "../../../components/store/hero-media";
+import { fallbackHero, readHero } from "../../../lib/store/hero";
 import { StoreSections } from "../../../components/store/sections";
 import { StoreMarquee } from "../../../components/store/marquee";
 import { ProductImage } from "../../../components/store/product-image";
+import { QuickAdd } from "../../../components/store/quick-add";
 import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
@@ -63,42 +65,17 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const heroLine = rows.length
     ? `${rows.length} products · Cash on delivery · ${free ? "Free shipping" : places.length ? `Shipping to ${places.length} governorates${cheapest === null ? "" : ` from ${cheapest} EGP`}` : "Nationwide shipping"}`
     : "Products appear here as soon as they sync from your shop.";
-  // The opening band: the slides the merchant wrote in her page options, or — when she wrote none — the
-  // products she actually holds, with their own pictures and prices. A shop with one picture gets the
-  // plain band, not a carousel with a single frame.
-  const written = Array.isArray((store.body?.options as { slides?: unknown } | undefined)?.slides)
-    ? ((store.body?.options as { slides: Array<Record<string, unknown>> }).slides ?? [])
-    : [];
-  const configured: HeroSlide[] = written
-    .map((item) => {
-      const image = typeof item.image === "string" ? item.image.trim() : "";
-      const title = typeof item.title === "string" ? item.title.trim() : "";
-      if (!image || !title) return null;
-      const href = typeof item.href === "string" && item.href.trim() ? item.href.trim() : storePath(slug);
-      return {
-        image,
-        title,
-        line: typeof item.line === "string" && item.line.trim() ? item.line.trim() : null,
-        href: href.startsWith("/") || href.startsWith("http") ? href : storePath(slug, href),
-        label: typeof item.label === "string" && item.label.trim() ? item.label.trim() : "Shop now",
-      };
-    })
-    .filter((item): item is HeroSlide => item !== null)
-    .slice(0, 6);
-  const fromProducts: HeroSlide[] = rows
-    .filter((product) => Boolean(product.image_url))
-    .slice(0, 3)
-    .map((product) => {
-      const shown = shownPrice(product);
-      return {
-        image: product.image_url as string,
-        title: product.name,
-        line: shown === null ? null : `${egp(shown, product.currency ?? "ج.م")} · Cash on delivery`,
-        href: storePath(slug, `p/${product.id}`),
-        label: "Shop now",
-      };
-    });
-  const slides: HeroSlide[] = configured.length ? configured : fromProducts;
+  // The opening frame: the film or photograph the merchant set, or the shop's own first product photo.
+  // One frame, never a carousel — a shopper swipes past a slideshow before it has turned once.
+  const heroMedia = readHero((store.body?.options as { hero?: unknown } | undefined)?.hero) ?? fallbackHero(rows.map((row) => row.image_url));
+  const heroTitle = store.headline?.trim() || brand;
+  const first = rows[0] ?? null;
+  const second = rows[1] ?? null;
+  const heroHref = first ? storePath(slug, `p/${first.id}`) : "#products";
+  // The editorial band between the shelf and the promises: the same kind of media, shorter, and only
+  // when the shop actually holds a second picture to show.
+  const bandMedia = readHero((store.body?.options as { editorial?: unknown } | undefined)?.editorial)
+    ?? (second ? fallbackHero([second.image_url]) : null);
 
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
@@ -111,8 +88,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
-      {slides.length > 1 ? (
-        <HeroSlider slides={slides} theme={theme} eyebrow={brand} />
+      {heroMedia ? (
+        <StoreHeroMedia media={heroMedia} eyebrow={brand} title={heroTitle} line={heroLine} href={heroHref} label="Shop now" theme={theme} />
       ) : (
         <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
       )}
@@ -158,18 +135,37 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
                 <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius={`${theme.radius}px ${theme.radius}px 0 0`} />
-                  <div style={{ padding: "14px 14px 16px" }}>
+                  <div style={{ padding: "14px 14px 0" }}>
                     <strong className="st-display" style={{ display: "block", fontSize: 15.5, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
-                    <span className="st-num" style={{ display: "block", marginTop: 8, fontSize: 16, fontWeight: 800, color: theme.ink }}>
-                      {shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "ج.م")}
-                    </span>
                   </div>
                 </Link>
+                {/* The price and the button sit outside the link: a button inside a link is a tap the
+                    browser has to guess about, and half the guesses open the product instead. */}
+                <div style={{ padding: "8px 14px 16px" }}>
+                  <span className="st-num" style={{ display: "block", fontSize: 16, fontWeight: 800, color: theme.ink }}>
+                    {shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}
+                  </span>
+                  {shownPrice(product) === null ? null : (
+                    <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         </section>
       </main>
+      {bandMedia ? (
+        <StoreHeroMedia
+          media={bandMedia}
+          eyebrow={brand}
+          title={second ? second.name : brand}
+          line={offer}
+          href={second ? storePath(slug, `p/${second.id}`) : storePath(slug)}
+          label="View all"
+          theme={theme}
+          tall={false}
+        />
+      ) : null}
       <StoreMarquee
         theme={theme}
         items={[

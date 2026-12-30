@@ -135,7 +135,7 @@ export default async function ProductPage({
   const related = ((relatedRead.data ?? []) as Array<{ id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null }>);
   const facts = store.body?.facts ?? {};
   const rates = store.body?.options?.shipping ?? {};
-  const currency = row.currency ?? "ج.م";
+  const currency = row.currency ?? "EGP";
   // The shop's own numbers: it sells at the displayed price and crosses out the list price. Reading only
   // the list price put 1,300 on a product the shop sells for 699.
   const price = shownPrice(row);
