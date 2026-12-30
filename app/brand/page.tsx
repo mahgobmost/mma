@@ -29,6 +29,20 @@ type Proposal = {
 };
 type FillReport = { fromPastedText?: boolean; percent: number; filled: number; missing: number; written: number; autoApproved?: number; pendingReview?: number; missingFields: Array<{ field: string; reason: string | null }> };
 
+/** A stored or typed address is only a website when it can actually be opened. */
+function validUrl(value: string): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  const withScheme = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (!parsed.hostname.includes(".") || /\s/.test(parsed.hostname)) return null;
+    return withScheme;
+  } catch {
+    return null;
+  }
+}
+
 const LABELS = new Map(BRAND_BRAIN_SECTIONS.flatMap((s) => s.fields.map((f) => [`${s.key}.${f.key}`, `${s.label} · ${f.label}`])));
 
 const TAG_LABEL: Record<string, string> = { FACT: "حقيقة من الصفحة", INFERENCE: "استنتاج", ASSUMPTION: "افتراض" };
@@ -144,7 +158,9 @@ function BrandBrain() {
     if (pRes.error) setError(pRes.error.message);
     else {
       setProject(pRes.data as Project);
-      setUrl((current) => current || (pRes.data?.website as string | null) || "");
+      // A website column holding a page title (or any non-address) used to be copied straight into the
+      // field, and every pull after that answered «الموقع رجّع 530». Only a real address pre-fills.
+      setUrl((current) => current || validUrl(String(pRes.data?.website ?? "")) || "");
       setProductName((current) => current || String(pRes.data?.product_name ?? ""));
     }
     if (propRes.error) setError(propRes.error.message);
@@ -196,6 +212,15 @@ function BrandBrain() {
       // meant a pasted page was ignored and the route went off to fetch the project's old URL — which
       // answered 530 and left the pull looking broken. Text wins when there is text.
       const hasText = pastedText.trim().length >= 40;
+    if (!hasText && url.trim()) {
+      const clean = validUrl(url);
+      if (!clean) {
+        const line = "الرابط مش صالح — لازم يبدأ بـ https:// ويكون فيه نطاق، زي https://example.com.";
+        setPullTone("bad"); setPullLine(line); setError(line);
+        return;
+      }
+      setUrl(clean);
+    }
       const res = await fetch("/api/brand/autofill", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },

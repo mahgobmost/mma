@@ -132,6 +132,16 @@ async function handle(request: Request) {
     }
   }
 
+  // The address that was actually read becomes the project's website. A stale or wrong value in that
+  // column is what kept a project answering «الموقع رجّع 530» on every pull after it.
+  if (!pastedSource && url) {
+    const healed = await sb.from("projects").update({ website: url }).eq("id", projectRow.id);
+    if (healed.error) {
+      // Not fatal: the pull still returns proposals, and the column is only a pre-fill.
+      console.warn("brand.autofill.website_not_saved", healed.error.message);
+    }
+  }
+
   const facts = parseHtml(html, url);
   const audit = auditSite(facts);
   const pagePlan = fillPlanFromAudit(audit, body.productName?.trim() || String(projectRow.product_name ?? ""));
