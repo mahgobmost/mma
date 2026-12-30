@@ -4,6 +4,10 @@
 // instead, so this route reads the product row and the merchant's shipping rates and computes the
 // total here. Nothing the browser sends is trusted as money: a posted price that disagrees with the
 // row is refused, and a governorate with no rate is refused with its name.
+//
+// A product sold in sizes or colours is ordered by its variant: the option's own price is charged, the
+// option's own count is taken down, and an order that names no option on a product that has options is
+// refused — a parcel packed without the size the customer chose is the shop's mistake to prevent.
 import { NextResponse } from "next/server";
 import { shownPrice } from "../../../../lib/store/money";
 import { isConfigured } from "../../../../lib/config";
@@ -36,6 +40,7 @@ export async function POST(request: Request) {
   // she commits, and nothing is written. The customer's own fields are only required to place it.
   const preview = body.preview === true;
   const couponInput = normalizeCode(String(body.coupon ?? ""));
+  const variantId = String(body.variantId ?? "").trim();
   if (!slug || !productId) return fail(400, "missing_target", "مفيش متجر أو منتج في الطلب.");
   if (!preview) {
     if (!name || !phone || !governorate || !address) {
@@ -67,7 +72,34 @@ export async function POST(request: Request) {
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");
 
   const rates = store.body?.options?.shipping ?? {};
-  const money = lineTotal(shownPrice(row), quantity, rates, governorate);
+
+  // The options this product is sold in. Only the live ones count: an option the shop stopped selling
+  // is not a choice a customer can make, and it must not be the one that prices her order.
+  const variantRead = await sb
+    .from("store_variants")
+    .select("id,label,price,stock,active")
+    .eq("product_id", row.id)
+    .eq("workspace_id", store.workspace_id)
+    .eq("active", true);
+  if (variantRead.error) return fail(400, "variant_read_failed", variantRead.error.message);
+  const variants = ((variantRead.data ?? []) as Array<{ id: string; label: string; price: number | null; stock: number | null }>).map((variant) => ({
+    id: variant.id,
+    label: variant.label,
+    price: variant.price === null ? null : Number(variant.price),
+    stock: variant.stock,
+  }));
+  const chosen = variantId ? variants.find((variant) => variant.id === variantId) ?? null : null;
+  // Two refusals, both of them the customer's answer to give: a product with options needs one picked,
+  // and an id that is not one of this product's live options is not a choice at all.
+  if (variants.length && !variantId) return fail(422, "variant_required", "المنتج ده ليه خيارات — اختاري المقاس أو اللون الأول.");
+  if (variantId && !chosen) return fail(422, "variant_unknown", "الخيار اللي اخترتيه مش متاح على المنتج ده.");
+  const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 0;
+  if (chosen && chosen.stock !== null && chosen.stock < qty) {
+    return fail(409, "sold_out", `${row.name} — ${chosen.label}: العدد المتبقي ${chosen.stock} بس.`);
+  }
+
+  const unitPrice = chosen && chosen.price !== null ? chosen.price : shownPrice(row);
+  const money = lineTotal(unitPrice, quantity, rates, governorate);
   if (!money.ok) return fail(money.code === "no_rate" ? 422 : 400, money.code, money.message);
 
   // The code is resolved against this store only, matched without regard to letter case, and every
@@ -106,6 +138,7 @@ export async function POST(request: Request) {
       discount,
       total,
       coupon: coupon?.code ?? null,
+      variant: chosen?.label ?? null,
     });
   }
 
@@ -122,8 +155,9 @@ export async function POST(request: Request) {
       governorate,
       address,
       // The code travels with the order's own line, so the merchant reading the order sees which code
-      // paid part of it without opening a second screen.
-      bundle: `${row.name} × ${quantity}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
+      // paid part of it without opening a second screen. The chosen option is part of that line: the
+      // person packing the parcel reads the same sentence the customer chose.
+      bundle: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${quantity}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
       total,
       status: "new",
     })
@@ -133,6 +167,23 @@ export async function POST(request: Request) {
   // screen says the order did not go through without leaking the schema.
   if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   const id = (inserted.data as { id?: string } | null)?.id ?? null;
+
+  // The count comes off after the order is written, and only if the count still covers it. The update
+  // carries its own guard (`stock >= qty`), so two shoppers taking the last piece at the same moment
+  // cannot both succeed: the second matches no row and its order is cancelled rather than left standing
+  // for something the shop does not have. An untracked option (stock null) is never touched.
+  if (chosen && chosen.stock !== null && id) {
+    const taken = await sb
+      .from("store_variants")
+      .update({ stock: chosen.stock - Math.floor(quantity) })
+      .eq("id", chosen.id)
+      .gte("stock", Math.floor(quantity))
+      .select("id");
+    if (taken.error || !((taken.data ?? []) as unknown[]).length) {
+      await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
+      return fail(409, "sold_out", `${row.name} — ${chosen.label}: العدد خلص قبل ما الأوردر يتسجل — الأوردر اتلغى، جرّبي خيار تاني.`);
+    }
+  }
   // A redemption is written only after the order exists: a counter that moved without an order is a
   // number nobody can explain. The counter is then raised to match, so the merchant's list agrees
   // with the rows.
@@ -157,5 +208,6 @@ export async function POST(request: Request) {
     coupon: coupon?.code ?? null,
     quantity: Math.floor(quantity),
     product: row.name,
+    variant: chosen?.label ?? null,
   });
 }
