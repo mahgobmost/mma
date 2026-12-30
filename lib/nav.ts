@@ -33,16 +33,16 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/orders": ["/orders", "/cod", "/customers"],
   "/products": ["/products"],
   "/pages": ["/pages", "/landing", "/store-pages"],
-  "/studio": ["/studio", "/themes", "/run", "/runs", "/chain", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
+  "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/learning", "/experiments", "/ab", "/report"],
-  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/dsl", "/agents", "/builder", "/playground", "/reasoning", "/obs", "/ui"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
+  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
 // A tab is a screen the merchant works in. Everything a stage owns but is not in this list is an
-// internal tool: it still opens by its link, it just is not a tab (/queue, /peers, /ab, /project).
+// internal tool: it still opens by its link, it just is not a tab (/queue, /peers, /project).
 export const STAGE_TABS: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/plan", "/decisions"],
   "/orders": ["/orders", "/cod", "/customers"],
@@ -52,7 +52,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/learning", "/experiments", "/report"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
   "/settings": ["/settings", "/team", "/security"],
 };
 
@@ -70,7 +70,6 @@ export const PAGE_LABELS: Record<string, string> = {
   "/assets": "أصول المشروع",
   "/run": "التشغيل",
   "/runs": "الرنات",
-  "/chain": "السلسلة الـ١٤",
   "/copy": "الكوبيز",
   "/distribution": "التوزيع",
   "/campaign": "الحملة",
@@ -92,7 +91,6 @@ export const PAGE_LABELS: Record<string, string> = {
   "/bi": "التحليلات",
   "/kpi": "مؤشرات الأداء",
   "/ceo": "نظرة المدير",
-  "/learning": "التعلّم",
   "/experiments": "اختبار A/B",
   "/report": "تقرير المشروع",
 };
@@ -183,7 +181,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/run", label: "التشغيل" },
       { href: "/runs", label: "الرنات" },
-      { href: "/chain", label: "السلسلة" },
       { href: "/queue", label: "الطابور" },
       { href: "/schedules", label: "الجدولة" },
       { href: "/workflow", label: "سير العمل" },
@@ -201,9 +198,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/kpi", label: "المؤشرات" },
       { href: "/report", label: "تقرير المشروع" },
       { href: "/ceo", label: "نظرة المدير" },
-      { href: "/learning", label: "التعلّم" },
       { href: "/experiments", label: "الاختبارات" },
-      { href: "/ab", label: "اختبار A/B" },
       { href: "/benchmarks", label: "المقارنات" },
     ],
   },

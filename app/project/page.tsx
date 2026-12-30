@@ -7,6 +7,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
+import { ProjectPicker } from "@/components/project-picker";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
@@ -155,7 +156,7 @@ function BrandBrain() {
         <Shell title="البراند برين">
           <PageHeader eyebrow="البراند" title="البراند برين" description="ذاكرة البراند: كل حقل وقيمته ومصدره." />
           <Card>
-            <EmptyState art="generic" title="مفيش مشروع مفتوح" description="اختار مشروع من الداشبورد، والبرين بتاعه هيتفتح هنا حقل حقل." />
+            <ProjectPicker basePath="/project" title="البراند برين" description="البرين بيتقرا ويكتب لمشروع واحد. اختار المشروع وهتفتح حقوله وأقسامه هنا." />
           </Card>
         </Shell>
       </AuthGuard>

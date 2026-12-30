@@ -143,7 +143,7 @@ function DecisionsPage() {
             <Card title="سلّم السعر" description="المساهمة لكل أوردر مسجّل = (السعر − التكلفة − الشحن) × نسبة التسليم. الأرقام من البراند برين ومن الأوردرات.">
               {ladder.points.length === 0 ? (
                 <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
-                  {ladder.missing.map((gap) => `${gap.what}: ${gap.reason}`).join(" · ") || "مفيش سعر في البراند برين — افتح الشاشة بـ?id=<project>."}
+                  {ladder.missing.map((gap) => `${gap.what}: ${gap.reason}`).join(" · ") || "مفيش سعر في البراند برين لسه — افتح الشاشة من مشروع، واملأ سعر المنتج في البرين."}
                 </p>
               ) : (
                 <>

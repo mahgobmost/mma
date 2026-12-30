@@ -3,13 +3,14 @@
 // A disagreement row only exists when PEER_REVIEW=on, so an empty list here can mean "nothing
 // disagreed" or "nothing was recorded" — the screen says which.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { coverage, reviewPairs } from "@/lib/runs/peer";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
 import { Stat } from "@/components/ui";
-import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { agentLabel } from "@/lib/runs/agent-labels";
 import { toArabicDigits } from "@/lib/text/digits";
 
@@ -28,6 +29,10 @@ type Review = {
 const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.8 } as const;
 
 function PeersPage() {
+  const router = useRouter();
+  // The screen's one action: narrow to the rows that recorded a disagreement, and open the run a
+  // row came from. A review is written by the pipeline, so reading it is what a person can do here.
+  const [onlyConflicts, setOnlyConflicts] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stages, setStages] = useState<string[]>([]);
   // The roster's own names for the agent keys, so a row says «محلل العروض» instead of `agent_13`.
@@ -82,6 +87,9 @@ function PeersPage() {
             <>
               <Badge tone={conflicts.length ? "error" : "neutral"}>{`${toArabicDigits(String(conflicts.length))} خلاف`}</Badge>
               <Badge tone="neutral">{`${toArabicDigits(String(pairs.length))} زوج مراجعة`}</Badge>
+              <Button kind={onlyConflicts ? "primary" : "secondary"} onClick={() => setOnlyConflicts((value) => !value)}>
+                {onlyConflicts ? "اعرض كل المراجعات" : `الخلافات بس (${toArabicDigits(String(conflicts.length))})`}
+              </Button>
             </>
           }
         />
@@ -110,7 +118,7 @@ function PeersPage() {
               </Card>
 
               <Table<Review>
-                rows={reviews}
+                rows={onlyConflicts ? conflicts : reviews}
                 empty={
                   <EmptyState
                     art="generic"
@@ -152,7 +160,18 @@ function PeersPage() {
                   {
                     key: "detail",
                     label: "السبب",
-                    render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{row.detail.slice(0, 80)}</span>,
+                    render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8, overflowWrap: "anywhere" }}>{row.detail}</span>,
+                  },
+                  {
+                    key: "open",
+                    label: "",
+                    align: "end",
+                    width: 110,
+                    render: (row) => (
+                      <Button kind="tertiary" size="sm" disabled={!row.run_id} onClick={() => { if (row.run_id) router.push(`/runs/${row.run_id}`); }}>
+                        افتح التشغيلة
+                      </Button>
+                    ),
                   },
                 ]}
               />

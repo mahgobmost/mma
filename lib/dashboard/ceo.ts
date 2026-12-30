@@ -342,7 +342,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       unit: "count",
       state: running > 0 ? "green" : "red",
       note: running > 0 ? `${running} تجربة شغالة` : "مفيش تجربة شغالة — مفيش قياس بيتحرك",
-      href: "/ab",
+      href: "/experiments",
       root_cause: "من غير تجربة شغالة مفيش رقم بيتحسن. ابدأ تجربة على الهوك أو العرض.",
     },
     {
