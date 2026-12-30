@@ -1,12 +1,12 @@
-// Money on a store page, written the way the rest of the system writes it: 1,300 ج.م, not 1300 ج.م.
+// Money on a store page, written the way the rest of the system writes it: 1,300 EGP, not 1300 EGP.
 //
 // A price with a thousands separator is read at a glance; a bare 1300 in a list of totals is read twice.
 // One function so the product card, the cart, the thank-you page and the tracking card cannot drift.
-// The currency a customer reads, never the code the database stores. A product row carries «EGP»,
-// and printing that on an Arabic storefront asks the customer to translate a three-letter code in the
-// middle of a sentence; the same money is written «ج.م» on every screen.
+// The currency a customer reads, never the code the database stores. The shopfront speaks English, so
+// the pound is written EGP on every screen: the hero, the cards, the product page, the cart and the
+// checkout all call this one function, so a price cannot be written two ways in the same shop.
 const SYMBOLS: Record<string, string> = {
-  EGP: "ج.م",
+  EGP: "EGP",
   USD: "$",
   SAR: "ر.س",
   AED: "د.إ",
@@ -15,10 +15,10 @@ const SYMBOLS: Record<string, string> = {
   JOD: "د.أ",
 };
 
-export function egp(value: number | null | undefined, currency = "ج.م"): string {
+export function egp(value: number | null | undefined, currency = "EGP"): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   const raw = (currency ?? "").trim();
-  const label = SYMBOLS[raw.toUpperCase()] ?? (raw || "ج.م");
+  const label = SYMBOLS[raw.toUpperCase()] ?? (raw || "EGP");
   return `${Math.round(value).toLocaleString("en-US")} ${label}`;
 }
 

@@ -75,7 +75,7 @@ export default function StoreHeaderBar({
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
     { href: storePath(slug), label: "Home" },
-    ...collections.slice(0, 8).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
+    ...collections.slice(0, 3).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
     { href: storePath(slug, "track"), label: "Track order" },
     { href: storePath(slug, "pages/about"), label: "About us" },
     { href: storePath(slug, "pages/faq"), label: "FAQ" },
@@ -97,7 +97,7 @@ export default function StoreHeaderBar({
 .st-page h1,.st-page h2,.st-page h3{text-wrap:balance;overflow-wrap:break-word}
 .st-header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--st-card) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .18s ease}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
-.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:60px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:60px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .st-side{display:flex;align-items:center;gap:2px}
 .st-side.end{justify-content:flex-end}
 /* The wordmark sits in the middle of the bar, the way the theme's own shop does it: the shop's name is
@@ -148,7 +148,7 @@ export default function StoreHeaderBar({
 @media(min-width:768px){
 .st-bar{height:68px;gap:16px}
 .st-brand{font-size:20px;letter-spacing:4px}
-.st-nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.st-nav{display:flex;align-items:center;gap:18px;flex-wrap:nowrap;white-space:nowrap}
 .st-menu-btn{display:none}
 .st-hero{display:grid;grid-template-columns:1.12fr .88fr;align-items:center;gap:44px;max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter)}
 .st-hero-media{aspect-ratio:4/5;border-radius:calc(var(--st-radius) + 6px)}
