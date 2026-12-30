@@ -6,7 +6,7 @@ import { OVERRIDE_FIELDS, THEMES, THEME_ORDER, applyOverrides, overrideValue, se
 
 describe("store themes", () => {
   it("offers five looks, Prestige first", () => {
-    expect(THEME_ORDER).toHaveLength(5);
+    expect(THEME_ORDER).toHaveLength(6);
     expect(THEME_ORDER[0]).toBe("prestige");
     expect(THEME_ORDER.map((id) => THEMES[id]?.id)).toEqual([...THEME_ORDER]);
   });

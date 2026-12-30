@@ -76,7 +76,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <form onSubmit={submit} style={{ display: "grid", gap: 12, border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16 }}>
+      <form onSubmit={submit} style={{ display: "grid", gap: 12, border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, boxShadow: theme.shadow }}>
         <label style={label}>
           رقم الأوردر
           <input value={number} onChange={(event) => setNumber(event.target.value)} placeholder="زي 3f96e36f" inputMode="text" autoComplete="off" style={field} />

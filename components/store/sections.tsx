@@ -33,7 +33,7 @@ export function StoreSections({
             <Eyebrow theme={theme}>ليه تشتري من هنا</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: "18px 0 0", display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
               {features.map((feature) => (
-                <li key={feature.title} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "18px 18px 20px" }}>
+                <li key={feature.title} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "18px 18px 20px", boxShadow: theme.shadow }}>
                   <strong style={{ display: "block", fontSize: 16, fontWeight: 700, lineHeight: 1.6 }}>{feature.title}</strong>
                   <span style={{ display: "block", marginTop: 8, fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{feature.body}</span>
                 </li>
@@ -51,7 +51,7 @@ export function StoreSections({
             <Eyebrow theme={theme}>أسئلة بتتكرر</Eyebrow>
             <div style={{ marginTop: 18, display: "grid", gap: 10 }}>
               {faqs.map((faq, index) => (
-                <details key={faq.q} open={index === 0} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px" }}>
+                <details key={faq.q} open={index === 0} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px", boxShadow: theme.shadow }}>
                   <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 700, lineHeight: 1.8 }}>{faq.q}</summary>
                   <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{faq.a}</p>
                 </details>

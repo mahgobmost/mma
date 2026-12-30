@@ -9,7 +9,7 @@
 // Sense, Craft — rebuilt from their arrangement and proportions, not their files. Each is a starting
 // point: every value below is a token, so the editor can move it afterwards.
 
-export type ThemeId = "prestige" | "impact" | "dawn" | "sense" | "craft";
+export type ThemeId = "prestige" | "impact" | "dawn" | "sense" | "craft" | "tadafuq";
 
 export type StoreTheme = {
   id: string;
@@ -43,6 +43,8 @@ export type StoreTheme = {
   button: { radius: number; weight: number; transform: "uppercase" | "none" };
   /** The product tile: its picture ratio and the narrowest a column may get. */
   grid: { ratio: string; min: number };
+  /** A soft lift under cards. Absent on the themes that want a flat sheet. */
+  shadow?: string;
 };
 
 // The store pages are rendered by this app, so the font they name has to be one this app actually
@@ -148,6 +150,34 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     button: { radius: 999, weight: 700, transform: "none" },
     grid: { ratio: "1 / 1", min: 220 },
   },
+  // The look the owner pointed at: the product photo carries the page, the type is quiet and large,
+  // the cards are soft, and the one accent is the same green the app uses — so the shop and the board
+  // that runs it read as one brand. Built from the arrangement of the themes he named, not their files.
+  tadafuq: {
+    id: "tadafuq",
+    name: "تدفق",
+    note: "صورة المنتج هي البطل: مساحات واسعة، كروت ناعمة، أخضر واحد غامق.",
+    ink: "#13181f",
+    muted: "#6d7379",
+    line: "#e8e7e4",
+    paper: "#fafaf7",
+    card: "#ffffff",
+    accent: "#00674d",
+    accentInk: "#ffffff",
+    radius: 12,
+    gutter: 24,
+    maxWidth: 1240,
+    font: ARABIC,
+    h1: { size: 44, line: 1.18, weight: 700, letter: "-0.8px" },
+    h2: { size: 28, line: 1.3, weight: 700 },
+    label: { size: 12, weight: 700, letter: "0.5px", transform: "none" },
+    body: { size: 16, line: 1.85 },
+    header: "thin",
+    hero: "split",
+    button: { radius: 12, weight: 700, transform: "none" },
+    grid: { ratio: "4 / 5", min: 260 },
+    shadow: "0 1px 2px #12161d0a, 0 12px 32px -24px #12161d1f",
+  },
   craft: {
     id: "craft",
     name: "Craft",
@@ -175,7 +205,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
 };
 
 /** The order the picker shows them in: Prestige first, because it is the one the owner asked for. */
-export const THEME_ORDER: ThemeId[] = ["prestige", "impact", "dawn", "sense", "craft"];
+export const THEME_ORDER: ThemeId[] = ["prestige", "tadafuq", "impact", "dawn", "sense", "craft"];
 
 /** A page's theme, or Prestige when the page never chose one. An unknown id is not an error: it is a
  *  page from before the choice existed, and it should still open. */

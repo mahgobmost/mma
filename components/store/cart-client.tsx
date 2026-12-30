@@ -94,7 +94,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     }
   };
 
-  const card = { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16 } as const;
+  const card = { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, boxShadow: theme.shadow } as const;
   const label = { fontSize: 12, fontWeight: 700, color: theme.muted, display: "block", marginBottom: 6 } as const;
   const input = { width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 15, fontFamily: theme.font, color: theme.ink, background: theme.paper, border: `1px solid ${theme.line}`, borderRadius: 8, minWidth: 0 } as const;
 

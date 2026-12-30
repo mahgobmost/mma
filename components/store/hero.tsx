@@ -24,7 +24,7 @@ const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0
 
 function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; theme: StoreTheme; ratio: string; maxHeight?: number }) {
   return (
-    <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: ratio, maxHeight }}>
+    <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: ratio, maxHeight, boxShadow: theme.shadow }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={product.image_url ?? ""} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
     </div>
@@ -69,7 +69,7 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
     // picture follow them, Craft leads with a big picture and keeps its words short.
     const reverse = theme.hero === "reverse";
     const words = (
-      <div style={reverse ? { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)" } : undefined}>
+      <div style={reverse ? { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: theme.shadow } : undefined}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
         <h1 style={{ ...h1(theme.h1.size, 52), maxWidth: reverse ? 420 : 760 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: reverse ? 420 : 560 }}>{line}</p>
