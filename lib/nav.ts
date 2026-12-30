@@ -212,6 +212,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "المشاريع",
     items: [
       { href: "/projects", label: "المشاريع" },
+      { href: "/project", label: "محرر البراند برين" },
       { href: "/plan", label: "خطة المشروع" },
       { href: "/decisions", label: "القرارات" },
       { href: "/clients", label: "العملاء (الحسابات)" },
@@ -221,6 +222,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "الإعدادات",
     items: [
       { href: "/settings", label: "الإعدادات" },
+      { href: "/onboarding", label: "البداية" },
       { href: "/team", label: "الفريق والأدوار" },
       { href: "/security", label: "الأمان" },
       { href: "/audit", label: "سجل التدقيق" },
