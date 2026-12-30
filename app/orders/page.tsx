@@ -85,6 +85,7 @@ function OrdersDesk() {
   const [badDays, setBadDays] = useState<{ message: string; field: "" | "from" | "to" | "both" }>({ message: "", field: "" });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -505,7 +506,19 @@ function OrdersDesk() {
       <section className="eo-card">
         {/* The bar is always there, the way the reference has it: at zero it says so and every action is
             disabled, so the desk knows what a selection would offer before it makes one. */}
-        <div className="eo-bulk">
+        <div className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`}>
+          {/* A phone gets one button, because five stacked buttons at zero selection ate a quarter of
+              the screen before the first order. It opens the same actions; as soon as one order is
+              picked the bar unfolds by itself. A desk keeps the reference's always-open bar. */}
+          <button
+            type="button"
+            className="eo-bulk-toggle"
+            aria-expanded={bulkOpen}
+            onClick={() => setBulkOpen((value) => !value)}
+          >
+            <CogIcon /> إجراءات جماعية
+            {picked.size > 0 && <span className="eo-bulk-badge">{picked.size}</span>}
+          </button>
           <span className="eo-bulk-count">العناصر المحددة: {picked.size}</span>
           <div className="eo-bulk-actions">
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={() => setMenu(menu === "status" ? null : "status")}>
@@ -609,14 +622,10 @@ function OrdersDesk() {
                       <td className="eo-c-client">
                         <span className="eo-avatar">{initial(row.name)}</span>
                         <span className="eo-client">
+                          <span className="eo-id-m">#{row.order_no ?? NOT_RECORDED} ·</span>
                           <span className="eo-name" title={row.name}>{row.name}</span>
                           <span className="eo-phone" dir="ltr">{row.phone}</span>
                           <span className="eo-risk" aria-label={`نسبة التسليم للعميل: ${risk.label}`}>
-                            <span className="eo-dashes">
-                              {[0, 1, 2, 3, 4].map((index) => (
-                                <i key={index} style={{ background: index < bars(risk) ? risk.tone : "#E3E8EF" }} />
-                              ))}
-                            </span>
                             <b style={{ color: risk.tone }}>{risk.label}</b>
                           </span>
                         </span>
@@ -689,14 +698,6 @@ function OrdersDesk() {
       </div>
     </div>
   );
-}
-
-/** How many of the five dashes are lit: a new customer lights none, a high rate lights all five. */
-function bars(risk: Risk): number {
-  if (risk.level === "low") return 5;
-  if (risk.level === "moderate") return 3;
-  if (risk.level === "high") return 1;
-  return 0;
 }
 
 /** The pill's fill: the state's own hue at 10%, the way the reference fills it. */
@@ -805,11 +806,13 @@ const EO_CSS = `
 .eo-btn-danger { background: transparent; color: #D72C0D; font-size: 12.5px; height: 32px; padding: 3px 10px; }
 .eo-btn:disabled { opacity: .45; cursor: not-allowed; }
 .eo-tabcard { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
-.eo-tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.eo-tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1 1 auto; min-width: 0; scrollbar-width: none; }
 .eo-tabs::-webkit-scrollbar { display: none; }
 .eo-tab { border: 0; background: transparent; color: #616161; font-size: 13px; font-weight: 500; height: 30px; padding: 4px 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
 .eo-tab.is-on { background: #F1F4F8; color: #303030; font-weight: 600; }
-.eo-filter { position: relative; display: flex; align-items: center; gap: 6px; }
+.eo-filter { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.eo-filter-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; height: 32px; padding: 0 12px; border: 1px solid #CDD5DF; border-radius: 8px; background: #fff; color: #303030; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.eo-filter-btn:hover { background: #F7F9FB; }
 .eo-search { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #CDD5DF; border-radius: 8px; background: #fff; color: #616161; min-width: 232px; }
 .eo-search:focus-within { border-color: #98A2B3; }
 .eo-search-input { border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 12.5px; color: #303030; width: 100%; height: 30px; }
@@ -830,6 +833,9 @@ const EO_CSS = `
 .eo-bulk { position: relative; background: #EDFAF2; border-radius: 12px; margin: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .eo-bulk-count { font-size: 14px; }
 .eo-bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.eo-bulk-toggle { display: none; }
+.eo-bulk-badge { background: #0EA44F; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 600; padding: 1px 7px; }
+.eo-id-m { display: none; }
 .eo-pop-status { top: 48px; right: 12px; left: auto; width: 220px; padding: 6px; }
 .eo-pop-status button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-family: inherit; text-align: right; cursor: pointer; }
 .eo-pop-status button:hover { background: #F7F9FB; }
@@ -901,12 +907,29 @@ const EO_CSS = `
   .eo-table tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; border: 1px solid #E3E8EF; border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
   .eo-table td { display: block; width: auto; padding: 0; border: 0; }
   .eo-table td.eo-c-addr, .eo-table td.eo-c-ip, .eo-table td.eo-c-date, .eo-table td.eo-c-pay { display: none; }
-  .eo-c-check { grid-column: 1; grid-row: 1; }
-  .eo-c-client { grid-column: 2; grid-row: 1; }
-  .eo-c-status { grid-column: 3; grid-row: 1; }
-  .eo-c-id { grid-column: 2; grid-row: 2; }
-  .eo-c-total { grid-column: 3; grid-row: 2; text-align: left; font-weight: 700; }
-  /* The seen/unseen dot floats over the row on desktop; in a card it lands on the customer line. */
+  .eo-c-check { grid-column: 1; grid-row: 1; align-self: center; }
+  .eo-c-client { grid-column: 2 / 4; grid-row: 1; }
+  .eo-c-id { display: none; }
+  .eo-c-total { grid-column: 2; grid-row: 2; text-align: start; font-weight: 700; }
+  .eo-c-status { grid-column: 3; grid-row: 2; }
+  /* Order number, customer and phone share the first line; the money and the status pill sit together
+     on the second one. The reference's risk meter reads as a broken dashed line in Arabic, so the
+     label carries it alone here. */
+  .eo-client { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 2px; align-items: baseline; }
+  .eo-id-m { display: inline; grid-area: 1 / 1; font-size: 13px; font-weight: 700; color: #303030; }
+  .eo-name { grid-area: 1 / 2; }
+  .eo-phone { grid-area: 2 / 1 / 3 / 3; }
+  .eo-risk { grid-area: 3 / 1 / 4 / 3; }
+  .eo-dashes { display: none; }
+  .eo-avatar { align-self: center; }
+  .eo-bulk { padding: 8px; }
+  .eo-bulk-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 34px; border: 1px solid #CDD5DF; border-radius: 8px; background: #fff; color: #303030; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .eo-bulk-count { display: none; }
+  .eo-bulk-actions { display: none; width: 100%; flex-direction: column; }
+  .eo-bulk-actions .eo-btn { width: 100%; justify-content: flex-start; }
+  .eo-bulk.has-picks .eo-bulk-toggle { display: none; }
+  .eo-bulk.has-picks .eo-bulk-count, .eo-bulk.is-open .eo-bulk-count { display: inline; }
+  .eo-bulk.has-picks .eo-bulk-actions, .eo-bulk.is-open .eo-bulk-actions { display: flex; }
   .eo-view { display: none; }
 }
 `;
