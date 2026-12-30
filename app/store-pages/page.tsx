@@ -10,7 +10,7 @@ import { POLICY_KEYS, policyText, policyTitle, type PolicyKey } from "@/lib/stor
 
 type Body = {
   slug?: string;
-  options?: { contact?: { phone?: string; whatsapp?: string } };
+  options?: { contact?: { phone?: string; whatsapp?: string }; pixels?: { meta?: string; tiktok?: string } };
   pages?: { about?: string; contact?: string };
   policies?: Record<string, string>;
 };
@@ -29,6 +29,8 @@ export default function StorePagesScreen() {
   // text is shown underneath so the merchant knows what the customer reads right now.
   const [policies, setPolicies] = useState<Record<string, string>>({});
   const [brand, setBrand] = useState("");
+  const [metaPixel, setMetaPixel] = useState("");
+  const [tiktokPixel, setTiktokPixel] = useState("");
   const [name, setName] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,8 @@ export default function StorePagesScreen() {
       setPhone(chosen?.body?.options?.contact?.phone ?? "");
       setWhatsapp(chosen?.body?.options?.contact?.whatsapp ?? "");
       setPolicies((chosen?.body?.policies ?? {}) as Record<string, string>);
+      setMetaPixel(chosen?.body?.options?.pixels?.meta ?? "");
+      setTiktokPixel(chosen?.body?.options?.pixels?.tiktok ?? "");
       const facts = (chosen?.body as { facts?: { brandName?: string } } | undefined)?.facts;
       setBrand(facts?.brandName?.trim() || "");
       setName(facts?.brandName?.trim() || "");
@@ -77,7 +81,7 @@ export default function StorePagesScreen() {
     const response = await fetch("/api/store/page-content", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies, brandName: name }),
+      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies, brandName: name, pixels: { meta: metaPixel, tiktok: tiktokPixel } }),
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[] };
     if (!response.ok || data.ok !== true) {
@@ -85,7 +89,8 @@ export default function StorePagesScreen() {
       setBusy(false);
       return;
     }
-    setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp } }, policies } });
+    const savedPixels = { ...(metaPixel.trim() ? { meta: metaPixel.trim() } : {}), ...(tiktokPixel.trim() ? { tiktok: tiktokPixel.trim() } : {}) };
+    setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp }, pixels: savedPixels }, policies } });
     setBrand(name.trim());
     const written = (data.savedPolicies ?? []).length;
     setNote(`اتحفظ — الصفحات بتقرا الكلام ده على طول. (${(data.savedPages ?? []).length} صفحة · ${written} سياسة مكتوبة بيدك)`);
@@ -156,6 +161,27 @@ export default function StorePagesScreen() {
                   </span>
                 </label>
               ))}
+            </section>
+
+            <section style={{ display: "grid", gap: 10 }}>
+              <strong style={{ fontSize: 14 }}>التتبع والإعلانات</strong>
+              <span style={{ fontSize: 13, color: "#4b5563", lineHeight: 1.9 }}>
+                بيكسل ميتا وتيك توك بيتحمّلوا على صفحة المتجر وصفحة المنتج وصفحة الشكر. سيبيه فاضي لو مش عايزة بيكسل —
+                المعرّف الغلط بيترفض برسالة، مش بيتحفظ بصمت.
+              </span>
+              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+                <label style={{ display: "grid", gap: 6, fontSize: 12.5, color: "#374151" }}>
+                  معرّف بيكسل ميتا
+                  <input value={metaPixel} onChange={(event) => setMetaPixel(event.target.value)} style={FIELD} placeholder="15 أو 16 رقم" inputMode="numeric" />
+                </label>
+                <label style={{ display: "grid", gap: 6, fontSize: 12.5, color: "#374151" }}>
+                  معرّف بيكسل تيك توك
+                  <input value={tiktokPixel} onChange={(event) => setTiktokPixel(event.target.value)} style={FIELD} placeholder="20 حرف/رقم لاتيني" />
+                </label>
+              </div>
+              <span style={{ fontSize: 11.5, color: metaPixel.trim() || tiktokPixel.trim() ? "#065f46" : "#9ca3af" }}>
+                {metaPixel.trim() || tiktokPixel.trim() ? "مكتوب — بيتحمّل بعد ما تحفظي، وبيظهر في كود الصفحة على طول." : "مفيش بيكسل متسجل — الصفحات بتفتح من غير أي سكربت إعلانات."}
+              </span>
             </section>
 
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>

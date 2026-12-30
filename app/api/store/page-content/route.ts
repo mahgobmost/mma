@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { POLICY_KEYS } from "../../../../lib/store/policies";
+import { isValidMetaPixel, isValidTikTokPixel } from "../../../../lib/store/pixels";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ type Body = {
   contact?: { phone?: string; whatsapp?: string };
   policies?: Record<string, string>;
   brandName?: string;
+  pixels?: { meta?: string; tiktok?: string };
 };
 
 type PageRow = { id: string; body?: { slug?: string; pages?: Record<string, unknown>; options?: Record<string, unknown>; policies?: Record<string, unknown>; [key: string]: unknown } | null };
@@ -82,6 +84,24 @@ export async function POST(request: Request) {
     policies[key] = text;
   });
 
+  // An ad pixel is a script running where a customer types a phone number, so its id is checked
+  // against the provider's own shape before anything is stored. A bad id comes back as an error the
+  // merchant can read — silently dropping it would leave them believing a pixel is running.
+  const pixelsSent = body.pixels !== undefined;
+  const nextPixelsIn: Record<string, string> = {};
+  if (pixelsSent) {
+    const meta = typeof body.pixels?.meta === "string" ? body.pixels.meta.trim() : "";
+    const tiktok = typeof body.pixels?.tiktok === "string" ? body.pixels.tiktok.trim() : "";
+    if (meta) {
+      if (!isValidMetaPixel(meta)) return NextResponse.json({ ok: false, code: "bad_pixel", message: "معرّف بيكسل ميتا لازم يكون ١٥ أو ١٦ رقم." }, { status: 400 });
+      nextPixelsIn.meta = meta;
+    }
+    if (tiktok) {
+      if (!isValidTikTokPixel(tiktok)) return NextResponse.json({ ok: false, code: "bad_pixel", message: "معرّف بيكسل تيك توك لازم يكون ٢٠ حرف/رقم لاتيني كبير." }, { status: 400 });
+      nextPixelsIn.tiktok = tiktok;
+    }
+  }
+
   // The store's name is a fact, not copy: it goes in the header, the policy text and the page titles.
   // Empty means «leave what is there»; the screen never sends an empty name by accident because the
   // field is filled from the row it just read.
@@ -100,10 +120,15 @@ export async function POST(request: Request) {
   clearedContact.forEach((key) => delete nextContact[key]);
   const nextPolicies: Record<string, string> = { ...((before.policies ?? {}) as Record<string, string>), ...policies };
   clearedPolicies.forEach((key) => delete nextPolicies[key]);
+  const beforePixels = ((before.options?.pixels as Record<string, string> | undefined) ?? {});
+  const nextPixels = pixelsSent ? nextPixelsIn : beforePixels;
+  const nextOptions: Record<string, unknown> = { ...(before.options ?? {}), contact: nextContact };
+  if (Object.keys(nextPixels).length) nextOptions.pixels = nextPixels;
+  else delete nextOptions.pixels;
   const nextBody = {
     ...before,
     pages: nextPages,
-    options: { ...(before.options ?? {}), contact: nextContact },
+    options: nextOptions,
     policies: nextPolicies,
     facts: brandName ? { ...((before.facts ?? {}) as Record<string, unknown>), brandName } : { ...((before.facts ?? {}) as Record<string, unknown>) },
   };
@@ -127,15 +152,22 @@ export async function POST(request: Request) {
   const storedContact = ((after?.options ?? {}) as { contact?: Record<string, string> }).contact ?? {};
   const storedPolicies = (after?.policies ?? {}) as Record<string, string>;
   const storedBrand = ((after?.facts ?? {}) as { brandName?: string }).brandName ?? "";
+  const storedPixels = (((after?.options ?? {}) as { pixels?: Record<string, string> }).pixels ?? {});
   const mismatch = [
     ...Object.entries(pages).filter(([key, value]) => storedPages[key] !== value),
     ...Object.entries(contact).filter(([key, value]) => storedContact[key] !== value),
     ...clearedPages.filter((key) => storedPages[key] !== undefined).map((key) => [key, "لم يتشال"] as const),
     ...clearedContact.filter((key) => storedContact[key] !== undefined).map((key) => [key, "لم يتشال"] as const),
+    ...(pixelsSent
+      ? [
+          ...Object.entries(nextPixels).filter(([key, value]) => storedPixels[key] !== value),
+          ...["meta", "tiktok"].filter((key) => !nextPixels[key] && storedPixels[key] !== undefined).map((key) => [key, "لم يتشال"] as const),
+        ]
+      : []),
   ];
   if (mismatch.length) {
     return NextResponse.json({ ok: false, code: "not_stored", message: `الحفظ ماثبتش في الداتابيز: ${mismatch.map(([key]) => key).join(" · ")}` }, { status: 409 });
   }
 
-  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, slug: after.slug });
+  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, pixels: storedPixels, slug: after.slug });
 }
