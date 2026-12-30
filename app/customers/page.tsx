@@ -233,13 +233,14 @@ export default function CustomersPage() {
 
         {state === "ready" && !customers.length ? (
           <EmptyState
+            art="customers"
             title="مفيش عملاء لسه"
             description="أول أوردر يتعمل على المتجر بيظهر هنا كعميل بنفس رقم الموبايل اللي اكتب في الشيك أوت."
           />
         ) : null}
 
         {state === "ready" && customers.length > 0 && shown.length === 0 ? (
-          <EmptyState title="مفيش عميل بالبحث ده" description="جرّبي جزء من الاسم، أو رقم الموبايل، أو اسم المحافظة." />
+          <EmptyState art="customers" title="مفيش عميل بالبحث ده" description="جرّبي جزء من الاسم، أو رقم الموبايل، أو اسم المحافظة." />
         ) : null}
 
         {shown.length ? (

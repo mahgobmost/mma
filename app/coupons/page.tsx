@@ -192,7 +192,7 @@ export default function CouponsPage() {
 
         {state === "ready" && !rows.length ? (
           <Card>
-            <EmptyState title="مفيش كوبونات لسه" description="أول كود تضيفيه هيظهر هنا بحالته وعدّاد استخدامه." />
+            <EmptyState art="coupons" title="مفيش كوبونات لسه" description="أول كود تضيفيه هيظهر هنا بحالته وعدّاد استخدامه." />
           </Card>
         ) : null}
 

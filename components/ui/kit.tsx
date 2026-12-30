@@ -69,6 +69,7 @@ export function Button({
   };
   return (
     <button
+      className="kit-btn"
       type={type}
       onClick={off ? undefined : onClick}
       disabled={off}
@@ -298,23 +299,73 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
   );
 }
 
-export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {
+type Art = "orders" | "products" | "customers" | "coupons" | "generic";
+
+// Each empty state gets a drawing of the thing that is missing, not one shared outline. Same frame,
+// same palette, different subject — so a screen with nothing on it still looks finished.
+function EmptyArt({ art }: { art: Art }) {
+  const frame = (
+    <>
+      <circle cx="48" cy="48" r="36" fill="var(--accent-soft)" />
+      <circle cx="48" cy="48" r="23" fill="var(--surface-card)" stroke="var(--accent-line)" strokeWidth="1.4" />
+    </>
+  );
+  const sparkle = <path d="M72 26l1.9 4.2 4.2 1.9-4.2 1.9L72 38.2l-1.9-4.2-4.2-1.9 4.2-1.9z" fill="var(--accent)" opacity=".5" />;
+  const dots = (
+    <>
+      <circle cx="24" cy="70" r="2.4" fill="var(--accent)" opacity=".32" />
+      <circle cx="70" cy="72" r="1.8" fill="var(--accent)" opacity=".22" />
+    </>
+  );
+  const ink = "var(--accent)";
+  const body = {
+    orders: (
+      <>
+        <path d="M38 34h20v28l-4-2.4-4 2.4-4-2.4-4 2.4-4-2.4z" fill="var(--surface-card)" stroke={ink} strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M42.6 41h10.8M42.6 46h10.8M42.6 51h6.4" stroke={ink} strokeWidth="1.6" strokeLinecap="round" />
+      </>
+    ),
+    products: (
+      <>
+        <path d="M48 33.5 62 41v14L48 62 34 55V41z" fill="var(--surface-card)" stroke={ink} strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M34 41l14 7 14-7M48 48v14" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" />
+      </>
+    ),
+    customers: (
+      <>
+        <circle cx="43" cy="42" r="5.4" fill="var(--surface-card)" stroke={ink} strokeWidth="1.7" />
+        <path d="M33.6 60c0-5.2 4.2-9.2 9.4-9.2s9.4 4 9.4 9.2" fill="var(--surface-card)" stroke={ink} strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M58 43.4a4.4 4.4 0 0 1 0 8.4M61 58.4c2.4 1 3.8 3 3.8 5.6" stroke={ink} strokeWidth="1.5" strokeLinecap="round" opacity=".65" />
+      </>
+    ),
+    coupons: (
+      <>
+        <path d="M34 41h28v6a3.4 3.4 0 0 0 0 6.8v6H34v-6a3.4 3.4 0 0 0 0-6.8z" fill="var(--surface-card)" stroke={ink} strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M50 44v14" stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeDasharray="2 3" />
+      </>
+    ),
+    generic: (
+      <>
+        <rect x="37" y="41" width="22" height="15" rx="3.4" fill="var(--surface-card)" stroke={ink} strokeWidth="1.7" />
+        <path d="M37 46.6h22" stroke={ink} strokeWidth="1.7" strokeLinecap="round" />
+        <circle cx="43.4" cy="51.6" r="1.5" fill={ink} />
+      </>
+    ),
+  }[art];
+  return (
+    <svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+      {frame}
+      {body}
+      {sparkle}
+      {dots}
+    </svg>
+  );
+}
+
+export function EmptyState({ title, description, action, icon, art = "generic" }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode; art?: Art }) {
   return (
     <div className="kit-empty" style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "var(--space-10) var(--space-4)" }}>
-      <span aria-hidden="true" className="kit-empty-art">
-        {icon ?? (
-          <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
-            <circle cx="48" cy="48" r="36" fill="var(--accent-soft)" />
-            <circle cx="48" cy="48" r="23" fill="var(--surface-card)" stroke="var(--accent-line)" strokeWidth="1.4" />
-            <rect x="37" y="41" width="22" height="15" rx="3.4" fill="var(--surface-card)" stroke="var(--accent)" strokeWidth="1.7" />
-            <path d="M37 46.6h22" stroke="var(--accent)" strokeWidth="1.7" strokeLinecap="round" />
-            <circle cx="43.4" cy="51.6" r="1.5" fill="var(--accent)" />
-            <path d="M72 26l1.9 4.2 4.2 1.9-4.2 1.9L72 38.2l-1.9-4.2-4.2-1.9 4.2-1.9z" fill="var(--accent)" opacity=".5" />
-            <circle cx="24" cy="70" r="2.4" fill="var(--accent)" opacity=".32" />
-            <circle cx="70" cy="72" r="1.8" fill="var(--accent)" opacity=".22" />
-          </svg>
-        )}
-      </span>
+      <span aria-hidden="true" className="kit-empty-art">{icon ?? <EmptyArt art={art} />}</span>
       <strong style={{ fontSize: "var(--text-base)", color: t.text }}>{title}</strong>
       {description ? <span style={{ fontSize: "var(--text-13)", color: t.muted, maxWidth: "42ch", lineHeight: 1.7 }}>{description}</span> : null}
       {action ? <div style={{ marginTop: 4 }}>{action}</div> : null}

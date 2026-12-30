@@ -112,6 +112,7 @@ export default function ProductsPage() {
         {state === "ready" && !rows.length ? (
           <Card>
             <EmptyState
+              art="products"
               title="مفيش منتجات متزامنة لسه"
               description="زامني المتجر من البراند برين، والمنتجات هتظهر هنا بصورها وأسعارها."
               action={<Link href="/brand/" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm">زامني المتجر</Button></Link>}

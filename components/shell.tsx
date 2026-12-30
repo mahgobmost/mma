@@ -173,7 +173,8 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         {
           // One accent for the whole product, set once here: every screen inherits it, so the
           // dashboard and the storefront read as the same brand instead of two.
-          "--accent": "#1f3b2c",
+          // --accent is owned by globals.css (green-500). It used to be pinned to #1f3b2c here,
+          // which is dark enough to read as black on a light rail and on the page hero.
           "--tint": "#eef2ee",
           "--page": "#fbfaf8",
           "--soft": "#f4f2ee",

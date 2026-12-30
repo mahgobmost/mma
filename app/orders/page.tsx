@@ -682,6 +682,7 @@ function OrdersDesk() {
                     {/* An empty table says what is missing and offers the way out of it, instead of one
                         grey sentence the reader has to interpret. */}
                     <EmptyState
+                      art="orders"
                       title={search ? `مفيش نتايج لـ«${search}»` : `مفيش طلبات في «${activeTab.label}»`}
                       description={search || filters.status || filters.payment || filters.from || filters.to ? "جرّبي تشيلي البحث أو الفلتر، أو وسّعي الفترة." : "أول طلب هيظهر هنا أول ما ييجي من المتجر."}
                       action={

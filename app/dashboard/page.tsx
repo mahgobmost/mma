@@ -11,10 +11,22 @@ import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table, T
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "var(--space-5)" }}>
-      <div style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>{label}</div>
-      <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, color: "var(--text-primary)", margin: "4px 0 2px", fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {note ? <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{note}</div> : null}
+    <div
+      className="kit-card"
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        background: "linear-gradient(160deg, var(--accent-soft), transparent 58%), var(--surface-card)",
+        border: "1px solid var(--border-hair)",
+        borderRadius: "var(--radius-card)",
+        boxShadow: "var(--shadow-card)",
+        padding: "var(--space-5)",
+      }}
+    >
+      <span aria-hidden="true" style={{ position: "absolute", insetInlineStart: 0, top: 0, bottom: 0, width: 3, background: "var(--accent-solid)", opacity: 0.85 }} />
+      <div style={{ fontSize: "var(--text-xs)", fontWeight: 600, letterSpacing: "0.3px", color: "var(--text-muted)" }}>{label}</div>
+      <div style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(26px, 2.4vw, 32px)", lineHeight: 1.15, fontWeight: 700, color: "var(--text-primary)", margin: "8px 0 4px", fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {note ? <div style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{note}</div> : null}
     </div>
   );
 }

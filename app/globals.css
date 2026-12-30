@@ -814,8 +814,8 @@ select.field-input { padding-inline-end: 28px; }
   overflow: hidden;
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-start;
+  gap: 20px;
   flex-wrap: wrap;
   margin-bottom: var(--space-6);
   padding: var(--space-6) var(--space-6) var(--space-5);
@@ -835,9 +835,9 @@ select.field-input { padding-inline-end: 28px; }
   top: 0;
   bottom: 0;
   width: 4px;
-  background: linear-gradient(180deg, var(--accent), transparent 90%);
+  background: linear-gradient(180deg, var(--accent-solid), var(--accent-solid) 55%, transparent 100%);
 }
-.kit-hero-copy { display: grid; gap: 8px; min-width: 0; }
+.kit-hero-copy { display: grid; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .kit-hero-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -884,3 +884,9 @@ select.field-input { padding-inline-end: 28px; }
 .kit-table tbody tr { transition: background 120ms ease; }
 .kit-table tbody tr:hover { background: var(--surface-sunken); }
 @media (prefers-reduced-motion: reduce) { .kit-table tbody tr { transition: none; } }
+
+/* A button that answers the finger: a hair of movement on press, and no transition for anyone who
+   asked the system to calm motion down. */
+.kit-btn { transition: background 140ms ease, border-color 140ms ease, transform 90ms ease, box-shadow 140ms ease; }
+.kit-btn:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { .kit-btn { transition: none; } .kit-btn:active { transform: none; } }
