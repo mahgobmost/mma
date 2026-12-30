@@ -10,7 +10,16 @@ import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
-import { TEMPLATES, type Template } from "../../lib/landing/templates";
+// The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
+// types, and the renderer must never reach the browser bundle.
+type Template = {
+  id: string;
+  name: string;
+  niche: string;
+  style: string;
+  options: Record<string, unknown>;
+  doc: { reference: string; whySells: string[] };
+};
 
 type Page = { id: string; headline: string | null; slug?: string | null; theme?: string | null; facts?: { brandName?: string } };
 
@@ -28,7 +37,16 @@ export default function ThemesPage() {
   // The template preview is the page itself, rendered by the same route the studio uses with the
   // template's own options: what the card shows is what applying it produces, not a drawing of it.
   const [preview, setPreview] = useState<{ id: string; width: number } | null>(null);
+  const [templates, setTemplates] = useState<Template[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await fetch("/api/landing/template-library");
+      const out = (await res.json()) as { ok?: boolean; templates?: Template[] };
+      if (res.ok && out.ok && out.templates) setTemplates(out.templates);
+    })().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -113,7 +131,7 @@ export default function ThemesPage() {
   function templateUrl(template: Template): string {
     const params = new URLSearchParams();
     if (page) params.set("id", page.id);
-    for (const [key, value] of Object.entries(template.options)) {
+    for (const [key, value] of Object.entries(template.options as Record<string, unknown>)) {
       params.set(key, Array.isArray(value) ? value.join(",") : String(value));
     }
     return `/api/landing/preview?${params.toString()}`;
@@ -253,11 +271,11 @@ export default function ThemesPage() {
         {state === "ready" ? (
           <section style={{ display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 15 }}>{`قوالب اللاندنج — ${TEMPLATES.length} قالب لكل نيش`}</strong>
+              <strong style={{ fontSize: 15 }}>{`قوالب اللاندنج — ${templates.length} قالب لكل نيش`}</strong>
               <span style={{ fontSize: 12, color: "#6b7280" }}>كل قالب بيفتح على صفحتك انتي: نفس منتجاتك وكلامك، بترتيب وشكل القالب.</span>
             </div>
             <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 16 }}>
-              {TEMPLATES.map((template) => (
+              {templates.map((template) => (
                 <li key={template.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 14, display: "grid", gap: 10, minWidth: 0 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
                     <strong style={{ fontSize: 14, color: "#111111" }}>{template.name}</strong>
@@ -348,7 +366,7 @@ export default function ThemesPage() {
 
       {/* A real preview: the same renderer the published page uses, at the width she picked. */}
       {preview ? (() => {
-        const template = TEMPLATES.find((entry) => entry.id === preview.id);
+        const template = templates.find((entry) => entry.id === preview.id);
         if (!template) return null;
         const height = preview.width === 390 ? 720 : 900;
         const chip = (active: boolean) => ({
