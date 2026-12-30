@@ -162,10 +162,10 @@ export default function DashboardPage() {
             آخر {option} يوم
           </button>
         ))}
-        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 12, border: "none", background: "var(--primary)", color: "#fff", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
+        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير Sheets
         </button>
-        <button onClick={exportCsv} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "1px solid #00163A", background: "#fff", color: "#00163A", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
+        <button onClick={exportCsv} disabled={!orders?.length} style={{ padding: "6px 12px", borderRadius: 12, border: "1px solid var(--primary)", background: "#fff", color: "var(--primary)", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير CSV
         </button>
       </div>

@@ -876,7 +876,9 @@ const EO_CSS = `
 .eo-c-status { width: 128px; }
 .eo-c-ip { width: 78px; }
 .eo-c-date { width: 126px; }
-.eo-c-client { display: flex; gap: 8px; align-items: center; }
+/* The customer cell is a flex row so the phone and the name sit side by side. Scoped to the body:
+   on the header cell the same rule left the column short and put a gap beside its label. */
+.eo-table td.eo-c-client { display: flex; gap: 8px; align-items: center; }
 .eo-avatar { width: 30px; height: 30px; border-radius: 50%; background: rgba(14,164,79,0.1); color: #0EA44F; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
 .eo-client { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .eo-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
