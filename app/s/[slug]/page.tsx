@@ -26,8 +26,12 @@ async function storeFor(slug: string) {
   return (page.data as { id: string; workspace_id: string; headline: string | null; body?: { slug?: string; theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string } } } | null) ?? null;
 }
 
-export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
   const { slug } = await params;
+  // A look can be tried without publishing it: `?theme=impact` renders this store in that theme and
+  // writes nothing. A merchant comparing five looks should not have to publish each one to see it, and
+  // an unlisted theme name falls back to the page's own rather than to a blank page.
+  const preview = (await searchParams)?.theme ?? null;
   const found = await storeFor(slug);
   if (!found) return notFound();
   const store = found;
@@ -36,7 +40,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const brand = store.body?.facts?.brandName?.trim() || "المتجر";
   // The look this page chose. A page from before the choice existed wears Prestige, so nothing that is
   // already published changes appearance under the merchant.
-  const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
+  const theme = applyOverrides(themeById(preview ?? store.body?.theme), store.body?.themeOverrides);
   const sb = publicReader();
   const products = await sb
     .from("store_products")
@@ -50,16 +54,57 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} />
       <main style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
-        <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
-          <Eyebrow theme={theme}>المتجر</Eyebrow>
-          <h1 style={{ fontSize: `clamp(28px, 6vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "10px 0 0", maxWidth: 760 }}>
-            {store.headline ?? brand}
-          </h1>
-          <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>
-            {rows.length ? `${rows.length} منتج متاح · الدفع عند الاستلام · شحن لكل المحافظات` : "المنتجات هتظهر هنا أول ما تتزامن من المتجر."}
-          </p>
-          <TrustBadges theme={theme} />
-        </section>
+        {/* The opening screen. Each theme opens differently — stacked, split with the first product, or
+            a solid band — because a shopper decides in one screen whether this shop looks like the thing
+            they were told about, and five looks that differ only in colour are one look. */}
+        {theme.hero === "band" ? (
+          <section style={{ background: theme.ink, color: theme.accentInk, padding: `${sectionPad()}px ${theme.gutter}px`, marginInline: `-${theme.gutter}px` }}>
+            <div style={{ maxWidth: theme.maxWidth, margin: "0 auto" }}>
+              <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.accentInk, opacity: 0.75 }}>{brand}</span>
+              <h1 style={{ fontSize: `clamp(30px, 7vw, ${Math.round(theme.h1.size * 1.25)}px)`, lineHeight: 1.15, fontWeight: 800, letterSpacing: theme.h1.letter, margin: "12px 0 0", maxWidth: 820 }}>
+                {store.headline ?? brand}
+              </h1>
+              <p style={{ margin: "16px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, maxWidth: 640, color: theme.accentInk, opacity: 0.85 }}>
+                {rows.length ? `${rows.length} منتج متاح · الدفع عند الاستلام · شحن لكل المحافظات` : "المنتجات هتظهر هنا أول ما تتزامن من المتجر."}
+              </p>
+              <div style={{ marginTop: 18 }}>
+                <TrustBadges theme={theme} />
+              </div>
+            </div>
+          </section>
+        ) : theme.hero === "split" ? (
+          <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}`, display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "center" }}>
+            <div>
+              <Eyebrow theme={theme}>{brand}</Eyebrow>
+              <h1 style={{ fontSize: `clamp(28px, 6vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "10px 0 0" }}>
+                {store.headline ?? brand}
+              </h1>
+              <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 560 }}>
+                {rows.length ? `${rows.length} منتج متاح · الدفع عند الاستلام · شحن لكل المحافظات` : "المنتجات هتظهر هنا أول ما تتزامن من المتجر."}
+              </p>
+              <div style={{ marginTop: 16 }}>
+                <TrustBadges theme={theme} />
+              </div>
+            </div>
+            {rows[0]?.image_url ? (
+              <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: theme.grid.ratio, maxHeight: 420 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={rows[0].image_url} alt={rows[0].name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              </div>
+            ) : null}
+          </section>
+        ) : (
+          <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+            <Eyebrow theme={theme}>المتجر</Eyebrow>
+            <h1 style={{ fontSize: `clamp(28px, 6vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "10px 0 0", maxWidth: 760 }}>
+              {store.headline ?? brand}
+            </h1>
+            <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>
+              {rows.length ? `${rows.length} منتج متاح · الدفع عند الاستلام · شحن لكل المحافظات` : "المنتجات هتظهر هنا أول ما تتزامن من المتجر."}
+            </p>
+            <TrustBadges theme={theme} />
+          </section>
+        )}
 
         <section style={{ padding: sectionPad(true) }}>
           <Eyebrow theme={theme}>المنتجات</Eyebrow>

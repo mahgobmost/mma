@@ -34,6 +34,12 @@ export type StoreTheme = {
   body: { size: number; line: number };
   /** How the header sits: a hairline row, a solid band, or a centred wordmark with the nav under it. */
   header: "thin" | "band" | "centered";
+  /**
+   * How the top of the page opens: a stacked headline over the products, a split with the first product
+   * beside the words, or a solid band that carries the headline. This is the difference a shopper sees
+   * in the first screen, so two looks that differ only in colour read as one theme.
+   */
+  hero: "stacked" | "split" | "band";
   button: { radius: number; weight: number; transform: "uppercase" | "none" };
   /** The product tile: its picture ratio and the narrowest a column may get. */
   grid: { ratio: string; min: number };
@@ -66,6 +72,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 11, weight: 700, letter: "2px", transform: "uppercase" },
     body: { size: 15, line: 1.9 },
     header: "thin",
+    hero: "stacked",
     button: { radius: 2, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 240 },
   },
@@ -89,6 +96,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 11, weight: 800, letter: "1.5px", transform: "uppercase" },
     body: { size: 16, line: 1.7 },
     header: "band",
+    hero: "band",
     button: { radius: 0, weight: 800, transform: "uppercase" },
     grid: { ratio: "1 / 1", min: 260 },
   },
@@ -112,6 +120,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 12, weight: 700, letter: "1px", transform: "none" },
     body: { size: 15, line: 1.85 },
     header: "centered",
+    hero: "split",
     button: { radius: 10, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 230 },
   },
@@ -135,6 +144,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 12, weight: 600, letter: "0.5px", transform: "none" },
     body: { size: 15, line: 1.9 },
     header: "thin",
+    hero: "stacked",
     button: { radius: 999, weight: 700, transform: "none" },
     grid: { ratio: "1 / 1", min: 220 },
   },
@@ -158,6 +168,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     label: { size: 11, weight: 700, letter: "2.5px", transform: "uppercase" },
     body: { size: 15, line: 1.9 },
     header: "thin",
+    hero: "split",
     button: { radius: 4, weight: 700, transform: "none" },
     grid: { ratio: "4 / 5", min: 250 },
   },
