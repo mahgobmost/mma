@@ -503,6 +503,11 @@ export default function StudioPage() {
   const targetRef = useRef("");
   const firstAsk = useRef(true);
   const [saved, setSaved] = useState<string | null>(null);
+  // The line under the top bar: «فيه تعديلات مش محفوظة» until a save answers, then «اتحفظ · ٨:٤١»,
+  // or the reason it did not. A toast that lives three seconds is not an answer to «did it save?».
+  const [saveNote, setSaveNote] = useState<string | null>(null);
+  const lastSavedRef = useRef<string>("");
+  const [dirty, setDirty] = useState(false);
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; activity: string | null; options: Values }>>([]);
   const [tplName, setTplName] = useState("");
   const [tplMsg, setTplMsg] = useState<string | null>(null);
@@ -925,6 +930,14 @@ export default function StudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
 
+  // Any change to the settings or the copies is unsaved work, and the bar says so until a save
+  // answers. It compares the same string the save records, so it cannot disagree with itself.
+  useEffect(() => {
+    const now = JSON.stringify({ values, instances });
+    if (!lastSavedRef.current) lastSavedRef.current = now;
+    setDirty(now !== lastSavedRef.current);
+  }, [values, instances]);
+
   const commit = (next: Values) => {
     setHistory((h) => [...h.slice(-49), values]);
     setFuture([]);
@@ -1286,8 +1299,12 @@ export default function StudioPage() {
     } catch {
       /* a full quota costs the copies, never the page's own settings */
     }
-    setSaved(new Date().toLocaleTimeString("ar-EG"));
+    const stamp = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    setSaved(stamp);
+    lastSavedRef.current = JSON.stringify({ values, instances });
+    setSaveNote(`اتحفظ · ${stamp}`);
     if (!sourceId) {
+      setSaveNote(`اتحفظ في المتصفح · ${stamp} — الصفحة دي مش مربوطة بصف في الداتابيز`);
       showToast("اتحفظت في المتصفح بس — الصفحة دي مش مربوطة بصف في الداتابيز");
       return;
     }
@@ -1296,6 +1313,7 @@ export default function StudioPage() {
       const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token;
       if (!token) {
+        setSaveNote(`اتحفظ في المتصفح · ${stamp} — سجّلي دخول عشان يتحفظ على السيرفر`);
         showToast("اتحفظت في المتصفح بس — سجّلي دخول عشان تتحفظ على السيرفر");
         return;
       }
@@ -1306,11 +1324,15 @@ export default function StudioPage() {
       });
       const json = (await res.json()) as { ok?: boolean; message?: string; saved?: number };
       if (!res.ok || json.ok !== true) {
-        showToast(`اتحفظت في المتصفح بس — السيرفر رفض: ${json.message ?? res.status}`);
+        const why = json.message ?? String(res.status);
+        setSaveNote(`متحفظش على السيرفر — ${why} (محفوظ في المتصفح · ${stamp})`);
+        showToast(`اتحفظت في المتصفح بس — السيرفر رفض: ${why}`);
         return;
       }
+      setSaveNote(`اتحفظ على السيرفر وفي المتصفح · ${stamp}`);
       showToast("اتحفظت — على السيرفر وفي المتصفح");
     } catch (error) {
+      setSaveNote(`متحفظش على السيرفر — السيرفر مش رادّ (${String(error).slice(0, 60)})`);
       showToast(`اتحفظت في المتصفح بس — السيرفر مش رادّ (${String(error).slice(0, 60)})`);
     }
   };
@@ -1392,6 +1414,28 @@ export default function StudioPage() {
         <button type="button" onClick={() => save()} style={barButton("solid")}>
           حفظ
         </button>
+        {/* Undo and redo were in the code with no button anywhere: a control nobody can press is not a
+            feature. They sit beside save, and they say when there is nothing to go back to. */}
+        <button
+          type="button"
+          onClick={undo}
+          disabled={history.length === 0}
+          aria-label="تراجع"
+          title={history.length === 0 ? "مفيش خطوة ترجعيها" : `تراجع (${history.length})`}
+          style={{ ...barButton("outline"), opacity: history.length === 0 ? 0.5 : 1, cursor: history.length === 0 ? "default" : "pointer", padding: narrow ? "0 10px" : "0 14px" }}
+        >
+          ↶
+        </button>
+        <button
+          type="button"
+          onClick={redo}
+          disabled={future.length === 0}
+          aria-label="إعادة"
+          title={future.length === 0 ? "مفيش خطوة تعيديها" : `إعادة (${future.length})`}
+          style={{ ...barButton("outline"), opacity: future.length === 0 ? 0.5 : 1, cursor: future.length === 0 ? "default" : "pointer", padding: narrow ? "0 10px" : "0 14px" }}
+        >
+          ↷
+        </button>
         <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={barButton("outline")}>
           معاينة
         </a>
@@ -1428,6 +1472,25 @@ export default function StudioPage() {
           ))}
         </div>
       </header>
+      {/* The save line: dirty, saved at a time, or the reason it did not save. It never goes quiet. */}
+      <div
+        role="status"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          minHeight: 34,
+          padding: narrow ? "6px 12px" : "6px 24px",
+          background: dirty ? "#FFF7E6" : "var(--surface-card)",
+          borderBottom: "1px solid var(--border-hair)",
+          fontSize: 13,
+          color: dirty ? "var(--warning)" : "var(--text-muted)",
+          overflowWrap: "anywhere",
+        }}
+      >
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: dirty ? "var(--warning)" : "var(--success)", flexShrink: 0 }} />
+        <span>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
+      </div>
       {signedIn === false ? (
         <div
           role="status"
@@ -1460,6 +1523,36 @@ export default function StudioPage() {
             {sheetOpen ? "طيّ الإعدادات ▾" : "افتحي الإعدادات ▴"}
           </button>
         ) : null}
+        {/* Ordering was drag-only, and drag needs a hover: on a phone the ▲▼ bar under the section
+            never appeared, so the page order could not be changed at all. This list is the same
+            order with the same buttons, always on screen, at every width. */}
+        <div style={{ border: "1px solid var(--border-hair)", borderRadius: 12, padding: 10, marginBottom: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <strong style={{ fontSize: 13, color: "var(--text-primary)" }}>ترتيب الأقسام</strong>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{`${orderList().length} قسم`}</span>
+          </div>
+          <div style={{ display: "grid", gap: 4 }}>
+            {orderList().map((key, index, list) => {
+              const base = baseSection(key);
+              const label = BLOCK_BY_KEY[base]?.label ?? key;
+              const moveBtn = { width: 30, height: 30, display: "grid", placeItems: "center", border: "1px solid var(--border-hair)", background: "var(--surface-card)", color: "var(--text-secondary)", borderRadius: 8, fontSize: 13, cursor: "pointer", padding: 0 } as const;
+              return (
+                <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--surface-sunken)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "4px 6px" }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {label}
+                    {key.includes("#") ? " · نسخة" : ""}
+                  </span>
+                  <button type="button" aria-label={`تحريك ${label} لأعلى`} title="لأعلى" onClick={() => moveBlock(key, -1)} disabled={index === 0} style={{ ...moveBtn, opacity: index === 0 ? 0.45 : 1 }}>
+                    ▲
+                  </button>
+                  <button type="button" aria-label={`تحريك ${label} لأسفل`} title="لأسفل" onClick={() => moveBlock(key, 1)} disabled={index === list.length - 1} style={{ ...moveBtn, opacity: index === list.length - 1 ? 0.45 : 1 }}>
+                    ▼
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
         <div style={{ border: "1px solid var(--border-hair)", borderRadius: 12, padding: 10, marginBottom: 8, background: "var(--surface-sunken)" }}>
           <button type="button" onClick={() => setThemeOpen((was) => !was)} style={{ width: "100%", border: 0, background: "transparent", font: "inherit", fontWeight: 800, fontSize: 13, cursor: "pointer", textAlign: "right", padding: 0 }}>
             {themeOpen ? "نسخ الثيم ▾" : "نسخ الثيم ▸"}
