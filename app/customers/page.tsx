@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
@@ -38,10 +39,18 @@ type Customer = {
 // screen cannot disagree about what «cancelled» is called in Arabic.
 const CANCELLED = new Set(["cancelled", "canceled", "returned", "shipment_returned"]);
 
-function stateOf(raw: string): { label: string; tone: string } {
+function stateOf(raw: string): { label: string; key: string } {
   const state = orderStateOf(raw ?? "");
-  return { label: state.label, tone: state.tone };
+  return { label: state.label, key: state.key };
 }
+
+// The order states are named once in lib/orders/parity.ts; this only decides which kit tone carries
+// each one, so «تم إلغاء الطلب» is red here for the same reason it is red on /orders.
+const TONE: Record<string, "neutral" | "info" | "success" | "warning" | "error"> = {
+  new: "warning", confirmed: "success", preparing: "info", awaiting_shipment: "info", shipped: "info",
+  delivered: "success", cancelled: "error", shipment_returned: "error", return_requested: "warning",
+  returning: "warning", returned: "error",
+};
 
 function money(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ج.م`;
@@ -58,23 +67,19 @@ function day(iso: string): string {
 // One row per customer. Under 1100px it is a card that stacks; at 1100px and up the same seven cells
 // become columns so money, status and buttons line up down the page instead of drifting row to row.
 const CSS = `
-.cust-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.cust-row { background: #fff; border: 1px solid var(--hairline, #e8e7e4); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.cust-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.cust-row { background: var(--surface-card); border: 1px solid var(--border-hair); border-radius: var(--radius-card); padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
 .cust-name { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.cust-link { font-size: 15px; font-weight: 800; color: #1f3b2c; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cust-link { font-size: var(--text-sm); font-weight: var(--weight-title); color: var(--text-primary); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cust-link:hover { text-decoration: underline; }
-.cust-flag { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; border: 1px solid #f3c9c9; color: #b42318; background: #fdf2f2; }
-.cust-phone { font-size: 13px; color: #4b5563; text-align: start; }
-.cust-gov { font-size: 12px; color: #6b7280; }
-.cust-orders { font-size: 12px; color: #6b7280; }
-.cust-status { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; border: 1px solid var(--hairline, #e8e7e4); color: #4b5563; background: #f9fafb; }
-.cust-status-off { border-color: #f3c9c9; color: #b42318; background: #fdf2f2; }
-.cust-money { font-size: 14px; font-weight: 800; color: #1f3b2c; font-variant-numeric: tabular-nums; }
-.cust-actions { display: flex; gap: 8px; align-items: center; }
-.cust-actions a { font-size: 12px; font-weight: 700; color: #1f3b2c; border: 1px solid #d7e0d9; border-radius: 8px; padding: 6px 10px; text-decoration: none; }
-.cust-btn { font-size: 12px; font-weight: 700; color: #4b5563; background: #fff; border: 1px solid var(--hairline, #e8e7e4); border-radius: 8px; padding: 6px 10px; cursor: pointer; opacity: 1; }
-.cust-btn-danger { color: #b42318; border-color: #f3c9c9; }
-.cust-btn:disabled { cursor: default; opacity: 1; }
+.cust-phone { font-size: var(--text-13); color: var(--text-secondary); text-align: start; font-variant-numeric: tabular-nums; }
+.cust-gov, .cust-orders { font-size: var(--text-xs); color: var(--text-muted); }
+.cust-money { font-size: var(--text-sm); font-weight: var(--weight-title); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.cust-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cust-wa { font-size: var(--text-xs); font-weight: var(--weight-strong); color: var(--accent-text); background: var(--surface-card); border: 1px solid var(--border-default); border-radius: var(--radius-field); padding: 6px 12px; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.cust-wa:hover { border-color: var(--accent-line); }
+.cust-search { min-width: 0; width: 100%; max-width: 420px; box-sizing: border-box; border: 1px solid var(--border-default); border-radius: var(--radius-field); padding: 10px 12px; font-size: var(--text-sm); background: var(--surface-card); color: var(--text-primary); font-family: inherit; }
+.cust-search:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 @media (min-width: 1100px) {
   .cust-row { grid-template-columns: minmax(150px, 1.5fr) 120px 84px minmax(170px, 1.4fr) 150px 96px 176px; align-items: center; gap: 14px; }
   .cust-actions { justify-content: flex-end; }
@@ -202,28 +207,39 @@ export default function CustomersPage() {
   return (
     <Shell title="العملاء">
       <style>{CSS}</style>
-      <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, color: "#4b5563" }}>
-          <strong style={{ color: "#111111", fontSize: 15 }}>
-            {state === "loading" ? "بنقرا…" : state === "error" ? "قراية العملاء فشلت" : `${customers.length} عميل`}
-          </strong>
-          {state === "ready" ? (
-            <span>
-              · {repeat} عملاء متكررين · إجمالي {money(spentTotal)} من {orders.length} أوردر
-            </span>
-          ) : null}
-        </section>
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>{error}</p> : null}
+      <PageHeader
+        eyebrow="العملاء"
+        title="العملاء"
+        description="كل عميل برقم موبايله، عدد أوردراته، وإجمالي اللي دفعه — من الأوردرات نفسها، من غير سجل عميل مخترع."
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : state === "error" ? "القراية فشلت" : `${customers.length} عميل`}</Badge>
+          {state === "ready" ? <Badge tone="info">{repeat} عميل متكرر</Badge> : null}
+          {state === "ready" ? <Badge tone="success">{money(spentTotal)} إجمالي</Badge> : null}
+          {state === "ready" ? <Badge tone="neutral">{orders.length} أوردر</Badge> : null}
+        </div>
+
+        {state === "error" ? <Banner tone="error" title="قراية العملاء فشلت">{error}</Banner> : null}
 
         <input
+          className="cust-search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="دوّري باسم أو موبايل أو محافظة"
-          style={{ minWidth: 0, width: "100%", maxWidth: 420, boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 14 }}
+          aria-label="بحث عن عميل"
         />
 
         {state === "ready" && !customers.length ? (
-          <p style={{ fontSize: 14, color: "#4b5563" }}>مفيش أوردرات لسه — أول أوردر يظهر هنا كعميل.</p>
+          <EmptyState
+            title="مفيش عملاء لسه"
+            description="أول أوردر يتعمل على المتجر بيظهر هنا كعميل بنفس رقم الموبايل اللي اكتب في الشيك أوت."
+          />
+        ) : null}
+
+        {state === "ready" && customers.length > 0 && shown.length === 0 ? (
+          <EmptyState title="مفيش عميل بالبحث ده" description="جرّبي جزء من الاسم، أو رقم الموبايل، أو اسم المحافظة." />
         ) : null}
 
         {shown.length ? (
@@ -233,10 +249,10 @@ export default function CustomersPage() {
               const isBlocked = Boolean(blocked[key]);
               const last = row.lastStatus ? stateOf(row.lastStatus) : null;
               return (
-                <li key={row.phone} className="cust-row">
+                <li key={row.phone} className="cust-row" data-cust-row>
                   <div className="cust-name">
                     <Link href={`/customers/${row.phone}`} className="cust-link">{row.name}</Link>
-                    {isBlocked ? <span className="cust-flag">محظور</span> : null}
+                    {isBlocked ? <Badge tone="error">محظور</Badge> : null}
                   </div>
                   <div className="cust-phone" dir="ltr">{row.phone}</div>
                   <div className="cust-gov">{row.governorate}</div>
@@ -244,24 +260,38 @@ export default function CustomersPage() {
                     {row.orders} أوردر{row.cancelled ? ` · ${row.cancelled} ملغي` : ""} · آخر أوردر {day(row.lastAt)}
                   </div>
                   <div>
-                    <span className={`cust-status${last && CANCELLED.has(row.lastStatus.toLowerCase()) ? " cust-status-off" : ""}`}>
-                      آخر حالة: {last ? last.label : "مش مسجلة"}
-                    </span>
+                    {last ? (
+                      <Badge tone={TONE[last.key] ?? "neutral"}>{last.label}</Badge>
+                    ) : (
+                      <Badge tone="neutral">مش مسجلة</Badge>
+                    )}
                   </div>
                   <div className="cust-money">{money(row.spent)}</div>
                   <div className="cust-actions">
-                    <a href={`https://wa.me/2${row.phone.replace(/^0/, "")}`} target="_blank" rel="noreferrer">واتساب</a>
-                    <button type="button" onClick={() => void mark(row)} disabled={busy === row.phone} className={isBlocked ? "cust-btn" : "cust-btn cust-btn-danger"}>
-                      {busy === row.phone ? "…" : isBlocked ? "إلغاء الحظر" : "حظر"}
-                    </button>
+                    <a className="cust-wa" href={`https://wa.me/2${row.phone.replace(/^0/, "")}`} target="_blank" rel="noreferrer">واتساب</a>
+                    <Button
+                      size="sm"
+                      kind={isBlocked ? "secondary" : "destructive"}
+                      loading={busy === row.phone}
+                      onClick={() => void mark(row)}
+                    >
+                      {isBlocked ? "إلغاء الحظر" : "حظر"}
+                    </Button>
                   </div>
                 </li>
               );
             })}
           </ul>
         ) : null}
-        {notice ? <p style={{ fontSize: 13, fontWeight: 700, color: "#1f3b2c" }}>{notice}</p> : null}
-        {shown.length > 200 ? <p style={{ fontSize: 12, color: "#6b7280" }}>معروض أول ٢٠٠ — استخدمي البحث لتضييق القايمة.</p> : null}
+
+        {notice ? (
+          <Banner tone={notice.includes("فشل") || notice.includes("مااتحفظش") ? "error" : "success"} onClose={() => setNotice(null)}>
+            {notice}
+          </Banner>
+        ) : null}
+        {shown.length > 200 ? (
+          <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>معروض أول ٢٠٠ — استخدمي البحث لتضييق القايمة.</p>
+        ) : null}
       </div>
     </Shell>
   );
