@@ -140,8 +140,8 @@ export default function BuyForm({
         "الكمية",
         <input type="number" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ ...input, width: 90 }} />,
       )}
-      <div style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <div style={{ display: "grid", gap: 6, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
           <input
             value={coupon}
             onChange={(e) => setCoupon(e.target.value)}
