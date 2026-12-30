@@ -96,23 +96,26 @@ function TeamPage() {
           {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 
           <Card title="الأعضاء" description="تغيير الدور بيتحقق منه في الداتابيز نفسها — الصلاحية مش مكتوبة هنا.">
-            <Table<{ id: string; user_id: string; role_key: string; created_at: string }>
-              rows={members.map((member) => ({ id: member.user_id, ...member }))}
-              empty={<p style={{ margin: 0, padding: "var(--space-4)", fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء.</p>}
-              columns={[
-                { key: "user_id", label: "العضو", render: (row) => <span dir="ltr" style={{ fontSize: "var(--text-13)" }}>{row.user_id}</span> },
-                {
-                  key: "role_key",
-                  label: "الدور",
-                  width: 220,
-                  render: (row) => (
+            {members.length === 0 ? (
+              <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء.</p>
+            ) : (
+              <div className="team-list">
+                {members.map((member) => (
+                  <div key={member.user_id} className="team-row">
+                    <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", fontWeight: 600 }}>عضو</span>
+                      <span dir="ltr" title={member.user_id} style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                        {member.user_id.slice(0, 8)}…
+                      </span>
+                    </div>
                     <select
-                      value={row.role_key}
+                      value={member.role_key}
                       disabled={!canManage}
-                      onChange={(event) => void setRole(row, event.target.value)}
+                      onChange={(event) => void setRole(member, event.target.value)}
+                      aria-label="الدور"
                       style={{
                         width: "100%",
-                        height: 34,
+                        height: 36,
                         borderRadius: "var(--radius-field)",
                         border: "1px solid var(--border-default)",
                         background: canManage ? "var(--surface-card)" : "var(--surface-sunken)",
@@ -127,20 +130,13 @@ function TeamPage() {
                         <option key={role.key} value={role.key}>{role.label}</option>
                       ))}
                     </select>
-                  ),
-                },
-                {
-                  key: "created_at",
-                  label: "من",
-                  width: 140,
-                  render: (row) => (
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                      {new Date(row.created_at).toLocaleDateString("ar-EG")}
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end", whiteSpace: "nowrap" }}>
+                      من {new Date(member.created_at).toLocaleDateString("ar-EG")}
                     </span>
-                  ),
-                },
-              ]}
-            />
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           <Card title="الأدوار وصلاحياتها" description="المصفوفة من جدول الصلاحيات نفسه، مش مكتوبة هنا.">

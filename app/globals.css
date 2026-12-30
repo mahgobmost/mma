@@ -1013,3 +1013,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   .kit-hero, .kit-toolbar, .eo-d-grid { display: none !important; }
   .eo-d-print { display: block; }
 }
+
+/* Team members: a row that keeps its three parts on a desk and stacks on a phone. */
+.team-list { display: grid; gap: var(--space-2); }
+.team-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px 130px; gap: var(--space-3); align-items: center; padding: 12px 14px; border: 1px solid var(--border-hair); border-radius: var(--radius-field); background: var(--surface-card); }
+.team-row + .team-row { margin-top: 0; }
+@media (max-width: 640px) {
+  .team-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .team-row > span:last-child { text-align: start; }
+}
