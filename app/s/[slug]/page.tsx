@@ -18,6 +18,7 @@ import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
 import { StoreSections } from "../../../components/store/sections";
+import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
 import { ProductImage } from "../../../components/store/product-image";
 import { QuickAdd } from "../../../components/store/quick-add";
@@ -175,7 +176,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           "No account needed",
         ]}
       />
-      <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} />
+      <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
       <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );

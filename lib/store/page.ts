@@ -18,6 +18,8 @@ export type StoreBody = {
   options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact; menu?: unknown };
   policies?: Record<string, unknown>;
   pages?: Record<string, unknown>;
+  /** The merchant's own section order; see lib/store/page-sections. */
+  sections?: unknown;
 };
 
 export type StorePageData = {
