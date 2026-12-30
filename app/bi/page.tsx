@@ -176,7 +176,11 @@ function BiPage() {
               <div className="kit-tiles">
                 <Tile label="مقاييس متقاسة" value={String(metrics.length - gaps.length)} hint={`من ${metrics.length} في الكتالوج`} tone={gaps.length === 0 ? "ok" : undefined} />
                 <Tile label="أوردرات في الفترة" value={String(orders.length)} hint="آخر ٩٠ يوم" />
-                <Tile label="أرقام المنتج والحملات" value={projectId ? "مقروءة" : "مش مقروءة"} hint={projectId ? "من البراند برين" : "افتحي الشاشة بـ?id=<project>"} tone={projectId ? "ok" : "warn"} />
+                {/* Only when the screen was opened on a project. Otherwise this tile said «مش مقروءة»
+                    and «?id=<project>» — a query string shown to the merchant as if it were a result. */}
+                {projectId ? (
+                  <Tile label="منتجات وحملات" value={`${products.length} · ${campaigns.length}`} hint="من البراند برين" tone="ok" />
+                ) : null}
               </div>
 
               <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">

@@ -95,7 +95,7 @@ function Approvals() {
           </div>
         ) : (
           <div className="card overflow-hidden">
-            <table className="table">
+            <div className="table-scroll"><table className="table">
               <thead>
                 <tr>
                   <th>النوع</th>
@@ -121,7 +121,7 @@ function Approvals() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </section>

@@ -1051,3 +1051,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .kit-card { min-width: 0; }
 .kit-tiles strong, .kit-tiles span { overflow-wrap: anywhere; }
+
+/* A wide table on a phone scrolls inside its card instead of being cut off at the edge:
+   /approvals measured 368 in 356 and the last column could not be reached at all. */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* A direct child of the shell's main box that is 100% wide plus its own border used to add 3px to
+   the page (/run measured 393 in 390). The child keeps its box; the page keeps its width. */
+.kit-main > * { min-width: 0; max-width: 100%; }
