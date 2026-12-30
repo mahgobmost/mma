@@ -98,7 +98,7 @@ export async function POST(request: Request) {
   const sectionCss = Object.fromEntries(
     Object.entries((body.options ?? {}) as Record<string, unknown>)
       .filter(([key, value]) => key.startsWith("css_") && typeof value === "string" && value.trim().length > 0)
-      .map(([key, value]) => [key.slice(4).trim(), value as string])
+      .map(([key, value]): [string, string] => [key.slice(4).trim(), value as string])
       .filter(([section]) => section.length > 0),
   );
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), {
