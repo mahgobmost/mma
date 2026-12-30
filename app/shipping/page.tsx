@@ -91,15 +91,30 @@ export default function ShippingPage() {
       const rate = readRate(draft[gov] ?? "");
       if (rate !== null) shipping[gov] = rate;
     });
-    const body: Body = { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping } };
-    const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id);
-    if (write.error) {
-      setNote(`الحفظ فشل: ${write.error.message}`);
+    // The write goes through the server, which merges the one key this screen owns into the page's body
+    // and reads it back to prove the slug survived. A direct update from here would replace the whole
+    // body — the mistake that took the storefront down once — and would report success even when the
+    // database refused it.
+    const session = await supabase().auth.getSession();
+    const token = session.data.session?.access_token ?? "";
+    if (!token) {
+      setNote("الجلسة انتهت — سجّلي دخول تاني.");
       setBusy(false);
       return;
     }
-    setPage({ ...page, body });
-    setNote(`اتحفظ ${Object.keys(shipping).length} محافظة — المتجر بيقرا الأسعار دي على طول.`);
+    const response = await fetch("/api/store/shipping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ pageId: page.id, rates: shipping }),
+    });
+    const data = (await response.json()) as { ok?: boolean; message?: string; saved?: number };
+    if (!response.ok || data.ok !== true) {
+      setNote(`الحفظ فشل: ${data.message ?? "الخادم رفض التعديل."}`);
+      setBusy(false);
+      return;
+    }
+    setPage({ ...page, body: { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping } } });
+    setNote(`اتحفظ ${data.saved ?? Object.keys(shipping).length} محافظة — المتجر بيقرا الأسعار دي على طول.`);
     setBusy(false);
   };
 

@@ -1,0 +1,76 @@
+// Shipping rates, written the only way a JSONB column may be written: read the row, merge the one key
+// this screen owns, write the whole body back, and then read it again to prove the page still has its
+// slug and did not shrink.
+//
+// The reason is a mistake already made once: a partial PATCH to a jsonb column replaces the value
+// wholesale, so sending `{options:{shipping:…}}` deletes the slug, the theme and the sections with it
+// and the storefront stops resolving. Nothing here trusts the write to have done what it was asked:
+// every failure — no membership, no rows matched, a body that lost its slug, a body shorter than the
+// one it replaced — comes back as a visible error instead of a screen that says «اتحفظ».
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+
+export const dynamic = "force-dynamic";
+
+type Body = { pageId?: string; rates?: Record<string, number> };
+
+type PageRow = { id: string; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "Supabase مش متظبط." }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+
+  let body: Body;
+  try {
+    body = (await request.json()) as Body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body", message: "الجسم مش JSON." }, { status: 400 });
+  }
+  const pageId = String(body.pageId ?? "").trim();
+  const rates = body.rates ?? {};
+  if (!pageId) return NextResponse.json({ ok: false, code: "missing_page", message: "مفيش صفحة محددة." }, { status: 400 });
+  const clean: Record<string, number> = {};
+  const bad = Object.entries(rates).find(([, value]) => !Number.isFinite(value) || Number(value) < 0);
+  if (bad) return NextResponse.json({ ok: false, code: "bad_rate", message: `سعر «${bad[0]}» مش رقم صحيح.` }, { status: 400 });
+  Object.entries(rates).forEach(([governorate, value]) => {
+    clean[governorate] = Math.round(Number(value));
+  });
+
+  // The write runs under the caller's own token: the database's membership policy decides whether they
+  // may, and this route carries no service key and widens nobody's rights.
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const read = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  const row = read.data as PageRow | null;
+  if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
+
+  const before = row.body ?? {};
+  const beforeText = JSON.stringify(before);
+  const nextBody = { ...before, options: { ...(before.options ?? {}), shipping: clean } };
+  if (!nextBody.slug) {
+    return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
+  }
+  const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", pageId).select("id,body");
+  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: write.error.message }, { status: 400 });
+  const written = (write.data ?? []) as PageRow[];
+  if (!written.length) {
+    return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّل الصفحة دي — الحفظ اترفض." }, { status: 403 });
+  }
+
+  // Read it back from the database, not from what was sent: the check is on the stored row.
+  const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
+  const afterText = JSON.stringify(after ?? {});
+  const stored = ((after?.options ?? {}) as { shipping?: Record<string, number> }).shipping ?? {};
+  const missing = Object.entries(clean).filter(([governorate, value]) => stored[governorate] !== value);
+  if (!after?.slug || afterText.length < beforeText.length || missing.length) {
+    return NextResponse.json(
+      { ok: false, code: "verify_failed", message: `الحفظ مش مضمون: ${missing.length ? `سعر ${missing[0]?.[0]} ماتخزنش` : "الصفحة فقدت الـslug أو صغرت"}.` },
+      { status: 409 },
+    );
+  }
+  return NextResponse.json({ ok: true, saved: Object.keys(clean).length, slug: after.slug, bodyLength: afterText.length });
+}
