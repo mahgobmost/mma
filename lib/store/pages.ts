@@ -53,7 +53,7 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   if (contact.phone) lines.push(`موبايل: ${contact.phone}`);
   if (contact.whatsapp) lines.push(`واتساب: ${contact.whatsapp}`);
   if (!lines.length) {
-    lines.push("المتجر لسه مضافش رقم تواصل — تقدر تضيفه من لوحة التحكم في «صفحات المتجر».");
+    lines.push("المتجر لسه مضافش رقم تواصل. أول ما يضيفه هيظهر هنا.");
   }
   lines.push("بنجاوب على الأسئلة عن المنتجات والأوردرات في مواعيد العمل.");
   return lines.join("\n\n");

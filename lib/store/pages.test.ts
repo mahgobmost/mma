@@ -26,6 +26,7 @@ describe("store pages", () => {
     const text = storePageText("contact", null, ctx);
     expect(text).not.toMatch(/01\d{9}/);
     expect(text).toContain("لسه مضافش رقم");
+    expect(text).not.toMatch(/لوحة التحكم/);
     const withPhone = storePageText("contact", null, { ...ctx, contact: { phone: "01000000000" } });
     expect(withPhone).toContain("01000000000");
   });
