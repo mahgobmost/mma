@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
+import { normalizePhone } from "@/lib/orders/blocklist";
 
 type OrderRow = {
   id: string;
@@ -82,7 +83,10 @@ export default function CustomersPage() {
       const marks = await supabase().from("blocked_phones").select("phone");
       if (!marks.error) {
         const map: Record<string, boolean> = {};
-        for (const row of (marks.data ?? []) as { phone: string }[]) map[row.phone] = true;
+        // The blocklist stores the number the way the block route normalises it (`1000000099`), while
+        // an order carries what the customer typed (`0100000099`). Comparing the raw strings made the
+        // pill never come back after a reload — the write landed and the screen said otherwise.
+        for (const row of (marks.data ?? []) as { phone: string }[]) map[normalizePhone(row.phone)] = true;
         setBlocked(map);
       }
     })();
@@ -127,7 +131,8 @@ export default function CustomersPage() {
   // Blocking is about the number, so the route is handed the customer's newest order and it resolves
   // the phone from the row itself — this screen never types a phone into a write.
   const mark = async (row: Customer) => {
-    const next = !blocked[row.phone];
+    const key = normalizePhone(row.phone);
+    const next = !blocked[key];
     if (!next && !window.confirm(`أشيل الحظر عن ${row.phone}؟`)) return;
     if (next && !window.confirm(`أحظر ${row.phone}؟ الأوردرات الجديدة من الرقم ده هتتعلّم محظورة.`)) return;
     setBusy(row.phone);
@@ -146,8 +151,8 @@ export default function CustomersPage() {
       }
       setBlocked((prev) => {
         const copy = { ...prev };
-        if (next) copy[row.phone] = true;
-        else delete copy[row.phone];
+        if (next) copy[key] = true;
+        else delete copy[key];
         return copy;
       });
       setNotice(next ? `الرقم ${row.phone} اتحظر.` : `الحظر اتشال عن ${row.phone}.`);
@@ -213,7 +218,7 @@ export default function CustomersPage() {
                 >
                   آخر حالة: {row.lastStatus ? stateOf(row.lastStatus).label : "مش مسجلة"}
                 </span>
-                {blocked[row.phone] ? (
+                {blocked[normalizePhone(row.phone)] ? (
                   <span style={{ fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "3px 9px", border: "1px solid #f3c9c9", color: "#b42318", background: "#fdf2f2" }}>
                     محظور
                   </span>
@@ -232,9 +237,9 @@ export default function CustomersPage() {
                     type="button"
                     onClick={() => void mark(row)}
                     disabled={busy === row.phone}
-                    style={{ fontSize: 12, fontWeight: 700, color: blocked[row.phone] ? "#4b5563" : "#b42318", background: "#fff", border: `1px solid ${blocked[row.phone] ? "#e5e7eb" : "#f3c9c9"}`, borderRadius: 8, padding: "6px 10px", cursor: busy === row.phone ? "default" : "pointer", opacity: 1 }}
+                    style={{ fontSize: 12, fontWeight: 700, color: blocked[normalizePhone(row.phone)] ? "#4b5563" : "#b42318", background: "#fff", border: `1px solid ${blocked[normalizePhone(row.phone)] ? "#e5e7eb" : "#f3c9c9"}`, borderRadius: 8, padding: "6px 10px", cursor: busy === row.phone ? "default" : "pointer", opacity: 1 }}
                   >
-                    {busy === row.phone ? "…" : blocked[row.phone] ? "إلغاء الحظر" : "حظر"}
+                    {busy === row.phone ? "…" : blocked[normalizePhone(row.phone)] ? "إلغاء الحظر" : "حظر"}
                   </button>
                 </span>
               </li>
