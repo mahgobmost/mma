@@ -14,6 +14,7 @@ import { sectionPad } from "../../../../../lib/store/themes";
 import { storePage } from "../../../../../lib/store/page";
 import { egp, shownPrice } from "../../../../../lib/store/money";
 import { StoreFrame, StorePageTitle } from "../../../../../components/store/frame";
+import { ProductImage } from "../../../../../components/store/product-image";
 import { StoreNotFound } from "../../../../../components/store/not-found";
 
 export const dynamic = "force-dynamic";
@@ -121,26 +122,10 @@ export default async function CollectionPage({
           })}
         </nav>
       ) : null}
-      <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
+      <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
         {rows.map((product) => (
           <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}>
-            {product.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={product.image_url} alt={product.name} style={{ width: "100%", aspectRatio: theme.grid.ratio, objectFit: "cover", display: "block" }} />
-            ) : (
-              // No photo yet is a real state, not a hole: the card keeps its shape and shows the shop's
-              // own mark in the theme's colours until a picture is uploaded.
-              <span
-                aria-hidden="true"
-                data-card-placeholder
-                style={{ width: "100%", aspectRatio: "4 / 5", background: theme.paper, display: "grid", placeItems: "center", color: theme.muted, border: `1px dashed ${theme.line}` }}
-              >
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.45 }}>
-                          <path d="M5.5 8h13l-1.1 11.2a1.8 1.8 0 0 1-1.8 1.6H8.4a1.8 1.8 0 0 1-1.8-1.6Z" />
-                          <path d="M9 8V6.4a3 3 0 0 1 6 0V8" />
-                        </svg>
-              </span>
-            )}
+            <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
               <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>

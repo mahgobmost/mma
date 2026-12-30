@@ -15,6 +15,7 @@ import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
 import { ReviewForm } from "../../../../../components/store/review-form";
+import { ProductImage } from "../../../../../components/store/product-image";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
@@ -211,11 +212,8 @@ export default async function ProductPage({
 
         <section style={{ display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", padding: `0 0 ${sectionPad(true)}`, alignItems: "center" }}>
           <div>
-            <div style={{ border: `1px solid ${theme.line}`, background: theme.card, borderRadius: theme.radius, overflow: "hidden", aspectRatio: "1 / 1" }}>
-              {images[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={images[0]} alt={row.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-              ) : null}
+            <div style={{ border: `1px solid ${theme.line}`, background: theme.card, borderRadius: theme.radius, overflow: "hidden" }}>
+              <ProductImage src={images[0] ?? null} name={row.name} theme={theme} ratio="1 / 1" alt={row.name} />
             </div>
             {images.length > 1 ? (
               <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gridTemplateColumns: `repeat(${Math.min(images.length, 5)}, 1fr)`, gap: 8 }}>
@@ -328,12 +326,7 @@ export default async function ProductPage({
                 return (
                   <li key={item.id} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, overflow: "hidden" }}>
                     <Link href={storePath(slug, `p/${item.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                      <div style={{ aspectRatio: "1 / 1", background: theme.paper }}>
-                        {item.image_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.image_url} alt={item.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                        ) : null}
-                      </div>
+                      <ProductImage src={item.image_url} name={item.name} theme={theme} ratio="1 / 1" />
                       <div style={{ padding: 10, display: "grid", gap: 4 }}>
                         <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink, lineHeight: 1.5 }}>{item.name}</span>
                         <span style={{ fontSize: 13, color: theme.muted }}>{itemPrice === null ? "السعر مش مسجّل" : egp(itemPrice, item.currency ?? currency)}</span>

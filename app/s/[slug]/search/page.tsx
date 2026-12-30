@@ -12,6 +12,7 @@ import { storePath } from "../../../../lib/store/slice";
 import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
 import { egp, shownPrice } from "../../../../lib/store/money";
+import { ProductImage } from "../../../../components/store/product-image";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
 
 export const dynamic = "force-dynamic";
@@ -95,19 +96,14 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
       ) : null}
 
       {rows.length ? (
-        <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
+        <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
           {rows.map((product) => (
             <Link
               key={product.id}
               href={storePath(slug, `p/${product.id}`)}
               style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.card, display: "grid", boxShadow: theme.shadow }}
             >
-              {product.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={product.image_url} alt={product.name} style={{ width: "100%", aspectRatio: theme.grid.ratio, objectFit: "cover", display: "block" }} />
-              ) : (
-                <span style={{ width: "100%", aspectRatio: theme.grid.ratio, background: theme.line, display: "block" }} />
-              )}
+              <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
               <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
                 <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
                 <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>

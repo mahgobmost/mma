@@ -18,6 +18,7 @@ import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
 import { StoreSections } from "../../../components/store/sections";
+import { ProductImage } from "../../../components/store/product-image";
 import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
@@ -104,26 +105,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             {rows.map((product) => (
               <li key={product.id} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }}>
                 <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                  <div style={{ aspectRatio: theme.grid.ratio, overflow: "hidden", background: theme.paper, borderRadius: `${theme.radius}px ${theme.radius}px 0 0` }}>
-                    {product.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={product.image_url} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
-                    ) : (
-                      // A product with no photo yet is a real product, and an empty rectangle reads as a
-                      // broken page. The card shows the shop's own mark instead: quiet, in the theme's
-                      // colours, and it disappears the moment a picture is uploaded.
-                      <div
-                        aria-hidden="true"
-                        data-card-placeholder
-                        style={{ width: "100%", height: "100%", aspectRatio: "4 / 5", display: "grid", placeItems: "center", background: theme.paper, color: theme.muted, border: `1px dashed ${theme.line}` }}
-                      >
-                        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.45 }}>
-                          <path d="M5.5 8h13l-1.1 11.2a1.8 1.8 0 0 1-1.8 1.6H8.4a1.8 1.8 0 0 1-1.8-1.6Z" />
-                          <path d="M9 8V6.4a3 3 0 0 1 6 0V8" />
-                        </svg>
-                      </div>
-                    )}
-                  </div>
+                  <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius={`${theme.radius}px ${theme.radius}px 0 0`} />
                   <div style={{ padding: "14px 14px 16px" }}>
                     <strong style={{ display: "block", fontSize: 15, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
                     <span style={{ display: "block", marginTop: 8, fontSize: 15, fontWeight: 700, color: theme.accent }}>

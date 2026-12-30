@@ -258,6 +258,11 @@ export default function ThemesPage() {
           </Card>
         ) : null}
         {note ? <Banner tone={note.startsWith("الحفظ فشل") || note.startsWith("القالب ماتطبقش") || note.startsWith("قراية") ? "error" : "success"}>{note}</Banner> : null}
+        {note && note.startsWith("الثيم بقى") && page?.slug ? (
+          <a href={`/s/${page.slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none", justifySelf: "start" }}>
+            <Button size="sm">شوف المتجر ↗</Button>
+          </a>
+        ) : null}
 
         {state === "ready" ? (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
@@ -265,7 +270,19 @@ export default function ThemesPage() {
               const theme = THEMES[id];
               const active = id === chosen;
               return (
-                <li key={id} style={{ background: "var(--surface-card)", border: `1px solid ${active ? theme.accent : "var(--border-hair)"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none" }}>
+                <li
+                  key={id}
+                  // The card is the button too: a merchant who presses the picture expects the theme, and a
+                  // press on the theme she already has says so instead of doing nothing.
+                  onClick={() => {
+                    if (active) {
+                      setNote(`«${theme.name}» هو الثيم الشغال دلوقتي — مفيش حاجة هتتغير.`);
+                      return;
+                    }
+                    void use(id);
+                  }}
+                  style={{ background: "var(--surface-card)", border: `1px solid ${active ? theme.accent : "var(--border-hair)"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none", cursor: active ? "default" : "pointer" }}
+                >
                   <ThemePreview theme={theme} brand={brand} />
                   <div style={{ padding: "12px 14px 14px", display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
