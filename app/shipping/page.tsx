@@ -21,7 +21,7 @@ const GOVERNORATES = [
   "الوادي الجديد", "مطروح",
 ];
 
-type Body = { options?: { shipping?: Record<string, number>; [key: string]: unknown }; [key: string]: unknown };
+type Body = { slug?: string; options?: { shipping?: Record<string, number>; [key: string]: unknown }; [key: string]: unknown };
 type Page = { id: string; headline: string | null; body?: Body };
 
 const FIELD: CSSProperties = { minWidth: 0, width: 76, boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: 8, padding: "7px 8px", fontSize: 13, textAlign: "center" };
@@ -59,7 +59,10 @@ export default function ShippingPage() {
         return;
       }
       const pages = (read.data ?? []) as Page[];
-      const withRates = pages.find((row) => Object.values(row.body?.options?.shipping ?? {}).some((value) => Number.isFinite(value)));
+      // Only a page that has a slug is a page a customer can reach: a generated draft carrying rates is
+      // not the storefront, and editing it would change a number nobody is charged while the real page
+      // kept the old one. So the screen edits the newest page that both has rates and is live.
+      const withRates = pages.find((row) => Boolean(row.body?.slug) && Object.values(row.body?.options?.shipping ?? {}).some((value) => Number.isFinite(value)));
       const chosen = withRates ?? pages[0] ?? null;
       setPage(chosen);
       const shipping = chosen?.body?.options?.shipping ?? {};
