@@ -31,6 +31,13 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
         { href: storePath(slug, "pages/faq"), label: "FAQ" },
         ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
       ];
+  const pages = [
+    { href: storePath(slug, "pages/about"), label: "About us" },
+    { href: storePath(slug, "pages/faq"), label: "FAQ" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
+    { href: storePath(slug, "track"), label: "Track order" },
+    { href: storePath(slug, "orders"), label: "My orders" },
+  ];
   return (
     <footer className="st-footer" id="contact">
       <div className="st-footer-in">
@@ -42,7 +49,9 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
         </div>
         <div className="st-footer-col">
           <h4>Shop</h4>
-          {shop.map((item) => (
+          {/* Every page the shop has, reachable from the foot of every page. A merchant's own menu
+              decides the order at the top, but no page may be stranded because she did not list it. */}
+          {[...shop, ...pages.filter((page) => !shop.some((item) => item.href === page.href))].map((item) => (
             <Link key={item.href} href={item.href}>{item.label}</Link>
           ))}
         </div>
