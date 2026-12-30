@@ -52,7 +52,9 @@ export default function ShippingPage() {
         .from("landing_pages")
         .select("id,headline,body")
         .order("created_at", { ascending: false })
-        .limit(5);
+        // Enough to reach the published store page: it is not always among the newest few, and a screen
+        // that edits a draft would change a number nobody is charged.
+        .limit(60);
       if (read.error) {
         setError(read.error.message);
         setState("error");
