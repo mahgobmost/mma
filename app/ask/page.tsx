@@ -11,6 +11,25 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui/kit";
 
+/** What a stored value says when it is not a string: words, not a serialised object. */
+function readableValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return toArabicDigits(String(value));
+  if (Array.isArray(value)) {
+    const parts = value
+      .map((item) =>
+        item && typeof item === "object"
+          ? Object.values(item as Record<string, unknown>).filter((v) => v !== null && v !== undefined && v !== "").slice(0, 3).join(" — ")
+          : readableValue(item),
+      )
+      .filter(Boolean);
+    return parts.length ? `${toArabicDigits(String(parts.length))} بند: ${parts.slice(0, 3).join(" · ")}` : "مفيش بنود";
+  }
+  const entries = Object.values(value as Record<string, unknown>).filter((v) => v !== null && v !== undefined && v !== "");
+  return entries.length ? entries.slice(0, 4).map((v) => readableValue(v)).filter(Boolean).join(" · ") : "";
+}
+
 type Row = { field: string; value: string; tag: string; source: string | null; reason: string | null };
 
 function Generate() {
@@ -40,7 +59,7 @@ function Generate() {
     if (readError) { setError(readError.message); setLoading(false); return; }
     setRows(((data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string; source: string | null }>).map((r) => ({
       field: `${r.section_key}.${r.field_key}`,
-      value: typeof r.value === "string" ? r.value : r.value === null ? "" : JSON.stringify(r.value),
+      value: readableValue(r.value),
       tag: r.tag,
       source: r.source,
       reason: null,

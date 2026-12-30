@@ -81,7 +81,7 @@ function Playground() {
             <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
               <Textarea label="البرومت" value={prompt} onChange={setPrompt} rows={6} placeholder="اكتب البرومت هنا…" required />
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
-                <Input label="الوكيل" value={agentKey} onChange={setAgentKey} placeholder="agent_15" help="اختياري — لو عايز النداء يتحسب على وكيل معيّن." />
+                <Input label="الوكيل" value={agentKey} onChange={setAgentKey} placeholder="سيبه فاضي" help="اختياري — كود الوكيل زي ما هو في مكتبة الوكلاء، لو عايز النداء يتحسب على وكيل معيّن." />
                 <Button onClick={() => void run()} loading={busy} disabled={!prompt.trim()} full>شغّل</Button>
               </div>
             </div>
