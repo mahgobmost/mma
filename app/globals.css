@@ -796,9 +796,6 @@ select.field-input { padding-inline-end: 28px; }
    far side of a 390 screen for a lone button is the one thing that header should not ask. */
 @media (max-width: 640px) {
   .kit-page-actions { width: 100%; }
-  .kit-page-actions > * { flex: 1 1 100%; display: block; }
-  .kit-page-actions > * > button,
-  .kit-page-actions > button { width: 100%; }
 }
 
 /* The shipping rate box: an empty governorate is not an error, so its placeholder is muted, never red,
@@ -817,7 +814,7 @@ select.field-input { padding-inline-end: 28px; }
   justify-content: flex-start;
   gap: 20px;
   flex-wrap: wrap;
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-4);
   padding: var(--space-6) var(--space-6) var(--space-5);
   border: 1px solid var(--border-hair);
   border-radius: var(--radius-card);
@@ -838,6 +835,11 @@ select.field-input { padding-inline-end: 28px; }
   background: linear-gradient(180deg, var(--accent-solid), var(--accent-solid) 55%, transparent 100%);
 }
 .kit-hero-copy { display: grid; gap: 8px; min-width: 0; flex: 0 1 auto; }
+.kit-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--space-5); }
+@media (max-width: 640px) {
+  .kit-toolbar > * { flex: 1 1 calc(50% - 4px); }
+  .kit-toolbar > * > button, .kit-toolbar > button { width: 100%; }
+}
 .kit-hero-eyebrow {
   display: inline-flex;
   align-items: center;

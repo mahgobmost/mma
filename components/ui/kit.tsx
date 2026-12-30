@@ -281,21 +281,19 @@ export function Card({
 }
 
 export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: ReactNode; eyebrow?: string }) {
+  // The hero carries the name of the screen and one line of what it is. Anything you can press sits
+  // in a toolbar under it, so a phone never gets a hero that is mostly buttons.
   return (
-    <header className="kit-hero">
-      <div className="kit-hero-copy">
-        {eyebrow ? <span className="kit-hero-eyebrow">{eyebrow}</span> : null}
-        <h1 className="kit-hero-title">{title}</h1>
-        {description ? <p className="kit-hero-desc">{description}</p> : null}
-      </div>
-      {actions ? (
-        <div className="kit-page-actions">
-          {/* The phone rule lives in globals.css: a <style> element inside the page body rendered as
-              visible text on the orders screen, so the stylesheet owns it. */}
-          {actions}
+    <>
+      <header className="kit-hero">
+        <div className="kit-hero-copy">
+          {eyebrow ? <span className="kit-hero-eyebrow">{eyebrow}</span> : null}
+          <h1 className="kit-hero-title">{title}</h1>
+          {description ? <p className="kit-hero-desc">{description}</p> : null}
         </div>
-      ) : null}
-    </header>
+      </header>
+      {actions ? <div className="kit-toolbar">{actions}</div> : null}
+    </>
   );
 }
 
