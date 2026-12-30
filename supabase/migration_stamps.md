@@ -69,3 +69,7 @@ found the migration's own object. A row with no probe says so instead of assumin
 | 0041 | `0041_hook_templates.sql` | `rollbacks/0041_hook_templates.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٢٥ ١٨:١٢ | `hook_templates` + `vocab_values` موجودين · RLS مفعّل وسياسة لكل جدول · **١٦٤٢٠ قالب** في الجدول (اللي فيهم slots من ٥٧٦٠٠) · **٤٧٩ قيمة مفردات** في ٩ صناديق · التحميل من `public/library`/الملف عبر REST بدفعات ٤٠٠ · snapshot قبل التطبيق: `supabase/snapshots/2026-12-25-before-0041.json` |
 
 > **التالي:** أول رقم حر بعد `0041` هو **`0042`**. (`0040` مكتوب وجاهز ومش مطبّق — `hook_library` للصفوف المرجعية.)
+
+| 0095 | `0095_order_amount_parts.sql` | `rollbacks/0095_order_amount_parts.sql` | متحقق · مطبّق ٢٠٢٦-١٢-٣٠ ١٠:٤٣ | `landing_orders` + عمودين: `quantity integer` و `unit_price numeric(12,2)` — الاتنين nullable وبلا default · الفحص على اللايف بعد التطبيق: `orders_total` ١٩ · `qty_set` ٠ (مفيش صف اتغيّر) · sha256 `78425fde2138036aeabe291e6723a7f92aaaf0f8fa9c210e5f1701072149ee03` · snapshot قبل التطبيق: مفيش — إضافة أعمدة nullable بس، صفر كتابة على صفوف موجودة |
+
+> **التالي:** أول رقم حر بعد `0095` هو **`0096`**. (الصفوف `0042`–`0094` ناقصة من الليدجر ده — الميجريشنات دي مطبّقة بس مش مسجّلة هنا؛ يتسجلوا في بند لوحده.)
