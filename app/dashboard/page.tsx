@@ -162,7 +162,7 @@ export default function DashboardPage() {
             آخر {option} يوم
           </button>
         ))}
-        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "none", background: "#0b7a3b", color: "#fff", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
+        <button onClick={() => void exportSheet()} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 12, border: "none", background: "var(--primary)", color: "#fff", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
           تصدير Sheets
         </button>
         <button onClick={exportCsv} disabled={!orders?.length} style={{ marginInlineStart: "auto", padding: "6px 12px", borderRadius: 8, border: "1px solid #00163A", background: "#fff", color: "#00163A", font: "inherit", fontWeight: 700, cursor: orders?.length ? "pointer" : "default", opacity: orders?.length ? 1 : 0.5 }}>
@@ -172,7 +172,7 @@ export default function DashboardPage() {
       {sheetNote && <p style={{ fontSize: 12, margin: "0 0 10px", color: "#0b7a3b" }}>{sheetNote}</p>}
 
       {toast && (
-        <div style={{ position: "fixed", insetInlineEnd: 14, bottom: 14, zIndex: 40, background: "#0b7a3b", color: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 13, fontWeight: 700, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
+        <div style={{ position: "fixed", insetInlineEnd: 14, bottom: 14, zIndex: 40, background: "var(--primary)", color: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 13, fontWeight: 700, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
           {toast}
         </div>
       )}

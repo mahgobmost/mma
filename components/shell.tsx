@@ -61,7 +61,7 @@ function RailLink({ item, active, onClick }: { item: { href: string; label: stri
       // these screens; the other twelve can wait until she does.
       prefetch={false}
       className="block rounded-xl px-3 py-2 text-sm transition-colors"
-      style={active ? { background: "var(--sidebar-accent, #ffffff12)", fontWeight: 700, color: "var(--sidebar-accent-foreground, #ffffff)" } : { color: "var(--sidebar-foreground, #d5d8dc)" }}
+      style={active ? { background: "var(--sidebar-accent, #ffffff12)", fontWeight: 600, color: "var(--sidebar-accent-foreground, #ffffff)" } : { color: "var(--sidebar-foreground, #d5d8dc)" }}
     >
       {item.label}
     </Link>
@@ -116,12 +116,12 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
       }
     >
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block" style={{ borderLeftWidth: 1, background: "var(--sidebar, #070a10)", borderLeft: "1px solid var(--sidebar-border, #ffffff17)" }}>
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block" style={{ borderLeftWidth: 1, background: "var(--sidebar, #070a10)", color: "var(--sidebar-foreground, #d5d8dc)", borderLeft: "1px solid var(--sidebar-border, #ffffff17)" }}>
           {rail()}
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 px-4 py-4 sm:px-6" style={{ background: "#fff", color: "#111111", borderBottom: "1px solid #e7e3dc" }}>
+          <header className="sticky top-0 z-20 px-4 py-4 sm:px-6" style={{ background: "rgba(250,250,247,.85)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#13181f", borderBottom: "1px solid #e8e7e4" }}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <button
