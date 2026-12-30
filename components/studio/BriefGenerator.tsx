@@ -135,7 +135,7 @@ export default function BriefGenerator({ onApply, imageUrl }: { onApply: (page: 
             type="button"
             onClick={() => void run()}
             disabled={busy}
-            style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #00163A", background: "#00163A", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+            style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--accent-solid)", background: "var(--accent-solid)", color: "#fff", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
           >
             {busy ? "بيولّد…" : "ولّد صفحة (مسودة)"}
           </button>

@@ -226,8 +226,8 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
   const button = (primary = false): React.CSSProperties => ({
     minHeight: 40,
     padding: "0 14px",
-    border: "1px solid " + (primary ? "#00163A" : "#cfd6e4"),
-    background: primary ? "#00163A" : "#fff",
+    border: "1px solid " + (primary ? "var(--accent-solid)" : "#cfd6e4"),
+    background: primary ? "var(--accent-solid)" : "#fff",
     color: primary ? "#fff" : "#0b1220",
     borderRadius: 10,
     font: "inherit",

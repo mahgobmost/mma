@@ -117,7 +117,7 @@ export function PushToggle() {
           onClick={() => void enable()}
           disabled={busy || state === "unsupported" || state === "denied"}
           className="rounded-xl px-3 py-2 text-sm font-bold"
-          style={{ background: "var(--ink, #12161c)", color: "#fff", opacity: busy || state === "unsupported" || state === "denied" ? 0.5 : 1 }}
+          style={{ background: "var(--surface-card)", color: "var(--text-primary)", border: "1px solid var(--border-default)", opacity: busy || state === "unsupported" || state === "denied" ? 0.5 : 1 }}
         >
           {busy ? "بنشغّل…" : "شغّل الإشعارات على المتصفح ده"}
         </button>

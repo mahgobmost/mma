@@ -147,7 +147,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
           + خيار جديد
         </button>
-        <button type="button" disabled={busy} onClick={() => void save()} style={{ ...SMALL, background: "#00163A", color: "#fff", borderColor: "#00163A", opacity: busy ? 0.6 : 1 }} data-variant-save>
+        <button type="button" disabled={busy} onClick={() => void save()} style={{ ...SMALL, background: "var(--accent-solid)", color: "#fff", borderColor: "var(--accent-solid)", opacity: busy ? 0.6 : 1 }} data-variant-save>
           {busy ? "بيتحفظ…" : "حفظ الخيارات"}
         </button>
         {note ? <span style={{ fontSize: 12, color: note.includes("فشل") ? "#a11" : "#0b7a3b", fontWeight: 700 }} data-variant-note>{note}</span> : null}

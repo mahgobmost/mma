@@ -160,7 +160,7 @@ export default function BuyForm({
         </div>
         {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount > 0 ? "#0b7a3b" : "#a11" }}>{couponNote}</span> : null}
       </div>
-      <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: 12, border: 0, background: price === null ? "#9aa4b2" : "#00163A", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 16, cursor: busy ? "progress" : "pointer" }}>
+      <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: 12, border: 0, background: price === null ? "#9aa4b2" : "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 16, cursor: busy ? "progress" : "pointer" }}>
         {busy ? "بنسجّل…" : `اطلبي ${productName}`}
       </button>
       {note ? <span style={{ fontSize: 13, fontWeight: 700, color: note.startsWith("تم") ? "#0b7a3b" : "#a11" }}>{note}</span> : null}

@@ -193,7 +193,7 @@ export default function MediaField({
           if (file) void upload(file);
         }}
         style={{
-          border: `1.5px dashed ${over ? "#00163A" : "#cfd6e4"}`,
+          border: `1.5px dashed ${over ? "var(--accent-solid)" : "#cfd6e4"}`,
           background: over ? "#f2f6ff" : "#fbfcfd",
           borderRadius: 12,
           padding: compact ? 8 : 10,
@@ -223,7 +223,7 @@ export default function MediaField({
         {busy && (
           <div>
             <div style={{ height: 6, borderRadius: 4, background: "#e6ebf3", overflow: "hidden" }}>
-              <div style={{ width: `${percent}%`, height: "100%", background: "#00163A", transition: "width .15s linear" }} />
+              <div style={{ width: `${percent}%`, height: "100%", background: "var(--accent-solid)", transition: "width .15s linear" }} />
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#5a6472", marginTop: 4 }}>
               <span>{percent}%</span>
@@ -243,7 +243,7 @@ export default function MediaField({
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={busy}
-            style={{ flex: "1 1 auto", padding: "8px 10px", borderRadius: 10, border: "1px solid #00163A", background: "#00163A", color: "#fff", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+            style={{ flex: "1 1 auto", padding: "8px 10px", borderRadius: 10, border: "1px solid var(--accent-solid)", background: "var(--accent-solid)", color: "#fff", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
           >
             اختار من جهازك
           </button>
@@ -302,7 +302,7 @@ export default function MediaField({
                       setLibraryOpen(false);
                       setNote("اتحط من المكتبة");
                     }}
-                    style={{ width: "100%", padding: 0, border: item.url === value ? "2px solid #00163A" : "1px solid #e6ebf3", borderRadius: 8, overflow: "hidden", background: "#fff", cursor: "pointer", height: 56 }}
+                    style={{ width: "100%", padding: 0, border: item.url === value ? "2px solid var(--accent-solid)" : "1px solid #e6ebf3", borderRadius: 8, overflow: "hidden", background: "#fff", cursor: "pointer", height: 56 }}
                   >
                     {item.kind === "video" ? (
                       <video src={item.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />

@@ -39,7 +39,7 @@ function StageTabs({ pathname }: { pathname: string }) {
             className="shrink-0 whitespace-nowrap px-3 py-2.5 text-sm transition-colors"
             style={
               tab.active
-                ? { fontWeight: 700, color: "#00163A", borderBottom: "2px solid #00163A" }
+                ? { fontWeight: 700, color: "var(--accent-text)", borderBottom: "2px solid var(--accent-solid)" }
                 : { color: "#6b7280", borderBottom: "2px solid transparent" }
             }
           >
