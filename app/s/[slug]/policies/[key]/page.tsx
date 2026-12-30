@@ -27,7 +27,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
   const store = page.data as {
     id: string;
     workspace_id: string;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; policies?: Record<string, unknown> };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; policies?: Record<string, unknown>; options?: { contact?: { phone?: string; whatsapp?: string } } };
   } | null;
   if (!store) return notFound();
 

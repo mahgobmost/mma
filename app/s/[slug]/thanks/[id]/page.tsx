@@ -37,7 +37,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string } } } | null;
+  const store = page.data as { id: string; workspace_id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { contact?: { phone?: string; whatsapp?: string } } } } | null;
   if (!store) return notFound();
 
   const found = await sb

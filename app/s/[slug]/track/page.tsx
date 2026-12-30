@@ -20,7 +20,7 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const store = page.data as { id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string } } } | null;
+  const store = page.data as { id: string; body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: { brandName?: string }; options?: { contact?: { phone?: string; whatsapp?: string } } } } | null;
   if (!store) return notFound();
 
   const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
