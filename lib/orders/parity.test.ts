@@ -45,7 +45,7 @@ describe("the strip", () => {
       "في انتظار الاسترداد",
       "تم استرداد المبلغ",
     ]);
-    expect(TABS.slice(-2).map((tab) => tab.label)).toEqual(["Moderate Risk", "High Risk"]);
+    expect(TABS.slice(-2).map((tab) => tab.label)).toEqual(["مخاطر متوسطة", "مخاطر عالية"]);
   });
 
   it("puts an order in one tab only, by the fact that tab is about", () => {

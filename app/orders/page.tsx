@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Button, PageHeader } from "@/components/ui/kit";
 import { badgesOf } from "@/lib/orders/blocklist";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
 import { sheetDate } from "@/lib/orders/sheet";
@@ -52,6 +53,11 @@ type OrderRow = {
 const PAGE_SIZE = 25;
 
 // The eleven order states the bulk menu offers, in the strip's own order.
+// What the tab row shows before anything is folded away.
+const PRIMARY_TABS = TABS.filter((item) => ["all", "status:new", "status:confirmed", "status:shipped", "status:delivered"].includes(item.id));
+const RISK_TABS = TABS.filter((item) => item.kind === "risk");
+const REST_TABS = TABS.filter((item) => !PRIMARY_TABS.includes(item) && item.kind !== "risk");
+
 const MOVE_TARGETS = TABS.filter((tab) => tab.kind === "status").map((tab) => ({
   key: tab.id.split(":")[1] ?? "",
   label: tab.label,
@@ -82,7 +88,7 @@ function OrdersDesk() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [menu, setMenu] = useState<"status" | "filter" | null>(null);
+  const [menu, setMenu] = useState<"status" | "filter" | "risk" | "more" | null>(null);
   // The panel's own draft, applied only when «طبّق» is pressed: a filter that applied on every keystroke
   // in a date field would fire a request per digit typed.
   const [draft, setDraft] = useState({ status: "", payment: "", from: "", to: "" });
@@ -300,26 +306,29 @@ function OrdersDesk() {
     <div className="eo">
       <style>{EO_CSS}</style>
 
-      <header className="eo-head">
-        <div className="eo-head-text">
-          <h1>الطلبات</h1>
-          {/* Hidden 2026-12-30 (cleanup #1): it described what the tabs and the row click already do.
-              Restore by setting SHOW_PAGE_NOTE to true. */}
-          {SHOW_PAGE_NOTE && <p>يمكنك التحكم في طلباتك وفلترتها حسب الحالة و يمكنك عرض أي طلب بالضغط عليه وتعديل حالته.</p>}
-        </div>
-        <div className="eo-head-actions">
-          <button type="button" className="eo-btn eo-btn-ghost" onClick={exportCsv} disabled={rows.length === 0}>
-            <ExportIcon /> تصدير
-          </button>
-          <Link href="/orders/new" className="eo-btn eo-btn-dark">
-            <PlusIcon /> إنشاء طلب
-          </Link>
-        </div>
-      </header>
+      <PageHeader
+        title="الطلبات"
+        description="كل طلب بحالته ومبلغه، والبحث والفلاتر بتفضل فوق الجدول."
+        actions={
+          <>
+            <Button kind="secondary" size="sm" disabled={rows.length === 0} onClick={exportCsv}>
+              <ExportIcon /> تصدير
+            </Button>
+            <Link href="/orders/new" prefetch={false} style={{ textDecoration: "none" }}>
+              <Button size="sm">
+                <PlusIcon /> إنشاء طلب
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       <section className="eo-tabcard">
+        {/* Eighteen tabs in one row is a wall: five that answer most days, the two risk bands behind
+            one «المخاطر» button, and everything else behind «المزيد». Every one of them is the same
+            tab underneath — this only decides what is on the surface. */}
         <div className="eo-tabs" role="tablist" aria-label="حالات الطلبات">
-          {TABS.map((item) => (
+          {PRIMARY_TABS.map((item) => (
             <button
               key={item.id}
               role="tab"
@@ -329,11 +338,74 @@ function OrdersDesk() {
               onClick={() => {
                 setTab(item.id);
                 setPage(0);
+                setMenu(null);
               }}
             >
               {item.label}
             </button>
           ))}
+
+          <div className="eo-tabgroup">
+            <button
+              type="button"
+              className={`eo-tab${RISK_TABS.some((item) => item.id === tab) ? " is-on" : ""}`}
+              aria-expanded={menu === "risk"}
+              onClick={() => setMenu(menu === "risk" ? null : "risk")}
+            >
+              المخاطر
+              <span aria-hidden="true" style={{ marginInlineStart: 6, fontSize: 10 }}>▾</span>
+            </button>
+            {menu === "risk" && (
+              <div className="eo-pop" role="menu" aria-label="فلتر المخاطر">
+                {RISK_TABS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    className={`eo-pop-item${tab === item.id ? " is-on" : ""}`}
+                    onClick={() => {
+                      setTab(item.id);
+                      setPage(0);
+                      setMenu(null);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="eo-tabgroup">
+            <button
+              type="button"
+              className={`eo-tab${REST_TABS.some((item) => item.id === tab) ? " is-on" : ""}`}
+              aria-expanded={menu === "more"}
+              onClick={() => setMenu(menu === "more" ? null : "more")}
+            >
+              المزيد
+              <span aria-hidden="true" style={{ marginInlineStart: 6, fontSize: 10 }}>▾</span>
+            </button>
+            {menu === "more" && (
+              <div className="eo-pop eo-pop-wide" role="menu" aria-label="بقية الحالات">
+                {REST_TABS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    className={`eo-pop-item${tab === item.id ? " is-on" : ""}`}
+                    onClick={() => {
+                      setTab(item.id);
+                      setPage(0);
+                      setMenu(null);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {/* The reference puts a search icon in its own top bar and a «إضافة فلتر» button at this end of
             the row. The desk's most-reached field is search while a customer is on the phone, so the box
@@ -831,11 +903,11 @@ const EO_CSS = `
 .eo-btn.eo-btn-danger:disabled { opacity: 1; color: #b42318; }
 .eo-btn-danger:disabled:hover { background: transparent; }
 .eo-btn:disabled { opacity: .45; cursor: not-allowed; }
-.eo-tabcard { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
+.eo-tabcard { background: var(--surface-card); border: 1px solid var(--border-hair); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
 .eo-tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1 1 auto; min-width: 0; scrollbar-width: none; }
 .eo-tabs::-webkit-scrollbar { display: none; }
-.eo-tab { border: 0; background: transparent; color: #616161; font-size: 13px; font-weight: 500; height: 30px; padding: 4px 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
-.eo-tab.is-on { background: #F1F4F8; color: #303030; font-weight: 600; }
+.eo-tab { border: 0; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; height: 30px; padding: 4px 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
+.eo-tab.is-on { background: var(--surface-sunken); color: var(--text-primary); font-weight: 600; }
 .eo-filter { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .eo-filter-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; height: 32px; padding: 0 12px; border: 1px solid #CDD5DF; border-radius: 8px; background: #fff; color: #303030; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .eo-filter-btn:hover { background: #F7F9FB; }
@@ -863,6 +935,12 @@ const EO_CSS = `
 .eo-bulk-badge { background: #0EA44F; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 600; padding: 1px 7px; }
 .eo-id-m { display: none; }
 .eo-pop-status { top: 48px; right: 12px; left: auto; width: 220px; padding: 6px; }
+/* A folded tab group: the button looks like a tab, its panel hangs under it. */
+.eo-tabgroup { position: relative; display: inline-flex; }
+.eo-pop-wide { width: 300px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; }
+.eo-pop-item { text-align: right; background: none; border: 0; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+.eo-pop-item:hover { background: var(--surface-sunken); }
+.eo-pop-item.is-on { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
 .eo-pop-status button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-family: inherit; text-align: right; cursor: pointer; }
 .eo-pop-status button:hover { background: #F7F9FB; }
 .eo-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }

@@ -102,8 +102,8 @@ export const TABS: Tab[] = [
   { id: "all", label: "كل الطلبات", kind: "all" },
   ...ORDER_STATES.map((state) => ({ id: `status:${state.key}`, label: state.label, kind: "status" as const })),
   ...PAYMENT_STATES.map((state) => ({ id: `payment:${state.key}`, label: state.label, kind: "payment" as const })),
-  { id: "risk:moderate", label: "Moderate Risk", kind: "risk" },
-  { id: "risk:high", label: "High Risk", kind: "risk" },
+  { id: "risk:moderate", label: "مخاطر متوسطة", kind: "risk" },
+  { id: "risk:high", label: "مخاطر عالية", kind: "risk" },
 ];
 
 // --- risk ----------------------------------------------------------------------------------------

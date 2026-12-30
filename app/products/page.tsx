@@ -80,9 +80,11 @@ export default function ProductsPage() {
         title="المنتجات"
         description="المنتجات المتزامنة من البراند برين، ومجموعتها على المتجر."
         actions={
-          <Link href="/brand/" prefetch={false} style={{ textDecoration: "none" }}>
-            <Button kind="secondary" size="sm">افتحي البراند برين</Button>
-          </Link>
+          <div className="w-full sm:w-auto">
+            <Link href="/brand/" prefetch={false} style={{ textDecoration: "none", display: "block" }}>
+              <Button kind="secondary" size="sm" full>افتحي البراند برين</Button>
+            </Link>
+          </div>
         }
       />
 
