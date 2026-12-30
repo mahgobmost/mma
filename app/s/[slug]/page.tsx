@@ -108,7 +108,20 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                     {product.image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={product.image_url} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
-                    ) : null}
+                    ) : (
+                      // A product with no photo yet is a real product, and an empty rectangle reads as a
+                      // broken page. The card shows the shop's own mark instead: quiet, in the theme's
+                      // colours, and it disappears the moment a picture is uploaded.
+                      <div
+                        aria-hidden="true"
+                        data-card-placeholder
+                        style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", background: theme.line, color: theme.muted }}
+                      >
+                        <span style={{ fontFamily: theme.font, fontSize: "clamp(22px, 8vw, 40px)", fontWeight: 700, opacity: 0.55, lineHeight: 1 }}>
+                          {brand.trim().slice(0, 1) || "•"}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div style={{ padding: "14px 14px 16px" }}>
                     <strong style={{ display: "block", fontSize: 15, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>

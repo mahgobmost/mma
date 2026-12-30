@@ -34,12 +34,19 @@ const SORTS: Array<{ key: string; label: string }> = [
   { key: "new", label: "الأحدث" },
 ];
 
-export default async function CollectionPage({ params, searchParams }: { params: Promise<{ slug: string; name: string }>; searchParams: Promise<{ sort?: string }> }) {
+export default async function CollectionPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; name: string }>;
+  // `?theme=` renders the group in another look without writing anything; `?sort=` is the shelf order.
+  searchParams: Promise<{ sort?: string; theme?: string }>;
+}) {
   const { slug, name } = await params;
-  const { sort: sortRaw } = await searchParams;
+  const { sort: sortRaw, theme: previewTheme } = await searchParams;
   const sort = SORTS.some((entry) => entry.key === sortRaw) ? String(sortRaw) : "name";
   const collection = decodeURIComponent(name).trim();
-  const store = await storePage(slug);
+  const store = await storePage(slug, previewTheme ?? null);
   if (!store) return notFound();
   const { theme, brand } = store;
   const sb = publicReader();
@@ -121,7 +128,15 @@ export default async function CollectionPage({ params, searchParams }: { params:
               // eslint-disable-next-line @next/next/no-img-element
               <img src={product.image_url} alt={product.name} style={{ width: "100%", aspectRatio: theme.grid.ratio, objectFit: "cover", display: "block" }} />
             ) : (
-              <span style={{ width: "100%", aspectRatio: theme.grid.ratio, background: theme.line, display: "block" }} />
+              // No photo yet is a real state, not a hole: the card keeps its shape and shows the shop's
+              // own mark in the theme's colours until a picture is uploaded.
+              <span
+                aria-hidden="true"
+                data-card-placeholder
+                style={{ width: "100%", aspectRatio: theme.grid.ratio, background: theme.line, display: "grid", placeItems: "center", color: theme.muted }}
+              >
+                <span style={{ fontFamily: theme.font, fontSize: "clamp(20px, 7vw, 34px)", fontWeight: 700, opacity: 0.55, lineHeight: 1 }}>{brand.trim().slice(0, 1) || "•"}</span>
+              </span>
             )}
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>

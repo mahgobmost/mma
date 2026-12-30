@@ -12,9 +12,16 @@ import { TrackForm } from "../../../../components/store/track-form";
 
 export const dynamic = "force-dynamic";
 
-export default async function TrackPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function TrackPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  // `?theme=` renders this page in another look without writing anything, the same as the home page.
+  searchParams?: Promise<{ theme?: string }>;
+}) {
   const { slug } = await params;
-  const store = await storePage(slug);
+  const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
   const { theme, brand } = store;
 

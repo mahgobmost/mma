@@ -16,9 +16,16 @@ export const dynamic = "force-dynamic";
 type ProductRow = { id: string; name: string; price: number | null; image_url: string | null; collection: string | null };
 type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
 
-export default async function CartPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function CartPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  // `?theme=` renders this page in another look without writing anything, the same as the home page.
+  searchParams?: Promise<{ theme?: string }>;
+}) {
   const { slug } = await params;
-  const store = await storePage(slug);
+  const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
   const { theme, brand } = store;
   const sb = publicReader();

@@ -25,9 +25,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: withBrand(title, meta.brand), description: storeDescription(meta, title) };
 }
 
-export default async function PolicyPage({ params }: { params: Promise<{ slug: string; key: string }> }) {
+export default async function PolicyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; key: string }>;
+  // `?theme=` renders this page in another look without writing anything, the same as the home page.
+  searchParams?: Promise<{ theme?: string }>;
+}) {
   const { slug, key } = await params;
-  const store = await storePage(slug);
+  const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
   // An unknown policy key under a real store keeps the shop's clothes and offers the other policies.
   if (!isPolicyKey(key)) {

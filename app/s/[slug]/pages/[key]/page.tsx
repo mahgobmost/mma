@@ -17,9 +17,16 @@ import { StoreNotFound } from "../../../../../components/store/not-found";
 
 export const dynamic = "force-dynamic";
 
-export default async function StoreOwnPage({ params }: { params: Promise<{ slug: string; key: string }> }) {
+export default async function StoreOwnPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; key: string }>;
+  // `?theme=` renders this page in another look without writing anything, the same as the home page.
+  searchParams?: Promise<{ theme?: string }>;
+}) {
   const { slug, key } = await params;
-  const store = await storePage(slug);
+  const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
   // An unknown key under a real store is a page that moved, not a missing shop: the answer keeps the
   // shop's own clothes and sends the customer back to it.

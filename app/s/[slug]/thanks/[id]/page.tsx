@@ -45,9 +45,16 @@ type Order = {
 
 const CANCELLED = new Set(["cancelled", "canceled", "returned", "shipment_returned"]);
 
-export default async function ThanksPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+export default async function ThanksPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+  // `?theme=` renders this page in another look without writing anything, the same as the home page.
+  searchParams?: Promise<{ theme?: string }>;
+}) {
   const { slug, id } = await params;
-  const store = await storePage(slug);
+  const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
   const { theme, brand } = store;
 
