@@ -4,6 +4,7 @@
 // products, its shipping table — and the merchant replaces any of it with their own words from the
 // dashboard. A page with nothing honest to say says so instead of filling the space with a stock
 // sentence about "our journey".
+import { egp } from "./money";
 import { allFree, cheapestRate, shippingPlaces, type ShippingTable } from "./sections";
 import { PLACE_FORMS, PRODUCT_FORMS, arabicCount } from "./arabic";
 
@@ -52,7 +53,7 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
       lines.push(
         free
           ? "بنشحن لكل المحافظات المتاحة والشحن مجاني."
-          : `بنشحن لـ${arabicCount(places.length, PLACE_FORMS)}${cheapest === null ? "" : `، وأقل سعر شحن ${cheapest} ج.م`}.`,
+          : `بنشحن لـ${arabicCount(places.length, PLACE_FORMS)}${cheapest === null ? "" : `، وأقل سعر شحن ${egp(cheapest)}`}.`,
       );
     }
     if (hasContact(ctx.contact)) lines.push("لو حابة تسألي عن حاجة قبل ما تطلبي، صفحة «تواصل» فيها الطريقة.");

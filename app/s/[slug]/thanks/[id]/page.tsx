@@ -4,6 +4,7 @@
 // store in the link — a thank-you page that would show any order to anyone holding an id is a page
 // that leaks names and phone numbers. A cancelled or unknown order says so plainly instead of
 // congratulating the customer on an order that is not going to ship.
+import { egp } from "../../../../../lib/store/money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
@@ -80,7 +81,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
             <Row theme={theme} label="اللي طلبتيه" value={order.bundle ?? "—"} />
             <Row theme={theme} label="المحافظة" value={order.governorate} />
             <Row theme={theme} label="العنوان" value={order.address} />
-            <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : `${Math.round(order.total)} ج.م`} strong />
+            <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : egp(order.total)} strong />
             <Row theme={theme} label="الدفع" value={cancelled ? "—" : "عند الاستلام"} />
           </div>
 

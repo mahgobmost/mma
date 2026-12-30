@@ -5,6 +5,8 @@
 // that lies to the shopper in the merchant's name. Where the data has nothing to say, the section
 // either does not render or says so plainly.
 
+import { egp } from "./money";
+
 export type ShippingTable = Record<string, number> | null | undefined;
 
 export type StoreSectionInput = {
@@ -51,7 +53,7 @@ export function storeFeatures(input: StoreSectionInput): Feature[] {
   } else if (places.length) {
     features.push({
       title: "شحن لكل المحافظات",
-      body: cheapest === null ? `بنشحن لـ${places.length} محافظة.` : `بنشحن لـ${places.length} محافظة، وأقل سعر شحن ${cheapest} ج.م.`,
+      body: cheapest === null ? `بنشحن لـ${places.length} محافظة.` : `بنشحن لـ${places.length} محافظة، وأقل سعر شحن ${egp(cheapest)}.`,
     });
   }
   if (input.productCount > 0) {
@@ -73,7 +75,7 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
       a: free
         ? "الشحن مجاني لكل المحافظات المتاحة."
         : places.length
-          ? `سعر الشحن بيختلف حسب المحافظة${cheapest === null ? "" : `، وأقله ${cheapest} ج.م`}، والسعر بيظهر في السلة قبل التأكيد.`
+          ? `سعر الشحن بيختلف حسب المحافظة${cheapest === null ? "" : `، وأقله ${egp(cheapest)}`}، والسعر بيظهر في السلة قبل التأكيد.`
           : "أسعار الشحن بتتحدد في صفحة الشحن؛ لو مش ظاهرة في السلة كلّمي المتجر.",
     },
   ];

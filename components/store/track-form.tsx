@@ -5,6 +5,7 @@
 // card that looks like «your order vanished».
 "use client";
 
+import { egp } from "../../lib/store/money";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 
@@ -120,7 +121,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
             {result.bundle ? <Row theme={theme} label="اللي طلبتيه" value={result.bundle} /> : null}
             {result.governorate ? <Row theme={theme} label="المحافظة" value={result.governorate} /> : null}
-            <Row theme={theme} label="الإجمالي" value={result.total === null ? "مش مسجّل" : `${Math.round(result.total)} ج.م`} />
+            <Row theme={theme} label="الإجمالي" value={result.total === null ? "مش مسجّل" : egp(result.total)} />
             <Row
               theme={theme}
               label="تاريخ الطلب"

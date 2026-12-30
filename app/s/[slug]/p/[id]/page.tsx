@@ -1,6 +1,7 @@
 // One product, as its own page: gallery, name, price, the promises, the description when it is this
 // product's, and the COD form. A sticky bar on a phone repeats the price and the button, because the
 // form is far down the page and a shopper should not have to scroll back to find it.
+import { egp } from "../../../../../lib/store/money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
@@ -115,15 +116,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   price while the chosen option costs more would be a number the customer then watches
                   change at the cart. */}
               <strong style={{ fontSize: 26, fontWeight: 700, color: theme.ink }}>
-                {price === null ? "السعر مش مسجّل" : variants.length ? `من ${Math.round(Math.min(...variants.map((variant) => variant.price ?? price)))} ${currency}` : `${Math.round(price)} ${currency}`}
+                {price === null ? "السعر مش مسجّل" : variants.length ? `من ${egp(Math.min(...variants.map((variant) => variant.price ?? price)), currency)}` : egp(price, currency)}
               </strong>
               {wasPrice ? (
-                <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{Math.round(wasPrice)} {currency}</span>
+                <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{egp(wasPrice, currency)}</span>
               ) : null}
             </p>
             {shipping !== null ? (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>
-                الشحن يبدأ من {shipping} {currency} · الدفع عند الاستلام
+                الشحن يبدأ من {egp(shipping, currency)} · الدفع عند الاستلام
               </p>
             ) : (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: "#a11", fontWeight: 700 }}>مفيش أسعار شحن مسجّلة — الطلب هيتوقف على المحافظة.</p>

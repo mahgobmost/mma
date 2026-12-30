@@ -3,6 +3,7 @@
 // The frame (header, navigation, footer) is shared with the product page so the two cannot drift
 // apart. Nothing here invents a product, a price or a picture: a row without a price says so, and a
 // store with no products says that instead of showing an empty grid.
+import { egp } from "../../../lib/store/money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../lib/landing/public-reader";
@@ -111,7 +112,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   <div style={{ padding: "14px 14px 16px" }}>
                     <strong style={{ display: "block", fontSize: 15, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
                     <span style={{ display: "block", marginTop: 8, fontSize: 15, fontWeight: 700, color: theme.accent }}>
-                      {product.price === null ? "السعر مش مسجّل" : `${Math.round(product.price)} ${product.currency ?? "ج.م"}`}
+                      {product.price === null ? "السعر مش مسجّل" : egp(product.price, product.currency ?? "ج.م")}
                     </span>
                   </div>
                 </Link>
