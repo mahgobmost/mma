@@ -64,34 +64,47 @@ export function StoreHero({ brand, headline, theme, products, line }: HeroProps)
     );
   }
 
-  if (theme.hero === "split" || theme.hero === "reverse") {
-    // The same two columns twice, deliberately mirrored: Dawn leads with the words and lets the
-    // picture follow them, Craft leads with a big picture and keeps its words short.
-    const reverse = theme.hero === "reverse";
+  if (theme.hero === "split") {
+    // The picture is the hero and the words are a caption to it: one screen, one product, one line.
+    // On a phone the photo runs edge to edge and the words sit under it; on a wide screen they share a
+    // row. The classes come from the theme's stylesheet, so the swap is CSS and the markup stays one.
+    const photo = withPhoto[0];
+    return (
+      <section className="st-hero">
+        {photo ? (
+          <div className="st-hero-media">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.image_url ?? ""} alt={photo.name} fetchPriority="high" decoding="async" />
+          </div>
+        ) : null}
+        <div className="st-hero-copy">
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.6px", color: theme.muted, textTransform: "uppercase" }}>{brand}</span>
+          <h1 className="st-hero-title" style={{ marginTop: 10 }}>{title}</h1>
+          <p className="st-hero-line">{line}</p>
+          <a href="#products" className="st-hero-cta">تسوّقي المنتجات</a>
+        </div>
+      </section>
+    );
+  }
+
+  if (theme.hero === "reverse") {
     const words = (
-      <div style={reverse ? { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: theme.shadow } : undefined}>
+      <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: theme.shadow }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 style={{ ...h1(theme.h1.size, 52), maxWidth: reverse ? 420 : 760 }}>{title}</h1>
-        <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: reverse ? 420 : 560 }}>{line}</p>
+        <h1 style={{ ...h1(theme.h1.size, 52), maxWidth: 420 }}>{title}</h1>
+        <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />
         </div>
       </div>
     );
-    const photo = withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio={reverse ? "4 / 5" : "4 / 3"} maxHeight={reverse ? 520 : 420} /> : null;
+    const photo = withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio="4 / 5" maxHeight={520} /> : null;
     return (
       <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
-          <div
-            style={{
-              display: "grid",
-              gap: reverse ? 36 : 24,
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-              alignItems: "center",
-            }}
-          >
-            {reverse ? photo : words}
-            {reverse ? words : photo}
+          <div style={{ display: "grid", gap: 36, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "center" }}>
+            {photo}
+            {words}
           </div>
         </div>
       </section>

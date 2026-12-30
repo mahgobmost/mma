@@ -1,0 +1,182 @@
+"use client";
+// The shop's chrome: a thin sticky bar that carries the brand on the right, the bag on the left, and
+// everything else inside a drawer. A phone shopper gets one line of chrome and the whole screen for the
+// product, which is the trade this layout makes on purpose.
+//
+// It reads the bag count from the same localStorage key the cart writes, so the number in the bar is the
+// number the cart screen will show. No second source of truth.
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { StoreTheme } from "../../lib/store/themes";
+import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
+import { storePath } from "../../lib/store/slice";
+
+const BAG = (
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5.5 8h13l-1.1 11.2a1.8 1.8 0 0 1-1.8 1.6H8.4a1.8 1.8 0 0 1-1.8-1.6Z" />
+    <path d="M9 8V6.4a3 3 0 0 1 6 0V8" />
+  </svg>
+);
+
+export default function StoreHeaderBar({
+  slug,
+  brand,
+  theme,
+  hasContact = true,
+  collections = [],
+}: {
+  slug: string;
+  brand: string;
+  theme: StoreTheme;
+  hasContact?: boolean;
+  collections?: string[];
+}) {
+  const [count, setCount] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [stuck, setStuck] = useState(false);
+
+  useEffect(() => {
+    const read = () => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(`mma-cart:${slug}`) ?? "[]");
+        const total = Array.isArray(raw) ? raw.reduce((sum, line) => sum + (Number(line?.qty) || 0), 0) : 0;
+        setCount(Number.isFinite(total) ? total : 0);
+      } catch {
+        setCount(0);
+      }
+    };
+    const onScroll = () => setStuck(window.scrollY > 4);
+    read();
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("storage", read);
+    window.addEventListener("mma-cart-change", read as EventListener);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("storage", read);
+      window.removeEventListener("mma-cart-change", read as EventListener);
+    };
+  }, [slug]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const links = [
+    { href: storePath(slug), label: "الرئيسية" },
+    ...collections.slice(0, 8).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
+    { href: storePath(slug, "track"), label: "تتبع الطلب" },
+    { href: storePath(slug, "pages/about"), label: "من نحن" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل" }] : []),
+  ];
+
+  return (
+    <>
+      <style>{`
+:root{--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px}
+.st-header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--st-card) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .18s ease}
+.st-header.is-stuck{border-bottom-color:var(--st-line)}
+.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:56px;display:flex;align-items:center;gap:10px}
+.st-brand{font-size:19px;font-weight:800;letter-spacing:.2px;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}
+.st-spacer{flex:1}
+.st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.st-icon:active{background:color-mix(in srgb,var(--st-ink) 7%,transparent)}
+.st-count{position:absolute;top:6px;inset-inline-end:5px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--st-accent);color:var(--st-accent-ink);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.st-drawer{position:fixed;inset:0;z-index:60;display:flex}
+.st-scrim{position:absolute;inset:0;background:#0b0f1466;backdrop-filter:blur(2px)}
+.st-panel{position:relative;margin-inline-start:auto;width:min(84vw,330px);height:100%;background:var(--st-card);display:flex;flex-direction:column;padding:10px 0;box-shadow:-18px 0 40px -30px #0b0f14}
+.st-panel-head{display:flex;align-items:center;justify-content:space-between;padding:6px 14px 10px;border-bottom:1px solid var(--st-line)}
+.st-panel a{display:block;padding:13px 18px;color:var(--st-ink);text-decoration:none;font-size:15px;font-weight:600;border-bottom:1px solid color-mix(in srgb,var(--st-line) 60%,transparent)}
+.st-panel a:active{background:color-mix(in srgb,var(--st-ink) 6%,transparent)}
+.st-panel-foot{margin-top:auto;padding:14px 18px;font-size:12px;color:var(--st-muted);line-height:1.7}
+.st-hero{display:block;padding:0}
+.st-hero-media{position:relative;overflow:hidden;background:var(--st-card);aspect-ratio:1/1}
+.st-hero-media img{width:100%;height:100%;object-fit:cover;display:block}
+.st-hero-copy{padding:20px var(--st-gutter) 4px}
+.st-hero-title{margin:0;font-weight:800;letter-spacing:-.2px;font-size:clamp(26px,7.4vw,40px);line-height:1.18;color:var(--st-ink)}
+.st-hero-line{margin:10px 0 0;font-size:14.5px;line-height:1.7;color:var(--st-muted);max-width:46ch}
+.st-hero-cta{display:inline-flex;align-items:center;justify-content:center;margin-top:16px;min-height:46px;padding:0 26px;border-radius:var(--st-radius);background:var(--st-accent);color:var(--st-accent-ink);font-weight:700;font-size:15px;text-decoration:none}
+.st-grid{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.st-card{background:transparent;border:0;border-radius:var(--st-radius);overflow:hidden}
+.st-card a{text-decoration:none;color:inherit;display:block}
+.st-card-media{aspect-ratio:4/5;overflow:hidden;background:var(--st-card);border-radius:var(--st-radius)}
+.st-card-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.st-card a:active .st-card-media img{transform:scale(1.02)}
+.st-card-body{padding:9px 2px 0}
+.st-card-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.55;font-weight:600;color:var(--st-ink)}
+.st-price{display:flex;align-items:baseline;gap:6px;margin-top:5px;flex-wrap:wrap}
+.st-price-now{font-size:15px;font-weight:800;color:var(--st-ink);font-variant-numeric:tabular-nums}
+.st-price-was{font-size:11.5px;color:var(--st-muted);text-decoration:line-through;font-variant-numeric:tabular-nums}
+.st-footer{background:var(--st-card);border-top:1px solid var(--st-line);margin-top:32px}
+.st-footer-in{max-width:var(--st-max);margin:0 auto;padding:28px var(--st-gutter) 34px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
+.st-footer-col h4{margin:0 0 8px;font-size:12px;letter-spacing:.4px;color:var(--st-muted);font-weight:700;text-transform:uppercase}
+.st-footer-col a,.st-footer-col span{display:block;font-size:13px;color:var(--st-ink);text-decoration:none;line-height:2}
+.st-footer-note{grid-column:1/-1;font-size:12px;color:var(--st-muted);border-top:1px solid var(--st-line);padding-top:14px}
+@media(min-width:768px){
+.st-bar{height:64px;gap:16px}
+.st-brand{font-size:21px}
+.st-hero{display:grid;grid-template-columns:1.12fr .88fr;align-items:center;gap:44px;max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter)}
+.st-hero-media{aspect-ratio:4/5;border-radius:calc(var(--st-radius) + 6px)}
+.st-hero-copy{padding:0}
+.st-hero-title{font-size:clamp(34px,3.2vw,46px)}
+.st-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.st-card-name{font-size:14px}
+.st-price-now{font-size:16px}
+.st-footer-in{grid-template-columns:repeat(4,minmax(0,1fr));padding:40px var(--st-gutter) 46px;gap:28px}
+}
+@media(min-width:1100px){.st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}}
+@media(prefers-reduced-motion:reduce){.st-card-media img{transition:none}}
+`}</style>
+      <header className={`st-header${stuck ? " is-stuck" : ""}`}>
+        <div className="st-bar">
+          <Link href={storePath(slug)} className="st-brand">
+            {brand}
+          </Link>
+          <span className="st-spacer" />
+          <Link href={storePath(slug, "cart")} className="st-icon" aria-label={count ? `السلة فيها ${count} قطعة` : "السلة"}>
+            {BAG}
+            {count > 0 ? <span className="st-count">{count}</span> : null}
+          </Link>
+          <button type="button" className="st-icon" aria-label="القائمة" aria-expanded={open} onClick={() => setOpen(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      {open ? (
+        <div className="st-drawer" role="dialog" aria-modal="true" aria-label="قائمة المتجر">
+          <div className="st-scrim" onClick={() => setOpen(false)} />
+          <div className="st-panel">
+            <div className="st-panel-head">
+              <strong style={{ fontSize: 15 }}>{brand}</strong>
+              <button type="button" className="st-icon" aria-label="إغلاق" onClick={() => setOpen(false)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            <nav aria-label="روابط المتجر">
+              {links.map((item) => (
+                <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
+                  {item.label}
+                </Link>
+              ))}
+              {POLICY_KEYS.slice(0, 4).map((key) => (
+                <Link key={key} href={storePath(slug, `policies/${key}`)} onClick={() => setOpen(false)}>
+                  {policyTitle(key)}
+                </Link>
+              ))}
+            </nav>
+            <div className="st-panel-foot">الدفع عند الاستلام · شحن لكل المحافظات · طلب من غير تسجيل.</div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

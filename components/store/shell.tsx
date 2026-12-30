@@ -8,94 +8,50 @@ import type { CSSProperties, ReactNode } from "react";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
+import StoreHeaderBar from "./header-client";
 
-export function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = true, collections = [] }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[] }) {
-  const band = theme.header === "band";
-  const centered = theme.header === "centered";
-  const onBand = band ? theme.accentInk : theme.ink;
-  const link = { color: onBand, textDecoration: "none", fontSize: 13, fontWeight: 700, letterSpacing: "0.5px", opacity: band ? 0.92 : 1 } as const;
-  const wordmark = (
-    <Link
-      href={storePath(slug)}
-      style={{ color: onBand, textDecoration: "none", fontSize: "clamp(15px, 3.6vw, 19px)", fontWeight: 800, letterSpacing: theme.header === "band" ? "1.5px" : "1px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: centered ? "100%" : "46%" }}
-    >
-      {brand}
-    </Link>
-  );
-  const nav = (
-    <nav style={{ display: "flex", gap: 16, marginInlineStart: centered ? 0 : "auto", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none" }} aria-label="تنقل المتجر">
-      <Link href={storePath(slug)} style={link}>الرئيسية</Link>
-      {/* The groups the merchant actually named, taken from the products themselves. Four is what a
-          phone header can show before the row turns into a scroll: the rest live on the shop page. */}
-      {collections.slice(0, 4).map((name) => (
-        <Link key={name} href={storePath(slug, `collection/${encodeURIComponent(name)}`)} style={link}>
-          {name}
-        </Link>
-      ))}
-      <Link href={storePath(slug, "track")} style={link}>تتبع الطلب</Link>
-      <Link href={storePath(slug, "pages/about")} style={link}>من نحن</Link>
-      {hasContact ? <Link href={storePath(slug, "pages/contact")} style={link}>تواصل</Link> : null}
-      {cartCount > 0 ? <span style={{ fontSize: 12, fontWeight: 700, color: band ? theme.accentInk : theme.accent }}>السلة ({cartCount})</span> : null}
-    </nav>
-  );
-  const frame = {
-    maxWidth: theme.maxWidth,
-    margin: "0 auto",
-    padding: `0 ${theme.gutter}px`,
-    display: "flex",
-    alignItems: "center",
-    gap: 14,
-    minHeight: centered ? 0 : 60,
-  } as const;
-
-  return (
-    <header
-      style={{
-        borderBottom: band ? "none" : `1px solid ${theme.line}`,
-        background: band ? theme.ink : theme.card,
-        position: "sticky",
-        top: 0,
-        zIndex: 20,
-      }}
-    >
-      {centered ? (
-        <div style={{ ...frame, flexDirection: "column", gap: 8, paddingBlock: 14, textAlign: "center" }}>
-          {wordmark}
-          {nav}
-        </div>
-      ) : (
-        <div style={frame}>
-          {wordmark}
-          {nav}
-        </div>
-      )}
-    </header>
-  );
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[] }) {
+  // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} />;
 }
 
 export function StoreFooter({ slug, brand, theme, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean }) {
+  // Four short columns on a wide screen, two on a phone: each one a real destination, none of them a
+  // paragraph. The policy links live here because a COD buyer checks them before paying.
+  const shop = [
+    { href: storePath(slug), label: "الرئيسية" },
+    { href: storePath(slug, "track"), label: "تتبع الطلب" },
+    { href: storePath(slug, "pages/about"), label: "من نحن" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل" }] : []),
+  ];
   return (
-    <footer id="contact" style={{ borderTop: `1px solid ${theme.line}`, marginTop: 8, background: theme.card }}>
-      <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `${sectionPad(true)} ${theme.gutter}px`, display: "grid", gap: 14 }}>
-        <strong style={{ fontSize: 16, color: theme.ink }}>{brand}</strong>
-        <span style={{ fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
-          الدفع عند الاستلام · شحن لكل المحافظات · طلب من غير تسجيل.
-        </span>
-        <span style={{ fontSize: 12, color: theme.muted }}>
-          للتواصل: <Link href={storePath(slug)} style={{ color: theme.accent, textDecoration: "none", fontWeight: 700 }}>صفحة المتجر</Link>
-        </span>
-        {/* A shop with no policy pages is a shop a customer cannot check before paying. These are the
-            four a cash-on-delivery store needs, and they live in the footer where people look. */}
-        <nav style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12 }} aria-label="صفحات المتجر">
-          <Link href={storePath(slug, "track")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تتبع الطلب</Link>
-          <Link href={storePath(slug, "pages/about")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>من نحن</Link>
-          {hasContact ? <Link href={storePath(slug, "pages/contact")} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>تواصل</Link> : null}
-          {POLICY_KEYS.map((key) => (
-            <Link key={key} href={storePath(slug, `policies/${key}`)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>
-              {policyTitle(key)}
-            </Link>
+    <footer className="st-footer" id="contact">
+      <div className="st-footer-in">
+        <div className="st-footer-col">
+          <h4>{brand}</h4>
+          <span>الدفع عند الاستلام</span>
+          <span>شحن لكل المحافظات</span>
+          <span>طلب من غير تسجيل</span>
+        </div>
+        <div className="st-footer-col">
+          <h4>المتجر</h4>
+          {shop.map((item) => (
+            <Link key={item.href} href={item.href}>{item.label}</Link>
           ))}
-        </nav>
+        </div>
+        <div className="st-footer-col">
+          <h4>السياسات</h4>
+          {POLICY_KEYS.map((key) => (
+            <Link key={key} href={storePath(slug, `policies/${key}`)}>{policyTitle(key)}</Link>
+          ))}
+        </div>
+        <div className="st-footer-col">
+          <h4>الطلب</h4>
+          <span>من غير حساب</span>
+          <span>بياناتك على صفحة الطلب</span>
+          <span>استبدال ١٤ يوم</span>
+        </div>
+        <div className="st-footer-note">© {brand} · الأسعار بالجنيه المصري · الدفع عند الاستلام</div>
       </div>
     </footer>
   );

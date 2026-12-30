@@ -25,7 +25,7 @@ const GOVERNORATES = [
 type Body = { slug?: string; options?: { shipping?: Record<string, number>; [key: string]: unknown }; [key: string]: unknown };
 type Page = { id: string; headline: string | null; body?: Body };
 
-const FIELD: CSSProperties = { minWidth: 0, width: 76, boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "7px 8px", fontSize: 13, textAlign: "center" };
+const FIELD: CSSProperties = { minWidth: 0, width: 74, boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "7px 8px", fontSize: 13, textAlign: "center", background: "var(--surface-sunken)", fontVariantNumeric: "tabular-nums" };
 const CHIP: CSSProperties = { border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
 
 /** A typed rate: Arabic-Indic digits are what a merchant on an Arabic keyboard produces. */
@@ -145,7 +145,7 @@ export default function ShippingPage() {
         </div>
 
         <Banner tone="info" title="٠ ج = شحن مجاني">
-          سيبي الخانة <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
+          اكتبي السعر بالجنيه في الخانة اللي جنب اسم المحافظة، أو دوسي <strong>مجاني</strong>. سيبيها <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
         </Banner>
 
         {state === "error" ? <Banner tone="error" title="قراية الأسعار فشلت">{error}</Banner> : null}
@@ -159,15 +159,18 @@ export default function ShippingPage() {
             return (
               <li key={gov} data-ship-row style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "8px 10px", fontSize: "var(--text-13)", minWidth: 0 }}>
                 <span style={{ fontWeight: 600, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--text-primary)" }}>{gov}</span>
-                <input
-                  value={raw}
-                  onChange={(event) => setDraft((current) => ({ ...current, [gov]: event.target.value }))}
-                  style={{ ...FIELD, color: tone, fontWeight: 600 }}
-                  inputMode="numeric"
-                  placeholder="بلا سعر"
-                  aria-label={`سعر الشحن ${gov}`}
-                  data-ship-input
-                />
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: "0 0 auto" }}>
+                  <input
+                    value={raw}
+                    onChange={(event) => setDraft((current) => ({ ...current, [gov]: event.target.value }))}
+                    style={{ ...FIELD, color: tone, fontWeight: 600 }}
+                    inputMode="numeric"
+                    placeholder="بلا سعر"
+                    aria-label={`سعر الشحن ${gov} بالجنيه`}
+                    data-ship-input
+                  />
+                  <span aria-hidden style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontWeight: 600 }}>ج</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setDraft((current) => ({ ...current, [gov]: "0" }))}
