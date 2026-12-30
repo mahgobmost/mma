@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
+import { Banner, Button, Card, Input, PageHeader, Select, Textarea } from "@/components/ui/kit";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { orderTotal, rateMap, rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
@@ -126,79 +127,82 @@ function NewOrderPage() {
   return (
     <AuthGuard>
       <Shell title="أوردر جديد">
-        <Link href="/orders" className="text-xs" style={{ display: "inline-block", marginBottom: 10 }}>→ كل الأوردرات</Link>
-        <div style={{ display: "grid", gap: 10, maxWidth: 520 }}>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            الاسم
-            <input className="field-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-            {errors.name && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.name}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            التليفون
-            <input className="field-input" type="tel" inputMode="numeric" dir="ltr" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-            {errors.phone && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.phone}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            المحافظة
-            <select className="field-input" value={draft.governorate} onChange={(e) => setDraft({ ...draft, governorate: e.target.value })} style={{ width: "100%", marginTop: 4 }}>
-              <option value="">اختار</option>
-              {GOVERNORATES.map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
-            {errors.governorate && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.governorate}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            العنوان
-            <textarea className="field-input" rows={2} value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-            {errors.address && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.address}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            المنتج
-            <input className="field-input" value={draft.product} onChange={(e) => setDraft({ ...draft, product: e.target.value })} placeholder="مثال: T Ultra" style={{ width: "100%", marginTop: 4 }} />
-          </label>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <label className="text-xs" style={{ fontWeight: 700, flex: "1 1 120px" }}>
-              الكمية
-              <input className="field-input" type="number" min={1} inputMode="numeric" value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-              {errors.quantity && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.quantity}</span>}
-            </label>
-            <label className="text-xs" style={{ fontWeight: 700, flex: "1 1 120px" }}>
-              سعر الوحدة (ج.م)
-              <input className="field-input" type="number" min={0} inputMode="decimal" dir="ltr" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-              {errors.unit && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.unit}</span>}
-              {!errors.unit && draft.unit.trim() === "" && (
-                <span className="text-muted" style={{ fontSize: 11, fontWeight: 400 }}>اكتب سعر الوحدة عشان الإجمالي يتحسب</span>
-              )}
-            </label>
-          </div>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            ملاحظات
-            <textarea className="field-input" rows={2} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-          </label>
-          {ratesError && (
-            <p className="text-xs" style={{ border: "1px solid var(--warning-line)", background: "var(--warning-soft)", padding: "8px 10px", borderRadius: 6 }}>
-              أسعار الشحن مش مقروءة دلوقتي، فالشحن مش هيتحسب في الإجمالي والأوردر هيتسجل من غير شحن مسجّل — مش بصفر.
-              {" "}
-              <button type="button" className="underline" onClick={() => setRatesAttempt((n) => n + 1)}>جرّب تقراها تاني</button>
-            </p>
-          )}
-          <div className="card" style={{ padding: 10, fontSize: 13, display: "grid", gap: 4 }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span className="text-muted">الشحن{draft.governorate ? ` — ${draft.governorate}` : ""}</span>
-              <span dir="ltr">{!draft.governorate ? "اختار المحافظة" : shipping === null ? "مش مقروء — مش هيتسجل" : shipping === 0 ? "مجاني" : `${shipping} ج.م`}</span>
+        <PageHeader
+          eyebrow="الأوردرات"
+          title="أوردر جديد"
+          description="أوردر جاي من تليفون أو رسالة — الإجمالي بيتحسب من سعر الوحدة + شحن المحافظة، والشحن بيتقرا من إعدادات الشحن."
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", maxWidth: 760 }}>
+          {note ? <Banner tone="error" title="الأوردر ماتسجّلش">{note}</Banner> : null}
+          {ratesError ? (
+            <Banner tone="warning" title="أسعار الشحن مش مقروءة دلوقتي">
+              الشحن مش هيتحسب في الإجمالي، والأوردر هيتسجل من غير شحن مسجّل — مش بصفر.{" "}
+              <button type="button" onClick={() => setRatesAttempt((n) => n + 1)} style={{ font: "inherit", fontWeight: 600, color: "var(--accent-text)", background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}>
+                جرّب تقراها تاني
+              </button>
+            </Banner>
+          ) : null}
+
+          <Card title="بيانات العميل" description="الاسم والرقم اللي هيتصل بيهم المندوب.">
+            <div style={{ display: "grid", gap: "var(--space-4)" }}>
+              <Input label="الاسم" value={draft.name} onChange={(next) => setDraft({ ...draft, name: next })} error={errors.name} required />
+              <Input label="التليفون" value={draft.phone} onChange={(next) => setDraft({ ...draft, phone: next })} inputMode="tel" error={errors.phone} required />
+              <Select
+                label="المحافظة"
+                value={draft.governorate}
+                onChange={(next) => setDraft({ ...draft, governorate: next })}
+                options={[{ value: "", label: "اختار المحافظة" }, ...GOVERNORATES.map((name) => ({ value: name, label: name }))]}
+                error={errors.governorate}
+                required
+              />
+              <Textarea label="العنوان" rows={2} value={draft.address} onChange={(next) => setDraft({ ...draft, address: next })} error={errors.address} required />
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
-              <span>الإجمالي</span>
-              <span dir="ltr">{total === null ? "—" : `${total.toLocaleString("en-US")} ج.م`}</span>
+          </Card>
+
+          <Card title="الطلب" description="المنتج والكمية وسعر الوحدة — من هنا يطلع الإجمالي.">
+            <div style={{ display: "grid", gap: "var(--space-4)" }}>
+              <Input label="المنتج" value={draft.product} onChange={(next) => setDraft({ ...draft, product: next })} placeholder="مثال: T Ultra" />
+              <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+                <Input label="الكمية" value={draft.quantity} onChange={(next) => setDraft({ ...draft, quantity: next })} inputMode="numeric" error={errors.quantity} />
+                <Input
+                  label="سعر الوحدة (ج.م)"
+                  value={draft.unit}
+                  onChange={(next) => setDraft({ ...draft, unit: next })}
+                  inputMode="numeric"
+                  error={errors.unit}
+                  help={draft.unit.trim() === "" ? "اكتب سعر الوحدة عشان الإجمالي يتحسب" : undefined}
+                />
+              </div>
+              <Textarea label="ملاحظات" rows={2} value={draft.notes} onChange={(next) => setDraft({ ...draft, notes: next })} help="اختياري — بتظهر للمندوب ومع الأوردر." />
             </div>
+          </Card>
+
+          <Card title="الملخص" description="اللي هيتسجل على الأوردر قبل الحفظ.">
+            <div style={{ display: "grid", gap: 10, fontSize: "var(--text-sm)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "var(--text-secondary)" }}>
+                <span>الشحن{draft.governorate ? ` — ${draft.governorate}` : ""}</span>
+                <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {!draft.governorate ? "اختار المحافظة" : shipping === null ? "مش مقروء — مش هيتسجل" : shipping === 0 ? "مجاني" : `${shipping} ج.م`}
+                </span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
+                <span style={{ fontWeight: 600 }}>الإجمالي</span>
+                <span dir="ltr" style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "var(--text-base)", fontVariantNumeric: "tabular-nums" }}>
+                  {total === null ? "—" : `${total.toLocaleString("en-US")} ج.م`}
+                </span>
+              </div>
+            </div>
+          </Card>
+
+          <div>
+            <Button loading={busy} onClick={() => void save()}>سجّل الأوردر</Button>
           </div>
-          <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "بيسجّل…" : "سجّل الأوردر"}</button>
-          {note && <p className="text-xs" style={{ color: "var(--destructive)" }}>{note}</p>}
         </div>
       </Shell>
     </AuthGuard>
   );
+
 }
 
 export default function Page() {
