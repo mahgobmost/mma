@@ -8,35 +8,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
-import { publicReader } from "../../lib/landing/public-reader";
 
-/**
- * The collection names this store actually uses, so the header can link to them.
- *
- * A group with nothing visible in it is not offered: a link to an empty page is worse than no link.
- * The read is one narrow query on the same row the page already loaded.
- */
-async function storeCollections(slug: string): Promise<string[]> {
-  const sb = publicReader();
-  const page = await sb
-    .from("landing_pages")
-    .select("workspace_id")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const workspaceId = (page.data as { workspace_id?: string } | null)?.workspace_id;
-  if (!workspaceId) return [];
-  const rows = await sb.from("store_products").select("collection").eq("workspace_id", workspaceId).eq("active", true).limit(200);
-  const names = ((rows.data ?? []) as { collection: string | null }[])
-    .map((row) => row.collection?.trim())
-    .filter((value): value is string => Boolean(value));
-  return [...new Set(names)].sort().slice(0, 5);
-}
-
-export async function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean }) {
+export function StoreHeader({ slug, brand, theme, cartCount = 0, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean }) {
   const band = theme.header === "band";
-  const collections = await storeCollections(slug);
   const centered = theme.header === "centered";
   const onBand = band ? theme.accentInk : theme.ink;
   const link = { color: onBand, textDecoration: "none", fontSize: 13, fontWeight: 700, letterSpacing: "0.5px", opacity: band ? 0.92 : 1 } as const;
@@ -52,11 +26,6 @@ export async function StoreHeader({ slug, brand, theme, cartCount = 0, hasContac
     <nav style={{ display: "flex", gap: 16, marginInlineStart: centered ? 0 : "auto", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none" }} aria-label="تنقل المتجر">
       <Link href={storePath(slug)} style={link}>الرئيسية</Link>
       <Link href={storePath(slug, "track")} style={link}>تتبع الطلب</Link>
-      {collections.map((name) => (
-        <Link key={name} href={storePath(slug, `collection/${encodeURIComponent(name)}`)} style={link}>
-          {name}
-        </Link>
-      ))}
       <Link href={storePath(slug, "pages/about")} style={link}>من نحن</Link>
       {hasContact ? <Link href={storePath(slug, "pages/contact")} style={link}>تواصل</Link> : null}
       {cartCount > 0 ? <span style={{ fontSize: 12, fontWeight: 700, color: band ? theme.accentInk : theme.accent }}>السلة ({cartCount})</span> : null}
