@@ -1244,7 +1244,11 @@ export default function StudioPage() {
     );
   };
 
-  const save = () => {
+  // «حفظ» writes the draft where it will still be tomorrow: the page's own row, through a server route
+  // that merges into the jsonb body and reads it back. The browser copy stays as a fast local cache,
+  // but it is no longer the only copy — a merchant who saves and opens the shop on her phone must find
+  // her work, and «اتحفظت» must never mean «in this tab».
+  const save = async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
     try {
       localStorage.setItem(INSTANCES_KEY, JSON.stringify(instances));
@@ -1252,7 +1256,32 @@ export default function StudioPage() {
       /* a full quota costs the copies, never the page's own settings */
     }
     setSaved(new Date().toLocaleTimeString("ar-EG"));
-    showToast("اتحفظت الإعدادات");
+    if (!sourceId) {
+      showToast("اتحفظت في المتصفح بس — الصفحة دي مش مربوطة بصف في الداتابيز");
+      return;
+    }
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        showToast("اتحفظت في المتصفح بس — سجّلي دخول عشان تتحفظ على السيرفر");
+        return;
+      }
+      const res = await fetch("/api/studio/draft", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sourceId, options: { ...values, instances } }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; saved?: number };
+      if (!res.ok || json.ok !== true) {
+        showToast(`اتحفظت في المتصفح بس — السيرفر رفض: ${json.message ?? res.status}`);
+        return;
+      }
+      showToast("اتحفظت — على السيرفر وفي المتصفح");
+    } catch (error) {
+      showToast(`اتحفظت في المتصفح بس — السيرفر مش رادّ (${String(error).slice(0, 60)})`);
+    }
   };
 
   const publish = async () => {
