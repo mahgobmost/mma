@@ -7,7 +7,8 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { advance, type Cadence } from "@/lib/jobs/schedule";
-import { Card, DataTable } from "@/components/ui";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Row = {
   id: string;
@@ -30,20 +31,46 @@ const KINDS = [
   "knowledge_sync",
 ];
 
+// What each kind does, in the merchant's words. The row keeps its own key; only the screen reads this.
+const KIND_LABEL: Record<string, string> = {
+  weekly_optimization: "تحسين أسبوعي",
+  competitor_scan: "مسح المنافسين",
+  trend_scan: "مسح الترندات",
+  brand_health: "صحة البراند",
+  campaign_audit: "تدقيق الحملات",
+  analytics_refresh: "تحديث التحليلات",
+  report_generation: "توليد تقرير",
+  knowledge_sync: "مزامنة المعرفة",
+};
+
 const CADENCES: Cadence[] = ["hourly", "daily", "weekly", "monthly"];
+
+const CADENCE_LABEL: Record<string, string> = {
+  hourly: "كل ساعة",
+  daily: "كل يوم",
+  weekly: "كل أسبوع",
+  monthly: "كل شهر",
+};
+
+function when(value: string | null): string {
+  return value ? new Date(value).toLocaleString("ar-EG") : "لسه ماجاش";
+}
 
 function SchedulesPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<{ kind: string; cadence: Cadence }>({ kind: KINDS[0]!, cadence: "weekly" });
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const read = await sb.from("schedules").select("id,kind,cadence,enabled,next_run_at,last_run_at,timezone").order("next_run_at", { ascending: true }).limit(100);
     if (read.error) setError(read.error.message);
     else setRows((read.data ?? []) as Row[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -53,6 +80,7 @@ function SchedulesPage() {
   const add = async () => {
     setBusy(true);
     setError(null);
+    setNote(null);
     const sb = supabase();
     const session = await sb.auth.getSession();
     const userId = session.data.session?.user.id ?? null;
@@ -61,7 +89,7 @@ function SchedulesPage() {
     const workspaceId = pickActive(workspaces, chosenWorkspace());
     if (wsError || !workspaceId) {
       setBusy(false);
-      setError(wsError ?? "مفيش مساحة عمل.");
+      setError(wsError ?? "مفيش مساحة عمل مرتبطة بحسابك.");
       return;
     }
     const ws = { id: workspaceId, organization_id: workspaces.find((row) => row.id === workspaceId)?.organization_id ?? "" };
@@ -82,14 +110,19 @@ function SchedulesPage() {
   };
 
   const toggle = async (row: Row) => {
+    setError(null);
     const sb = supabase();
     const write = await sb.from("schedules").update({ enabled: !row.enabled }).eq("id", row.id);
     if (write.error) setError(write.error.message);
-    else void load();
+    else {
+      setNote(row.enabled ? "الجدول اتوقّف." : "الجدول اشتغل.");
+      void load();
+    }
   };
 
   const tick = async () => {
     setBusy(true);
+    setError(null);
     const sb = supabase();
     const session = await sb.auth.getSession();
     const token = session.data.session?.access_token ?? "";
@@ -100,69 +133,114 @@ function SchedulesPage() {
     void load();
   };
 
+  const enabled = rows.filter((row) => row.enabled).length;
+
   return (
     <AuthGuard>
-      <Shell
-        title="المجدول"
-        actions={
-          <button className="btn" onClick={() => void tick()} disabled={busy}>
-            نفّذ المستحق دلوقتي
-          </button>
-        }
-      >
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+      <Shell title="المجدول">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="المجدول"
+          description="اللي بيشتغل لوحده: كل جدول بيقول إيه اللي بيتنفّذ، وكل قد إيه، وإمتى الجاي. واللي وقته جاي بيتنفّذ بضغطة واحدة."
+          actions={
+            <>
+              <Badge tone="neutral">{toArabicDigits(String(rows.length))} جدول</Badge>
+              <Badge tone={enabled ? "success" : "neutral"}>{toArabicDigits(String(enabled))} شغّال</Badge>
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+              <Button onClick={() => void tick()} loading={busy}>نفّذ المستحق دلوقتي</Button>
+            </>
+          }
+        />
 
-        <Card title="جدول جديد" note="الجدول بيحوّل نفسه لشغلانة في الطابور لما ييجي وقته.">
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <select className="field-input" value={draft.kind} onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value }))}>
-              {KINDS.map((kind) => (
-                <option key={kind} value={kind}>{kind}</option>
-              ))}
-            </select>
-            <select className="field-input" value={draft.cadence} onChange={(e) => setDraft((d) => ({ ...d, cadence: e.target.value as Cadence }))}>
-              {CADENCES.map((cadence) => (
-                <option key={cadence} value={cadence}>{cadence}</option>
-              ))}
-            </select>
-            <button className="btn" onClick={() => void add()} disabled={busy}>ضيف</button>
-          </div>
-        </Card>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="success">{note}</Banner> : null}
 
-        <div style={{ height: 12 }} />
+          <Card title="جدول جديد" description="الجدول بيحوّل نفسه لشغلانة في الطابور لما ييجي وقته.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+              <Select
+                label="إيه اللي يتنفّذ"
+                value={draft.kind}
+                onChange={(next) => setDraft((current) => ({ ...current, kind: next }))}
+                options={KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind] ?? kind }))}
+              />
+              <Select
+                label="كل قد إيه"
+                value={draft.cadence}
+                onChange={(next) => setDraft((current) => ({ ...current, cadence: next as Cadence }))}
+                options={CADENCES.map((cadence) => ({ value: cadence, label: CADENCE_LABEL[cadence] ?? cadence }))}
+              />
+              <Button onClick={() => void add()} loading={busy} full>ضيف الجدول</Button>
+            </div>
+          </Card>
 
-        <Card title="الجداول">
-          <DataTable
-            rows={rows as unknown as Record<string, unknown>[]}
-            rowKey={(row) => String(row.id)}
-            empty="مفيش جداول — ضيف واحد فوق."
-            columns={[
-              { key: "kind", title: "النوع" },
-              { key: "cadence", title: "التكرار" },
-              { key: "next_run_at", title: "الجاي", render: (row) => new Date(String(row.next_run_at)).toLocaleString("ar-EG") },
-              { key: "last_run_at", title: "آخر تشغيل", render: (row) => (row.last_run_at ? new Date(String(row.last_run_at)).toLocaleString("ar-EG") : "—") },
-              { key: "enabled", title: "مفعّل", render: (row) => (row.enabled ? "أيوه" : "لأ") },
-              {
-                key: "toggle",
-                title: "",
-                render: (row) => (
-                  <button className="btn btn-quiet" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => void toggle(row as unknown as Row)}>
-                    {row.enabled ? "وقّف" : "شغّل"}
-                  </button>
-                ),
-              },
-            ]}
-          />
-        </Card>
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={52} />
+              <Skeleton height={52} />
+            </div>
+          ) : (
+            <Table<Row>
+              rows={rows}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش جداول لسه"
+                  description="ضيف جدول من فوق: اختار الشغلانة وكل قد إيه، وهو هيدخل الطابور لوحده في وقته."
+                />
+              }
+              columns={[
+                {
+                  key: "kind",
+                  label: "الشغلانة",
+                  render: (row) => (
+                    <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{KIND_LABEL[row.kind] ?? "شغلانة"}</strong>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{CADENCE_LABEL[row.cadence] ?? row.cadence}</span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "next_run_at",
+                  label: "الجاي",
+                  width: 190,
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{when(row.next_run_at)}</span>,
+                },
+                {
+                  key: "last_run_at",
+                  label: "آخر تشغيل",
+                  width: 190,
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>{when(row.last_run_at)}</span>,
+                },
+                {
+                  key: "enabled",
+                  label: "الحالة",
+                  width: 120,
+                  render: (row) => <Badge tone={row.enabled ? "success" : "neutral"}>{row.enabled ? "شغّال" : "موقوف"}</Badge>,
+                },
+                {
+                  key: "toggle",
+                  label: "",
+                  align: "end",
+                  width: 100,
+                  render: (row) => (
+                    <Button kind="tertiary" size="sm" onClick={() => void toggle(row)}>
+                      {row.enabled ? "وقّف" : "شغّل"}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          )}
 
-        <div style={{ height: 12 }} />
-
-        <Card title="التشغيل التلقائي" note="محتاج مؤقّت خارجي بينده على /api/schedules/tick في الوقت المحدد.">
-          <p className="text-sm">
-            الـWorker مش مربوط بـcron trigger لسه. الطريقة الأأمن: إضافة scheduled handler في entry الـworker (بيحتاج ملف entry مخصص مع
-            OpenNext)، أو مؤقّت خارجي بينده على المسار بالتوكن. لحد ما ده يتقرر، زرار «نفّذ المستحق دلوقتي» بيعمل نفس الشغل يدويًا.
-          </p>
-        </Card>
+          <Card title="التشغيل التلقائي" description="إيه اللي لسه ناقص عشان الجداول تنفّذ نفسها من غير ضغطة.">
+            <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.75 }}>
+              التنفيذ التلقائي محتاج مؤقّت بينده على التشغيل كل فترة. لحد ما ده يتظبط، زرار «نفّذ المستحق دلوقتي» بيعمل نفس الشغل،
+              والجداول اللي وقتها جاي بتتنفّذ كلها مع بعض.
+            </p>
+          </Card>
+        </div>
       </Shell>
     </AuthGuard>
   );

@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { canCancel, kindProblem } from "@/lib/jobs/cancel";
-import { DataTable, Card } from "@/components/ui";
+import { canCancel, kindProblem, JOB_KINDS } from "@/lib/jobs/cancel";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton, Table, Tooltip } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type JobRow = {
   id: string;
@@ -20,13 +21,41 @@ type JobRow = {
   last_error: string | null;
 };
 
+type Tone = "success" | "warning" | "error" | "info" | "neutral";
+
+// The queue's own catalogue names each kind in Arabic; the screen reads it instead of keeping a
+// second list that could disagree with the one the queue validates against.
+const KIND_LABEL: Record<string, string> = Object.fromEntries(JOB_KINDS.map((entry) => [entry.kind, entry.title]));
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: "مستنية",
+  running: "شغالة",
+  done: "خلصت",
+  failed: "فشلت",
+  canceled: "اتلغت",
+};
+
+const STATUS_TONE: Record<string, Tone> = {
+  queued: "neutral",
+  running: "info",
+  done: "success",
+  failed: "error",
+  canceled: "neutral",
+};
+
+function when(value: string): string {
+  return new Date(value).toLocaleString("ar-EG");
+}
+
 function QueuePage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const rows = await sb
       .from("jobs")
@@ -35,6 +64,7 @@ function QueuePage() {
       .limit(100);
     if (rows.error) setError(rows.error.message);
     else setJobs((rows.data ?? []) as JobRow[]);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -88,63 +118,132 @@ function QueuePage() {
     void load();
   };
 
+  const tiles: Array<{ key: string; label: string; tone: Tone }> = [
+    { key: "queued", label: "مستنية", tone: "neutral" },
+    { key: "running", label: "شغالة", tone: "info" },
+    { key: "done", label: "خلصت", tone: "success" },
+    { key: "failed", label: "فشلت", tone: "error" },
+    { key: "canceled", label: "اتلغت", tone: "neutral" },
+  ];
+
   return (
     <AuthGuard>
-      <Shell
-        title="الطابور"
-        actions={
-          <button className="btn" onClick={() => void tick()} disabled={busy}>
-            نفّذ شغلانة دلوقتي
-          </button>
-        }
-      >
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
-        {note && <p className="text-sm" style={{ color: "var(--ok, #0a7)" }}>{note}</p>}
+      <Shell title="الطابور">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="الطابور"
+          description="الشغل اللي مستني دوره، واللي شغال دلوقتي، واللي فشل وليه. الأرقام من صفوف الطابور نفسها، والإلغاء بيتم بس للشغل اللي لسه مخلصش."
+          actions={
+            <>
+              <Badge tone="neutral">{toArabicDigits(String(jobs.length))} شغلانة · آخر ١٠٠</Badge>
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+              <Button onClick={() => void tick()} loading={busy}>نفّذ شغلانة دلوقتي</Button>
+            </>
+          }
+        />
 
-        <Card title="الحالة" note="الأرقام من صفوف الطابور نفسها.">
-          <p className="text-sm">
-            مستني {counts.queued ?? 0} · شغال {counts.running ?? 0} · خلص {counts.done ?? 0} · فشل {counts.failed ?? 0} · ملغي {counts.canceled ?? 0}
-          </p>
-        </Card>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {note ? <Banner tone="info">{note}</Banner> : null}
 
-        <div style={{ height: 12 }} />
+          <Card title="الحالة" description="عدّ الشغلانات في كل حالة، من نفس الصفوف اللي تحت.">
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>
+              {tiles.map((tile) => (
+                <div key={tile.key} style={{ display: "grid", gap: 6, padding: "var(--space-3) var(--space-4)", background: "var(--surface-sunken)", borderRadius: "var(--radius-field)", minWidth: 0 }}>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{tile.label}</span>
+                  <strong style={{ fontSize: "var(--text-xl)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+                    {toArabicDigits(String(counts[tile.key] ?? 0))}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          </Card>
 
-        <Card title="الشغلانات">
-          <DataTable
-            rows={jobs as unknown as Record<string, unknown>[]}
-            rowKey={(row) => String(row.id)}
-            empty="مفيش شغلانات في الطابور."
-            columns={[
-              { key: "kind", title: "النوع", render: (row) => {
-                const kind = String(row.kind);
-                const problem = kindProblem(kind);
-                return <span title={problem ?? ""}>{kind}{problem ? " ⚠" : ""}</span>;
-              } },
-              { key: "status", title: "الحالة" },
-              { key: "attempts", title: "محاولات", render: (row) => `${row.attempts}/${row.max_attempts}` },
-              { key: "run_after", title: "هيجي", render: (row) => new Date(String(row.run_after)).toLocaleString("ar-EG") },
-              { key: "last_error", title: "آخر خطأ", render: (row) => (row.last_error ? String(row.last_error).slice(0, 60) : "—") },
-              {
-                key: "cancel",
-                title: "",
-                render: (row) => {
-                  const decision = canCancel(String(row.status) as never);
-                  return (
-                    <button
-                      className="btn btn-quiet"
-                      style={{ fontSize: 11, padding: "2px 8px" }}
-                      disabled={busy || !decision.allowed}
-                      title={decision.reason}
-                      onClick={() => void cancel(row as unknown as JobRow)}
-                    >
-                      إلغاء
-                    </button>
-                  );
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={52} />
+              <Skeleton height={52} />
+            </div>
+          ) : (
+            <Table<JobRow>
+              rows={jobs}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش شغلانات في الطابور"
+                  description="أول ما تشغّل مشروع أو جدول ييجي وقته، الشغلانة هتظهر هنا بحالتها ومحاولاتها."
+                />
+              }
+              columns={[
+                {
+                  key: "kind",
+                  label: "الشغلانة",
+                  render: (row) => {
+                    const problem = kindProblem(row.kind);
+                    return (
+                      <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                        <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{KIND_LABEL[row.kind] ?? "شغلانة مجدولة"}</strong>
+                        {problem ? (
+                          <Tooltip label={problem}>
+                            <span style={{ fontSize: "var(--text-xs)", color: "var(--warning)" }}>محتاجة مراجعة</span>
+                          </Tooltip>
+                        ) : null}
+                      </div>
+                    );
+                  },
                 },
-              },
-            ]}
-          />
-        </Card>
+                {
+                  key: "status",
+                  label: "الحالة",
+                  width: 130,
+                  render: (row) => <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? "حالة مش معروفة"}</Badge>,
+                },
+                {
+                  key: "attempts",
+                  label: "المحاولات",
+                  width: 110,
+                  render: (row) => (
+                    <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>
+                      {`${toArabicDigits(String(row.attempts))} من ${toArabicDigits(String(row.max_attempts))}`}
+                    </span>
+                  ),
+                },
+                {
+                  key: "run_after",
+                  label: "هيجي",
+                  width: 190,
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>{when(row.run_after)}</span>,
+                },
+                {
+                  key: "last_error",
+                  label: "آخر خطأ",
+                  render: (row) => (
+                    <span style={{ fontSize: "var(--text-xs)", color: row.last_error ? "var(--text-secondary)" : "var(--text-muted)", lineHeight: 1.6 }}>
+                      {row.last_error ? row.last_error.slice(0, 60) : "مفيش"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "cancel",
+                  label: "",
+                  align: "end",
+                  width: 90,
+                  render: (row) => {
+                    const decision = canCancel(row.status as never);
+                    return (
+                      <Tooltip label={decision.reason}>
+                        <Button kind="tertiary" size="sm" disabled={busy || !decision.allowed} onClick={() => void cancel(row)}>
+                          إلغاء
+                        </Button>
+                      </Tooltip>
+                    );
+                  },
+                },
+              ]}
+            />
+          )}
+        </div>
       </Shell>
     </AuthGuard>
   );

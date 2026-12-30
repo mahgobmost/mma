@@ -4,11 +4,13 @@
 // Every figure here comes from `run_totals` (a view) — the screen adds nothing up itself, so what it
 // prints cannot drift from the rows behind it.
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
+import { Badge, Banner, Button, EmptyState, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Total = {
   run_id: string;
@@ -25,16 +27,38 @@ type Total = {
   tokens_out: number;
 };
 
+type Tone = "success" | "warning" | "error" | "info" | "neutral";
+
 const RUN_STATUS: Record<string, string> = {
   queued: "في الطابور",
   running: "بيشتغل",
   paused_approval: "واقف على موافقة",
+  paused_quota: "واقف على الحصة",
   done: "خلص",
   failed: "فشل",
   canceled: "اتلغى",
 };
 
+const RUN_TONE: Record<string, Tone> = {
+  queued: "neutral",
+  running: "info",
+  paused_approval: "warning",
+  paused_quota: "warning",
+  done: "success",
+  failed: "error",
+  canceled: "neutral",
+};
+
+function shortId(id: string): string {
+  return id.slice(0, 8).toUpperCase();
+}
+
+function when(value: string | null): string {
+  return value ? new Date(value).toLocaleString("ar-EG") : "مش مسجّل";
+}
+
 function Runs() {
+  const router = useRouter();
   const [rows, setRows] = useState<Total[]>([]);
   // Which project each run belongs to, so a stopped run can offer the way back to it.
   const [projects, setProjects] = useState<Record<string, string>>({});
@@ -43,6 +67,9 @@ function Runs() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const stalled = rows.filter((run) => run.stages_pending > 0 && run.status !== "done");
+  // The table keys its rows by `id`; a run's own key is `run_id`, so the view gets one without the
+  // figures being touched.
+  const tableRows: Array<Total & { id: string }> = rows.map((run) => ({ ...run, id: run.run_id }));
   // The same count the run page prints: everything from the first stage that will run, to the end.
   const remaining = (run: Total) => {
     const at = resumeAt[run.run_id];
@@ -50,6 +77,7 @@ function Runs() {
   };
 
   const load = useCallback(async () => {
+    setLoading(true);
     const sb = supabase();
     const { rows: workspaces, error: wsErr } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
     const activeId = pickActive(workspaces, chosenWorkspace());
@@ -105,56 +133,118 @@ function Runs() {
   return (
     <AuthGuard>
       <Shell title="الرنات">
-        {error && <p className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-        {loading && <p className="text-sm text-muted">بيتحمّل…</p>}
-        {!loading && rows.length === 0 && <p className="text-sm text-muted">مفيش رنات لسه.</p>}
-        {stalled.length > 0 && (
-          <div className="mb-4" style={{ border: "1px solid var(--warning-line, #e5c07b)", background: "var(--warning-soft, #fdf6e3)", borderRadius: 12, padding: 12 }}>
-            <strong className="text-sm">
-              {stalled.length === 1 ? "فيه رن واقف محتاج ضغطة" : `فيه ${stalled.length} رنّات واقفين محتاجين ضغطة`}
-            </strong>
-            {stalled.slice(0, 3).map((run) => (
-              <p key={run.run_id} className="text-xs" style={{ margin: "6px 0 0" }}>
-                {`فاضل ${remaining(run)} مرحلة من ${run.stages_total} — ابدأ من المرحلة ${resumeAt[run.run_id] ?? run.stages_total - run.stages_pending + 1}`}
-                {projects[run.run_id] ? (
-                  <Link href={`/run?id=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline", fontWeight: 700 }}>كمّلي من هنا</Link>
-                ) : null}
-              </p>
-            ))}
-          </div>
-        )}
-        {rows.length > 0 && (
-          <div style={{ display: "grid", gap: 8 }}>
-            {rows.map((run) => (
-              <Link key={run.run_id} href={`/runs/${run.run_id}`} className="card" style={{ padding: 12, border: "1px solid var(--border)", borderRadius: 12, display: "grid", gap: 6 }}>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                  <strong className="text-sm">{RUN_STATUS[run.status] ?? run.status}</strong>
-                  <span className="text-xs text-muted" dir="ltr">{run.run_id.slice(0, 8).toUpperCase()}</span>
-                  <span className="text-xs text-muted" style={{ marginInlineStart: "auto" }}>
-                    {run.started_at ? new Date(run.started_at).toLocaleString("ar-EG") : "مفيش وقت بداية"}
-                  </span>
-                </div>
-                {run.stages_pending > 0 && run.status !== "done" && (
-                  <div className="text-xs" style={{ color: "var(--warning, #8a5a00)" }}>
-                    {`الرن واقف وفاضل ${remaining(run)} مرحلة — كمّلي من المرحلة ${resumeAt[run.run_id] ?? run.stages_total - run.stages_pending + 1} من ${run.stages_total}.`}
+        <PageHeader
+          eyebrow="التشغيل"
+          title="الرنات"
+          description="كل تشغيلة على حدة: المراحل اللي خلصت، اللي وقفت، واللي محتاجة تدخلك. الأرقام من قاعدة البيانات نفسها، والشاشة مش بتجمع حاجة بنفسها."
+          actions={
+            <>
+              <Badge tone="neutral">{toArabicDigits(String(rows.length))} رن · آخر ٥٠</Badge>
+              {stalled.length ? <Badge tone="warning">{toArabicDigits(String(stalled.length))} واقف</Badge> : null}
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+          {stalled.length > 0 && !loading ? (
+            <Banner tone="warning" title={stalled.length === 1 ? "فيه رن واقف محتاج ضغطة" : `فيه ${toArabicDigits(String(stalled.length))} رنّات واقفين محتاجين ضغطة`}>
+              <span style={{ display: "grid", gap: 6 }}>
+                {stalled.slice(0, 3).map((run) => (
+                  <span key={run.run_id} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                    <span>
+                      {`فاضل ${toArabicDigits(String(remaining(run)))} مرحلة من ${toArabicDigits(String(run.stages_total))} — ابدأ من المرحلة ${toArabicDigits(String(resumeAt[run.run_id] ?? run.stages_total - run.stages_pending + 1))}`}
+                    </span>
                     {projects[run.run_id] ? (
-                      <Link href={`/run?id=${projects[run.run_id]}`} style={{ marginInlineStart: 8, textDecoration: "underline" }}>كمّلي من هنا</Link>
+                      <Button kind="tertiary" size="sm" onClick={() => router.push(`/run?id=${projects[run.run_id]}`)}>كمّلي من هنا</Button>
                     ) : null}
-                  </div>
-                )}
-                <div className="text-xs text-muted" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                  <span>مراحل: {run.stages_total}</span>
-                  <span>خلصت: {run.stages_done}</span>
-                  <span>بملاحظة: {run.stages_flagged}</span>
-                  <span>محتاجة تدخل: {run.stages_needs_user}</span>
-                  <span>مرفوضة: {run.stages_rejected}</span>
-                  <span>مستنية: {run.stages_pending}</span>
-                  <span>توكنز: {run.tokens_in} إدخال · {run.tokens_out} إخراج</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
+                  </span>
+                ))}
+              </span>
+            </Banner>
+          ) : null}
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10, padding: "var(--space-2) 0" }}>
+              <Skeleton width="38%" height={14} />
+              <Skeleton height={52} />
+              <Skeleton height={52} />
+              <Skeleton height={52} />
+            </div>
+          ) : (
+            <Table<Total & { id: string }>
+              rows={tableRows}
+              onRowClick={(run) => router.push(`/runs/${run.run_id}`)}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش رنّات لسه"
+                  description="أول ما تشغّل مشروع، كل تشغيلة هتظهر هنا بحالتها ومراحلها والأرقام اللي القاعدة عدّتها."
+                  action={<Button onClick={() => router.push("/projects")}>افتح المشاريع</Button>}
+                />
+              }
+              columns={[
+                {
+                  key: "status",
+                  label: "الحالة",
+                  render: (run) => (
+                    <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+                      <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
+                      <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                        {shortId(run.run_id)}
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "stages",
+                  label: "المراحل",
+                  render: (run) => (
+                    <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+                      <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                        {`${toArabicDigits(String(run.stages_done))} من ${toArabicDigits(String(run.stages_total))} خلصت`}
+                      </span>
+                      <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                        {run.stages_needs_user > 0 ? <Badge tone="warning">{`${toArabicDigits(String(run.stages_needs_user))} محتاجة تدخلك`}</Badge> : null}
+                        {run.stages_flagged > 0 ? <Badge tone="info">{`${toArabicDigits(String(run.stages_flagged))} بملاحظة`}</Badge> : null}
+                        {run.stages_rejected > 0 ? <Badge tone="error">{`${toArabicDigits(String(run.stages_rejected))} مرفوضة`}</Badge> : null}
+                        {run.stages_pending > 0 && run.status !== "done" ? <Badge tone="neutral">{`${toArabicDigits(String(run.stages_pending))} مستنية`}</Badge> : null}
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "started_at",
+                  label: "بدأ",
+                  width: 180,
+                  render: (run) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{when(run.started_at)}</span>,
+                },
+                {
+                  key: "tokens",
+                  label: "التوكنز",
+                  align: "end",
+                  width: 150,
+                  render: (run) => (
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                      {`${toArabicDigits(String(run.tokens_in))} إدخال · ${toArabicDigits(String(run.tokens_out))} إخراج`}
+                    </span>
+                  ),
+                },
+                {
+                  key: "open",
+                  label: "",
+                  align: "end",
+                  width: 90,
+                  render: (run) => (
+                    <Button kind="tertiary" size="sm" onClick={() => router.push(`/runs/${run.run_id}`)}>افتح</Button>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </div>
       </Shell>
     </AuthGuard>
   );
