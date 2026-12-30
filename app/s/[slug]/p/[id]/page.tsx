@@ -106,7 +106,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <Eyebrow theme={theme}>{brand}</Eyebrow>
             <h1 style={{ fontSize: `clamp(24px, 5vw, ${theme.h2.size + 6}px)`, lineHeight: 1.4, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
             <p style={{ margin: "14px 0 0", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 26, fontWeight: 700, color: theme.ink }}>{price === null ? "السعر مش مسجّل" : `${Math.round(price)} ${currency}`}</strong>
+              {/* A product sold in sizes does not have one price: the cheapest option is where its price
+                  starts, and the picker below carries each option's own price. Showing the product's own
+                  price while the chosen option costs more would be a number the customer then watches
+                  change at the cart. */}
+              <strong style={{ fontSize: 26, fontWeight: 700, color: theme.ink }}>
+                {price === null ? "السعر مش مسجّل" : variants.length ? `من ${Math.round(Math.min(...variants.map((variant) => variant.price ?? price)))} ${currency}` : `${Math.round(price)} ${currency}`}
+              </strong>
               {wasPrice ? (
                 <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{Math.round(wasPrice)} {currency}</span>
               ) : null}
