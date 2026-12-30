@@ -84,7 +84,7 @@ export default function StoreHeaderBar({
     <>
       <style>{`
 :root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px}
-.st-ann{background:var(--st-ink);color:var(--st-paper);font-size:11.5px;letter-spacing:1.6px;text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
+.st-ann{background:var(--st-accent);color:#fff;font-size:10px;font-weight:700;letter-spacing:1.4px;text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
    covered, so a new section cannot arrive wearing the wrong voice. */
@@ -95,14 +95,14 @@ export default function StoreHeaderBar({
 .st-page h1,.st-page h2,.st-page h3{text-wrap:balance;overflow-wrap:break-word}
 .st-header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--st-card) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .18s ease}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
-.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:60px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:67px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .st-side{display:flex;align-items:center;gap:2px}
 .st-side.end{justify-content:flex-end}
 /* The wordmark sits in the middle of the bar, the way the theme's own shop does it: the shop's name is
    the anchor, and the links read as one quiet line rather than a menu button. */
 .st-brand{font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
 .st-nav{display:none}
-.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:6px 0;white-space:nowrap}
+.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;padding:6px 0;white-space:nowrap}
 .st-nav a:hover{color:var(--st-accent)}
 .st-spacer{flex:1}
 .st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
@@ -131,7 +131,7 @@ export default function StoreHeaderBar({
 .st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:10px;padding:0 14px;border:1px solid var(--st-accent);background:var(--st-accent);color:#fff;font-family:var(--st-display);font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;transition:background .2s ease,color .2s ease}
 .st-quickadd:hover{background:color-mix(in srgb,var(--st-accent) 76%,#000)}
 .st-tile{position:relative}
-.st-tile-media{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--st-soft,#fdf2f5);border-radius:2px}
+.st-tile-media{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--st-soft,#fdf2f5);border-radius:2px}
 .st-tile-media img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;transition:transform .4s ease}
 .st-tile:hover .st-tile-media img{transform:scale(1.04)}
 /* The quick add sits on the picture and is always there: a white pill with dark type, the way the
@@ -144,8 +144,8 @@ export default function StoreHeaderBar({
 @media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:8px;bottom:8px;width:36px}
 .st-tile-add .st-quickadd{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;font-size:0;background:#fff;color:#151515;box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .st-tile-add .st-quickadd::before{content:"+";font-size:18px;font-weight:600;letter-spacing:0}}
-.st-tile-name{display:block;font-size:15px;font-weight:500;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-tile-price{display:block;font-size:15px;font-weight:500;margin-top:4px;font-variant-numeric:tabular-nums}
+.st-tile-name{display:block;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-tile-price{display:block;font-size:12px;font-weight:700;letter-spacing:.48px;margin-top:4px;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.st-tile-media img{transition:none}.st-tile:hover .st-tile-media img{transform:none}}
 .st-card-body{padding:9px 2px 0}
 .st-card:hover .st-card-name{color:var(--st-accent)}
