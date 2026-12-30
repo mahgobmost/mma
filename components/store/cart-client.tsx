@@ -9,10 +9,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
+import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
 import { buttonStyle } from "./shell";
 
-type Product = { id: string; name: string; price: number | null; image_url: string | null };
+type Product = { id: string; name: string; price: number | null; image_url: string | null; collection?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
 type Quote = { goods: number; shipping: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
@@ -53,8 +54,25 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     } catch {
       /* a browser that refuses storage still has the screen's own copy */
     }
+    // The shop hears about the bag as it changes, so a shopper who leaves is a cart it can see.
+    saveCart(slug, next, phone);
   };
+
+  // The phone is the half the merchant needs: typed at the data step, sent once it is a real number.
+  useEffect(() => {
+    if (!ready || !phone) return;
+    const timer = setTimeout(() => saveCart(slug, lines, phone), 700);
+    return () => clearTimeout(timer);
+  }, [phone, lines, ready, slug]);
   const byId = useMemo(() => Object.fromEntries(products.map((row) => [row.id, row])), [products]);
+  // «كمّل بيه»: products from the same group as something already in the bag. The catalogue is the
+  // source — nothing recommended that the shop does not sell, and nothing already in the cart.
+  const suggestions = useMemo(() => {
+    const inCart = new Set(lines.map((line) => line.productId));
+    const groups = new Set(lines.map((line) => byId[line.productId]?.collection ?? "").filter(Boolean));
+    if (!groups.size) return [];
+    return products.filter((product) => !inCart.has(product.id) && product.collection && groups.has(product.collection)).slice(0, 4);
+  }, [byId, lines, products]);
   // A product that left the store between visits drops out here rather than becoming a broken line.
   // A line carries the variant it was added with, so the screen says what will be packed and prices
   // what the shop will charge — the same rule the server applies when the order is written.
@@ -203,6 +221,31 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
             })}
           </div>
         )}
+        {suggestions.length ? (
+          <div style={{ marginTop: 16, borderTop: `1px solid ${theme.line}`, paddingTop: 12 }}>
+            <strong style={{ fontSize: 13, color: theme.ink }}>كمّل بيه</strong>
+            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", marginTop: 8 }}>
+              {suggestions.map((product) => (
+                <Link
+                  key={product.id}
+                  href={storePath(slug, `p/${product.id}`)}
+                  style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.paper, display: "grid" }}
+                >
+                  {product.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={product.image_url} alt="" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", display: "block" }} />
+                  ) : (
+                    <span style={{ width: "100%", aspectRatio: "1 / 1", background: theme.line, display: "block" }} />
+                  )}
+                  <span style={{ padding: "8px 10px", display: "grid", gap: 2 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }}>{product.name}</span>
+                    <span style={{ fontSize: 12, color: theme.muted }}>{product.price === null ? "" : money(product.price)}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>

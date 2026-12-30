@@ -135,6 +135,40 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
       <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
+      <script
+        type="application/ld+json"
+        // What a search engine reads has to be the same facts a person reads: the price the page
+        // shows, the stock the shop counts, and a rating only when real reviews are behind it. A
+        // rating with no reviews is the machine-readable version of an invented review.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: row.name,
+            image: images.slice(0, 4),
+            brand: { "@type": "Brand", name: brand },
+            ...(price !== null
+              ? {
+                  offers: {
+                    "@type": "Offer",
+                    price: String(price),
+                    priceCurrency: (row.currency ?? "EGP").replace("ج.م", "EGP"),
+                    availability: (() => {
+                      const counted = variants.filter((variant) => variant.stock !== null);
+                      if (!counted.length) return "https://schema.org/InStock";
+                      const left = counted.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
+                      return left > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
+                    })(),
+                  },
+                }
+              : {}),
+            ...(reviewStats.count > 0 && reviewStats.average !== null
+              ? { aggregateRating: { "@type": "AggregateRating", ratingValue: String(reviewStats.average), reviewCount: String(reviewStats.count) } }
+              : {}),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
+
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <nav style={{ padding: "14px 0", fontSize: 12, color: theme.muted }}>
           <Link href={storePath(slug)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>المتجر</Link>

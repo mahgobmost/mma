@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { egp } from "../../../../../lib/store/money";
+import { saveCart } from "../../../../../lib/store/cart-capture";
 import type { StoreTheme } from "../../../../../lib/store/themes";
 
 type BuyVariant = { id: string; label: string; price: number | null; stock: number | null };
@@ -193,7 +194,7 @@ export default function BuyForm({
         </div>
       ) : null}
       {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
-      {field("الموبايل", <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
+      {field("الموبايل", <input value={phone} onChange={(e) => { setPhone(e.target.value); if (/^0?1[0-9]{9}$/.test(e.target.value.replace(/[\s-]/g, ""))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
       {field(
         "المحافظة",
         <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>

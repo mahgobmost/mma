@@ -13,7 +13,7 @@ import CartClient from "../../../../components/store/cart-client";
 
 export const dynamic = "force-dynamic";
 
-type ProductRow = { id: string; name: string; price: number | null; image_url: string | null };
+type ProductRow = { id: string; name: string; price: number | null; image_url: string | null; collection: string | null };
 type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
 
 export default async function CartPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -25,7 +25,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
 
   const products = await sb
     .from("store_products")
-    .select("id,name,price,image_url")
+    .select("id,name,price,image_url,collection")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(100);
