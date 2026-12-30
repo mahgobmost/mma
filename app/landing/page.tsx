@@ -5,12 +5,14 @@
 // the template. The promise match, the violations and the open conflicts are shown with the page,
 // because a page that quietly disagrees with its ads is the failure this screen exists to catch.
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
 import { SLOTS } from "@/lib/landing/render";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "@/components/ui/kit";
 
 const SLOT_LABEL = new Map(SLOTS.map((s) => [s.key, s.label]));
 
@@ -66,62 +68,121 @@ function Landing() {
     }
   }
 
+  const quietLink: CSSProperties = {
+    display: "inline-flex",
+    alignItems: "center",
+    height: 36,
+    padding: "0 14px",
+    borderRadius: "var(--radius-field)",
+    border: "1px solid var(--border-default)",
+    background: "var(--surface-card)",
+    color: "var(--text-primary)",
+    fontSize: "var(--text-13)",
+    fontWeight: 600,
+    textDecoration: "none",
+  };
+
   return (
     <Shell title="اللاندنج">
-      {error && (
-        <div className="mb-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>
-          <p style={{ margin: 0 }}>{error}</p>
-          {needsBrain && (
-            <Link href={`/brand/?id=${projectId}`} className="btn btn-quiet" style={{ marginTop: 8, fontSize: 12 }}>افتح البراند برين</Link>
-          )}
-        </div>
-      )}
-      {note && <p className="mb-4 border border-line px-3 py-2 text-xs">{note}</p>}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button onClick={build} disabled={busy} className="btn btn-primary">{busy ? "بيبني…" : "ابني اللاندنج من الكامبين"}</button>
-        <span className="text-xs text-muted">الوعد من البرين والهوكات من الكوبيز — مفيش خانة مطلوب منك تملأها.</span>
-        <Link href={`/studio/?id=${projectId}`} className="btn btn-quiet" style={{ fontSize: 12 }}>ابنِ الصفحة في الإديتور</Link>
-      </div>
+      <PageHeader
+        eyebrow="المحتوى"
+        title="اللاندنج"
+        description="الصفحة اللي الكامبين بيوجّه عليها، وفحوصها جنبها: مطابقة الوعد، المخالفات، والتعارضات المفتوحة."
+        actions={
+          <>
+            <Button onClick={build} disabled={busy} loading={busy}>
+              {busy ? "بيبني…" : "ابني اللاندنج من الكامبين"}
+            </Button>
+            <Link href={`/studio/?id=${projectId}`} style={quietLink}>
+              ابنِ الصفحة في الإديتور
+            </Link>
+          </>
+        }
+      />
 
-      {!row && (
-        <p className="text-xs text-muted">
-          مفيش صفحة متخزنة للمشروع ده لسه. البناء من الكامبين محتاج موديل متظبط؛ <Link href={`/studio/?id=${projectId}`} style={{ fontWeight: 700 }}>الإديتور</Link> بيبني الصفحة من حقائق تكتبها بنفسك، من غير موديل.
-        </p>
-      )}
+      <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {error ? (
+          <Banner tone="error" title="البناء ماحصلش">
+            {error}
+            {needsBrain ? (
+              <div style={{ marginTop: 8 }}>
+                <Link href={`/brand/?id=${projectId}`} style={{ color: "var(--accent-text)", fontWeight: 700 }}>
+                  افتح البراند برين
+                </Link>
+              </div>
+            ) : null}
+          </Banner>
+        ) : null}
+        {note ? <Banner tone="info" onClose={() => setNote(null)}>{note}</Banner> : null}
 
-      {row && (
-        <section className="space-y-3">
-          <div className="border border-line px-3 py-2 text-xs">
-            <span className="text-muted">وعد الكامبين: </span>{toArabicDigits(row.campaign_promise)}
-            <span className="mx-2 text-muted">·</span>
-            <span className={row.promise_match ? "" : "text-[var(--destructive)]"}>{row.promise_match ? "موجود على الصفحة" : "مش موجود على الصفحة"}</span>
+        {!row ? (
+          <Card>
+            <EmptyState
+              art="generic"
+              title="مفيش صفحة متخزنة للمشروع ده لسه"
+              description="البناء من الكامبين محتاج موديل متظبط. الإديتور بيبني الصفحة من حقائق تكتبها بنفسك، من غير موديل."
+              action={
+                <Link href={`/studio/?id=${projectId}`} style={quietLink}>
+                  افتح الإديتور
+                </Link>
+              }
+            />
+          </Card>
+        ) : (
+          <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+            <Card title="فحوص الصفحة" description="الوعد من البرين والهوكات من الكوبيز — مفيش خانة مطلوب منك تملأها.">
+              <div style={{ display: "grid", gap: "var(--space-3)" }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <Badge tone={row.promise_match ? "success" : "error"}>
+                    {row.promise_match ? "الوعد موجود على الصفحة" : "الوعد مش موجود على الصفحة"}
+                  </Badge>
+                  <Badge tone={row.violations.length ? "error" : "neutral"}>
+                    {toArabicDigits(String(row.violations.length))} مخالفة
+                  </Badge>
+                  <Badge tone={row.conflicts.length ? "warning" : "neutral"}>
+                    {toArabicDigits(String(row.conflicts.length))} تعارض مفتوح
+                  </Badge>
+                </div>
+                <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+                  <span style={{ color: "var(--text-muted)" }}>وعد الكامبين: </span>
+                  {toArabicDigits(row.campaign_promise)}
+                </p>
+                {row.violations.length > 0 ? (
+                  <Banner tone="error" title="مخالفات">
+                    {row.violations.map((v) => (
+                      <p key={v} style={{ margin: 0 }}>{toArabicDigits(v)}</p>
+                    ))}
+                  </Banner>
+                ) : null}
+                {row.conflicts.length > 0 ? (
+                  <Banner tone="warning" title="تعارضات مفتوحة — ممنوع الجزم فيها">
+                    {row.conflicts.map((c) => (
+                      <p key={c} style={{ margin: 0 }}>{toArabicDigits(c)}</p>
+                    ))}
+                  </Banner>
+                ) : null}
+              </div>
+            </Card>
+
+            <Card title={toArabicDigits(row.headline)} description={row.subheadline ? toArabicDigits(row.subheadline) : undefined}>
+              {row.body?.html ? (
+                <iframe
+                  title="معاينة الصفحة"
+                  srcDoc={row.body.html}
+                  style={{ width: "100%", height: 620, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "#fff" }}
+                />
+              ) : (
+                <EmptyState art="generic" title="الصفحة مبنية من غير HTML" description="افتح الإديتور وابنيها من حقائق مكتوبة." />
+              )}
+              {(row.body?.omitted ?? []).length > 0 ? (
+                <p style={{ marginTop: 10, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                  أقسام اتشالت: {(row.body?.omitted ?? []).join(" · ")}
+                </p>
+              ) : null}
+            </Card>
           </div>
-          {row.violations.length > 0 && (
-            <div className="border px-3 py-2 text-xs" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>
-              {row.violations.map((v) => <p key={v}>{toArabicDigits(v)}</p>)}
-            </div>
-          )}
-          {row.conflicts.length > 0 && (
-            <div className="border border-line px-3 py-2 text-xs">
-              <p className="mb-1 font-semibold">تعارضات مفتوحة — ممنوع الجزم فيها</p>
-              {row.conflicts.map((c) => <p key={c} className="text-muted">{toArabicDigits(c)}</p>)}
-            </div>
-          )}
-          <article className="border border-line p-4">
-            <h2 className="text-sm font-semibold">{toArabicDigits(row.headline)}</h2>
-            {row.subheadline && <p className="mt-1 text-xs text-muted">{toArabicDigits(row.subheadline)}</p>}
-            {row.body?.html && (
-              <iframe
-                title="معاينة الصفحة"
-                srcDoc={row.body.html}
-                className="mt-3 w-full border border-line"
-                style={{ height: 620 }}
-              />
-            )}
-            {(row.body?.omitted ?? []).length > 0 && <p className="mt-2 text-xs text-muted">أقسام اتشالت: {(row.body?.omitted ?? []).join(" · ")}</p>}
-          </article>
-        </section>
-      )}
+        )}
+      </div>
     </Shell>
   );
 }
