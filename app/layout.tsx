@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { PRODUCT_NAME, APP_TAGLINE_AR } from "@/lib/config";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 // Every screen here reads live data behind the user's session, so none of it is static.
 // A prerendered page is cached at the edge for a year: after the next deploy its script
@@ -38,7 +37,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full">
         {children}
-        <ThemeToggle />
       </body>
     </html>
   );

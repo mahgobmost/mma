@@ -263,7 +263,7 @@ export function Card({
   padding?: string;
 }) {
   return (
-    <section style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard }}>
+    <section style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard, height: "100%", display: "flex", flexDirection: "column" }}>
       {title || actions ? (
         <header style={{ display: "flex", alignItems: "flex-start", gap: 12, justifyContent: "space-between", padding, paddingBottom: children ? 0 : padding, borderBottom: children ? `1px solid ${t.lineHair}` : "none" }}>
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
@@ -273,7 +273,7 @@ export function Card({
           {actions ? <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>{actions}</div> : null}
         </header>
       ) : null}
-      {children ? <div style={{ padding: title || actions ? "var(--space-5) var(--space-6) var(--space-6)" : padding }}>{children}</div> : null}
+      {children ? <div style={{ padding: title || actions ? "var(--space-5) var(--space-6) var(--space-6)" : padding, flex: 1 }}>{children}</div> : null}
     </section>
   );
 }

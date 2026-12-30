@@ -51,7 +51,7 @@ export default function DesignSystemPage() {
         />
 
         {tab === "overview" ? (
-          <div style={{ display: "grid", gap: "var(--space-6)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+          <div style={{ display: "grid", gap: "var(--space-6)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
             <Card title="الأزرار" description="أربع أنواع، وحالة تحميل، وحالة معطّلة.">
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Button>أساسي</Button>

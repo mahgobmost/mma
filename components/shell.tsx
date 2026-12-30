@@ -93,7 +93,6 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         </nav>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 px-3">
-        <ThemeToggle variant="inline" />
         <button onClick={signOut} className="btn btn-quiet" style={{ color: "var(--sidebar-foreground, #d5d8dc)", borderColor: "var(--sidebar-border, #ffffff17)" }}>خروج</button>
       </div>
     </div>
@@ -142,6 +141,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                 </h1>
               </div>
               <div className="flex items-center gap-2">
+                <ThemeToggle variant="inline" />
                 <WorkspaceSwitcher />
                 {actions}
               </div>
