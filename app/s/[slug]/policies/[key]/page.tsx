@@ -33,9 +33,12 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
   if (!store) return notFound();
 
   const theme = applyOverrides(themeById(store.body?.theme), store.body?.themeOverrides);
-  const brand = store.body?.facts?.brandName?.trim() || "المتجر";
-  const body = policyText(key, store.body?.policies, brand);
-  const others = policyList(store.body?.policies, brand).filter((policy) => policy.key !== key);
+  // The standing text takes the store's real name; when the store has none it is phrased without one
+  // instead of printing «المتجر» as if that were the shop's name.
+  const storeName = store.body?.facts?.brandName?.trim() || "";
+  const brand = storeName || "المتجر";
+  const body = policyText(key, store.body?.policies, storeName);
+  const others = policyList(store.body?.policies, storeName).filter((policy) => policy.key !== key);
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());

@@ -138,7 +138,7 @@ export default function StorePagesScreen() {
                     value={policies[key] ?? ""}
                     onChange={(event) => setPolicies({ ...policies, [key]: event.target.value })}
                     style={AREA}
-                    placeholder={policyText(key as PolicyKey, null, brand || "المتجر").split(/\n{2,}/)[0]?.slice(0, 160) ?? ""}
+                    placeholder={policyText(key as PolicyKey, null, brand).split(/\n{2,}/)[0]?.slice(0, 160) ?? ""}
                   />
                   <span style={{ fontSize: 11.5, color: policies[key]?.trim() ? "#065f46" : "#9ca3af" }}>
                     {policies[key]?.trim() ? "مكتوبة بيدك — دي اللي بتظهر." : "الافتراضي شغال دلوقتي (زي اللي في الخانة)"}
