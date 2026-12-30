@@ -158,8 +158,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                 <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius={`${theme.radius}px ${theme.radius}px 0 0`} />
                   <div style={{ padding: "14px 14px 16px" }}>
-                    <strong style={{ display: "block", fontSize: 15, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
-                    <span style={{ display: "block", marginTop: 8, fontSize: 15, fontWeight: 700, color: theme.accent }}>
+                    <strong className="st-display" style={{ display: "block", fontSize: 15.5, lineHeight: 1.6, fontWeight: 700 }}>{product.name}</strong>
+                    <span className="st-num" style={{ display: "block", marginTop: 8, fontSize: 16, fontWeight: 800, color: theme.ink }}>
                       {shownPrice(product) === null ? "السعر مش مسجّل" : egp(shownPrice(product), product.currency ?? "ج.م")}
                     </span>
                   </div>

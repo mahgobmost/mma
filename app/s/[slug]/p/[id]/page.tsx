@@ -230,13 +230,13 @@ export default async function ProductPage({
 
           <div>
             <Eyebrow theme={theme}>{brand}</Eyebrow>
-            <h1 style={{ fontSize: `clamp(24px, 5vw, ${theme.h2.size + 6}px)`, lineHeight: 1.4, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
+            <h1 className="st-display" style={{ fontSize: `clamp(26px, 5vw, ${theme.h2.size + 8}px)`, lineHeight: 1.35, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
             <p style={{ margin: "14px 0 0", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
               {/* A product sold in sizes does not have one price: the cheapest option is where its price
                   starts, and the picker below carries each option's own price. Showing the product's own
                   price while the chosen option costs more would be a number the customer then watches
                   change at the cart. */}
-              <strong style={{ fontSize: 26, fontWeight: 700, color: theme.ink }}>
+              <strong className="st-num" style={{ fontSize: 28, fontWeight: 800, color: theme.ink }}>
                 {price === null ? "السعر مش مسجّل" : variants.length ? `من ${egp(Math.min(...variants.map((variant) => variant.price ?? price)), currency)}` : egp(price, currency)}
               </strong>
               {wasPrice ? (
