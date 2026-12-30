@@ -54,6 +54,7 @@ describe("store numbers", () => {
     expect(productName("T Ultra × 2")).toBe("T Ultra");
     expect(productName("T Ultra × 1 · كود EID10 (-130)")).toBe("T Ultra");
     expect(productName(null)).toBe("");
+    expect(productName("بروتين واي — ٢ كجم · شوكولاتة × 1")).toBe("بروتين واي — ٢ كجم · شوكولاتة");
   });
 
   it("groups two orders of the same product under one name", () => {

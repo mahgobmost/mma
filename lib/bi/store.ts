@@ -52,8 +52,10 @@ function windowOf(orders: StoreOrder[]): StoreWindow {
 
 /** An order's line reads «اسم المنتج × ٢ · كود EID10» — the product is the part before the ×. */
 export function productName(bundle: string | null | undefined): string {
-  const line = (bundle ?? "").split("×")[0]?.split("·")[0] ?? "";
-  return line.trim();
+  // The quantity follows a ×, and a coupon rides after «· كود» — everything else is the product's own
+  // name, including the «·» a merchant uses inside it («بروتين واي — ٢ كجم · شوكولاتة»).
+  const line = (bundle ?? "").split("×")[0] ?? "";
+  return line.replace(/·\s*كود.*$/, "").trim();
 }
 
 export function storeReport(orders: StoreOrder[], now: Date): StoreNumbers {
