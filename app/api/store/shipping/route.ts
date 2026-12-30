@@ -48,7 +48,6 @@ export async function POST(request: Request) {
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
   const before = row.body ?? {};
-  const beforeText = JSON.stringify(before);
   const nextBody = { ...before, options: { ...(before.options ?? {}), shipping: clean } };
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
@@ -66,9 +65,12 @@ export async function POST(request: Request) {
   const afterText = JSON.stringify(after ?? {});
   const stored = ((after?.options ?? {}) as { shipping?: Record<string, number> }).shipping ?? {};
   const missing = Object.entries(clean).filter(([governorate, value]) => stored[governorate] !== value);
-  if (!after?.slug || afterText.length < beforeText.length || missing.length) {
+  // The body may legitimately shrink — changing 25 to 0 is one character shorter — so the floor is the
+  // stub a lost body leaves behind (42 bytes), not the length of what was there before. What must hold is
+  // that the page still has its slug and that every rate asked for is the rate stored.
+  if (!after?.slug || afterText.length <= 42 || missing.length) {
     return NextResponse.json(
-      { ok: false, code: "verify_failed", message: `الحفظ مش مضمون: ${missing.length ? `سعر ${missing[0]?.[0]} ماتخزنش` : "الصفحة فقدت الـslug أو صغرت"}.` },
+      { ok: false, code: "verify_failed", message: `الحفظ مش مضمون: ${missing.length ? `سعر ${missing[0]?.[0]} ماتخزنش` : "الصفحة فقدت الـslug"}.` },
       { status: 409 },
     );
   }
