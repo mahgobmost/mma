@@ -1,7 +1,8 @@
 "use client";
-// «تعديل الطلب»: the customer's own facts, as the desk typed them. Nothing here recomputes money —
-// the total is the number the order was placed with, and a change to it is a deliberate edit that the
-// trail records as a status-free note, not a silent rewrite.
+// «تعديل الطلب»: the customer's own facts, as the desk typed them, plus the two numbers behind the
+// money — the quantity and the unit price. The total is never typed here: it follows from those two
+// through the same helper the order form uses, and the route that writes it puts the change in the
+// parcel's trail by name, so no sum moves without a line saying what moved.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -21,6 +22,8 @@ type Order = {
   notes: string | null;
   total: number | null;
   shipping: number | null;
+  quantity: number | null;
+  unit_price: number | null;
 };
 
 function EditOrder() {
@@ -29,6 +32,7 @@ function EditOrder() {
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", governorate: "", address: "", bundle: "", notes: "" });
+  const [amount, setAmount] = useState({ quantity: "", unitPrice: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -38,7 +42,7 @@ function EditOrder() {
     const { supabase } = await import("@/lib/supabase");
     const { data, error: readError } = await supabase()
       .from("landing_orders")
-      .select("id,order_no,name,phone,governorate,address,bundle,notes,total,shipping")
+      .select("id,order_no,name,phone,governorate,address,bundle,notes,total,shipping,quantity,unit_price")
       .eq("id", id)
       .maybeSingle();
     if (readError) {
@@ -55,6 +59,12 @@ function EditOrder() {
         address: row.address ?? "",
         bundle: row.bundle ?? "",
         notes: row.notes ?? "",
+      });
+      // Only what the row actually holds: an amount nobody recorded stays an empty box, not a number
+      // worked backwards from the total.
+      setAmount({
+        quantity: row.quantity === null ? "" : String(row.quantity),
+        unitPrice: row.unit_price === null ? "" : String(row.unit_price),
       });
     }
   }, [id]);
@@ -89,7 +99,31 @@ function EditOrder() {
         setError(writeError.message);
         return;
       }
-      setDone("اتحفظ التعديل");
+
+      // The money, when the desk filled both parts. The route recomputes the total and writes the
+      // change into the trail; a refusal is shown as a refusal, not swallowed after a clean save.
+      const qty = amount.quantity.trim();
+      const unit = amount.unitPrice.trim();
+      if (qty !== "" || unit !== "") {
+        if (qty === "" || unit === "") {
+          setError("الكمية وسعر الوحدة لازم يكونوا مكتوبين مع بعض، أو الاتنين فاضيين.");
+          return;
+        }
+        const bearer = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+        const res = await fetch("/api/orders/amount", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+          body: JSON.stringify({ orderId: order.id, quantity: Number(qty), unitPrice: Number(unit) }),
+        });
+        const out = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; note?: string; tracking?: boolean };
+        if (!res.ok || !out.ok) {
+          setError(out.message ?? "المبلغ ماتعدلش.");
+          return;
+        }
+        setDone(out.tracking === false ? `${out.note ?? ""} — بس السجل مش اتكتب` : (out.note ?? "اتحفظ التعديل"));
+      } else {
+        setDone("اتحفظ التعديل");
+      }
       router.push(`/orders/${order.id}/`);
     } finally {
       setBusy(false);
@@ -130,8 +164,18 @@ function EditOrder() {
               <label className="text-xs">ملاحظات
                 <textarea className="field-input mt-1" rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
               </label>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <label className="text-xs" style={{ flex: "1 1 120px" }}>الكمية
+                  <input className="field-input mt-1" type="number" min={1} inputMode="numeric" value={amount.quantity} onChange={(event) => setAmount({ ...amount, quantity: event.target.value })} placeholder="—" />
+                </label>
+                <label className="text-xs" style={{ flex: "1 1 120px" }}>سعر الوحدة (ج.م)
+                  <input className="field-input mt-1" type="number" min={0} inputMode="decimal" dir="ltr" value={amount.unitPrice} onChange={(event) => setAmount({ ...amount, unitPrice: event.target.value })} placeholder="—" />
+                </label>
+              </div>
               <p className="text-xs text-muted">
-                الإجمالي المسجّل {order.total === null ? "مش متسجل" : egp(order.total)} — التعديل هنا مش بيلمس الفلوس. لو المبلغ غلط، ده تغيير محتاج قرار مش حفظ صامت.
+                الإجمالي المسجّل {order.total === null ? "مش متسجل" : egp(order.total)}
+                {order.shipping === null ? " (الشحن مش مسجّل)" : order.shipping === 0 ? " (شحن مجاني)" : ` (منها شحن ${egp(order.shipping)})`}
+                {" "}— الإجمالي بيتحسب لوحده من الكمية × سعر الوحدة + الشحن، والتعديل بيتسجل في سجل الأوردر بالسطر.
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>احفظ</button>

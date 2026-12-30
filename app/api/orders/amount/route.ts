@@ -1,0 +1,117 @@
+// The money side of an order, corrected at its parts.
+//
+// A phone order taken at the wrong price used to be unfixable: the total was written once and no
+// screen could touch it. Letting a merchant type a new total would be money changing with nothing
+// behind it, so this route takes the two numbers that make the total — the quantity and the unit
+// price — recomputes with the same helper the form uses, writes the parts, and puts the change in
+// the parcel's trail by name.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { orderTotal } from "../../../../lib/orders/shipping";
+import { egp } from "../../../../lib/store/money";
+
+export const dynamic = "force-dynamic";
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+type Row = {
+  id: string;
+  status: string;
+  shipping: number | null;
+  total: number | null;
+  bundle: string | null;
+  quantity: number | null;
+  unit_price: number | null;
+  workspace_id: string | null;
+};
+
+/** The quantity the bundle text already carries («T Ultra × 2»), when it carries one. */
+function bundleQuantity(bundle: string | null): number | null {
+  const match = /[×x]\s*(\d+)\s*$/u.exec((bundle ?? "").trim());
+  return match ? Number(match[1]) : null;
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  let body: { orderId?: string; quantity?: number; unitPrice?: number };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return fail(400, "bad_body", "الجسم مش JSON.");
+  }
+
+  const orderId = String(body.orderId ?? "").trim();
+  if (!orderId) return fail(400, "missing_order", "محتاج رقم الأوردر.");
+  const quantity = Number(body.quantity);
+  const unitPrice = Number(body.unitPrice);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+    return fail(400, "bad_quantity", "الكمية عدد صحيح من ١ لـ٩٩٩.");
+  }
+  if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000) {
+    return fail(400, "bad_unit_price", "سعر الوحدة رقم موجب.");
+  }
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const read = await sb
+    .from("landing_orders")
+    .select("id,status,shipping,total,bundle,quantity,unit_price,workspace_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (read.error) return fail(400, "order_read_failed", read.error.message);
+  const current = read.data as Row | null;
+  if (!current) return fail(404, "order_not_found", `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.`);
+
+  // Shipping that was never recorded stays unrecorded: the total is the goods alone, and the note
+  // says so rather than adding a zero that reads as free delivery.
+  const shipping = current.shipping;
+  const total = orderTotal(unitPrice, quantity, shipping ?? 0);
+
+  const wasQty = current.quantity ?? bundleQuantity(current.bundle);
+  const wasUnit = current.unit_price;
+  const oldBundle = (current.bundle ?? "").trim();
+  const product = oldBundle.replace(/\s*[×x]\s*\d+\s*$/u, "").trim();
+  const bundle = product ? `${product} × ${quantity}` : `${quantity} عبوة`;
+
+  const patch: Record<string, unknown> = { quantity, unit_price: unitPrice, total, bundle };
+  const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,total,quantity,unit_price,bundle");
+  if (write.error) return fail(400, "amount_write_failed", write.error.message);
+  if (!write.data || write.data.length === 0) {
+    return fail(404, "order_not_found", "مفيش أوردر بالرقم ده، أو مش من حقك تعدله.");
+  }
+
+  const changes: string[] = [];
+  if (wasUnit === null) changes.push(`سعر الوحدة اتسجل ${egp(unitPrice)}`);
+  else if (wasUnit !== unitPrice) changes.push(`سعر الوحدة ${egp(wasUnit)} → ${egp(unitPrice)}`);
+  if (wasQty === null) changes.push(`الكمية اتسجلت ${quantity}`);
+  else if (wasQty !== quantity) changes.push(`الكمية ${wasQty} → ${quantity}`);
+  if (shipping === null) changes.push("الشحن مش مسجّل، فالإجمالي من غير شحن");
+  changes.push(`الإجمالي ${current.total === null ? "مش مسجل" : egp(current.total)} → ${egp(total)}`);
+
+  let tracking = true;
+  let trackingError: string | null = null;
+  if (current.workspace_id) {
+    const event = await sb.from("order_tracking_events").insert({
+      workspace_id: current.workspace_id,
+      order_id: orderId,
+      status: current.status,
+      note: changes.join(" · "),
+    });
+    if (event.error) {
+      tracking = false;
+      trackingError = event.error.message;
+    }
+  }
+
+  return NextResponse.json({ ok: true, orderId, total, quantity, unitPrice, bundle, note: changes.join(" · "), tracking, trackingError });
+}

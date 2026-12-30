@@ -107,6 +107,10 @@ function NewOrderPage() {
         status: "new",
         total,
         shipping,
+        // The parts of the total, so a wrong price can later be corrected at its cause instead of
+        // being overwritten as a bare sum.
+        quantity: qty,
+        unit_price: draft.unit.trim() === "" ? null : Number(draft.unit),
         ...(draft.notes.trim() ? { notes: draft.notes.trim().slice(0, 500) } : {}),
       });
       if (error) {
