@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
+import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "../../components/ui/kit";
 import VariantsEditor from "./variants-editor";
 import { supabase } from "@/lib/supabase";
 
@@ -74,51 +75,76 @@ export default function ProductsPage() {
   const withPrice = rows.filter((row) => row.price !== null).length;
   return (
     <Shell title="المنتجات">
-      <div style={{ display: "grid", gap: 14 }}>
-        <section style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13, color: "#4b5563" }}>
-          <strong style={{ color: "#111827" }}>{state === "loading" ? "بنقرا…" : `${rows.length} منتج`}</strong>
-          {state === "ready" ? <span>· {withPrice} بسعر مسجّل</span> : null}
-          {state === "ready" && rows.length - withPrice > 0 ? (
-            <span style={{ color: "#a11", fontWeight: 700 }}>· {rows.length - withPrice} بلا سعر (مش هينفع يتطلب)</span>
-          ) : null}
-          {state === "ready" ? (
-            <span>
-              · {collections.length ? `${collections.length} مجموعة: ${collections.join(" · ")}` : "مفيش مجموعات لسه — اكتبي اسم مجموعة جنب أي منتج"}
-            </span>
-          ) : null}
-        </section>
-        {state === "error" ? <p style={{ color: "#a11", fontWeight: 700 }}>قراية المنتجات فشلت: {error}</p> : null}
-        {state === "ready" && !rows.length ? (
-          <p style={{ fontSize: 14, color: "#4b5563" }}>مفيش منتجات متزامنة لسه — زامني المتجر من البراند برين.</p>
+      <PageHeader
+        eyebrow="الكتالوج"
+        title="المنتجات"
+        description="المنتجات المتزامنة من البراند برين، ومجموعتها على المتجر."
+        actions={
+          <Link href="/brand/" prefetch={false} style={{ textDecoration: "none" }}>
+            <Button kind="secondary" size="sm">افتحي البراند برين</Button>
+          </Link>
+        }
+      />
+
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${rows.length} منتج`}</Badge>
+          {state === "ready" ? <Badge tone="success">{withPrice} بسعر مسجّل</Badge> : null}
+          {state === "ready" && rows.length - withPrice > 0 ? <Badge tone="warning">{rows.length - withPrice} بلا سعر — مش هينفع يتطلب</Badge> : null}
+          {state === "ready" ? <Badge tone="info">{collections.length ? `${collections.length} مجموعة` : "مفيش مجموعات لسه"}</Badge> : null}
+        </div>
+
+        {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
+        {note ? <Banner tone={note.includes("مااتحفظ") ? "error" : "success"} onClose={() => setNote(null)}>{note}</Banner> : null}
+
+        {state === "loading" ? (
+          <Card title="بنقرا المنتجات">
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton height={14} width="45%" />
+              <Skeleton />
+              <Skeleton width="75%" />
+            </div>
+          </Card>
         ) : null}
-        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
+
+        {state === "ready" && !rows.length ? (
+          <Card>
+            <EmptyState
+              title="مفيش منتجات متزامنة لسه"
+              description="زامني المتجر من البراند برين، والمنتجات هتظهر هنا بصورها وأسعارها."
+              action={<Link href="/brand/" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm">زامني المتجر</Button></Link>}
+            />
+          </Card>
+        ) : null}
+
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "var(--space-3)" }}>
           {rows.map((product) => (
-            <li key={product.id} style={{ display: "grid", gap: 0, background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 12 }}>
+            <li
+              key={product.id}
+              style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "var(--space-4)" }}
+            >
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              {product.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={product.image_url} alt={product.name} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 10, display: "block" }} />
-              ) : (
-                <span style={{ width: 56, height: 56, borderRadius: 10, background: "#f3f4f6" }} />
-              )}
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{product.name}</span>
-              <span style={{ fontSize: 14, fontWeight: 700, color: product.price === null ? "#a11" : "#111827" }}>
-                {product.price === null ? "بلا سعر" : `${Math.round(product.price)} ${product.currency ?? "ج.م"}`}
-              </span>
-              <span style={{ fontSize: 12, color: product.active ? "#0b7a3b" : "#9aa4b2", fontWeight: 700 }}>{product.active ? "ظاهر" : "موقوف"}</span>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(openId === product.id ? null : product.id)}
-                  style={{ background: "#f9fafb", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151", minWidth: 0 }}
-                  data-variants-toggle
-                >
+                {product.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={product.image_url} alt={product.name} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-field)", display: "block", border: "1px solid var(--border-hair)" }} />
+                ) : (
+                  <span aria-hidden="true" style={{ width: 56, height: 56, borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)" }} />
+                )}
+                <span style={{ flex: 1, minWidth: 0, fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-primary)" }}>{product.name}</span>
+                <span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: product.price === null ? "var(--error)" : "var(--text-primary)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                  {product.price === null ? "بلا سعر" : `${Math.round(product.price)} ${product.currency ?? "ج.م"}`}
+                </span>
+                <Badge tone={product.active ? "success" : "neutral"}>{product.active ? "ظاهر" : "موقوف"}</Badge>
+                <Button kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
-                </button>
+                </Button>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                <label style={{ fontSize: 12, color: "#4b5563", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  المجموعة
+
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                <div style={{ display: "grid", gap: 5, minWidth: 0, flex: 1, maxWidth: 320 }}>
+                  <label htmlFor={`collection-${product.id}`} style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>المجموعة</label>
                   <input
+                    id={`collection-${product.id}`}
                     value={draft[product.id] ?? saved[product.id] ?? product.collection ?? ""}
                     onChange={(event) => setDraft((prev) => ({ ...prev, [product.id]: event.target.value }))}
                     onBlur={() => void saveCollection(product)}
@@ -130,27 +156,19 @@ export default function ProductsPage() {
                     }}
                     placeholder="مثال: عروض · جديد"
                     maxLength={40}
-                    style={{ border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, minWidth: 180 }}
+                    style={{ fontFamily: "inherit", fontSize: "var(--text-13)", color: "var(--text-primary)", background: "var(--surface-card)", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "8px 10px", minHeight: 36, width: "100%", boxSizing: "border-box" }}
                   />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void saveCollection(product)}
-                  disabled={busy === product.id}
-                  style={{ fontSize: 12, fontWeight: 700, color: "#111827", background: "#fff", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", cursor: busy === product.id ? "default" : "pointer", opacity: 1 }}
-                >
-                  {busy === product.id ? "…" : "احفظي المجموعة"}
-                </button>
-                {product.collection ? <span style={{ fontSize: 11.5, color: "#065f46", fontWeight: 700 }}>في «{product.collection}»</span> : null}
+                </div>
+                <Button kind="secondary" size="sm" loading={busy === product.id} onClick={() => void saveCollection(product)}>احفظي المجموعة</Button>
+                {product.collection ? <Badge tone="info">في «{product.collection}»</Badge> : null}
               </div>
               {openId === product.id ? <VariantsEditor productId={product.id} workspaceId={product.workspace_id} productPrice={product.price} /> : null}
             </li>
           ))}
         </ul>
-        {note ? <p style={{ fontSize: 13, fontWeight: 700, color: note.includes("مااتحفظ") ? "#a11" : "#1f3b2c" }}>{note}</p> : null}
-        <p style={{ fontSize: 12, color: "#6b7280" }}>
-          تعديل الاسم والسعر والصورة بيتم من البراند برين والمزامنة، وكل منتج ليه صفحة على المتجر.{" "}
-          <Link href="/brand/" prefetch={false} style={{ color: "#00163A", fontWeight: 700 }}>افتحي البراند برين</Link>
+
+        <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>
+          تعديل الاسم والسعر والصورة بيتم من البراند برين والمزامنة، وكل منتج ليه صفحة على المتجر.
         </p>
       </div>
     </Shell>
