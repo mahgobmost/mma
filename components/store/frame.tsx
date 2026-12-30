@@ -7,6 +7,7 @@
 // everything else comes from here.
 import type { ReactNode } from "react";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
+import { Icon, type IconName } from "./icons";
 import type { StoreMenuLink } from "../../lib/store/menu";
 import { StoreFooter, StoreHeader } from "./shell";
 
@@ -82,16 +83,15 @@ export function StoreFaqList({ theme, items }: { theme: StoreTheme; items: Array
 
 /** Four promises in a row, each with its own mark: the block a shopper scans before deciding. Only
  *  what the shop can keep is listed — the caller passes the promises, this only draws them. */
-export function StoreSellingPoints({ theme, items }: { theme: StoreTheme; items: string[] }) {
-  const marks = ["\u2713", "\u2192", "\u21ba", "\u260E"];
+export function StoreSellingPoints({ theme, items }: { theme: StoreTheme; items: Array<{ icon: IconName; label: string }> }) {
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "24px 0 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))" }}>
-      {items.map((item, index) => (
-        <li key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: theme.ink }}>
-          <span aria-hidden style={{ flex: "0 0 auto", width: 26, height: 26, borderRadius: 999, border: `1px solid ${theme.line}`, display: "grid", placeItems: "center", fontSize: 13, color: theme.accent, background: theme.card }}>
-            {marks[index % marks.length]}
+      {items.map((item) => (
+        <li key={item.label} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: theme.ink }}>
+          <span style={{ flex: "0 0 auto", width: 28, height: 28, borderRadius: 999, border: `1px solid ${theme.line}`, display: "grid", placeItems: "center", color: theme.accent, background: theme.card }}>
+            <Icon name={item.icon} size={18} />
           </span>
-          {item}
+          {item.label}
         </li>
       ))}
     </ul>

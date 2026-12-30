@@ -295,10 +295,10 @@ export default async function ProductPage({
             <StoreSellingPoints
               theme={theme}
               items={[
-                "Cash on delivery",
-                shipping !== null ? "Nationwide shipping" : "Shipping set by governorate",
-                "14-day returns",
-                contactReady ? "WhatsApp support" : "No account needed",
+                { icon: "cash", label: "Cash on delivery" },
+                { icon: "truck", label: shipping !== null ? "Nationwide shipping" : "Shipping set by governorate" },
+                { icon: "returns", label: "14-day returns" },
+                { icon: contactReady ? "phone" : "shield", label: contactReady ? "WhatsApp support" : "No account needed" },
               ]}
             />
 

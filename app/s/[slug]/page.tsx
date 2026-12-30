@@ -17,8 +17,6 @@ import { sectionPad } from "../../../lib/store/themes";
 import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
-import { StoreHeroMedia } from "../../../components/store/hero-media";
-import { fallbackHero, readHero } from "../../../lib/store/hero";
 import { StoreSections } from "../../../components/store/sections";
 import { StoreMarquee } from "../../../components/store/marquee";
 import { ProductImage } from "../../../components/store/product-image";
@@ -93,11 +91,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} />
       <StorePixels pixels={await storePixels(slug)} />
-      {heroMedia ? (
-        <StoreHeroMedia media={heroMedia} eyebrow={brand} title={heroTitle} line={heroLine} href={heroHref} label="Shop now" theme={theme} />
-      ) : (
-        <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
-      )}
+      <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The opening screen, in the composition this theme asks for. It sits outside <main> so a
             band theme can run edge to edge instead of floating in white strips. */}
@@ -173,18 +167,6 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           ) : null}
         </section>
       </main>
-      {bandMedia ? (
-        <StoreHeroMedia
-          media={bandMedia}
-          eyebrow={brand}
-          title={second ? second.name : brand}
-          line={offer}
-          href={second ? storePath(slug, `p/${second.id}`) : storePath(slug)}
-          label="View all"
-          theme={theme}
-          tall={false}
-        />
-      ) : null}
       <StoreMarquee
         theme={theme}
         items={[

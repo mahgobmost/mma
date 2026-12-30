@@ -6,16 +6,14 @@
 // It reads the bag count from the same localStorage key the cart writes, so the number in the bar is the
 // number the cart screen will show. No second source of truth.
 import Link from "next/link";
+import { Icon } from "./icons";
 import { useEffect, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 
 const BAG = (
-  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M5.5 8h13l-1.1 11.2a1.8 1.8 0 0 1-1.8 1.6H8.4a1.8 1.8 0 0 1-1.8-1.6Z" />
-    <path d="M9 8V6.4a3 3 0 0 1 6 0V8" />
-  </svg>
+<Icon name="bag" size={20} />
 );
 
 export default function StoreHeaderBar({
@@ -172,9 +170,7 @@ export default function StoreHeaderBar({
         <div className="st-bar">
           <div className="st-side">
             <button type="button" className="st-icon st-menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
+<Icon name="menu" size={24} />
             </button>
             <nav className="st-nav" aria-label="Shop links">
               {links.slice(0, 6).map((item) => (
@@ -206,9 +202,7 @@ export default function StoreHeaderBar({
             <div className="st-panel-head">
               <strong style={{ fontSize: 15 }}>{brand}</strong>
               <button type="button" className="st-icon" aria-label="Close" onClick={() => setOpen(false)}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
+<Icon name="close" size={20} />
               </button>
             </div>
             <nav aria-label="Shop links">

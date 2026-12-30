@@ -8,6 +8,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { StoreMenuLink } from "../../lib/store/menu";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
+import { Icon, type IconName } from "./icons";
 import { storePath } from "../../lib/store/slice";
 import StoreHeaderBar from "./header-client";
 
@@ -43,12 +44,12 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
       <div className="st-footer-in">
         <div className="st-footer-col">
           <h4>{brand}</h4>
-          <span>Cash on delivery</span>
-          <span>Nationwide shipping</span>
-          <span>No account needed</span>
+          <span><Icon name="cash" size={18} />Cash on delivery</span>
+          <span><Icon name="truck" size={18} />Nationwide shipping</span>
+          <span><Icon name="returns" size={18} />14-day returns</span>
         </div>
         <div className="st-footer-col">
-          <h4>Shop</h4>
+          <h4><Icon name="bag" size={18} />Shop</h4>
           {/* Every page the shop has, reachable from the foot of every page. A merchant's own menu
               decides the order at the top, but no page may be stranded because she did not list it. */}
           {[...shop, ...pages.filter((page) => !shop.some((item) => item.href === page.href))].map((item) => (
@@ -56,13 +57,13 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
           ))}
         </div>
         <div className="st-footer-col">
-          <h4>Policies</h4>
+          <h4><Icon name="shield" size={18} />Policies</h4>
           {POLICY_KEYS.map((key) => (
             <Link key={key} href={storePath(slug, `policies/${key}`)}>{policyTitle(key)}</Link>
           ))}
         </div>
         <div className="st-footer-col">
-          <h4>Order</h4>
+          <h4><Icon name="truck" size={18} />Order</h4>
           <span>No account</span>
           <span>Your details at checkout</span>
           <span>14-day returns</span>
@@ -84,12 +85,13 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 
 /** A trust line: the three promises a COD store leads with. */
 export function TrustBadges({ theme }: { theme: StoreTheme }) {
-  const items = ["Cash on delivery", "Nationwide shipping", "14-day returns"];
+  const items: Array<[IconName, string]> = [["cash", "Cash on delivery"], ["truck", "Nationwide shipping"], ["returns", "14-day returns"]];
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
-      {items.map((item) => (
-        <li key={item} style={{ fontSize: 12, fontWeight: 700, color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: 999, padding: "6px 12px", background: theme.paper }}>
-          {item}
+      {items.map(([icon, label]) => (
+        <li key={label} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: 999, padding: "6px 12px", background: theme.card }}>
+          <Icon name={icon} size={18} style={{ color: theme.accent }} />
+          {label}
         </li>
       ))}
     </ul>
