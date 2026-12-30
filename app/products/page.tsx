@@ -124,17 +124,18 @@ export default function ProductsPage() {
           {rows.map((product) => (
             <li
               key={product.id}
+              className="kit-card"
               style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)", padding: "var(--space-4)" }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 {product.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={product.image_url} alt={product.name} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-field)", display: "block", border: "1px solid var(--border-hair)" }} />
+                  <img src={product.image_url} alt={product.name} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: "var(--radius-field)", display: "block", border: "1px solid var(--border-hair)", background: "var(--surface-sunken)" }} />
                 ) : (
-                  <span aria-hidden="true" style={{ width: 56, height: 56, borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)" }} />
+                  <span aria-hidden="true" style={{ width: 72, height: 72, borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)" }} />
                 )}
-                <span style={{ flex: 1, minWidth: 0, fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-primary)" }}>{product.name}</span>
-                <span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: product.price === null ? "var(--error)" : "var(--text-primary)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-heading)", fontSize: "var(--text-base)", fontWeight: 600, lineHeight: 1.4, color: "var(--text-primary)" }}>{product.name}</span>
+                <span style={{ fontFamily: "var(--font-heading)", fontSize: "var(--text-base)", fontWeight: 700, color: product.price === null ? "var(--text-muted)" : "var(--text-primary)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                   {product.price === null ? "بلا سعر" : `${Math.round(product.price)} ${product.currency ?? "ج.م"}`}
                 </span>
                 <Badge tone={product.active ? "success" : "neutral"}>{product.active ? "ظاهر" : "موقوف"}</Badge>

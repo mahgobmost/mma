@@ -486,7 +486,7 @@ export function Table<Row extends { id: string }>({
                     color: t.muted,
                     fontWeight: "var(--weight-strong)" as unknown as number,
                     textAlign: column.align === "end" ? "end" : "start",
-                    padding: "10px 14px",
+                    padding: "11px 14px",
                     borderBottom: `1px solid ${t.lineHair}`,
                     whiteSpace: "nowrap",
                     width: column.width,
@@ -520,7 +520,7 @@ export function Table<Row extends { id: string }>({
         </table>
       </div>
       {page ? (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: `1px solid ${t.lineHair}`, fontSize: "var(--text-13)", color: t.muted }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "11px 14px", borderTop: `1px solid ${t.lineHair}`, fontSize: "var(--text-13)", color: t.muted }}>
           <span>{page.label}</span>
           <div style={{ display: "flex", gap: 8 }}>
             <Button kind="secondary" size="sm" disabled={!page.previous} onClick={page.previous}>السابق</Button>
@@ -570,7 +570,7 @@ export function Toast({ message, tone = "success", onDone }: { message: string; 
   }, [onDone]);
   const skin = toneSkin[tone];
   return (
-    <div role="status" style={{ position: "fixed", insetInlineStart: 16, bottom: 16, zIndex: 90, background: t.card, border: `1px solid ${t.lineHair}`, borderInlineStart: `3px solid ${skin.dot}`, borderRadius: t.rField, boxShadow: t.shadowRaised, padding: "10px 14px", fontSize: "var(--text-13)", color: t.text, maxWidth: "min(92vw, 380px)" }}>
+    <div role="status" style={{ position: "fixed", insetInlineStart: 16, bottom: 16, zIndex: 90, background: t.card, border: `1px solid ${t.lineHair}`, borderInlineStart: `3px solid ${skin.dot}`, borderRadius: t.rField, boxShadow: t.shadowRaised, padding: "11px 14px", fontSize: "var(--text-13)", color: t.text, maxWidth: "min(92vw, 380px)" }}>
       {message}
     </div>
   );

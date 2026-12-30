@@ -925,3 +925,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
+
+/* Rows in the kit table breathe: 14px of air above and below the text, and the last cell keeps the
+   card's rounding instead of touching it. */
+.kit-table td { padding: 14px; }
+.kit-table tbody tr:first-child td { padding-top: 15px; }
