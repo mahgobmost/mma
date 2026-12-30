@@ -39,13 +39,13 @@ export async function POST(request: Request) {
   const sb = publicReader();
   const page = await sb
     .from("landing_pages")
-    .select("id,workspace_id,body")
+    .select("id,workspace_id,organization_id,body")
     .eq("body->>slug", slug)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (page.error) return fail(400, "store_read_failed", page.error.message);
-  const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
+  const store = page.data as { id: string; workspace_id: string; organization_id: string | null; body?: { options?: { shipping?: ShippingRates } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
   const product = await sb
@@ -65,6 +65,11 @@ export async function POST(request: Request) {
   const inserted = await sb
     .from("landing_orders")
     .insert({
+      // The workspace is what every screen filters orders by. A row without it is invisible on the
+      // orders page and in the dashboard — the order lands and nobody can see it, which is worse than
+      // a refusal the customer can read.
+      workspace_id: store.workspace_id,
+      ...(store.organization_id ? { organization_id: store.organization_id } : {}),
       landing_id: store.id,
       name,
       phone,
