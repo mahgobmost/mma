@@ -21,7 +21,7 @@ type Result = {
   missing?: string[];
   questions?: string[];
   errors?: string[];
-  dropped?: Array<{ channel: string; reasons: string[] }>;
+  dropped?: Array<{ index: number; channel: string; reasons: string[] }>;
 };
 
 const FIELD = { width: "100%", boxSizing: "border-box", border: "1px solid var(--line, #e5e7eb)", borderRadius: 10, padding: "9px 12px", fontSize: 13.5, fontFamily: "inherit" } as const;
@@ -87,8 +87,10 @@ export default function DistributionPage() {
     // the ones that do not keep their reason. So a failed set is sent again with only the survivors —
     // the merchant sees nine channels ready and one telling her exactly what to fix.
     if (first.ok === false && (first.dropped ?? []).length && posts.length > (first.dropped ?? []).length) {
-      const rejected = new Set((first.dropped ?? []).map((row) => row.channel));
-      const survivors = posts.filter((row) => !rejected.has(row.channel));
+      // The engine names a dropped row by its channel's Arabic label («جوجل»), not by the key it was
+      // sent with ("google"), so the survivors are picked by position — the index the engine reports.
+      const rejected = new Set((first.dropped ?? []).map((row) => row.index));
+      const survivors = posts.filter((_, index) => !rejected.has(index));
       const second = await post(survivors);
       setResult({ ...second, dropped: first.dropped, message: first.message });
     } else {
