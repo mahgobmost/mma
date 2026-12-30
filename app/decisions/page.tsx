@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Card, Stat } from "@/components/ui";
+import { Stat } from "@/components/ui";
+import { Banner, Card, Input, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { ladderLine, priceLadder } from "@/lib/profit/optimize";
@@ -125,12 +126,21 @@ function DecisionsPage() {
   return (
     <AuthGuard>
       <Shell title="القرارات">
-        {error && <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>}
+        <PageHeader
+          eyebrow="القرارات"
+          title="القرارات"
+          description="ثلاث أدوات لقرار واحد: سلّم السعر من أرقام المنتج ونسبة التسليم المقاسة، خطة التجربة بعدد الناس اللي النتيجة محتاجاه، وترتيب الخيارات بالقيمة المتوقعة. مفيش أداة فيهم بتقرر عنك."
+        />
+        {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
         {loading ? (
-          <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>بيقرا أرقام المنتج والأوردرات…</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            <Skeleton width="34%" height={14} />
+            <Skeleton height={110} />
+            <Skeleton height={110} />
+          </div>
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
-            <Card title="سلّم السعر" note="المساهمة لكل أوردر مسجّل = (السعر − التكلفة − الشحن) × نسبة التسليم. الأرقام من البراند برين ومن الأوردرات.">
+            <Card title="سلّم السعر" description="المساهمة لكل أوردر مسجّل = (السعر − التكلفة − الشحن) × نسبة التسليم. الأرقام من البراند برين ومن الأوردرات.">
               {ladder.points.length === 0 ? (
                 <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
                   {ladder.missing.map((gap) => `${gap.what}: ${gap.reason}`).join(" · ") || "مفيش سعر في البراند برين — افتح الشاشة بـ?id=<project>."}
@@ -143,7 +153,7 @@ function DecisionsPage() {
                   </div>
                   <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
                     {ladder.points.map((point) => (
-                      <div key={point.price} className="text-sm" style={{ display: "grid", gridTemplateColumns: "0.8fr 0.7fr 0.9fr 2fr", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--surface)" }}>
+                      <div key={point.price} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, padding: "8px 12px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", fontSize: "var(--text-13)", color: "var(--text-primary)", minWidth: 0 }}>
                         <strong>{point.price}</strong>
                         <span>{point.changePercent > 0 ? `+${point.changePercent}` : point.changePercent}%</span>
                         <span>{money(point.contributionPerPlaced)}</span>
@@ -157,20 +167,11 @@ function DecisionsPage() {
               )}
             </Card>
 
-            <Card title="خطة تجربة" note="العدد اللي التجربة محتاجاه قبل ما نصدّق نتيجتها. اكتب المعدل الحالي وأقل فرق يستاهل القياس.">
+            <Card title="خطة تجربة" description="العدد اللي التجربة محتاجاه قبل ما نصدّق نتيجتها. اكتب المعدل الحالي وأقل فرق يستاهل القياس.">
               <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-                <label style={{ display: "grid", gap: 4 }}>
-                  <span className="text-sm">المعدل الحالي %</span>
-                  <input className="field-input" inputMode="decimal" value={baseline} onChange={(event) => setBaseline(event.target.value)} placeholder="مثال ٥" />
-                </label>
-                <label style={{ display: "grid", gap: 4 }}>
-                  <span className="text-sm">أقل فرق يستاهل القياس %</span>
-                  <input className="field-input" inputMode="decimal" value={lift} onChange={(event) => setLift(event.target.value)} placeholder="مثال ٢٠" />
-                </label>
-                <label style={{ display: "grid", gap: 4 }}>
-                  <span className="text-sm">زيارات في اليوم</span>
-                  <input className="field-input" inputMode="decimal" value={traffic} onChange={(event) => setTraffic(event.target.value)} placeholder="مثال ٥٠٠" />
-                </label>
+                <Input label="المعدل الحالي %" value={baseline} onChange={setBaseline} placeholder="مثال ٥" inputMode="numeric" />
+                <Input label="أقل فرق يستاهل القياس %" value={lift} onChange={setLift} placeholder="مثال ٢٠" inputMode="numeric" />
+                <Input label="زيارات في اليوم" value={traffic} onChange={setTraffic} placeholder="مثال ٥٠٠" inputMode="numeric" help="سيبه فاضي لو مش مقاس — الفاضي مش صفر." />
               </div>
               {plan === null ? (
                 <p className="text-sm" style={{ marginTop: 10, color: "var(--muted-foreground)" }}>اكتب المعدل الحالي وأقل فرق — من غيرهم مفيش خطة تتحسب.</p>
@@ -186,19 +187,18 @@ function DecisionsPage() {
               )}
             </Card>
 
-            <Card title="ترتيب خيارات" note="القيمة المتوقعة = القيمة × الاحتمال − التكلفة. الخيار اللي أرقامه ناقصة بيترفض بسبب، مش بيتحسب صفر.">
-              <label style={{ display: "grid", gap: 4, maxWidth: 220 }}>
-                <span className="text-sm">سقف الصرف</span>
-                <input className="field-input" inputMode="decimal" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="مثال ٥٠٠٠" />
-              </label>
+            <Card title="ترتيب خيارات" description="القيمة المتوقعة = القيمة × الاحتمال − التكلفة. الخيار اللي أرقامه ناقصة بيترفض بسبب، مش بيتحسب صفر.">
+              <div style={{ maxWidth: 260 }}>
+                <Input label="سقف الصرف" value={budget} onChange={setBudget} placeholder="مثال ٥٠٠٠" inputMode="numeric" />
+              </div>
               <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                 {drafts.map((draft) => (
-                  <div key={draft.key} style={{ display: "grid", gap: 6, gridTemplateColumns: "1.4fr 0.8fr 0.8fr 0.7fr 1.2fr", alignItems: "end" }}>
-                    <input className="field-input" value={draft.label} onChange={(event) => update(draft.key, "label", event.target.value)} placeholder="اسم الخيار" />
-                    <input className="field-input" inputMode="decimal" value={draft.cost} onChange={(event) => update(draft.key, "cost", event.target.value)} placeholder="التكلفة" />
-                    <input className="field-input" inputMode="decimal" value={draft.value} onChange={(event) => update(draft.key, "value", event.target.value)} placeholder="القيمة" />
-                    <input className="field-input" inputMode="decimal" value={draft.probability} onChange={(event) => update(draft.key, "probability", event.target.value)} placeholder="الاحتمال %" />
-                    <input className="field-input" value={draft.source} onChange={(event) => update(draft.key, "source", event.target.value)} placeholder="مصدر الاحتمال" />
+                  <div key={draft.key} style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", alignItems: "end" }}>
+                    <input className="field-input" value={draft.label} onChange={(event) => update(draft.key, "label", event.target.value)} aria-label="اسم الخيار" placeholder="اسم الخيار" />
+                    <input className="field-input" inputMode="decimal" value={draft.cost} onChange={(event) => update(draft.key, "cost", event.target.value)} aria-label="التكلفة" placeholder="التكلفة" />
+                    <input className="field-input" inputMode="decimal" value={draft.value} onChange={(event) => update(draft.key, "value", event.target.value)} aria-label="القيمة" placeholder="القيمة" />
+                    <input className="field-input" inputMode="decimal" value={draft.probability} onChange={(event) => update(draft.key, "probability", event.target.value)} aria-label="الاحتمال %" placeholder="الاحتمال %" />
+                    <input className="field-input" value={draft.source} onChange={(event) => update(draft.key, "source", event.target.value)} aria-label="مصدر الاحتمال" placeholder="مصدر الاحتمال" />
                   </div>
                 ))}
               </div>

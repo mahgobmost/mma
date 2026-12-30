@@ -9,6 +9,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { Banner, Button, Card, Field, Input, PageHeader } from "@/components/ui/kit";
 
 type Draft = { product: string; country: string; website: string; brand: string };
 
@@ -89,29 +90,75 @@ function NewProjectPage() {
   return (
     <AuthGuard>
       <Shell title="مشروع جديد">
-        <Link href="/projects" className="text-xs" style={{ display: "inline-block", marginBottom: 10 }}>→ كل المشاريع</Link>
-        <div style={{ display: "grid", gap: 10, maxWidth: 520 }}>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            اسم المنتج *
-            <input className="field-input" value={draft.product} onChange={(e) => setDraft({ ...draft, product: e.target.value })} placeholder="ساعة T Ultra" style={{ width: "100%", marginTop: 4 }} />
-            {errors.product && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.product}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            البلد *
-            <input className="field-input" value={draft.country} onChange={(e) => setDraft({ ...draft, country: e.target.value })} style={{ width: "100%", marginTop: 4 }} />
-            {errors.country && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.country}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            رابط المتجر
-            <input className="field-input" dir="ltr" value={draft.website} onChange={(e) => setDraft({ ...draft, website: e.target.value })} placeholder="https://store.example.com/product" style={{ width: "100%", marginTop: 4 }} />
-            {errors.website && <span style={{ color: "var(--destructive)", fontSize: 11 }}>{errors.website}</span>}
-          </label>
-          <label className="text-xs" style={{ fontWeight: 700 }}>
-            اسم البراند
-            <input className="field-input" value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} placeholder="XTStores" style={{ width: "100%", marginTop: 4 }} />
-          </label>
-          <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "بيسجّل…" : "اعمل المشروع"}</button>
-          {note && <p className="text-xs" style={{ color: "var(--destructive)" }}>{note}</p>}
+        <PageHeader
+          eyebrow="البراند"
+          title="مشروع جديد"
+          description="أربع حاجات بس: المنتج، البلد، رابط المتجر، واسم البراند. بعدها البراند برين بيتبني على المشروع ده."
+          actions={
+            <>
+              <Link href="/projects" style={{ display: "inline-flex", alignItems: "center", minHeight: 40, padding: "0 4px", fontSize: "var(--text-13)", color: "var(--accent-text)", textDecoration: "none" }}>
+                → كل المشاريع
+              </Link>
+              <Button onClick={() => void save()} loading={busy}>اعمل المشروع</Button>
+            </>
+          }
+        />
+
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", maxWidth: 620 }}>
+          {note ? <Banner tone="error" title="المشروع ماتعملش">{note}</Banner> : null}
+
+          <Card title="بيانات المشروع" description="الحقلين اللي عليهم نجمة لازم يتكتبوا. الباقي بيخلّي الشغل أدق.">
+            <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+              <Input
+                label="اسم المنتج"
+                value={draft.product}
+                onChange={(next) => setDraft({ ...draft, product: next })}
+                placeholder="ساعة T Ultra"
+                error={errors.product ?? null}
+                required
+              />
+              <Input
+                label="البلد"
+                value={draft.country}
+                onChange={(next) => setDraft({ ...draft, country: next })}
+                error={errors.country ?? null}
+                help="البلد اللي بتبيع فيه — بيحدد البحث والمنافسين والسوق."
+                required
+              />
+              <Field label="رابط المتجر" help="لينك صفحة المنتج على متجرك، لو موجود." error={errors.website ?? null}>
+                <input
+                  dir="ltr"
+                  value={draft.website}
+                  onChange={(event) => setDraft({ ...draft, website: event.target.value })}
+                  placeholder="https://store.example.com/product"
+                  style={{
+                    fontFamily: "var(--font-body)",
+                    fontSize: "var(--text-sm)",
+                    color: "var(--text-primary)",
+                    background: "var(--surface-card)",
+                    border: `1px solid ${errors.website ? "var(--error)" : "var(--border-default)"}`,
+                    borderRadius: "var(--radius-field)",
+                    padding: "9px 12px",
+                    minHeight: 40,
+                    width: "100%",
+                    minWidth: 0,
+                    boxSizing: "border-box",
+                    outline: "none",
+                  }}
+                />
+              </Field>
+              <Input
+                label="اسم البراند"
+                value={draft.brand}
+                onChange={(next) => setDraft({ ...draft, brand: next })}
+                placeholder="XTStores"
+                help="لو سيبته فاضي، اسم المنتج هو اللي هيبقى اسم البراند."
+              />
+              <div>
+                <Button onClick={() => void save()} loading={busy} full>اعمل المشروع</Button>
+              </div>
+            </div>
+          </Card>
         </div>
       </Shell>
     </AuthGuard>

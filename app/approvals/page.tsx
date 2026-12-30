@@ -1,9 +1,13 @@
 "use client";
+// The approval gate: what waits for the owner's yes, and what was decided. A decision is not a label
+// here — approving lets a paused run go on, and rejecting sends the gated stage back for a retry.
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { Badge, Banner, Button, EmptyState, PageHeader, Skeleton, Table, Tabs } from "@/components/ui/kit";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Approval = {
   id: string;
@@ -30,11 +34,17 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: "مرفوض",
 };
 
+function when(value: string): string {
+  return new Date(value).toLocaleDateString("ar-EG");
+}
+
 function Approvals() {
+  const router = useRouter();
   const [rows, setRows] = useState<Approval[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("pending");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,7 +58,7 @@ function Approvals() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   async function decide(id: string, status: "approved" | "rejected") {
     setError(null); setNotice(null);
@@ -72,110 +82,147 @@ function Approvals() {
       }
     }
     setNotice(status === "approved" ? "اتعمد الطلب، والتشغيل كمّل من المرحلة اللي بعدها." : "اترفض الطلب، والمرحلة رجعت لإعادة التشغيل.");
-    load();
+    void load();
   }
 
   const pending = rows.filter((r) => r.status === "pending");
   const decided = rows.filter((r) => r.status !== "pending");
 
   return (
-    <Shell title="بوابة الموافقة">
-      {error && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {notice && <p className="mb-6 border px-3 py-2 text-sm" style={{ borderColor: "var(--success-line)", background: "var(--success-soft)", color: "var(--success)" }}>{notice}</p>}
+    <AuthGuard>
+      <Shell title="بوابة الموافقة">
+        <PageHeader
+          eyebrow="التشغيل"
+          title="بوابة الموافقة"
+          description="كل حاجة بتتطلب موافقتك قبل ما تتنفذ: التموضع، النشر، الصرف، تغيير العرض، وترقية وسم إلى حقيقة. والقرار هنا هو اللي بيحرّك التشغيل، مش مجرد علامة."
+          actions={
+            <>
+              <Badge tone={pending.length ? "warning" : "success"}>{`${toArabicDigits(String(pending.length))} مستني موافقتك`}</Badge>
+              <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+            </>
+          }
+        />
 
-      <section className="mb-10">
-        <div className="mb-4 flex items-center justify-between">
-          <h2>مستني موافقتك</h2>
-          <span className="stat-value !text-xl">{pending.length}</span>
-        </div>
-        {loading ? <p className="text-sm text-muted">بيتحمّل…</p> : pending.length === 0 ? (
-          <div className="empty">
-            <p className="empty-title">مفيش حاجة مستنية موافقة</p>
-            <p className="empty-hint">أي ترقية وسم أو نشر أو صرف هيظهر هنا قبل ما يتنفذ.</p>
-          </div>
-        ) : (
-          <div className="card overflow-hidden">
-            <div className="table-scroll"><table className="table">
-              <thead>
-                <tr>
-                  <th>النوع</th>
-                  <th>المشروع</th>
-                  <th>الحقل</th>
-                  <th className="num">اتطلب</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {pending.map((a) => (
-                  <tr key={a.id}>
-                    <td className="font-medium">{TYPE_LABELS[a.type] ?? a.type}</td>
-                    <td className="text-muted">{a.projects?.product_name ?? "مشروع"}</td>
-                    <td className="text-muted">{a.payload?.field ?? "—"}</td>
-                    <td className="num text-muted">{new Date(a.created_at).toLocaleDateString("ar-EG")}</td>
-                    <td>
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => decide(a.id, "approved")} className="btn btn-primary">اعتماد</button>
-                        <button onClick={() => decide(a.id, "rejected")} className="btn">رفض</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          </div>
-        )}
-      </section>
+        <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {notice ? <Banner tone="success">{notice}</Banner> : null}
 
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2>اللي اتقرر</h2>
-          <span className="stat-value !text-xl">{decided.length}</span>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: "pending", label: "مستني موافقتك", count: pending.length },
+              { id: "decided", label: "اللي اتقرر", count: decided.length },
+            ]}
+          />
+
+          {loading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton width="30%" height={14} />
+              <Skeleton height={52} />
+              <Skeleton height={52} />
+            </div>
+          ) : tab === "pending" ? (
+            <Table<Approval>
+              rows={pending}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش حاجة مستنية موافقة"
+                  description="أي ترقية وسم أو نشر أو صرف هيظهر هنا قبل ما يتنفذ، وتقرر فيه وقتها."
+                  action={<Button kind="secondary" onClick={() => router.push("/runs")}>شوف الرنات</Button>}
+                />
+              }
+              columns={[
+                {
+                  key: "type",
+                  label: "النوع",
+                  render: (row) => <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{TYPE_LABELS[row.type] ?? "طلب موافقة"}</strong>,
+                },
+                {
+                  key: "project",
+                  label: "المشروع",
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{row.projects?.product_name ?? "مشروع"}</span>,
+                },
+                {
+                  key: "field",
+                  label: "الحقل",
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>{row.payload?.field ?? "—"}</span>,
+                },
+                {
+                  key: "created_at",
+                  label: "اتطلب",
+                  width: 130,
+                  render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(row.created_at)}</span>,
+                },
+                {
+                  key: "decide",
+                  label: "",
+                  align: "end",
+                  width: 180,
+                  render: (row) => (
+                    <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                      <Button size="sm" onClick={() => void decide(row.id, "approved")}>اعتماد</Button>
+                      <Button kind="secondary" size="sm" onClick={() => void decide(row.id, "rejected")}>رفض</Button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          ) : (
+            <Table<Approval>
+              rows={decided}
+              empty={
+                <EmptyState
+                  art="generic"
+                  title="مفيش قرارات بعد"
+                  description="كل قرار بيتاخد بيتسجل هنا بالتاريخ والحالة، عشان تعرف إيه اللي اتنفذ وإيه اللي اترفض."
+                />
+              }
+              columns={[
+                {
+                  key: "type",
+                  label: "النوع",
+                  render: (row) => <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{TYPE_LABELS[row.type] ?? "طلب موافقة"}</strong>,
+                },
+                {
+                  key: "project",
+                  label: "المشروع",
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{row.projects?.product_name ?? "مشروع"}</span>,
+                },
+                {
+                  key: "field",
+                  label: "الحقل",
+                  render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>{row.payload?.field ?? "—"}</span>,
+                },
+                {
+                  key: "status",
+                  label: "القرار",
+                  width: 130,
+                  render: (row) => <Badge tone={row.status === "approved" ? "success" : "error"}>{STATUS_LABELS[row.status] ?? "قرار"}</Badge>,
+                },
+                {
+                  key: "decided_at",
+                  label: "اتقرر",
+                  width: 130,
+                  render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(row.decided_at ?? row.created_at)}</span>,
+                },
+                {
+                  key: "open",
+                  label: "",
+                  align: "end",
+                  width: 120,
+                  render: (row) =>
+                    row.project_id ? (
+                      <Button kind="tertiary" size="sm" onClick={() => router.push(`/project/?id=${row.project_id}`)}>افتح المشروع</Button>
+                    ) : null,
+                },
+              ]}
+            />
+          )}
         </div>
-        {decided.length === 0 ? (
-          <div className="empty">
-            <p className="empty-title">مفيش قرارات بعد</p>
-            <p className="empty-hint">كل قرار بيتاخد بيتسجل هنا بالتاريخ والحالة.</p>
-          </div>
-        ) : (
-          <div className="card overflow-hidden">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>النوع</th>
-                  <th>المشروع</th>
-                  <th>الحقل</th>
-                  <th>القرار</th>
-                  <th className="num">اتقرر</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {decided.map((a) => (
-                  <tr key={a.id}>
-                    <td className="font-medium">{TYPE_LABELS[a.type] ?? a.type}</td>
-                    <td className="text-muted">{a.projects?.product_name ?? "مشروع"}</td>
-                    <td className="text-muted">{a.payload?.field ?? "—"}</td>
-                    <td>
-                      <span className="status" data-tone={a.status === "approved" ? "ok" : "bad"}>
-                        {STATUS_LABELS[a.status] ?? a.status}
-                      </span>
-                    </td>
-                    <td className="num text-muted">{new Date(a.decided_at ?? a.created_at).toLocaleDateString("ar-EG")}</td>
-                    <td>
-                      {a.project_id && (
-                        <Link href={`/project/?id=${a.project_id}`} className="text-xs font-medium underline underline-offset-4" style={{ color: "var(--primary)" }}>
-                          افتح المشروع
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </Shell>
+      </Shell>
+    </AuthGuard>
   );
 }
 
