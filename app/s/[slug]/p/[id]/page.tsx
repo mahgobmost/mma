@@ -11,7 +11,10 @@ import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { shippingFrom, storePath } from "../../../../../lib/store/slice";
+import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
+import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
+import { ReviewForm } from "../../../../../components/store/review-form";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
@@ -52,17 +55,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; contact?: { phone?: string; whatsapp?: string } } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; contact?: { phone?: string; whatsapp?: string }; menu?: unknown  } };
   } | null;
   if (!store) return notFound();
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
-  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null } | null;
+  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null; collection: string | null } | null;
   if (!row) return notFound();
 
   // The options this product is sold in. Only the live ones: a variant switched off is one the shop
@@ -80,6 +83,31 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     price: variant.price === null ? null : Number(variant.price),
     stock: variant.stock,
   }));
+  // Only what the shop published, and only for this product. A review is written by the review route
+  // after it matched a delivered order; nothing here reads a rating that has no order behind it.
+  const reviewRead = await sb
+    .from("store_reviews")
+    .select("id,rating,body,customer_name,created_at")
+    .eq("product_id", row.id)
+    .eq("status", "published")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  const reviews = ((reviewRead.data ?? []) as ReviewRow[]);
+  const reviewStats = reviewSummary(reviews);
+  // What else is in this product's own group. The store's catalogue is the source — no «recommended»
+  // list written by hand, and nothing suggested that the shop does not actually sell.
+  const group = (row.collection ?? "").trim();
+  const relatedRead = group
+    ? await sb
+        .from("store_products")
+        .select("id,name,price,sale_price,displayed_price,currency,image_url")
+        .eq("workspace_id", store.workspace_id)
+        .eq("collection", group)
+        .eq("active", true)
+        .neq("id", row.id)
+        .limit(4)
+    : { data: [] as Array<Record<string, unknown>>, error: null };
+  const related = ((relatedRead.data ?? []) as Array<{ id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null }>);
   const facts = store.body?.facts ?? {};
   const rates = store.body?.options?.shipping ?? {};
   const currency = row.currency ?? "ج.م";
@@ -105,7 +133,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <nav style={{ padding: "14px 0", fontSize: 12, color: theme.muted }}>
@@ -165,7 +193,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   المنتج ده ليه {variants.length} خيار — اختاري الخيار، ضيفيه للسلة، وكمّلي الدفع عند الاستلام من السلة.
                 </p>
               ) : null}
-              {variants.length === 0 ? <BuyForm
+              {/* The COD form is the way to buy without a cart, so it has to be on every product —
+                  including the ones sold in sizes. It asks which option, and the order carries it. */}
+              <BuyForm
                 slug={slug}
                 productId={row.id}
                 productName={row.name}
@@ -173,8 +203,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 currency={currency}
                 governorates={Object.keys(rates)}
                 shippingFrom={shipping}
+                variants={variants}
                 theme={theme}
-              /> : null}
+              />
             </div>
 
             {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
@@ -192,6 +223,78 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             ) : null}
           </div>
         </section>
+
+        {related.length ? (
+          <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
+            <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>كمّل من {group}</h2>
+            <p style={{ margin: "6px 0 0", fontSize: 12, color: theme.muted }}>منتجات تانية من نفس المجموعة، من كتالوج المتجر نفسه.</p>
+            <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+              {related.map((item) => {
+                const itemPrice = shownPrice(item);
+                return (
+                  <li key={item.id} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, overflow: "hidden" }}>
+                    <Link href={storePath(slug, `p/${item.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+                      <div style={{ aspectRatio: "1 / 1", background: theme.paper }}>
+                        {item.image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.image_url} alt={item.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        ) : null}
+                      </div>
+                      <div style={{ padding: 10, display: "grid", gap: 4 }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink, lineHeight: 1.5 }}>{item.name}</span>
+                        <span style={{ fontSize: 13, color: theme.muted }}>{itemPrice === null ? "السعر مش مسجّل" : egp(itemPrice, item.currency ?? currency)}</span>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
+        <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", justifyContent: "space-between" }}>
+            <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>تقييمات المشترين</h2>
+            {reviewStats.average !== null ? (
+              <span style={{ fontSize: 13, color: theme.muted }}>
+                <strong style={{ color: theme.ink, fontSize: 15 }}>{`${reviewStats.average} من ٥`}</strong>
+                {` · ${reviewStats.count} تقييم`}
+              </span>
+            ) : (
+              <span style={{ fontSize: 13, color: theme.muted }}>لسه مفيش تقييمات</span>
+            )}
+          </div>
+
+          <p style={{ margin: "8px 0 0", fontSize: 12, color: theme.muted, lineHeight: 1.8 }}>
+            كل تقييم هنا من عميل استلم المنتج فعلًا — مفيش تقييم من غير أوردر متسلّم.
+          </p>
+
+          {reviewStats.average === null ? (
+            <p style={{ margin: "14px 0 0", fontSize: 14, color: theme.muted, lineHeight: 1.8 }}>
+              لسه مفيش تقييمات — التقييمات بتظهر هنا بعد ما أول عميل يستلم ويقيّم.
+            </p>
+          ) : (
+            <ul style={{ listStyle: "none", padding: 0, margin: "16px 0 0", display: "grid", gap: 10 }}>
+              {reviews.map((review) => (
+                <li key={review.id} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 14 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
+                    <strong style={{ fontSize: 13 }}>{review.customer_name}</strong>
+                    <span style={{ fontSize: 12, color: theme.muted }}>{reviewDateLine(review.created_at)}</span>
+                  </div>
+                  <div style={{ margin: "6px 0 0", fontSize: 13, color: theme.accent, letterSpacing: 2 }} aria-label={`${review.rating} من ٥`}>
+                    {"★".repeat(review.rating)}
+                    <span style={{ color: theme.line }}>{"★".repeat(5 - review.rating)}</span>
+                  </div>
+                  {review.body ? <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: theme.body.line, color: theme.ink }}>{review.body}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div style={{ marginTop: 16 }}>
+            <ReviewForm slug={slug} productId={row.id} theme={theme} />
+          </div>
+        </section>
       </main>
 
       {/* The phone bar: the price and the way to buy, always within reach. */}
@@ -204,7 +307,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       />
 
       <div style={{ height: 72 }} />
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );
 }

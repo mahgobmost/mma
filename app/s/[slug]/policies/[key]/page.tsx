@@ -42,7 +42,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
   const others = policyList(store.body.policies, storeName).filter((policy) => policy.key !== key);
 
   return (
-    <StoreFrame
+    <StoreFrame menu={store.menu}
       slug={slug}
       brand={brand}
       theme={theme}

@@ -6,6 +6,7 @@
 // page in the wrong clothes. This module owns the read, so a page's job is its own content.
 import { publicReader } from "../landing/public-reader";
 import { applyOverrides, themeById, type StoreTheme } from "./themes";
+import { readMenu, type StoreMenuLink } from "./menu";
 
 export type StoreContact = { phone?: string; whatsapp?: string };
 
@@ -14,7 +15,7 @@ export type StoreBody = {
   theme?: string;
   themeOverrides?: Record<string, string | number>;
   facts?: { brandName?: string };
-  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact };
+  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact; menu?: unknown };
   policies?: Record<string, unknown>;
   pages?: Record<string, unknown>;
 };
@@ -28,6 +29,8 @@ export type StorePageData = {
   /** The wordmark: the brand's name, never the headline (a headline is a sentence). */
   brand: string;
   theme: StoreTheme;
+  /** The links the merchant wrote for her header and footer; empty means «use the defaults». */
+  menu: StoreMenuLink[];
   /** A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none. */
   hasContact: boolean;
 };
@@ -49,5 +52,6 @@ export async function storePage(slug: string, previewTheme?: string | null): Pro
   const theme = applyOverrides(themeById(previewTheme ?? body.theme), body.themeOverrides);
   const brand = body.facts?.brandName?.trim() || "المتجر";
   const hasContact = Boolean(body.options?.contact?.phone?.trim() || body.options?.contact?.whatsapp?.trim());
-  return { id: row.id, workspace_id: row.workspace_id, headline: row.headline ?? null, body, brand, theme, hasContact };
+  return { id: row.id, workspace_id: row.workspace_id, headline: row.headline ?? null, body, brand, theme, hasContact, menu: readMenu(body.options?.menu) };
 }
+

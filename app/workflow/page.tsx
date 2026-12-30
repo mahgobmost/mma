@@ -15,6 +15,9 @@ import { NODE_KINDS, NODE_TITLES, compileWorkflow, rosterWorkflow, workflowProbl
 import { agentLabel } from "@/lib/runs/agent-labels";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
 
+/** A workflow seeded from the roster carries the agent key as its node label; the canvas says «المرحلة ٨». */
+const shown = (label: string) => ((STAGE_ORDER as readonly string[]).includes(label) ? agentLabel(label) : label);
+
 type Row = { id: string; name: string; definition: Workflow; status: string; updated_at: string };
 
 function WorkflowPage() {
@@ -222,14 +225,14 @@ function WorkflowPage() {
             }}
           >
             <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{NODE_TITLES[node.kind]}</div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{node.label}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{shown(node.label)}</div>
             {node.ref && <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{agentLabel(node.ref)}</div>}
           </div>
         ))}
       </div>
 
       {selectedNode && (
-        <Card title="العقدة المختارة" description={`${selectedNode.label} — ${NODE_TITLES[selectedNode.kind]}`}>
+        <Card title="العقدة المختارة" description={`${shown(selectedNode.label)} — ${NODE_TITLES[selectedNode.kind]}`}>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             <input
               className="field-input"
@@ -264,7 +267,7 @@ function WorkflowPage() {
       <Card title="هل ينفع يتنفّذ؟" description="الحكم من القواعد، مش من الرسم.">
         {problems.length === 0 ? (
           <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--success)", lineHeight: 1.8 }}>
-            {`سليم. الترتيب اللي هيتنفّذ بيه: ${compiled.ok ? compiled.order.map((n) => n.label).join(" → ") : "—"}`}
+            {`سليم. الترتيب اللي هيتنفّذ بيه: ${compiled.ok ? compiled.order.map((n) => shown(n.label)).join(" → ") : "—"}`}
           </p>
         ) : (
           <ul style={{ display: "grid", gap: 4, margin: 0, paddingInlineStart: 18, fontSize: "var(--text-13)", color: "var(--error)", lineHeight: 1.8 }}>

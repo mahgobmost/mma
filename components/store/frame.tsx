@@ -7,6 +7,7 @@
 // everything else comes from here.
 import type { ReactNode } from "react";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
+import type { StoreMenuLink } from "../../lib/store/menu";
 import { StoreFooter, StoreHeader } from "./shell";
 
 export function StoreFrame({
@@ -14,6 +15,7 @@ export function StoreFrame({
   brand,
   theme,
   collections,
+  menu = [],
   hasContact = false,
   maxWidth,
   children,
@@ -22,6 +24,7 @@ export function StoreFrame({
   brand: string;
   theme: StoreTheme;
   collections?: string[];
+  menu?: StoreMenuLink[];
   hasContact?: boolean;
   /** The content column: TEXT_PAGE_MAX for words, FORM_PAGE_MAX for a form, the theme's own for a grid. */
   maxWidth: number;
@@ -29,9 +32,9 @@ export function StoreFrame({
 }) {
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} />
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} />
       <main style={{ flex: 1, width: "100%", maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>{children}</main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} />
     </div>
   );
 }

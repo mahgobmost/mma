@@ -5,25 +5,31 @@
 // uses comes from the page's theme, so the frame changes with the look instead of fighting it.
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import type { StoreMenuLink } from "../../lib/store/menu";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 import StoreHeaderBar from "./header-client";
 
-export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[] }) {
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[] }) {
   // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
-  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} />;
+  // The menu arrives from the page that read the store, so the header holds no reader and no page can
+  // end up with a different header from its neighbours.
+  const menu = props.menu ?? [];
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} />;
 }
 
-export function StoreFooter({ slug, brand, theme, hasContact = true }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean }) {
+export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[] }) {
   // Four short columns on a wide screen, two on a phone: each one a real destination, none of them a
   // paragraph. The policy links live here because a COD buyer checks them before paying.
-  const shop = [
-    { href: storePath(slug), label: "الرئيسية" },
-    { href: storePath(slug, "track"), label: "تتبع الطلب" },
-    { href: storePath(slug, "pages/about"), label: "من نحن" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل" }] : []),
-  ];
+  const shop = menu.length
+    ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
+    : [
+        { href: storePath(slug), label: "الرئيسية" },
+        { href: storePath(slug, "track"), label: "تتبع الطلب" },
+        { href: storePath(slug, "pages/about"), label: "من نحن" },
+        ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "تواصل" }] : []),
+      ];
   return (
     <footer className="st-footer" id="contact">
       <div className="st-footer-in">

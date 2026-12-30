@@ -69,7 +69,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
       <StoreHero brand={brand} headline={store.headline} theme={theme} products={rows} line={heroLine} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
@@ -123,7 +123,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         </section>
       </main>
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} />
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
     </div>
   );
 }

@@ -43,7 +43,7 @@ export default async function StoreOwnPage({ params }: { params: Promise<{ slug:
   const others = STORE_PAGE_KEYS.filter((other) => other !== key && (other !== "contact" || store.hasContact));
 
   return (
-    <StoreFrame
+    <StoreFrame menu={store.menu}
       slug={slug}
       brand={brand}
       theme={theme}

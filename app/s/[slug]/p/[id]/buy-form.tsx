@@ -6,6 +6,8 @@ import { useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import type { StoreTheme } from "../../../../../lib/store/themes";
 
+type BuyVariant = { id: string; label: string; price: number | null; stock: number | null };
+
 export default function BuyForm({
   slug,
   productId,
@@ -14,6 +16,7 @@ export default function BuyForm({
   currency,
   governorates,
   shippingFrom,
+  variants = [],
   theme,
 }: {
   slug: string;
@@ -23,6 +26,8 @@ export default function BuyForm({
   currency: string;
   governorates: string[];
   shippingFrom: number | null;
+  /** The sizes, colours or packs this product is sold in. Empty for a product with one option. */
+  variants?: BuyVariant[];
   /** The store's own look: the form is part of the page, not a widget dropped onto it. */
   theme: StoreTheme;
 }) {
@@ -32,6 +37,12 @@ export default function BuyForm({
   const [governorate, setGovernorate] = useState("");
   const [address, setAddress] = useState("");
   const [quantity, setQuantity] = useState(1);
+  // Which option the customer picked. A product sold in sizes has no single price and no single
+  // product line: the order has to say «أسود · M», not just the product's name.
+  const [variantId, setVariantId] = useState("");
+  const chosen = variants.find((variant) => variant.id === variantId) ?? null;
+  const unitPrice = chosen?.price ?? price;
+  const needsVariant = variants.length > 0;
   const [coupon, setCoupon] = useState("");
   const [couponNote, setCouponNote] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -54,7 +65,7 @@ export default function BuyForm({
       const res = await fetch("/api/store/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, productId, quantity, governorate, coupon, preview: true }),
+        body: JSON.stringify({ slug, productId, quantity, governorate, coupon, variantId: variantId || null, preview: true }),
       });
       const out = (await res.json()) as { ok?: boolean; discount?: number; total?: number; coupon?: string | null; message?: string };
       if (!res.ok || !out.ok) throw new Error(out.message || "الكود مش مظبوط");
@@ -69,13 +80,17 @@ export default function BuyForm({
   }
 
   async function submit() {
+    if (needsVariant && !variantId) {
+      setNote("اختاري المقاس أو اللون الأول.");
+      return;
+    }
     setBusy(true);
     setNote(null);
     try {
       const res = await fetch("/api/store/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon }),
+        body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon, variantId: variantId || null }),
       });
       const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string };
       if (!res.ok || !out.ok) throw new Error(out.message || "الأوردر ماتسجّلش");
@@ -137,10 +152,46 @@ export default function BuyForm({
     >
       <strong style={{ fontSize: 16, color: theme.ink }}>اطلبي بالدفع عند الاستلام</strong>
       <span style={{ fontSize: 13, color: theme.muted }}>
-        {price === null
+        {unitPrice === null
           ? "المنتج ده مش ليه سعر مسجّل — مش هينفع يتطلب."
-          : `${egp(price, currency)}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + شحن يبدأ من ${egp(shippingFrom, currency)}`}`}
+          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + شحن يبدأ من ${egp(shippingFrom, currency)}`}`}
       </span>
+      {needsVariant ? (
+        <div style={{ display: "grid", gap: 6 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>اختاري {variants.length === 1 ? "الخيار" : "الخيار"}</span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {variants.map((variant) => {
+              const soldOut = variant.stock !== null && variant.stock <= 0;
+              const active = variant.id === variantId;
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  disabled={soldOut}
+                  onClick={() => setVariantId(variant.id)}
+                  aria-pressed={active}
+                  style={{
+                    minHeight: 44,
+                    padding: "0 14px",
+                    borderRadius: 10,
+                    border: `1px solid ${active ? theme.accent : theme.line}`,
+                    background: active ? theme.accent : theme.paper,
+                    color: active ? theme.accentInk : soldOut ? theme.muted : theme.ink,
+                    font: "inherit",
+                    fontFamily: theme.font,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    cursor: soldOut ? "not-allowed" : "pointer",
+                    opacity: soldOut ? 0.5 : 1,
+                  }}
+                >
+                  {soldOut ? `${variant.label} — خلص` : variant.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
       {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
       {field("الموبايل", <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
       {field(
@@ -169,7 +220,7 @@ export default function BuyForm({
           <button
             type="button"
             onClick={() => void applyCoupon()}
-            disabled={checking || price === null}
+            disabled={checking || unitPrice === null}
             style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: `1px solid ${theme.line}`, background: theme.card, color: theme.ink, font: "inherit", fontWeight: 700, fontSize: 14, cursor: checking ? "progress" : "pointer" }}
           >
             {checking ? "بنتأكد…" : "طبّقيه"}
@@ -177,7 +228,7 @@ export default function BuyForm({
         </div>
         {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{discount > 0 ? "✓ " : "! "}{couponNote}</span> : null}
       </div>
-      <button type="submit" disabled={busy || price === null} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: price === null ? theme.line : theme.accent, color: price === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
+      <button type="submit" disabled={busy || unitPrice === null} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {busy ? "بنسجّل…" : `اطلبي ${productName}`}
       </button>
       {note ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{note.startsWith("تم") ? "✓ " : "! "}{note}</span> : null}

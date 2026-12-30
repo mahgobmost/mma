@@ -43,7 +43,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
   });
 
   return (
-    <StoreFrame
+    <StoreFrame menu={store.menu}
       slug={slug}
       brand={brand}
       theme={theme}

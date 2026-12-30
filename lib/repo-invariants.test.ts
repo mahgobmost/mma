@@ -25,7 +25,8 @@ function walk(dir: string, out: string[] = []): string[] {
 describe("migrations are numbered without a gap", () => {
   it("runs from 0001 to the highest number with nothing missing", () => {
     const numbers = readdirSync(join(root, "supabase/migrations"))
-      .filter((name) => /^\d{4}_.*\.sql$/.test(name))
+      // A rollback script is not a migration: it shares its pair's number on purpose.
+      .filter((name) => /^\d{4}_.*\.sql$/.test(name) && !name.endsWith(".rollback.sql"))
       .map((name) => Number(name.slice(0, 4)))
       .sort((a, b) => a - b);
     expect(numbers.length).toBeGreaterThan(0);

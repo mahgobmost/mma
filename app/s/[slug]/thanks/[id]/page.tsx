@@ -72,7 +72,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
   const chatLink = orderChatLink(shopNumber, number);
 
   return (
-    <StoreFrame
+    <StoreFrame menu={store.menu}
       slug={slug}
       brand={brand}
       theme={theme}

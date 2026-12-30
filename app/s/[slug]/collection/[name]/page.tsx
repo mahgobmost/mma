@@ -53,7 +53,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   }
 
   return (
-    <StoreFrame
+    <StoreFrame menu={store.menu}
       slug={slug}
       brand={brand}
       theme={theme}

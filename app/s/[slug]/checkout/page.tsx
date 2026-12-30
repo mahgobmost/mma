@@ -46,7 +46,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
 
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} />
       <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
       <main className="store-cart-main" style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, display: "flex", flexDirection: "column" }}>
         <section style={{ paddingBlock: sectionPad(), display: "grid", gap: 16 }}>
@@ -66,7 +66,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
           <TrustBadges theme={theme} />
         </section>
       </main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} />
     </div>
   );
 }

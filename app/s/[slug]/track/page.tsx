@@ -19,7 +19,7 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
   const { theme, brand } = store;
 
   return (
-    <StoreFrame
+    <StoreFrame menu={store.menu}
       slug={slug}
       brand={brand}
       theme={theme}

@@ -24,12 +24,15 @@ export default function StoreHeaderBar({
   theme,
   hasContact = true,
   collections = [],
+  menu = [],
 }: {
   slug: string;
   brand: string;
   theme: StoreTheme;
   hasContact?: boolean;
   collections?: string[];
+  /** The links the merchant wrote for this shop. Empty means the header builds its own. */
+  menu?: Array<{ label: string; href: string }>;
 }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -67,7 +70,10 @@ export default function StoreHeaderBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const links = [
+  // A written menu wins over the built one: the merchant said what belongs in the header.
+  const links = menu.length
+    ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
+    : [
     { href: storePath(slug), label: "الرئيسية" },
     ...collections.slice(0, 8).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
     { href: storePath(slug, "track"), label: "تتبع الطلب" },
