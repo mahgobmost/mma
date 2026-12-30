@@ -48,6 +48,19 @@ export default function ThemesPage() {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
+    // A message left by the reload that followed «اعملي متجرك».
+    try {
+      const waiting = window.sessionStorage.getItem("themes-note");
+      if (waiting) {
+        window.sessionStorage.removeItem("themes-note");
+        setNote(waiting);
+      }
+    } catch {
+      // No storage, no message; the screen still works.
+    }
+  }, []);
+
+  useEffect(() => {
     void (async () => {
       const res = await fetch("/api/landing/template-library");
       const out = (await res.json()) as { ok?: boolean; templates?: Template[] };
@@ -106,13 +119,18 @@ export default function ThemesPage() {
       }
       const products = await supabase().from("store_products").select("id", { count: "exact" }).limit(1);
       const count = products.count ?? 0;
-      setNote(
-        out.created
-          ? count
-            ? `متجرك جاهز على /s/${out.slug} — وفيه ${count} منتج. اختاري ثيم وافتحيه.`
-            : `متجرك جاهز على /s/${out.slug} — ضيفي منتجاتك من شاشة المنتجات وهتظهر عليه.`
-          : `عندك متجر بالفعل على /s/${out.slug}.`,
-      );
+      const message = out.created
+        ? count
+          ? `متجرك جاهز على /s/${out.slug} — وفيه ${count} منتج. اختاري ثيم وافتحيه.`
+          : `متجرك جاهز على /s/${out.slug} — ضيفي منتجاتك من شاشة المنتجات وهتظهر عليه.`
+        : `عندك متجر بالفعل على /s/${out.slug}.`;
+      // The reload is what makes the cards appear, and it would wipe the sentence explaining why. The
+      // message waits in sessionStorage for the next render instead of being lost.
+      try {
+        window.sessionStorage.setItem("themes-note", message);
+      } catch {
+        // A browser that refuses storage still gets the cards; only the sentence is missing.
+      }
       window.location.reload();
     } catch (failure) {
       setNote(failure instanceof Error ? failure.message : "المتجر ماتعملش.");
