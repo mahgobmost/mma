@@ -32,9 +32,16 @@ export function orderStatusLabel(status: string | null | undefined): string {
   return LABELS[key] ?? "قيد المتابعة — كلّمينا لو محتاجة تفاصيل";
 }
 
+/** The merchant and her customers both type Arabic-Indic digits; a number read as empty is a lost order. */
+export function latinDigits(value: string | null | undefined): string {
+  return (value ?? "")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 /** Digits only, with the country code stripped back to the national form the store writes. */
 export function normalizePhone(value: string | null | undefined): string {
-  const digits = (value ?? "").replace(/[^0-9]/g, "");
+  const digits = latinDigits(value).replace(/[^0-9]/g, "");
   if (!digits) return "";
   const national = digits.startsWith("0020") ? digits.slice(4) : digits.startsWith("20") && digits.length > 10 ? digits.slice(2) : digits;
   return national ? `0${national.replace(/^0+/, "")}` : "";
@@ -50,7 +57,7 @@ export function phoneCandidates(value: string | null | undefined): string[] {
 
 /** The order number as the customer reads it: `#3F96E36F`, `3f96e36f`, or the whole id. */
 export function normalizeOrderNumber(value: string | null | undefined): string {
-  return (value ?? "").replace(/[^0-9a-zA-Z]/g, "").toLowerCase();
+  return latinDigits(value).replace(/[^0-9a-zA-Z]/g, "").toLowerCase();
 }
 
 export function matchOrder<T extends { id: string }>(orders: T[], number: string): T | null {
