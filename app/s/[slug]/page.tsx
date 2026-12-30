@@ -95,7 +95,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             <p style={{ color: "#a11", fontWeight: 700, marginTop: 12 }}>قراية المنتجات فشلت: {products.error.message}</p>
           ) : null}
           {!rows.length && !products.error ? (
-            <p style={{ marginTop: 12, fontSize: 14, color: theme.muted }}>مفيش منتجات متزامنة لسه — زامني المتجر من البراند برين.</p>
+            /* The visitor is not the owner. «زامني المتجر من البراند برين» is an instruction to the
+               merchant, printed to a shopper who has no such button. A shopper gets a neutral line;
+               the owner's own screens (/products) carry the instruction. */
+            <p style={{ marginTop: 12, fontSize: 14, color: theme.muted }}>المتجر بيتجهّز — المنتجات هتظهر هنا قريب.</p>
           ) : null}
           {/* A grid that assumes a full row leaves half the page empty for a shop with two products.
               One product gets a single wide card, two get a pair, three or more get the usual grid. */}

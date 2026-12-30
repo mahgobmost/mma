@@ -191,6 +191,16 @@ function BrandBrain() {
       const body = (await res.json()) as FillReport & { ok?: boolean; message?: string };
       if (!res.ok || !body.ok) { setError(body.message ?? "السحب من الموقع فشل."); return; }
       setReport(body);
+      if (!body.written) {
+        // Zero written is not a success to report as one. It says what came back and what to do.
+        setError(
+          body.missing
+            ? `المصدر اتقرا، بس مفيش حقل اتأكد منه: ${body.missing} حقل المصدر مش بيقولهم. جرّبي لينك صفحة المنتج كامل، أو الصقي كلام أطول فيه السعر والشحن والضمان.`
+            : "مفيش حاجة اتسحبت من المصدر ده. جرّبي لينك صفحة المنتج، أو الصقي كلام الصفحة كامل.",
+        );
+        await load();
+        return;
+      }
       setNotice(
         body.fromPastedText
           ? `اتسحب من النص اللي لصقته ${body.written} مقترح. ${body.missing} حقل النص مش بيقوله — مكتوبين تحت.`

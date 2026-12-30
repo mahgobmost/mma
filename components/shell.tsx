@@ -235,7 +235,13 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
 
       {/* The drawer covers the screen: a strip of the page showing beside it read as a broken layout,
           so the scrim takes the whole width and the panel takes 86% of it from the right. */}
-      <div aria-hidden={!open} style={{ position: "fixed", inset: 0, zIndex: 60, pointerEvents: open ? "auto" : "none" }}>
+      <div
+        aria-hidden={!open}
+        /* The drawer's box was measuring 393 in a 390 viewport (left -3) and adding the only 3px of
+           horizontal scroll on /run: the fixed box was sized from the page, not the viewport. It is
+           pinned to the viewport width and clips its own translated panel. */
+        style={{ position: "fixed", inset: 0, width: "100vw", maxWidth: "100vw", overflow: "hidden", zIndex: 60, pointerEvents: open ? "auto" : "none" }}
+      >
         <div
           onClick={() => setOpen(false)}
           style={{ position: "absolute", inset: 0, background: "rgba(7,10,16,.48)", opacity: open ? 1 : 0, transition: "opacity 200ms ease" }}

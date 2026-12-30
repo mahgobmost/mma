@@ -34,7 +34,7 @@ function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
 
-export async function POST(request: Request) {
+async function handle(request: Request) {
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
 
   const auth = request.headers.get("authorization") ?? "";
@@ -139,7 +139,14 @@ export async function POST(request: Request) {
 
   // The search pass answers what a page cannot: who competes for the same query, what people
   // search for, and what a market complains about — each with the snippet it came from.
+  // A pull has to answer, and the free Worker kills the request before it can. Three sequential
+  // searches on a slow provider ran past that limit and the browser got no JSON at all: the button
+  // looked dead. Pasted text skips the market pass entirely (it is the merchant's own words, and the
+  // market pass can be its own action), and every query checks the clock before it starts.
+  const startedAt = Date.now();
+  const DEADLINE_MS = 20000;
   const outcomes: SearchOutcome[] = [];
+  const searchQueries: number = pastedSource ? 0 : 3;
   if (body.withSearch !== false) {
     const queries = brainQueries({
       brand,
@@ -147,7 +154,8 @@ export async function POST(request: Request) {
       country: "مصر",
       product: body.productName?.trim() || String(projectRow.product_name ?? brand),
     });
-    for (const query of queries.slice(0, 3)) {
+    for (const query of queries.slice(0, searchQueries)) {
+      if (Date.now() - startedAt > DEADLINE_MS) break;
       // Sequential: a search provider's free tier counts calls, and a burst is how accounts get
       // throttled. Three queries is what the brain needs; the rest is not worth a block.
       // eslint-disable-next-line no-await-in-loop
@@ -341,4 +349,14 @@ export async function POST(request: Request) {
       unavailable: audit.unavailable,
     },
   });
+}
+
+/** Every path answers JSON — including a throw, which used to reach the browser as an HTML error page. */
+export async function POST(request: Request) {
+  try {
+    return await handle(request);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "خطأ غير متوقع";
+    return fail(500, "autofill_failed", `السحب وقع: ${message.slice(0, 200)}`);
+  }
 }

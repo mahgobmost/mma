@@ -13,6 +13,8 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { supabase } from "@/lib/supabase";
 import { ProjectPicker } from "@/components/project-picker";
+import { Shell } from "@/components/shell";
+import { PageHeader } from "@/components/ui/kit";
 
 function ReportView() {
   const params = useSearchParams();
@@ -76,12 +78,17 @@ function ReportView() {
   if (!rawId) {
     // The rail opens this screen with no project on the link. A picker is the way in; the old line
     // («اللينك ناقص») read like a bug and led nowhere.
+    // Inside the shell, like every other picker: the page used to render bare, with an empty <main>
+    // and a card floating outside the rail and the header.
     return (
-      <div style={{ minHeight: "100vh", background: "var(--surface-page)", padding: "var(--space-6) var(--space-4)" }}>
-        <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <ProjectPicker basePath="/report" title="تقرير المشروع" description="التقرير بيتطلع لمشروع واحد. اختاري المشروع." />
-        </div>
-      </div>
+      <Shell title="تقرير المشروع">
+        <PageHeader
+          eyebrow="النمو"
+          title="تقرير المشروع"
+          description="التقرير بيتطلع لمشروع واحد، وبيتفتح على عنوان ثابت ينفع يتبعت ويتطبع."
+        />
+        <ProjectPicker basePath="/report" title="اختاري المشروع" description="التقرير بيتطلع لمشروع واحد. اختاري المشروع." />
+      </Shell>
     );
   }
 
