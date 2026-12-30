@@ -34,7 +34,10 @@ export function policyList(written: Record<string, unknown> | null | undefined, 
 }
 
 function DEFAULT_POLICIES(brand: string): Record<PolicyKey, Policy> {
-  const name = brand || "المتجر";
+  // The brand name only goes in when the store actually has one. Printing «المتجر» as a stand-in
+  // would put a word nobody wrote into a policy the customer is asked to trust; without a name the
+  // sentence is simply phrased without one.
+  const name = brand.trim();
   return {
     returns: {
       key: "returns",
@@ -50,7 +53,7 @@ function DEFAULT_POLICIES(brand: string): Record<PolicyKey, Policy> {
       key: "shipping",
       title: "الشحن والتوصيل",
       body: [
-        `«${name}» بيشحن لكل محافظات مصر، والدفع عند الاستلام.`,
+        name ? `«${name}» بيشحن لكل محافظات مصر، والدفع عند الاستلام.` : `بنشحن لكل محافظات مصر، والدفع عند الاستلام.`,
         `سعر الشحن بيتحدد حسب المحافظة وبيظهر لك قبل ما تأكدي الأوردر — مش بعديه.`,
         `بنكلمك على الرقم اللي كتبتيه قبل الشحن للتأكيد. لو الرقم مش بيرد أكتر من مرة، الأوردر بيتأجل لحد ما نوصلك.`,
         `مفيش موعد تسليم مضمون بنعلنه قبل التأكيد: الموعد بيتفق عليه في المكالمة.`,

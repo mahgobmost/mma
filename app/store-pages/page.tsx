@@ -128,8 +128,8 @@ export default function StorePagesScreen() {
 
             <section style={{ display: "grid", gap: 10 }}>
               <strong style={{ fontSize: 14 }}>سياسات المتجر</strong>
-              <span style={{ fontSize: 12, color: "#6b7280" }}>
-                أربع صفحات بيوصلها العميل من فوتر المتجر. سيبيهم فاضيين والنص التحت بيقول اللي العميل بيقراه دلوقتي — أي كلمة تكتبيها هي اللي تظهر مكانه.
+              <span style={{ fontSize: 13, color: "#4b5563", lineHeight: 1.9 }}>
+                أربع صفحات بيوصلها العميل من فوتر المتجر. لو سبتي الخانة فاضية، العميل بيقرا النص اللي جواها. وأي كلمة تكتبيها بتحل مكانه.
               </span>
               {POLICY_KEYS.map((key) => (
                 <label key={key} style={{ display: "grid", gap: 6 }}>
