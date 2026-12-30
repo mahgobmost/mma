@@ -1,90 +1,133 @@
 "use client";
-// The component kit on one page: what exists, how it looks, and what each one does when it is empty.
-// A kit nobody can see is a kit nobody uses, so every component here is shown with real props.
+// The design system, on one page: every component the product has, shown with its states.
+// This is the reference a screen is reviewed against, so it shows the awkward cases too — the field
+// with an error, the table with nothing in it, the button that is working.
 import { useState } from "react";
-import { AuthGuard } from "@/components/auth-guard";
-import { Shell } from "@/components/shell";
-import { AgentConsole, BarChart, Card, DataTable, Kanban, LineChart, Logs, PromptEditor, RichText, Stat, Timeline } from "@/components/ui";
-import type { KanbanCard, LogLine } from "@/components/ui";
-import type { Section } from "@/lib/dsl/prompt";
+import { Badge, Banner, Button, Card, Confirm, EmptyState, Field, Input, KitStyles, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea, Toast, Tooltip, type Column } from "@/components/ui/kit";
 
-const rows = [
-  { id: "1", name: "ساعة T3000", orders: 42, revenue: 50400 },
-  { id: "2", name: "سيروم", orders: 18, revenue: 21600 },
+type Row = { id: string; name: string; status: string; total: string };
+
+const rows: Row[] = [
+  { id: "1", name: "T Ultra", status: "مؤكد", total: "٦٩٩ ج.م" },
+  { id: "2", name: "T3000", status: "قيد الشحن", total: "١٬٣٠٠ ج.م" },
 ];
 
-const now = new Date().toISOString();
-const lines: LogLine[] = [
-  { at: now, level: "ok", agent: "agent_8", text: "المرحلة ٨ خلصت · ٨٨٪" },
-  { at: now, level: "warn", agent: "agent_9", text: "المرحلة ٩ اتعلّمت للمراجعة: دليل ناقص" },
-  { at: now, level: "error", agent: "agent_10", text: "المرحلة ١٠ اترفضت: مخرج بلا مصدر" },
+const columns: Column<Row>[] = [
+  { key: "name", label: "المنتج" },
+  { key: "status", label: "الحالة", render: (row) => <Badge tone={row.status === "مؤكد" ? "success" : "info"}>{row.status}</Badge> },
+  { key: "total", label: "الإجمالي", align: "end" },
 ];
 
-export default function UiPage() {
-  const [cards, setCards] = useState<KanbanCard[]>([
-    { id: "c1", title: "بحث السوق", note: "agent_8", column: "done" },
-    { id: "c2", title: "الجمهور", note: "agent_9", column: "running" },
-    { id: "c3", title: "التموضع", note: "agent_10", column: "todo" },
-  ]);
-  const [html, setHtml] = useState("<p>كوبي تجريبي</p>");
-  const [sections, setSections] = useState<Partial<Record<Section, string>>>({ role: "أنت كوبي رايتر", mission: "" });
+export default function DesignSystemPage() {
+  const [tab, setTab] = useState("overview");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("010");
+  const [notes, setNotes] = useState("");
+  const [governorate, setGovernorate] = useState("cairo");
+  const [modal, setModal] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [toast, setToast] = useState(false);
 
   return (
-    <AuthGuard>
-      <Shell title="مكونات الواجهة">
-        <div style={{ display: "grid", gap: 14 }}>
-          <Card title="البطاقات والأرقام" note="الرقم اللي مفيش له قياس بيقول «—» مش صفر.">
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-              <Stat label="الإيراد" value="٧٢٠٠٠ ج" tone="ok" hint="من ٦٠ أوردر" />
-              <Stat label="الربح" value="—" tone="muted" hint="محتاج تكلفة المنتج" />
-              <Stat label="صحة الحملات" value="٢.١٥×" tone="warn" hint="ROAS" />
+    <div style={{ minHeight: "100vh", background: "var(--surface-page)", color: "var(--text-primary)", padding: "var(--space-6) var(--space-4) var(--space-16)" }}>
+      <KitStyles />
+      <div style={{ maxWidth: 1080, margin: "0 auto", display: "grid", gap: "var(--space-6)" }}>
+        <PageHeader
+          eyebrow="نظام التصميم"
+          title="المكوّنات وحالاتها"
+          description="كل مكوّن في المنتج، بحالاته: عادي، تحميل، معطّل، خطأ، وفاضي. أي شاشة تُراجع مقابل الصفحة دي."
+          actions={<><Button kind="secondary" onClick={() => setModal(true)}>مودال</Button><Button onClick={() => setToast(true)}>توست</Button></>}
+        />
+
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: "overview", label: "نظرة", count: 6 },
+            { id: "forms", label: "الحقول" },
+            { id: "tables", label: "الجداول" },
+            { id: "feedback", label: "التنبيهات" },
+          ]}
+        />
+
+        {tab === "overview" ? (
+          <div style={{ display: "grid", gap: "var(--space-6)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+            <Card title="الأزرار" description="أربع أنواع، وحالة تحميل، وحالة معطّلة.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Button>أساسي</Button>
+                <Button kind="secondary">ثانوي</Button>
+                <Button kind="tertiary">نصي</Button>
+                <Button kind="destructive">حذف</Button>
+                <Button loading>بيتحفظ</Button>
+                <Button disabled>معطّل</Button>
+              </div>
+            </Card>
+            <Card title="الشارات" description="كلمة محايدة على خلفية دلالية ونقطة لون — النسبة المقاسة ١٦+.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Badge tone="success">مؤكد</Badge>
+                <Badge tone="warning">متأخر</Badge>
+                <Badge tone="error">مرفوض</Badge>
+                <Badge tone="info">قيد الشحن</Badge>
+                <Badge>مسودة</Badge>
+              </div>
+            </Card>
+            <Card title="البطاقة الفارغة" description="حالة فاضية بعنوان وسطر وزرار.">
+              <EmptyState title="مفيش أوردرات" description="أول أوردر هيظهر هنا أول ما ييجي." action={<Button size="sm">أنشئي أوردر</Button>} />
+            </Card>
+            <Card title="تحميل" description="هياكل بدل فراغ أبيض.">
+              <div style={{ display: "grid", gap: 8 }}>
+                <Skeleton width="70%" height={14} />
+                <Skeleton height={12} />
+                <Skeleton width="45%" height={12} />
+              </div>
+            </Card>
+          </div>
+        ) : null}
+
+        {tab === "forms" ? (
+          <Card title="الحقول" description="label فوق، وhelp تحت، والخطأ بيحل محل الـhelp.">
+            <div style={{ display: "grid", gap: "var(--space-5)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
+              <Input label="الاسم" value={name} onChange={setName} placeholder="اسم العميلة" required help="زي ما تحبي يوصلك الأوردر." />
+              <Input label="الموبايل" value={phone} onChange={setPhone} inputMode="tel" error={phone.length < 11 ? "الرقم لازم ١١ رقم" : null} />
+              <Select label="المحافظة" value={governorate} onChange={setGovernorate} options={[{ value: "cairo", label: "القاهرة" }, { value: "giza", label: "الجيزة" }]} help="الشحن بيتحسب على حسب المحافظة." />
+              <Textarea label="ملاحظات" value={notes} onChange={setNotes} help="اختياري." />
+              <Field label="حقل معطّل" help="مقفول لحد ما تختاري عميلة.">
+                <input disabled value="—" style={{ fontFamily: "inherit", fontSize: "var(--text-sm)", padding: "9px 12px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-sunken)", color: "var(--text-disabled)", minHeight: 40 }} readOnly />
+              </Field>
             </div>
           </Card>
+        ) : null}
 
-          <Card title="الجدول">
-            <DataTable
-              columns={[
-                { key: "name", title: "المنتج" },
-                { key: "orders", title: "أوردرات", width: 90 },
-                { key: "revenue", title: "إيراد", render: (row) => `${Number(row.revenue).toLocaleString("ar-EG")} ج` },
-              ]}
-              rows={rows}
-              rowKey={(row) => String(row.id)}
-            />
-          </Card>
+        {tab === "tables" ? (
+          <div style={{ display: "grid", gap: "var(--space-6)" }}>
+            <Card title="جدول فيه صفوف" description="هيدر ثابت، أرقام على الشمال، وشارة حالة.">
+              <Table columns={columns} rows={rows} empty={<EmptyState title="مفيش صفوف" />} page={{ label: "١–٢ من ٢" }} />
+            </Card>
+            <Card title="جدول فاضي" description="بيقول إيه الناقص بدل ما يرندر فراغ.">
+              <Table columns={columns} rows={[]} empty={<EmptyState title="مفيش أوردرات في الفترة دي" description="جرّبي توسّعي الفترة أو تشيلي الفلتر." action={<Button size="sm" kind="secondary">شيلي الفلتر</Button>} />} />
+            </Card>
+          </div>
+        ) : null}
 
-          <Card title="الرسوم">
-            <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-              <BarChart points={[{ label: "سبت", value: 12 }, { label: "حد", value: 20 }, { label: "اتنين", value: null }]} />
-              <LineChart points={[{ label: "١", value: 4 }, { label: "٢", value: 9 }, { label: "٣", value: 7 }]} />
+        {tab === "feedback" ? (
+          <div style={{ display: "grid", gap: "var(--space-5)" }}>
+            <Banner tone="success" title="اتحفظ">الأوردر اتسجل وظهر في القايمة.</Banner>
+            <Banner tone="warning" title="محتاج مراجعة">فيه ٣ منتجات من غير صورة.</Banner>
+            <Banner tone="error" title="فشل الحفظ">الخادم رفض الطلب — جرّبي تاني.</Banner>
+            <Banner tone="info" title="معلومة">الشحن بيتحسب بعد اختيار المحافظة.</Banner>
+            <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+              <Tooltip label="بيظهر عند المرور"><Button kind="secondary" size="sm">فوقي هنا</Button></Tooltip>
+              <Button kind="destructive" size="sm" onClick={() => setConfirm(true)}>حذف (تأكيد)</Button>
             </div>
-          </Card>
+          </div>
+        ) : null}
+      </div>
 
-          <Card title="البورد">
-            <Kanban
-              columns={[{ key: "todo", title: "لسه" }, { key: "running", title: "شغال" }, { key: "done", title: "خلص" }]}
-              cards={cards}
-              onMove={(id, column) => setCards((list) => list.map((card) => (card.id === id ? { ...card, column } : card)))}
-            />
-          </Card>
-
-          <Card title="الخط الزمني">
-            <Timeline items={[{ at: now, title: "اتعمل التشغيل", tone: "ok" }, { at: now, title: "المرحلة ٩ اتعلّمت", detail: "دليل ناقص", tone: "warn" }]} />
-          </Card>
-
-          <Card title="كونسول الوكلاء والسجل">
-            <AgentConsole agents={[{ key: "agent_8", name: "بحث السوق", status: "done" }, { key: "agent_9", name: "الجمهور", status: "flagged", last: "دليل ناقص" }]} />
-            <div style={{ height: 10 }} />
-            <Logs lines={lines} />
-          </Card>
-
-          <Card title="المحرر ومحرر البرومت">
-            <RichText value={html} onChange={setHtml} placeholder="اكتب الكوبي هنا" />
-            <div style={{ height: 10 }} />
-            <PromptEditor sections={sections} onChange={(section, text) => setSections((s) => ({ ...s, [section]: text }))} />
-          </Card>
-        </div>
-      </Shell>
-    </AuthGuard>
+      <Modal open={modal} title="مودال" onClose={() => setModal(false)} footer={<><Button kind="secondary" onClick={() => setModal(false)}>إلغاء</Button><Button onClick={() => setModal(false)}>حفظ</Button></>}>
+        <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--text-secondary)", lineHeight: 1.7 }}>أي مودال بيقفل بـEscape وبالضغط على الخلفية المعتمة.</p>
+      </Modal>
+      <Confirm open={confirm} title="تحذف الأوردر؟" body="ده مش هيترجع." confirmLabel="احذف" onConfirm={() => setConfirm(false)} onCancel={() => setConfirm(false)} />
+      {toast ? <Toast message="اتحفظ التغيير" onDone={() => setToast(false)} /> : null}
+    </div>
   );
 }

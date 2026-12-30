@@ -1,0 +1,556 @@
+"use client";
+// The product's component kit. One place, one look: every value here is a token from app/globals.css,
+// so a screen that uses these cannot drift from the system, and the dark theme needs no second copy.
+//
+// Rules the components keep so pages do not have to: a label above every field, help text under it, an
+// error that replaces the help, a table that says what is missing instead of rendering nothing, and a
+// button that shows it is working instead of accepting a second click.
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+
+/* ---------------------------------------------------------------- tokens */
+
+const t = {
+  page: "var(--surface-page)",
+  card: "var(--surface-card)",
+  sunken: "var(--surface-sunken)",
+  text: "var(--text-primary)",
+  text2: "var(--text-secondary)",
+  muted: "var(--text-muted)",
+  disabled: "var(--text-disabled)",
+  onAccent: "var(--text-on-accent)",
+  accent: "var(--accent-solid)",
+  accentHover: "var(--accent-solid-hover)",
+  accentText: "var(--accent-text)",
+  accentSoft: "var(--accent-soft)",
+  lineHair: "var(--border-hair)",
+  line: "var(--border-default)",
+  lineStrong: "var(--border-strong)",
+  rField: "var(--radius-field)",
+  rCard: "var(--radius-card)",
+  rPill: "var(--radius-pill)",
+  shadowCard: "var(--shadow-card)",
+  shadowRaised: "var(--shadow-raised)",
+} as const;
+
+const font = "var(--font-plex, 'IBM Plex Sans Arabic', system-ui, sans-serif)";
+
+/* ---------------------------------------------------------------- button */
+
+type ButtonKind = "primary" | "secondary" | "tertiary" | "destructive";
+
+export function Button({
+  children,
+  kind = "primary",
+  loading = false,
+  disabled = false,
+  full = false,
+  size = "md",
+  type = "button",
+  onClick,
+  title,
+}: {
+  children: ReactNode;
+  kind?: ButtonKind;
+  loading?: boolean;
+  disabled?: boolean;
+  full?: boolean;
+  size?: "sm" | "md";
+  type?: "button" | "submit";
+  onClick?: () => void;
+  title?: string;
+}) {
+  const off = disabled || loading;
+  const skin: Record<ButtonKind, CSSProperties> = {
+    primary: { background: t.accent, color: t.onAccent, border: `1px solid ${t.accent}` },
+    secondary: { background: t.card, color: t.text, border: `1px solid ${t.line}` },
+    tertiary: { background: "transparent", color: t.accentText, border: "1px solid transparent" },
+    destructive: { background: "var(--error)", color: "#ffffff", border: "1px solid var(--error)" },
+  };
+  return (
+    <button
+      type={type}
+      onClick={off ? undefined : onClick}
+      disabled={off}
+      title={title}
+      aria-busy={loading || undefined}
+      style={{
+        ...skin[kind],
+        fontFamily: font,
+        fontSize: size === "sm" ? "var(--text-13)" : "var(--text-sm)",
+        fontWeight: "var(--weight-strong)" as unknown as number,
+        borderRadius: t.rField,
+        padding: size === "sm" ? "6px 12px" : "10px 18px",
+        minHeight: size === "sm" ? 32 : 40,
+        width: full ? "100%" : undefined,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        cursor: off ? "not-allowed" : "pointer",
+        opacity: off ? 0.55 : 1,
+        transition: "background 150ms ease, opacity 150ms ease, border-color 150ms ease",
+      }}
+      onMouseEnter={(event) => {
+        if (off) return;
+        if (kind === "primary") event.currentTarget.style.background = t.accentHover;
+        if (kind === "secondary") event.currentTarget.style.background = t.sunken;
+      }}
+      onMouseLeave={(event) => {
+        if (off) return;
+        if (kind === "primary") event.currentTarget.style.background = t.accent;
+        if (kind === "secondary") event.currentTarget.style.background = t.card;
+      }}
+    >
+      {loading ? (
+        <span
+          aria-hidden="true"
+          style={{ width: 14, height: 14, borderRadius: 999, border: "2px solid currentColor", borderTopColor: "transparent", animation: "kit-spin .7s linear infinite" }}
+        />
+      ) : null}
+      {children}
+    </button>
+  );
+}
+
+/* ---------------------------------------------------------------- fields */
+
+export function Field({
+  label,
+  help,
+  error,
+  required,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  help?: string;
+  error?: string | null;
+  required?: boolean;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      <label htmlFor={htmlFor} style={{ fontSize: "var(--text-13)", fontWeight: "var(--weight-strong)" as unknown as number, color: t.text }}>
+        {label}
+        {required ? <span style={{ color: "var(--error)", marginInlineStart: 3 }}>*</span> : null}
+      </label>
+      {children}
+      {error ? (
+        <span style={{ fontSize: "var(--text-xs)", color: "var(--error)", display: "flex", gap: 5, alignItems: "center" }}>
+          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: "var(--danger-graphic)" }} />
+          {error}
+        </span>
+      ) : help ? (
+        <span style={{ fontSize: "var(--text-xs)", color: t.muted }}>{help}</span>
+      ) : null}
+    </div>
+  );
+}
+
+const fieldSkin = (invalid: boolean): CSSProperties => ({
+  fontFamily: font,
+  fontSize: "var(--text-sm)",
+  color: t.text,
+  background: t.card,
+  border: `1px solid ${invalid ? "var(--error)" : t.line}`,
+  borderRadius: t.rField,
+  padding: "9px 12px",
+  minHeight: 40,
+  width: "100%",
+  boxSizing: "border-box",
+  outline: "none",
+});
+
+export function Input({
+  label,
+  value,
+  onChange,
+  placeholder,
+  help,
+  error,
+  required,
+  type = "text",
+  inputMode,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  help?: string;
+  error?: string | null;
+  required?: boolean;
+  type?: string;
+  inputMode?: "text" | "numeric" | "tel" | "email";
+}) {
+  const id = useId();
+  return (
+    <Field label={label} help={help} error={error} required={required} htmlFor={id}>
+      <input id={id} type={type} inputMode={inputMode} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} style={fieldSkin(Boolean(error))} />
+    </Field>
+  );
+}
+
+export function Textarea({
+  label,
+  value,
+  onChange,
+  rows = 4,
+  help,
+  error,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  rows?: number;
+  help?: string;
+  error?: string | null;
+  required?: boolean;
+}) {
+  const id = useId();
+  return (
+    <Field label={label} help={help} error={error} required={required} htmlFor={id}>
+      <textarea id={id} rows={rows} value={value} onChange={(event) => onChange(event.target.value)} style={{ ...fieldSkin(Boolean(error)), resize: "vertical", lineHeight: 1.6 }} />
+    </Field>
+  );
+}
+
+export function Select({
+  label,
+  value,
+  onChange,
+  options,
+  help,
+  error,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  options: { value: string; label: string }[];
+  help?: string;
+  error?: string | null;
+  required?: boolean;
+}) {
+  const id = useId();
+  return (
+    <Field label={label} help={help} error={error} required={required} htmlFor={id}>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} style={fieldSkin(Boolean(error))}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+/* ---------------------------------------------------------------- surfaces */
+
+export function Card({
+  title,
+  description,
+  actions,
+  children,
+  padding = "var(--space-6)",
+}: {
+  title?: string;
+  description?: string;
+  actions?: ReactNode;
+  children?: ReactNode;
+  padding?: string;
+}) {
+  return (
+    <section style={{ background: t.card, border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, boxShadow: t.shadowCard }}>
+      {title || actions ? (
+        <header style={{ display: "flex", alignItems: "flex-start", gap: 12, justifyContent: "space-between", padding, paddingBottom: children ? 0 : padding, borderBottom: children ? `1px solid ${t.lineHair}` : "none" }}>
+          <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+            {title ? <h3 style={{ margin: 0, fontSize: "var(--text-base)", fontWeight: "var(--weight-title)" as unknown as number, color: t.text }}>{title}</h3> : null}
+            {description ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: t.muted, lineHeight: 1.6 }}>{description}</p> : null}
+          </div>
+          {actions ? <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>{actions}</div> : null}
+        </header>
+      ) : null}
+      {children ? <div style={{ padding: title || actions ? "var(--space-5) var(--space-6) var(--space-6)" : padding }}>{children}</div> : null}
+    </section>
+  );
+}
+
+export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: ReactNode; eyebrow?: string }) {
+  return (
+    <header style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: "var(--space-6)" }}>
+      <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+        {eyebrow ? <span style={{ fontSize: "var(--text-xs)", fontWeight: "var(--weight-strong)" as unknown as number, letterSpacing: "0.6px", textTransform: "uppercase", color: t.muted }}>{eyebrow}</span> : null}
+        <h1 style={{ margin: 0, fontSize: "var(--text-xl)", lineHeight: 1.3, fontWeight: "var(--weight-title)" as unknown as number, color: t.text }}>{title}</h1>
+        {description ? <p style={{ margin: 0, fontSize: "var(--text-sm)", color: t.muted, lineHeight: 1.7, maxWidth: "68ch" }}>{description}</p> : null}
+      </div>
+      {actions ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div> : null}
+    </header>
+  );
+}
+
+export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {
+  return (
+    <div style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "var(--space-10) var(--space-4)" }}>
+      <span aria-hidden="true" style={{ color: t.muted, display: "grid", placeItems: "center" }}>
+        {icon ?? (
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <rect x="3.5" y="5" width="17" height="14" rx="3" />
+            <path d="M3.5 10h17M8 15h5" />
+          </svg>
+        )}
+      </span>
+      <strong style={{ fontSize: "var(--text-base)", color: t.text }}>{title}</strong>
+      {description ? <span style={{ fontSize: "var(--text-13)", color: t.muted, maxWidth: "42ch", lineHeight: 1.7 }}>{description}</span> : null}
+      {action ? <div style={{ marginTop: 4 }}>{action}</div> : null}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- status */
+
+type Tone = "success" | "warning" | "error" | "info" | "neutral";
+
+const toneSkin: Record<Tone, { soft: string; line: string; dot: string }> = {
+  success: { soft: "var(--success-soft)", line: "var(--success-line)", dot: "var(--success)" },
+  warning: { soft: "var(--warning-soft)", line: "var(--warning-line)", dot: "var(--warning)" },
+  error: { soft: "var(--error-soft)", line: "var(--error-line)", dot: "var(--danger-graphic)" },
+  info: { soft: "var(--info-soft)", line: "var(--info-line)", dot: "var(--info)" },
+  neutral: { soft: "var(--surface-sunken)", line: "var(--border-hair)", dot: "var(--icon-muted)" },
+};
+
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
+  const skin = toneSkin[tone];
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: skin.soft, border: `1px solid ${skin.line}`, color: "var(--badge-text)", borderRadius: t.rPill, padding: "3px 10px", fontSize: "var(--text-xs)", fontWeight: "var(--weight-strong)" as unknown as number, whiteSpace: "nowrap" }}>
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: skin.dot }} />
+      {children}
+    </span>
+  );
+}
+
+export function Banner({ tone = "info", title, children, onClose }: { tone?: Tone; title?: string; children: ReactNode; onClose?: () => void }) {
+  const skin = toneSkin[tone];
+  return (
+    <div role="status" style={{ display: "flex", gap: 10, alignItems: "flex-start", background: skin.soft, border: `1px solid ${skin.line}`, borderRadius: t.rCard, padding: "12px 14px" }}>
+      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: skin.dot, marginTop: 6, flexShrink: 0 }} />
+      <div style={{ display: "grid", gap: 3, minWidth: 0, flex: 1 }}>
+        {title ? <strong style={{ fontSize: "var(--text-sm)", color: "var(--badge-text)" }}>{title}</strong> : null}
+        <span style={{ fontSize: "var(--text-13)", color: "var(--badge-text)", lineHeight: 1.65 }}>{children}</span>
+      </div>
+      {onClose ? (
+        <button type="button" onClick={onClose} aria-label="إغلاق" style={{ background: "none", border: 0, cursor: "pointer", color: "var(--badge-text)", padding: 4, lineHeight: 0 }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function Tabs({ items, value, onChange }: { items: { id: string; label: string; count?: number }[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <div role="tablist" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${t.lineHair}`, overflowX: "auto", scrollbarWidth: "none" }}>
+      {items.map((item) => {
+        const active = item.id === value;
+        return (
+          <button
+            key={item.id}
+            role="tab"
+            aria-selected={active}
+            type="button"
+            onClick={() => onChange(item.id)}
+            style={{
+              background: "none",
+              border: 0,
+              borderBottom: `2px solid ${active ? t.accent : "transparent"}`,
+              color: active ? t.text : t.muted,
+              fontFamily: font,
+              fontSize: "var(--text-sm)",
+              fontWeight: (active ? "var(--weight-strong)" : "var(--weight-body)") as unknown as number,
+              padding: "10px 12px",
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            {item.label}
+            {typeof item.count === "number" ? (
+              <span style={{ fontSize: "var(--text-xs)", color: t.muted, background: t.sunken, borderRadius: t.rPill, padding: "1px 7px" }}>{item.count}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- table */
+
+export type Column<Row> = { key: string; label: string; align?: "start" | "end"; width?: number | string; render?: (row: Row) => ReactNode };
+
+export function Table<Row extends { id: string }>({
+  columns,
+  rows,
+  empty,
+  onRowClick,
+  page,
+}: {
+  columns: Column<Row>[];
+  rows: Row[];
+  empty: ReactNode;
+  onRowClick?: (row: Row) => void;
+  page?: { label: string; previous?: () => void; next?: () => void };
+}) {
+  if (rows.length === 0) return <div style={{ border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, background: t.card }}>{empty}</div>;
+  return (
+    <div style={{ border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, background: t.card, overflow: "hidden" }}>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: font, fontSize: "var(--text-13)" }}>
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  style={{
+                    position: "sticky",
+                    top: 0,
+                    background: t.sunken,
+                    color: t.muted,
+                    fontWeight: "var(--weight-strong)" as unknown as number,
+                    textAlign: column.align === "end" ? "end" : "start",
+                    padding: "10px 14px",
+                    borderBottom: `1px solid ${t.lineHair}`,
+                    whiteSpace: "nowrap",
+                    width: column.width,
+                  }}
+                >
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} onClick={onRowClick ? () => onRowClick(row) : undefined} style={{ cursor: onRowClick ? "pointer" : "default" }}>
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    style={{
+                      padding: "11px 14px",
+                      borderBottom: `1px solid ${t.lineHair}`,
+                      color: t.text,
+                      textAlign: column.align === "end" ? "end" : "start",
+                      verticalAlign: "middle",
+                    }}
+                  >
+                    {column.render ? column.render(row) : String((row as Record<string, unknown>)[column.key] ?? "—")}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {page ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: `1px solid ${t.lineHair}`, fontSize: "var(--text-13)", color: t.muted }}>
+          <span>{page.label}</span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Button kind="secondary" size="sm" disabled={!page.previous} onClick={page.previous}>السابق</Button>
+            <Button kind="secondary" size="sm" disabled={!page.next} onClick={page.next}>التالي</Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- overlays */
+
+export function Modal({ open, title, children, onClose, footer }: { open: boolean; title: string; children: ReactNode; onClose: () => void; footer?: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} style={{ position: "fixed", inset: 0, zIndex: 80, display: "grid", placeItems: "center", padding: 16 }}>
+      <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(7,10,16,.48)" }} />
+      <div style={{ position: "relative", width: "min(100%, 460px)", background: t.card, borderRadius: t.rCard, border: `1px solid ${t.lineHair}`, boxShadow: t.shadowRaised, overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 18px", borderBottom: `1px solid ${t.lineHair}` }}>
+          <strong style={{ fontSize: "var(--text-base)", color: t.text }}>{title}</strong>
+          <button type="button" onClick={onClose} aria-label="إغلاق" style={{ background: "none", border: 0, cursor: "pointer", color: t.muted, lineHeight: 0, padding: 4 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <div style={{ padding: 18 }}>{children}</div>
+        {footer ? <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "12px 18px", borderTop: `1px solid ${t.lineHair}`, background: t.sunken }}>{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+export function Toast({ message, tone = "success", onDone }: { message: string; tone?: Tone; onDone: () => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(onDone, 3200);
+    return () => window.clearTimeout(timer);
+  }, [onDone]);
+  const skin = toneSkin[tone];
+  return (
+    <div role="status" style={{ position: "fixed", insetInlineStart: 16, bottom: 16, zIndex: 90, background: t.card, border: `1px solid ${t.lineHair}`, borderInlineStart: `3px solid ${skin.dot}`, borderRadius: t.rField, boxShadow: t.shadowRaised, padding: "10px 14px", fontSize: "var(--text-13)", color: t.text, maxWidth: "min(92vw, 380px)" }}>
+      {message}
+    </div>
+  );
+}
+
+export function Skeleton({ width = "100%", height = 12 }: { width?: number | string; height?: number }) {
+  return <span style={{ display: "block", width, height, borderRadius: 6, background: t.sunken, animation: "kit-pulse 1.4s ease-in-out infinite" }} />;
+}
+
+export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span style={{ position: "relative", display: "inline-flex" }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
+      {children}
+      {open ? (
+        <span role="tooltip" style={{ position: "absolute", bottom: "calc(100% + 6px)", insetInlineStart: 0, background: "var(--surface-inverse)", color: "var(--text-inverse)", fontSize: "var(--text-xs)", padding: "5px 8px", borderRadius: 6, whiteSpace: "nowrap", zIndex: 70 }}>
+          {label}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export function Confirm({ open, title, body, confirmLabel = "أكد", onConfirm, onCancel }: { open: boolean; title: string; body: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Modal
+      open={open}
+      title={title}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button kind="secondary" onClick={onCancel}>إلغاء</Button>
+          <Button kind="destructive" onClick={onConfirm}>{confirmLabel}</Button>
+        </>
+      }
+    >
+      <p style={{ margin: 0, fontSize: "var(--text-sm)", color: t.text2, lineHeight: 1.7 }}>{body}</p>
+    </Modal>
+  );
+}
+
+/** The keyframes the kit's own motion needs. Rendered once by whoever mounts the kit. */
+export function KitStyles() {
+  return <style>{`@keyframes kit-spin{to{transform:rotate(360deg)}}@keyframes kit-pulse{0%,100%{opacity:.55}50%{opacity:1}}`}</style>;
+}
