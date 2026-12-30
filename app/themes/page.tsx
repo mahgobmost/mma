@@ -81,7 +81,12 @@ export default function ThemesPage() {
   }, []);
 
   async function use(id: ThemeId) {
-    if (!page) return;
+    // A click that does nothing is the worst answer a screen can give: the merchant presses «استخدمي
+    // الثيم ده» and cannot tell a slow save from a refusal. Every path below ends in a sentence.
+    if (!page) {
+      setNote("مفيش صفحة متجر على الحساب ده — الثيم بيتلبس على صفحة المتجر، وبتتعمل من البراند برين الأول.");
+      return;
+    }
     setSaving(id);
     setNote(null);
     // The whole body is read at the moment of saving, not carried from the list: a page edited in
@@ -93,10 +98,28 @@ export default function ThemesPage() {
       return;
     }
     const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), theme: id };
-    const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id").maybeSingle();
-    setSaving(null);
+    const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id");
     if (write.error) {
+      setSaving(null);
       setNote(`الحفظ فشل: ${write.error.message}`);
+      return;
+    }
+    // Zero rows updated is a refusal, not a save: row-level security blocks a write by matching no row,
+    // and a PostgREST update with no rows is still a 200. Reading the row back is the only way to know.
+    if (!((write.data ?? []) as unknown[]).length) {
+      setSaving(null);
+      setNote("الحفظ فشل: مفيش صف اتغيّر — إما مفيش صلاحية تعديل على المتجر ده، أو صفحة المتجر اتشالت. الثيم مااتغيّرش.");
+      return;
+    }
+    const check = await supabase().from("landing_pages").select("theme:body->>theme").eq("id", page.id).maybeSingle();
+    const stored = (check.data as { theme?: string | null } | null)?.theme ?? null;
+    setSaving(null);
+    if (check.error) {
+      setNote(`الحفظ فشل: ${check.error.message}`);
+      return;
+    }
+    if (stored !== id) {
+      setNote(`الثيم مااتحفظش — الصفحة رجّعت «${stored ?? "مفيش"}» بدل «${id}». جرّبي تاني.`);
       return;
     }
     setPage({ ...page, theme: id });
