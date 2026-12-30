@@ -36,18 +36,30 @@ export async function POST(request: Request) {
   const pageId = String(body.pageId ?? "").trim();
   if (!pageId) return NextResponse.json({ ok: false, code: "missing_page", message: "مفيش صفحة محددة." }, { status: 400 });
 
+  // An empty field means «delete what was there»: a merchant who removes their phone number must be
+  // able to take it off the page, not be stuck with the old one because empty was ignored.
   const pages: Record<string, string> = {};
+  const clearedPages: string[] = [];
   Object.entries(body.pages ?? {}).forEach(([key, value]) => {
     if (typeof value !== "string") return;
     const text = value.trim();
+    if (!text) {
+      clearedPages.push(key);
+      return;
+    }
     if (text.length > LIMIT) return;
-    if (text) pages[key] = text;
+    pages[key] = text;
   });
   const contact: Record<string, string> = {};
+  const clearedContact: string[] = [];
   Object.entries(body.contact ?? {}).forEach(([key, value]) => {
     if (typeof value !== "string") return;
     const text = value.trim();
-    if (text && text.length <= 60) contact[key] = text;
+    if (!text) {
+      clearedContact.push(key);
+      return;
+    }
+    if (text.length <= 60) contact[key] = text;
   });
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
@@ -57,10 +69,14 @@ export async function POST(request: Request) {
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
   const before = row.body ?? {};
+  const nextPages: Record<string, string> = { ...((before.pages ?? {}) as Record<string, string>), ...pages };
+  clearedPages.forEach((key) => delete nextPages[key]);
+  const nextContact: Record<string, string> = { ...((before.options?.contact as Record<string, string> | undefined) ?? {}), ...contact };
+  clearedContact.forEach((key) => delete nextContact[key]);
   const nextBody = {
     ...before,
-    pages: { ...(before.pages ?? {}), ...pages },
-    options: { ...(before.options ?? {}), contact: { ...((before.options?.contact as Record<string, string> | undefined) ?? {}), ...contact } },
+    pages: nextPages,
+    options: { ...(before.options ?? {}), contact: nextContact },
   };
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
@@ -83,10 +99,12 @@ export async function POST(request: Request) {
   const mismatch = [
     ...Object.entries(pages).filter(([key, value]) => storedPages[key] !== value),
     ...Object.entries(contact).filter(([key, value]) => storedContact[key] !== value),
+    ...clearedPages.filter((key) => storedPages[key] !== undefined).map((key) => [key, "لم يتشال"] as const),
+    ...clearedContact.filter((key) => storedContact[key] !== undefined).map((key) => [key, "لم يتشال"] as const),
   ];
   if (mismatch.length) {
     return NextResponse.json({ ok: false, code: "not_stored", message: `الحفظ ماثبتش في الداتابيز: ${mismatch.map(([key]) => key).join(" · ")}` }, { status: 409 });
   }
 
-  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), savedContact: Object.keys(contact), slug: after.slug });
+  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, slug: after.slug });
 }
