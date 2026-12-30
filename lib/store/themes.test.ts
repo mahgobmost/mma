@@ -25,10 +25,21 @@ describe("store themes", () => {
   });
 
   it("keeps the looks apart", () => {
-    const accents = new Set(THEME_ORDER.map((id) => THEMES[id].accent));
-    expect(accents.size).toBe(THEME_ORDER.length);
+    // One identity, six arrangements: the colour is deliberately shared, so what separates the looks
+    // is their structure — the header, the hero, the card shape and the corner radius.
+    const shapes = new Set(THEME_ORDER.map((id) => `${THEMES[id].header}|${THEMES[id].hero}|${THEMES[id].grid.ratio}|${THEMES[id].radius}`));
+    expect(shapes.size).toBe(THEME_ORDER.length);
     const names = new Set(THEME_ORDER.map((id) => THEMES[id].name));
     expect(names.size).toBe(THEME_ORDER.length);
+  });
+
+  it("wears one accent and no pure white background", () => {
+    const accents = new Set(THEME_ORDER.map((id) => THEMES[id].accent));
+    expect(accents.size).toBe(1);
+    for (const id of THEME_ORDER) {
+      expect(THEMES[id].paper.toLowerCase()).not.toBe("#ffffff");
+      expect(THEMES[id].card.toLowerCase()).not.toBe("#ffffff");
+    }
   });
 
   it("falls back to Prestige for a page that never chose", () => {

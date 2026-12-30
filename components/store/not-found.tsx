@@ -50,12 +50,15 @@ export function StoreNotFound({
   theme,
   brand,
   hasContact = false,
+  suggestions = [],
 }: {
   slug: string;
   kind?: MissingKind;
   theme: StoreTheme;
   brand?: string;
   hasContact?: boolean;
+  /** A few real products to offer instead of the dead link. The caller reads them; this only draws them. */
+  suggestions?: Array<{ id: string; name: string; href: string; price: string | null }>;
 }) {
   const copy = COPY[kind];
   const shop = slug ? storePath(slug) : "/";
@@ -123,6 +126,36 @@ export function StoreNotFound({
             ))}
           </div>
         </section>
+
+        {suggestions.length ? (
+          <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
+            <p style={{ margin: "0 0 12px", fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, textTransform: theme.label.transform, color: theme.muted }}>
+              من المتجر
+            </p>
+            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
+              {suggestions.map((product) => (
+                <li key={product.id}>
+                  <Link
+                    href={product.href}
+                    style={{
+                      display: "grid",
+                      gap: 6,
+                      padding: 12,
+                      border: `1px solid ${theme.line}`,
+                      borderRadius: theme.radius,
+                      background: theme.card,
+                      color: theme.ink,
+                      textDecoration: "none",
+                    }}
+                  >
+                    <strong style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.6 }}>{product.name}</strong>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: theme.accent }}>{product.price ?? "السعر مش مسجّل"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </main>
 
       <footer style={{ borderTop: `1px solid ${theme.line}` }}>

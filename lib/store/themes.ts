@@ -59,6 +59,10 @@ const ARABIC = '"IBM Plex Sans Arabic", system-ui, sans-serif';
 // long reading at 16px. One face for both is what made the shop look like a form: the title and the
 // body carried the same voice, so nothing led. Both files ship from /fonts; nothing is fetched at
 // runtime, so the page never paints a fallback and reflows when a webfont arrives.
+const ACCENT = "#1f3b2c";
+// Warm neutrals, never pure white: a shop page under #fff reads as a form.
+const PAPER = "#f8f5f0";
+const CARD = "#fffdf9";
 const DISPLAY = '"Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif';
 
 export const THEMES: Record<ThemeId, StoreTheme> = {
@@ -69,9 +73,9 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     ink: "#111111",
     muted: "#6b6b6b",
     line: "#e5e2dd",
-    paper: "#fbfaf8",
-    card: "#ffffff",
-    accent: "#1f3b2c",
+    paper: PAPER,
+    card: CARD,
+    accent: ACCENT,
     accentInk: "#ffffff",
     radius: 2,
     gutter: 20,
@@ -96,9 +100,9 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     ink: "#0a0a0a",
     muted: "#555555",
     line: "#111111",
-    paper: "#ffffff",
-    card: "#ffffff",
-    accent: "#d40000",
+    paper: PAPER,
+    card: CARD,
+    accent: ACCENT,
     accentInk: "#ffffff",
     radius: 0,
     gutter: 16,
@@ -121,9 +125,9 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     ink: "#1a1a1a",
     muted: "#6b6257",
     line: "#ece5da",
-    paper: "#fffdf8",
-    card: "#ffffff",
-    accent: "#b4530a",
+    paper: PAPER,
+    card: CARD,
+    accent: ACCENT,
     accentInk: "#ffffff",
     radius: 14,
     gutter: 22,
@@ -146,9 +150,9 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     ink: "#10201c",
     muted: "#5c6f69",
     line: "#d9e8e3",
-    paper: "#f5fbf9",
-    card: "#ffffff",
-    accent: "#0f766e",
+    paper: PAPER,
+    card: CARD,
+    accent: ACCENT,
     accentInk: "#ffffff",
     radius: 20,
     gutter: 22,
@@ -174,9 +178,9 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     ink: "#13181f",
     muted: "#6d7379",
     line: "#e8e7e4",
-    paper: "#fafaf7",
-    card: "#ffffff",
-    accent: "#00674d",
+    paper: PAPER,
+    card: CARD,
+    accent: ACCENT,
     accentInk: "#ffffff",
     radius: 12,
     gutter: 24,
@@ -200,9 +204,9 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     ink: "#241d16",
     muted: "#6f6357",
     line: "#e3d9c9",
-    paper: "#f7f3ec",
-    card: "#fffdf9",
-    accent: "#8a5a2b",
+    paper: PAPER,
+    card: CARD,
+    accent: ACCENT,
     accentInk: "#ffffff",
     radius: 6,
     gutter: 24,
@@ -232,7 +236,7 @@ export function themeById(id: string | null | undefined): StoreTheme {
 
 /**
  * What a merchant changed on top of a theme. Flat keys, because this is what a form edits and what a
- * file carries: `{ accent: "#7a1f1f", radius: 8 }`. Only keys a theme actually has are applied, so a
+ * file carries: `{ accent: ACCENT, radius: 8 }`. Only keys a theme actually has are applied, so a
  * pasted file cannot introduce a token the pages do not read.
  */
 export type ThemeOverrides = Record<string, string | number>;
