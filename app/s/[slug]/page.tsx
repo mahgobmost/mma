@@ -11,7 +11,7 @@ import { applyOverrides, sectionPad, themeById } from "../../../lib/store/themes
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
 import { StoreSections } from "../../../components/store/sections";
-import { NO_REVIEWS_LINE, allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
+import { allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +81,21 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           {!rows.length && !products.error ? (
             <p style={{ marginTop: 12, fontSize: 14, color: theme.muted }}>مفيش منتجات متزامنة لسه — زامني المتجر من البراند برين.</p>
           ) : null}
-          <ul style={{ listStyle: "none", padding: 0, margin: "18px 0 0", display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${theme.grid.min}px, 1fr))`, gap: 22 }}>
+          {/* A grid that assumes a full row leaves half the page empty for a shop with two products.
+              One product gets a single wide card, two get a pair, three or more get the usual grid. */}
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              display: "grid",
+              gap: 22,
+              ...(rows.length === 1
+                ? { margin: "18px auto 0", maxWidth: 460, gridTemplateColumns: "minmax(0, 1fr)" }
+                : rows.length === 2
+                  ? { margin: "18px auto 0", maxWidth: 820, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }
+                  : { margin: "18px 0 0", gridTemplateColumns: `repeat(auto-fill, minmax(${theme.grid.min}px, 1fr))` }),
+            }}
+          >
             {rows.map((product) => (
               <li key={product.id} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }}>
                 <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
@@ -103,7 +117,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </ul>
         </section>
       </main>
-      <StoreSections theme={theme} features={features} faqs={faqs} reviewsLine={NO_REVIEWS_LINE} offer={offer} />
+      <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} />
       <StoreFooter slug={slug} brand={brand} theme={theme} />
     </div>
   );

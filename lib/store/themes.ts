@@ -274,5 +274,5 @@ export function themeSummaries(): Array<Pick<StoreTheme, "id" | "name" | "note" 
 
 /** A section's vertical rhythm: generous on a desktop, tighter on a phone. */
 export function sectionPad(compact = false): string {
-  return compact ? "28px 0" : "clamp(32px, 6vw, 72px) 0";
+  return compact ? "24px 0" : "clamp(26px, 4.4vw, 56px) 0";
 }

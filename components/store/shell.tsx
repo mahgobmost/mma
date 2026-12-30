@@ -71,7 +71,7 @@ export function StoreFooter({ slug, brand, theme }: { slug: string; brand: strin
       <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `${sectionPad(true)} ${theme.gutter}px`, display: "grid", gap: 14 }}>
         <strong style={{ fontSize: 16, color: theme.ink }}>{brand}</strong>
         <span style={{ fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
-          الدفع عند الاستلام · شحن لكل المحافظات · استبدال واسترجاع خلال ١٤ يوم.
+          الدفع عند الاستلام · شحن لكل المحافظات · طلب من غير تسجيل.
         </span>
         <span style={{ fontSize: 12, color: theme.muted }}>
           للتواصل: <Link href={storePath(slug)} style={{ color: theme.accent, textDecoration: "none", fontWeight: 700 }}>صفحة المتجر</Link>

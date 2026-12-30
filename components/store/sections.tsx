@@ -12,13 +12,11 @@ export function StoreSections({
   theme,
   features,
   faqs,
-  reviewsLine,
   offer,
 }: {
   theme: StoreTheme;
   features: Feature[];
   faqs: Faq[];
-  reviewsLine: string;
   offer: string | null;
 }) {
   return (
@@ -47,7 +45,9 @@ export function StoreSections({
 
       {faqs.length ? (
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
-          <div style={container(theme)}>
+          {/* Questions are read, not scanned: a full-width row with the question pinned to one edge
+              and a metre of empty space beside it reads as a broken table, so the column narrows. */}
+          <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
             <Eyebrow theme={theme}>أسئلة بتتكرر</Eyebrow>
             <div style={{ marginTop: 18, display: "grid", gap: 10 }}>
               {faqs.map((faq, index) => (
@@ -61,12 +61,6 @@ export function StoreSections({
         </section>
       ) : null}
 
-      <section style={{ padding: sectionPad(true) }}>
-        <div style={container(theme)}>
-          <Eyebrow theme={theme}>آراء العملاء</Eyebrow>
-          <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.9, color: theme.muted }}>{reviewsLine}</p>
-        </div>
-      </section>
     </>
   );
 }
