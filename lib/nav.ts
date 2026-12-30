@@ -205,7 +205,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/experiments", label: "الاختبارات" },
       { href: "/ab", label: "اختبار A/B" },
       { href: "/benchmarks", label: "المقارنات" },
-      { href: "/obs", label: "الرصد" },
     ],
   },
   {
@@ -230,8 +229,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/plugins", label: "التكاملات" },
       { href: "/flags", label: "المفاتيح" },
       { href: "/org", label: "المؤسسة" },
-      { href: "/dsl", label: "لغة القواعد" },
-      { href: "/ui", label: "مكتبة الواجهة" },
+      { href: "/obs", label: "الرصد" },
     ],
   },
 ];
