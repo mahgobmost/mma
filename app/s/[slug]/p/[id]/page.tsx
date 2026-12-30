@@ -14,6 +14,15 @@ import StickyBuy from "../../../../../components/store/sticky-buy";
 
 export const dynamic = "force-dynamic";
 
+// What the customer is told about delivery. Zero everywhere is «شحن مجاني» — saying «يبدأ من 0 ج.م»
+// for a store that charges nothing reads like a price that was forgotten. A real price keeps the
+// «يبدأ من» because it depends on the governorate.
+function shippingLine(shipping: number | null, currency: string): string {
+  if (shipping === null) return "الشحن بيتحدد حسب المحافظة";
+  if (shipping === 0) return "شحن مجاني";
+  return `الشحن يبدأ من ${egp(shipping, currency)}`;
+}
+
 type Facts = { name?: string; brandName?: string; price?: number; wasPrice?: number; images?: string[]; specs?: Array<{ label: string; value: string }>; inBox?: string[] };
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
@@ -124,7 +133,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </p>
             {shipping !== null ? (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>
-                الشحن يبدأ من {egp(shipping, currency)} · الدفع عند الاستلام
+                {shippingLine(shipping, currency)} · الدفع عند الاستلام
               </p>
             ) : (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: "#a11", fontWeight: 700 }}>مفيش أسعار شحن مسجّلة — الطلب هيتوقف على المحافظة.</p>

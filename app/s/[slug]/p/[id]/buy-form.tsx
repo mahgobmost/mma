@@ -122,7 +122,7 @@ export default function BuyForm({
       <span style={{ fontSize: 13, color: "#5a6472" }}>
         {price === null
           ? "المنتج ده مش ليه سعر مسجّل — مش هينفع يتطلب."
-          : `${egp(price, currency)}${shippingFrom !== null ? ` + شحن يبدأ من ${egp(shippingFrom, currency)}` : ""}`}
+          : `${egp(price, currency)}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + شحن يبدأ من ${egp(shippingFrom, currency)}`}`}
       </span>
       {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
       {field("الموبايل", <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}

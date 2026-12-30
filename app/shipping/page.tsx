@@ -73,9 +73,13 @@ export default function ShippingPage() {
     })();
   }, []);
 
-  const priced = GOVERNORATES.filter((gov) => draft[gov] !== undefined && draft[gov] !== "");
+  const filled = GOVERNORATES.filter((gov) => draft[gov] !== undefined && draft[gov] !== "");
+  // «بسعر» means a price the customer actually pays. A filled box with 0 is free shipping, not a
+  // price, and counting it as one made the summary say «27 محافظة بسعر» for a store that charges
+  // nothing anywhere.
+  const priced = filled.filter((gov) => (readRate(draft[gov] ?? "") ?? 0) > 0);
   const free = GOVERNORATES.filter((gov) => readRate(draft[gov] ?? "") === 0 && draft[gov] !== "");
-  const missing = GOVERNORATES.length - priced.length;
+  const missing = GOVERNORATES.length - filled.length;
 
   const save = async () => {
     if (!page) return;
@@ -127,9 +131,8 @@ export default function ShippingPage() {
     <Shell title="الشحن والمحافظات">
       <div style={{ display: "grid", gap: 14 }}>
         <section style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13, color: "#4b5563", alignItems: "baseline" }}>
-          <strong style={{ color: "#111827" }}>{state === "loading" ? "بنقرا…" : `${priced.length} محافظة بسعر`}</strong>
-          {state === "ready" ? <span>· {free.length} شحن مجاني · {missing} بلا سعر</span> : null}
-          {page?.headline ? <span>· الأسعار على صفحة «{page.headline}»</span> : null}
+          <strong style={{ color: "#111827" }}>{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</strong>
+          {state === "ready" ? <span>· {priced.length} بسعر · {free.length} شحن مجاني · {missing} بدون سعر</span> : null}
         </section>
         <p style={{ margin: 0, fontSize: 12.5, color: "#6b7280", lineHeight: 1.7, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px" }}>
           <strong style={{ color: "#111827" }}>٠ ج = شحن مجاني، وهو الافتراضي.</strong> لو سعر المنتجات شامل التوصيل، سيبيه ٠ وخلاص.
