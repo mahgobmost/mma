@@ -33,7 +33,7 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-      <main style={{ flex: 1, maxWidth: FORM_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <main style={{ flex: 1, width: "100%", maxWidth: FORM_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
           <Eyebrow theme={theme}>{brand}</Eyebrow>
           <h1 style={{ margin: "10px 0 8px", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>

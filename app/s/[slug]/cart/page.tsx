@@ -56,7 +56,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-      <main style={{ flex: 1, maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ paddingBlock: sectionPad(), display: "grid", gap: 16 }}>
           <div>
             <Eyebrow theme={theme}>الدفع عند الاستلام</Eyebrow>

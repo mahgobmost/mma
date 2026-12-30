@@ -61,7 +61,7 @@ export default async function ThanksPage({ params }: { params: Promise<{ slug: s
   return (
     <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
-      <main style={{ flex: 1, maxWidth: TEXT_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      <main style={{ flex: 1, width: "100%", maxWidth: TEXT_PAGE_MAX, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
           <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
             {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
