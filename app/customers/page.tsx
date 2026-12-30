@@ -26,6 +26,7 @@ type Customer = {
   orders: number;
   spent: number;
   lastAt: string;
+  lastStatus: string;
   cancelled: number;
 };
 
@@ -82,6 +83,7 @@ export default function CustomersPage() {
           orders: 1,
           spent: cancelled ? 0 : total,
           lastAt: order.created_at,
+          lastStatus: order.status ?? "",
           cancelled: cancelled ? 1 : 0,
         });
       } else {
@@ -92,6 +94,7 @@ export default function CustomersPage() {
           found.lastAt = order.created_at;
           found.name = order.name;
           found.governorate = order.governorate;
+          found.lastStatus = order.status ?? "";
         }
       }
     }
@@ -139,6 +142,21 @@ export default function CustomersPage() {
                 <span style={{ fontSize: 12, color: "#6b7280" }}>{row.governorate}</span>
                 <span style={{ fontSize: 12, color: "#6b7280" }}>
                   {row.orders} أوردر{row.cancelled ? ` · ${row.cancelled} ملغي` : ""} · آخر أوردر {day(row.lastAt)}
+                </span>
+                {/* The last order's own state, so a cancelled customer is visible without opening
+                    the orders screen and counting backwards. */}
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    borderRadius: 999,
+                    padding: "3px 9px",
+                    border: `1px solid ${CANCELLED.has(row.lastStatus.toLowerCase()) ? "#f3c9c9" : "#e5e7eb"}`,
+                    color: CANCELLED.has(row.lastStatus.toLowerCase()) ? "#a11" : "#4b5563",
+                    background: CANCELLED.has(row.lastStatus.toLowerCase()) ? "#fdf2f2" : "#f9fafb",
+                  }}
+                >
+                  آخر حالة: {row.lastStatus || "مش مسجلة"}
                 </span>
                 <span style={{ marginInlineStart: "auto", display: "flex", gap: 10, alignItems: "center" }}>
                   <strong style={{ fontSize: 14, color: "#1f3b2c" }}>{money(row.spent)}</strong>
