@@ -84,6 +84,8 @@ function RunDetail() {
   const router = useRouter();
   const id = typeof params?.id === "string" ? params.id : "";
   const [run, setRun] = useState<RunRow | null>(null);
+  // Which project this run belongs to, by name: «رن 3F9A21BC» is a database row, not a run anyone recognises.
+  const [projectName, setProjectName] = useState<string | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);
   const [outputs, setOutputs] = useState<Record<string, Output>>({});
   const [open, setOpen] = useState<string | null>(null);
@@ -114,7 +116,12 @@ function RunDetail() {
       setLoading(false);
       return;
     }
-    setRun((runRead.data ?? null) as RunRow | null);
+    const runRow = (runRead.data ?? null) as RunRow | null;
+    setRun(runRow);
+    if (runRow?.project_id) {
+      const projectRead = await sb.from("projects").select("product_name").eq("id", runRow.project_id).maybeSingle();
+      setProjectName(((projectRead.data as { product_name: string | null } | null)?.product_name ?? "").trim() || null);
+    }
     const stageRead = await sb
       .from("run_stages")
       .select("id,stage_no,agent_key,status,score,judge,rounds,tokens_in,tokens_out,started_at,finished_at,last_error")
@@ -205,7 +212,7 @@ function RunDetail() {
       <Shell title="رن">
         <PageHeader
           eyebrow="التشغيل"
-          title={run ? `رن ${run.id.slice(0, 8).toUpperCase()}` : "رن"}
+          title={run ? (projectName ? `رن على «${projectName}»` : "رن") : "رن"}
           description="مرحلة مرحلة، بكل رقم مخزّن: الحالة، الدرجة، المحاولات، التوكنز، والوقت. واللي محتاج تدخلك ليه زرار واحد بيرجّعه للطابور."
           actions={
             <>
@@ -247,8 +254,8 @@ function RunDetail() {
                     <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
                   </div>
                   <div style={{ display: "grid", gap: 4 }}>
-                    <span style={meta}>الرقم</span>
-                    <span dir="ltr" style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{run.id.slice(0, 8).toUpperCase()}</span>
+                    <span style={meta}>المشروع</span>
+                    <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{projectName ?? "مشروع مش معروف"}</span>
                   </div>
                   <div style={{ display: "grid", gap: 4 }}>
                     <span style={meta}>بدأ</span>

@@ -50,10 +50,6 @@ const RUN_TONE: Record<string, Tone> = {
   canceled: "neutral",
 };
 
-function shortId(id: string): string {
-  return id.slice(0, 8).toUpperCase();
-}
-
 function when(value: string | null): string {
   return value ? new Date(value).toLocaleString("ar-EG") : "مش مسجّل";
 }
@@ -206,9 +202,6 @@ function Runs() {
                         <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                           <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
                           <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(run.started_at)}</span>
-                        </span>
-                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums", direction: "ltr", textAlign: "start" }}>
-                          {`كود التشغيلة ${shortId(run.run_id)}`}
                         </span>
                       </div>
                     );

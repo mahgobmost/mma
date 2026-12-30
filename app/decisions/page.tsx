@@ -213,7 +213,7 @@ function DecisionsPage() {
               )}
               {decision.refused.length > 0 && (
                 <ul className="text-sm" style={{ display: "grid", gap: 2, margin: "8px 0 0", paddingInlineStart: 18, color: "var(--warning)" }}>
-                  {decision.refused.map((entry) => <li key={entry.key}>{entry.key}: {entry.reason}</li>)}
+                  {decision.refused.map((entry) => <li key={entry.key}>{entry.reason}</li>)}
                 </ul>
               )}
               {decision.missing.map((gap) => (
