@@ -84,8 +84,16 @@ export default function StoreHeaderBar({
   return (
     <>
       <style>{`
-:root{--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px}
+:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px}
 .st-ann{background:var(--st-ink);color:var(--st-paper);font-size:11.5px;letter-spacing:1.6px;text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
+/* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
+   prices take the display face with figures that line up in a column. Anything inside .st-page is
+   covered, so a new section cannot arrive wearing the wrong voice. */
+.st-page{font-family:var(--st-body)}
+.st-page h1,.st-page h2,.st-page h3,.st-page h4,.st-page .st-display{font-family:var(--st-display);font-synthesis-weight:none}
+.st-page .st-num{font-family:var(--st-num);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
+.st-page p,.st-page li{text-wrap:pretty}
+.st-page h1,.st-page h2,.st-page h3{text-wrap:balance;overflow-wrap:break-word}
 .st-header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--st-card) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .18s ease}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
 .st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:60px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
@@ -93,9 +101,9 @@ export default function StoreHeaderBar({
 .st-side.end{justify-content:flex-end}
 /* The wordmark sits in the middle of the bar, the way the theme's own shop does it: the shop's name is
    the anchor, and the links read as one quiet line rather than a menu button. */
-.st-brand{font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
+.st-brand{font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
 .st-nav{display:none}
-.st-nav a{color:var(--st-ink);text-decoration:none;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:6px 0;white-space:nowrap}
+.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:6px 0;white-space:nowrap}
 .st-nav a:hover{opacity:.6}
 .st-spacer{flex:1}
 .st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}

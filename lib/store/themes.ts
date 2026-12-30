@@ -28,6 +28,8 @@ export type StoreTheme = {
   gutter: number;
   maxWidth: number;
   font: string;
+  /** The face for titles, prices and the wordmark — always paired with `font` above, never alone. */
+  fontDisplay: string;
   h1: { size: number; line: number; weight: number; letter: string };
   h2: { size: number; line: number; weight: number };
   label: { size: number; weight: number; letter: string; transform: "uppercase" | "none" };
@@ -52,6 +54,12 @@ export type StoreTheme = {
 // fetches is how a page ends up asking for a face the browser does not have and painting the
 // fallback, which reads as «the theme does not work».
 const ARABIC = '"IBM Plex Sans Arabic", system-ui, sans-serif';
+// Two faces, not one: the storefront sets its titles in Alexandria — a geometric Arabic display face
+// with real weight at 700 and 800 — and its paragraphs in IBM Plex Sans Arabic, which is drawn for
+// long reading at 16px. One face for both is what made the shop look like a form: the title and the
+// body carried the same voice, so nothing led. Both files ship from /fonts; nothing is fetched at
+// runtime, so the page never paints a fallback and reflows when a webfont arrives.
+const DISPLAY = '"Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif';
 
 export const THEMES: Record<ThemeId, StoreTheme> = {
   prestige: {
@@ -69,12 +77,13 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 20,
     maxWidth: 1180,
     font: ARABIC,
+    fontDisplay: DISPLAY,
     // Measured against the theme's own demo shop: a full-bleed picture hero with the words on it, four
     // cards across at 1440, tight leading, and small uppercase labels tracked wide.
     h1: { size: 42, line: 1.2, weight: 700, letter: "-0.5px" },
     h2: { size: 26, line: 1.3, weight: 700 },
     label: { size: 11, weight: 700, letter: "2px", transform: "uppercase" },
-    body: { size: 15, line: 1.75 },
+    body: { size: 16, line: 1.7 },
     header: "thin",
     hero: "band",
     button: { radius: 2, weight: 700, transform: "uppercase" },
@@ -95,6 +104,7 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 16,
     maxWidth: 1320,
     font: ARABIC,
+    fontDisplay: DISPLAY,
     h1: { size: 50, line: 1.08, weight: 800, letter: "-1.5px" },
     h2: { size: 28, line: 1.2, weight: 800 },
     label: { size: 11, weight: 800, letter: "1.5px", transform: "uppercase" },
@@ -119,10 +129,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 22,
     maxWidth: 1200,
     font: ARABIC,
+    fontDisplay: DISPLAY,
     h1: { size: 38, line: 1.3, weight: 600, letter: "-0.3px" },
     h2: { size: 24, line: 1.4, weight: 600 },
     label: { size: 12, weight: 700, letter: "1px", transform: "none" },
-    body: { size: 15, line: 1.85 },
+    body: { size: 16, line: 1.7 },
     header: "centered",
     hero: "split",
     button: { radius: 10, weight: 700, transform: "none" },
@@ -143,10 +154,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 22,
     maxWidth: 1120,
     font: ARABIC,
+    fontDisplay: DISPLAY,
     h1: { size: 36, line: 1.35, weight: 600, letter: "0" },
     h2: { size: 23, line: 1.45, weight: 600 },
     label: { size: 12, weight: 600, letter: "0.5px", transform: "none" },
-    body: { size: 15, line: 1.9 },
+    body: { size: 16, line: 1.7 },
     header: "thin",
     hero: "mosaic",
     button: { radius: 999, weight: 700, transform: "none" },
@@ -170,10 +182,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 24,
     maxWidth: 1240,
     font: ARABIC,
+    fontDisplay: DISPLAY,
     h1: { size: 44, line: 1.18, weight: 700, letter: "-0.8px" },
     h2: { size: 28, line: 1.3, weight: 700 },
     label: { size: 12, weight: 700, letter: "0.5px", transform: "none" },
-    body: { size: 16, line: 1.85 },
+    body: { size: 16, line: 1.7 },
     header: "thin",
     hero: "split",
     button: { radius: 12, weight: 700, transform: "none" },
@@ -195,10 +208,11 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     gutter: 24,
     maxWidth: 1160,
     font: ARABIC,
+    fontDisplay: DISPLAY,
     h1: { size: 42, line: 1.22, weight: 600, letter: "-0.4px" },
     h2: { size: 25, line: 1.35, weight: 600 },
     label: { size: 11, weight: 700, letter: "2.5px", transform: "uppercase" },
-    body: { size: 15, line: 1.9 },
+    body: { size: 16, line: 1.7 },
     header: "thin",
     hero: "reverse",
     button: { radius: 4, weight: 700, transform: "none" },

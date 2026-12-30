@@ -107,7 +107,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const contactReady = store.hasContact;
 
   return (
-    <div style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />
       {slides.length > 1 ? (
