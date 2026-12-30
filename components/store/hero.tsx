@@ -54,8 +54,8 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
         {/* The picture breathes: a slow drift from 1.0 to 1.08 and back, ten seconds each way. It is
             the same motion on every theme and it stops for anyone who asked their system for less. */}
         <style>{`
-.st-hero-photo{animation:st-hero-drift 10s ease-in-out infinite alternate;will-change:transform}
-@keyframes st-hero-drift{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(-1.4%,-1%,0)}}
+.st-hero-photo{animation:st-hero-drift 20s ease-in-out infinite alternate;will-change:transform}
+@keyframes st-hero-drift{from{transform:scale(1.06) translate3d(0,0,0)}to{transform:scale(1) translate3d(-1%,-.6%,0)}}
 @media(prefers-reduced-motion:reduce){.st-hero-photo{animation:none}}
 `}</style>
         {photo ? (
@@ -80,7 +80,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
             ...container(theme),
             position: "relative",
             zIndex: 1,
-            minHeight: "clamp(460px, 80vh, 760px)",
+            minHeight: "clamp(420px, 55vh, 680px)",
             display: "flex",
             flexDirection: "column",
             justifyContent: "flex-end",
