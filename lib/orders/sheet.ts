@@ -8,6 +8,8 @@
 // Two things it must never do: turn a phone number into a number (Sheets eats the leading zero), and
 // let a customer's own text become a formula. A name that starts with `=` is a name, not a sum.
 
+import { orderStateOf } from "./parity";
+
 export type SheetOrder = {
   created_at: string;
   name: string | null;
@@ -68,7 +70,8 @@ export function sheetRow(order: SheetOrder, timeZone = "Africa/Cairo"): string[]
     sheetCell(order.address),
     sheetCell(order.bundle),
     order.total === null || order.total === undefined ? "" : String(order.total),
-    sheetCell(order.status),
+    // The sheet is read by a person dialing from it: the state goes out in Arabic, not as `cancelled`.
+    sheetCell(order.status ? orderStateOf(order.status).label : ""),
   ];
 }
 
