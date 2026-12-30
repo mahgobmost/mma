@@ -30,6 +30,7 @@ import {
 import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type BlockAction, type CustomerFlags } from "@/lib/orders/blocklist";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
+import { Banner, EmptyState, PageHeader } from "@/components/ui/kit";
 
 type Order = {
   id: string;
@@ -295,117 +296,115 @@ function OrderPage() {
   return (
     <AuthGuard>
       <Shell title="أوردر">
-        <div className="eo-d">
-          <style>{DETAIL_CSS}</style>
-          {error && <p className="eo-d-error">{error}</p>}
-          {!order && !error && <p className="eo-d-muted">بيحمّل…</p>}
+        {error ? <Banner tone="error" title="قراية الأوردر فشلت">{error}</Banner> : null}
+        {!order && !error ? <p className="eo-d-muted">بيحمّل…</p> : null}
 
-          {order && state && pay && (
-            <>
-              <div className="eo-d-top">
-                <div className="eo-d-actions">
-                  <div className="eo-d-more">
-                    <button type="button" className="eo-d-btn" onClick={() => setMenu(menu === "more" ? null : "more")}>
-                      إجراءات أخرى ▾
-                    </button>
-                    {menu === "more" && (
-                      <div className="eo-d-pop" role="menu">
-                        <button type="button" onClick={() => { setMenu(null); window.print(); }}>طباعة الطلب</button>
-                        <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>
-                        <Link href={`/orders/${order.id}/edit/`}>تعديل بيانات الطلب</Link>
-                        <button
-                          type="button"
-                          className="is-danger"
-                          onClick={async () => {
-                            if (!window.confirm("هتحذف الأوردر نهائيًا. مفيش رجوع. تأكد؟")) return;
-                            const { supabase } = await import("@/lib/supabase");
-                            const { error: deleteError } = await supabase().from("landing_orders").delete().eq("id", order.id);
-                            if (deleteError) setNote(deleteError.message);
-                            else window.location.href = "/orders/";
-                          }}
-                        >
-                          حذف
+        {order && state && pay ? (
+          <>
+            <PageHeader
+              eyebrow="الأوردر"
+              title={`#${order.order_no ?? NOT_RECORDED}`}
+              description={orderedAtLine(order.created_at)}
+              actions={
+                <>
+                  <div className="eo-d-chips">
+              <div className="eo-d-chipwrap">
+                <button
+                  type="button"
+                  className="eo-d-chip"
+                  style={{ background: tint(state.tone), color: state.tone }}
+                  onClick={() => setMenu(menu === "status" ? null : "status")}
+                  disabled={busy}
+                >
+                  <ClockIcon /> {state.label}
+                </button>
+                {menu === "status" && (
+                  <div className="eo-d-pop" role="menu" aria-label="حالة الطلب">
+                    {moves.length === 0 && <p className="eo-d-pop-empty">الحالة نهائية — مفيش خطوة بعدها.</p>}
+                    {moves.map((key) => {
+                      const next = orderStateOf(key);
+                      return (
+                        <button key={key} type="button" onClick={() => void setStatus(key)}>
+                          <span className="eo-d-dot" style={{ background: next.tone }} /> {next.label}
                         </button>
-                      </div>
-                    )}
+                      );
+                    })}
                   </div>
-                  <Link href={`/orders/${order.id}/edit/`} className="eo-d-btn">تعديل الطلب</Link>
-                  <a
-                    className="eo-d-btn eo-d-btn-dark"
-                    href={`https://wa.me/${order.phone.replace(/[^0-9]/g, "").replace(/^0/, "20")}?text=${encodeURIComponent(
-                      `أهلاً ${order.name}، بنأكد أوردر #${order.order_no ?? ""} — ${order.bundle ?? ""} بإجمالي ${formatAmount(order.total)}. تحب نأكد الشحن؟`,
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <WhatsIcon /> التأكيد عبر واتساب
-                  </a>
-                </div>
-
-                <div className="eo-d-head">
-                  <div className="eo-d-title">
-                    <h1>#{order.order_no ?? NOT_RECORDED}</h1>
-                    <div className="eo-d-chips">
-                      <div className="eo-d-chipwrap">
-                        <button
-                          type="button"
-                          className="eo-d-chip"
-                          style={{ background: tint(state.tone), color: state.tone }}
-                          onClick={() => setMenu(menu === "status" ? null : "status")}
-                          disabled={busy}
-                        >
-                          <ClockIcon /> {state.label}
-                        </button>
-                        {menu === "status" && (
-                          <div className="eo-d-pop" role="menu" aria-label="حالة الطلب">
-                            {moves.length === 0 && <p className="eo-d-pop-empty">الحالة نهائية — مفيش خطوة بعدها.</p>}
-                            {moves.map((key) => {
-                              const next = orderStateOf(key);
-                              return (
-                                <button key={key} type="button" onClick={() => void setStatus(key)}>
-                                  <span className="eo-d-dot" style={{ background: next.tone }} /> {next.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                      <div className="eo-d-chipwrap">
-                        <button
-                          type="button"
-                          className="eo-d-chip"
-                          style={{ background: tint(pay.tone), color: pay.tone }}
-                          onClick={() => setMenu(menu === "payment" ? null : "payment")}
-                          disabled={busy}
-                        >
-                          <ClockIcon /> {pay.label}
-                        </button>
-                        {menu === "payment" && (
-                          <div className="eo-d-pop" role="menu" aria-label="حالة الدفع">
-                            {PAYMENT_STATES.map((item) => (
-                              <button key={item.key} type="button" onClick={() => void setPayment(item.key)}>
-                                <span className="eo-d-dot" style={{ background: item.tone }} /> {item.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      {badgesOf(flags).map((badge) => (
-                        <span key={badge.key} className="eo-d-chip" style={{ background: badge.background, color: badge.tone }}>
-                          {badge.label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <p className="eo-d-when">{orderedAtLine(order.created_at)}</p>
-                </div>
+                )}
               </div>
+              <div className="eo-d-chipwrap">
+                <button
+                  type="button"
+                  className="eo-d-chip"
+                  style={{ background: tint(pay.tone), color: pay.tone }}
+                  onClick={() => setMenu(menu === "payment" ? null : "payment")}
+                  disabled={busy}
+                >
+                  <ClockIcon /> {pay.label}
+                </button>
+                {menu === "payment" && (
+                  <div className="eo-d-pop" role="menu" aria-label="حالة الدفع">
+                    {PAYMENT_STATES.map((item) => (
+                      <button key={item.key} type="button" onClick={() => void setPayment(item.key)}>
+                        <span className="eo-d-dot" style={{ background: item.tone }} /> {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {badgesOf(flags).map((badge) => (
+                <span key={badge.key} className="eo-d-chip" style={{ background: badge.background, color: badge.tone }}>
+                  {badge.label}
+                </span>
+              ))}
+            </div>
+                  <div className="eo-d-actions">
+          <div className="eo-d-more">
+            <button type="button" className="eo-d-btn" onClick={() => setMenu(menu === "more" ? null : "more")}>
+              إجراءات أخرى ▾
+            </button>
+            {menu === "more" && (
+              <div className="eo-d-pop" role="menu">
+                <button type="button" onClick={() => { setMenu(null); window.print(); }}>طباعة الطلب</button>
+                <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>
+                <Link href={`/orders/${order.id}/edit/`}>تعديل بيانات الطلب</Link>
+                <button
+                  type="button"
+                  className="is-danger"
+                  onClick={async () => {
+                    if (!window.confirm("هتحذف الأوردر نهائيًا. مفيش رجوع. تأكد؟")) return;
+                    const { supabase } = await import("@/lib/supabase");
+                    const { error: deleteError } = await supabase().from("landing_orders").delete().eq("id", order.id);
+                    if (deleteError) setNote(deleteError.message);
+                    else window.location.href = "/orders/";
+                  }}
+                >
+                  حذف
+                </button>
+              </div>
+            )}
+          </div>
+          <Link href={`/orders/${order.id}/edit/`} className="eo-d-btn">تعديل الطلب</Link>
+          <a
+            className="eo-d-btn eo-d-btn-dark"
+            href={`https://wa.me/${order.phone.replace(/[^0-9]/g, "").replace(/^0/, "20")}?text=${encodeURIComponent(
+              `أهلاً ${order.name}، بنأكد أوردر #${order.order_no ?? ""} — ${order.bundle ?? ""} بإجمالي ${formatAmount(order.total)}. تحب نأكد الشحن؟`,
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <WhatsIcon /> التأكيد عبر واتساب
+          </a>
+        </div>
+                </>
+              }
+            />
 
-              {note && <p className="eo-d-note">{note}</p>}
+            {note ? <Banner tone={note.startsWith("ات") || note.startsWith("الحظر") ? "success" : "info"} onClose={() => setNote("")}>{note}</Banner> : null}
 
               <div className="eo-d-grid">
                 <div className="eo-d-main">
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>المنتجات · {itemCount}</h3>
                     </header>
@@ -419,7 +418,7 @@ function OrderPage() {
                     </div>
                   </section>
 
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>الدفع</h3>
                       <span className="eo-d-tag">الدفع عند الاستلام</span>
@@ -448,7 +447,7 @@ function OrderPage() {
                     </div>
                   </section>
 
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>ملاحظات الطلب</h3>
                     </header>
@@ -470,16 +469,20 @@ function OrderPage() {
                     </div>
                   </section>
 
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>سجل الأوردر ({trail.length})</h3>
                     </header>
                     {trail.length === 0 ? (
-                      <p className="eo-d-muted eo-d-pad">
-                        {trailUnknown
-                          ? "سجل الأوردر مش مقروء دلوقتي — ده مش معناه إن مفيش أحداث. أعد تحميل الصفحة."
-                          : "مفيش أحداث مسجلة لسه — التتبع بيبدأ من أول تغيير حالة أو بوليصة."}
-                      </p>
+                      <EmptyState
+                        art="orders"
+                        title={trailUnknown ? "سجل الأوردر مش مقروء دلوقتي" : "مفيش أحداث مسجلة لسه"}
+                        description={
+                          trailUnknown
+                            ? "ده مش معناه إن مفيش أحداث — أعد تحميل الصفحة."
+                            : "التتبع بيبدأ من أول تغيير حالة أو بوليصة."
+                        }
+                      />
                     ) : (
                       <ol className="eo-d-trail">
                         {trail.map((event) => (
@@ -495,7 +498,7 @@ function OrderPage() {
                 </div>
 
                 <div className="eo-d-side">
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>بيانات العميل</h3>
                     </header>
@@ -547,7 +550,7 @@ function OrderPage() {
                     </div>
                   </section>
 
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>مصدر الطلب</h3>
                     </header>
@@ -559,7 +562,7 @@ function OrderPage() {
                     </div>
                   </section>
 
-                  <section className="eo-d-card">
+                  <section className="eo-d-card kit-card">
                     <header>
                       <h3>تفاصيل الجلسة</h3>
                     </header>
@@ -584,8 +587,7 @@ function OrderPage() {
                 <pre style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: 0 }}>{waybillText(order)}</pre>
               </div>
             </>
-          )}
-        </div>
+        ) : null}
       </Shell>
     </AuthGuard>
   );
@@ -652,88 +654,6 @@ function WhatsIcon() {
 
 // The reference's detail measurements: 606px wide column, 320px side column, 12px cards on the same
 // border, 13.5px/600 section titles, 12.5px grey labels beside 13px values.
-const DETAIL_CSS = `
-.eo-d { display: flex; flex-direction: column; gap: 12px; color: #303030; }
-/* The reference puts the order number and its two states on the right and the three actions on the
-   left. The markup keeps the title first (it is what the page is about); row-reverse puts the title on
-   the right where the reference has it. */
-.eo-d-top { display: flex; flex-direction: row-reverse; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.eo-d-actions { display: flex; gap: 8px; align-items: center; }
-.eo-d-more { position: relative; }
-.eo-d-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid #CDD5DF; background: #fff; color: #303030; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; font-family: inherit; }
-.eo-d-btn-dark { background: #303030; color: #fff; border-color: #303030; }
-.eo-d-btn:disabled { opacity: .5; cursor: not-allowed; }
-.eo-d-pop { position: absolute; top: 38px; right: 0; z-index: 40; background: #fff; border: 1px solid #E3E8EF; border-radius: 10px; box-shadow: 0 12px 28px rgba(16,24,40,0.14); padding: 6px; min-width: 200px; }
-.eo-d-pop button, .eo-d-pop a { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-family: inherit; color: #303030; text-align: right; cursor: pointer; text-decoration: none; }
-.eo-d-pop button:hover, .eo-d-pop a:hover { background: #F7F9FB; }
-.eo-d-pop .is-danger { color: #D72C0D; }
-.eo-d-pop-empty { margin: 0; padding: 8px 10px; font-size: 12.5px; color: #616161; }
-.eo-d-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.eo-d-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.eo-d-title { display: flex; align-items: center; gap: 8px; }
-.eo-d-title h1 { font-size: 20px; font-weight: 700; margin: 0; }
-.eo-d-chips { display: flex; gap: 6px; }
-.eo-d-chipwrap { position: relative; }
-.eo-d-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit; }
-.eo-d-when { margin: 0; font-size: 12.5px; color: #616161; }
-.eo-d-note { margin: 0; font-size: 12.5px; color: #616161; }
-.eo-d-error { margin: 0; font-size: 13px; color: #BD1F13; }
-.eo-d-muted { color: #616161; font-size: 13px; margin: 0; }
-.eo-d-pad { padding: 12px 16px; }
-.eo-d-grid { display: grid; grid-template-columns: minmax(0, 606px) 320px; gap: 16px; align-items: start; }
-.eo-d-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.eo-d-side { display: flex; flex-direction: column; gap: 12px; }
-.eo-d-card { background: #fff; border: 1px solid #E3E8EF; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,0.07), 0 1px 2px rgba(26,26,26,0.04); }
-.eo-d-card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #E3E8EF; }
-.eo-d-card > header h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
-.eo-d-tag { border: 1px solid #CDD5DF; border-radius: 6px; font-size: 11px; padding: 2px 8px; color: #303030; }
-.eo-d-line { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-.eo-d-thumb { width: 48px; height: 48px; border-radius: 8px; background: rgba(14,164,79,0.1); color: #0EA44F; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; flex: 0 0 auto; }
-.eo-d-line-name { font-size: 13px; flex: 1; min-width: 0; }
-.eo-d-line-qty { font-size: 13px; color: #616161; }
-.eo-d-line-total { font-size: 13px; font-weight: 600; }
-.eo-d-rows { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
-.eo-d-rows-side { padding: 12px 16px; }
-.eo-d-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: 13px; }
-.eo-d-rows-side .eo-d-row { grid-template-columns: 1fr auto; }
-.eo-d-k { color: #303030; }
-.eo-d-m { color: #616161; font-size: 12.5px; }
-.eo-d-v { color: #303030; font-weight: 500; }
-.eo-d-total { border-top: 1px solid #E3E8EF; padding-top: 10px; margin-top: 2px; }
-.eo-d-total .eo-d-k, .eo-d-total .eo-d-v { font-size: 14px; font-weight: 700; }
-.eo-d-notes { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-.eo-d-area { border: 1px solid #E3E8EF; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 13px; resize: vertical; }
-.eo-d-notes-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.eo-d-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #616161; }
-.eo-d-cust { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
-.eo-d-flags { display: flex; gap: 8px; margin-top: 6px; }
-.eo-d-flags .eo-d-btn { flex: 1; justify-content: center; font-size: 12.5px; padding: 5px 8px; }
-.eo-d-blocked { margin: 0; font-size: 12px; color: #BD1F13; background: rgba(189, 31, 19, 0.07); border-radius: 8px; padding: 8px 10px; }
-.eo-d-field { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
-.eo-d-icon { width: 16px; color: #98A2B3; flex: 0 0 auto; display: inline-flex; align-items: center; }
-.eo-d-strong { font-weight: 600; }
-.eo-d-phone { color: #0ABB45; font-weight: 600; text-decoration: none; font-size: 13px; }
-.eo-d-label { margin: 0; font-size: 12px; font-weight: 600; color: #616161; }
-.eo-d-riskrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.eo-d-risk { font-size: 12px; font-weight: 500; }
-.eo-d-dashes { display: inline-flex; gap: 3px; }
-.eo-d-dashes i { width: 24px; height: 4px; border-radius: 2px; display: inline-block; }
-.eo-d-block { display: block; font-size: 13px; }
-.eo-d-link { background: rgba(36,99,235,0.08); color: #2463EB; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
-.eo-d-trail { margin: 0; padding: 12px 16px 14px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #616161; }
-.eo-d-print { display: none; }
-@media print {
-  .eo-d-top, .eo-d-grid { display: none !important; }
-  .eo-d-print { display: block; }
-}
-@media (max-width: 1100px) {
-  .eo-d-grid { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 720px) {
-  /* The five-bar meter reads as a broken dashed line at this width, so the words carry it alone. */
-  .eo-d-dashes { display: none; }
-}
-`;
 
 export default function Page() {
   return <OrderPage />;
