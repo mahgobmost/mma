@@ -403,7 +403,7 @@ function OrderPage() {
                       <h3>المنتجات · {itemCount}</h3>
                     </header>
                     <div className="eo-d-line">
-                      <span className="eo-d-thumb" aria-hidden />
+                      <span className="eo-d-thumb" aria-hidden>{(order.bundle || "طلب من صفحة الهبوط").trim().charAt(0)}</span>
                       <span className="eo-d-line-name">{order.bundle || "طلب من صفحة الهبوط"}</span>
                       <span className="eo-d-line-qty">1 × {amountCell(subtotal)}</span>
                       <span className="eo-d-line-total">{amountCell(order.total)}</span>
@@ -563,8 +563,8 @@ function OrderPage() {
                       </div>
                       <div className="eo-d-row"><span className="eo-d-k">الوقت المستغرق في الشراء</span><span className="eo-d-v">{durationLabel(order.session_seconds)}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">عدد الجلسات</span><span className="eo-d-v">{order.sessions ?? NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">اول زيارة في</span><span className="eo-d-v" dir="ltr">{order.first_seen_at ? sessionStamp(order.first_seen_at) : NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">اول طلب في</span><span className="eo-d-v" dir="ltr">{sessionStamp(order.created_at)}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اول زيارة في</span><span className="eo-d-v">{order.first_seen_at ? sessionStamp(order.first_seen_at) : NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">اول طلب في</span><span className="eo-d-v">{sessionStamp(order.created_at)}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">الصفحات التي زارها</span><span className="eo-d-v">{NOT_RECORDED}</span></div>
                     </div>
                   </section>
@@ -679,7 +679,7 @@ const DETAIL_CSS = `
 .eo-d-card > header h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
 .eo-d-tag { border: 1px solid #CDD5DF; border-radius: 6px; font-size: 11px; padding: 2px 8px; color: #303030; }
 .eo-d-line { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-.eo-d-thumb { width: 48px; height: 48px; border-radius: 8px; background: #F1F4F8; flex: 0 0 auto; }
+.eo-d-thumb { width: 48px; height: 48px; border-radius: 8px; background: rgba(14,164,79,0.1); color: #0EA44F; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; flex: 0 0 auto; }
 .eo-d-line-name { font-size: 13px; flex: 1; min-width: 0; }
 .eo-d-line-qty { font-size: 13px; color: #616161; }
 .eo-d-line-total { font-size: 13px; font-weight: 600; }

@@ -216,20 +216,7 @@ export function stampParts(iso: string | null | undefined, timeZone?: string): {
  * column does not: a 5 December order reads «12/5/2026» in the list and «Dec 05, 2026» in the drawer.
  */
 export function sessionStamp(iso: string | null | undefined, timeZone?: string): string {
-  if (!iso) return "";
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).formatToParts(at);
-  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${pick("month")} ${pick("day")}, ${pick("year")} at ${pick("hour")}:${pick("minute")} ${pick("dayPeriod").toLowerCase()}`;
+  return arabicStamp(iso, timeZone);
 }
 
 /** The line under the order number: «تم الطلب في ٢٦ ديسمبر ٢٠٢٦ في ٦:٤٣ م». */
@@ -253,10 +240,6 @@ const ARABIC_MONTHS = [
   "نوفمبر",
   "ديسمبر",
 ];
-
-const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
-
-const arabicDigits = (text: string) => text.replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)] ?? digit);
 
 /**
  * A moment the way this page says it in Arabic: «٢٧ ديسمبر ٢٠٢٦ في ٤:٤١ م».
@@ -283,7 +266,7 @@ export function arabicStamp(iso: string | null | undefined, timeZone?: string): 
   const month = ARABIC_MONTHS[Number(pick("month")) - 1];
   if (!month) return "";
   const period = pick("dayPeriod").toUpperCase() === "AM" ? "ص" : "م";
-  return `${arabicDigits(pick("day"))} ${month} ${arabicDigits(pick("year"))} في ${arabicDigits(pick("hour"))}:${arabicDigits(pick("minute"))} ${period}`;
+  return `${pick("day")} ${month} ${pick("year")} في ${pick("hour")}:${pick("minute")} ${period}`;
 }
 
 /** How long a visitor spent before ordering, as the session card prints it: `03:21`. */

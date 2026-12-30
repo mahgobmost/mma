@@ -143,8 +143,8 @@ describe("what the table prints", () => {
   });
 
   it("prints the session rows the way the reference prints them", () => {
-    expect(sessionStamp("2026-12-27T09:25:00+02:00", "Africa/Cairo")).toBe("Dec 27, 2026 at 09:25 am");
-    expect(sessionStamp("2026-12-05T11:56:00+02:00", "Africa/Cairo")).toBe("Dec 05, 2026 at 11:56 am");
+    expect(sessionStamp("2026-12-27T09:25:00+02:00", "Africa/Cairo")).toBe("27 ديسمبر 2026 في 9:25 ص");
+    expect(sessionStamp("2026-12-05T11:56:00+02:00", "Africa/Cairo")).toBe("5 ديسمبر 2026 في 11:56 ص");
     expect(sessionStamp(null)).toBe("");
     expect(sessionStamp("not a date")).toBe("");
   });
@@ -156,15 +156,15 @@ describe("what the table prints", () => {
   });
 
   it("writes the line under the order number in Arabic", () => {
-    expect(orderedAtLine("2026-12-26T18:43:00+02:00", "Africa/Cairo")).toBe("تم الطلب في ٢٦ ديسمبر ٢٠٢٦ في ٦:٤٣ م");
+    expect(orderedAtLine("2026-12-26T18:43:00+02:00", "Africa/Cairo")).toBe("تم الطلب في 26 ديسمبر 2026 في 6:43 م");
   });
 
   it("writes a moment in Arabic without leaning on the locale", () => {
-    expect(arabicStamp("2026-12-27T16:41:00+02:00", "Africa/Cairo")).toBe("٢٧ ديسمبر ٢٠٢٦ في ٤:٤١ م");
-    expect(arabicStamp("2026-12-05T09:05:00+02:00", "Africa/Cairo")).toBe("٥ ديسمبر ٢٠٢٦ في ٩:٠٥ ص");
-    expect(arabicStamp("2026-01-01T00:05:00+02:00", "Africa/Cairo")).toBe("١ يناير ٢٠٢٦ في ١٢:٠٥ ص");
+    expect(arabicStamp("2026-12-27T16:41:00+02:00", "Africa/Cairo")).toBe("27 ديسمبر 2026 في 4:41 م");
+    expect(arabicStamp("2026-12-05T09:05:00+02:00", "Africa/Cairo")).toBe("5 ديسمبر 2026 في 9:05 ص");
+    expect(arabicStamp("2026-01-01T00:05:00+02:00", "Africa/Cairo")).toBe("1 يناير 2026 في 12:05 ص");
     // Cairo keeps UTC+2 in winter and UTC+3 in summer, so a December noon is noon here.
-    expect(arabicStamp("2026-12-30T12:00:00+02:00", "Africa/Cairo")).toBe("٣٠ ديسمبر ٢٠٢٦ في ١٢:٠٠ م");
+    expect(arabicStamp("2026-12-30T12:00:00+02:00", "Africa/Cairo")).toBe("30 ديسمبر 2026 في 12:00 م");
     expect(arabicStamp(null)).toBe("");
     expect(arabicStamp("not a date")).toBe("");
   });
