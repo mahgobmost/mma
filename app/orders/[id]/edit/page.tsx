@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
+import { egp } from "@/lib/store/money";
 import { Shell } from "@/components/shell";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 
@@ -130,7 +131,7 @@ function EditOrder() {
                 <textarea className="field-input mt-1" rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
               </label>
               <p className="text-xs text-muted">
-                الإجمالي المسجّل {order.total ?? "مش متسجل"} — التعديل هنا مش بيلمس الفلوس. لو المبلغ غلط، ده تغيير محتاج قرار مش حفظ صامت.
+                الإجمالي المسجّل {order.total === null ? "مش متسجل" : egp(order.total)} — التعديل هنا مش بيلمس الفلوس. لو المبلغ غلط، ده تغيير محتاج قرار مش حفظ صامت.
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>احفظ</button>
