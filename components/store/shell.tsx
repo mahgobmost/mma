@@ -6,6 +6,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
+import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 
 export function StoreHeader({ slug, brand, theme, cartCount = 0 }: { slug: string; brand: string; theme: StoreTheme; cartCount?: number }) {
@@ -75,6 +76,15 @@ export function StoreFooter({ slug, brand, theme }: { slug: string; brand: strin
         <span style={{ fontSize: 12, color: theme.muted }}>
           للتواصل: <Link href={storePath(slug)} style={{ color: theme.accent, textDecoration: "none", fontWeight: 700 }}>صفحة المتجر</Link>
         </span>
+        {/* A shop with no policy pages is a shop a customer cannot check before paying. These are the
+            four a cash-on-delivery store needs, and they live in the footer where people look. */}
+        <nav style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12 }} aria-label="سياسات المتجر">
+          {POLICY_KEYS.map((key) => (
+            <Link key={key} href={storePath(slug, `policies/${key}`)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>
+              {policyTitle(key)}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );
