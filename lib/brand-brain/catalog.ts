@@ -57,7 +57,7 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "payment_reality", label: "واقع الدفع", type: "text", question: "الدفع عند الاستلام ولا كارت؟ إيه النسب؟" },
     { key: "logistics_reality", label: "واقع الشحن", type: "text", question: "الشحن بيتم إزاي وبتكلفة كام ومدة كام؟" } ] },
   { key: "competitors", label: "المنافسون", fields: [
-    { key: "competitors", label: "المنافسون", type: "list", question: "مين المنافسين وأسعارهم ورسائلهم ومصادرها؟", columns: [
+    { key: "competitors", label: "المنافسون", type: "list", question: "مين المنافسين وأسعارهم ورسائلهم؟ حطي لينك صفحة كل منافس — اللينك بيتقرا تلقائيًا، والبحث عنهم خطوة متصفح مش تلقائي.", columns: [
       { key: "name", label: "الاسم" }, { key: "url", label: "الرابط" }, { key: "offer", label: "العرض" },
       { key: "prices", label: "الأسعار" }, { key: "messaging", label: "الرسائل" }, { key: "positioning", label: "التموضع" },
       { key: "creative_style", label: "ستايل الكريتيف" }, { key: "strengths", label: "نقاط القوة" },
