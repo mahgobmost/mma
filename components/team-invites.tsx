@@ -97,7 +97,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       {error && <p className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="mb-2 text-xs text-muted">{note}</p>}
 
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(200px, 2fr) minmax(140px, 1fr) auto", alignItems: "end" }}>
+      <div className="invite-form">
         <label className="text-xs">إيميل العضو
           <input className="field-input mt-1" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
         </label>

@@ -1033,3 +1033,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 
 /* A page's own column: minmax(0,1fr) so a field's intrinsic width can never widen it. */
 .kit-main > div { min-width: 0; }
+
+/* Invite form: two fields and a button on a desk, one column on a phone. The fixed
+   minmax() mins used to hold 454px and made the whole settings page scroll sideways. */
+.invite-form { display: grid; gap: 8px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+@media (max-width: 640px) { .invite-form { grid-template-columns: minmax(0, 1fr); } }
