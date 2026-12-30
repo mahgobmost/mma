@@ -892,14 +892,19 @@ const EO_CSS = `
   .eo-filter { order: 2; width: 100%; }
   .eo-search { flex: 1; min-width: 0; }
   .eo-head-actions { width: 100%; }
-  /* A phone gets the four things a merchant needs to act on an order, not a nine-column sheet she has
-     to drag sideways: who, which order, how much, and where it stands. */
-  .eo-table { min-width: 0; }
+  /* A phone gets a card per order, not a nine-column sheet she has to drag sideways: who and where the
+     order stands on one line, which order and how much on the next. */
+  .eo-tablewrap { overflow: visible; }
+  .eo-table { display: block; min-width: 0; }
+  .eo-table thead { display: none; }
+  .eo-table tbody { display: block; }
+  .eo-table tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; border: 1px solid #E3E8EF; border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
+  .eo-table td { display: block; width: auto; padding: 0; border: 0; }
   .eo-c-addr, .eo-c-ip, .eo-c-date, .eo-c-pay { display: none; }
-  .eo-c-check { width: 36px; }
-  .eo-c-id { width: 72px; }
-  .eo-c-client { width: auto; }
-  .eo-c-total { width: 84px; }
-  .eo-c-status { width: 112px; }
+  .eo-c-check { grid-column: 1; grid-row: 1; }
+  .eo-c-client { grid-column: 2; grid-row: 1; }
+  .eo-c-status { grid-column: 3; grid-row: 1; }
+  .eo-c-id { grid-column: 2; grid-row: 2; }
+  .eo-c-total { grid-column: 3; grid-row: 2; text-align: left; font-weight: 700; }
 }
 `;
