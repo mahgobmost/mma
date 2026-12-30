@@ -105,7 +105,10 @@ export default function BuyForm({
       {node}
     </label>
   );
-  const input: React.CSSProperties = { minHeight: 44, border: "1px solid #cfd6e4", borderRadius: 10, padding: "0 10px", font: "inherit", fontSize: 15 };
+  // `minmax(0, 1fr)` on the form and `minWidth: 0` here: a grid column defaults to its widest child's
+  // min-content, and the governorate select lists every governorate in one line — which pushed the
+  // whole form 60px past a 390 screen and gave the page a horizontal scrollbar.
+  const input: React.CSSProperties = { minHeight: 44, border: "1px solid #cfd6e4", borderRadius: 10, padding: "0 10px", font: "inherit", fontSize: 15, minWidth: 0, maxWidth: "100%", boxSizing: "border-box" };
 
   return (
     <form
@@ -113,7 +116,7 @@ export default function BuyForm({
         event.preventDefault();
         void submit();
       }}
-      style={{ display: "grid", gap: 10, border: "1px solid #e5e8ee", borderRadius: 14, padding: 16, background: "#fff" }}
+      style={{ display: "grid", gap: 10, border: "1px solid #e5e8ee", borderRadius: 14, padding: 16, background: "#fff", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
     >
       <strong style={{ fontSize: 16 }}>اطلبي بالدفع عند الاستلام</strong>
       <span style={{ fontSize: 13, color: "#5a6472" }}>
