@@ -546,7 +546,7 @@ function OrderPage() {
                       <div className="eo-d-row"><span className="eo-d-k">مصدر الحملة</span><span className="eo-d-v">{order.campaign_source || NOT_RECORDED}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">اسم الحملة</span><span className="eo-d-v">{order.campaign_name || NOT_RECORDED}</span></div>
                       <div className="eo-d-row"><span className="eo-d-k">IP</span><span className="eo-d-v" dir="ltr">{order.ip || NOT_RECORDED}</span></div>
-                      <div className="eo-d-row"><span className="eo-d-k">IP Country</span><span className="eo-d-v">{order.ip_country ? order.ip_country.toUpperCase() : NOT_RECORDED}</span></div>
+                      <div className="eo-d-row"><span className="eo-d-k">الدولة</span><span className="eo-d-v">{order.ip_country ? order.ip_country.toUpperCase() : NOT_RECORDED}</span></div>
                     </div>
                   </section>
 

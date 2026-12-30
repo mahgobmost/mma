@@ -57,7 +57,7 @@ function riskOfRow(row: OrderRow): Risk {
   if (level === "low") return { level: "low", label: "مرتفعة", tone: "#0ABB45" };
   if (level === "moderate") return { level: "moderate", label: "متوسطة", tone: "#F5A700" };
   if (level === "high") return { level: "high", label: "منخفضة", tone: "#BD1F13" };
-  return { level: "new", label: "عميل جديد (لا توجد طلبات)", tone: "#98A2B3" };
+  return { level: "new", label: "مفيش طلبات سابقة", tone: "#98A2B3" };
 }
 
 function initial(name: string): string {
@@ -515,10 +515,10 @@ function OrdersDesk() {
               <PrintIcon /> طباعة الطلبات المحددة
             </button>
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => void downloadSheet()} title="ملف TSV بيفتح في Google Sheets وبيلزق خلاياه">
-              <SendIcon /> نزّلي الأوردرات لـGoogle Sheet
+              <SendIcon /> تصدير الأوردرات إلى Google Sheets
             </button>
             <button type="button" className="eo-btn eo-btn-outline" disabled title="مفيش ويب هوك متظبط على الأوردرات في الشغل ده">
-              <SendIcon /> اعادة ارسال الطلبات للويب هوك
+              <SendIcon /> إرسال الطلبات إلى Webhook
             </button>
             <button type="button" className="eo-btn eo-btn-danger" disabled={busy || picked.size === 0} onClick={() => void deleteSelected()}>
               حذف
@@ -551,7 +551,7 @@ function OrdersDesk() {
                 <th className="eo-c-total">المبلغ الاجمالي</th>
                 <th className="eo-c-pay">حالة الدفع</th>
                 <th className="eo-c-status">حالة الطلب</th>
-                <th className="eo-c-ip">IP Country</th>
+                <th className="eo-c-ip">الدولة</th>
                 <th className="eo-c-date">
                   <button
                     type="button"

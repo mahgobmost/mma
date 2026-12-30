@@ -32,7 +32,7 @@ describe("the strip", () => {
       "بانتظار الشحن",
       "قيد التوصيل",
       "تم التوصيل",
-      "تم الغاء الطلب",
+      "تم إلغاء الطلب",
       "مرتجع من الشحن",
       "العميل طلب الارجاع",
       "جاري الارجاع",
@@ -75,7 +75,7 @@ describe("the strip", () => {
 describe("reading a state a row already carries", () => {
   it("reads the American spelling as the same state", () => {
     expect(normalizeOrderState("canceled")).toBe("cancelled");
-    expect(orderStateOf("canceled").label).toBe("تم الغاء الطلب");
+    expect(orderStateOf("canceled").label).toBe("تم إلغاء الطلب");
   });
 
   it("reads the Arabic labels the older rows were written with", () => {
@@ -100,7 +100,7 @@ describe("reading a state a row already carries", () => {
 
 describe("the risk badge", () => {
   it("says a new customer is new, not risky", () => {
-    expect(riskOf({ delivered: 0, returned: 0 })).toMatchObject({ level: "new", label: "عميل جديد (لا توجد طلبات)" });
+    expect(riskOf({ delivered: 0, returned: 0 })).toMatchObject({ level: "new", label: "مفيش طلبات سابقة" });
   });
 
   it("reads the rate the way the badge words it: a high delivery rate is «مرتفعة»", () => {

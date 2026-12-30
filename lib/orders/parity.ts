@@ -32,7 +32,7 @@ export const ORDER_STATES: OrderState[] = [
   { key: "awaiting_shipment", label: "بانتظار الشحن", tone: "#7C5CFC", measured: false },
   { key: "shipped", label: "قيد التوصيل", tone: "#0E9AF0", measured: false },
   { key: "delivered", label: "تم التوصيل", tone: "#0ABB45", measured: false },
-  { key: "cancelled", label: "تم الغاء الطلب", tone: "#BD1F13", measured: true },
+  { key: "cancelled", label: "تم إلغاء الطلب", tone: "#BD1F13", measured: true },
   { key: "shipment_returned", label: "مرتجع من الشحن", tone: "#E8590C", measured: false },
   { key: "return_requested", label: "العميل طلب الارجاع", tone: "#B45309", measured: false },
   { key: "returning", label: "جاري الارجاع", tone: "#A57100", measured: false },
@@ -124,7 +124,7 @@ export function riskOf(history: { delivered: number; returned: number }): Risk {
   const arrived = Math.max(0, history.delivered);
   const came = Math.max(0, history.returned);
   const settled = arrived + came;
-  if (settled === 0) return { level: "new", label: "عميل جديد (لا توجد طلبات)", tone: "#98A2B3" };
+  if (settled === 0) return { level: "new", label: "مفيش طلبات سابقة", tone: "#98A2B3" };
   const rate = arrived / settled;
   if (rate >= 0.7) return { level: "low", label: "مرتفعة", tone: "#0ABB45" };
   if (rate >= 0.4) return { level: "moderate", label: "متوسطة", tone: "#F5A700" };
