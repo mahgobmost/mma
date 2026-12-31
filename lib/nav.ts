@@ -145,7 +145,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/decisions", label: "Decisions" },
       { href: "/approvals", label: "Approvals" },
       { href: "/projects", label: "Projects" },
-      { href: "/plan", label: "Plan" },
       { href: "/onboarding", label: "Setup guide" },
     ],
   },
@@ -173,10 +172,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/landing", label: "Landing pages" },
       { href: "/store-pages", label: "Navigation" },
       { href: "/assets", label: "Files" },
-      { href: "/brand", label: "Brand facts" },
       { href: "/copy", label: "Copy" },
-      { href: "/company", label: "Company memory" },
-      { href: "/graph", label: "Brand graph" },
     ],
   },
   {
@@ -235,6 +231,9 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Settings",
     items: [
       { href: "/settings", label: "General" },
+      { href: "/company", label: "Brand brain" },
+      { href: "/brand", label: "Brand facts" },
+      { href: "/graph", label: "Brand graph" },
       { href: "/shipping", label: "Shipping companies" },
       { href: "/team", label: "Team" },
       { href: "/security", label: "Security" },
