@@ -2,6 +2,7 @@
 // that product is re-rendered with the same words and the same options. A page whose store cannot be
 // read is marked stale, never quietly left showing an old price.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
@@ -145,12 +146,21 @@ export async function POST(request: Request) {
     const live = parseStorePage(html);
     // The catalogue is asked first, before anything is written: the page is only allowed to print a price
     // the catalogue carries. A name is not an identity, so this matches exactly one row or not at all.
-    const named = await sb
-      .from("store_products")
-      .select("id,name")
-      .eq("workspace_id", row.workspace_id)
-      .eq("name", String(facts.name ?? ""))
-      .is("deleted_at", null);
+    const named = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("id,name")
+          .eq("workspace_id", row.workspace_id)
+          .eq("name", String(facts.name ?? ""))
+          .is("deleted_at", null),
+      () =>
+        sb
+          .from("store_products")
+          .select("id,name")
+          .eq("workspace_id", row.workspace_id)
+          .eq("name", String(facts.name ?? "")),
+    );
     const match = named.error ? null : catalogMatch((named.data ?? []) as Array<{ id: string }>);
     const decision = priceToWrite(facts.price, live.price, match ? match.kind : "many");
     const catalogNote = decision.blocked ? (match && match.kind === "none" ? "no_product" : "ambiguous") : undefined;

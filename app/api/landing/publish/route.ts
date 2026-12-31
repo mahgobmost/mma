@@ -1,6 +1,7 @@
 // Publishing from the editor: the same words and facts, the options the merchant picked, and the
 // gates standing in front of the public link. A page that fails a gate is not published at all.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { RENDER_VERSION } from "../../../../lib/landing/render-version";
@@ -117,12 +118,23 @@ export async function POST(request: Request) {
   // when the merchant last opened the editor. A product that has since left the store drops the block.
   const pickedId = String(options.upsellProduct ?? "").trim();
   if (pickedId) {
-    const picked = await sb
-      .from("store_products")
-      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
-      .eq("workspace_id", row.workspace_id)
-      .eq("external_id", pickedId)
-      .maybeSingle();
+    const picked = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", row.workspace_id)
+          .eq("external_id", pickedId)
+          .is("deleted_at", null)
+          .maybeSingle(),
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", row.workspace_id)
+          .eq("external_id", pickedId)
+          .maybeSingle(),
+    );
     const product = picked.data ? productFromRow(picked.data as StoreProductRow) : null;
     if (product) options.products = [product];
   }
@@ -131,12 +143,23 @@ export async function POST(request: Request) {
   // prints today's names, prices and links. A store with no products keeps the sections off the page.
   const wantsProducts = (options.order ?? []).some((key) => ["products", "productList", "featured"].includes(String(key).split("#")[0] ?? ""));
   if (wantsProducts) {
-    const listed = await sb
-      .from("store_products")
-      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
-      .eq("workspace_id", row.workspace_id)
-      .eq("active", true)
-      .limit(12);
+    const listed = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", row.workspace_id)
+          .eq("active", true)
+          .is("deleted_at", null)
+          .limit(12),
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", row.workspace_id)
+          .eq("active", true)
+          .limit(12),
+    );
     if (!listed.error) {
       const rows = (listed.data ?? [])
         .map((entry) => productFromRow(entry as StoreProductRow))

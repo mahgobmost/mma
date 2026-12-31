@@ -6,6 +6,7 @@
 //   * the read goes through the server-side reader, because the panel is a browser page and the
 //     catalogue's policy is "the workspace's members read", not "anyone holding the key reads".
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { isConfigured } from "../../../../lib/config";
 import { callerOf, forbiddenWorkspace, ownsWorkspace } from "../../../../lib/api/workspace-guard";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -60,12 +61,23 @@ export async function GET(request: Request) {
   // is read with the server's key, so membership is the only thing that says this store is theirs.
   if (!ownsWorkspace(caller, workspaceId)) return forbiddenWorkspace();
 
-  const read = await sb
-    .from("store_products")
-    .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
-    .eq("workspace_id", workspaceId)
-    .order("active", { ascending: false })
-    .order("name", { ascending: true });
+  const read = await liveRows(
+    () =>
+      sb
+        .from("store_products")
+        .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+        .eq("workspace_id", workspaceId)
+        .is("deleted_at", null)
+        .order("active", { ascending: false })
+        .order("name", { ascending: true }),
+    () =>
+      sb
+        .from("store_products")
+        .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+        .eq("workspace_id", workspaceId)
+        .order("active", { ascending: false })
+        .order("name", { ascending: true }),
+  );
 
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", products: [] }, { status: 500 });
 

@@ -8,6 +8,7 @@
 // table has `created_at`; that is what a sitemap's lastModified gets, and any read error is now named
 // instead of being turned into a one-link sitemap that looks like a success.
 import type { MetadataRoute } from "next";
+import { liveRows } from "@/lib/api/live-rows";
 import { publicReader } from "@/lib/landing/public-reader";
 import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
 
@@ -58,12 +59,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (pageHtml(row) !== "") {
       entries.push({ url: `${base}/l/${slug}`, lastModified: row.created_at ?? undefined, changeFrequency: "daily", priority: 0.8 });
     }
-    const products = await publicReader()
-      .from("store_products")
-      .select("id,created_at")
-      .eq("workspace_id", row.workspace_id)
-      .eq("active", true)
-      .limit(500);
+    const products = await liveRows(
+      () =>
+        publicReader()
+          .from("store_products")
+          .select("id,created_at")
+          .eq("workspace_id", row.workspace_id)
+          .eq("active", true)
+          .is("deleted_at", null)
+          .limit(500),
+      () =>
+        publicReader()
+          .from("store_products")
+          .select("id,created_at")
+          .eq("workspace_id", row.workspace_id)
+          .eq("active", true)
+          .limit(500),
+    );
     if (products.error) {
       console.error(`sitemap: products read failed for ${slug}:`, products.error.message);
       continue;

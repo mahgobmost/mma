@@ -4,6 +4,7 @@
 // The cart travels as ids and quantities only — see lib/store/cart — so a shopper cannot edit a price
 // into the form, and a product that went off sale between the cart and the order is refused by name.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { roundMoney } from "@/lib/money/round";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -102,11 +103,21 @@ export async function POST(request: Request) {
     }
   }
 
-  const rows = await sb
-    .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,active,stock")
-    .in("id", lines.map((line) => line.productId))
-    .eq("workspace_id", store.workspace_id);
+  const rows = await liveRows(
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name,price,sale_price,displayed_price,active,stock")
+        .in("id", lines.map((line) => line.productId))
+        .eq("workspace_id", store.workspace_id)
+        .is("deleted_at", null),
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name,price,sale_price,displayed_price,active,stock")
+        .in("id", lines.map((line) => line.productId))
+        .eq("workspace_id", store.workspace_id),
+  );
   if (rows.error) return fail(400, "product_read_failed", humanWriteError(rows.error));
   // The options of those products, so a line that names a variant is priced by the variant and a
   // product that is sold in sizes is refused when no size was chosen.

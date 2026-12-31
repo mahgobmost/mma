@@ -1,6 +1,7 @@
 // The editor's live preview: the same page the publisher would build, rendered from a stored
 // page's own facts and words with a different set of options, and never stored.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
@@ -234,12 +235,23 @@ export async function GET(request: Request) {
   const pickedId = (url.searchParams.get("upsellProduct") ?? "").trim();
   let products: StoreProduct[] | undefined;
   if (pickedId && page?.workspace_id) {
-    const picked = await sb
-      .from("store_products")
-      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
-      .eq("workspace_id", page.workspace_id)
-      .eq("external_id", pickedId)
-      .maybeSingle();
+    const picked = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", page.workspace_id)
+          .eq("external_id", pickedId)
+          .is("deleted_at", null)
+          .maybeSingle(),
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", page.workspace_id)
+          .eq("external_id", pickedId)
+          .maybeSingle(),
+    );
     if (picked.data) {
       const product = productFromRow(picked.data as StoreProductRow);
       if (product) products = [product];
@@ -255,12 +267,23 @@ export async function GET(request: Request) {
   // preview prints the same names and prices the published page will.
   const wantsProducts = (previewOptions.order ?? []).some((key) => ["products", "productList", "featured"].includes(String(key).split("#")[0] ?? ""));
   if (wantsProducts && page?.workspace_id) {
-    const listed = await sb
-      .from("store_products")
-      .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
-      .eq("workspace_id", page.workspace_id)
-      .eq("active", true)
-      .limit(12);
+    const listed = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", page.workspace_id)
+          .eq("active", true)
+          .is("deleted_at", null)
+          .limit(12),
+      () =>
+        sb
+          .from("store_products")
+          .select("external_id,name,price,sale_price,displayed_price,currency,image_url,product_url,active")
+          .eq("workspace_id", page.workspace_id)
+          .eq("active", true)
+          .limit(12),
+    );
     if (!listed.error) {
       const rows = (listed.data ?? [])
         .map((entry) => productFromRow(entry as StoreProductRow))

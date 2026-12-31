@@ -4,6 +4,7 @@
 // put the pieces back on the option they left from. The list is read under the caller's token, so it is
 // their shop's catalogue and nobody else's.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 
@@ -20,13 +21,24 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb
-    .from("store_products")
-    .select("id,name,price,store_variants(id,label,stock)")
-    .eq("active", true)
-    .order("name")
-    // A picker shows a page of the shelf, not the whole catalogue: the screen searches to narrow it.
-    .limit(40);
+  const read = await liveRows(
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name,price,store_variants(id,label,stock)")
+        .eq("active", true)
+        .is("deleted_at", null)
+        .order("name")
+        // A picker shows a page of the shelf, not the whole catalogue: the screen searches to narrow it.
+        .limit(40),
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name,price,store_variants(id,label,stock)")
+        .eq("active", true)
+        .order("name")
+        .limit(40),
+  );
 
   if (read.error) {
     return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });

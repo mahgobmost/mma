@@ -7,6 +7,7 @@
 // The row is written with the service key, because a customer has no session and the table's own
 // policies let nobody insert. The browser never sends a price, a name or a status.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -59,12 +60,23 @@ export async function POST(request: Request) {
   if (!shop) return fail(404, "store_not_found", "المتجر مش موجود.");
 
   // The product has to belong to this shop.
-  const product = await sb
-    .from("store_products")
-    .select("id,name")
-    .eq("id", productId)
-    .eq("workspace_id", shop.workspace_id)
-    .maybeSingle();
+  const product = await liveRows(
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name")
+        .eq("id", productId)
+        .eq("workspace_id", shop.workspace_id)
+        .is("deleted_at", null)
+        .maybeSingle(),
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name")
+        .eq("id", productId)
+        .eq("workspace_id", shop.workspace_id)
+        .maybeSingle(),
+  );
   if (product.error) return fail(400, "product_read_failed", "مقدرناش نقرا المنتج — جرّب تاني.");
   const row = product.data as { id: string; name: string } | null;
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");

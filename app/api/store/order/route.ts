@@ -9,6 +9,7 @@
 // option's own count is taken down, and an order that names no option on a product that has options is
 // refused — a parcel packed without the size the customer chose is the shop's mistake to prevent.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { parseMoney } from "@/lib/store/price";
 import { roundMoney } from "@/lib/money/round";
 import { shownPrice } from "../../../../lib/store/money";
@@ -67,12 +68,23 @@ export async function POST(request: Request) {
   const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates; shippingRules?: unknown } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
-  const product = await sb
-    .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,active,stock")
-    .eq("id", productId)
-    .eq("workspace_id", store.workspace_id)
-    .maybeSingle();
+  const product = await liveRows(
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name,price,sale_price,displayed_price,currency,active,stock")
+        .eq("id", productId)
+        .eq("workspace_id", store.workspace_id)
+        .is("deleted_at", null)
+        .maybeSingle(),
+    () =>
+      sb
+        .from("store_products")
+        .select("id,name,price,sale_price,displayed_price,currency,active,stock")
+        .eq("id", productId)
+        .eq("workspace_id", store.workspace_id)
+        .maybeSingle(),
+  );
   if (product.error) return fail(400, "product_read_failed", humanWriteError(product.error));
   const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; active: boolean; stock: number | null } | null;
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");

@@ -17,6 +17,7 @@
 // The function checks the membership itself (`is_workspace_editor`), so it runs with the caller's token and
 // still cannot be used on a shop the caller does not edit.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { parseMoney } from "@/lib/store/price";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -65,7 +66,10 @@ export async function POST(request: Request) {
 
   // The workspace comes from the product row, never from the request: the function refuses a product that
   // is not in the workspace it was given, and a product the caller cannot read is one they cannot count.
-  const read = await sb.from("store_products").select("id,workspace_id").eq("id", productId).maybeSingle();
+  const read = await liveRows(
+    () => sb.from("store_products").select("id,workspace_id").eq("id", productId).is("deleted_at", null).maybeSingle(),
+    () => sb.from("store_products").select("id,workspace_id").eq("id", productId).maybeSingle(),
+  );
   if (read.error) {
     console.error("inventory/adjust: product read failed", read.error.message, { productId });
     return refuse("read_failed", "مقدرناش نقرا المنتج — جرّبي تاني.", 400);
