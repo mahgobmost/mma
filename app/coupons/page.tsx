@@ -105,6 +105,12 @@ export default function CouponsPage() {
       setNote("اكتبي الكود الأول.");
       return;
     }
+    // A code is something a customer types on a phone: Latin capitals, digits and the dash. Emoji and
+    // Arabic saved fine and were impossible to type — a coupon nobody can enter is not a coupon.
+    if (!/^[A-Z0-9-]+$/.test(clean)) {
+      setNote("الكود بحروف إنجليزي كبيرة وأرقام وشرطة بس (زي SAVE10 أو EID-20) — من غير مسافات ولا عربي ولا إيموجي.");
+      return;
+    }
     if (!workspaceId) {
       setNote("مفيش مساحة عمل على الحساب ده — الكوبون محتاج متجر.");
       return;

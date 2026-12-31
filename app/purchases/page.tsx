@@ -11,7 +11,7 @@ import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, 
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { poTotalLabel } from "./total";
+import { poTotal, poTotalLabel } from "./total";
 
 type PoItem = { id: string; product_id: string; variant_id: string | null; quantity: number; unit_cost: number | null };
 type Po = {
@@ -145,6 +145,30 @@ export default function PurchasesPage() {
     }
   }
 
+  /**
+   * Removing an order that was typed by mistake. Only the ones that never touched stock: a received
+   * order moved pieces onto the shelf, and deleting the paper would leave those movements without the
+   * document that explains them.
+   */
+  async function remove(po: Po) {
+    setBusy(po.id);
+    setError(null);
+    setNote(null);
+    try {
+      if (po.status === "received") {
+        throw new Error("الأمر ده اتستلم والمخزون اتحرك بسببه — مينفعش يتمسح. سيب أثر الاستلام.");
+      }
+      const { error: failure } = await supabase().from("purchase_orders").delete().eq("id", po.id).select("id");
+      if (failure) throw new Error(humanWriteError(failure));
+      setNote("أمر الشراء اتشال.");
+      await load();
+    } catch (caught) {
+      setError(humanError(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <AuthGuard>
       <Shell title="أوامر الشراء">
@@ -214,6 +238,20 @@ export default function PurchasesPage() {
                       ) : null}
                       <Button size="sm" loading={busy === po.id} onClick={() => void act(po, "receive")}>استلمت</Button>
                       <Button kind="tertiary" size="sm" loading={busy === po.id} onClick={() => void act(po, "cancelled")}>إلغاء</Button>
+                      {/* An order typed by mistake had no way out: it could be cancelled but never removed,
+                          and a cancelled order still sits in the list. Deleting is for the ones that never
+                          touched stock — a received order moved it, and its movements stay. */}
+                      <Button
+                        kind="tertiary"
+                        size="sm"
+                        loading={busy === po.id}
+                        onClick={() => {
+                          if (!window.confirm("هيتشال أمر الشراء ده من القايمة نهائيًا. تأكد؟")) return;
+                          void remove(po);
+                        }}
+                      >
+                        امسح
+                      </Button>
                     </span>
                   );
                 },
@@ -266,12 +304,20 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
     setProblem(null);
   }, [open]);
 
-  // The dialog's running total: a line with no cost yet is counted, never added as zero.
-  const priced = lines.filter((line) => Number(line.quantity) > 0);
-  const unpriced = priced.filter((line) => line.unitCost.trim() === "" || !Number.isFinite(Number(line.unitCost))).length;
-  const total = priced.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitCost) || 0), 0);
+  // The dialog's running total, from the one function that knows what a line with no cost or a wrong
+  // number is worth: a negative quantity used to print «-600 ج.م» in a money column.
+  const running = poTotal(lines.map((line) => ({ quantity: Number(line.quantity), unit_cost: line.unitCost.trim() === "" ? null : Number(line.unitCost) })));
+  const runningLabel =
+    running.invalid > 0
+      ? "فيه قيمة غلط — الكمية والسعر لازم يكونوا صفر أو أكتر"
+      : running.missing > 0
+        ? `${egp(running.total)} + ${running.missing} ${running.missing === 1 ? "سطر" : "سطور"} من غير تكلفة`
+        : egp(running.total);
 
   async function submit() {
+    // A second click while the first is still writing made two purchase orders — twenty lines for one
+    // delivery. The button is disabled below, and this line is the guard for the click already in flight.
+    if (saving) return;
     setProblem(null);
     if (!supplier.trim()) {
       setProblem("اكتب اسم المورد.");
@@ -332,7 +378,7 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-          <Button loading={saving} onClick={() => void submit()}>سجّل الأمر</Button>
+          <Button loading={saving} disabled={saving} onClick={() => void submit()}>سجّل الأمر</Button>
         </div>
       }
     >
@@ -383,8 +429,8 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
             <Button kind="secondary" size="sm" onClick={() => setLines((current) => [...current, { productId: "", variantId: "", quantity: "1", unitCost: "" }])}>
               زوّد صنف
             </Button>
-            <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>
-              {unpriced > 0 ? `التكلفة: ${egp(total)} + ${unpriced} ${unpriced === 1 ? "سطر" : "سطور"} من غير تكلفة` : `التكلفة: ${egp(total)}`}
+            <span style={{ fontSize: "var(--text-13)", color: running.invalid > 0 ? "var(--error-line)" : "var(--text-muted)" }}>
+              {`التكلفة: ${runningLabel}`}
             </span>
           </div>
         </div>

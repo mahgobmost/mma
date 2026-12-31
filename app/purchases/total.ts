@@ -7,24 +7,34 @@
 
 export type PricedLine = { quantity: number; unit_cost: number | null };
 
-/** The priced part of the order, and how many lines it could not include. */
-export function poTotal(lines: PricedLine[]): { total: number; missing: number } {
+/**
+ * The priced part of the order, how many lines it could not include, and how many are simply wrong.
+ *
+ * A negative quantity or a negative price is not a discount — it is a typo, and multiplying it out
+ * printed «-600 ج.م» in a money column. A wrong line stops the arithmetic and says so; it is not a
+ * number to show.
+ */
+export function poTotal(lines: PricedLine[]): { total: number; missing: number; invalid: number } {
   let total = 0;
   let missing = 0;
+  let invalid = 0;
   for (const line of lines) {
     const cost = line.unit_cost === null || line.unit_cost === undefined ? null : Number(line.unit_cost);
-    if (cost === null || !Number.isFinite(cost)) {
-      missing += 1;
+    const quantity = Number(line.quantity);
+    if (cost === null || !Number.isFinite(cost) || !Number.isFinite(quantity) || quantity < 0 || cost < 0) {
+      if (cost === null || !Number.isFinite(cost)) missing += 1;
+      else invalid += 1;
       continue;
     }
-    total += Number(line.quantity) * cost;
+    total += quantity * cost;
   }
-  return { total: Math.round(total * 100) / 100, missing };
+  return { total: Math.round(total * 100) / 100, missing, invalid };
 }
 
 /** The same arithmetic said as one line: the money, and the lines it does not cover. */
 export function poTotalLabel(lines: PricedLine[], format: (value: number) => string): string {
-  const { total, missing } = poTotal(lines);
+  const { total, missing, invalid } = poTotal(lines);
+  if (invalid > 0) return "فيه قيمة غلط — صحّحها الأول";
   if (missing === 0) return format(total);
   return `${format(total)} + ${missing} ${missing === 1 ? "سطر" : "سطور"} من غير تكلفة`;
 }
