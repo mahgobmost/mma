@@ -59,6 +59,8 @@ function ProductPage() {
   // Whether the product has options: its count then lives on them, and the form must not offer a
   // second one. Read here because the form is opened from this page.
   const [hasOptions, setHasOptions] = useState(false);
+  // What a save had to say that is not an error: a count the route dropped because the options own it.
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -82,6 +84,9 @@ function ProductPage() {
     // The route answers with the row it wrote; the page shows that, not what the form hoped for.
     setRow((current) => (current ? { ...current, ...{ name: next.name, price: next.price, sale_price: next.salePrice, displayed_price: next.displayedPrice, currency: next.currency, image_url: next.imageUrl, collection: next.collection, description: next.description, images: next.images, active: next.active, low_stock_at: next.lowStockAt } } : current));
     setFormOpen(false);
+    // A count the route dropped because the options own it: said here, because a silent success over a
+    // number that was never written is the whole defect this form exists to avoid.
+    if (next.stockIgnored) setNote("الكمية اللي كتبتيها ماتحفظتش: المنتج ده بيتحرك من خياراته — عدّلي كل خيار من جدول الخيارات.");
   };
 
   return (
@@ -102,6 +107,7 @@ function ProductPage() {
         />
 
         {state === "error" ? <Banner tone="error" title="قراية المنتج فشلت">{error}</Banner> : null}
+        {note ? <Banner tone="warning" title="اتحفظ، بس">{note}</Banner> : null}
         {state === "loading" ? (
           <Card title="بنقرا">
             <div style={{ display: "grid", gap: 10 }}>

@@ -97,6 +97,9 @@ function ProductsPage() {
   const [formTarget, setFormTarget] = useState<FormProduct | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // The products in the list that are sold in options: their count lives on the options, and the form
+  // must not offer a second one.
+  const [withOptions, setWithOptions] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     // The filter is a query, not a filter over the page: a shop with 400 products would otherwise
@@ -119,7 +122,20 @@ function ProductsPage() {
       setState("error");
       return;
     }
-    setRows((read.data ?? []) as Row[]);
+    const listed = (read.data ?? []) as Row[];
+    setRows(listed);
+    // Which of these products are sold in options. The quick edit from this list opened the form without
+    // it, so a product with options offered a «الكمية» field, the merchant typed a number, the route
+    // dropped it (an option owns the count) and the screen said «اتعدّل» — a number that was never saved.
+    // One read for the whole page, not one per row.
+    if (listed.length) {
+      const options = await supabase().from("store_variants").select("product_id").in("product_id", listed.map((row) => row.id));
+      if (!options.error) {
+        setWithOptions(new Set(((options.data ?? []) as Array<{ product_id: string | null }>).map((row) => row.product_id ?? "").filter(Boolean)));
+      }
+    } else {
+      setWithOptions(new Set());
+    }
     setState("ready");
   }, [query, status, min, max, collection]);
 
@@ -398,13 +414,14 @@ function ProductsPage() {
         open={formOpen}
         product={formTarget}
         collections={collections}
+        hasOptions={formTarget ? withOptions.has(formTarget.id) : false}
         onClose={() => setFormOpen(false)}
         onSaved={(savedProduct, created) => {
           setFormOpen(false);
           setNote(
-            created
+            `${created
               ? `«${savedProduct.name}» اتضاف${savedProduct.productUrl ? " — صفحته جاهزة على المتجر" : ""}.`
-              : `«${savedProduct.name}» اتعدّل.`,
+              : `«${savedProduct.name}» اتعدّل.`}${savedProduct.stockIgnored ? " الكمية اللي كتبتيها ماتحفظتش: المنتج ده بيتحرك من خياراته، وعدّلي كل خيار من جدول الخيارات." : ""}`,
           );
           void load();
         }}

@@ -30,6 +30,8 @@ export type FormProduct = {
 };
 
 export type SavedProduct = {
+  /** A quantity was sent and not written: the product is sold in options, and they own the count. */
+  stockIgnored?: boolean;
   id: string;
   name: string;
   price: number | null;
@@ -161,12 +163,15 @@ export default function ProductForm({
           product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: hasOptions ? null : tracked && stock.trim() !== "" ? parseMoney(stock) : null },
         }),
       });
-      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean };
       if (!reply.ok || !body.ok || !body.product) {
         setError(body.message ?? "الحفظ فشل.");
         return;
       }
-      onSaved(body.product, !product);
+      // The count the route dropped because the product is sold in options. The form hides the field when
+      // it knows, so this is the case where it did not know — and the merchant hears it instead of
+      // reading a success over a number that was never written.
+      onSaved(body.stock_ignored ? { ...body.product, stockIgnored: true } : body.product, !product);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "الحفظ فشل.");
     } finally {

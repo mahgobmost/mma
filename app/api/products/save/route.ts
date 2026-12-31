@@ -354,5 +354,9 @@ export async function POST(request: Request) {
   ) {
     return fail(409, "اللي اتحفظ مش هو اللي اتبعت — التعديل مااتحفظش كامل. جرّبي تاني.");
   }
-  return NextResponse.json({ ok: true, product: shape(stored) });
+  // A number that was sent and not written is said out loud. It should never arrive — the form hides the
+  // field for a product sold in options — but a screen that did not know would otherwise read «اتعدّل»
+  // over a count that was thrown away.
+  const stockIgnored = hasOptions && stockCount !== null;
+  return NextResponse.json({ ok: true, product: shape(stored), stock_ignored: stockIgnored });
 }
