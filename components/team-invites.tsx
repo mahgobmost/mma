@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
 import { checkInvite } from "@/lib/team/invite-check";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Member = { user_id: string; email: string; role: string; joined_at: string };
 type Invite = { id: string; email: string; role: string; status: string; token: string; expires_at: string };
@@ -55,20 +55,20 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
     if (!workspaceId) return;
     setError(null);
     setNote(null);
-    // The address is checked before a row exists: `abc` used to become «اتعملت دعوة لـ abc», a row nobody
-    // can accept, and her own address became an invitation to a seat she already had.
-    const { data: session } = await supabase().auth.getSession();
-    const check = checkInvite(email, {
-      selfEmail: session.session?.user.email ?? null,
-      members,
-      pending: invites,
-    });
-    if (!check.ok) {
-      setError(check.message);
-      return;
-    }
     setBusy(true);
     try {
+      // The address is checked before a row exists: `abc` used to become «اتعملت دعوة لـ abc», a row nobody
+      // can accept, and her own address became an invitation to a seat she already had.
+      const { data: session } = await supabase().auth.getSession();
+      const check = checkInvite(email, {
+        selfEmail: session.session?.user.email ?? null,
+        members,
+        pending: invites,
+      });
+      if (!check.ok) {
+        setError(check.message);
+        return;
+      }
       // `.select("id")` because a write that returns no row did not happen: row-level security refuses by
       // matching nothing and answering no error, so `if (!error)` was a save that reported success.
       const { data: inserted, error: insertError } = await supabase()
@@ -100,6 +100,10 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       setNote(`اتعملت دعوة لـ ${check.email} — هتفضل في «دعوات معلّقة» لحد ما تقبل.`);
       setEmail("");
       await load();
+    } catch (thrown) {
+      // الشبكة المقطوعة بترمي قبل ما الرد يرجع، ومن غير `catch` الزر كان بيسكت تمامًا: المستخدم داس
+      // «اعملي دعوة» والدعوة ماتعملتش ومفيش كلمة.
+      setError(`الدعوة ماتعملتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -107,21 +111,30 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
 
   async function revoke(id: string) {
     setBusy(true);
-    // A delete that matched no row is not a delete. The write is asked for its rows back, and an empty
-    // answer is reported as a failure — the button used to say 200 over nothing changed.
-    const { data: revokedRows, error: revokeError } = await supabase()
-      .from("workspace_invites")
-      .update({ status: "revoked" })
-      .eq("id", id)
-      .eq("status", "pending")
-      .select("id");
-    if (!revokeError && (revokedRows ?? []).length === 0) {
-      setError("الدعوة ماتلغتش — يمكن تكون اتلغت قبل كده أو مش من حقك تلغيها.");
-      return;
+    setError(null);
+    try {
+      // A delete that matched no row is not a delete. The write is asked for its rows back, and an empty
+      // answer is reported as a failure — the button used to say 200 over nothing changed.
+      const { data: revokedRows, error: revokeError } = await supabase()
+        .from("workspace_invites")
+        .update({ status: "revoked" })
+        .eq("id", id)
+        .eq("status", "pending")
+        .select("id");
+      if (revokeError) {
+        setError(`الدعوة ماتلغتش — ${humanWriteError(revokeError, "جرّب تاني.")}`);
+        return;
+      }
+      if ((revokedRows ?? []).length === 0) {
+        setError("الدعوة ماتلغتش — يمكن تكون اتلغت قبل كده أو مش من حقك تلغيها.");
+        return;
+      }
+      await load();
+    } catch (thrown) {
+      setError(`الدعوة ماتلغتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setBusy(false);
     }
-    if (revokeError) setError(humanError(revokeError));
-    else await load();
-    setBusy(false);
   }
 
   async function copy(token: string) {

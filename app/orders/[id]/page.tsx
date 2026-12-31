@@ -501,7 +501,7 @@ function OrderPage() {
         .eq("id", order.id)
         .select("id");
       if (archiveError) {
-        setNote(`الأرشفة مامشيتش — ${humanWriteError(archiveError, "الأرشفة مامشيتش — جرّب تاني.")}`);
+        setNote(`الأرشفة مامشيتش — ${humanWriteError(archiveError, "جرّب تاني.")}`);
         return;
       }
       if (!((archived ?? []) as unknown[]).length) {
@@ -510,7 +510,7 @@ function OrderPage() {
       }
       window.location.href = "/orders/";
     } catch (thrown) {
-      setNote(`الأرشفة مامشيتش — ${humanWriteError(thrown, "الأرشفة مامشيتش — جرّب تاني.")}`);
+      setNote(`الأرشفة مامشيتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setArchiving(false);
     }

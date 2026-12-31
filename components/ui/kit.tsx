@@ -8,6 +8,7 @@
 import { useEffect, useId, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
+import { withoutRepeatedTitle } from "@/lib/ui/error-text";
 
 /* ---------------------------------------------------------------- tokens */
 
@@ -491,7 +492,9 @@ export function Banner({ tone = "info", title, children, onClose, seconds, stick
       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: skin.dot, marginTop: 6, flexShrink: 0 }} />
       <div style={{ display: "grid", gap: 3, minWidth: 0, flex: 1 }}>
         {title ? <strong style={{ fontSize: "var(--text-sm)", color: "var(--badge-text)" }}>{title}</strong> : null}
-        <span style={{ fontSize: "var(--text-13)", color: "var(--badge-text)", lineHeight: 1.65 }}>{children}</span>
+        <span style={{ fontSize: "var(--text-13)", color: "var(--badge-text)", lineHeight: 1.65 }}>
+          {typeof children === "string" ? withoutRepeatedTitle(title, children) : children}
+        </span>
       </div>
       <button
         type="button"

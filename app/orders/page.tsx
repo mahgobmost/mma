@@ -336,7 +336,7 @@ function OrdersDesk() {
     } catch (thrown) {
       // The menu closes on press. Without this the merchant sees the menu close and nothing else, and the
       // orders stay where they were — a move that failed and a move that worked look the same.
-      setNote(`النقل مامشيش — ${humanWriteError(thrown, "النقل مامشيش — جرّب تاني.")}`);
+      setNote(`النقل مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -370,7 +370,7 @@ function OrdersDesk() {
       const archived = ((archivedRows ?? []) as unknown[]).length;
       setNote(
         archiveError
-          ? `الأرشفة مامشيتش — ${humanWriteError(archiveError, "الأرشفة مامشيتش — جرّب تاني.")}`
+          ? `الأرشفة مامشيتش — ${humanWriteError(archiveError, "جرّب تاني.")}`
           : archived === ids.length
             ? `اتأرشف ${archived} أوردر — التاريخ محفوظ.`
             : `اتأرشف ${archived} من ${ids.length} أوردر — الباقي مش من حقك تعدّله.`,
@@ -379,7 +379,7 @@ function OrdersDesk() {
       await load();
     } catch (thrown) {
       // A cut network throws before the route answers, and a bulk archive that says nothing reads as done.
-      setNote(`الأرشفة مامشيتش — ${humanWriteError(thrown, "الأرشفة مامشيتش — جرّب تاني.")}`);
+      setNote(`الأرشفة مامشيتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -397,7 +397,7 @@ function OrdersDesk() {
       await buildCsvFile();
     } catch (thrown) {
       // The button sits in the bulk bar; a cut network used to end the press with no file and no word.
-      setNote(`التصدير مامشيش — ${humanWriteError(thrown, "التصدير مامشيش — جرّب تاني.")}`);
+      setNote(`التصدير مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     }
   }
 

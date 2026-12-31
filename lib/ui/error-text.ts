@@ -200,6 +200,22 @@ export type NoteTone = "error" | "success" | "warning" | "info";
 const FAILED = /فشل|مامشى|مامشيش|مامشيت|ماتحفظش|مااتحفظتش|ماتحفظتش|ماتأرشفش|ماترجّعش|ماتعملش|ماتطبقش|مش من حقك|مش موجود|مقدرناش|مرفوض|النت قطع|مش رقم|مش صح|لسه محتاج|ناقص/;
 const DONE = /^(ات|تم|الحفظ تمام|خلاص)/;
 
+/**
+ * The title, said once.
+ *
+ * A banner carries a title and a body. When the body opens with the same words — «الحفظ ماحصلش» over
+ * «الحفظ ماحصلش: الشبكة قطعت» — the screen says it twice and the sentence reads like a stutter. The
+ * title keeps the headline, the body keeps the cause and what to do about it.
+ */
+export function withoutRepeatedTitle(title: string | undefined, body: string): string {
+  const headline = String(title ?? "").trim();
+  const text = body.trim();
+  if (!headline || !text) return text;
+  if (!text.startsWith(headline)) return text;
+  const rest = text.slice(headline.length).replace(/^[\s—:،.·-]+/, "").trim();
+  return rest || text;
+}
+
 export function noteTone(text: string): NoteTone {
   if (FAILED.test(text)) return "error";
   if (DONE.test(text)) return "success";

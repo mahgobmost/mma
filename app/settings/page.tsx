@@ -113,7 +113,7 @@ function Settings() {
     try {
       await saveInner();
     } catch (caught) {
-      setError(humanError(caught, "ماحصلش حفظ — جرّب تاني."));
+      setError(humanError(caught, "جرّب تاني."));
     } finally {
       setSaving(false);
     }

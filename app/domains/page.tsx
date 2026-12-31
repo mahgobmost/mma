@@ -80,33 +80,50 @@ export default function DomainsPage() {
       return;
     }
     setBusy("add");
-    const session = await supabase().auth.getSession();
-    const token = session.data.session?.access_token ?? "";
-    const ws = await supabase().from("landing_pages").select("workspace_id").eq("id", storeId).maybeSingle();
-    const workspaceId = (ws.data as { workspace_id?: string } | null)?.workspace_id ?? null;
-    if (!token || !workspaceId) {
-      setNote({ tone: "error", text: "الجلسة انتهت — سجّلي دخول تاني." });
+    // الشبكة وهي مقطوعة مش جلسة انتهت. `getSession` بترجع جلسة فاضية لما التجديد مايقدرش يشتغل،
+    // والكود القديم كان بيقرا الفاضي ده «الجلسة انتهت» — فالمستخدم بيعمل خروج ودخول ويدوّر على مشكلة
+    // في حسابه مالهاش وجود. الجلسة بتنتهي لما السيرفر يرفضها (401/403)، وساعتها بس تتقال الكلمة دي.
+    try {
+      const session = await supabase().auth.getSession();
+      const token = session.data.session?.access_token ?? "";
+      const ws = await supabase().from("landing_pages").select("workspace_id").eq("id", storeId).maybeSingle();
+      const workspaceId = (ws.data as { workspace_id?: string } | null)?.workspace_id ?? null;
+      if (!token) {
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+        setNote({
+          tone: "error",
+          text: offline
+            ? "النت قطع وإحنا بنضيف الدومين — جرّب تاني لما الشبكة ترجع. الدومين ماتضافش."
+            : "مفيش جلسة على المتصفح — سجّل دخول تاني، وبعدها ضيف الدومين.",
+        });
+        return;
+      }
+      if (!workspaceId) {
+        setNote({ tone: "error", text: "مش لاقيين مساحة العمل بتاعة المتجر ده — افتح «الثيمات» واتأكد إن المتجر لسه موجود." });
+        return;
+      }
+      // `.select("id")` because a write that returns no row did not happen: row-level security refuses by
+      // matching nothing and answering no error.
+      const write = await supabase()
+        .from("store_domains")
+        .insert({ workspace_id: workspaceId, store_id: storeId, domain, target, verify_token: Math.random().toString(36).slice(2, 12) })
+        .select("id");
+      if (write.error) {
+        setNote({ tone: "error", text: humanWriteError(write.error, "الدومين ماتضافش — جرّب تاني.") });
+        return;
+      }
+      if (!((write.data ?? []) as unknown[]).length) {
+        setNote({ tone: "error", text: "الدومين ماتضافش — مفيش صف رجع من القاعدة. إما مفيش صلاحية على المتجر ده، أو الدومين مرفوض." });
+        return;
+      }
+      setNote({ tone: "success", text: `اتضاف ${domain}. اعمل سجل CNAME زي اللي تحت، وبعدها اضغطي «تحقق».` });
+      setDraft("");
+      void load();
+    } catch (thrown) {
+      setNote({ tone: "error", text: `الدومين ماتضافش — ${humanWriteError(thrown, "جرّب تاني.")}` });
+    } finally {
       setBusy(null);
-      return;
     }
-    // `.select("id")` because a write that returns no row did not happen: row-level security refuses by
-    // matching nothing and answering no error.
-    const write = await supabase()
-      .from("store_domains")
-      .insert({ workspace_id: workspaceId, store_id: storeId, domain, target, verify_token: Math.random().toString(36).slice(2, 12) })
-      .select("id");
-    setBusy(null);
-    if (write.error) {
-      setNote({ tone: "error", text: humanWriteError(write.error) });
-      return;
-    }
-    if (!((write.data ?? []) as unknown[]).length) {
-      setNote({ tone: "error", text: "الدومين ماتضافش — مفيش صف رجع من القاعدة. إما مفيش صلاحية على المتجر ده، أو الدومين مرفوض." });
-      return;
-    }
-    setNote({ tone: "success", text: `اتضاف ${domain}. اعمل سجل CNAME زي اللي تحت، وبعدها اضغطي «تحقق».` });
-    setDraft("");
-    void load();
   };
 
   const check = async (row: Row) => {
