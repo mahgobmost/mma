@@ -18,6 +18,7 @@ import { liveRates } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { orderThrottle } from "../../../../lib/orders/throttle";
 import { hasServiceKey } from "@/lib/landing/public-reader";
+import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   const slug = String(body.slug ?? "").trim();
   const productId = String(body.productId ?? "").trim();
   const name = String(body.name ?? "").trim();
-  const phone = String(body.phone ?? "").replace(/\s|-/g, "");
+  const phone = normalizePhone(body.phone);
   const governorate = String(body.governorate ?? "").trim();
   const address = String(body.address ?? "").trim();
   const quantity = Number(body.quantity ?? 1);
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     if (!name || !phone || !governorate || !address) {
       return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
     }
-    if (!/^0?1[0-9]{9}$/.test(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط.");
+    if (!isEgyptMobile(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط — 11 رقم يبدأ بـ01.");
   }
 
   const sb = publicReader();

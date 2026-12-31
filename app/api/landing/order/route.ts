@@ -11,6 +11,7 @@ import { recordedRate } from "../../../../lib/orders/shipping";
 import { pushNote } from "../../../../lib/push/dispatch";
 import { orderThrottle } from "../../../../lib/orders/throttle";
 import { hasServiceKey } from "@/lib/landing/public-reader";
+import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   const name = String(body.name ?? "").trim();
-  const phone = String(body.phone ?? "").trim();
+  // One shape for every path: the limit, the coupon rule and the lookup all compare this string.
+  const phone = normalizePhone(body.phone);
   const governorate = String(body.governorate ?? "").trim();
   const address = String(body.address ?? "").trim();
   const bundle = String(body.bundle ?? "").trim();
@@ -42,8 +44,10 @@ export async function POST(request: Request) {
   if (!name || !phone || !governorate || !address) {
     return NextResponse.json({ ok: false, code: "missing_fields", message: "الاسم والموبايل والمحافظة والعنوان مطلوبين." }, { status: 400 });
   }
-  if (!/^0?1[0-9]{9}$/.test(phone.replace(/\s|-/g, ""))) {
-    return NextResponse.json({ ok: false, code: "bad_phone", message: "رقم الموبايل مش مظبوط." }, { status: 400 });
+  // Eleven digits, 01… — the form the courier dials. A ten-digit number used to pass here and was
+  // stored as written, so the same customer could be two rows.
+  if (!isEgyptMobile(phone)) {
+    return NextResponse.json({ ok: false, code: "bad_phone", message: "رقم الموبايل مش مظبوط — 11 رقم يبدأ بـ01." }, { status: 400 });
   }
   if (!landingId) {
     return NextResponse.json(

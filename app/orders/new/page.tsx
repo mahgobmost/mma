@@ -14,6 +14,7 @@ import { orderTotal, rateMap, recordedRate, type ShippingRow } from "@/lib/order
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
+import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 type Draft = {
   name: string;
@@ -28,8 +29,12 @@ type Draft = {
 
 const EMPTY: Draft = { name: "", phone: "", governorate: "", address: "", product: "", quantity: "1", unit: "", notes: "" };
 
-function isPhone(value: string): boolean {
-  return /^01[0125][0-9]{8}$/.test(value.trim());
+// The same rule the order routes apply: the number is normalized first, then checked. A local copy of
+// the regex let this form accept a shape the API refuses.
+function phoneProblem(value: string): string | null {
+  const phone = normalizePhone(value);
+  if (!phone) return "اكتب رقم الموبايل";
+  return isEgyptMobile(phone) ? null : "رقم مصري 11 رقم يبدأ بـ010/011/012/015";
 }
 
 function NewOrderPage() {
@@ -88,7 +93,8 @@ function NewOrderPage() {
       next.governorate = `مفيش سعر شحن لـ${draft.governorate} — ضيفيه من الإعدادات الأول أو اختاري محافظة مسعّرة`;
     }
     if (draft.name.trim().length < 2) next.name = "اكتب اسم العميل";
-    if (!isPhone(draft.phone)) next.phone = "رقم مصري 11 رقم يبدأ بـ010/011/012/015";
+    const phoneIssue = phoneProblem(draft.phone);
+    if (phoneIssue) next.phone = phoneIssue;
     if (!draft.governorate) next.governorate = "اختار المحافظة";
     if (draft.address.trim().length < 10) next.address = "العنوان 10 حروف على الأقل";
     if (!Number.isFinite(quantity) || quantity < 1) next.quantity = "الكمية 1 على الأقل";
@@ -113,7 +119,7 @@ function NewOrderPage() {
       const { error } = await supabase().from("landing_orders").insert({
         workspace_id: workspaceId,
         name: draft.name.trim(),
-        phone: draft.phone.trim(),
+        phone: normalizePhone(draft.phone),
         governorate: draft.governorate,
         address: draft.address.trim(),
         // What the customer actually asked for. A phone order that says «1 عبوة» tells the courier and
