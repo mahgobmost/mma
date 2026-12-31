@@ -332,7 +332,7 @@ function CustomersPage() {
           </Banner>
         ) : null}
         {shown.length > 200 ? (
-          <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>معروض أول 200 — استخدمي البحث لتضييق القايمة.</p>
+          <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>معروض أول ٢٠٠ — استخدمي البحث لتضييق القايمة.</p>
         ) : null}
       </div>
           <Modal

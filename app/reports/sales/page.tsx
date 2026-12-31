@@ -2,7 +2,7 @@
 // «تقارير المبيعات» — الفترة في الرابط، والحساب في الخادم.
 //
 // كل رقم على الشاشة جاي من `/api/reports/sales`: نفس المصدر للجدول وللـCSV، فالتقرير اللي بيتنزّل هو
-// التقرير اللي على الشاشة. الفترة بتتقرا من الـURL (من/إلى) عشان «مبيعات آخر 30 يوم» يبقى لينك يتبعت،
+// التقرير اللي على الشاشة. الفترة بتتقرا من الـURL (من/إلى) عشان «مبيعات آخر ٣٠ يوم» يبقى لينك يتبعت،
 // والأرقام لاتينية بفواصل زي باقي الشاشات. اليوم اللي مفيش فيه أوردرات مش بيتحسب صفر — مش موجود خالص.
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -165,9 +165,9 @@ function ReportView() {
             <Input label="إلى" type="date" value={to} onChange={(next) => setRange(from, next)} />
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(6), today)}>آخر 7 أيام</Button>
-            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(29), today)}>آخر 30 يوم</Button>
-            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر 90 يوم</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(6), today)}>آخر ٧ أيام</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(29), today)}>آخر ٣٠ يوم</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر ٩٠ يوم</Button>
             <Button kind="tertiary" size="sm" onClick={() => setRange(`${new Date().getFullYear()}-01-01`, today)}>من أول السنة</Button>
           </div>
         </Card>

@@ -41,7 +41,7 @@ function unitNumbers(value: unknown): CodUnitNumbers {
 
 const show = (value: number | null, unit: "money" | "percent" | "count"): string => {
   if (value === null) return "مش مقاس";
-  if (unit === "money") return `${value.toLocaleString("ar-EG-u-nu-latn")} ج`;
+  if (unit === "money") return `${toArabicDigits(value.toLocaleString("en-US"))} ج`;
   if (unit === "percent") return `${toArabicDigits(String(value))}%`;
   return toArabicDigits(String(value));
 };
@@ -110,7 +110,7 @@ function CodPage() {
           eyebrow="التشغيل"
           title="الدفع عند الاستلام"
           description="الأوردر مشي إزاي، وتكلفة الباكدج المتسلّم، والمحافظة اللي بتاكل الفلوس. كل رقم من الصفوف أو من البراند برين، والرقم اللي الداتا مش بتدعمه بيتقال سببه — مش صفر."
-          actions={<Badge tone="neutral">آخر 90 يوم</Badge>}
+          actions={<Badge tone="neutral">آخر ٩٠ يوم</Badge>}
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
@@ -128,7 +128,7 @@ function CodPage() {
                 <Card>
                   <EmptyState
                     art="generic"
-                    title="مفيش أوردرات في آخر 90 يوم"
+                    title="مفيش أوردرات في آخر ٩٠ يوم"
                     description="مفيش أوردر واحد في الفترة دي، فمفيش نسبة تتقاس — والصفر هنا معناه «مفيش داتا» مش «مفيش تسليم». شارك لينك اللاندنج، أو ظبّط الأوردرات القديمة بحالتها الصح."
                   />
                 </Card>
@@ -136,7 +136,7 @@ function CodPage() {
                 <>
                   <Card title="الخط اللي الأوردر بيمشي فيه" description="الحالة على الأوردر هي حالته الحالية، مش تاريخه: اللي اتسلّم عدّى التأكيد والشحن. النسبة محسوبة على ده.">
                     <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
-                      <Metric label="أوردرات مسجّلة" value={show(report.placed, "count")} hint="آخر 90 يوم" />
+                      <Metric label="أوردرات مسجّلة" value={show(report.placed, "count")} hint="آخر ٩٠ يوم" />
                       <Metric
                         label="اتأكدت"
                         value={show(report.rates.confirmation, "percent")}

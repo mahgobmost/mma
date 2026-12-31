@@ -222,7 +222,7 @@ function PlanPage() {
                 ) : null}
                 <p style={{ ...mutedLine, marginTop: "var(--space-3)" }}>
                   {saved
-                    ? `آخر نسخة: ${saved.status === "approved" ? "معتمدة" : "مسودة"} · ${new Date(saved.created_at).toLocaleString("ar-EG-u-nu-latn")}`
+                    ? `آخر نسخة: ${saved.status === "approved" ? "معتمدة" : "مسودة"} · ${toArabicDigits(new Date(saved.created_at).toLocaleDateString("ar-EG"))}`
                     : "مفيش خطة محفوظة بعد"}
                 </p>
               </Card>
