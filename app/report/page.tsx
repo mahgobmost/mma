@@ -22,6 +22,9 @@ function ReportView() {
   const rawId = params.get("id") ?? params.get("project") ?? params.get("run") ?? "";
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Whether the report is still on its way. Without this, a report that came back empty looked exactly
+  // like one that was still loading: a bare toolbar, a dead print button, and «بيتحمّل…» for ever.
+  const [loading, setLoading] = useState(Boolean(rawId));
   const [projectId, setProjectId] = useState(rawId);
   const frame = useRef<HTMLIFrameElement | null>(null);
 
@@ -34,7 +37,10 @@ function ReportView() {
       const { data } = await sb.auth.getSession();
       const token = data.session?.access_token;
       if (!token) {
-        if (alive) setError("لازم تسجل دخول الأول.");
+        if (alive) {
+          setError("لازم تسجل دخول الأول.");
+          setLoading(false);
+        }
         return;
       }
       const load = async (id: string) =>
@@ -59,6 +65,7 @@ function ReportView() {
       const text = await res.text();
       if (!alive) return;
       if (!res.ok) {
+        if (alive) setLoading(false);
         let message = "التقرير مطلعش.";
         try {
           const parsed = JSON.parse(text) as { message?: string };
@@ -70,6 +77,7 @@ function ReportView() {
         return;
       }
       setHtml(text);
+      if (alive) setLoading(false);
     })();
     return () => {
       alive = false;
@@ -113,7 +121,14 @@ function ReportView() {
         </div>
       </div>
       {error && <p className="m-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
-      {!error && !html && <p className="p-6 text-sm text-muted">بيتحمّل…</p>}
+      {!error && !html && loading ? <p className="p-6 text-sm text-muted">بيتحمّل…</p> : null}
+      {!error && !html && !loading ? (
+        <div className="m-4 grid gap-2 border px-4 py-3 text-sm" style={{ borderColor: "var(--border-hair)", borderRadius: "var(--radius-card)", background: "var(--surface-card)", color: "var(--text-secondary)" }}>
+          <strong style={{ color: "var(--text-primary)" }}>مفيش تقرير للمشروع ده لسه</strong>
+          <span>التقرير بيتكتب بعد ما مرحلة تخلص في التشغيل. افتحي التشغيل، شغّلي المرحلة، وارجعي هنا — الصفحة دي بتقرا آخر تقرير اتحفظ.</span>
+          <Link href={`/run/?id=${projectId}`} className="btn btn-quiet" style={{ justifySelf: "start", textDecoration: "none" }}>افتحي التشغيل</Link>
+        </div>
+      ) : null}
       {html && (
         <iframe
           ref={frame}
