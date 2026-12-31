@@ -175,7 +175,7 @@ function ProductsPage() {
               options={[
                 { value: "", label: "الكل" },
                 { value: "active", label: "معروض في المتجر" },
-                { value: "inactive", label: "مخفي" },
+                { value: "inactive", label: "موقوف" },
               ]}
             />
             <Input label="أقل سعر" value={min} onChange={(next) => setParam("min", next)} placeholder="0" inputMode="numeric" />
@@ -279,7 +279,7 @@ function ProductsPage() {
                 <Button kind="secondary" size="sm" onClick={() => setUpsellTarget(product)}>
                   منتجات مرتبطة
                 </Button>
-                <Button kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void call({ action: "duplicate", id: product.id }, product.id, () => `عملنا نسخة من «${product.name}» — مخفية لحد ما تعدّليها.`)}>
+                <Button kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void call({ action: "duplicate", id: product.id }, product.id, () => `عملنا نسخة من «${product.name}» — موقوفة لحد ما تعدّليها.`)}>
                   نسخ
                 </Button>
                 <Button

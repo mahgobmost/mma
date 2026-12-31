@@ -275,23 +275,26 @@ export default function DashboardPage() {
                 <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{nextStoreStep(shop)?.title}</strong>
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{nextStoreStep(shop)?.detail}</span>
               </div>
+              {/* The first step is the whole point of the card: an account with no shop needs one button
+                  that says «إنشاء متجر» and takes it there, not a grey link called «كمّل من هنا» that
+                  leaves it guessing what is missing. */}
               <Link
                 href={nextStoreStep(shop)?.href ?? "/onboarding"}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  minHeight: 34,
-                  padding: "6px 14px",
+                  minHeight: 38,
+                  padding: "8px 18px",
                   borderRadius: "var(--radius-field)",
-                  border: "1px solid var(--border-default)",
-                  background: "var(--surface-card)",
-                  color: "var(--text-primary)",
+                  border: nextStoreStep(shop)?.key === "store" ? "none" : "1px solid var(--border-default)",
+                  background: nextStoreStep(shop)?.key === "store" ? "var(--accent-primary, #00674d)" : "var(--surface-card)",
+                  color: nextStoreStep(shop)?.key === "store" ? "#fff" : "var(--text-primary)",
                   fontSize: "var(--text-13)",
-                  fontWeight: 600,
+                  fontWeight: 700,
                   textDecoration: "none",
                 }}
               >
-                كمّل من هنا
+                {nextStoreStep(shop)?.key === "store" ? "إنشاء متجر" : "كمّل من هنا"}
               </Link>
             </div>
           </Card>
