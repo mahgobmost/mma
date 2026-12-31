@@ -198,7 +198,7 @@ function ProductsPage() {
       const reply = await fetch("/api/products/save", {
         method: "POST",
         // The shop the person picked, said out loud: the route refuses to guess between two shops.
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(chosenWorkspace() ? { "x-workspace-id": chosenWorkspace() as string } : {}) },
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
         body: JSON.stringify(payload),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
@@ -222,7 +222,7 @@ function ProductsPage() {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
       const reply = await fetch("/api/products/save", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(chosenWorkspace() ? { "x-workspace-id": chosenWorkspace() as string } : {}) },
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
         body: JSON.stringify({ action: "archive", id: product.id }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
@@ -458,6 +458,7 @@ function ProductsPage() {
         collections={collections}
         hasOptions={formTarget ? withOptions.has(formTarget.id) : false}
         storeCurrency={storeCurrency}
+        workspaceId={workspaceId}
         onClose={() => setFormOpen(false)}
         onSaved={(savedProduct, created) => {
           setFormOpen(false);

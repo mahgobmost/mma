@@ -12,7 +12,6 @@ import { parseMoney } from "@/lib/store/price";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
-import { chosenWorkspace } from "@/lib/workspaces/active";
 
 export type FormProduct = {
   id: string;
@@ -57,6 +56,7 @@ export default function ProductForm({
   collections,
   hasOptions = false,
   storeCurrency,
+  workspaceId,
   onClose,
   onSaved,
 }: {
@@ -67,6 +67,13 @@ export default function ProductForm({
   hasOptions?: boolean;
   /** The shop's own currency. A new product is stamped with it, never with an empty value. */
   storeCurrency?: string | null;
+  /**
+   * The shop the screen has open, resolved from the workspace list — not the raw `mma_ws` cookie. The
+   * cookie lives a year: on a browser that once held another account it named a workspace this person is
+   * not in, the server refused with «مش لاقي المتجر ده على حسابك», and the form could not save a product
+   * the screen was showing.
+   */
+  workspaceId?: string | null;
   onClose: () => void;
   onSaved: (saved: SavedProduct, created: boolean) => void;
 }) {
@@ -191,7 +198,7 @@ export default function ProductForm({
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
       const reply = await fetch("/api/products/save", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(chosenWorkspace() ? { "x-workspace-id": chosenWorkspace() as string } : {}) },
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
