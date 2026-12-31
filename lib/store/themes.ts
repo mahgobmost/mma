@@ -232,6 +232,27 @@ export type ThemeOverrides = Record<string, string | number>;
 
 const COLOUR_KEYS = ["ink", "muted", "line", "paper", "card", "accent", "accentInk"] as const;
 
+/**
+ * The names the theme editor gives its colour fields, and the theme colour each one paints.
+ *
+ * The editor's schema is element-shaped (`color.announce.bg`), the storefront paints from the theme's core
+ * colours, and the two never met: a colour was saved under an element name that this module ignored.
+ */
+const ELEMENT_TO_FIELD: Record<string, keyof StoreTheme> = {
+  "color.page.bg": "paper",
+  "color.page.fg": "ink",
+  "color.page.muted": "muted",
+  "color.page.border": "line",
+  "color.card.bg": "card",
+  "color.card.media": "soft",
+  "color.announce.bg": "accent",
+  "color.announce.fg": "accentInk",
+  "color.button.primary.bg": "accent",
+  "color.button.primary.fg": "accentInk",
+  "color.hero.cta.bg": "accent",
+  "color.hero.cta.fg": "accentInk",
+};
+
 /** A theme with the merchant's own values laid over it. A key the theme does not have is ignored. */
 export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | null | undefined): StoreTheme {
   if (!overrides || typeof overrides !== "object") return base;
@@ -266,6 +287,14 @@ export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | nul
   const gridMin = num("gridMin");
   if (gridMin !== null && gridMin >= 160 && gridMin <= 420) next.grid = { ...next.grid, min: Math.round(gridMin) };
   if (typeof overrides.font === "string" && overrides.font.trim().length >= 3 && overrides.font.length <= 200) next.font = overrides.font.trim();
+  // The theme editor speaks in element names (`color.button.primary.bg`), and this function only knew the
+  // theme's own colour keys. So a colour saved from the editor was stored under a key nobody here read:
+  // the shop kept the preset, and the storefront's own `:root` block — painted from these fields — put the
+  // old accent back over the variables the page had resolved. One bridge, so a saved colour reaches a page.
+  for (const [key, field] of Object.entries(ELEMENT_TO_FIELD)) {
+    const raw = overrides[key];
+    if (typeof raw === "string" && /^#[0-9a-fA-F]{3,8}$/.test(raw)) (next as unknown as Record<string, string>)[field] = raw;
+  }
   return next;
 }
 
