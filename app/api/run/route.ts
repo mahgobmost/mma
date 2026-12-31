@@ -30,6 +30,7 @@ import { tagOutput } from "../../../lib/runs/tagging";
 import { advanceRefusal, canRetryStage, firstStageToRun, stageStatusAfterQuota } from "../../../lib/runs/state-machine";
 import { agentsWithoutActivePrompt } from "../../../lib/agents/readiness";
 import { resolveRunOrder } from "../../../lib/runs/workflow-order";
+import { agentKeyFor } from "../../../lib/agents/keys";
 import { blockingGateFor } from "../../../lib/runs/gates";
 import { peerReviewEnabled, reviewRows } from "../../../lib/runs/peer";
 import { guard } from "../../../lib/gateway/guard";
@@ -142,7 +143,7 @@ export async function POST(request: Request) {
       // already reads the key that way — `CRITIC_AGENT = "agent_26"` is the critic, and every skill
       // for `agent_10` is `strategy.positioning-*` — so seeding at `number - 2` created a roster that
       // was offset by two and matched no skill, no gate and no critic.
-      const key = `agent_${row.number}`;
+      const key = agentKeyFor(row.number);
       const found = byKey.get(key);
       let definitionId: string;
       if (found) {
