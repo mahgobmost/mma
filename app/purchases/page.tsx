@@ -349,15 +349,34 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
       setProblem("اكتب اسم المورد.");
       return;
     }
-    const clean = lines.filter((line) => line.productId && Number(line.quantity) > 0);
-    if (clean.length === 0) {
+    const filled = lines.filter((line) => line.productId);
+    if (filled.length === 0) {
       setProblem("زوّد صنف واحد على الأقل بكمية.");
       return;
     }
-    if (clean.some((line) => line.unitCost.trim() === "" || !Number.isFinite(Number(line.unitCost)))) {
+    // A line that is filled in and wrong stops the save. It used to be filtered out silently (`quantity > 0`),
+    // so the merchant typed a line, the order was written without it, and the screen said «اتسجل» — and a
+    // negative cost passed this check and was sent to a column whose check refuses it, which came back as a
+    // server error over a form that could have said which box was wrong.
+    const wrong = filled.find((line) => {
+      const quantity = Number(line.quantity);
+      const cost = Number(line.unitCost);
+      return line.quantity.trim() === "" || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(cost) || cost < 0;
+    });
+    if (wrong) {
+      const quantity = Number(wrong.quantity);
+      if (wrong.quantity.trim() === "" || !Number.isFinite(quantity) || quantity <= 0) {
+        setProblem("فيه سطر بكمية فاضية أو صفر — اكتب كمية أكبر من صفر، أو شيل السطر.");
+        return;
+      }
+      setProblem("فيه سطر بسعر سالب أو مش رقم — السعر لازم يكون صفر أو أكتر.");
+      return;
+    }
+    if (filled.some((line) => line.unitCost.trim() === "")) {
       setProblem("سعر القطعة مطلوب لكل صنف — التكلفة اللي مش مكتوبة مش صفر.");
       return;
     }
+    const clean = filled;
 
     setSaving(true);
     const sb = supabase();
