@@ -13,6 +13,7 @@ import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
+import { arabicCount, PRODUCT_FORMS } from "../../lib/store/arabic";
 import { GOVERNORATES } from "../../lib/orders/governorates";
 import { MOBILE_HINT } from "../../lib/orders/blocklist";
 import { isEgyptMobile, normalizePhone } from "../../lib/orders/phone";
@@ -183,6 +184,10 @@ export default function CartClient({
   });
   const priced = joined.map((item) => item.line);
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
+  // One label for the count, used by the header and the fixed bar. Two hand-rolled ternaries drifted
+  // apart in the mock that was sent as proof, which is the whole argument for having one: a cart that
+  // says 2 in its heading and 3 in its bar is a cart nobody trusts.
+  const countLabel = arabicCount(count, PRODUCT_FORMS);
   // What the goods cost before shipping. One number for the in-page button and the fixed bar, so the
   // two can never disagree about the cart they are both describing.
   const goodsTotal = joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0);
@@ -355,7 +360,7 @@ export default function CartClient({
       <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
           <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
-          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{`${count} ${count === 1 ? "قطعة" : "قطع"}`}</span>
+          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{countLabel}</span>
         </div>
         {loadFailed ? (
           // A failed read used to fall through to «السلة فاضية»: the shopper with three things in her bag
@@ -545,7 +550,7 @@ export default function CartClient({
             data-cart-bar
           >
             <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
-              <span style={{ fontSize: 11, color: theme.muted }}>{`${count} ${count === 1 ? "قطعة" : "قطع"}`}</span>
+              <span style={{ fontSize: 11, color: theme.muted }} data-cart-bar-count>{countLabel}</span>
               <span style={{ fontSize: 15, fontWeight: 700, fontFamily: theme.fontDisplay }} data-cart-bar-total>{money(goodsTotal)}</span>
             </span>
             <button

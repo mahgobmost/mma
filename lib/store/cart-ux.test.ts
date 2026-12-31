@@ -45,6 +45,15 @@ describe("the way forward is on the first screen", () => {
     expect(source).toContain("env(safe-area-inset-bottom");
   });
 
+  it("shows one count in the header and in the bar", () => {
+    // Two hand-rolled plural ternaries drifted apart in the mock sent as proof: «2 قطعة» in the heading,
+    // «3 قطعة» in the bar. One label, two places that read it.
+    expect(source).toContain("const countLabel = arabicCount(count, PRODUCT_FORMS)");
+    expect(source).toContain("data-cart-count>{countLabel}");
+    expect(source).toContain("data-cart-bar-count>{countLabel}");
+    expect(source).not.toMatch(/count === 1 \? "قطعة"/);
+  });
+
   it("shows the same total as the button inside the page", () => {
     // One `goodsTotal`, used by both: two expressions would eventually be two numbers.
     const uses = source.match(/goodsTotal/g) ?? [];
