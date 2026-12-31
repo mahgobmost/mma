@@ -93,7 +93,9 @@ export async function GET(request: Request) {
     .select("id,order_id,status,amount,requested_at,refunded_at")
     .gte("requested_at", from.toISOString())
     .lt("requested_at", until.toISOString())
-    .limit(2000);
+    // A window, not the whole table: `.range()` is the same 2000 rows said as a page, and the read
+    // stops being one answer with everything in it. The window is the number this screen reconciles.
+    .range(0, 1999);
   const returns = (returnsRead.data ?? []) as Array<{ id: string; order_id: string; status: string; amount: number | null; refunded_at: string | null }>;
   const returnsAvailable = !returnsRead.error;
 
@@ -102,7 +104,7 @@ export async function GET(request: Request) {
     .select("id,order_id,amount,created_at")
     .gte("created_at", from.toISOString())
     .lt("created_at", until.toISOString())
-    .limit(2000);
+    .range(0, 1999);
   const coupons = (couponsRead.data ?? []) as Array<{ id: string; order_id: string | null; amount: number | null }>;
   const couponsAvailable = !couponsRead.error;
 

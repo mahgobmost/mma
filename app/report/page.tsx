@@ -16,6 +16,7 @@ import { ProjectPicker } from "@/components/project-picker";
 import { Shell } from "@/components/shell";
 import { PageHeader } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
+import { PAGE_LABELS } from "@/lib/nav";
 
 function ReportView() {
   const params = useSearchParams();
@@ -90,7 +91,7 @@ function ReportView() {
     // Inside the shell, like every other picker: the page used to render bare, with an empty <main>
     // and a card floating outside the rail and the header.
     return (
-      <Shell title="تقرير المشروع">
+      <Shell title={PAGE_LABELS["/report"] ?? "تقرير المشروع"}>
         <PageHeader
           eyebrow="النمو"
           title="التقرير"

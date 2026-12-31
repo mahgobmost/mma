@@ -14,6 +14,7 @@ import { buildCeoWidgets, lightSummary, type OrderRow, type StageRow, type Widge
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { PAGE_LABELS } from "@/lib/nav";
 
 const LIGHT: Record<Widget["state"], { tone: "success" | "warning" | "error" | "neutral"; label: string }> = {
   green: { tone: "success", label: "تمام" },
@@ -86,7 +87,7 @@ function CeoPage() {
 
   return (
     <AuthGuard>
-      <Shell title="نظرة المدير">
+      <Shell title={PAGE_LABELS["/ceo"] ?? "نظرة المدير"}>
         <PageHeader
           eyebrow="التشغيل"
           title="نظرة المدير"

@@ -110,7 +110,10 @@ describe("the protected folders stay protected", () => {
     // A server file may use the library: the editor, `app/sitemap.ts` and the storefront's own server
     // components all do, on purpose. What used to be checked here was the folder, so a server file
     // doing its job looked like a leak while a client file three imports away was invisible.
-    const FORBIDDEN = new Set(["lib/landing/public-reader.ts", "lib/landing/render-options.ts"]);
+    // The secret is in `public-reader` (it reads with the service key). The renderer is a big module
+    // but it carries no credential, and the editor — a client screen — owns it on purpose. So the
+    // browser rule is about the key, not about the folder.
+    const FORBIDDEN = new Set(["lib/landing/public-reader.ts"]);
     const specifiers = (file: string): string[] => {
       const source = readFileSync(join(root, file), "utf8");
       return [...source.matchAll(/from\s+"([^"]+)"|import\s+"([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "").filter(Boolean);
@@ -150,6 +153,15 @@ describe("the protected folders stay protected", () => {
     }
     console.log(`[bundle] ${clients} ملف client · ${FORBIDDEN.size} ملف ممنوع على المتصفح · ${offenders.length} مخالفة`);
     expect(offenders).toEqual([]);
+  });
+
+  it("the page builder itself never reaches the service key", () => {
+    // The other half of the rule: importing the renderer into a client file is safe only while the
+    // renderer cannot pull the key in behind it. If this ever breaks, every editor screen ships the
+    // service key, and the check above would still pass because it looks at the editor, not at this.
+    const source = readFileSync(join(root, "lib/landing/render-options.ts"), "utf8");
+    const imports = [...source.matchAll(/from\s+"([^"]+)"/g)].map((match) => match[1] ?? "");
+    expect(imports.filter((spec) => /public-reader|supabase/i.test(spec))).toEqual([]);
   });
 });
 
