@@ -12,6 +12,7 @@ import { parseMoney } from "@/lib/store/price";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 export type FormProduct = {
   id: string;
@@ -164,6 +165,16 @@ export default function ProductForm({
   };
 
   const save = async () => {
+    // A form that cannot reach the server must say so. Every exit below — validation, a refusal, a thrown
+    // request — ends with a message and a button that is not stuck in «بيتحفظ».
+    try {
+      await saveInner();
+    } catch (caught) {
+      setError(humanError(caught, "الحفظ مامشيش — جرّب تاني."));
+    }
+  };
+
+  const saveInner = async () => {
     setError(null);
     // Every numeric field goes through one parser before anything is sent: the Arabic-Indic digits and
     // the thousands separator are how a merchant in Egypt writes 349 and 1200, not a mistake.

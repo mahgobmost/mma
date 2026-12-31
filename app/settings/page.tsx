@@ -101,7 +101,25 @@ function Settings() {
 
   useEffect(() => { load(); }, [load]);
 
+  /**
+   * The save, wrapped: every path ends in a sentence and a free button.
+   *
+   * With the network cut, this button used to leave the screen exactly as it was — the values typed, the
+   * row unchanged — so the merchant read «saved» from a screen that never said anything. A thrown fetch
+   * now lands here, says so, and the button comes back.
+   */
   async function save() {
+    setSaving(true);
+    try {
+      await saveInner();
+    } catch (caught) {
+      setError(humanError(caught, "ماحصلش حفظ — جرّب تاني."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveInner() {
     if (!workspaceId) return;
     setError(null);
     setErrorPartial(false);

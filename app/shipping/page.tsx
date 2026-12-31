@@ -146,6 +146,21 @@ export default function ShippingPage() {
   const missing = GOVERNORATES.length - filled.length;
 
   const save = async () => {
+    // A save that never says it failed is the worst answer a money screen can give: with the network cut, the
+    // box kept 55 while the row still held 50, and the screen looked saved. Everything below runs inside this
+    // wrapper, so every exit — a refusal, a thrown error, a dead fetch — ends in a sentence and a free button.
+    setBusy(true);
+    setNote(null);
+    try {
+      await saveInner();
+    } catch (caught) {
+      setNote(`الحفظ فشل: ${humanError(caught, "ماحصلش حفظ — جرّب تاني.")}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveInner = async () => {
     // The database refuses this write for anyone but the owner; the screen says so instead of sending a
     // request that comes back 403 with nothing to read.
     if (!canManage) {

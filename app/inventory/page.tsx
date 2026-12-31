@@ -123,6 +123,16 @@ export default function InventoryPage() {
   const countedLevels = rows.reduce((sum, row) => sum + row.levels.filter((level) => level.stock !== null).length, 0);
 
   const adjust = async (productId: string, variantId: string | null, levelLabel: string) => {
+    try {
+      await adjustInner(productId, variantId, levelLabel);
+    } catch (caught) {
+      setNote({ tone: "error", text: humanError(caught, "التعديل مامشيش — جرّب تاني.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const adjustInner = async (productId: string, variantId: string | null, levelLabel: string) => {
     if (partial) {
       setNote({ tone: "error", text: "القايمة اللي على الشاشة ناقصة — مش هعدّل على رقم مش متأكد إنه هو اللي بيتباع. حدّثي الصفحة وجرّبي تاني." });
       return;
