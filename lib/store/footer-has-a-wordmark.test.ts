@@ -17,6 +17,13 @@ describe("فوتر المتجر", () => {
     expect(block).not.toContain("<h4 style={heading}>{brand}</h4>");
   });
 
+  it("اسم المتجر وسطر البراند في وسط الفوتر", () => {
+    // Measured live: the wordmark sat against the right edge of a 342px column. Centred is the position
+    // the footer asks for.
+    expect(block).toContain('textAlign: "center"');
+    expect(block).toContain('margin: "12px auto 0"');
+  });
+
   it("سطر واحد عن المتجر، والدفع بيتقال مرة واحدة", () => {
     expect(block).toContain("الدفع عند الاستلام، واسترجاع خلال 14 يوم");
     // The claim that used to sit here promised delivery everywhere, which the shop cannot promise.

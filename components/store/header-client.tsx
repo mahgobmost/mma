@@ -361,7 +361,7 @@ export default function StoreHeaderBar({
                 </Link>
               ))}
             </nav>
-            <div className="st-panel-foot">الدفع عند الاستلام · توصيل لكل المحافظات · من غير حساب.</div>
+            <div className="st-panel-foot">الدفع عند الاستلام · الشحن حسب المحافظة · من غير حساب.</div>
           </div>
         </div>
       ) : null}

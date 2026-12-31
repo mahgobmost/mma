@@ -65,10 +65,10 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
               last thing on every page read as one more list item. One wordmark, one line about the shop,
               and the payment line lives once in the bar below. */}
           <div>
-            <strong style={{ display: "block", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
+            <strong style={{ display: "block", textAlign: "center", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
               {brand}
             </strong>
-            <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.7, color: theme.muted, maxWidth: "34ch" }}>
+            <p style={{ margin: "12px auto 0", textAlign: "center", fontSize: 14, lineHeight: 1.7, color: theme.muted, maxWidth: "34ch" }}>
               الدفع عند الاستلام، واسترجاع خلال 14 يوم. تفاصيل الشحن في صفحة السياسة.
             </p>
           </div>
