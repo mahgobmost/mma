@@ -12,6 +12,8 @@ import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
 import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
 import ThemeEditor from "./theme-editor";
+import { StoreBanners, type BannerDraft } from "./store-banners";
+import { bannersToSave, readBanners } from "@/lib/store/banners";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
 import { humanError } from "@/lib/ui/error-text";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
@@ -64,6 +66,19 @@ export default function ThemesPage() {
   // «viewer», the button said «إنشاء متجر للمالك بس», and the one person allowed to make the shop was
   // locked out of the screen that makes it. Permission derived from the thing it guards.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  // The banners at the top of the shop. They live in `options.banners` and no screen wrote that key —
+  // the slider ran on every storefront and nothing could fill it.
+  const [banners, setBanners] = useState<BannerDraft[]>([]);
+  // A stored banner has `null` for the line and the button it does not carry; the form types them as
+  // empty strings. One shape at the edge, so the rest of the screen does not think about it.
+  const draftsOf = (options: unknown): BannerDraft[] =>
+    readBanners(options).map((row) => ({
+      image: row.image,
+      title: row.title,
+      line: row.line ?? "",
+      cta: row.cta ?? "",
+      href: row.href ?? "",
+    }));
   const { canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
   // The sentence that explains a closed button. It sits under the button, not in its tooltip: a phone
   // never shows a tooltip, and «زرار شكله شغال ومابيعملش حاجة» is worse than a closed one.
@@ -128,6 +143,8 @@ export default function ThemesPage() {
       // Top level first, then the copy older publishes left under `options`: the editor opens on what the
       // page actually carries, so pressing save cannot wipe a customisation the merchant made before.
       setOverrides(body?.themeOverrides ?? body?.options?.themeOverrides ?? {});
+    setBanners(draftsOf(body?.options));
+      setBanners(draftsOf(body?.options));
       const items = await supabase()
         .from("store_products")
         .select("name,price,image_url").is("deleted_at", null)
@@ -269,6 +286,28 @@ export default function ThemesPage() {
     }
     setNote(message);
     return true;
+  }
+
+  /**
+   * The banners, written into `options` on a fresh read. `options` also carries the shipping rules, the
+   * contact details and the menu: replacing it with only `banners` would delete everything the merchant
+   * set on the other screens.
+   */
+  async function saveBanners() {
+    if (!page) return;
+    const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
+    if (current.error) {
+      setNote(`قراية الصفحة فشلت: ${humanError(current.error)}`);
+      return;
+    }
+    const body = ((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}) as Record<string, unknown>;
+    const options = { ...((body.options as Record<string, unknown> | undefined) ?? {}), banners: bannersToSave(banners) };
+    const write = await supabase().from("landing_pages").update({ body: { ...body, options } }).eq("id", page.id).select("id").maybeSingle();
+    if (write.error) {
+      setNote(`حفظ البانرات فشل: ${humanError(write.error)}`);
+      return;
+    }
+    setNote(bannersToSave(banners).length ? "البانرات اتحفظت — هتظهر في أعلى المتجر بعد النشر." : "البانرات اتشالت.");
   }
 
   async function saveOverrides() {
@@ -520,6 +559,22 @@ export default function ThemesPage() {
               );
             })}
           </ul>
+        ) : null}
+
+        {state === "ready" && page ? (
+          <section style={{ background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+            <div style={{ display: "grid", gap: 2 }}>
+              <strong style={{ fontSize: 15 }}>بانرات المتجر</strong>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>الصور اللي بتتحرك في أعلى المتجر — صورة وعنوان وسطر وزرار واحد لكل بانر.</span>
+            </div>
+            <StoreBanners
+              value={banners}
+              onChange={setBanners}
+              saving={saving !== null}
+              onSave={() => void saveBanners()}
+              previewHref={page.slug ? `/s/${page.slug}` : undefined}
+            />
+          </section>
         ) : null}
 
         {state === "ready" && editing !== null ? (
