@@ -21,6 +21,9 @@ export default function CollectionsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  // The collection waiting for its second click. Removing a group is one POST and there is no undo,
+  // so the button asks first and says how many products lose their label.
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -177,16 +180,32 @@ export default function CollectionsPage() {
                   >
                     غيّري الاسم
                   </Button>
-                  <Button
-                    kind="tertiary"
-                    size="sm"
-                    loading={busy === group.name}
-                    onClick={() => void call(group.name, { action: "clear", from: group.name }, (moved) => `المنتجات (${toArabicDigits(String(moved))}) خرجت من «${group.name}» — المجموعة اتشالت.`)}
-                  >
-                    شيل المجموعة
-                  </Button>
+                  {confirming === group.name ? null : (
+                    <Button kind="tertiary" size="sm" onClick={() => { setConfirming(group.name); setNote(null); }}>
+                      شيل المجموعة
+                    </Button>
+                  )}
                 </div>
               )}
+              {confirming === group.name ? (
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 10, padding: "10px 12px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", border: "1px solid var(--border)" }}>
+                  <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", flex: "1 1 240px", lineHeight: 1.7 }}>
+                    {`هتشيل مجموعة «${group.name}» و${toArabicDigits(String(group.items.length))} منتجات هتفضل من غير مجموعة. متأكد؟`}
+                  </span>
+                  <Button
+                    kind="destructive"
+                    size="sm"
+                    loading={busy === group.name}
+                    onClick={() => {
+                      setConfirming(null);
+                      void call(group.name, { action: "clear", from: group.name }, (moved) => `المنتجات (${toArabicDigits(String(moved))}) خرجت من «${group.name}» — المجموعة اتشالت.`);
+                    }}
+                  >
+                    أيوه، شيلها
+                  </Button>
+                  <Button kind="tertiary" size="sm" onClick={() => setConfirming(null)}>إلغاء</Button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
