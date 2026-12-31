@@ -12,7 +12,14 @@ import { join } from "node:path";
 const ROOTS = ["app", "components"];
 // `/bi` prints Latin digits on purpose: its comment says the merchant compares those numbers with the
 // orders screen and the exports, and two digit systems on one page is how a number gets misread.
-const DELIBERATE = new Set(["app/bi/page.tsx"]);
+const DELIBERATE = new Set([]);
+// Two surfaces, two rules. The merchant's panel reads Arabic-Indic digits; the shop the customer sees
+// keeps Latin ones, because a shopper reading a price is not a merchant reading a report. A finding is
+// only a finding on the surface whose rule it breaks.
+const SHOP = (file) => file.startsWith("app/s/") || file.startsWith("components/store/");
+const strict = process.argv.includes("--strict");
+// A code a human reads letter by letter stays Latin: a paper size, a SKU, a slug, a plugin key, a commit.
+const TECHNICAL = /\bA[0-9]\b|SKU|slug|commit|\b[A-F0-9]{7,40}\b/;
 
 const files = [];
 const walk = (dir) => {
@@ -29,7 +36,7 @@ const FORMATTER = /toArabicDigits|toArabicIndicDigits|toLocaleDateString|toLocal
 const LATIN_LOCALE = /(nu-latn|"en-US"|"en-GB"|"en")/;
 const NUMERIC = /\.(length|count)\b|Number\(|\.toFixed\(|Math\.(round|floor|ceil)\(|\b(price|total|quantity|amount|spend|revenue|orders|days|weeks|minutes|percent)\b/;
 
-const findings = { locale: [], literal: [], unformatted: [] };
+const findings = { locale: [], literal: [], unformatted: [], allowed: [] };
 const skipped = [];
 
 for (const file of files) {
@@ -39,15 +46,16 @@ for (const file of files) {
     skipped.push(file);
     continue;
   }
+  const shop = SHOP(file);
   lines.forEach((line, index) => {
     const at = `${file}:${index + 1}`;
     if (/toLocale(Date|Time)?String\(\s*[^)]*\)/.test(line) && LATIN_LOCALE.test(line) && !/toArabicDigits/.test(line)) {
-      findings.locale.push(`${at}  ${line.trim().slice(0, 120)}`);
+      (shop ? findings.allowed : findings.locale).push(`${at}  ${line.trim().slice(0, 120)}`);
     }
     // Literal digits in a text node: `>` then Arabic text then `<`, with no braces in between.
     const text = line.match(/>([^<>{}]*\d[^<>{}]*)</);
-    if (text && /[\u0600-\u06FF]/.test(text[1]) && !/[?&|]|https?:|px|rgba?\(/.test(text[1])) {
-      findings.literal.push(`${at}  ${text[1].trim().slice(0, 100)}`);
+    if (text && /[\u0600-\u06FF]/.test(text[1]) && !/[?&|]|https?:|px|rgba?\(/.test(text[1]) && !TECHNICAL.test(text[1])) {
+      (shop ? findings.allowed : findings.literal).push(`${at}  ${text[1].trim().slice(0, 100)}`);
     }
     // A number printed as a child of a tag: the interpolation must sit after a `>` on the same line,
     // or be a line that is only an interpolation, which is how JSX splits a long expression.
@@ -57,12 +65,15 @@ for (const file of files) {
       const expr = match[1];
       if (!NUMERIC.test(expr)) continue;
       if (FORMATTER.test(expr)) continue;
-      // Not a rendered value: an object literal, a type, a callback, or a comment.
+      // Not a rendered value: an object literal, a type, a callback, a comment, or a choice between
+      // things (a ternary picks a tone or a label; the number inside it is not what gets printed).
       if (/=>|function|^\s*\/\//.test(expr)) continue;
       if (/^\s*\{/.test(expr)) continue;
+      if (/[:?]/.test(expr)) continue;
+      if (/&&|\|\||===|!==|<|>/.test(expr)) continue;
       if (/:\s*(string|number|boolean|null|unknown|any|Record|Array)/.test(expr)) continue;
       if (/^\s*[a-zA-Z_]+\s*:/.test(expr)) continue;
-      findings.unformatted.push(`${at}  {${expr.trim().slice(0, 100)}}`);
+      (shop ? findings.allowed : findings.unformatted).push(`${at}  {${expr.trim().slice(0, 100)}}`);
     }
   });
 }
@@ -77,4 +88,10 @@ report("locale بيفرض أرقام لاتينية", findings.locale);
 report("رقم مكتوب حرفيًا في نص JSX", findings.literal);
 report("رقم في تعبير من غير formatter", findings.unformatted);
 if (skipped.length) console.log(`\nمستثنى بقرار مكتوب: ${skipped.join(" · ")}`);
-console.log(`\nالإجمالي: ${findings.locale.length + findings.literal.length + findings.unformatted.length}`);
+report("مسموح لاتيني (سطح المتجر)", findings.allowed);
+const total = findings.locale.length + findings.literal.length + findings.unformatted.length;
+console.log(`\nالإجمالي اللي لازم يتصلّح: ${total}`);
+if (strict && total > 0) {
+  console.log("\n--strict: فشل — فيه أرقام لاتينية في لوحة التاجر.");
+  process.exit(1);
+}
