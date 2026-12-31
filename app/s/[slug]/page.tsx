@@ -107,6 +107,13 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
   const free = allFree(shipping);
+  // «من X ج.م» above the fold, and X is read from this shop's own catalogue — never a number typed into a
+  // banner. A shop with nothing priced says nothing: an empty price is not «من 0».
+  const fromPrice = rows.reduce<number | null>((min, row) => {
+    const price = shownPrice(row);
+    if (price === null || !Number.isFinite(price) || price <= 0) return min;
+    return min === null ? price : Math.min(min, price);
+  }, null);
   const returnsDaysRaw = store.body?.options?.returnsDays ?? null;
   const returnsDays = typeof returnsDaysRaw === "number" && Number.isFinite(returnsDaysRaw) && returnsDaysRaw > 0 ? Math.round(returnsDaysRaw) : null;
   // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
@@ -182,6 +189,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           theme={theme}
           products={rows}
           line={heroLine}
+          fromPrice={fromPrice}
         />
       )}
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
