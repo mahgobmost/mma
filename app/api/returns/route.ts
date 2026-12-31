@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { amountProblem, quantityProblem, refundRoom, soldLines, type RefundRoom } from "../../../lib/cod/return-caps";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,41 @@ function client(token: string) {
 function bearer(request: Request): string {
   const auth = request.headers.get("authorization") ?? "";
   return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+}
+
+
+type RoomLookup = { ok: true; room: RefundRoom } | { ok: false; code: string; message: string };
+
+/**
+ * The money a return's order can still give back.
+ *
+ * Read through the return's own row rather than through anything the caller sends: that order id is
+ * the one the database's policy already accepted. The return being refunded is left out of the
+ * «already refunded» sum — its own amount is the number being decided right now.
+ */
+async function refundRoomFor(sb: ReturnType<typeof client>, returnId: string): Promise<RoomLookup> {
+  const found = await sb.from("store_returns").select("id,order_id").eq("id", returnId).maybeSingle();
+  if (found.error) return { ok: false, code: "return_read_failed", message: humanWriteError(found.error) };
+  const ret = found.data as { id: string; order_id: string } | null;
+  if (!ret) return { ok: false, code: "return_not_found", message: "المرتجع ده مش موجود." };
+
+  const order = await sb.from("landing_orders").select("total,status,cod_collected").eq("id", ret.order_id).maybeSingle();
+  if (order.error) return { ok: false, code: "order_read_failed", message: humanWriteError(order.error) };
+
+  const others = await sb
+    .from("store_returns")
+    .select("id,amount")
+    .eq("order_id", ret.order_id)
+    .eq("status", "refunded")
+    .neq("id", returnId);
+  if (others.error) return { ok: false, code: "returns_read_failed", message: humanWriteError(others.error) };
+  const refunded = ((others.data ?? []) as Array<{ amount: number | null }>).reduce(
+    (total, row) => total + (typeof row.amount === "number" ? row.amount : 0),
+    0,
+  );
+
+  const row = order.data as { total: number | null; status: string; cod_collected: number | null } | null;
+  return { ok: true, room: refundRoom(row ?? { total: null, status: null, cod_collected: null }, refunded) };
 }
 
 export async function GET(request: Request) {
@@ -108,6 +144,17 @@ export async function POST(request: Request) {
     if (next === "refunded" && (refund === null || refund <= 0)) {
       return NextResponse.json({ ok: false, code: "amount_required", message: "اكتب المبلغ اللي اترد فعلًا — صفر مش رد مبلغ." }, { status: 400 });
     }
+
+    // The same ceiling the create path applies: a refund is capped by the money the order took, less
+    // what other returns already gave back. Without this, the cap on the create form would be one
+    // request away from being bypassed by refunding a return that was created with no amount.
+    if (next === "refunded" && refund !== null) {
+      const lookup = await refundRoomFor(sb, id);
+      if (!lookup.ok) return NextResponse.json({ ok: false, code: lookup.code, message: lookup.message }, { status: 400 });
+      const problem = amountProblem(refund, lookup.room);
+      if (problem) return NextResponse.json({ ok: false, code: problem.code, message: problem.message }, { status: 400 });
+    }
+
     const done = await sb.rpc("store_return_set_status", { p_return: id, p_status: next });
     if (done.error) {
       const message = done.error.message.includes("status_goes_forward_only")
@@ -120,10 +167,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: "return_status_failed", message }, { status: 400 });
     }
     if (next === "refunded" && refund !== null) {
-      const wrote = await sb.from("store_returns").update({ amount: refund }).eq("id", id);
+      // `.select()` is the difference between "the write was accepted" and "a row changed": without it
+      // a policy that refuses the update answers with no error and no rows, and this route used to
+      // reply `ok: true` while the amount stayed null on the row.
+      const wrote = await sb.from("store_returns").update({ amount: refund }).eq("id", id).select("id,amount");
       if (wrote.error) {
         return NextResponse.json(
           { ok: false, code: "amount_not_saved", message: `الحالة اتسجلت بس المبلغ ماتحفظش: ${humanWriteError(wrote.error)}` },
+          { status: 400 },
+        );
+      }
+      if (!wrote.data || wrote.data.length === 0) {
+        return NextResponse.json(
+          { ok: false, code: "amount_not_saved", message: "الحالة اتسجلت بس المبلغ ماتحفظش — مش من حقك تعدّل المرتجع ده." },
           { status: 400 },
         );
       }
@@ -147,11 +203,77 @@ export async function POST(request: Request) {
   }
 
   // The order is read first: a return belongs to the order's own workspace, and the database's policy
-  // reads that from the row rather than from anything the caller sends.
-  const order = await sb.from("landing_orders").select("id,workspace_id").eq("id", orderId).maybeSingle();
+  // reads that from the row rather than from anything the caller sends. The same row is what the money
+  // and the units are capped from — it is the only place that knows what was sold and what was taken.
+  const order = await sb
+    .from("landing_orders")
+    .select("id,workspace_id,total,status,cod_collected,product_id,variant_id,quantity")
+    .eq("id", orderId)
+    .maybeSingle();
   if (order.error) return NextResponse.json({ ok: false, message: humanWriteError(order.error) }, { status: 400 });
-  const row = order.data as { id: string; workspace_id: string | null } | null;
+  const row = order.data as {
+    id: string;
+    workspace_id: string | null;
+    total: number | null;
+    status: string;
+    cod_collected: number | null;
+    product_id: string | null;
+    variant_id: string | null;
+    quantity: number | null;
+  } | null;
   if (!row?.workspace_id) return NextResponse.json({ ok: false, message: "الأوردر ده مش موجود." }, { status: 404 });
+
+  // What this order already gave back, in money and in units, so two partial returns cannot add up to
+  // more than the order itself.
+  const earlier = await sb.from("store_returns").select("id,amount,status").eq("order_id", row.id);
+  if (earlier.error) return NextResponse.json({ ok: false, code: "returns_read_failed", message: humanWriteError(earlier.error) }, { status: 400 });
+  const earlierRows = (earlier.data ?? []) as Array<{ id: string; amount: number | null; status: string }>;
+  const earlierIds = earlierRows.map((found) => found.id);
+  const [earlierItems, itemRows] = await Promise.all([
+    earlierIds.length
+      ? sb.from("store_return_items").select("return_id,product_id,variant_id,quantity").in("return_id", earlierIds)
+      : Promise.resolve({ data: [] as Array<{ product_id: string | null; variant_id: string | null; quantity: number }>, error: null }),
+    // A database older than the line table answers with an error here; the order's own columns are
+    // then the only record of what it sold, and `soldLines` falls back to them.
+    sb.from("landing_order_items").select("product_id,variant_id,qty").eq("order_id", row.id),
+  ]);
+  if (earlierItems.error) return NextResponse.json({ ok: false, code: "return_items_read_failed", message: humanWriteError(earlierItems.error) }, { status: 400 });
+
+  const refundedSoFar = earlierRows
+    .filter((found) => found.status === "refunded")
+    .reduce((total, found) => total + (typeof found.amount === "number" ? found.amount : 0), 0);
+  const room = refundRoom({ total: row.total, cod_collected: row.cod_collected, status: row.status }, refundedSoFar);
+
+  // The amount, when the desk typed one. A return is often partial, so an amount stays optional — but a
+  // number that is there is checked against the money the order actually took.
+  let amount: number | null = null;
+  if (body.amount !== null && body.amount !== undefined) {
+    const asked = typeof body.amount === "number" && Number.isFinite(body.amount) ? Math.round(body.amount * 100) / 100 : Number.NaN;
+    const problem = amountProblem(asked, room);
+    if (problem) return NextResponse.json({ ok: false, code: problem.code, message: problem.message }, { status: 400 });
+    amount = asked;
+  }
+
+  const sold = soldLines(
+    (itemRows.error ? [] : (itemRows.data ?? [])) as Array<{ product_id: string | null; variant_id: string | null; qty: number }>,
+    row,
+  );
+  const units = items.map((line) => ({
+    productId: line.productId || null,
+    variantId: line.variantId || null,
+    title: line.title,
+    quantity: Math.max(1, Math.floor(Number(line.quantity ?? 1))),
+  }));
+  const overUnits = quantityProblem({
+    lines: units,
+    sold,
+    alreadyReturned: (earlierItems.data ?? []).map((item) => ({
+      productId: item.product_id,
+      variantId: item.variant_id,
+      quantity: item.quantity,
+    })),
+  });
+  if (overUnits) return NextResponse.json({ ok: false, code: overUnits.code, message: overUnits.message }, { status: 400 });
 
   const created = await sb
     .from("store_returns")
@@ -160,7 +282,7 @@ export async function POST(request: Request) {
       order_id: row.id,
       reason,
       note: body.note?.trim() || null,
-      amount: typeof body.amount === "number" && Number.isFinite(body.amount) ? body.amount : null,
+      amount,
     })
     .select("id")
     .single();
@@ -176,7 +298,9 @@ export async function POST(request: Request) {
       variant_id: line.variantId || null,
       title: String(line.title ?? "").trim(),
       quantity: Math.max(1, Math.floor(Number(line.quantity ?? 1))),
-      restock: line.restock !== false,
+      // Stock only comes back when the caller says so: a broken piece does not go on the shelf, and a
+      // missing flag used to mean «yes» and quietly inflate the count.
+      restock: line.restock === true,
     })),
   );
   if (lines.error) {
