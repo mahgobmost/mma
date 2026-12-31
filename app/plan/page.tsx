@@ -10,10 +10,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { buildPlan, goalFieldLabels, planErrors, type Plan, type PlanGoal } from "@/lib/plan/plan";
-import { Badge, Banner, Button, Card, Input, PageHeader, Select } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -164,7 +163,12 @@ function PlanPage() {
 
           {!projectId ? (
             <Card>
-              <ProjectPicker basePath="/plan" title="خطة المشروع" description="الخطة بتتبني لمشروع واحد. اختار المشروع وهنفتح خطته." />
+              <EmptyState
+                art="generic"
+                title="اختاري المشروع من التقارير"
+                description="الخطة بتتبني لمشروع واحد. المشروع المختار بيتحدد من شاشة التقارير، وكل الشاشات بتقرا منه."
+                action={<Link href="/report" style={{ textDecoration: "none" }}><Button size="sm">افتحي التقارير</Button></Link>}
+              />
             </Card>
           ) : (
             <>
