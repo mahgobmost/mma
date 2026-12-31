@@ -171,28 +171,43 @@ export async function POST(request: Request) {
         campaign_promise: slots.headline,
       })
       .eq("id", row.id);
-    if (completed.error) return NextResponse.json({ ok: false, code: "store_failed", message: completed.error.message }, { status: 400 });
+    if (completed.error) {
+      console.error("landing/publish: draft completion failed", completed.error.message, { page: row.id });
+      return NextResponse.json(
+        { ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — جرّب تاني، ولو فضلت المشكلة قوللنا." },
+        { status: 400 },
+      );
+    }
     return NextResponse.json({ ok: true, id: row.id, url: `/l/${slug}`, slug, idUrl: `/l/${row.id}`, gates, completed_draft: true });
   }
 
-  const stored = await sb
+  // A page that is already published keeps its row. Publishing it again used to insert a second row
+  // carrying the same slug, and the unique index on the slug answered `duplicate key` — the merchant
+  // pressed «انشر» and got a silent 400 while the page stayed as it was. The link she already shared is
+  // the page, so publishing again replaces the HTML inside it and keeps the previous one for undo, the
+  // same way `/api/landing/republish` does.
+  const previous = (row.body as { html?: string; options?: unknown } | null) ?? {};
+  const backup = previous.html ? { html: previous.html, options: previous.options ?? null } : null;
+  const republished = await sb
     .from("landing_pages")
-    .insert({
-      workspace_id: row.workspace_id,
-      organization_id: row.organization_id,
-      project_id: row.project_id,
+    .update({
       campaign_promise: slots.headline,
       headline: (slots.headline || "").slice(0, 300),
       subheadline: (slots.subhead || "").slice(0, 400),
-      body: { html, slots, facts, options, slug },
-      promise_match: true,
-      violations: [],
-      conflicts: [],
-      model: "editor",
+      body: { ...(row.body ?? {}), html, slots, facts, options, slug, ...(backup ? { backup } : {}) },
     })
-    .select("id")
-    .maybeSingle();
-  if (stored.error) return NextResponse.json({ ok: false, code: "store_failed", message: stored.error.message }, { status: 400 });
-  const id = (stored.data as { id: string }).id;
-  return NextResponse.json({ ok: true, id, url: `/l/${slug}`, slug, idUrl: `/l/${id}`, gates });
+    .eq("id", row.id)
+    .select("id");
+  if (republished.error) {
+    // The database's sentence is for the log; the merchant gets a sentence she can act on.
+    console.error("landing/publish: republish failed", republished.error.message, { page: row.id });
+    return NextResponse.json(
+      { ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — جرّب تاني، ولو فضلت المشكلة قوللنا." },
+      { status: 400 },
+    );
+  }
+  if (!((republished.data ?? []) as unknown[]).length) {
+    return NextResponse.json({ ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — مش من حقك تعدّل الصفحة دي." }, { status: 403 });
+  }
+  return NextResponse.json({ ok: true, id: row.id, url: `/l/${slug}`, slug, idUrl: `/l/${row.id}`, gates, republished: true });
 }
