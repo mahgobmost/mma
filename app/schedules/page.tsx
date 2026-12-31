@@ -131,6 +131,27 @@ function SchedulesPage() {
     }
   };
 
+  /**
+   * Removing a schedule added by mistake. The row is configuration and nothing points at it (`jobs` has no
+   * schedule_id), so it goes: «وقّف» left it in the list for ever, and there was no way to say «مش عايزه».
+   * The delete is asked for its rows back, because a refused delete answers with no error and no row — the
+   * screen would say «اتشال» over a schedule that is still going to run.
+   */
+  const remove = async (row: Row) => {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    const gone = await supabase().from("schedules").delete().eq("id", row.id).select("id");
+    setBusy(false);
+    if (gone.error) setError(humanWriteError(gone.error));
+    else if (!((gone.data ?? []) as unknown[]).length) {
+      setError("الجدول متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة وجرّب تاني.");
+    } else {
+      setNote("الجدول اتشال — مش هيتنفّذ تاني.");
+      void load();
+    }
+  };
+
   const tick = async () => {
     setBusy(true);
     setError(null);
@@ -237,11 +258,24 @@ function SchedulesPage() {
                   key: "toggle",
                   label: "",
                   align: "end",
-                  width: 100,
+                  width: 170,
                   render: (row) => (
-                    <Button kind="tertiary" size="sm" onClick={() => void toggle(row)}>
-                      {row.enabled ? "وقّف" : "شغّل"}
-                    </Button>
+                    <span style={{ display: "inline-flex", gap: 6, justifyContent: "flex-end" }}>
+                      <Button kind="tertiary" size="sm" onClick={() => void toggle(row)}>
+                        {row.enabled ? "وقّف" : "شغّل"}
+                      </Button>
+                      <Button
+                        kind="tertiary"
+                        size="sm"
+                        loading={busy}
+                        onClick={() => {
+                          if (!window.confirm("الجدول ده هيتشال خالص من القايمة — مش هيتنفّذ تاني. تأكد؟")) return;
+                          void remove(row);
+                        }}
+                      >
+                        امسح
+                      </Button>
+                    </span>
                   ),
                 },
               ]}
