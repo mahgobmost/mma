@@ -72,7 +72,11 @@ describe("البيكسل لكل متجر", () => {
     expect(source).toContain('slug:body->>slug');
     // The choice goes through the one function that decides it.
     expect(source).toContain("pickStore(stores, chosenId)");
-    // And the write is scoped to the row it decided on.
-    expect(source).toMatch(/\.update\(\{ body: next \}\)\.eq\("id", pageId\)\.select\("id"\)/);
+    // And the write is scoped to the row it decided on — one call to the settings route, carrying that
+    // page's id. The screen no longer writes the body itself: the route merges into the stored row, so two
+    // tabs cannot lose one of the two settings.
+    expect(source).toContain('fetch("/api/store/settings"');
+    expect(source).toContain("pageId,");
+    expect(source).not.toContain('.from("landing_pages").update(');
   });
 });

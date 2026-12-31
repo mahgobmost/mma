@@ -96,18 +96,29 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     }
     if (!isValidCurrency(currency)) return "اختاري عملة المتجر من القايمة.";
     try {
-      const next = mergeStoreOptions(body, {
-        pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}) },
-        currency,
+      // One write, through the server: the route merges the two values into the row the database already
+      // holds (`save_store_options`). The screen used to read the body, merge in the browser and write the
+      // whole body back — so two tabs, or a save during a republish, each said «اتحفظت» and one of the two
+      // settings was gone. Nothing here trusts the reply: the sentence the merchant reads is the route's.
+      const session = await supabase().auth.getSession();
+      const token = session.data.session?.access_token ?? "";
+      if (!token) return "الجلسة انتهت — سجّلي دخول تاني وبعدها احفظي.";
+      const reply = await fetch("/api/store/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          pageId,
+          pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}) },
+          currency,
+        }),
       });
-      // `.select("id")` and a row back: a settings write that reports success over a refused write is the
-      // same bug as everywhere else on this screen.
-      const write = await supabase().from("landing_pages").update({ body: next }).eq("id", pageId).select("id");
-      if (write.error) return humanWriteError(write.error);
-      if (!((write.data ?? []) as unknown[]).length) {
-        return "إعدادات المتجر ماتحفظتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية تعديل، أو الصفحة اتغيرت.";
+      const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; options?: Record<string, unknown> };
+      if (!reply.ok || answer.ok !== true) {
+        return answer.message ?? "إعدادات المتجر ماتحفظتش — جرّبي تاني.";
       }
-      setBody(next);
+      // What the database holds, not what was typed: the route reads the row back and answers with it.
+      const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}) }, currency }).options;
+      setBody({ ...(body ?? {}), options: saved });
       return null;
     } catch (caught) {
       return humanError(caught, "إعدادات المتجر ماتحفظتش — جرّبي تاني.");
