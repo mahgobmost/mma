@@ -73,10 +73,12 @@ export function PushToggle() {
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ workspaceId, endpoint: subscription.endpoint, keys: subscription.toJSON().keys }),
       });
-      const savedBody = (await saved.json()) as { ok?: boolean; message?: string };
+      const savedBody = (await saved.json()) as { ok?: boolean; message?: string; warning?: string };
       if (!saved.ok) { setNote(savedBody.message ?? "الاشتراك ماتسجلش."); return; }
       setState("on");
-      setNote("الإشعارات شغالة على المتصفح ده.");
+      // A workspace past the push cap still subscribes; it just does not reach every browser, and the
+      // server says which number it stopped at. Saying «شغالة» alone would be the silence the cap was.
+      setNote(savedBody.warning ?? "الإشعارات شغالة على المتصفح ده.");
     } finally {
       setBusy(false);
     }

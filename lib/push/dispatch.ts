@@ -9,7 +9,30 @@ import { serviceKey } from "../exports/store";
 import { sendPush, type PushSubscriptionRow } from "./webpush";
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT, vapidPrivateJwk } from "./vapid";
 
-export type DispatchResult = { sent: number; dropped: number; considered: number; skipped: string | null };
+/**
+ * How many browsers one alert reaches. The cap is the free Worker's own subrequest budget: fifty pushes
+ * are fifty calls to fifty push services, and a loop over a thousand of them is a request that dies
+ * half-way. The cap is not the problem — the silence was: a workspace with fifty-one subscriptions had
+ * one browser quietly left out, and nothing anywhere said so. `subscribers` and `remaining` say it.
+ */
+export const SUBSCRIPTION_LIMIT = 50;
+
+export type DispatchResult = {
+  sent: number;
+  dropped: number;
+  considered: number;
+  /** Why nothing was delivered, as a code — never a database sentence, because this string is read by
+   *  a shopper's browser on the order route. */
+  skipped: string | null;
+  /** How many browsers this workspace has subscribed, and how many the cap left out this time. */
+  subscribers: number;
+  remaining: number;
+};
+
+/** The answer for a dispatch that never got as far as a subscription. */
+function idle(considered: number, skipped: string): DispatchResult {
+  return { sent: 0, dropped: 0, considered, skipped, subscribers: 0, remaining: 0 };
+}
 
 type Note = { title: string; body: string | null; event: string };
 
@@ -26,19 +49,26 @@ function writer(): { ok: true; sb: SupabaseClient } | { ok: false; reason: strin
  */
 export async function pushNote(workspaceId: string, note: Note): Promise<DispatchResult> {
   const privateJwk = vapidPrivateJwk();
-  if (!privateJwk) return { sent: 0, dropped: 0, considered: 1, skipped: "vapid_key_missing" };
+  if (!privateJwk) return idle(1, "vapid_key_missing");
   const made = writer();
-  if (!made.ok) return { sent: 0, dropped: 0, considered: 1, skipped: made.reason };
+  if (!made.ok) return idle(1, made.reason);
 
-  const subs = await made.sb.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("workspace_id", workspaceId).limit(50);
+  // `count` rides along with the capped read, so the cap can be reported instead of guessed at.
+  const subs = await made.sb
+    .from("push_subscriptions")
+    .select("id,endpoint,p256dh,auth", { count: "exact" })
+    .eq("workspace_id", workspaceId)
+    .limit(SUBSCRIPTION_LIMIT);
   if (subs.error) {
     // The database's own sentence stays in the log. This result travels to the shopper's browser on the
     // order route, and a visitor is not the person who can fix a policy on push_subscriptions.
     console.error(`push/dispatch: subscription_read_failed: ${subs.error.message}`);
-    return { sent: 0, dropped: 0, considered: 1, skipped: "subscription_read_failed" };
+    return idle(1, "subscription_read_failed");
   }
   const subscriptions = (subs.data ?? []) as Array<PushSubscriptionRow & { id: string }>;
-  if (!subscriptions.length) return { sent: 0, dropped: 0, considered: 1, skipped: "no_subscription" };
+  const subscribers = subs.count ?? subscriptions.length;
+  const remaining = Math.max(0, subscribers - subscriptions.length);
+  if (!subscriptions.length) return idle(1, "no_subscription");
 
   let sent = 0;
   let dropped = 0;
@@ -54,7 +84,7 @@ export async function pushNote(workspaceId: string, note: Note): Promise<Dispatc
       dropped += 1;
     }
   }
-  return { sent, dropped, considered: 1, skipped: sent ? null : "push_refused" };
+  return { sent, dropped, considered: 1, skipped: sent ? null : "push_refused", subscribers, remaining };
 }
 
 /**
@@ -62,9 +92,9 @@ export async function pushNote(workspaceId: string, note: Note): Promise<Dispatc
  * push service that refused earlier, an alert written while the secret was missing — is tried again.
  */
 export async function dispatchPending(workspaceId: string, limit = 5): Promise<DispatchResult> {
-  if (!vapidPrivateJwk()) return { sent: 0, dropped: 0, considered: 0, skipped: "vapid_key_missing" };
+  if (!vapidPrivateJwk()) return idle(0, "vapid_key_missing");
   const made = writer();
-  if (!made.ok) return { sent: 0, dropped: 0, considered: 0, skipped: made.reason };
+  if (!made.ok) return idle(0, made.reason);
 
   const notes = await made.sb
     .from("notifications")
@@ -77,19 +107,25 @@ export async function dispatchPending(workspaceId: string, limit = 5): Promise<D
   if (notes.error) {
     // Same rule as the subscriptions read: the reason is a code, and the database's own words are logged.
     console.error(`push/dispatch: notes_read_failed: ${notes.error.message}`);
-    return { sent: 0, dropped: 0, considered: 0, skipped: "notes_read_failed" };
+    return idle(0, "notes_read_failed");
   }
   const rows = (notes.data ?? []) as Array<{ id: string } & Note>;
   // Nothing waiting is a real answer, and it says so: `nothing_pending`, not an empty success.
-  if (!rows.length) return { sent: 0, dropped: 0, considered: 0, skipped: "nothing_pending" };
+  if (!rows.length) return idle(0, "nothing_pending");
 
   let sent = 0;
   let dropped = 0;
+  let subscribers = 0;
+  let remaining = 0;
   for (const note of rows) {
     const result = await pushNote(workspaceId, note);
     sent += result.sent;
     dropped += result.dropped;
+    // Every note in the batch is the same workspace, so the cap is the same cap: the widest reading is
+    // the honest one to report.
+    subscribers = Math.max(subscribers, result.subscribers);
+    remaining = Math.max(remaining, result.remaining);
     if (result.sent > 0) await made.sb.from("notifications").update({ sent_at: new Date().toISOString() }).eq("id", note.id);
   }
-  return { sent, dropped, considered: rows.length, skipped: sent ? null : "push_refused" };
+  return { sent, dropped, considered: rows.length, skipped: sent ? null : "push_refused", subscribers, remaining };
 }

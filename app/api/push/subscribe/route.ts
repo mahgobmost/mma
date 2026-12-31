@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { VAPID_PUBLIC_KEY } from "../../../../lib/push/vapid";
+import { SUBSCRIPTION_LIMIT } from "../../../../lib/push/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,17 @@ export async function POST(request: Request) {
     .from("push_subscriptions")
     .upsert({ workspace_id: workspaceId, user_id: userId, endpoint, p256dh, auth }, { onConflict: "endpoint" });
   if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+
+  // One alert reaches fifty browsers. A merchant adding the fifty-first is told here, at the moment she
+  // adds it, instead of finding out later that one phone never buzzed.
+  const counted = await sb.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+  const subscribers = counted.count ?? 0;
+  if (subscribers > SUBSCRIPTION_LIMIT) {
+    return NextResponse.json({
+      ok: true,
+      warning: `المتصفحات المشتركة ${subscribers}، والتنبيه بيوصل لأول ${SUBSCRIPTION_LIMIT} بس — ${subscribers - SUBSCRIPTION_LIMIT} مش هيوصلهم.`,
+    });
+  }
   return NextResponse.json({ ok: true });
 }
 
