@@ -24,7 +24,7 @@ export function toAsciiDigits(text: string): string {
 }
 
 const FORBIDDEN: Array<{ rule: string; test: RegExp; why: string }> = [
-  { rule: "نسبة_خصم", test: /%|٪|\d+\s*(في\s*المية|بالمية)|خصم\s*نسبة/, why: "نسبة مئوية — SAVE10 خصم ٥٠ جنيه مش نسبة، والنسبة مش من مصدرها" },
+  { rule: "نسبة_خصم", test: /%|٪|\d+\s*(في\s*المية|بالمية)|خصم\s*نسبة/, why: "نسبة مئوية — SAVE10 خصم 50 جنيه مش نسبة، والنسبة مش من مصدرها" },
   { rule: "فصحى", test: /(يُعد|تعتبر|إنّ|يعتبر|يتميز بأنه)/, why: "فصحى — الكوبي لازم يكون عامية" },
   // The corpus labels are instructions to the writer, not words for the reader: a hook that says
   // «مش واعي |» is the prompt leaking onto the page.

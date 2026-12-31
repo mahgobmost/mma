@@ -92,7 +92,7 @@ export function decide(options: Option[], constraints: DecisionConstraints): Dec
     }
     const expected = expectedValue(option);
     if (expected === null) {
-      refused.push({ key: option.key, code: "unreadable_numbers", reason: "الأرقام مش صالحة (احتمال خارج ٠–١٠٠ أو قيمة غير رقمية)" });
+      refused.push({ key: option.key, code: "unreadable_numbers", reason: "الأرقام مش صالحة (احتمال خارج 0–100 أو قيمة غير رقمية)" });
       continue;
     }
     ranked.push({

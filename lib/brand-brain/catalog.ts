@@ -38,7 +38,7 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "jtbd", label: "المهام (JTBD)", type: "longtext", question: "العميل بيحاول ينجز إيه فعليًا؟" },
     { key: "awareness", label: "مستوى الوعي", type: "text", question: "الجمهور واعي بإيه: المشكلة، الحل، المنتج؟" },
     { key: "sophistication", label: "مستوى تشبع السوق", type: "text", question: "السوق شاف عروض زي دي قبل كده؟" },
-    { key: "pains", label: "نقاط الألم (مرتبة)", type: "longtext", question: "أكبر ٥ آلام مرتبة بالدليل؟" },
+    { key: "pains", label: "نقاط الألم (مرتبة)", type: "longtext", question: "أكبر 5 آلام مرتبة بالدليل؟" },
     { key: "desires", label: "الرغبات", type: "longtext", question: "إيه الحصيلة اللي بيتمناها؟" },
     { key: "objections", label: "الاعتراضات (مرتبة)", type: "longtext", question: "إيه الاعتراضات مرتبة بأهميتها؟" },
     { key: "triggers", label: "محفزات الشراء", type: "longtext", question: "إيه اللي بيخليه يشتري دلوقتي؟" },
@@ -69,7 +69,7 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "positioning", label: "التموضع", type: "longtext", question: "إيه التموضع المعتمد؟" },
     { key: "brand_promise", label: "وعد البراند", type: "text", question: "الوعد اللي بتقدر تنفذه دايمًا؟" },
     { key: "unique_mechanism", label: "الآلية الفريدة", type: "text", question: "إيه الآلية اللي بتخليك مختلف؟" },
-    { key: "personality", label: "شخصية البراند", type: "text", question: "شخصية البراند في ٣ صفات؟" },
+    { key: "personality", label: "شخصية البراند", type: "text", question: "شخصية البراند في 3 صفات؟" },
     { key: "archetype", label: "الأركيتايب", type: "text", question: "الأركيتايب؟" } ] },
   { key: "messaging", label: "الرسائل", fields: [
     { key: "core_message", label: "الرسالة الأساسية", type: "text", question: "الرسالة الأساسية؟" },
@@ -79,7 +79,7 @@ export const BRAND_BRAIN_SECTIONS: SectionDef[] = [
     { key: "tone", label: "نبرة الصوت", type: "text", question: "النبرة إيه؟" },
     { key: "vocabulary", label: "المفردات المسموحة", type: "longtext", question: "إيه المفردات المسموحة؟" },
     { key: "banned_words", label: "الكلمات الممنوعة", type: "longtext", question: "إيه الكلمات الممنوعة؟ (بتتحقق آليًا)" },
-    { key: "tagline", label: "الشعار", type: "text", question: "إيه الشعار اللي بيقعد في دماغ العميل؟ (٨ كلمات أو أقل)" },
+    { key: "tagline", label: "الشعار", type: "text", question: "إيه الشعار اللي بيقعد في دماغ العميل؟ (8 كلمات أو أقل)" },
     { key: "cta_library", label: "مكتبة النداءات (CTA)", type: "list", question: "إيه النداءات الجاهزة لكل قناة وكل مرحلة وعي؟", columns: [
       { key: "text", label: "نص النداء" }, { key: "channel", label: "القناة" },
       { key: "awareness", label: "مرحلة الوعي" }, { key: "when", label: "امتى تستخدمه" } ] },

@@ -42,8 +42,8 @@ export function reviewName(raw: string): string {
 /** What a review needs to be accepted. Kept here so the route and the form agree on one rule. */
 export function reviewProblems(input: { rating: number; body: string; orderNo: string; phone: string }): string[] {
   const problems: string[] = [];
-  if (!Number.isFinite(input.rating) || input.rating < 1 || input.rating > 5) problems.push("اختار تقييم من ١ لـ٥ نجوم.");
-  if (input.body.trim().length > 1200) problems.push("التقييم طويل — ١٢٠٠ حرف بحد أقصى.");
+  if (!Number.isFinite(input.rating) || input.rating < 1 || input.rating > 5) problems.push("اختار تقييم من 1 لـ5 نجوم.");
+  if (input.body.trim().length > 1200) problems.push("التقييم طويل — 1200 حرف بحد أقصى.");
   if (!input.orderNo.trim()) problems.push("رقم الأوردر مطلوب عشان نتأكد إنك اشتريت.");
   if (!/^0?1[0-9]{9}$/.test(input.phone.replace(/\s|-/g, ""))) problems.push("رقم الموبايل اللي طلبت بيه مطلوب.");
   return problems;

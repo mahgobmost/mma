@@ -110,7 +110,7 @@ export const STAGE_CONTRACT: Record<string, string[]> = {
     "المخرج لازم يحتوي، زيادة على العقد:",
     "- جملة تموضع واحدة، في سطر واحد.",
     "- المقياس اللي التموضع هيتقاس بيه: رقم أو مؤشر واضح — مش «زيادة الوعي».",
-    "- ٣ خطوات تنفيذ، كل خطوة بفعل ومسؤول ومخرَج.",
+    "- 3 خطوات تنفيذ، كل خطوة بفعل ومسؤول ومخرَج.",
     "- إيه اللي هيتبط بيه التموضع في المنتج أو الصفحة أو الكامبين.",
   ],
 };
@@ -180,22 +180,22 @@ for (const key of ["agent_14", "agent_15"]) {
 STAGE_CONTRACT["agent_11"] = [
   ...(STAGE_CONTRACT["agent_11"] ?? []),
   "لو كتبت audience.language أو audience.vocabulary: كل سطر جملة عميل بين تنصيصين «...» زي ما بيقولها بالحرف، ومفصولة بـ«·». وصف لكلامه مش جملة — والفحص بيرفضه.",
-  "messaging.tagline: سطر واحد، ٨ كلمات أو أقل، من غير رقم مش موجود في البراند برين. الشعار بيقعد في دماغ العميل مش بيشرح المنتج.",
-  "messaging.cta_library: ٦ نداءات على الأقل، سطر لكل نداء بأربع خانات مفصولة بـ«←»: نص النداء ← القناة ← مرحلة الوعي ← امتى تستخدمه. النداء بفعل في صيغة الأمر وبكلمة من audience.language.",
-  "messaging.faq: ٥ أسئلة على الأقل، سطر لكل سؤال بثلاث خانات مفصولة بـ«←»: السؤال ← الرد ← الاعتراض اللي بيغطيه. السؤال بكلام الجمهور مش بكلام الشركة، والرد من غير رقم أو وعد مش موجود في البراند برين.",
+  "messaging.tagline: سطر واحد، 8 كلمات أو أقل، من غير رقم مش موجود في البراند برين. الشعار بيقعد في دماغ العميل مش بيشرح المنتج.",
+  "messaging.cta_library: 6 نداءات على الأقل، سطر لكل نداء بأربع خانات مفصولة بـ«←»: نص النداء ← القناة ← مرحلة الوعي ← امتى تستخدمه. النداء بفعل في صيغة الأمر وبكلمة من audience.language.",
+  "messaging.faq: 5 أسئلة على الأقل، سطر لكل سؤال بثلاث خانات مفصولة بـ«←»: السؤال ← الرد ← الاعتراض اللي بيغطيه. السؤال بكلام الجمهور مش بكلام الشركة، والرد من غير رقم أو وعد مش موجود في البراند برين.",
 ];
 
 // One repeatable message: short, and in the words the audience actually uses.
 STAGE_CONTRACT["agent_13"] = [
   ...(STAGE_CONTRACT["agent_13"] ?? []),
-  "messaging.core_message: جملة واحدة، ١٥ كلمة أو أقل، وفيها كلمة واحدة على الأقل من audience.language بالحرف.",
+  "messaging.core_message: جملة واحدة، 15 كلمة أو أقل، وفيها كلمة واحدة على الأقل من audience.language بالحرف.",
 ];
 
 // A flow with no exit keeps messaging a customer forever, and a landing page may not invent
 // a number. Both fail the stage, so both are stated here.
 STAGE_CONTRACT["agent_19"] = [
   ...(STAGE_CONTRACT["agent_19"] ?? []),
-  "كل تدفق في recommendations سطر واحد فيه ٦ خانات مفصولة بـ«←»: التدفق ← المشغّل ← القناة ← النص ← شرط الخروج ← المقياس. تدفق من غير شرط خروج = مخرج مرفوض.",
+  "كل تدفق في recommendations سطر واحد فيه 6 خانات مفصولة بـ«←»: التدفق ← المشغّل ← القناة ← النص ← شرط الخروج ← المقياس. تدفق من غير شرط خروج = مخرج مرفوض.",
   "أي رقم في offers.page_copy أو offers.guarantees أو offers.objection_handling لازم يكون موجود في البراند برين. رقم مش موجود = مخرج مرفوض.",
 ];
 
@@ -205,7 +205,7 @@ STAGE_CONTRACT["agent_19"] = [
 // what to stop or continue today.
 STAGE_CONTRACT["agent_20"] = [
   ...(STAGE_CONTRACT["agent_20"] ?? []),
-  "كل سطر في recommendations فيه ٤ خانات مفصولة بـ«←»: الفعل ← الرقم اللي بنيت عليه ومصدره ← اللي هيحصل لو الرقم صح ← إمتى نحكم. سطر ناقص خانة = مخرج مرفوض.",
+  "كل سطر في recommendations فيه 4 خانات مفصولة بـ«←»: الفعل ← الرقم اللي بنيت عليه ومصدره ← اللي هيحصل لو الرقم صح ← إمتى نحكم. سطر ناقص خانة = مخرج مرفوض.",
   "الخانة التانية تسمّي المصدر بالاسم (البراند برين أو مرحلة قبلها) — «الأرقام بتقول» مش مصدر.",
   "لو مفيش أرقام حملات، recommendations تفضل أفعال بتتاخد قبل الأرقام (إيه اللي يتقاس من أول يوم). «نحتاج نجمع بيانات أكتر» لوحدها = مخرج مرفوض.",
 ];
@@ -291,7 +291,7 @@ export function stageViolations(
   // nothing to cite and invents a hook — which is exactly what it is told not to do.
   if (agentKey === "agent_14") {
     const hooks = output.recommendations.filter((r) => /H-\d{2}/.test(String(r)) && columns(String(r)) >= 4);
-    if (hooks.length < 3) out.push(`hook_library_missing: ${hooks.length} هوك مرقّم — المكتبة لازم ٣ على الأقل بالشكل H-NN ← النص ← النوع ← ليه بيوقف السكرول.`);
+    if (hooks.length < 3) out.push(`hook_library_missing: ${hooks.length} هوك مرقّم — المكتبة لازم 3 على الأقل بالشكل H-NN ← النص ← النوع ← ليه بيوقف السكرول.`);
   }
 
   // The messaging strategist's four deliverables. The spec names a tagline, a CTA library and an
@@ -310,14 +310,14 @@ export function stageViolations(
     if (!tagline) out.push("tagline_missing: مفيش messaging.tagline — الشعار سطر واحد بيقعد في دماغ العميل، والمرحلة دي مسؤولة عنه.");
     else {
       const words = tagline.split(/\s+/).filter(Boolean);
-      if (words.length > 8) out.push(`tagline_too_long: ${words.length} كلمة والحد ٨ — الشعار اللي محتاج شرح مش شعار.`);
+      if (words.length > 8) out.push(`tagline_too_long: ${words.length} كلمة والحد 8 — الشعار اللي محتاج شرح مش شعار.`);
     }
-    if (ctas.length < 6) out.push(`cta_library_short: ${ctas.length} نداء — المكتبة لازم ٦ على الأقل، والمرحلة دي اللي بتبنيها.`);
+    if (ctas.length < 6) out.push(`cta_library_short: ${ctas.length} نداء — المكتبة لازم 6 على الأقل، والمرحلة دي اللي بتبنيها.`);
     else {
       const thin = ctas.filter((row) => columns(row) < 3);
       if (thin.length) out.push(`cta_row_incomplete: ${thin.length} نداء مفيهوش القناة ومرحلة الوعي (${String(thin[0]).slice(0, 60)})`);
     }
-    if (faq.length < 5) out.push(`faq_short: ${faq.length} سؤال — لازم ٥ على الأقل، وإلا الاعتراضات مش مغطاة.`);
+    if (faq.length < 5) out.push(`faq_short: ${faq.length} سؤال — لازم 5 على الأقل، وإلا الاعتراضات مش مغطاة.`);
     else {
       const thin = faq.filter((row) => columns(row) < 2);
       if (thin.length) out.push(`faq_row_incomplete: ${thin.length} سؤال من غير رد (${String(thin[0]).slice(0, 60)})`);
@@ -329,7 +329,7 @@ export function stageViolations(
     const core = String(updateValue("messaging.core_message") ?? "").trim();
     if (core) {
       const words = core.split(/\s+/).filter(Boolean);
-      if (words.length > 15) out.push(`core_message_too_long: ${words.length} كلمة والحد ١٥.`);
+      if (words.length > 15) out.push(`core_message_too_long: ${words.length} كلمة والحد 15.`);
       const audienceWords = new Set([
         ...valueTokens(updateValue("audience.language")),
         ...valueTokens(brainValue("audience.language")),
@@ -409,7 +409,7 @@ export function stageViolations(
     const rows = output.recommendations.filter((r) => String(r).trim());
     const short = rows.filter((r) => (String(r).match(/←/g) ?? []).length < 3);
     if (!rows.length) out.push("analysis_no_recommendations: المرحلة دي لازم تقترح أفعال في recommendations.");
-    else if (short.length) out.push(`analysis_row_incomplete: ${short.length} سطر من ${rows.length} مش فيه ٤ خانات (الفعل ← الرقم ← الأثر ← إمتى نحكم) — ${String(short[0]).slice(0, 60)}`);
+    else if (short.length) out.push(`analysis_row_incomplete: ${short.length} سطر من ${rows.length} مش فيه 4 خانات (الفعل ← الرقم ← الأثر ← إمتى نحكم) — ${String(short[0]).slice(0, 60)}`);
     const dataOnly = rows.length > 0 && rows.every((r) => /(نجمع|نحتاج|محتاجين|جمع)\s*(بيانات|أرقام)/.test(String(r)));
     if (dataOnly) out.push("analysis_data_request_only: كل التوصيات «نجمع بيانات» — دي مش توصية، دي تأجيل.");
   }
@@ -475,14 +475,14 @@ export function stageViolations(
   if (agentKey === "agent_18") {
     const library = [/غالي/, /وقت/, /أهل/, /مهتم/, /واثق/, /الشحن/, /الجودة/, /منافس/];
     const covered = library.filter((r) => r.test(prose)).length;
-    if (covered < 4) out.push(`objections_thin: ${covered} اعتراضات من المكتبة الإلزامية (المطلوب ٤ على الأقل).`);
+    if (covered < 4) out.push(`objections_thin: ${covered} اعتراضات من المكتبة الإلزامية (المطلوب 4 على الأقل).`);
     if (!/الدفع عند الاستلام/.test(prose)) out.push("no_cod_script: سكربت تأكيد الدفع عند الاستلام مش موجود.");
   }
 
   // Stage 21: the QA officer returns a verdict and never a score — scoring is the judge's job.
   if (agentKey === "agent_21") {
     if (!HAS_VERDICT.test(prose)) out.push("qa_no_verdict: لازم «مفيش تعارض» أو تعارضات مسمّاة — وصف الدور مش نتيجة.");
-    if (/\d+\s*\/\s*10/.test(prose)) out.push("qa_scored_an_asset: ممنوع درجة من ١٠ لأي أصل — الدرجات مش شغل الـQA.");
+    if (/\d+\s*\/\s*10/.test(prose)) out.push("qa_scored_an_asset: ممنوع درجة من 10 لأي أصل — الدرجات مش شغل الـQA.");
   }
 
   // Stages 22, 23, 25 and 27: every line is a row with a fixed number of columns.
@@ -515,8 +515,8 @@ export function stageViolations(
   if (agentKey === "agent_25") {
     const scriptRows = lines.filter((l) => columns(String(l)) < 4);
     if (!lines.length) out.push("script_missing: مرحلة السكريبت لازم تطلع مشاهد في recommendations.");
-    else if (scriptRows.length) out.push(`script_row_incomplete: ${scriptRows.length} سطر من ${lines.length} مش فيه ٤ خانات (المشهد ← الثانية ← النص على الشاشة ← التعليق الصوتي).`);
-    if (!/ثانية|ثواني|٠–٣/.test(prose)) out.push("script_without_timing: مفيش توقيت بالثواني — السكريبت مش قابل للتصوير.");
+    else if (scriptRows.length) out.push(`script_row_incomplete: ${scriptRows.length} سطر من ${lines.length} مش فيه 4 خانات (المشهد ← الثانية ← النص على الشاشة ← التعليق الصوتي).`);
+    if (!/ثانية|ثواني|0–3/.test(prose)) out.push("script_without_timing: مفيش توقيت بالثواني — السكريبت مش قابل للتصوير.");
       if (!/H-\d{2}/.test(prose)) out.push("script_without_hook: مفيش هوك برقم من المكتبة (H-NN) — الهوك المخترع مرفوض.");
   }
 
@@ -607,7 +607,7 @@ const COPY_VOICE_RULES = [
   // One shape, said once. This line used to ask for a JSON object per row while the shared table
   // rule asked for cells separated by «|», so the stage obeyed one and failed the other run by run.
   "- كل توصية سطر واحد: سبع خانات مفصولة بـ«|» بالترتيب (الهوك | الجسم | الدليل | الطلب | القناة | الرحلة | الشكل)، وبعده الوسوم [قناة: …] [رحلة: …].",
-  "- مثال سطر كامل: بتدوري على هدية؟ | ساعة T Ultra بـ٦٩٩ بدل ١٣٠٠ | ضمان سنة واستبدال ١٤ يوم | اطلبيها دلوقتي | ميتا | واعي بالحل | إعلان قصير [قناة: ميتا] [رحلة: واعي بالحل]",
+  "- مثال سطر كامل: بتدوري على هدية؟ | ساعة T Ultra بـ699 بدل 1300 | ضمان سنة واستبدال 14 يوم | اطلبيها دلوقتي | ميتا | واعي بالحل | إعلان قصير [قناة: ميتا] [رحلة: واعي بالحل]",
 ];
 
 /**
@@ -653,7 +653,7 @@ export function artefactInstruction(agentKey: string): string[] {
     "المرحلة دي بتسلّم أرتيفاكت، مش وصف ليه:",
     `- ${quota.min} ${quota.unit} على الأقل في recommendations — كل سطر ${quota.cells} خانات مفصولة بـ«|».`,
     "- سطر بوصف زي «تم كتابة الإعلانات» مرفوض: العدد بيتعدّ، والوصف مش سطر.",
-    "- وممنوع تبدأ summary أو business_goal بـ«تم / فيما يلي / سيتم». ابدأ بالمخرج نفسه: «المصفوفة فيها ٢٠ خانة…» مش «تم إعداد المصفوفة».",
+    "- وممنوع تبدأ summary أو business_goal بـ«تم / فيما يلي / سيتم». ابدأ بالمخرج نفسه: «المصفوفة فيها 20 خانة…» مش «تم إعداد المصفوفة».",
     "- كل رقم أو ادعاء جوه أي سطر لازم يكون موجود في البراند برين أو في مخرج مرحلة سابقة، وإلا يتحط في missing_information.",
   ];
 }

@@ -100,7 +100,7 @@ export function flagProblems(input: { key: string; description?: string | null }
   const problems: FlagProblem[] = [];
   const key = (input.key ?? "").trim();
   if (!key) problems.push({ code: "key_missing", message: "العلم من غير مفتاح" });
-  else if (!/^[a-z][a-z0-9_.-]{2,40}$/.test(key)) problems.push({ code: "key_shape", message: "المفتاح لازم حروف صغيرة وأرقام ونقطة أو شرطة، من ٣ لـ٤١ حرف" });
+  else if (!/^[a-z][a-z0-9_.-]{2,40}$/.test(key)) problems.push({ code: "key_shape", message: "المفتاح لازم حروف صغيرة وأرقام ونقطة أو شرطة، من 3 لـ41 حرف" });
   if ((input.description ?? "").trim().length === 0) problems.push({ code: "description_missing", message: "العلم لازم وصف — من غير وصف محدش يعرف بيفتح إيه" });
   return problems;
 }

@@ -279,7 +279,7 @@ export const OVERRIDE_FIELDS: Array<{ key: string; label: string; kind: "colour"
   { key: "radius", label: "استدارة الكروت (px)", kind: "number" },
   { key: "h1Size", label: "حجم العنوان الكبير (px)", kind: "number" },
   { key: "bodySize", label: "حجم النص (px)", kind: "number" },
-  { key: "btnRadius", label: "استدارة الزرار (px)", kind: "number", hint: "٩٩٩ = زرار دائري" },
+  { key: "btnRadius", label: "استدارة الزرار (px)", kind: "number", hint: "999 = زرار دائري" },
   { key: "gridMin", label: "أقل عرض لكارت منتج (px)", kind: "number" },
   { key: "font", label: "الخط", kind: "text", hint: "اسم خط أو قايمة خطوط CSS" },
 ];

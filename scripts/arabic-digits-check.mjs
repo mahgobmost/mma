@@ -12,7 +12,17 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOTS = ["app", "components", "lib"];
+// The converter holds these characters to turn them into Latin, and a test or a fixture is not a
+// screen: neither is a place this rule should reach.
 const ALLOWED = new Set(["lib/text/digits.ts"]);
+const NOT_A_SCREEN = (file) => /\.test\.(ts|tsx)$/.test(file) || /^lib\/runs\/fixtures\.ts$/.test(file);
+// Code that reads Arabic-Indic digits has to spell them out: these detect or normalise a shopper's
+// own typing, so the characters are the subject, not the label.
+const DETECTS_INPUT = new Set([
+  "lib/brand/autofill.ts", "lib/brand/inputs.ts", "lib/copy/guard.ts", "lib/corpus/index.ts",
+  "lib/landing/slug.ts", "lib/plan/plan.ts", "lib/runs/proposals.ts", "lib/runs/tagging.ts", "lib/store/track.ts",
+  "lib/landing/datetime.ts", "lib/landing/render-options.ts",
+]);
 const strict = process.argv.includes("--strict");
 
 const files = [];
@@ -21,7 +31,7 @@ const walk = (dir) => {
     if (name === "node_modules" || name === ".next") continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) walk(path);
-    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name)) files.push(path);
+    else if (/\.(ts|tsx)$/.test(name)) files.push(path);
   }
 };
 for (const root of ROOTS) walk(root);
@@ -30,7 +40,7 @@ const ARABIC_INDIC = /[\u0660-\u0669]/;
 const findings = [];
 
 for (const file of files) {
-  if (ALLOWED.has(file)) continue;
+  if (ALLOWED.has(file) || NOT_A_SCREEN(file) || DETECTS_INPUT.has(file)) continue;
   const lines = readFileSync(file, "utf8").split("\n");
   lines.forEach((line, index) => {
     if (!ARABIC_INDIC.test(line)) return;

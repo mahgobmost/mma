@@ -58,13 +58,13 @@ export type ReportSection = { key: string; title: string; stages: number[] };
  * work is dropped from the report and none is printed twice.
  */
 export const SECTIONS: ReportSection[] = [
-  { key: "market", title: "١. بحث السوق والجمهور", stages: [8, 9] },
-  { key: "brand", title: "٢. استراتيجية البراند", stages: [10] },
-  { key: "positioning", title: "٣. البوزيشنينج والرسائل", stages: [11] },
-  { key: "comms", title: "٤. استراتيجية التواصل", stages: [12] },
-  { key: "content", title: "٥. استراتيجية المحتوى", stages: [13] },
-  { key: "creative", title: "٦. استراتيجية الكرياتيف", stages: [14, 15] },
-  { key: "distribution", title: "٧. التوزيع", stages: [16, 18, 19] },
+  { key: "market", title: "1. بحث السوق والجمهور", stages: [8, 9] },
+  { key: "brand", title: "2. استراتيجية البراند", stages: [10] },
+  { key: "positioning", title: "3. البوزيشنينج والرسائل", stages: [11] },
+  { key: "comms", title: "4. استراتيجية التواصل", stages: [12] },
+  { key: "content", title: "5. استراتيجية المحتوى", stages: [13] },
+  { key: "creative", title: "6. استراتيجية الكرياتيف", stages: [14, 15] },
+  { key: "distribution", title: "7. التوزيع", stages: [16, 18, 19] },
   { key: "offer", title: "ملحق أ — العرض والتحويل", stages: [27, 17] },
   { key: "measure", title: "ملحق ب — القياس والجودة", stages: [20, 21, 22] },
   { key: "management", title: "ملحق ج — الإدارة والمراجعة", stages: [23, 24, 25, 26] },

@@ -73,7 +73,7 @@ export type SlugProblem = { ok: false; message: string } | { ok: true; slug: str
 export function checkSlug(input: string): SlugProblem {
   const slug = slugify(input);
   if (!slug) return { ok: false, message: "اللينك لازم يكون فيه حروف أو أرقام." };
-  if (slug.length < 3) return { ok: false, message: "اللينك قصير أوي — ٣ حروف على الأقل." };
+  if (slug.length < 3) return { ok: false, message: "اللينك قصير أوي — 3 حروف على الأقل." };
   if (RESERVED.has(slug)) return { ok: false, message: `«${slug}» محجوز للتطبيق نفسه — اختاري غيره.` };
   return { ok: true, slug };
 }

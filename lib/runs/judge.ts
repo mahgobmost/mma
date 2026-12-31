@@ -36,7 +36,7 @@ export type JudgeResult =
 export function judgeInstruction(profile: RubricProfile): string {
   const lines = profile.dimensions.map((d, i) => {
     const dim = DIMENSIONS[d.key];
-    return `${i + 1}) ${dim.ar} (${dim.key}) — وزنه ${d.weight} من ١٠٠\n   - 9-10 لما: ${dim.earns}\n   - بينزل لما: ${dim.loses}`;
+    return `${i + 1}) ${dim.ar} (${dim.key}) — وزنه ${d.weight} من 100\n   - 9-10 لما: ${dim.earns}\n   - بينزل لما: ${dim.loses}`;
   });
   const shape = profile.dimensions.map((d) => `"${d.key}":0`).join(",");
   return [

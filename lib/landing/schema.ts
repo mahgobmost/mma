@@ -32,10 +32,10 @@ export const GROUPS: Array<{ key: string; label: string; note?: string }> = [
   { key: "colors", label: "الألوان", note: "باليت جاهز أو اختيار حر — أي تباين أقل من 4.5:1 يترفض" },
   { key: "hero", label: "الهيرو والصور", note: "شكل أول شاشة وشكل الجاليري" },
   { key: "text", label: "نصوص الصفحة", note: "كل كلمة ظاهرة على الصفحة من هنا — اكتبي براحتك، والمعاينة بتتغير فورًا. أي خانة تسيبيها فاضية بتفضل بنص الصفحة الأصلي" },
-  { key: "content", label: "الكوبي", note: "٦ نسخ لكل مكان، كلها من حقائق المنتج" },
-  { key: "sections", label: "الأقسام والترتيب", note: "٨ ترتيبات جاهزة + ترتيب حر" },
+  { key: "content", label: "الكوبي", note: "6 نسخ لكل مكان، كلها من حقائق المنتج" },
+  { key: "sections", label: "الأقسام والترتيب", note: "8 ترتيبات جاهزة + ترتيب حر" },
   { key: "blocks", label: "أشكال الأقسام", note: "المميزات · الدليل · الأسئلة · CTA · الفوتر" },
-  { key: "checkout", label: "الفورم والدفع", note: "٤ أشكال، ٤ حقول كحد أقصى، دفع عند الاستلام" },
+  { key: "checkout", label: "الفورم والدفع", note: "4 أشكال، 4 حقول كحد أقصى، دفع عند الاستلام" },
   { key: "buttons", label: "الأزرار", note: "المقاس والحواف واللون والنص" },
   { key: "policy", label: "السياسات", note: "المحتوى من حقائق مؤكدة بس" },
   { key: "code", label: "كود مخصص", note: "CSS للصفحة أو لسكشن واحد — معزول ومأمّن، وبيتطبق بعد ستايل الصفحة فبيغلب" },
@@ -100,7 +100,7 @@ const TYPE_RHYTHM: Field[] = [
 const LAYOUT_FIELDS: Field[] = [
   { key: "containerWidth", label: "عرض الحاوية", group: "sections", type: "range", min: 720, max: 1280, step: 20, unit: "px", value: 1000 },
   { key: "heroAlign", label: "محاذاة نص الهيرو", group: "hero", type: "select", options: [{ value: "right", label: "يمين" }, { value: "center", label: "وسط" }], value: "right" },
-  { key: "featuresColumns", label: "أعمدة المميزات", group: "blocks", type: "select", options: [{ value: "2", label: "عمودين" }, { value: "3", label: "٣ أعمدة" }], value: "2" },
+  { key: "featuresColumns", label: "أعمدة المميزات", group: "blocks", type: "select", options: [{ value: "2", label: "عمودين" }, { value: "3", label: "3 أعمدة" }], value: "2" },
   { key: "showBadge", label: "إظهار شارة الخصم", group: "blocks", type: "toggle", value: true },
   { key: "showWasPrice", label: "إظهار السعر المشطوب", group: "hero", type: "toggle", value: true },
   { key: "showTrustLine", label: "إظهار سطر الثقة تحت الهيرو", group: "hero", type: "toggle", value: true },
@@ -183,7 +183,7 @@ export const FIELDS: Field[] = [
   // الهيرو والصور
   { key: "hero", label: "شكل الهيرو", group: "hero", type: "select", options: heroOptions, value: "full" },
   { key: "gallery", label: "شكل الصور", group: "hero", type: "select", options: galleryOptions, value: "thumbs" },
-  { key: "heroImage", label: "الصورة اللي تبدأ بيها", group: "hero", type: "range", min: 0, max: 4, step: 1, unit: "صورة", value: 0, help: "١ = أول صورة من صور المنتج" },
+  { key: "heroImage", label: "الصورة اللي تبدأ بيها", group: "hero", type: "range", min: 0, max: 4, step: 1, unit: "صورة", value: 0, help: "1 = أول صورة من صور المنتج" },
   { key: "showRating", label: "إظهار التقييم", group: "hero", type: "toggle", value: true },
   // The clip: a link the merchant owns and a still for the first frame. Empty means no section, not
   // an empty player — a video nobody chose is worse than no video.
@@ -203,20 +203,20 @@ export const FIELDS: Field[] = [
   { key: "t_headline", label: "العنوان الرئيسي (الهيدلاين)", group: "text", type: "text", value: "" },
   { key: "t_subhead", label: "السطر الفرعي تحت العنوان", group: "text", type: "text", value: "" },
   { key: "t_cta", label: "نص الزرار", group: "text", type: "text", value: "" },
-  { key: "t_b1", label: "ميزة ١", group: "text", type: "text", value: "" },
-  { key: "t_b2", label: "ميزة ٢", group: "text", type: "text", value: "" },
-  { key: "t_b3", label: "ميزة ٣", group: "text", type: "text", value: "" },
-  { key: "t_b4", label: "ميزة ٤", group: "text", type: "text", value: "" },
-  { key: "t_b5", label: "ميزة ٥", group: "text", type: "text", value: "" },
-  { key: "t_b6", label: "ميزة ٦", group: "text", type: "text", value: "" },
-  { key: "t_faq1q", label: "سؤال ١", group: "text", type: "text", value: "" },
-  { key: "t_faq1a", label: "جواب ١", group: "text", type: "text", value: "" },
-  { key: "t_faq2q", label: "سؤال ٢", group: "text", type: "text", value: "" },
-  { key: "t_faq2a", label: "جواب ٢", group: "text", type: "text", value: "" },
-  { key: "t_faq3q", label: "سؤال ٣", group: "text", type: "text", value: "" },
-  { key: "t_faq3a", label: "جواب ٣", group: "text", type: "text", value: "" },
-  { key: "t_faq4q", label: "سؤال ٤", group: "text", type: "text", value: "" },
-  { key: "t_faq4a", label: "جواب ٤", group: "text", type: "text", value: "" },
+  { key: "t_b1", label: "ميزة 1", group: "text", type: "text", value: "" },
+  { key: "t_b2", label: "ميزة 2", group: "text", type: "text", value: "" },
+  { key: "t_b3", label: "ميزة 3", group: "text", type: "text", value: "" },
+  { key: "t_b4", label: "ميزة 4", group: "text", type: "text", value: "" },
+  { key: "t_b5", label: "ميزة 5", group: "text", type: "text", value: "" },
+  { key: "t_b6", label: "ميزة 6", group: "text", type: "text", value: "" },
+  { key: "t_faq1q", label: "سؤال 1", group: "text", type: "text", value: "" },
+  { key: "t_faq1a", label: "جواب 1", group: "text", type: "text", value: "" },
+  { key: "t_faq2q", label: "سؤال 2", group: "text", type: "text", value: "" },
+  { key: "t_faq2a", label: "جواب 2", group: "text", type: "text", value: "" },
+  { key: "t_faq3q", label: "سؤال 3", group: "text", type: "text", value: "" },
+  { key: "t_faq3a", label: "جواب 3", group: "text", type: "text", value: "" },
+  { key: "t_faq4q", label: "سؤال 4", group: "text", type: "text", value: "" },
+  { key: "t_faq4a", label: "جواب 4", group: "text", type: "text", value: "" },
   { key: "t_closing", label: "سطر الإغلاق قبل الفوتر", group: "text", type: "text", value: "" },
   // The line under the quantity field when the product has nothing left. The renderer already prints
   // it (`T("form.sold_out") || "مش متاح دلوقتي"`), but it had no field, so the merchant could see the
@@ -280,7 +280,7 @@ export const FIELDS: Field[] = [
 
   // الفورم
   { key: "checkout", label: "شكل التشيك أوت", group: "checkout", type: "select", options: checkoutOptions, value: "one" },
-  { key: "askAddress", label: "اطلب العنوان", group: "checkout", type: "toggle", value: true, help: "الفورم ٤ حقول كحد أقصى — لو قفلت العنوان يبقى ٣" },
+  { key: "askAddress", label: "اطلب العنوان", group: "checkout", type: "toggle", value: true, help: "الفورم 4 حقول كحد أقصى — لو قفلت العنوان يبقى 3" },
 
   // الأزرار
   { key: "buttonSize", label: "مقاس الزرار", group: "buttons", type: "select", options: [{ value: "md", label: "متوسط" }, { value: "lg", label: "كبير" }, { value: "xl", label: "أكبر" }], value: "lg" },
