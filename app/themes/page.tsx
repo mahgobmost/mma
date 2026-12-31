@@ -432,6 +432,14 @@ export default function ThemesPage() {
               return (
                 <li
                   key={id}
+                  // What the screen is looking at, readable by a person, a test and a screen reader: the
+                  // gallery had no marker at all, so «الحالي» and «المختار» could only be told apart by
+                  // reading a button's word — and a merchant who opened the customiser from the wrong card
+                  // edited one theme while her shop wore another.
+                  data-theme-id={id}
+                  data-active={active ? "true" : "false"}
+                  data-selected={chosen === id ? "true" : "false"}
+                  aria-current={active ? "true" : undefined}
                   // A press on the picture selects the theme; applying has its own button. A picture that
                   // repaints a whole storefront on a stray tap is the press the merchant did not mean, and
                   // it used to be the same press as «استخدمي الثيم ده».
@@ -444,13 +452,23 @@ export default function ThemesPage() {
                     // browser is free to block, and the one the merchant can middle-click or copy.
                     setChosen(id);
                   }}
-                  style={{ background: "var(--surface-card)", border: `1px solid ${active ? theme.accent : "var(--border-hair)"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none", cursor: active ? "default" : "pointer" }}
+                  style={{
+                    background: "var(--surface-card)",
+                    // Three states, three looks: the one the shop wears, the one being edited, and the
+                    // rest. They were one look with one word on a button.
+                    border: `1px solid ${chosen === id ? theme.accent : active ? theme.accent : "var(--border-hair)"}`,
+                    borderRadius: 12,
+                    overflow: "hidden",
+                    boxShadow: chosen === id ? `0 0 0 3px ${theme.accent}33` : active ? `0 0 0 2px ${theme.accent}22` : "none",
+                    cursor: active ? "default" : "pointer",
+                  }}
                 >
                   <ThemePreview theme={theme} brand={brand} headline={page?.headline ?? null} products={previewProducts} />
                   <div style={{ padding: "12px 14px 14px", display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                       <strong style={{ fontSize: 15 }}>{theme.name}</strong>
                       {active ? <span style={{ fontSize: 11, fontWeight: 800, color: theme.accent, border: `1px solid ${theme.accent}`, borderRadius: 999, padding: "2px 8px" }}>المستخدم دلوقتي</span> : null}
+                      {!active && chosen === id ? <span style={{ fontSize: 11, fontWeight: 800, color: "var(--text-secondary)", border: "1px solid var(--border-hair)", borderRadius: 999, padding: "2px 8px" }}>بتراجعي ده</span> : null}
                     </div>
                     <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.7 }}>{theme.note}</p>
                     {/* The real store in this theme, before anything is applied. The card above is a

@@ -156,7 +156,7 @@ export default function ThemeEditor(p: Props) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <select value={p.value.theme} onChange={(e) => p.onChange({ theme: e.target.value, overrides: {} })}
           style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)" }}>
-          {p.order.map((id) => <option key={id} value={id}>{p.presets[id]?.name ?? id}</option>)}
+          {[...new Set([p.value.theme, ...p.order])].map((id) => <option key={id} value={id}>{p.presets[id]?.name ?? id}</option>)}
         </select>
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{dirty ? `${dirty} تعديل` : "مفيش تعديلات"}</span>
         <span style={{ flex: 1 }} />
