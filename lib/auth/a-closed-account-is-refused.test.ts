@@ -57,8 +57,29 @@ describe("الحارس المركزي للحساب المقفول", () => {
   });
 });
 
-describe("حذف الحساب بيقفل الدخول مش الفواتير", () => {
-  const sql = read("supabase/migrations/0192_delete_my_account.sql");
+describe("حذف الحساب بيعمّي الهوية مش الفواتير", () => {
+  // `0194` is the live definition: it replaces `0192`'s function, and it is the one that has to anonymise.
+  const sql = read("supabase/migrations/0194_anonymize_account.sql");
+
+  it("بيحوّل الإيميل لعنوان ميت وبيفكّ حجزه", () => {
+    expect(sql).toContain("closed+' || v_uid::text || '@invalid.local'");
+    expect(sql).toContain("encrypted_password = ''");
+  });
+
+  it("بينضّف identities وبيمسح رقم التليفون", () => {
+    expect(sql).toContain("delete from auth.identities where user_id = v_uid");
+    expect(sql).toContain("phone = null");
+  });
+
+  it("بيمسح اسم المساحة والمؤسسة", () => {
+    expect(sql).toContain("set name = 'مساحة مقفولة'");
+    expect(sql).toContain("set name = 'مؤسسة مقفولة'");
+  });
+
+  it("الصف وaccount_closure بيفضلوا", () => {
+    expect(sql).toContain("insert into public.account_closure (user_id) values (v_uid)");
+    expect(sql).not.toContain("delete from auth.users");
+  });
 
   it("بيحظر صف الدخول وبيمسح الجلسات فورًا", () => {
     expect(sql).toContain("banned_until = 'infinity'");

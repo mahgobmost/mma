@@ -234,7 +234,21 @@ export async function GET(request: Request) {
   const page = read.data as { workspace_id?: string; body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null;
   const sb = session;
   const body = page?.body;
-  if (!body?.slots || !body?.facts) return new Response("source page not found", { status: 404 });
+  // A preview is built from the page's own words and numbers. A row that has neither is not a broken link —
+  // it is a page that was never written by the builder (a store page, or an older row), and «source page not
+  // found» in English told the merchant nothing about what to do. The sentence names the next step.
+  if (!body?.slots) {
+    return new Response("الصفحة دي مش متولّدة من المحرر — مفيش نسخة تتفرج عليها. اعمل صفحة لاندنج من المحرر الأول، وبعدها القوالب هتفتح.", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+  if (!body?.facts) {
+    return new Response("الصفحة دي مالهاش أرقام مسجّلة (السعر والمواصفات) — اكتبها في البراند برين الأول، وبعدها المعاينة تفتح.", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
 
   // The shipping table the form will show. The preview is opened by anyone holding the page id, so it
   // is read with the same server-side reader as the page itself — a preview must not disagree with the

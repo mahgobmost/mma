@@ -98,7 +98,16 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
       }
       const res = await fetch(templateUrl(template), { headers: { authorization: `Bearer ${token}` } });
       if (!res.ok) {
-        setDraftError(res.status === 401 ? "الجلسة خلصت — سجّل دخول تاني وهتفتح المعاينة." : `المعاينة مافتحتش (${res.status}).`);
+        // The route's own sentence is Arabic and names the next step («اعمل صفحة لاندنج الأول»), so it is
+        // what the panel says. A bare «(404)» told the merchant the number of the failure and nothing else.
+        const said = (await res.text()).trim();
+        setDraftError(
+          res.status === 401
+            ? "الجلسة خلصت — سجّل دخول تاني وهتفتح المعاينة."
+            : said && /[\u0600-\u06FF]/.test(said)
+              ? said
+              : `المعاينة مافتحتش (${res.status}) — جرّب تحديث الصفحة، ولو اتكرر كلّمنا.`,
+        );
         return null;
       }
       const html = await res.text();
@@ -233,8 +242,15 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
               </div>
               <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{`${template.style} · المرجع: ${template.doc.reference}`}</p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 390 }); void loadDraft(template); }}>معاينة 390</Button>
-                <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 1440 }); void loadDraft(template); }}>معاينة 1440</Button>
+                {/* A preview button that answers «مافتحتش» for every template is a button that does not work.
+                    When the panel has already learned the page cannot be previewed, it stops offering it and
+                    says what to do instead. */}
+                {page ? (
+                  <>
+                    <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 390 }); void loadDraft(template); }}>معاينة 390</Button>
+                    <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 1440 }); void loadDraft(template); }}>معاينة 1440</Button>
+                  </>
+                ) : null}
                 <Button size="sm" loading={applying === template.id} onClick={() => void applyTemplate(template)}>ابدأ من القالب</Button>
               </div>
             </li>

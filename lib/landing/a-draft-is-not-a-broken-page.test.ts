@@ -24,3 +24,21 @@ describe("المسودة بتقول إنها مسودة", () => {
     expect(screen).toContain("srcDoc={row.body.html}");
   });
 });
+
+describe("معاينة القوالب", () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+
+  it("الراوت بيقول إيه اللي يعمله المستخدم بدل «source page not found»", () => {
+    const route = read("app/api/landing/preview/route.ts");
+    expect(route).not.toContain('"source page not found"');
+    expect(route).toContain("اعمل صفحة لاندنج من المحرر الأول");
+    expect(route).toContain("مالهاش أرقام مسجّلة");
+  });
+
+  it("اللوحة بتعرض جملة الراوت العربي مش رقم الخطأ", () => {
+    const panel = read("components/landing-templates.tsx");
+    expect(panel).toContain("said && /[\\u0600-\\u06FF]/.test(said)");
+    // وزرار معاينة مش شغال مابيتعرضش.
+    expect(panel).toContain("{page ? (");
+  });
+});
