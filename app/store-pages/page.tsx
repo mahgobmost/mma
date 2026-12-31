@@ -123,9 +123,17 @@ export default function StorePagesScreen() {
         description="«من نحن» و«تواصل» والسياسات، بالكلمات اللي تكتبيها أو بالنص الافتراضي المبني على بيانات المتجر نفسها."
         actions={
           <>
-            <Button onClick={() => void save()} disabled={busy || !page} loading={busy}>
+            {/* A closed button with no reason is a button the merchant presses for a while and then
+                gives up on. When there is no store page to save on, the header says so. */}
+            <Button
+              onClick={() => void save()}
+              disabled={busy || !page}
+              loading={busy}
+              title={page ? undefined : "مفيش صفحة متجر تنحفظ — اعملي المتجر الأول"}
+            >
               {busy ? "بيحفظ…" : "احفظي الصفحات"}
             </Button>
+            {!page ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>مفيش صفحة متجر تنحفظ عليها — اعملي المتجر الأول.</span> : null}
             {note ? <Badge tone={note.startsWith("الحفظ فشل") ? "error" : "success"}>{note}</Badge> : null}
             {slug ? (
               <a href={`/s/${slug}/pages/about`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-13)", fontWeight: 600, textDecoration: "none" }}>

@@ -64,7 +64,10 @@ export default function ThemesPage() {
   // «viewer», the button said «إنشاء متجر للمالك بس», and the one person allowed to make the shop was
   // locked out of the screen that makes it. Permission derived from the thing it guards.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-  const { canManage, loading: roleLoading } = useTeamRole(workspaceId);
+  const { canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
+  // The sentence that explains a closed button. It sits under the button, not in its tooltip: a phone
+  // never shows a tooltip, and «زرار شكله شغال ومابيعملش حاجة» is worse than a closed one.
+  const createWhy = roleMessage ?? "إنشاء متجر للمالك بس — المحرر بيشتغل على المنتجات والصفحات والأوردرات.";
 
   useEffect(() => {
     // A message left by the reload that followed «اعملي متجرك».
@@ -391,7 +394,7 @@ export default function ThemesPage() {
                   <Button
                     loading={creating}
                     disabled={roleLoading || !canManage}
-                    title={roleLoading ? "بنتأكد من صلاحيتك…" : canManage ? undefined : "إنشاء متجر للمالك بس."}
+                    title={canManage ? undefined : createWhy}
                     onClick={() => void createStore()}
                   >
                     اعملي متجرك
@@ -400,6 +403,9 @@ export default function ThemesPage() {
                 </div>
               }
             />
+            {!canManage ? (
+              <p style={{ margin: "8px 0 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{createWhy}</p>
+            ) : null}
           </Card>
         ) : null}
         {note ? <Banner tone={note.startsWith("الحفظ فشل") || note.startsWith("القالب ماتطبقش") || note.startsWith("قراية") ? "error" : "success"}>{note}</Banner> : null}

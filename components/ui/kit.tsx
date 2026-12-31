@@ -78,6 +78,9 @@ export function Button({
       aria-busy={loading || undefined}
       style={{
         ...skin[kind],
+        // A disabled button that keeps its accent colour reads as a working button: the merchant presses
+        // it, nothing happens, and the only explanation was a tooltip a phone never shows. Off is grey.
+        ...(off ? { background: t.sunken, color: t.muted, border: `1px solid ${t.line}` } : {}),
         fontFamily: font,
         fontSize: size === "sm" ? "var(--text-13)" : "var(--text-sm)",
         fontWeight: "var(--weight-strong)" as unknown as number,
@@ -90,7 +93,7 @@ export function Button({
         justifyContent: "center",
         gap: 8,
         cursor: off ? "not-allowed" : "pointer",
-        opacity: off ? 0.55 : 1,
+        opacity: 1,
         transition: "background 150ms ease, opacity 150ms ease, border-color 150ms ease",
       }}
       onMouseEnter={(event) => {
