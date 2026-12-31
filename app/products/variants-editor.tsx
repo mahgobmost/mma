@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
+import { parseMoney } from "@/lib/store/price";
 
 type Variant = {
   id: string;
@@ -34,11 +35,11 @@ type Draft = Variant & { isNew?: boolean; removed?: boolean };
 const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "8px 10px", fontSize: 14 };
 const SMALL: CSSProperties = { background: "none", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "4px 8px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151" };
 
+/** One guard for every number on this screen: «1,200» is 1200, not 1. */
 const numOrNull = (value: string): number | null => {
-  const clean = value.trim().replace(/[0-9]/g, (digit) => String("0123456789".indexOf(digit)));
-  if (!clean) return null;
-  const parsed = Number(clean);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  if (!value.trim()) return null;
+  const parsed = parseMoney(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
 };
 
 export default function VariantsEditor({ productId, workspaceId, productPrice }: { productId: string; workspaceId: string; productPrice: number | null }) {

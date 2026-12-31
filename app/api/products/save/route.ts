@@ -16,6 +16,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
+import { parseMoney } from "@/lib/store/price";
 import { sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "./workspace";
@@ -58,24 +59,24 @@ function latinDigits(value: string): string {
   });
 }
 
-/** A price as money: a real amount, or null for «not stated». "bad" is a number we refuse. */
+/**
+ * A price as money: a real amount, or null for «not stated». "bad" is a number we refuse.
+ * The parsing itself is `parseMoney` — one guard for every numeric field, so a price typed as «1,200»
+ * cannot read as 1 here while it reads as 1200 on another screen.
+ */
 function money(value: unknown): number | null | "bad" {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value !== "number" && typeof value !== "string") return "bad";
-  const raw = latinDigits(String(value)).replace(/[,\s]/g, "");
-  if (!raw) return null;
-  const amount = Number(raw);
-  if (!Number.isFinite(amount) || amount < 0) return "bad";
-  return Math.round(amount * 100) / 100;
+  const amount = parseMoney(value);
+  if (amount === null || amount < 0) return "bad";
+  return amount;
 }
 
 /** A threshold typed by a person: a whole count of zero or more, or null for «no alert». */
 function count(value: unknown): number | null | "bad" {
   if (value === null || value === undefined || value === "") return null;
-  const raw = latinDigits(String(value)).trim();
-  if (!raw) return null;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || parsed < 0 || !Number.isInteger(parsed)) return "bad";
+  const parsed = parseMoney(value);
+  if (parsed === null || parsed < 0 || !Number.isInteger(parsed)) return "bad";
   return parsed;
 }
 

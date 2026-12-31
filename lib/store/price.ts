@@ -8,6 +8,50 @@ export type StoreFacts = {
   rating?: { value: number; count: number } | null;
 };
 
+/**
+ * A money amount, from any of the ways a person or a page writes one.
+ *
+ * The bug this replaces: the offers regex captured `[\d.]+`, so `"price": "1,200"` matched `1` and a
+ * 1200-pound product was written to the catalogue as 1 pound. A shop selling at a hundredth of its price
+ * is not a display problem.
+ *
+ * One guard for every numeric field — price, sale price, cost, quantity, shipping, discount — because
+ * five hand-rolled `Number(...)` calls drift, and the one that drifts is the one that costs money.
+ * Accepts `1200`, `1,200`, `1.200`, `1 200`, `١٢٠٠`, `1,200.50`, `1.200,50`, with or without a currency
+ * word. Returns null for anything that is not an amount, and never a guess.
+ */
+export function parseMoney(raw: unknown): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) ? Math.round(raw * 100) / 100 : null;
+  if (typeof raw !== "string") return null;
+  // Arabic-Indic and Persian digits, and the Arabic thousands/decimal marks.
+  const latin = raw
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[\u066B]/g, ".")
+    .replace(/[\u066C]/g, ",");
+  // Currency words and spaces go; a minus sign is kept so the caller can refuse it by name.
+  const stripped = latin.replace(/(?:ج\.م|جنيه|EGP|egp|\u00A0)/g, " ").replace(/\s+/g, "");
+  const match = /^-?[\d.,]+$/.exec(stripped);
+  if (!match) return null;
+  let text = stripped;
+  const lastComma = text.lastIndexOf(",");
+  const lastDot = text.lastIndexOf(".");
+  if (lastComma >= 0 && lastDot >= 0) {
+    // Whichever comes last is the decimal mark; the other one groups thousands.
+    if (lastComma > lastDot) text = text.replace(/\./g, "").replace(",", ".");
+    else text = text.replace(/,/g, "");
+  } else if (lastComma >= 0) {
+    // `1,200` groups; `12,50` is a decimal comma. Three digits after the mark, and nothing else after
+    // it, is the only shape a thousands group can take.
+    text = /,\d{3}$/.test(text) && text.indexOf(",") === text.length - 4 ? text.replace(/,/g, "") : text.replace(",", ".");
+  } else if (lastDot >= 0) {
+    // `1.200` groups thousands; `1.2` and `649.00` are decimals.
+    text = /\.\d{3}$/.test(text) && text.indexOf(".") === text.length - 4 ? text.replace(/\./g, "") : text;
+  }
+  const value = Number(text);
+  return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;
+}
+
 function textOf(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -24,8 +68,8 @@ export function parseStorePage(html: string): StoreFacts {
   // What the page ends up showing: the store's own script rewrites the displayed number after load,
   // and the structured data it publishes carries that same number. So the offers block is the
   // rendered truth; the raw text is only a fallback.
-  const offer = html.match(/"price"\s*:\s*"?([\d.]+)"?/);
-  const high = html.match(/"priceSpecification"[^}]*"price"\s*:\s*"?([\d.]+)"?/) || html.match(/"compareAtPrice"\s*:\s*"?([\d.]+)"?/);
+  const offer = html.match(/"price"\s*:\s*"?([\d.,]+)"?/);
+  const high = html.match(/"priceSpecification"[^}]*"price"\s*:\s*"?([\d.,]+)"?/) || html.match(/"compareAtPrice"\s*:\s*"?([\d.,]+)"?/);
   const ratingValue = html.match(/"ratingValue"\s*:\s*"?([\d.]+)"?/);
   const reviewCount = html.match(/"reviewCount"\s*:\s*"?([\d]+)"?/);
   // The page as the customer reads it wins over the page's own structured data. On this store the two
@@ -49,13 +93,13 @@ export function parseStorePage(html: string): StoreFacts {
   // the price of a hidden product shown elsewhere on the page, while the offers block said 699 —
   // and 699 is what the dashboard and the visitor's page both charge. So the structured offer wins,
   // and the text pair is only the fallback for a page that publishes no offers block.
-  if (offer) out.price = Number(offer[1]);
-  if (high) out.wasPrice = Number(high[1]);
+  if (offer) out.price = parseMoney(offer[1]) ?? undefined;
+  if (high) out.wasPrice = parseMoney(high[1]) ?? undefined;
 
   if (out.price === undefined) {
     const prices = [...text.matchAll(/([\d][\d,\.]{1,12})\s*(?:ج\.م|EGP|جنيه)/g)]
-      .map((m) => Number(m[1]!.replace(/,/g, "")))
-      .filter((n) => Number.isFinite(n) && n > 0);
+      .map((m) => parseMoney(m[1]))
+      .filter((n): n is number => n !== null && n > 0);
     if (prices.length >= 2) {
       out.price = Math.min(prices[0]!, prices[1]!);
       if (out.wasPrice === undefined) out.wasPrice = Math.max(prices[0]!, prices[1]!);

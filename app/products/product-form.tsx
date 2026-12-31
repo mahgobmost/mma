@@ -8,6 +8,7 @@
 // The photo goes to the workspace's own storage folder first and comes back as a URL, so the product
 // row holds a link that opens, not a file that only this browser can see.
 import { useEffect, useRef, useState } from "react";
+import { parseMoney } from "@/lib/store/price";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace } from "@/lib/workspaces/active";
@@ -152,7 +153,7 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: tracked && stock.trim() !== "" ? Number(stock) : null },
+          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: tracked && stock.trim() !== "" ? parseMoney(stock) : null },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };

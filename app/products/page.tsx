@@ -17,6 +17,7 @@ import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { egp } from "../../lib/store/money";
+import { parseMoney } from "@/lib/store/price";
 import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
@@ -107,8 +108,11 @@ function ProductsPage() {
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);
     if (collection) request = request.eq("collection", collection);
-    if (min.trim() && Number.isFinite(Number(min))) request = request.gte("price", Number(min));
-    if (max.trim() && Number.isFinite(Number(max))) request = request.lte("price", Number(max));
+    // The filter boxes take the same spellings as the price field: «1,200» is 1200.
+    const minValue = min.trim() ? parseMoney(min) : null;
+    const maxValue = max.trim() ? parseMoney(max) : null;
+    if (minValue !== null) request = request.gte("price", minValue);
+    if (maxValue !== null) request = request.lte("price", maxValue);
     const read = await request.order("name").limit(200);
     if (read.error) {
       setError(humanError(read.error));

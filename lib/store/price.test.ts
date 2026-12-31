@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextPriceAttempt, readStorePage } from "./price";
+import { nextPriceAttempt, readStorePage, parseMoney, parseStorePage } from "./price";
 
 // A store page that fails once is not a stale price. The sync run on 26/12 read one page as stale
 // while twenty-four pages pointing at the same URL came back fine, so the read is tried twice.
@@ -57,5 +57,39 @@ describe("the price state after a check", () => {
   it("says stale on the third failed read in a row, not before", () => {
     expect(nextPriceAttempt({ priceCheckedAt: earlier, priceFailures: 1 }, false, now).priceStale).toBe(false);
     expect(nextPriceAttempt({ priceCheckedAt: earlier, priceFailures: 2 }, false, now).priceStale).toBe(true);
+  });
+});
+
+// A shop selling at a hundredth of its price is not a display bug. The offers regex captured `[\d.]+`,
+// so `"price": "1,200"` matched `1` and a 1200-pound product was stored as 1 pound.
+describe("parseMoney reads an amount the way a person writes it", () => {
+  it("reads the same 1200 from every spelling a merchant or a page might use", () => {
+    for (const written of ["1200", "1,200", "1.200", "1 200", "١٢٠٠", "1,٢٠٠", "1200.00", "1,200.00", "EGP 1,200"]) {
+      expect(parseMoney(written), written).toBe(1200);
+    }
+  });
+
+  it("keeps a real decimal a decimal", () => {
+    expect(parseMoney("1.5")).toBe(1.5);
+    expect(parseMoney("649.00")).toBe(649);
+    expect(parseMoney("1,200.50")).toBe(1200.5);
+    expect(parseMoney("1.200,50")).toBe(1200.5);
+    expect(parseMoney("12,50")).toBe(12.5);
+  });
+
+  it("answers null for anything that is not an amount, instead of a guess", () => {
+    expect(parseMoney("")).toBeNull();
+    expect(parseMoney("على حسب")).toBeNull();
+    expect(parseMoney("مجاني")).toBeNull();
+    expect(parseMoney(null)).toBeNull();
+    expect(parseMoney(undefined)).toBeNull();
+    expect(parseMoney({})).toBeNull();
+    expect(parseMoney(NaN)).toBeNull();
+  });
+
+  it("reads a page's structured price without stopping at the comma", () => {
+    const facts = parseStorePage('<html><script>{"price": "1,200", "compareAtPrice": "1,500"}</script></html>');
+    expect(facts.price).toBe(1200);
+    expect(facts.wasPrice).toBe(1500);
   });
 });
