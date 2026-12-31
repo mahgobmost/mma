@@ -14,7 +14,7 @@ import { couponCheck, normalizeCode, type CouponRow } from "@/lib/store/coupons"
 import { couponPattern } from "@/lib/coupons/code";
 import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
-import { placeFailure, type PlaceAnswer } from "../../../../lib/orders/place";
+import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 
 export const dynamic = "force-dynamic";
 
@@ -352,8 +352,11 @@ export async function POST(request: Request) {
   }
   return NextResponse.json({
     ok: true,
-    // The id the row carries — the one the thank-you page and the tracking link will use.
+    // The id the row carries — the one the thank-you page and the tracking link will use — and the
+    // number a customer reads back on the phone. The number is the shop's own (`0190`), not the first
+    // eight characters of a uuid, which nobody can say out loud.
     orderId: savedId,
+    number: placedNumber(answer, savedId),
     total,
     shipping: money.shipping,
     fee: money.fee,

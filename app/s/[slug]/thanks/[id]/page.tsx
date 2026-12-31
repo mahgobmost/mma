@@ -41,6 +41,7 @@ type Order = {
   bundle: string | null;
   total: number | null;
   product_id: string | null;
+  order_no: number | null;
   quantity: number | null;
   status: string;
   created_at: string;
@@ -63,7 +64,7 @@ export default async function ThanksPage({
 
   const found = await publicReader()
     .from("landing_orders")
-    .select("id,name,phone,governorate,address,bundle,total,status,created_at,product_id,quantity")
+    .select("id,name,phone,governorate,address,bundle,total,status,created_at,product_id,quantity,order_no")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
@@ -88,7 +89,9 @@ export default async function ThanksPage({
   // pound. The settings field is the one she can see; the product's is the older answer.
   const shopCurrency = await storeCurrency(slug);
   const currency = (shopCurrency ?? productCurrency ?? "EGP").trim() || "EGP";
-  const number = order.id.slice(0, 8);
+  // The shop's own order number when the row has one, and the first characters of the id only as the
+  // fallback for an order written before the number existed. A customer reads this back on the phone.
+  const number = order.order_no === null || order.order_no === undefined ? order.id.slice(0, 8) : String(order.order_no);
   // The shop's own number, in the order a customer would reach it: the one the merchant gave for
   // WhatsApp first, then the phone.
   const shopNumber = store.body.options?.contact?.whatsapp?.trim() || store.body.options?.contact?.phone?.trim() || "";
