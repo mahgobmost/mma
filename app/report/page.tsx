@@ -91,10 +91,12 @@ function ReportView() {
     // Inside the shell, like every other picker: the page used to render bare, with an empty <main>
     // and a card floating outside the rail and the header.
     return (
-      <Shell title={PAGE_LABELS["/report"] ?? "تقرير المشروع"}>
+      <Shell title={PAGE_LABELS["/report"] ?? ""}>
         <PageHeader
           eyebrow="النمو"
-          title="التقرير"
+          // The header takes the same name as the tab; a second literal is how a screen ends up with
+          // two names, which is what the guard caught here and on /ceo.
+          title={PAGE_LABELS["/report"] ?? ""}
           description="كل الأرقام في مكان واحد: تقرير المشروع، والمبيعات، والمخزون، والدفع عند الاستلام، والنظرة الحية."
           actions={
             <>
