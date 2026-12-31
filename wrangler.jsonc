@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "mma",
-  "main": ".open-next/worker.js",
+  "main": "worker.mjs",
   "compatibility_date": "2025-03-25",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
@@ -30,5 +30,9 @@
   "build": {
     "command": "npm run build:worker"
   },
+  // Nothing drove the queue or the schedules: both were written to be ticked, and the only tick was
+  // a button. Every five minutes the cron promotes what is due and takes jobs off the queue, so an
+  // automation set for the morning actually happens in the morning.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true }
 }
