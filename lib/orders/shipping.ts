@@ -92,9 +92,18 @@ export function shippingRows(rates?: Record<string, number> | null): Array<[stri
   return GOVERNORATES.filter((g) => rateValue(rates?.[g]) > 0).map((g) => [g, rateValue(rates?.[g])] as [string, number]);
 }
 
-/** What the customer pays: the bundle price times the quantity, plus the governorate's shipping. */
+/**
+ * What the customer pays: the bundle price times the quantity, plus the governorate's shipping.
+ *
+ * Rounded to the piastre, not to the pound. `Math.round` on the whole total threw away up to fifty
+ * piastres on every order — ٦٩٩٫٧٥ + ٤٥ became ٧٤٥, so the customer paid a quarter pound the shop never
+ * asked for, and ٦٩٩٫٢٥ became ٦٩٩, so the shop lost one. Money is rounded once, at the end, and to the
+ * smallest unit the currency has. The order's own columns carry piastres now (`0171`: `total` and
+ * `shipping` are `numeric(12,2)`), so the number the customer is shown is the number that is stored.
+ */
 export function orderTotal(bundlePrice: number, quantity: number, shipping: number): number {
   const price = rateValue(bundlePrice);
   const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 1;
-  return Math.round(price * qty + rateValue(shipping));
+  const total = price * qty + rateValue(shipping);
+  return Math.round(total * 100) / 100;
 }
