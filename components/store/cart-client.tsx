@@ -135,10 +135,16 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   // A line whose product was switched off (or deleted) used to vanish, and a bag with only that line
   // read «السلة فاضية» — as if the shopper had never added anything. It stays, it says why, and it can
   // be taken out.
-  const gone = lines.filter((line) => !byId[line.productId]);
+  // An option the shop stopped selling is not the product: the line was added as «الأسود · M» at its own
+  // price, and if that option is gone the line used to fall back to the product's name and price — the
+  // shopper was shown a different thing at a different number, and the order would carry it. A line whose
+  // option is gone is unavailable, exactly like a product that left the store.
+  const variantGone = (line: CartLine) =>
+    Boolean(line.variantId) && !(variantsByProduct[line.productId] ?? []).some((item) => item.id === line.variantId);
+  const gone = lines.filter((line) => !byId[line.productId] || variantGone(line));
   const joined = lines.flatMap((line) => {
     const row = byId[line.productId];
-    if (!row) return [];
+    if (!row || variantGone(line)) return [];
     const variant = line.variantId ? (variantsByProduct[line.productId] ?? []).find((item) => item.id === line.variantId) : undefined;
     return [{ line, row, variant }];
   });
@@ -308,7 +314,11 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
             {gone.map((line) => (
               <div key={line.productId} style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-gone>
-                <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: 1.7 }}>الصنف ده مش متاح دلوقتي — ممكن تشيليه وتكمّلي.</span>
+                <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: 1.7 }}>
+                  {byId[line.productId]
+                    ? "الخيار اللي اخترته مش متاح دلوقتي — شيله واختار خيار تاني من صفحة المنتج."
+                    : "الصنف ده مش متاح دلوقتي — ممكن تشيليه وتكمّلي."}
+                </span>
                 <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer", textDecoration: "underline", padding: 0 }}>
                   شيله
                 </button>
