@@ -9,6 +9,8 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
 import { pushNote } from "../../../../lib/push/dispatch";
+import { orderThrottle } from "../../../../lib/orders/throttle";
+import { hasServiceKey } from "@/lib/landing/public-reader";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +114,16 @@ export async function POST(request: Request) {
   } catch {
     referrerHost = "";
   }
+
+  // The limit is counted from the rows, not from memory: a Worker's counter resets with every instance
+  // and a bot on a new connection walks past it. `orderThrottle` is the one place that decides.
+  const throttle = await orderThrottle({ sb, workspaceId, phone, ip: clientIp, canCount: hasServiceKey() });
+  if (!throttle.ok) {
+    return NextResponse.json({ ok: false, code: "too_many_orders", message: throttle.message }, { status: 429 });
+  }
+  // Said out loud rather than assumed: without the service key the count sees nothing, and a limit that
+  // counts nothing must not be reported as a limit that held.
+  if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
 
   // No returning clause: reading the row back needs a select policy, and a visitor placing an order
   // has no business reading orders. The insert alone is the proof the order landed.

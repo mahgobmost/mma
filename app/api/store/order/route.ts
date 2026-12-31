@@ -16,6 +16,8 @@ import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/st
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import { liveRates } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { orderThrottle } from "../../../../lib/orders/throttle";
+import { hasServiceKey } from "@/lib/landing/public-reader";
 
 export const dynamic = "force-dynamic";
 
@@ -166,6 +168,12 @@ export async function POST(request: Request) {
       variant: chosen?.label ?? null,
     });
   }
+
+  // Same shared limit as the landing form: six orders from one phone in an hour, ten from one
+  // connection. A cancelled order does not count.
+  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, canCount: hasServiceKey() });
+  if (!throttle.ok) return fail(429, "too_many_orders", throttle.message);
+  if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
 
   const inserted = await sb
     .from("landing_orders")

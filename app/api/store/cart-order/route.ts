@@ -15,6 +15,8 @@ import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { liveRates } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { orderThrottle } from "../../../../lib/orders/throttle";
+import { hasServiceKey } from "@/lib/landing/public-reader";
 
 export const dynamic = "force-dynamic";
 
@@ -193,6 +195,11 @@ export async function POST(request: Request) {
   // The email column arrives with its own migration. An order must never be lost because a column the
   // customer did not even have to fill is missing, so a write that fails on that column is retried
   // without it.
+  // Same shared limit: six orders from one phone in an hour, ten from one connection.
+  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, canCount: hasServiceKey() });
+  if (!throttle.ok) return fail(429, "too_many_orders", throttle.message);
+  if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
+
   let inserted = await sb.from("landing_orders").insert({ ...order, ...(email ? { email } : {}) }).select("id,order_no").maybeSingle();
   if (inserted.error && email && /email/i.test(inserted.error.message ?? "")) {
     inserted = await sb.from("landing_orders").insert(order).select("id,order_no").maybeSingle();
