@@ -5,6 +5,7 @@
 // numbers, so the total on this screen and the total the order is written with come from one place.
 // Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
+import { PixelEvent } from "./pixel-event";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
@@ -52,7 +53,14 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     setReady(true);
   }, [key]);
 
+  // How many times the bag grew. Each one is an AddToCart the merchant paid to see, and a shop that
+  // never sends it teaches the ad platform that nobody ever adds anything.
+  const [added, setAdded] = useState(0);
+
   const save = (next: CartLine[]) => {
+    const before = lines.reduce((sum, line) => sum + line.qty, 0);
+    const after = next.reduce((sum, line) => sum + line.qty, 0);
+    if (after > before) setAdded((count) => count + 1);
     setLines(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
@@ -174,6 +182,17 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
+      {added > 0 ? (
+        <PixelEvent
+          key={added}
+          event="AddToCart"
+          data={{
+            value: priced.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0),
+            currency: "EGP",
+            num_items: priced.reduce((sum, item) => sum + item.line.qty, 0),
+          }}
+        />
+      ) : null}
       {rail}
       <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>

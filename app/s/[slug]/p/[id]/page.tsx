@@ -12,6 +12,7 @@ import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
 import { liveRates } from "../../../../../lib/orders/shipping";
+import { PixelEvent } from "../../../../../components/store/pixel-event";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
@@ -181,6 +182,8 @@ export default async function ProductPage({
     <div className="st-page" dir="ltr" lang="en" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
       <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+      {/* What the shopper is looking at, sent once per product page. */}
+      <PixelEvent event="ViewContent" data={{ content_ids: [row.id], content_name: row.name, content_type: "product", value: price ?? 0, currency: currency || "EGP" }} />
       <StorePixels pixels={await storePixels(slug)} />
       <script
         type="application/ld+json"
