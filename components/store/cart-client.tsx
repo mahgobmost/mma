@@ -145,7 +145,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     );
   }
 
-  const steps = ["Cart", "Details", "Confirm"] as const;
+  const steps = ["السلة", "بياناتك", "التأكيد"] as const;
   const rail = (
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }} data-cart-steps>
       {steps.map((title, index) => {
@@ -195,8 +195,8 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
       {rail}
       <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-          <strong style={{ fontSize: 16, color: theme.ink }}>Cart</strong>
-          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{count} items</span>
+          <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
+          <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{`${count} ${count === 1 ? "قطعة" : "قطع"}`}</span>
         </div>
         {!ready ? null : priced.length === 0 ? (
           <div
@@ -275,7 +275,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0))} before shipping
+              كمّلي — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0))} قبل الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب حسب المحافظة في الخطوة الجاية.</span>
           </div>
