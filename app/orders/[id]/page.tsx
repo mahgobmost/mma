@@ -105,7 +105,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,email,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -116,6 +116,14 @@ function OrderPage() {
     }
     const row = (data ?? null) as Order | null;
     setOrder(row);
+    // The confirmation email is read on its own, and a database without that column still opens the
+    // order. One optional field must never take the whole screen down with it: a merchant who cannot
+    // open an order cannot call the customer, ship it or mark it delivered.
+    if (row) {
+      const mail = await client.from("landing_orders").select("email").eq("id", id).maybeSingle();
+      const stored = (mail.data as { email?: string | null } | null)?.email ?? null;
+      setOrder({ ...row, email: stored } as Order);
+    }
     // The shop's own delivery promise, read from the store page this order came from. A shop that never
     // wrote one gives nothing here, and the confirmation message then says nothing about time rather
     // than promising a number nobody chose.
