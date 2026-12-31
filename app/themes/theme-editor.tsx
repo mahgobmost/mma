@@ -183,7 +183,9 @@ export default function ThemeEditor(p: Props) {
       </p>
 
       {groups.map(([group, fields]) => {
-        const isOpen = open[group] ?? (query.length > 0);
+        // The first group opens by itself: a screen of forty collapsed rows reads as a page with no
+        // controls, which is exactly how it was reported. A search still opens every match.
+        const isOpen = open[group] ?? (query.length > 0 || groups[0]?.[0] === group);
         return (
           <section key={group} style={{ border: "1px solid var(--border-hair)", borderRadius: 10, background: "var(--surface-card)" }}>
             <button type="button" onClick={() => setOpen({ ...open, [group]: !isOpen })}

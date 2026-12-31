@@ -5,6 +5,7 @@
 // لـ«اتشحن» من نفس الـAPI اللي بيحرّك الحالات. ولما الرقم يتسجل، بيفتح للعميل رسالة واتساب فيها الرقم
 // — من رقم المتجر نفسه، زي رسالة التأكيد.
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Button, Input } from "./ui/kit";
 import { internalReference } from "@/lib/orders/waybill";
 import { whatsappNumber } from "@/components/order-whatsapp";
@@ -124,6 +125,9 @@ export function OrderShipping({
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <Button loading={busy} onClick={() => void save()}>حفظ البوليصة</Button>
+          <Link href={`/orders/${orderId}/label/`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+            <Button kind="tertiary">بوليصة A6 للطبع</Button>
+          </Link>
           {tracking ? (
             <a href={tracking} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
               <Button kind="secondary">ابعت الرقم للعميل على واتساب</Button>

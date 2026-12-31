@@ -9,7 +9,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
+import { Badge, Banner, Button, EmptyState, Input, Modal, PageHeader, Select } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
@@ -110,6 +110,9 @@ function CustomersPage() {
   // The numbers the desk has blocked, read once with the caller's own token so the button can say
   // what it will do instead of guessing. The write itself goes through the server route.
   const [blocked, setBlocked] = useState<Record<string, boolean>>({});
+  // The number the desk is about to block or unblock. Blocking is a decision about a person, so it is
+  // asked in the app's own dialog, not in the browser's grey confirm box.
+  const [pendingBlock, setPendingBlock] = useState<Customer | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -182,8 +185,6 @@ function CustomersPage() {
   const mark = async (row: Customer) => {
     const key = normalizePhone(row.phone);
     const next = !blocked[key];
-    if (!next && !window.confirm(`أشيل الحظر عن ${row.phone}؟`)) return;
-    if (next && !window.confirm(`أحظر ${row.phone}؟ الأوردرات الجديدة من الرقم ده هتتعلّم محظورة.`)) return;
     setBusy(row.phone);
     setNotice(null);
     try {
@@ -209,6 +210,9 @@ function CustomersPage() {
       setBusy(null);
     }
   };
+
+  /** The button on a row asks; the dialog is what actually writes. */
+  const ask = (row: Customer) => setPendingBlock(row);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -311,7 +315,7 @@ function CustomersPage() {
                       size="sm"
                       kind={isBlocked ? "secondary" : "destructive"}
                       loading={busy === row.phone}
-                      onClick={() => void mark(row)}
+                      onClick={() => ask(row)}
                     >
                       {isBlocked ? "إلغاء الحظر" : "حظر"}
                     </Button>
@@ -331,7 +335,35 @@ function CustomersPage() {
           <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>معروض أول 200 — استخدمي البحث لتضييق القايمة.</p>
         ) : null}
       </div>
-    </Shell>
+          <Modal
+        open={pendingBlock !== null}
+        title={pendingBlock && blocked[normalizePhone(pendingBlock.phone)] ? "إلغاء حظر الرقم" : "حظر الرقم"}
+        onClose={() => setPendingBlock(null)}
+        footer={
+          <>
+            <Button kind="secondary" onClick={() => setPendingBlock(null)}>إلغاء</Button>
+            <Button
+              kind={pendingBlock && blocked[normalizePhone(pendingBlock.phone)] ? "secondary" : "destructive"}
+              onClick={() => {
+                const row = pendingBlock;
+                setPendingBlock(null);
+                if (row) void mark(row);
+              }}
+            >
+              {pendingBlock && blocked[normalizePhone(pendingBlock.phone)] ? "شيل الحظر" : "احظر"}
+            </Button>
+          </>
+        }
+      >
+        {pendingBlock ? (
+          <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.8 }}>
+            {blocked[normalizePhone(pendingBlock.phone)]
+              ? `هنشيل الحظر عن ${pendingBlock.phone}، والأوردرات الجديدة من الرقم ده هتتسجل عادي.`
+              : `هنحظر ${pendingBlock.phone} — أي أوردر جديد من الرقم ده هيتعلّم محظور، ومش هيتحسب في التقارير.`}
+          </p>
+        ) : null}
+      </Modal>
+</Shell>
   );
 }
 

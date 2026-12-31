@@ -363,7 +363,9 @@ export default function ThemesPage() {
         ) : null}
 
         {state === "ready" ? (
-          <section style={{ background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+          // The customiser comes before the gallery: a merchant who opens «الثيمات» is looking for the
+          // controls, and a screen of twenty cards with the editor under them reads as a page without any.
+          <section style={{ order: -1, background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
               <strong style={{ fontSize: 15 }}>تخصيص {(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}</strong>
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>

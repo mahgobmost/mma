@@ -415,6 +415,7 @@ function OrderPage() {
             {menu === "more" && (
               <div className="eo-d-pop" role="menu">
                 <button type="button" onClick={() => { setMenu(null); window.print(); }}>طباعة الطلب</button>
+                <Link href={`/orders/${order.id}/label/`} target="_blank" rel="noopener noreferrer">بوليصة A6 للطبع</Link>
                 <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>
                 <Link href={`/orders/${order.id}/edit/`}>تعديل بيانات الطلب</Link>
                 <button
