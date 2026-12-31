@@ -72,11 +72,11 @@ export default function StoreHeaderBar({
   const links = menu.length
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
-    { href: storePath(slug), label: "Home" },
+    { href: storePath(slug), label: "الرئيسية" },
     ...collections.slice(0, 3).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
     { href: storePath(slug, "track"), label: "تتبّعي الأوردر" },
-    { href: storePath(slug, "pages/about"), label: "About us" },
-    { href: storePath(slug, "pages/faq"), label: "FAQ" },
+    { href: storePath(slug, "pages/about"), label: "عن المتجر" },
+    { href: storePath(slug, "pages/faq"), label: "أسئلة شائعة" },
     ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمينا" }] : []),
   ];
 
@@ -325,7 +325,7 @@ export default function StoreHeaderBar({
                 Search the shop
               </Link>
               <Link href={storePath(slug, "orders")} onClick={() => setOpen(false)}>
-                My orders
+                أوردراتي
               </Link>
               {links.map((item) => (
                 <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
@@ -338,7 +338,7 @@ export default function StoreHeaderBar({
                 </Link>
               ))}
             </nav>
-            <div className="st-panel-foot">Cash on delivery · Nationwide shipping · No account needed.</div>
+            <div className="st-panel-foot">الدفع عند الاستلام · توصيل لكل المحافظات · من غير حساب.</div>
           </div>
         </div>
       ) : null}
