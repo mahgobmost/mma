@@ -77,13 +77,24 @@ export async function POST(request: Request) {
     // her last twenty is not reported as missing. This is also the path a database without `order_no`
     // takes — the read above fails, and this one still answers.
     const range = uuidPrefixRange(number);
+    // A receipt number is «1», and a uuid prefix it is not. This read used to run anyway, with an empty
+    // string for the bound: `id >= ''` is not a uuid, Postgres refuses it, and a customer who typed the
+    // number on her receipt — or the wrong phone — got a 500 instead of «مفيش أوردر بالرقم ده». The
+    // fallback only runs when there is a prefix to look for.
+    if (!range) {
+      return NextResponse.json({
+        ok: true,
+        found: false,
+        message: "مفيش أوردر بالرقم والموبايل دول. راجعي رقم الأوردر من رسالة التأكيد، والموبايل اللي طلبتي بيه.",
+      });
+    }
     rows = (await sb
       .from("landing_orders")
       .select(COLUMNS)
       .eq("workspace_id", store.workspace_id)
       .in("phone", phones)
-      .gte("id", range?.from ?? "")
-      .lt("id", range?.to ?? "z")
+      .gte("id", range.from)
+      .lt("id", range.to)
       .order("created_at", { ascending: false })
       .limit(5)) as unknown as { data: unknown[] | null; error: { message?: string } | null };
     if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
