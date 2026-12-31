@@ -228,7 +228,7 @@ export async function POST(request: Request) {
       .from("runs")
       .update({ status: "canceled", finished_at: new Date().toISOString() })
       .eq("project_id", projectId)
-      .in("status", ["queued", "running", "paused_quota", "paused_approval"])
+      .in("status", ["queued", "running", "stalled", "paused_quota", "paused_approval"])
       .select("id");
     if (stopped.error) return fail(400, "stop_failed", stopped.error.message);
     return NextResponse.json({ ok: true, action: "stop", stopped: (stopped.data ?? []).length, message: "الرن وقف. اللي خلص محفوظ، واللي بعده ما اتنفذش." });
@@ -242,12 +242,17 @@ export async function POST(request: Request) {
       .from("runs")
       .select("id,status,started_at")
       .eq("project_id", projectId)
-      .eq("status", "running")
+      .in("status", ["running", "stalled"])
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (!open.error && open.data) {
-      const existing = open.data as { id: string };
+      const existing = open.data as { id: string; status?: string };
+      // A stalled run is the same run: pressing start puts it back to running instead of opening a
+      // second one beside it.
+      if (existing.status === "stalled") {
+        await sb.from("runs").update({ status: "running" }).eq("id", existing.id);
+      }
       const done = await sb
         .from("run_stages")
         .select("stage_no,status")

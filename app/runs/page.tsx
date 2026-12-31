@@ -35,6 +35,7 @@ const RUN_STATUS: Record<string, string> = {
   running: "بيشتغل",
   paused_approval: "واقف على موافقة",
   paused_quota: "واقف على الحصة",
+  stalled: "واقف — محتاج إعادة تشغيل",
   done: "خلص",
   failed: "فشل",
   canceled: "اتلغى",
@@ -45,6 +46,7 @@ const RUN_TONE: Record<string, Tone> = {
   running: "info",
   paused_approval: "warning",
   paused_quota: "warning",
+  stalled: "warning",
   done: "success",
   failed: "error",
   canceled: "neutral",
@@ -133,6 +135,20 @@ function Runs() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Once every quarter of an hour, ask the Worker to close the runs nobody is driving. The database
+  // function needs the service key, and this screen is where a stale run is noticed.
+  useEffect(() => {
+    const key = "mma-stall-sweep";
+    try {
+      const last = Number(localStorage.getItem(key) ?? "0");
+      if (Date.now() - last < 15 * 60 * 1000) return;
+      localStorage.setItem(key, String(Date.now()));
+    } catch {
+      // A browser that refuses storage still gets the sweep on every visit.
+    }
+    void fetch("/api/run/stall", { method: "POST" }).catch(() => {});
+  }, []);
 
   return (
     <AuthGuard>
