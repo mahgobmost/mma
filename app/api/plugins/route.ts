@@ -27,14 +27,14 @@ function bearer(request: Request): string {
  */
 export async function GET(request: Request) {
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   return NextResponse.json({ ok: true, plugin_http: (process.env.PLUGIN_HTTP ?? "") === "on" });
 }
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   let body: { action?: string; id?: string; key?: string; name?: string; kind?: string; description?: string };
   try {
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   let body: { id?: string; enabled?: boolean };
   try {
     body = (await request.json()) as typeof body;

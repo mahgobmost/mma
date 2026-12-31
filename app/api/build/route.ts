@@ -18,3 +18,20 @@ export async function GET() {
     built_at: process.env.BUILT_AT ?? null,
   });
 }
+
+/**
+ * Every other method answers in the same words. A route that only reads used to answer a POST with the
+ * framework's own empty 405: no body, no code, nothing a person or a script could act on. «There is
+ * nothing here to post to» is an answer, and it costs one function.
+ */
+function notAllowed() {
+  return NextResponse.json(
+    { ok: false, code: "method_not_allowed", message: "الراوت ده بيقرا بس (GET) — مفيش حاجة بتتبعت له." },
+    { status: 405, headers: { allow: "GET" } },
+  );
+}
+
+export const POST = notAllowed;
+export const PUT = notAllowed;
+export const PATCH = notAllowed;
+export const DELETE = notAllowed;

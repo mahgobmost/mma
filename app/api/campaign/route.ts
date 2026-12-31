@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   const projectId = new URL(request.url).searchParams.get("projectId") ?? "";
   if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
 
