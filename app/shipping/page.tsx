@@ -16,6 +16,7 @@ import { Badge, Banner, Button, Card, Field, Input, PageHeader, Select } from ".
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
 import { pickStore, type StoreRow } from "@/lib/store/store-options";
+import { useTeamRole } from "@/lib/auth/role";
 
 const GOVERNORATES = [
   "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
@@ -59,6 +60,10 @@ export default function ShippingPage() {
   // body, and a copy full of zeros read as «شحن مجاني في 27 محافظة» while the checkout, which charges from
   // `shipping_rates`, refused every order with «مش بنوصّل». The table is the price; the copy is not.
   const [ratesRecorded, setRatesRecorded] = useState(true);
+  // The workspace the rates belong to, and whether this person may change them: `shipping_rates` and the
+  // page body are the owner's in the database, so the save button is the owner's here.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const { canManage, loading: roleLoading } = useTeamRole(workspaceId);
 
   const load = useCallback(async (id: string | null) => {
     // A shop is a page with a slug: the newest page is not always the one carrying rates, and a generated
@@ -96,6 +101,7 @@ export default function ShippingPage() {
     // والتاجر شايف «بدون سعر». النسخة اللي في الصفحة بتفضل مرآة للعرض بس، مش مصدر.
     let shipping: Record<string, number> = {};
     const wsId = chosen?.workspace_id ?? null;
+    setWorkspaceId(wsId);
     if (wsId) {
       const rates = await supabase().from("shipping_rates").select("governorate,price").eq("workspace_id", wsId);
       if (!rates.error) {
@@ -135,6 +141,12 @@ export default function ShippingPage() {
   const missing = GOVERNORATES.length - filled.length;
 
   const save = async () => {
+    // The database refuses this write for anyone but the owner; the screen says so instead of sending a
+    // request that comes back 403 with nothing to read.
+    if (!canManage) {
+      setNote("أسعار الشحن للمالك بس — المحرر بيشتغل على المنتجات والأوردرات، مش على أسعار التوصيل.");
+      return;
+    }
     // More than one shop and none chosen: refuse by name rather than write the rates on whichever row the
     // read returned first.
     const pick = pickStore(stores, chosenId);
@@ -308,6 +320,8 @@ export default function ShippingPage() {
                 says nothing. It stays pressable, and it explains what is missing. */}
             <Button
               loading={busy}
+              disabled={roleLoading || !canManage}
+              title={roleLoading ? "بنتأكد من صلاحيتك…" : canManage ? undefined : "أسعار الشحن للمالك بس — المحرر بيشتغل على المنتجات والأوردرات."}
               onClick={() => void save()}
             >
               حفظ أسعار الشحن

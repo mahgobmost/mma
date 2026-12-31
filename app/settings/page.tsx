@@ -40,7 +40,10 @@ function Settings() {
   // anyway. Showing her the save button only teaches her to press something that fails.
   // The settings row is guarded by `is_workspace_editor()` in the database — owner and editor both
   // save it. `canManage` is owner-only and belongs to the team screen.
-  const { canEdit: canManage } = useTeamRole(workspaceId);
+  // The settings and the shipping rates are owner-only in the database (`is_workspace_owner`), so the
+  // button is the owner's too. `canEdit` let an editor press «حفظ» and take a 403 — the same defect as a
+  // viewer's «عدّلي» in the inventory.
+  const { canManage } = useTeamRole(workspaceId);
   const [error, setError] = useState<string | null>(null);
   // The store fields save with this screen's own button — one button, one save, one truth.
   const storeRef = useRef<StoreSettingsHandle | null>(null);

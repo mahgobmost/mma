@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { useTeamRole } from "@/lib/auth/role";
 import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
 import ThemeEditor from "./theme-editor";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
@@ -54,6 +55,9 @@ export default function ThemesPage() {
   // «اعملي متجرك»: the empty state used to send the merchant to the brand brain to build a campaign
   // before she could pick a look. A shop is a page with a slug, so this makes one.
   const [creating, setCreating] = useState(false);
+  // Creating a store writes `workspaces` and a page, and both are the owner's in the database
+  // (`ws_update`). An editor's press came back 403 with nothing on the screen to read.
+  const { canManage, loading: roleLoading } = useTeamRole(page?.workspace_id ?? null);
 
   useEffect(() => {
     // A message left by the reload that followed «اعملي متجرك».
@@ -110,6 +114,10 @@ export default function ThemesPage() {
   }, []);
 
   async function createStore() {
+    if (!canManage) {
+      setNote("إنشاء متجر للمالك بس — المحرر بيشتغل على المنتجات والصفحات والأوردرات.");
+      return;
+    }
     setCreating(true);
     setNote(null);
     try {
@@ -351,7 +359,14 @@ export default function ThemesPage() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {/* A merchant with no shop is looking for exactly this button; sending her to another
                       screen to find it was the dead end this replaces. */}
-                  <Button loading={creating} onClick={() => void createStore()}>اعملي متجرك</Button>
+                  <Button
+                    loading={creating}
+                    disabled={roleLoading || !canManage}
+                    title={roleLoading ? "بنتأكد من صلاحيتك…" : canManage ? undefined : "إنشاء متجر للمالك بس."}
+                    onClick={() => void createStore()}
+                  >
+                    اعملي متجرك
+                  </Button>
                   <Button kind="secondary" onClick={() => window.location.assign("/pages")}>افتحي الصفحات</Button>
                 </div>
               }
