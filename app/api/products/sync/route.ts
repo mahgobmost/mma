@@ -3,6 +3,7 @@
 // read is marked stale, never quietly left showing an old price.
 import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
+import { shownPrice } from "@/lib/store/money";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
 
   // `catalog` is what happened to the shop's own row: a price written only into the page leaves the
   // same product at two prices, so every repriced page says whether the catalogue followed it.
-  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string; catalog?: string }> = [];
+  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string; catalog?: string; displayed?: number | null }> = [];
   const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0, skipped: 0, missing: 0 };
   const allIds = ((list.data ?? []) as Array<{ id: string }>).map((row) => row.id);
   const window = batchWindow(allIds.length, asked.offset ?? 0, asked.limit ?? 0);
@@ -173,18 +174,20 @@ export async function POST(request: Request) {
       () =>
         sb
           .from("store_products")
-          .select("id,name")
+          .select("id,name,sale_price,displayed_price")
           .eq("workspace_id", row.workspace_id)
           .eq("name", String(facts.name ?? ""))
           .is("deleted_at", null),
       () =>
         sb
           .from("store_products")
-          .select("id,name")
+          .select("id,name,sale_price,displayed_price")
           .eq("workspace_id", row.workspace_id)
           .eq("name", String(facts.name ?? "")),
     );
-    const match = named.error ? null : catalogMatch((named.data ?? []) as Array<{ id: string }>);
+    const match = named.error
+      ? null
+      : catalogMatch((named.data ?? []) as Array<{ id: string; sale_price?: number | null; displayed_price?: number | null }>);
     const decision = priceToWrite(facts.price, live.price, match ? match.kind : "many");
     const catalogNote = decision.blocked ? (match && match.kind === "none" ? "no_product" : "ambiguous") : undefined;
     const changed = decision.price !== undefined && decision.price !== facts.price;
@@ -242,13 +245,28 @@ export async function POST(request: Request) {
       report.push({ id: row.id, status: "updated", from: facts.price, to: nextFacts.price, catalog: "ambiguous" });
       continue;
     }
-    const repriced = await sb.from("store_products").update({ price: nextFacts.price }).eq("id", target.id).select("id");
+    // `price` is the list price; the shop prints and charges `displayed_price`. Writing only `price` moved
+    // a number nobody reads: the sync said «اتظبط» and the customer paid the old price. Both are written,
+    // and a sale that is still cheaper than the new price stays the number the shop sells at.
+    const nextDisplayed = shownPrice({
+      price: nextFacts.price ?? null,
+      sale_price: target.sale_price ?? null,
+      displayed_price: null,
+    });
+    const repriced = await sb
+      .from("store_products")
+      .update({ price: nextFacts.price, displayed_price: nextDisplayed })
+      .eq("id", target.id)
+      .select("id,price,displayed_price");
+    const wrote = (repriced.data ?? []) as Array<{ price?: number | string | null; displayed_price?: number | string | null }>;
+    const landed = wrote.length > 0 && Number(wrote[0]?.displayed_price) === Number(nextDisplayed);
     report.push({
       id: row.id,
       status: "updated",
       from: facts.price,
       to: nextFacts.price,
-      catalog: repriced.error ? "write_failed" : (repriced.data ?? []).length ? "priced" : "refused",
+      displayed: nextDisplayed,
+      catalog: repriced.error ? "write_failed" : landed ? "priced" : "refused",
     });
   }
 
