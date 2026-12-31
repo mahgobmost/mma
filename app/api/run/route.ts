@@ -249,16 +249,26 @@ export async function POST(request: Request) {
       .single();
     if (run.error) return fail(400, "run_create_failed", run.error.message);
 
-    const stages = roster.map((a) => ({
+    // The stage number is the position in this run, not the agent's own order.
+    //
+    // It used to be `order_no`, and the roster held two agents sharing order 53 — so the second insert
+    // hit `run_stages_run_id_stage_no_key` and the whole run failed with nothing created. A run's stages
+    // are numbered by where they sit in that run; the roster's numbering is the roster's business.
+    const stages = roster.map((a, index) => ({
       workspace_id: proj.workspace_id,
       organization_id: proj.organization_id,
       run_id: run.data.id,
-      stage_no: a.order_no,
+      stage_no: index + 1,
       agent_key: a.key,
       status: "pending" as const,
     }));
     const inserted = await sb.from("run_stages").insert(stages).select("id");
-    if (inserted.error) return fail(400, "stages_create_failed", inserted.error.message);
+    if (inserted.error) {
+      // A run whose stages were refused is not a run: leaving it behind makes the screen show a run
+      // that is «running» with nothing in it, and the next attempt stacks another one beside it.
+      await sb.from("runs").delete().eq("id", run.data.id);
+      return fail(400, "stages_create_failed", inserted.error.message);
+    }
 
     return NextResponse.json({ ok: true, action, runId: run.data.id, stages: inserted.data?.length ?? 0, agents: roster.length, orderSource: runOrder.source, orderReason: runOrder.reason });
   }
