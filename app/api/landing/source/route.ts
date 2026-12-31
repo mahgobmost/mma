@@ -25,6 +25,12 @@ type Body = {
    * without them keeps one size and still works.
    */
   imageVariants?: unknown;
+  /**
+   * The editor's own settings for the new page, when something already chose them: the brief generator
+   * returns an order, a set of values and their instances, and a page that opens in the editor without
+   * them opens as the schema's defaults — which reads as if the generation never happened.
+   */
+  options?: unknown;
   cod?: boolean;
   returnDays?: number;
   freeShipping?: boolean;
@@ -158,6 +164,25 @@ export async function POST(request: Request) {
     closing: "الدفع عند الاستلام — بتشوفيها قبل ما تدفعي.",
   };
 
+  // Only a plain settings object gets through, and only flat values: the editor reads its fields by
+  // name, and a nested object in a text field would print as [object Object] on the page.
+  const options = (() => {
+    const raw = body.options;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const clean: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (Object.keys(clean).length >= 400) break;
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") clean[key] = value;
+      else if (Array.isArray(value) && value.every((item) => typeof item === "string")) clean[key] = value;
+      else if (value && typeof value === "object" && !Array.isArray(value)) {
+        // `instances` and `sectionCss` are the two the editor stores as objects, keyed by section.
+        const nested = Object.entries(value as Record<string, unknown>).filter(([, inner]) => inner && typeof inner === "object" && !Array.isArray(inner));
+        if (nested.length === Object.keys(value as Record<string, unknown>).length) clean[key] = value;
+      }
+    }
+    return Object.keys(clean).length ? clean : null;
+  })();
+
   // The id comes from here: asking the insert to return the row needs a select policy the member
   // may not have, and the editor only needs the id to point at.
   const id = crypto.randomUUID();
@@ -173,7 +198,7 @@ export async function POST(request: Request) {
     violations: [],
     conflicts: [],
     model: "editor",
-    body: { facts, slots },
+    body: options ? { facts, slots, options } : { facts, slots },
   });
 
   if (insert.error) {

@@ -42,6 +42,36 @@ function numberFrom(text: string): number {
 
 const lines = (text: string): string[] => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
+/**
+ * The brief generator's page for what the merchant typed, or null when it cannot answer: no key, no
+ * allowance, or a model that did not return JSON. The page is built either way, one press later.
+ */
+async function briefOptions(token: string, draft: Draft, cod: boolean, freeShipping: boolean): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await fetch("/api/landing/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        mode: "from-brief",
+        brief: {
+          productName: draft.name.trim(),
+          price: numberFrom(draft.price),
+          wasPrice: numberFrom(draft.wasPrice) || undefined,
+          offer: {
+            shipping: freeShipping ? "مجاني" : "",
+            cod,
+            returns: numberFrom(draft.returnDays) ? `استبدال خلال ${numberFrom(draft.returnDays)} يوم` : "",
+          },
+        },
+      }),
+    });
+    const out = (await res.json()) as { ok?: boolean; page?: Record<string, unknown> };
+    return out.page && typeof out.page === "object" ? out.page : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function NewLandingPage() {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -67,6 +97,10 @@ export default function NewLandingPage() {
     try {
       const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token ?? "";
+      // The page's shape comes from the brief generator, before the page exists: it picks the order and
+      // the wording from the facts, and a page created without it would open in the editor as the
+      // schema's defaults. A failed call costs the layout, never the page.
+      const options = await briefOptions(token, draft, cod, freeShipping);
       const res = await fetch("/api/landing/source", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
@@ -91,6 +125,7 @@ export default function NewLandingPage() {
           cod,
           freeShipping,
           returnDays: numberFrom(draft.returnDays) || 14,
+          options: options ?? undefined,
         }),
       });
       const out = (await res.json()) as { ok?: boolean; id?: string; code?: string; message?: string };
