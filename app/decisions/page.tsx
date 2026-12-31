@@ -35,7 +35,7 @@ function number(value: unknown): number | null {
 }
 
 function money(value: number | null): string {
-  return value === null ? "مش مقاس" : `${value.toLocaleString("ar-EG")} ج`;
+  return value === null ? "مش مقاس" : `${value.toLocaleString("ar-EG-u-nu-latn")} ج`;
 }
 
 function DecisionsPage() {
@@ -52,9 +52,15 @@ function DecisionsPage() {
   const [drafts, setDrafts] = useState<DraftOption[]>(EMPTY_DRAFTS);
 
   const load = useCallback(async () => {
-    const id = new URLSearchParams(window.location.search).get("id") ?? "";
-    setProjectId(id);
     const sb = supabase();
+    // The rail carries no project id. With one project on the account there is nothing to ask, so the
+    // numbers come from it instead of a screen of «افتح الشاشة من مشروع».
+    let id = new URLSearchParams(window.location.search).get("id") ?? "";
+    if (!id) {
+      const newest = await sb.from("projects").select("id").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      id = (newest.data as { id?: string } | null)?.id ?? "";
+    }
+    setProjectId(id);
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [orderRows, brain] = await Promise.all([
       sb.from("landing_orders").select("status,total,governorate,created_at").gte("created_at", since).limit(1000),
@@ -170,9 +176,9 @@ function DecisionsPage() {
 
             <Card title="خطة تجربة" description="العدد اللي التجربة محتاجاه قبل ما نصدّق نتيجتها. اكتب المعدل الحالي وأقل فرق يستاهل القياس.">
               <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-                <Input label="المعدل الحالي %" value={baseline} onChange={setBaseline} placeholder="مثال ٥" inputMode="numeric" />
-                <Input label="أقل فرق يستاهل القياس %" value={lift} onChange={setLift} placeholder="مثال ٢٠" inputMode="numeric" />
-                <Input label="زيارات في اليوم" value={traffic} onChange={setTraffic} placeholder="مثال ٥٠٠" inputMode="numeric" help="سيبه فاضي لو مش مقاس — الفاضي مش صفر." />
+                <Input label="المعدل الحالي %" value={baseline} onChange={setBaseline} placeholder="مثال 5" inputMode="numeric" />
+                <Input label="أقل فرق يستاهل القياس %" value={lift} onChange={setLift} placeholder="مثال 20" inputMode="numeric" />
+                <Input label="زيارات في اليوم" value={traffic} onChange={setTraffic} placeholder="مثال 500" inputMode="numeric" help="سيبه فاضي لو مش مقاس — الفاضي مش صفر." />
               </div>
               {plan === null ? (
                 <p className="text-sm" style={{ marginTop: 10, color: "var(--muted-foreground)" }}>اكتب المعدل الحالي وأقل فرق — من غيرهم مفيش خطة تتحسب.</p>
@@ -190,7 +196,7 @@ function DecisionsPage() {
 
             <Card title="ترتيب خيارات" description="القيمة المتوقعة = القيمة × الاحتمال − التكلفة. الخيار اللي أرقامه ناقصة بيترفض بسبب، مش بيتحسب صفر.">
               <div style={{ maxWidth: 260 }}>
-                <Input label="سقف الصرف" value={budget} onChange={setBudget} placeholder="مثال ٥٠٠٠" inputMode="numeric" />
+                <Input label="سقف الصرف" value={budget} onChange={setBudget} placeholder="مثال 5000" inputMode="numeric" />
               </div>
               <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                 {drafts.map((draft) => (
