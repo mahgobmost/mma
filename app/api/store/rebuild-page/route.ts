@@ -51,18 +51,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, message: "الصفحة دي سليمة — مش هعيد بناء حاجة عليها." }, { status: 409 });
   }
 
-  const shipping = Object.fromEntries(GOVERNORATES.map((governorate) => [governorate, 0]));
+  // Repair means «give the page back the slug it lost». Everything the page already had — the currency,
+  // the ad pixels, the shipping rules, the contact details, the copy — is merged, never replaced: this
+  // route used to write a fresh `options` with a zero for every governorate, and a zero rate reads as
+  // «priced at nothing», so every order in the country shipped free while the screen said «اتصلح».
+  const existingOptions = (before.options ?? {}) as Record<string, unknown>;
   const body = {
+    ...before,
     slug,
-    // The look the store was published in: Prestige, with no overrides — the theme the screenshots of
-    // this store show. Anything else here would be a look the merchant never chose.
-    theme: "prestige",
-    themeOverrides: {},
-    // No brand name is invented here. This route repairs a page that lost its slug; it does not know
-    // the merchant's brand, and writing «المتجر» into the facts made that word the store's name on
-    // every policy page and in the header. An empty fact lets the storefront fall back on its own.
-    facts: {},
-    options: { shipping },
+    // The look the page already had. A page that never had one gets Prestige, which is what the
+    // screenshots of a fresh store show.
+    theme: typeof before.theme === "string" && before.theme ? before.theme : "prestige",
+    themeOverrides: (before.themeOverrides ?? {}) as Record<string, unknown>,
+    // No brand name is invented here. This route repairs a page that lost its slug; it does not know the
+    // merchant's brand, and writing «المتجر» into the facts made that word the store's name on every
+    // policy page and in the header.
+    facts: (before.facts ?? {}) as Record<string, unknown>,
+    options: { ...existingOptions, shipping: (existingOptions.shipping ?? {}) as Record<string, number> },
   };
 
   const write = await sb.from("landing_pages").update({ body }).eq("id", pageId).select("id,body");
