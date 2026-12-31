@@ -6,6 +6,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { WIRED_KINDS, pluginProblems, pluginSummary, runnable, type PluginRow } from "@/lib/plugins/registry";
+import { isServerWide, pluginReasonText } from "@/lib/plugins/reasons";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
@@ -31,6 +32,9 @@ function Plugins() {
   // «0 بلاگن · 0 مفتوح» قبل ما القايمة توصل = حكم على شاشة لسه بتفتح.
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ key: "", name: "", kind: "source", description: "" });
+  // Whether this deployment can send anything at all. Null until the server answers: the button stays
+  // as it was rather than promising something nobody checked.
+  const [canRun, setCanRun] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -41,6 +45,19 @@ function Plugins() {
       sb.from("plugins").select("id,key,name,kind,description,enabled,is_builtin,config").is("deleted_at", null).order("created_at"),
       sb.from("plugin_runs").select("id,plugin_id,ok,duration_ms,error_text,created_at").order("created_at", { ascending: false }).limit(20),
     ]);
+    // The server says whether it can run a plugin at all; a refused button is better than a failed
+    // request with an internal code on the screen.
+    try {
+      const { data: session } = await supabase().auth.getSession();
+      const token = session.session?.access_token;
+      if (token) {
+        const capability = await fetch("/api/plugins", { headers: { authorization: `Bearer ${token}` } });
+        const info = (await capability.json()) as { plugin_http?: boolean };
+        setCanRun(info.plugin_http === true);
+      }
+    } catch {
+      setCanRun(null);
+    }
     const first = p.error ?? r.error;
     if (first) setError(humanError(first));
     setPlugins((p.data ?? []) as Plugin[]);
@@ -71,7 +88,8 @@ function Plugins() {
     const body = await call("POST", { action: "run", id: plugin.id });
     if (!body) return;
     if (body.ok) setNote(`${plugin.name}: نجح في ${toArabicDigits(String(body.durationMs ?? 0))} مللي.`);
-    else setNote(`${plugin.name}: فشل — ${body.error ?? "بلا سبب مسجل"}`);
+    // The row keeps the code; the sentence on the screen is Arabic.
+    else setNote(`${plugin.name}: فشل — ${pluginReasonText(body.error)}`);
   }
 
   const open = plugins.filter((plugin) => plugin.enabled).length;
@@ -94,6 +112,11 @@ function Plugins() {
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+        {canRun === false ? (
+          <Banner tone="warning" title="الإرسال مش مفعّل على السيرفر">
+            إرسال البلاگنز (الطلبات اللي بتخرج للمزوّدين) مقفول على السيرفر. تقدر تسجّل بلاگن وتظبط إعداداته، لكن «شغّله» هيفضل مقفول لحد ما يتفعّل — كلّم الدعم.
+          </Banner>
+        ) : null}
           {note ? <Banner tone="info">{note}</Banner> : null}
 
           <Card title="بلاگن جديد" description="أي بلاگن بيتسجل مقفول، وبتفتحه لما يبقى موصول فعلًا.">
@@ -196,7 +219,7 @@ function Plugins() {
                       <div style={{ display: "grid", gap: 2 }}>
                         <Badge tone={last.ok ? "success" : "error"}>{last.ok ? "نجح" : "فشل"}</Badge>
                         {!last.ok && last.error_text ? (
-                          <span style={{ fontSize: "var(--text-xs)", color: "var(--error)", lineHeight: 1.6 }}>{last.error_text}</span>
+                          <span style={{ fontSize: "var(--text-xs)", color: "var(--error)", lineHeight: 1.6 }}>{pluginReasonText(last.error_text)}</span>
                         ) : null}
                       </div>
                     );
@@ -209,12 +232,22 @@ function Plugins() {
                   width: 190,
                   render: (plugin) => {
                     const allowed = runnable(plugin as PluginRow);
+                    // The deployment switch comes first: a plugin whose settings are perfect still cannot
+                    // run when the server refuses to send anything, and a button that ignores that is a
+                    // button that fails in the merchant's face.
+                    const blockedByServer = canRun === false;
                     return (
                       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                         <Button kind="secondary" size="sm" disabled={busy !== null} onClick={() => void call("PATCH", { id: plugin.id, enabled: !plugin.enabled })}>
                           {plugin.enabled ? "اقفله" : "افتحه"}
                         </Button>
-                        <Button size="sm" disabled={busy !== null || !allowed.ok} title={allowed.reason ?? undefined} onClick={() => void run(plugin)} loading={busy === plugin.id}>
+                        <Button
+                          size="sm"
+                          disabled={busy !== null || !allowed.ok || blockedByServer}
+                          title={blockedByServer ? "إرسال البلاگنز مش مفعّل على السيرفر" : allowed.reason ?? undefined}
+                          onClick={() => void run(plugin)}
+                          loading={busy === plugin.id}
+                        >
                           شغّله
                         </Button>
                       </div>

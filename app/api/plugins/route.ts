@@ -19,6 +19,18 @@ function bearer(request: Request): string {
   return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
 }
 
+/**
+ * What this server can actually do with a plugin, so the screen does not offer a button that is
+ * refused. `plugin_http_off` is a deployment switch, not a fault in the merchant's settings: when it
+ * is off, «شغّله» is disabled and the reason is printed, instead of sending a request that fails and
+ * showing the merchant a snake_case code.
+ */
+export async function GET(request: Request) {
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  return NextResponse.json({ ok: true, plugin_http: (process.env.PLUGIN_HTTP ?? "") === "on" });
+}
+
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
