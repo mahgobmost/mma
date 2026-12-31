@@ -109,7 +109,7 @@ export default function StoreHeaderBar({
    the anchor, and the links read as one quiet line rather than a menu button. */
 .st-brand{font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
 .st-nav{display:none}
-.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;padding:6px 0;white-space:nowrap}
+.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:14px;font-weight:600;letter-spacing:0;padding:6px 0;white-space:nowrap}
 .st-nav a:hover{color:var(--st-accent)}
 .st-spacer{flex:1}
 .st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
@@ -160,9 +160,9 @@ export default function StoreHeaderBar({
 .st-tile a,.st-tile button{transition:opacity .22s ease,transform .22s ease}
 .st-tile a:focus-visible,.st-tile button:focus-visible,.st-header a:focus-visible,.st-header button:focus-visible{outline:2px solid var(--st-accent);outline-offset:3px;border-radius:2px}
 @media(prefers-reduced-motion:reduce){.st-img-in{animation:none}.st-tile a,.st-tile button{transition:none}}
-.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--st-label-size,12px);font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:1.25;color:var(--st-ink)}
+.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;font-weight:600;letter-spacing:0;line-height:1.35;color:var(--st-ink)}
 .st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:var(--st-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-tile-price{display:block;font-size:12px;font-weight:700;letter-spacing:.48px;line-height:15px;margin-top:5px;color:var(--st-ink);font-variant-numeric:tabular-nums}
+.st-tile-price{display:block;font-size:20px;font-weight:700;letter-spacing:0;line-height:1.2;margin-top:6px;color:var(--st-ink);font-variant-numeric:tabular-nums}
 .st-tile-rating{display:inline-flex;align-items:baseline;gap:3px;margin-top:8px;font-size:12px;line-height:12px}
 .st-tile-rating-value{font-weight:600;color:var(--st-ink)}
 .st-tile-rating-count{font-weight:400;color:var(--st-muted)}

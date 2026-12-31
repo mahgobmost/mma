@@ -63,7 +63,7 @@ export function Shelf({
                 <div className="st-tile-media">
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" />
                   {fresh ? (
-                    <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 9, fontWeight: 700, letterSpacing: 1.4, padding: "3px 7px", textTransform: "uppercase", borderRadius: 4 }}>
+                    <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 12, fontWeight: 700, letterSpacing: 0.4, padding: "4px 9px", borderRadius: 6 }}>
                       جديد
                     </span>
                   ) : null}
