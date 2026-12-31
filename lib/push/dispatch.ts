@@ -80,8 +80,15 @@ export async function pushNote(workspaceId: string, note: Note): Promise<Dispatc
     );
     if (result.ok) sent += 1;
     if (result.gone) {
-      await made.sb.from("push_subscriptions").delete().eq("id", subscription.id);
-      dropped += 1;
+      // Read back: a refused delete answers with no error and no row, and a dead subscription would be
+      // retried on every alert for ever — every send failing again, and «dropped» counting rows that are
+      // still there.
+      const removed = await made.sb.from("push_subscriptions").delete().eq("id", subscription.id).select("id");
+      if (removed.error || !((removed.data ?? []) as unknown[]).length) {
+        console.error("push/dispatch: dead subscription not removed", removed.error?.message ?? "no row returned", { subscription: subscription.id });
+      } else {
+        dropped += 1;
+      }
     }
   }
   return { sent, dropped, considered: 1, skipped: sent ? null : "push_refused", subscribers, remaining };
@@ -125,7 +132,14 @@ export async function dispatchPending(workspaceId: string, limit = 5): Promise<D
     // the honest one to report.
     subscribers = Math.max(subscribers, result.subscribers);
     remaining = Math.max(remaining, result.remaining);
-    if (result.sent > 0) await made.sb.from("notifications").update({ sent_at: new Date().toISOString() }).eq("id", note.id);
+    if (result.sent > 0) {
+      // Read back: zero rows means the note stays pending, and the next tick sends it again — the same
+      // alert arriving twice on the phone is how a merchant stops trusting the channel.
+      const marked = await made.sb.from("notifications").update({ sent_at: new Date().toISOString() }).eq("id", note.id).select("id");
+      if (marked.error || !((marked.data ?? []) as unknown[]).length) {
+        console.error("push/dispatch: note not marked sent", marked.error?.message ?? "no row returned", { note: note.id });
+      }
+    }
   }
   return { sent, dropped, considered: rows.length, skipped: sent ? null : "push_refused", subscribers, remaining };
 }
