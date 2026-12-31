@@ -13,6 +13,12 @@ const RULES: Array<[RegExp, string]> = [
     /invalid input syntax for type uuid|invalid uuid/i,
     "الرابط اللي فتحته فيه معرّف مش صح — ارجع للقايمة وافتح الصفحة منها.",
   ],
+  // An expired session is not a permission: the merchant is signed out, and «مش من حقك» would send her to
+  // ask for access she already has. It sits above the policy rule for that reason.
+  [
+    /jwt expired|invalid jwt|jwt malformed|PGRST301|token is expired|refresh_token_not_found|session_not_found/i,
+    "الجلسة خلصت — سجّلي دخول تاني وهتكمّل من نفس المكان.",
+  ],
   [
     /row-level security|permission denied|not authorized|invalid api key|jwt expired|42501/i,
     "مش من حقك تشوف البيانات دي.",

@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { AuthGuard } from "@/components/auth-guard";
 import { NAV_GROUPS, isStage, tabsFor } from "@/lib/nav";
 
 // The tabs of the stage the merchant is standing in. A tab is a link, not a pile: nothing of it —
@@ -291,7 +292,12 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
     </div>
   );
 
+  // The frame is the app's own: every screen behind it needs a session, so the guard lives here once
+  // instead of in thirty screens that each had to remember. Without it a merchant whose session had ended
+  // opened /products, the rail and the filters painted, and the empty catalogue read as «0 منتج» — the
+  // reads came back empty because the policies matched nothing, not because the shop has no products.
   return (
+    <AuthGuard>
     <div
       className="kit-canvas min-h-screen"
       style={
@@ -388,5 +394,6 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         </aside>
       </div>
     </div>
+    </AuthGuard>
   );
 }
