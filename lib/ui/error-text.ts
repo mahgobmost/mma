@@ -17,6 +17,13 @@ const RULES: Array<[RegExp, string]> = [
     /row-level security|permission denied|not authorized|invalid api key|jwt expired|42501/i,
     "مش من حقك تشوف البيانات دي.",
   ],
+  // The storefront link is `/s/<slug>` with no workspace in it, so a slug is unique across the whole
+  // platform — and «الحاجة دي متسجّلة قبل كده» is useless when the thing that is taken is a link the
+  // merchant must change. This rule sits above the general duplicate one for that reason.
+  [
+    /landing_pages_slug_global|landing_pages_slug/i,
+    "الرابط ده محجوز لمتجر تاني — الروابط وحدة على كل المتاجر. جرّب كلمة تانية.",
+  ],
   [/duplicate key|already exists|23505/i, "الحاجة دي متسجّلة قبل كده."],
   [
     /failed to fetch|networkerror|load failed|fetch failed|etimedout|enotfound|aborted|timeout/i,

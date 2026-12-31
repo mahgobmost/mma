@@ -32,9 +32,11 @@ create trigger landing_pages_slug_sync
   before insert or update of body on public.landing_pages
   for each row execute function public.landing_pages_slug_sync();
 
--- الرابط فريد داخل المساحة: متجرين مختلفين ممكن يستخدموا نفس الكلمة، ونفس المتجر لأ.
-create unique index if not exists landing_pages_slug_per_workspace
-  on public.landing_pages (workspace_id, slug)
+-- الرابط فريد **عالميًا**، مش لكل مساحة: لينك المتجر `/s/<slug>` مالهوش مساحة في الرابط، فلو
+-- متجرين خدوا نفس الكلمة، الرابط بيفتح واحد منهم بس والتاني بيبقى متجر مخفي. الفهرس على الشكل
+-- اللي المقارنة بتحصل بيه فعلًا: حروف صغيرة بلا مسافات — «Nour» و«nour» رابط واحد.
+create unique index if not exists landing_pages_slug_global
+  on public.landing_pages (lower(btrim(slug)))
   where slug is not null;
 
 do $$
