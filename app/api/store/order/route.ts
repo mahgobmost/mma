@@ -111,6 +111,11 @@ export async function POST(request: Request) {
   // The same guard the options carry, on the product itself: a product counted without options must not
   // be sold past its count either. Without this the order was written and the count was clamped to zero
   // with an «oversold» movement — a sale the shop cannot deliver.
+  // A product counted at zero is out, whatever the quantity says. The comparison below covers it, but a
+  // stored «0» that arrives as a string has bitten this path before, so zero is refused on its own.
+  if (!chosen && row.stock !== null && Number(row.stock) <= 0) {
+    return fail(409, "sold_out", `${row.name}: خلص من المخزن.`);
+  }
   if (!chosen && row.stock !== null && row.stock < qty) {
     return fail(409, "sold_out", `${row.name}: العدد المتبقي ${row.stock} بس.`);
   }

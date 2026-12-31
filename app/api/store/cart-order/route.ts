@@ -137,6 +137,9 @@ export async function POST(request: Request) {
     if (product.active === false) return fail(409, "not_for_sale", `${product.name} مش متاح للبيع دلوقتي.`);
     const variant = line.variantId ? variantsByProduct[product.id]?.find((item) => item.id === line.variantId) ?? null : null;
     const counted = variant ? variant.stock : product.stock;
+    if (counted !== null && counted !== undefined && Number(counted) <= 0) {
+      return fail(409, "sold_out", `${product.name}${variant ? ` — ${variant.label}` : ""}: خلص من المخزن.`);
+    }
     if (counted !== null && counted !== undefined && counted < line.qty) {
       return fail(409, "sold_out", `${product.name}${variant ? ` — ${variant.label}` : ""}: العدد المتبقي ${counted} بس.`);
     }
