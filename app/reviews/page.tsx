@@ -17,7 +17,7 @@ type Row = {
   rating: number;
   body: string | null;
   customer_name: string;
-  status: "published" | "hidden";
+  status: "published" | "hidden" | "pending";
   created_at: string;
   store_products: { name: string } | { name: string }[] | null;
 };
@@ -35,6 +35,7 @@ export default function ReviewsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [filter, setFilter] = useState<"all" | "pending" | "published" | "hidden">("all");
 
   const load = useCallback(async () => {
     const read = await supabase()
@@ -66,6 +67,11 @@ export default function ReviewsPage() {
     };
   }, [rows]);
 
+  // A review is stored `pending` and stays off the storefront until someone publishes it. The list
+  // says so on every row, because a review that never appears with no explanation reads as a bug.
+  const shown = filter === "all" ? rows : rows.filter((row) => row.status === filter);
+  const pending = rows.filter((row) => row.status === "pending").length;
+
   const toggle = async (row: Row) => {
     setBusy(row.id);
     setNote(null);
@@ -76,7 +82,13 @@ export default function ReviewsPage() {
       setNote({ tone: "error", text: humanWriteError(write.error) });
       return;
     }
-    setNote({ tone: "success", text: next === "hidden" ? "المراجعة اتخفت من صفحة المنتج، والكلام لسه محفوظ." : "المراجعة رجعت تظهر على صفحة المنتج." });
+    setNote({
+      tone: "success",
+      text:
+        next === "hidden"
+          ? "المراجعة اتخفت من صفحة المنتج، والكلام لسه محفوظ."
+          : "المراجعة بقت ظاهرة على صفحة المنتج.",
+    });
     void load();
   };
 
@@ -108,11 +120,42 @@ export default function ReviewsPage() {
             {note ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p> : null}
             <Card title={`${toArabicDigits(String(summary.total))} مراجعة`} description={summary.average === null ? "مفيش مراجعة منشورة بعد." : `المتوسط ${toArabicDigits(summary.average.toFixed(1))} من 5 · ${toArabicDigits(String(summary.published))} منشورة · ${toArabicDigits(String(summary.hidden))} مخفية`}>
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
-                {rows.map((row) => (
+                <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+                  التقييم بيتسجل «مستني نشر» ومش بيظهر في المتجر لحد ما تنشره. العدد المستني: {toArabicDigits(String(pending))}.
+                </p>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {([["all", "الكل"], ["pending", "مستنية نشر"], ["published", "منشورة"], ["hidden", "مخفية"]] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFilter(key)}
+                      aria-pressed={filter === key}
+                      style={{
+                        minHeight: 32,
+                        padding: "0 12px",
+                        borderRadius: 8,
+                        border: `1px solid ${filter === key ? "var(--accent-line)" : "var(--border-default)"}`,
+                        background: filter === key ? "var(--surface-sunken)" : "var(--surface-card)",
+                        color: filter === key ? "var(--text-primary)" : "var(--text-secondary)",
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {shown.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش تقييم في الحالة دي.</p>
+                ) : null}
+                {shown.map((row) => (
                   <div key={row.id} style={{ display: "grid", gap: 6, padding: "12px 0", borderTop: "1px solid var(--border-hair)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{productName(row)}</strong>
-                      <Badge tone={row.status === "published" ? "success" : "neutral"}>{row.status === "published" ? "منشورة" : "مخفية"}</Badge>
+                      <Badge tone={row.status === "published" ? "success" : row.status === "pending" ? "warning" : "neutral"}>
+                        {row.status === "published" ? "منشورة" : row.status === "pending" ? "مستنية نشر" : "مخفية"}
+                      </Badge>
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من 5 · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                       <button
                         type="button"
@@ -120,7 +163,7 @@ export default function ReviewsPage() {
                         onClick={() => void toggle(row)}
                         style={{ marginInlineStart: "auto", minHeight: 32, padding: "0 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
                       >
-                        {row.status === "published" ? "اخفيها" : "رجّعيها"}
+                        {row.status === "published" ? "اخفيها" : row.status === "pending" ? "انشر التقييم" : "انشرها"}
                       </button>
                     </div>
                     {row.body ? <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.8, color: "var(--text-secondary)" }}>{row.body}</p> : null}
