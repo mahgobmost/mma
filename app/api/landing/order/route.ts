@@ -239,6 +239,8 @@ export async function POST(request: Request) {
       id: orderId,
       landing_id: landingId,
       ...(sourceSlug ? { source: sourceSlug } : {}),
+      // The channel, separate from the shop: `source` says which shop, this says which door.
+      channel: "landing",
       workspace_id: workspaceId,
       name,
       phone,

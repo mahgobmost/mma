@@ -280,6 +280,7 @@ export async function POST(request: Request) {
       // The shop this cart was bought from, kept on the order: a page can be renamed or deleted later,
       // and the order still has to say where it came from.
       source: slug,
+      channel: "store",
       name,
       phone,
       governorate,

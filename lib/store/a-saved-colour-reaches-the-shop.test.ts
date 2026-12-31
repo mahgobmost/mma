@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyOverrides, themeById, withAlpha } from "./themes";
+import { resolveTheme } from "../theme/tokens";
 
 const base = themeById("prestige");
 
@@ -48,5 +49,28 @@ describe("a scrim is the shop's colour, not a literal", () => {
     const page = readFileSync(join(process.cwd(), "app/s/[slug]/page.tsx"), "utf8");
     expect(page).toContain("withAlpha(theme.accent, 0.28)");
     expect(page).not.toContain("rgba(194,24,91");
+  });
+});
+
+describe("the short keys the screens actually save", () => {
+  // The pages that are live carry `accent, ink, paper, line, card, h1Size, bodySize` — short keys, not
+  // element names. Both shapes have to reach the shop, because both are already written in rows.
+  const short = { accent: "#1E4034", ink: "#111111", paper: "#FAFAFA", line: "#DDDDDD", card: "#FFFFFF", h1Size: 48, bodySize: 16 };
+
+  it("move the theme the storefront paints from", () => {
+    const next = applyOverrides(base, short);
+    expect(next.accent).toBe("#1E4034");
+    expect(next.ink).toBe("#111111");
+    expect(next.paper).toBe("#FAFAFA");
+    expect(next.line).toBe("#DDDDDD");
+    expect(next.card).toBe("#FFFFFF");
+    expect(next.h1.size).toBe(48);
+    expect(next.body.size).toBe(16);
+  });
+
+  it("and the renderer turns that accent into the variable every element reads", () => {
+    const resolved = resolveTheme(themeById("prestige") as never, short);
+    expect(resolved.vars["--st-accent"]).toBe("#1E4034");
+    expect(resolved.vars["--st-paper"]).toBe("#FAFAFA");
   });
 });

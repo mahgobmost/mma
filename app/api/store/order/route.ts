@@ -226,6 +226,9 @@ export async function POST(request: Request) {
       // route did not — so an order placed from a product page read «مش متسجل» in the source column, and
       // a report could not tell a shop order from a hand-typed one.
       source: slug,
+      // Which door this came through, so a report can answer «where do my orders come from» without
+      // reading a slug. `source` keeps saying which shop; this says which screen.
+      channel: "store",
       // The product row the line was bought from. The stock trigger reads it when the line has no
       // variant: without it a product sold without options never loses a piece.
       product_id: row.id,
