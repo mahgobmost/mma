@@ -19,7 +19,9 @@ type Row = {
   project_id: string | null;
   headline: string | null;
   campaign_promise: string | null;
-  body: { html?: string; slots?: Record<string, string>; backup?: { at?: string } | null } | null;
+  body: { html?: string; slug?: string; slots?: Record<string, string>; backup?: { at?: string } | null } | null;
+  /** The page's own slug, from its column (0133). Absent until that migration is applied. */
+  slug?: string | null;
   created_at: string;
 };
 
@@ -40,11 +42,23 @@ function Pages() {
     // row-level security answers that with an empty list rather than an error.
     const { data: session } = await sb.auth.getSession();
     if (!session.session) { setError("لازم تسجل دخول الأول."); setLoading(false); return; }
-    const { data, error: readError } = await sb
+    // `slug` is a column from 0133. Asking for it before the migration is applied would fail the
+    // whole read, so the read is repeated without it — the screen keeps working, and the repair
+    // button simply has no slug to work with until the column exists.
+    let read = await sb
       .from("landing_pages")
-      .select("id,project_id,headline,campaign_promise,body,created_at")
+      .select("id,project_id,headline,campaign_promise,body,created_at,slug")
       .order("created_at", { ascending: false })
       .limit(300);
+    if (read.error && /slug/i.test(read.error.message)) {
+      read = (await sb
+        .from("landing_pages")
+        .select("id,project_id,headline,campaign_promise,body,created_at")
+        .order("created_at", { ascending: false })
+        .limit(300)) as typeof read;
+    }
+    const data = read.data;
+    const readError = read.error;
     setLoading(false);
     if (readError) { setError(humanError(readError)); return; }
     setError(null);
@@ -56,6 +70,32 @@ function Pages() {
   useEffect(() => { void load(); }, [load]);
 
   const stale = useMemo(() => rows.filter((row) => !(row.body?.html ?? "").includes(CURRENT_FORM)), [rows]);
+
+  /**
+   * إصلاح صفحة ضاع جسمها: بيتبني من الأعمدة اللي فضلت (العنوان، الوعد) ومن بيانات المنتج والشحن.
+   * المسار بيرفض يخترع رابط، فالرابط بيجي من عمود الصفحة (0133) — والزرار مش بيظهر لو مفيش رابط.
+   */
+  async function repair(id: string, slug: string) {
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      const res = await fetch("/api/store/rebuild-page", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ pageId: id, slug }),
+      });
+      const body = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !body.ok) { setError(body.message ?? "الإصلاح ماشتغلش."); return; }
+      setNote("الصفحة اتبنت تاني من بياناتها.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // The way back. A republish keeps the page it replaced, and this puts that page back.
   async function restore(ids: string[]) {
@@ -190,6 +230,13 @@ function Pages() {
                       {!current && !draft ? (
                         <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
                           أعد نشرها
+                        </Button>
+                      ) : null}
+                      {/* A page whose body lost its slug cannot serve anything: the repair rebuilds it
+                          from the columns that survived. It only appears when there is a slug to repair to. */}
+                      {!row.body?.slug && (row.slug ?? "") ? (
+                        <Button kind="tertiary" size="sm" onClick={() => void repair(row.id, row.slug as string)} disabled={busy}>
+                          أصلح الصفحة
                         </Button>
                       ) : null}
                       {row.body?.backup ? (
