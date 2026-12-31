@@ -44,6 +44,9 @@ const LITERAL_ALLOWLIST = new Map([
   ["shop.example.com", "دومين مثال في نص مساعدة"],
   ["IBM Plex Sans Arabic", "اسم خط"],
   ["PageView · ViewContent · AddToCart · InitiateCheckout · Purchase", "أسماء أحداث البيكسل التقنية"],
+  // A pixel id is twenty Latin characters and has no Arabic form; it sits in the field as an example of
+  // the shape the merchant has to paste, not as a sentence anyone reads.
+  ["CABCDEFGHIJKLMNOPQRS", "مثال معرّف بيكسل تيك توك في خانة"],
 ]);
 
 /** Props whose value is printed to a person. */

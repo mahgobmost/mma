@@ -10,7 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
-import { storePixels } from "../../../pixels";
+import { storeCurrency, storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, withBrand } from "../../../metadata";
@@ -84,7 +84,10 @@ export default async function ThanksPage({
   const productCurrency = order.product_id
     ? ((await publicReader().from("store_products").select("currency").eq("id", order.product_id).maybeSingle()).data as { currency?: string | null } | null)?.currency ?? null
     : null;
-  const currency = (productCurrency ?? "EGP").trim() || "EGP";
+  // The shop's own currency when the merchant saved one in its settings, then the product's, then the
+  // pound. The settings field is the one she can see; the product's is the older answer.
+  const shopCurrency = await storeCurrency(slug);
+  const currency = (shopCurrency ?? productCurrency ?? "EGP").trim() || "EGP";
   const number = order.id.slice(0, 8);
   // The shop's own number, in the order a customer would reach it: the one the merchant gave for
   // WhatsApp first, then the phone.

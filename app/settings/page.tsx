@@ -8,6 +8,7 @@ import { GOVERNORATES } from "@/lib/orders/governorates";
 import { rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { TeamInvites } from "@/components/team-invites";
+import { StoreSettings } from "@/components/store/store-settings";
 import { TelegramChannel } from "@/components/telegram-channel";
 import { Badge, Banner, Button, Card, Input, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -234,6 +235,7 @@ function Settings() {
               </div>
             </Card>
 
+            {workspaceId ? <StoreSettings workspaceId={workspaceId} /> : null}
             {workspaceId ? <TelegramChannel workspaceId={workspaceId} /> : null}
 
             {workspaceId ? <TeamInvites workspaceId={workspaceId} /> : null}
