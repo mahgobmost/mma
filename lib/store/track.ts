@@ -14,6 +14,39 @@ type PixelWindow = {
   __mmaTtqQueue?: Array<[string, unknown]>;
 };
 
+/**
+ * Drains both queues as soon as the provider exists.
+ *
+ * The snippet flushes once, the moment it initialises. An event pushed *after* that flush sat in the
+ * queue for ever — which is exactly the case for a screen effect that runs a moment after hydration:
+ * `fbq` was not there yet, so the event was queued, and nothing was left to flush it. Measured on the
+ * live store: ViewContent and AddToCart produced no request at all while PageView (fired inside the
+ * snippet) did. So the queue now has a reader that keeps looking for a few seconds instead of trusting
+ * one flush at one instant.
+ */
+function flushQueues(w: PixelWindow, attempts = 0): void {
+  try {
+    if (typeof w.fbq === "function" && (w.__mmaPixelQueue ?? []).length) {
+      const queue = w.__mmaPixelQueue ?? [];
+      w.__mmaPixelQueue = [];
+      for (const args of queue) w.fbq.apply(null, args as [string, string, unknown]);
+    }
+    if (w.ttq?.track && (w.__mmaTtqQueue ?? []).length) {
+      const queue = w.__mmaTtqQueue ?? [];
+      w.__mmaTtqQueue = [];
+      for (const [name, payload] of queue) w.ttq.track(name, payload);
+    }
+  } catch {
+    // A blocked pixel is the shopper's choice; the page carries on.
+  }
+  const stillWaiting = (w.__mmaPixelQueue ?? []).length > 0 || (w.__mmaTtqQueue ?? []).length > 0;
+  // 20 × 250ms is five seconds: long enough for a slow pixel script, short enough not to hold a timer
+  // on a page nobody is looking at.
+  if (stillWaiting && attempts < 20) {
+    setTimeout(() => flushQueues(w, attempts + 1), 250);
+  }
+}
+
 export function trackPixel(event: PixelEventName, data?: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
   const w = window as unknown as PixelWindow;
@@ -36,6 +69,7 @@ export function trackPixel(event: PixelEventName, data?: Record<string, unknown>
   } catch {
     // Same for TikTok.
   }
+  flushQueues(w);
 }
 
 // Order tracking: the number she was given plus the phone she ordered with.
