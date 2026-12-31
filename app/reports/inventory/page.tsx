@@ -155,9 +155,9 @@ function ReportView() {
             <Input label="إلى" type="date" value={to} onChange={(next) => setRange(from, next)} />
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(6), today)}>آخر ٧ أيام</Button>
-            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(29), today)}>آخر ٣٠ يوم</Button>
-            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر ٩٠ يوم</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(6), today)}>آخر 7 أيام</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(29), today)}>آخر 30 يوم</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر 90 يوم</Button>
           </div>
         </Card>
 
