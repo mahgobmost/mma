@@ -159,7 +159,7 @@ export function renderLanding(slots: Record<string, string>, facts: LandingFacts
       `<h1>${escapeHtml(slots.headline ?? "")}</h1>`,
       slots.subhead ? `<p class="sub">${escapeHtml(slots.subhead)}</p>` : "",
       button(),
-      `<ul class="badges"><li>الدفع عند الاستلام</li><li>ضمان سنة</li><li>استرجاع ١٤ يوم</li></ul>`,
+      `<ul class="badges"><li>الدفع عند الاستلام</li><li>الدفع عند الاستلام</li></ul>`,
     ].join("")));
   }
 
@@ -187,7 +187,7 @@ export function renderLanding(slots: Record<string, string>, facts: LandingFacts
   }
   if (guarantee.length) parts.push(section("guarantee", `<p>${escapeHtml(slots.guarantee ?? "")}</p>${button()}`));
 
-  parts.push(`<footer class="foot">${ctaSlot.length ? button(true) : ""}<p class="small">${brand} · الدفع عند الاستلام · استرجاع خلال ١٤ يوم</p></footer>`);
+  parts.push(`<footer class="foot">${ctaSlot.length ? button(true) : ""}<p class="small">${brand} · الدفع عند الاستلام</p></footer>`);
   parts.push("</body></html>");
 
   const questions = missing.filter((m) => m.required || m.key.startsWith("benefit") || m.key.startsWith("faq")).map((m) => `${m.label}: ${m.question}`);

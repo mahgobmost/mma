@@ -201,6 +201,10 @@ export default async function ProductPage({
   // card into a product must not land in another palette.
   const resolved = resolveTheme(theme as unknown as Parameters<typeof resolveTheme>[0], store.body?.themeOverrides ?? null);
   const shipping = shippingFrom(rates);
+  // The merchant's own returns window, or nothing at all. Read once here so the badge and the accordion
+  // cannot disagree about it.
+  const returnsDaysRaw = store.body?.options?.returnsDays ?? null;
+  const returnsDays = typeof returnsDaysRaw === "number" && Number.isFinite(returnsDaysRaw) && returnsDaysRaw > 0 ? Math.round(returnsDaysRaw) : null;
   // The two rules the merchant sets once: when delivery becomes free, and what the courier's cash
   // costs. They belong here, because a shopper decides on this page and not at the last step.
   const rules = shippingRules(store.body?.options?.shippingRules);
@@ -358,7 +362,9 @@ export default async function ProductPage({
               items={[
                 { icon: "cash", label: "الدفع عند الاستلام" },
                 { icon: "truck", label: shipping !== null ? "الشحن حسب المحافظة" : "الشحن بيتحدد عند الأوردر" },
-                { icon: "returns", label: "استرجاع خلال 14 يوم" },
+                // The window is the shop's setting. No setting, no badge: the template used to promise
+                // fourteen days on behalf of every merchant, and a customer can hold her to it.
+                ...(returnsDays ? [{ icon: "returns" as const, label: `استرجاع خلال ${returnsDays} يوم` }] : []),
                 { icon: contactReady ? "phone" : "shield", label: contactReady ? "دعم على واتساب" : "من غير حساب" },
               ]}
             />
@@ -385,7 +391,11 @@ export default async function ProductPage({
                 <p style={{ margin: 0 }}>بنكلّمك على الرقم اللي سيبته قبل الشحن، ونتفق على ميعاد التوصيل في المكالمة.</p>
               </StoreAccordion>
               <StoreAccordion theme={theme} title="الاسترجاع والاستبدال">
-                <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.</p>
+                {returnsDays ? (
+                  <p style={{ margin: 0 }}>{`الاستبدال أو الاسترجاع خلال ${returnsDays} يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.`}</p>
+                ) : (
+                  <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع بنتفق عليه معاك قبل ما تبعته — كلّمنا برقم الأوردر.</p>
+                )}
                 <p style={{ margin: 0 }}>لو وصلك تالف أو مش اللي طلبته، الاستبدال علينا.</p>
                 <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>اقرأ السياسة كاملة</Link>
               </StoreAccordion>

@@ -71,9 +71,9 @@ export const STORE_PRESET: StorePreset = {
     policies: "easyorders",
     contact: "easyorders",
     pixel: "easyorders",
-    // The store states no warranty in its settings, but the product page says «ضمان سنة ضد عيوب
-    // الصناعة» and the merchant confirmed it. That is the shop's own claim, so it is marked as the
-    // product page's word — never as a setting, and never as something we made up.
+    // The store states no warranty in its settings, and the product page must not claim one either. Where a
+    // page did carry a warranty line, the merchant confirmed it: that is the shop's own claim, so it is
+    // marked as the product page's word — never as a setting, and never as something we made up.
     warranty: "product_page",
   },
   storeName: "XTStores",
@@ -111,7 +111,7 @@ export const STORE_PRESET: StorePreset = {
     warranty: null,
     deliveryDays: null,
     shipping: "الشحن مجاني لكل محافظات مصر.",
-    returns: "تقدر تستبدل أو ترجّع المنتج خلال 14 يوم من يوم الاستلام.",
+    returns: "تقدر تستبدل أو ترجّع المنتج — كلّمنا برقم الأوردر وإحنا بنرتّبها.",
     cod: "الدفع عند الاستلام متاح لكل المحافظات.",
   },
   whatsapp: "01061299836",

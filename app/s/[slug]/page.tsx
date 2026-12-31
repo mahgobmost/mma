@@ -107,6 +107,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
   const free = allFree(shipping);
+  const returnsDaysRaw = store.body?.options?.returnsDays ?? null;
+  const returnsDays = typeof returnsDaysRaw === "number" && Number.isFinite(returnsDaysRaw) && returnsDaysRaw > 0 ? Math.round(returnsDaysRaw) : null;
   // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
   // uses its own voice, and never a count of products or governorates.
   const heroLine = heroWritten.line ?? "اتفرج على اللي في المتجر، واختار اللي يعجبك.";
@@ -287,7 +289,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         items={[
           "الدفع عند الاستلام",
           free ? "شحن مجاني" : "الشحن حسب المحافظة",
-          "استرجاع خلال 14 يوم",
+          // Only when the merchant set a window: the marquee used to promise fourteen days for every shop.
+          ...(returnsDays ? [`استرجاع خلال ${returnsDays} يوم`] : []),
           "من غير حساب",
         ]}
       />

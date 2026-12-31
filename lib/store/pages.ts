@@ -95,7 +95,7 @@ export function storePageFaqs(ctx: StorePageContext): Faq[] {
   const faqs = storeFaqs({ slug: "", productCount: ctx.productCount, shipping: ctx.shipping, offer: null });
   faqs.push({
     q: "أقدر أرجّع أو أستبدل؟",
-    a: "أيوه — خلال ١٤ يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة. ولو وصل تالف، الاستبدال علينا.",
+    a: "أيوه — بنتفق على الاستبدال أو الاسترجاع معاك قبل ما تبعته، بشرط إن المنتج مستعملش وعلبته سليمة. ولو وصل تالف، الاستبدال علينا.",
   });
   faqs.push({
     q: "الأوردر هيوصل إمتى؟",
