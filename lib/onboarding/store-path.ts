@@ -16,11 +16,18 @@ export type StorePath = {
   theme: boolean;
   /** How many orders the store has taken, test or real. */
   orders: number;
+  /**
+   * How many projects the workspace has. A store page is built inside a project, so the first step's
+   * button cannot land on `/pages` for an account with none: that screen has nothing to build from and
+   * answers «مفيش مشروع في المساحة». Optional because a caller that does not read it must not be read
+   * as «no projects» — only an explicit zero moves the button.
+   */
+  projects?: number;
 };
 
 export type StoreStep = { key: "store" | "product" | "shipping" | "theme" | "order"; title: string; done: boolean; detail: string; href: string };
 
-export const EMPTY_STORE_PATH: StorePath = { store: false, products: 0, shipping: 0, theme: false, orders: 0 };
+export const EMPTY_STORE_PATH: StorePath = { store: false, products: 0, shipping: 0, theme: false, orders: 0, projects: 0 };
 
 /** True when the merchant has nothing left to set up. */
 export function storePathDone(path: StorePath): boolean {
@@ -28,15 +35,23 @@ export function storePathDone(path: StorePath): boolean {
 }
 
 export function storeSteps(path: StorePath): StoreStep[] {
+  // A store page is built inside a project, and `/pages` has nothing to build from without one: it
+  // refuses with «مفيش مشروع في المساحة». Sending the first button there was a call to action that
+  // led to a dead end, so with no project the button goes to the project it needs and says why.
+  const needsProject = path.projects === 0;
   return [
     {
       key: "store",
       title: "اعمل متجر",
       done: path.store,
-      detail: path.store ? "المتجر منشور وله لينك" : "لسه مفيش متجر منشور",
+      detail: path.store
+        ? "المتجر منشور وله لينك"
+        : needsProject
+          ? "لسه مفيش مشروع — المتجر بيتبني جوه مشروع، اعمله الأول"
+          : "لسه مفيش متجر منشور",
       // The editor lives on the pages screen. A link that lands on a redirect makes the merchant wonder
       // whether she pressed the wrong thing; this points at the screen itself.
-      href: "/pages",
+      href: needsProject ? "/projects/new" : "/pages",
     },
     {
       key: "product",
@@ -98,6 +113,9 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
   // The rates the checkout charges from. A shop with no row here refuses every order with «مش بنوصّل».
   const shipping = (await sb.from("shipping_rates").select("governorate", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
   const orders = (await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
+  // The step before the store: a page is built inside a project, and a workspace with none gets the
+  // button that makes one instead of the screen that refuses for lack of it.
+  const projects = (await sb.from("projects").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
 
   const body = (page.data?.body ?? {}) as { slug?: string; theme?: string; html?: string };
   return {
@@ -110,6 +128,7 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
       shipping: shipping.count ?? 0,
       theme: Boolean(body.theme && String(body.theme).trim()),
       orders: orders.count ?? 0,
+      projects: projects.count ?? 0,
     },
     error: page.error?.message ?? null,
   };
