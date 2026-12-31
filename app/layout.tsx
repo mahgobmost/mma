@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./fonts.css";
 import { PRODUCT_NAME, APP_TAGLINE_AR } from "@/lib/config";
 
 // Every screen here reads live data behind the user's session, so none of it is static.
