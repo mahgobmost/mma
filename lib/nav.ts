@@ -32,7 +32,9 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
   "/products": ["/products", "/products/options", "/collections", "/inventory", "/purchases", "/reviews"],
   "/pages": ["/pages", "/pages/edit", "/landing", "/store-pages", "/blog"],
-  "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
+  // The editor is a page under /pages now, and the themes screen is its own place: neither one is a
+  // door to the brand brain's run, outputs or copy screens.
+  "/themes": ["/themes"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
@@ -47,7 +49,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/orders": ["/orders", "/cod", "/customers"],
   "/products": ["/products"],
   "/pages": ["/pages", "/landing", "/store-pages"],
-  "/studio": ["/studio", "/themes", "/outputs", "/run", "/copy", "/distribution"],
+  "/themes": ["/themes"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
