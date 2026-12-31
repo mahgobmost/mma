@@ -92,16 +92,33 @@ export async function GET(request: Request) {
 
   // The two ledgers this screen compares against. A table that is not there yet (an older database)
   // reads as empty and the check says «مفيش سجل» rather than pretending the number matches.
+  //
+  // The window is the one the orders are in — the order's own `created_at`, read through the relation
+  // — and not `requested_at`. A return is typed days or weeks after the order it belongs to, so
+  // filtering returns by the day they were typed compared two different sets and reported a
+  // difference on every order that was placed at the end of a period and returned after it.
+  type ReturnRow = { id: string; order_id: string; status: string; amount: number | null; refunded_at: string | null };
   const returnsRead = await sb
     .from("store_returns")
-    .select("id,order_id,status,amount,requested_at,refunded_at")
-    .gte("requested_at", from.toISOString())
-    .lt("requested_at", until.toISOString())
+    .select("id,order_id,status,amount,refunded_at,landing_orders!inner(created_at)")
+    .gte("landing_orders.created_at", from.toISOString())
+    .lt("landing_orders.created_at", until.toISOString())
     // A window, not the whole table: `.range()` is the same 2000 rows said as a page, and the read
     // stops being one answer with everything in it. The window is the number this screen reconciles.
     .range(0, 1999);
-  const returns = (returnsRead.data ?? []) as Array<{ id: string; order_id: string; status: string; amount: number | null; refunded_at: string | null }>;
-  const returnsAvailable = !returnsRead.error;
+  // A database (or a proxy) that cannot read through the relation still gets the screen: the returns
+  // are then the ones typed in the period, and the reply says so instead of claiming the same window.
+  const fallbackRead = returnsRead.error
+    ? await sb
+        .from("store_returns")
+        .select("id,order_id,status,amount,refunded_at")
+        .gte("requested_at", from.toISOString())
+        .lt("requested_at", until.toISOString())
+        .range(0, 1999)
+    : null;
+  const returns = ((returnsRead.error ? fallbackRead?.data : returnsRead.data) ?? []) as ReturnRow[];
+  const returnsAvailable = !(returnsRead.error && fallbackRead?.error);
+  const returnsWindow: "order" | "requested" = returnsRead.error ? "requested" : "order";
 
   const couponsRead = await sb
     .from("coupon_redemptions")
@@ -137,9 +154,8 @@ export async function GET(request: Request) {
   const allTotal = orders.reduce((sum, order) => sum + (order.total === null ? 0 : Number(order.total)), 0);
   const boxesTotal = collectedGross + onTheRoad + gone;
 
-  // What was paid back in this period, whichever period the order came from: a refund is money that
-  // left the drawer now. A refunded row with no amount is counted apart, so the net below is known
-  // to be an upper bound rather than printed as exact.
+  // What was paid back on the orders of this period. A refunded row with no amount is counted apart,
+  // so the net below is known to be an upper bound rather than printed as exact.
   const refundedRows = returns.filter((row) => row.status === "refunded");
   const refunds = refundedSum(refundedRows);
   const collectedNet = netOfRefunds(collectedGross, refunds.value);
@@ -177,7 +193,11 @@ export async function GET(request: Request) {
       left: returnedOrderIds.size,
       right: returnsByOrder.size,
       ok: returnedOrderIds.size === returnsByOrder.size,
-      note: returnsAvailable ? "الأوردر اللي حالته «تم الإرجاع» لازم يكون له سجل في المرتجعات." : "جدول المرتجعات مش موجود في الداتابيز دي.",
+      note: !returnsAvailable
+        ? "جدول المرتجعات مش موجود في الداتابيز دي."
+        : returnsWindow === "order"
+          ? "الأوردر اللي حالته «تم الإرجاع» لازم يكون له سجل في المرتجعات — الاتنين على نفس النافذة: نافذة الأوردر نفسه."
+          : "الأوردر اللي حالته «تم الإرجاع» لازم يكون له سجل في المرتجعات — نافذة المرتجعات هنا «تاريخ الطلب» مش «تاريخ الأوردر»، فالفروق ممكن تكون من الفرق ده.",
     },
     {
       key: "shipping",
@@ -216,6 +236,9 @@ export async function GET(request: Request) {
     byStatus: [...byStatus.values()].sort((a, b) => b.orders - a.orders),
     returns: {
       available: returnsAvailable,
+      // Which date the returns were filtered by: the order's own (the same window as the boxes), or
+      // the day the return was typed when the relation could not be read.
+      window: returnsWindow,
       count: returns.length,
       // The two numbers on the card's «اتردّ منها» line are about the same rows: the ones that
       // carry an amount. The rest are named on their own line instead of inflating the count.
