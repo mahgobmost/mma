@@ -116,7 +116,9 @@ function NewOrderPage() {
     try {
       const { supabase } = await import("@/lib/supabase");
       const qty = Math.floor(quantity);
-      const { error } = await supabase().from("landing_orders").insert({
+      // Read back: a refused insert answers with no error and no row, and this screen used to say
+      // nothing and stay where it was — a phone order the merchant believes she took.
+      const { data: wrote, error } = await supabase().from("landing_orders").insert({
         workspace_id: workspaceId,
         name: draft.name.trim(),
         phone: normalizePhone(draft.phone),
@@ -133,7 +135,11 @@ function NewOrderPage() {
         quantity: qty,
         unit_price: draft.unit.trim() === "" ? null : Number(draft.unit),
         ...(draft.notes.trim() ? { notes: draft.notes.trim().slice(0, 500) } : {}),
-      });
+      }).select("id").maybeSingle();
+      if (!error && !(wrote as { id?: string } | null)?.id) {
+        setNote("الأوردر ماتسجّلش — مفيش صف رجع من الداتابيز. راجعي صلاحية حسابك وجرّبي تاني.");
+        return;
+      }
       if (error) {
         // A refusal from the database is written for a developer. What a merchant needs to know is
         // whether it is her role or a broken field.

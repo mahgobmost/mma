@@ -160,7 +160,13 @@ function OrderPage() {
     // when it was never recorded — a second open must not move the time it was first read.
     if (row && !row.viewed_at) {
       const stamp = new Date().toISOString();
-      await client.from("landing_orders").update({ viewed_at: stamp }).eq("id", id).is("viewed_at", null);
+      // Read back for the same reason every write is: zero rows means the stamp did not land, and the
+      // badge will keep saying «جديد» on an order she has opened twice. It is not worth failing the
+      // screen over, so it is logged with the order it belongs to.
+      const stamped = await client.from("landing_orders").update({ viewed_at: stamp }).eq("id", id).is("viewed_at", null).select("id");
+      if (stamped.error || !((stamped.data ?? []) as unknown[]).length) {
+        console.error("orders: viewed_at not recorded", stamped.error?.message ?? "no row returned", { order: id });
+      }
       setOrder({ ...row, viewed_at: stamp });
     }
     const { data: events, error: trailError } = await client
