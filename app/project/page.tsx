@@ -139,13 +139,19 @@ function BrandBrain() {
   async function requestPromotion() {
     if (!promotion) return;
     setError(null); setNotice(null);
-    const { error: writeError } = await supabase().from("approvals").insert({
+    // Read back: a refused insert answers with no rows and no error, and «اتسجل طلب الموافقة» over a request
+    // that is not in the approvals screen sends the person to a queue with nothing in it.
+    const { data: written, error: writeError } = await supabase().from("approvals").insert({
       project_id: projectId,
       type: "tag_promotion",
       status: "pending",
       payload: { field: `${promotion.section}.${promotion.field}.default`, note: `ترقية وسم «${promotion.label}» لحقيقة` },
     });
     if (writeError) { setError(humanWriteError(writeError)); return; }
+    if (!((written ?? []) as unknown[]).length) {
+      setError("طلب الموافقة ماتسجلش — مفيش صف رجع من القاعدة، فمش هتلاقيه في شاشة الموافقات. يا إما مش من حقك تطلب ترقية.");
+      return;
+    }
     setNotice("اتسجل طلب الموافقة. افتح شاشة الموافقات واعتمده، وبعدها تقدر ترقّي الوسم.");
     setPromotion(null);
   }
