@@ -736,7 +736,8 @@ export default function CartClient({
           it leaves the iPhone's home indicator its room. */}
       {priced.length > 0 && step === 1 && !recovered ? (
         <>
-          <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
+          {/* Same room as the product page: the fixed bar covers the last thing the page says. */}
+          <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}body:has([data-cart-bar]){padding-bottom:88px}}`}</style>
           <div
             className="store-sticky"
             style={{

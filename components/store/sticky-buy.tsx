@@ -31,7 +31,13 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
   const toOptions = hasVariants && !chosen;
 
   return (
-    <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12, boxSizing: "border-box", maxWidth: "100%", overflowX: "hidden" }} data-sticky-buy>
+    <>
+      {/* The bar is fixed to the bottom of the screen, so on a phone it sits on top of whatever the page
+          ends with — and the product page ends with the buy form. A shopper scrolling to the order button
+          found the bar covering it: the only way to buy was hidden behind the thing that says «اشتري الآن».
+          The room is reserved only on a page that really carries the bar. */}
+      <style>{`@media (max-width: 640px){body:has([data-sticky-buy]){padding-bottom:88px}}`}</style>
+      <div className="store-sticky" style={{ display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card, borderTop: `1px solid ${theme.line}`, padding: "10px 14px", alignItems: "center", gap: 12, boxSizing: "border-box", maxWidth: "100%", overflowX: "hidden" }} data-sticky-buy>
       <span style={{ fontSize: 15, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} data-sticky-price>{label}</span>
       <a
         href={toOptions ? "#order" : "#order"}
@@ -47,6 +53,7 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
       >
         {toOptions ? "اختاري الخيار" : "اشتري الآن"}
       </a>
-    </div>
+      </div>
+    </>
   );
 }
