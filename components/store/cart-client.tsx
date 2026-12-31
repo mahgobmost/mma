@@ -11,6 +11,7 @@ import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
+import { GOVERNORATES } from "../../lib/orders/governorates";
 import { buttonStyle } from "./shell";
 
 type Product = { id: string; name: string; price: number | null; image_url: string | null; collection?: string | null };
@@ -84,7 +85,10 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   });
   const priced = joined.map((item) => item.line);
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
-  const govs = Object.keys(rates).filter((gov) => Number.isFinite(rates[gov]));
+  // Every governorate the shop delivers to, not only the ones carrying a price. A place that vanished
+  // from the list read as «we don't deliver there»; a place that says its rate is not set yet tells the
+  // shopper the truth and tells the merchant what is missing.
+  const govs = GOVERNORATES;
 
   const post = async (preview: boolean) => {
     setBusy(true);
@@ -249,7 +253,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? item.row.price ?? 0) * item.line.qty, 0))} قبل Shipping
+              Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? item.row.price ?? 0) * item.line.qty, 0))} before shipping
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>Shipping is calculated by governorate at the next step.</span>
           </div>
@@ -264,7 +268,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); }} style={input} data-cart-gov>
                 <option value="">Choose your governorate</option>
                 {govs.map((gov) => (
-                  <option key={gov} value={gov}>{gov} — {(rates[gov] ?? 0) === 0 ? "Free shipping" : money(rates[gov] ?? 0)}</option>
+                  <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
+                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "Free shipping" : money(rates[gov] ?? 0)) : "rate not set yet"}
+                  </option>
                 ))}
               </select>
             </div>
