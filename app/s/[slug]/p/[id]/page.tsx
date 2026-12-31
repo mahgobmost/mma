@@ -310,7 +310,7 @@ export default async function ProductPage({
               items={[
                 { icon: "cash", label: "Cash on delivery" },
                 { icon: "truck", label: shipping !== null ? "Nationwide shipping" : "Shipping set by governorate" },
-                { icon: "returns", label: "14-day returns" },
+                { icon: "returns", label: "استرجاع خلال 14 يوم" },
                 { icon: contactReady ? "phone" : "shield", label: contactReady ? "WhatsApp support" : "No account needed" },
               ]}
             />
@@ -337,7 +337,7 @@ export default async function ProductPage({
                 <p style={{ margin: 0 }}>We call the number you gave us before shipping, and agree the delivery time on that call.</p>
               </StoreAccordion>
               <StoreAccordion theme={theme} title="Returns & exchanges">
-                <p style={{ margin: 0 }}>Exchange or return within 14 days of delivery, as long as the product is unused and its packaging is intact.</p>
+                <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.</p>
                 <p style={{ margin: 0 }}>If it arrives damaged or is not what you ordered, the exchange is on us.</p>
                 <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>Read the full policy</Link>
               </StoreAccordion>

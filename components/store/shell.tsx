@@ -64,7 +64,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
           <div>
             <h4 style={heading}>{brand}</h4>
             <p style={{ margin: "14px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "30ch" }}>
-              Cash on delivery, nationwide shipping and 14-day returns.
+              الدفع عند الاستلام، شحن لكل المحافظات، واسترجاع خلال 14 يوم.
             </p>
           </div>
         </div>
@@ -91,7 +91,7 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 
 /** A trust line: the three promises a COD store leads with. */
 export function TrustBadges({ theme }: { theme: StoreTheme }) {
-  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "شحن لكل المحافظات"], ["returns", "14-day returns"]];
+  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "شحن لكل المحافظات"], ["returns", "استرجاع خلال 14 يوم"]];
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
       {items.map(([icon, label]) => (

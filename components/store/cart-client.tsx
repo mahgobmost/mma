@@ -21,7 +21,7 @@ type Variant = { id: string; label: string; price: number | null; stock: number 
 type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
 
-const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج`;
+const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج.م`;
 
 export default function CartClient({ slug, theme, products, rates, variantsByProduct = {} }: { slug: string; theme: StoreTheme; products: Product[]; rates: Record<string, number>; variantsByProduct?: Record<string, Variant[]> }) {
   const key = `mma-cart:${slug}`;

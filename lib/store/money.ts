@@ -6,9 +6,10 @@
 // the pound is written EGP on every screen: the hero, the cards, the product page, the cart and the
 // checkout all call this one function, so a price cannot be written two ways in the same shop.
 const SYMBOLS: Record<string, string> = {
-  EGP: "EGP",
-  // The rows in the database still carry the Arabic symbol; the shop writes EGP everywhere.
-  "ج.م": "EGP",
+  // The shop is Arabic, so the pound is written the way an Egyptian customer writes it. The digits stay
+  // Latin with a thousands separator: 1,300 ج.م reads at a glance, ١٣٠٠ does not.
+  EGP: "ج.م",
+  "ج.م": "ج.م",
   USD: "$",
   SAR: "ر.س",
   AED: "د.إ",
