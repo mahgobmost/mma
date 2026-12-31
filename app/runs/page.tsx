@@ -65,6 +65,8 @@ function Runs() {
   const [projectNames, setProjectNames] = useState<Record<string, string>>({});
   /** Where each stalled run actually resumes: the first stage the route would run, counted 1..N. */
   const [resumeAt, setResumeAt] = useState<Record<string, number>>({});
+  /** Runs that executed on the offset roster: their output is history, not a result. */
+  const [legacy, setLegacy] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const stalled = rows.filter((run) => run.stages_pending > 0 && run.status !== "done");
@@ -97,7 +99,21 @@ function Runs() {
     setRows((data ?? []) as Total[]);
     const ids = (data ?? []).map((row) => (row as Total).run_id);
     if (ids.length) {
-      const { data: owners, error: ownersError } = await sb.from("runs").select("id,project_id").in("id", ids);
+      // `legacy_unreliable` is added by 0129; reading it before the migration is applied would fail
+      // the whole read, so the column is asked for and the read is repeated without it if the database
+      // does not have it yet. A run that ran on the offset roster is labelled, never silently shown as
+      // a result.
+      let ownerQuery = await sb.from("runs").select("id,project_id,legacy_unreliable").in("id", ids);
+      if (ownerQuery.error && /legacy_unreliable/i.test(ownerQuery.error.message)) {
+        ownerQuery = (await sb.from("runs").select("id,project_id").in("id", ids)) as typeof ownerQuery;
+      }
+      const owners = ownerQuery.data;
+      const ownersError = ownerQuery.error;
+      setLegacy(new Set(
+        ((owners ?? []) as Array<{ id: string; legacy_unreliable?: boolean }>)
+          .filter((row) => row.legacy_unreliable === true)
+          .map((row) => row.id),
+      ));
       // A failed read here is not "no project": the names would go blank and the next stage would be
       // computed from nothing. The list says it could not be read instead.
       if (ownersError) setError(humanError(ownersError));
@@ -221,6 +237,7 @@ function Runs() {
                         <span style={{ fontSize: "var(--text-13)", fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.6 }}>{title}</span>
                         <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                           <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{RUN_STATUS[run.status] ?? "حالة مش معروفة"}</Badge>
+                          {legacy.has(run.run_id) ? <Badge tone="error">تاريخ غير موثوق</Badge> : null}
                           <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(run.started_at)}</span>
                         </span>
                       </div>
