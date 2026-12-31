@@ -13,9 +13,10 @@ const themes = readFileSync(join(process.cwd(), "app/themes/page.tsx"), "utf8");
 
 describe("الحفظ للمالك", () => {
   it("الإعدادات بتستعمل canManage مش canEdit", () => {
-    expect(settings).toContain("const { canManage } = useTeamRole(workspaceId);");
+    // canManage مش canEdit — والسبب المعروض بيجي من حالة الدور نفسها بدل جملة واحدة لكل حاجة.
+    expect(settings).toContain("message: roleMessage } = useTeamRole(workspaceId)");
     expect(settings).not.toContain("canEdit: canManage");
-    expect(settings).toContain("disabled={loading || !workspaceId || !canManage}");
+    expect(settings).toContain("disabled={loading || roleLoading || !workspaceId || !canManage}");
   });
 
   it("زرار «اعملي متجرك» للمالك بس", () => {

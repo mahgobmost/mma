@@ -29,7 +29,7 @@ function TeamPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [orgCanManage, setOrgCanManage] = useState(false);
-  const { canManage: storeCanManage } = useTeamRole(workspaceId);
+  const { canManage: storeCanManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
   const canManage = storeCanManage || orgCanManage;
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -103,8 +103,12 @@ function TeamPage() {
               {/* What this badge describes is the workspace role, the only one that can change: the
                   organisation role below is read-only, and saying «عندك صلاحية تغيير الأدوار» next to
                   it was a promise this screen could not keep. */}
-              <Badge tone={canManage ? "success" : "warning"}>
-                {canManage ? "تقدر تغيّر دور المساحة" : "تغيير دور المساحة للمالك بس"}
+              <Badge tone={canManage ? "success" : roleLoading ? "neutral" : "warning"}>
+                {canManage
+                  ? "تقدر تغيّر دور المساحة"
+                  : roleLoading
+                    ? "بنتأكد من صلاحيتك…"
+                    : roleMessage ?? "تغيير دور المساحة للمالك بس"}
               </Badge>
             </>
           }

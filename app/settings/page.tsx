@@ -43,7 +43,11 @@ function Settings() {
   // The settings and the shipping rates are owner-only in the database (`is_workspace_owner`), so the
   // button is the owner's too. `canEdit` let an editor press «حفظ» and take a 403 — the same defect as a
   // viewer's «عدّلي» in the inventory.
-  const { canManage } = useTeamRole(workspaceId);
+  // The role arrives with its own sentence for every state that is not «ready»: checking, no session, no
+  // shop, a failed read, no membership. One flat «الدور بتاعك مش بيسمح» told the owner she was not the
+  // owner while the role was still being read.
+  const { canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
+  const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بتعديل الإعدادات";
   const [error, setError] = useState<string | null>(null);
   // The store fields save with this screen's own button — one button, one save, one truth.
   const storeRef = useRef<StoreSettingsHandle | null>(null);
@@ -195,7 +199,7 @@ function Settings() {
         description="اسم مساحة العمل، الدومين، البكسل، وحدود الجودة والقرار — كلها بتتقرا من القاعدة وبتتحكم في التشغيل. أسعار الشحن ليها شاشتها."
         actions={
           <>
-            <Button onClick={() => void save()} loading={saving} disabled={loading || !workspaceId || !canManage} title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الإعدادات"}>
+            <Button onClick={() => void save()} loading={saving} disabled={loading || roleLoading || !workspaceId || !canManage} title={canManage ? undefined : roleWhy}>
               حفظ الإعدادات
             </Button>
           </>

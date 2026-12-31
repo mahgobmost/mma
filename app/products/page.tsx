@@ -96,7 +96,10 @@ function ProductsPage() {
   // from the catalogue, and the first product could never be created. It also meant a merchant whose list
   // happened to start with another store's row was checked against that store.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-  const { canEdit: canManage } = useTeamRole(workspaceId);
+  // The role's own sentence per state (checking · no session · no shop · read failed · no membership),
+  // so a button that is closed while the role is being read says that, not «مش مسموح».
+  const { canEdit: canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
+  const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بتعديل الكتالوج";
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
   // Which product's linked products are open. Null is closed.
@@ -243,8 +246,8 @@ function ProductsPage() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
             <Button
               size="sm"
-              disabled={!canManage}
-              title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الكتالوج"}
+              disabled={roleLoading || !canManage}
+              title={canManage ? undefined : roleWhy}
               onClick={() => {
                 setFormTarget(null);
                 setFormOpen(true);
@@ -323,7 +326,7 @@ function ProductsPage() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
                   <Button
                     size="sm"
-                    disabled={!canManage}
+                    disabled={roleLoading || !canManage}
                     onClick={() => {
                       setFormTarget(null);
                       setFormOpen(true);

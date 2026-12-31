@@ -29,7 +29,8 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [email, setEmail] = useState("");
   const [teamRole, setTeamRole] = useState("viewer");
-  const { canManage } = useTeamRole(workspaceId);
+  const { canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
+  const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بدعوة حد";
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +153,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
             {TEAM_ROLES.map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
           </select>
         </label>
-        <button className="btn btn-primary" disabled={busy || !email.trim() || !canManage} title={canManage ? undefined : "الدور بتاعك مش بيسمح بدعوة حد"} onClick={() => void invite()}>اعملي دعوة</button>
+        <button className="btn btn-primary" disabled={busy || roleLoading || !email.trim() || !canManage} title={canManage ? undefined : roleWhy} onClick={() => void invite()}>اعملي دعوة</button>
       </div>
       <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
 
