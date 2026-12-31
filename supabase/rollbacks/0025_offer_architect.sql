@@ -1,5 +1,4 @@
 -- Rollback for 0025: remove the Offer Architect and put the stage numbers back.
-begin;
 
 delete from agent_versions v using agent_definitions d
  where d.id = v.agent_definition_id and d.key = 'agent_27';
@@ -22,4 +21,3 @@ end $$;
 alter table public.run_stages
   add constraint run_stages_stage_no_check check (stage_no between 1 and 26);
 
-commit;

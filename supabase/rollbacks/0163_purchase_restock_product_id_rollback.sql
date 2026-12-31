@@ -2,7 +2,6 @@
 -- رولباك 0163: يرجّع purchase_order_receive للنسخة اللي كانت شغّالة قبله بالحرف —
 -- نسخة 0159 (حراساتنا الأربعة + product_id في فرع المنتج)، من غير تعديل فرع الفارينت اللي جه في 0163.
 -- مصدر الجسم: 0159_purchase_restock_product_id.sql (منسوخ من pg_get_functiondef وقت تنفيذه).
-begin;
 CREATE OR REPLACE FUNCTION public.purchase_order_receive(p_po uuid)
  RETURNS purchase_orders
  LANGUAGE plpgsql
@@ -46,4 +45,3 @@ begin
   return po;
 end;
 $function$;
-commit;

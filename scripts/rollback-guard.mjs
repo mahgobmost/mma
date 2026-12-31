@@ -35,6 +35,17 @@ if (runIndex >= 0) {
 }
 
 const problems = [];
+
+// A rollback file is a list of statements. The transaction belongs to whoever runs it: a file that ends
+// in `commit` committed a test run to production once, and two minutes of that is two minutes too many.
+const TRANSACTION = /^\s*(begin|commit)\s*;\s*$/i;
+for (const path of [...readdirSync(DIR).filter((n) => n.endsWith(".sql")).map((n) => join(DIR, n)),
+                     ...(existsSync(DESTRUCTIVE_DIR) ? readdirSync(DESTRUCTIVE_DIR).filter((n) => n.endsWith(".sql")).map((n) => join(DESTRUCTIVE_DIR, n)) : [])]) {
+  const body = readFileSync(path, "utf8");
+  if (body.split("\n").some((line) => TRANSACTION.test(line))) {
+    problems.push(`${path} — opens or closes its own transaction; wrap it from outside`);
+  }
+}
 const files = existsSync(DESTRUCTIVE_DIR) ? readdirSync(DESTRUCTIVE_DIR).filter((name) => name.endsWith(".sql")) : [];
 for (const name of files) {
   const path = join(DESTRUCTIVE_DIR, name);

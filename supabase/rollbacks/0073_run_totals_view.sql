@@ -1,5 +1,4 @@
 -- Rollback for 0073: the view goes, and the guard loses the needs_user -> pending edge.
-begin;
 
 drop view if exists run_totals;
 
@@ -29,4 +28,3 @@ begin
   return new;
 end $$;
 
-commit;

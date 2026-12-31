@@ -1,5 +1,4 @@
 -- Rollback for the XT Stores seed: remove exactly the fourteen fields it wrote.
-begin;
 
 delete from brand_brain_fields f
 using projects p
@@ -12,4 +11,3 @@ where f.workspace_id = p.workspace_id and f.project_id = p.id
     ('market','payment_reality'),('market','logistics_reality'),('audience','persona')
   );
 
-commit;

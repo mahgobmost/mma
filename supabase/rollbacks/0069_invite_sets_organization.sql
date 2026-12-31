@@ -1,7 +1,6 @@
 -- Rollback for 0069: restore the 0068 version of the function, which omitted organization_id.
 -- Rolling back reintroduces the not-null failure on acceptance; it is here so the change is reversible,
 -- not because the old behaviour is wanted.
-begin;
 
 create or replace function accept_workspace_invite(p_token uuid) returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -27,4 +26,3 @@ begin
   return v_invite.workspace_id;
 end $$;
 
-commit;

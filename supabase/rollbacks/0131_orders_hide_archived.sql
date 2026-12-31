@@ -1,5 +1,3 @@
-begin;
-
 -- رجوع 0131: القايمة بترجع تعرض المؤرشفين (نفس دالة 0087 بالحرف).
 
 drop function if exists orders_page(text, text, int, int, text, text, text, date, date);
@@ -76,4 +74,3 @@ create or replace function orders_page(
   );
 $$;
 
-commit;

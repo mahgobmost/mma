@@ -4,9 +4,7 @@
 -- cascade would do it, but saying it here means the rollback reads the same whether or not a row was
 -- written between the migration and the rollback. No existing table is touched, so running this
 -- returns the database to exactly the shape it had before 0092.
-begin;
 
 drop table if exists coupon_redemptions;
 drop table if exists coupons;
 
-commit;

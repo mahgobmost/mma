@@ -1,5 +1,4 @@
 -- Rollback for 0074: restore the 0073 guard, which did not allow rejected -> pending.
-begin;
 
 create or replace function guard_run_stage_transition() returns trigger language plpgsql as $$
 begin
@@ -27,6 +26,3 @@ begin
   return new;
 end $$;
 
-commit;
-
-commit;

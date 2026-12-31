@@ -1,7 +1,6 @@
 -- Rollback for 0024: put the previous prompt back for these fourteen agents, and drop
 -- the registry rows 0024 added. The new rows stay in the tables (history).
 
-begin;
 update agent_versions v set is_active = false
 from agent_definitions d
 where d.id = v.agent_definition_id and d.key = 'agent_8' and v.is_active;
@@ -118,4 +117,3 @@ where d.id = v.agent_definition_id and d.key = 'agent_26'
 delete from prompt_registry
 where kind = 'agent' and number in (10,11,12,14,18,19,20,22,23,24,25) and version = 2;
 
-commit;

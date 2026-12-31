@@ -1,5 +1,4 @@
 -- Rollback for 0072: restore the 0008 transition guard verbatim.
-begin;
 
 create or replace function guard_run_stage_transition() returns trigger language plpgsql as $$
 begin
@@ -24,4 +23,3 @@ begin
   return new;
 end $$;
 
-commit;

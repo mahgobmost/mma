@@ -1,6 +1,5 @@
 -- Rollback for 0027: the two older workspaces go back to the chain they had (no Brand
 -- Strategy, no Video Script, no Critic) and to their own stage numbers.
-begin;
 
 delete from agent_versions v using agent_definitions d
  where d.id = v.agent_definition_id
@@ -22,4 +21,3 @@ update agent_definitions d
  where d.key = m.key
    and (d.workspace_id::text like '128a8cc6%' or d.workspace_id::text like 'ab4ba0cf%');
 
-commit;
