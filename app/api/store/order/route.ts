@@ -161,6 +161,12 @@ export async function POST(request: Request) {
       // person packing the parcel reads the same sentence the customer chose.
       bundle: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${quantity}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
       total,
+      // The split the customer was quoted, recorded as charged: without it the order detail has no
+      // shipping row and prints the total as the unit price (a 450 product with 75 delivery read as
+      // one 525 line). Same three columns the cart order writes.
+      shipping: money.shipping,
+      quantity: Math.floor(quantity),
+      unit_price: Math.round(money.unit),
       status: "new",
       // Which option was bought, as its own column: the line above says it in words, and this lets a
       // report count a size without reading Arabic text.

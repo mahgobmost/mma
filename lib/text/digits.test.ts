@@ -1,17 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { toArabicDigits } from "./digits";
+import { toArabicDigits, toArabicIndicDigits } from "./digits";
 
+// The product speaks one shape of number: Latin, everywhere. The storefront prints 450 EGP and the
+// dashboard prints 450, so a screen that answered ٤٥٠ would be a second product.
 describe("toArabicDigits", () => {
-  it("turns a Latin number into Arabic-Indic digits", () => {
-    expect(toArabicDigits("14 يوم")).toBe("١٤ يوم");
-    expect(toArabicDigits("699")).toBe("٦٩٩");
+  it("leaves a Latin number exactly as it was written", () => {
+    expect(toArabicDigits("14 يوم")).toBe("14 يوم");
+    expect(toArabicDigits("699")).toBe("699");
+  });
+
+  it("brings Arabic-Indic digits back to Latin, so no screen keeps the old shape", () => {
+    expect(toArabicDigits("٦٩٩")).toBe("699");
+    expect(toArabicDigits("سعرها ٦٩٩ و١٤ يوم")).toBe("سعرها 699 و14 يوم");
   });
 
   it("leaves text that has no digits alone", () => {
     expect(toArabicDigits("ساعة بشياكة")).toBe("ساعة بشياكة");
   });
+});
 
-  it("keeps a price and a day count in the same shape", () => {
-    expect(toArabicDigits("سعرها 699 و14 يوم استرجاع")).toBe("سعرها ٦٩٩ و١٤ يوم استرجاع");
+describe("toArabicIndicDigits", () => {
+  it("is the only way to get Arabic-Indic digits, and it has to be asked for", () => {
+    expect(toArabicIndicDigits("699")).toBe("٦٩٩");
   });
 });

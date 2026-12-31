@@ -142,6 +142,12 @@ export async function POST(request: Request) {
       address,
       bundle: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
       total,
+      // The split, recorded as it was charged. Without these three the order detail had no shipping to
+      // print and fell back to showing the total as the unit price, so a 450 product with 75 delivery
+      // read as one line of 525 and «رسوم التوصيل مش متسجل» — a wrong number in the money screens.
+      shipping,
+      quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
+      unit_price: pricing.lines.length === 1 ? Math.round(pricing.lines[0]?.unit ?? 0) : null,
       status: "new",
     })
     .select("id")

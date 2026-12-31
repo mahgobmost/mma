@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { shownPrice } from "@/lib/store/money";
 import { waNumber } from "@/lib/store/whatsapp";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
@@ -90,7 +91,10 @@ export default function CartsPage() {
       if (!ids.length) return;
       const products = await supabase().from("store_products").select("id,name,price,displayed_price,sale_price").in("id", ids);
       for (const row of (products.data ?? []) as Array<{ id: string; name: string; price: number | null; displayed_price: number | null; sale_price: number | null }>) {
-        const shown = row.displayed_price ?? row.sale_price ?? row.price;
+        // The price the shop actually charges, not the list price beside it: `shownPrice` is the one
+        // rule the product page, the cart and the order use, so this screen cannot quote a number the
+        // customer will not be asked for.
+        const shown = shownPrice(row);
         priceOf.set(row.id, { name: row.name, price: shown === null ? null : Number(shown) });
       }
       // The options those lines chose, with their own prices.
