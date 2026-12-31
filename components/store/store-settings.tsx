@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { Card, Input, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
+import { readReturnsDays } from "./promises";
 import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
 
 /** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
@@ -28,6 +29,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   const [gtag, setGtag] = useState("");
   const [gtm, setGtm] = useState("");
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
+  // The returns window, in the merchant's hands: the storefront used to promise fourteen days for every
+  // shop. Empty means the shop promises nothing about returns.
+  const [returnsDays, setReturnsDays] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "none" | "error">("loading");
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
@@ -41,6 +45,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     setGtag(options.pixels.gtag ?? "");
     setGtm(options.pixels.gtm ?? "");
     setCurrency(options.currency);
+    setReturnsDays(readReturnsDays((row.body as { options?: unknown } | undefined)?.options));
     setState("ready");
   }, []);
 
@@ -122,6 +127,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           pageId,
           pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) },
           currency,
+          // Null is a value here: it takes the promise off the storefront. Omitted would keep the old one.
+          returnsDays: returnsDays.trim() === "" ? null : Number(returnsDays.trim()),
         }),
       });
       const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; options?: Record<string, unknown> };
@@ -187,6 +194,16 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
             </p>
           ) : null}
           <Select label="عملة المتجر" value={currency} onChange={setCurrency} options={CURRENCIES.map((row) => ({ value: row.code, label: `${row.label} (${row.code})` }))} help="البيكسل بيبعت القيمة بالعملة دي." />
+          {/* The returns window is the shop's own promise. Left empty, the storefront says nothing about
+              returns: the template used to promise fourteen days for every shop, and the merchant never
+              agreed to it. */}
+          <Input
+            label="مدة الاسترجاع (بالأيام)"
+            value={returnsDays}
+            onChange={setReturnsDays}
+            placeholder="14"
+            help="المدة اللي متجرك بيقبل بيها الاسترجاع، بالأيام. سيبها فاضية لو مش عايز توعد بحاجة — الشريط وشارة الثقة مش هيقولوا حاجة عن الاسترجاع."
+          />
           <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
             الحقول دي بتتحفظ مع زرار «حفظ الإعدادات» اللي فوق — مفيش زرار تاني للسطور دي.
           </p>

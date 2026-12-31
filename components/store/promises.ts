@@ -13,3 +13,10 @@ export function returnsPromise(days: unknown): string | null {
 export function announcementLine(days: unknown): string {
   return ["الدفع عند الاستلام", "الشحن حسب المحافظة", returnsPromise(days)].filter(Boolean).join(" · ");
 }
+
+/** The window the merchant already saved, as the text her field shows. Empty when she never set one. */
+export function readReturnsDays(options: unknown): string {
+  const value = (options as { returnsDays?: unknown } | undefined)?.returnsDays;
+  const days = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : NaN;
+  return Number.isFinite(days) && days > 0 && days <= 365 ? String(Math.round(days)) : "";
+}

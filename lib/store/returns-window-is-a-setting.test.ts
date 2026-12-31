@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import StoreHeaderBar from "../../components/store/header-client";
 import { StoreFooter, TrustBadges } from "../../components/store/shell";
-import { announcementLine, returnsPromise } from "../../components/store/promises";
+import { announcementLine, readReturnsDays, returnsPromise } from "../../components/store/promises";
 import { DEFAULT_THEME } from "./themes";
 
 const header = (returnsDays?: number | string | null) =>
@@ -36,6 +36,15 @@ describe("مدة الاسترجاع", () => {
     expect(badges()).not.toContain("استرجاع");
     expect((badges().match(/<li/g) ?? []).length).toBe(2);
     expect((badges(14).match(/<li/g) ?? []).length).toBe(3);
+  });
+
+  it("والخانة بتقرا اللي التاجر حفظه، والفاضي بيفضل فاضي", () => {
+    expect(readReturnsDays({ returnsDays: 14 })).toBe("14");
+    expect(readReturnsDays({ returnsDays: "7" })).toBe("7");
+    expect(readReturnsDays({})).toBe("");
+    expect(readReturnsDays({ returnsDays: 0 })).toBe("");
+    expect(readReturnsDays(null)).toBe("");
+    expect(readReturnsDays({ returnsDays: 900 })).toBe("");
   });
 
   it("والفوتر بيوصّل الرقم للشريط", () => {
