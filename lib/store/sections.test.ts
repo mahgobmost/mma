@@ -26,13 +26,18 @@ describe("what the page is allowed to promise", () => {
     expect(titles).toContain("شحن مجاني");
     const paidTitles = storeFeatures({ slug: "s", productCount: 3, shipping: paid, offer: null }).map((f) => f.title);
     expect(paidTitles).not.toContain("شحن مجاني");
-    expect(paidTitles).toContain("توصيل لكل المحافظات");
+    // It says it delivers, not that it delivers everywhere: a shop with twenty-six unpriced governorates
+    // was promising all of them.
+    expect(paidTitles).toContain("توصيل للمحافظات");
   });
 
-  it("states the real cheapest rate and the real product count", () => {
+  it("states the real product count, and no price — a price belongs to a governorate", () => {
     const features = storeFeatures({ slug: "s", productCount: 7, shipping: paid, offer: null });
-    expect(features.some((f) => f.body.includes("25"))).toBe(true);
+    // The count is the shop's own data. The rate is not one number: it depends where it is going, and the
+    // cart is where it is printed.
     expect(features.some((f) => f.title.includes("7"))).toBe(true);
+    expect(features.some((f) => f.body.includes("25"))).toBe(false);
+    expect(features.some((f) => f.body.includes("بيتحدد حسب المحافظة"))).toBe(true);
   });
 
   it("promises no delivery time and no customer count, because the store holds neither", () => {

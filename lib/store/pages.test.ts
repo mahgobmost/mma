@@ -45,8 +45,10 @@ describe("the questions page", () => {
     const faqs = storePageFaqs(ctx);
     expect(faqs.length).toBeGreaterThan(3);
     const joined = faqs.map((item) => `${item.q} ${item.a}`).join(" ");
-    // The shipping table is the answer, so its cheapest paid rate appears in the text.
-    expect(joined).toContain("45");
+    // The rate is not in the text: it depends on the governorate, and a shop that prints one number in a
+    // sentence it cannot edit is the defect this replaced.
+    expect(joined).not.toContain("45");
+    expect(joined).toContain("سعر الشحن بيتحدد حسب المحافظة");
     expect(joined).toContain("01000000000");
   });
 

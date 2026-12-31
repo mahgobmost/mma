@@ -99,7 +99,9 @@ export function storePageFaqs(ctx: StorePageContext): Faq[] {
   });
   faqs.push({
     q: "الأوردر هيوصل إمتى؟",
-    a: "مابنوعدش بميعاد قبل ما نأكد معاك: بنكلّمك على الرقم اللي كتبته ونتفق على الميعاد.",
+    // Two answers to one question used to sit on the same page: this line promised no date at all while
+    // the shipping policy named a window. The template says what is true of every shop.
+    a: "بنشحن بعد تأكيد الأوردر، ومدة التوصيل بتختلف حسب المحافظة.",
   });
   const phone = ctx.contact?.phone?.trim();
   const whatsapp = ctx.contact?.whatsapp?.trim();

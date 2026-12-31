@@ -44,17 +44,15 @@ export function allFree(shipping: ShippingTable): boolean {
 export function storeFeatures(input: StoreSectionInput): Feature[] {
   const places = shippingPlaces(input.shipping);
   const free = allFree(input.shipping);
-  const cheapest = cheapestRate(input.shipping);
   const features: Feature[] = [
     { title: "الدفع عند الاستلام", body: "بتدفع للمندوب لما الأوردر يوصلك، مش قبلها." },
   ];
   if (free) {
     features.push({ title: "شحن مجاني", body: `الشحن مجاني لكل المحافظات اللي بنوصّل لها (${places.length}).` });
   } else if (places.length) {
-    features.push({
-      title: "توصيل لكل المحافظات",
-      body: cheapest === null ? `بنوصّل لـ${places.length} محافظة.` : `بنوصّل لـ${places.length} محافظة، من ${egp(cheapest)}.`,
-    });
+    // The count is the shop's own data; the price is not — it depends on the governorate, and a shop with
+    // twenty-six unpriced governorates was promising delivery to every one of them.
+    features.push({ title: "توصيل للمحافظات", body: `بنوصّل لـ${places.length} محافظة، وسعر الشحن بيتحدد حسب المحافظة.` });
   }
   if (input.productCount > 0) {
     features.push({ title: `${input.productCount} منتج متاح`, body: "المتجر بيعرض اللي عنده فعلًا بس." });
@@ -75,7 +73,10 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
       a: free
         ? "الشحن مجاني لكل المحافظات اللي بنوصّل لها."
         : places.length
-          ? `الشحن بيختلف حسب المحافظة${cheapest === null ? "" : `، ويبدأ من ${egp(cheapest)}`}، والسعر بالظبط بيظهر في السلة قبل ما تأكدي.`
+          // No number in a sentence about a shop's prices: «يبدأ من 65» was true for one store and a lie
+          // for the next, and the merchant could not edit it. The rate is per governorate and the cart
+          // prints it before the order is placed.
+          ? "سعر الشحن بيتحدد حسب المحافظة، وبيظهر في السلة قبل الدفع."
           : "أسعار الشحن بتتحدد من صفحة الشحن؛ لو مش ظاهرة في السلة، كلّمينا.",
     },
   ];
