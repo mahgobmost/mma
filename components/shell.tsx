@@ -365,7 +365,10 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         /* The drawer's box was measuring 393 in a 390 viewport (left -3) and adding the only 3px of
            horizontal scroll on /run: the fixed box was sized from the page, not the viewport. It is
            pinned to the viewport width and clips its own translated panel. */
-        style={{ position: "fixed", inset: 0, width: "100vw", maxWidth: "100vw", overflow: "hidden", zIndex: 60, pointerEvents: open ? "auto" : "none" }}
+        /* Closed means gone from the page, not merely transparent: a disabled pointer on a full-screen
+         * box at z-index 60 still sits over every screen, and a hit test that lands on it is a press that
+         * reaches nothing. The hidden visibility takes it out of hit-testing and out of the tab order. */
+        style={{ position: "fixed", inset: 0, width: "100vw", maxWidth: "100vw", overflow: "hidden", zIndex: 60, visibility: open ? "visible" : "hidden", pointerEvents: open ? "auto" : "none" }}
       >
         <div
           onClick={() => setOpen(false)}

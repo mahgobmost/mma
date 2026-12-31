@@ -6,6 +6,7 @@
 // error that replaces the help, a table that says what is missing instead of rendering nothing, and a
 // button that shows it is working instead of accepting a second click.
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /* ---------------------------------------------------------------- tokens */
 
@@ -538,6 +539,12 @@ export function Table<Row extends { id: string }>({
 /* ---------------------------------------------------------------- overlays */
 
 export function Modal({ open, title, children, onClose, footer }: { open: boolean; title: string; children: ReactNode; onClose: () => void; footer?: ReactNode }) {
+  // A dialog belongs to the page, not to the box it was written in. Rendered in place it inherited its
+  // ancestors: a fixed overlay at z-index 60, a clipped container, a transformed panel — and a modal that
+  // was mounted and invisible, or visible and unreachable, looked exactly like a button that does nothing.
+  // A portal puts every dialog in the body, above everything, with no ancestor to fight.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -546,8 +553,8 @@ export function Modal({ open, title, children, onClose, footer }: { open: boolea
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  if (!open) return null;
-  return (
+  if (!open || !mounted) return null;
+  const dialog = (
     <div role="dialog" aria-modal="true" aria-label={title} style={{ position: "fixed", inset: 0, zIndex: 80, display: "grid", placeItems: "center", padding: 16 }}>
       <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(7,10,16,.48)" }} />
       <div style={{ position: "relative", width: "min(100%, 460px)", maxHeight: "min(90vh, 100%)", display: "flex", flexDirection: "column", background: t.card, borderRadius: t.rCard, border: `1px solid ${t.lineHair}`, boxShadow: t.shadowRaised, overflow: "hidden" }}>
@@ -566,6 +573,7 @@ export function Modal({ open, title, children, onClose, footer }: { open: boolea
       </div>
     </div>
   );
+  return createPortal(dialog, document.body);
 }
 
 export function Toast({ message, tone = "success", onDone }: { message: string; tone?: Tone; onDone: () => void }) {
