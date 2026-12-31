@@ -234,7 +234,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/security", label: "Security" },
       { href: "/notifications", label: "Notifications" },
       { href: "/org", label: "Organization" },
-      { href: "/clients", label: "Clients" },
+      { href: "/clients", label: "عملاء الوكالة" },
     ],
   },
 ];

@@ -68,8 +68,8 @@ function ClientsPage() {
       <Shell title="العملاء">
         <PageHeader
           eyebrow="البراند"
-          title="العملاء"
-          description="العميل صف بحاله، مش اسم فولدر: الاسم والبلد والعملة هما اللي الفاتورة والتقرير بيحتاجوهم."
+          title="عملاء الوكالة"
+          description="عملاء الوكالة اللي بتشتغلي لهم — مش عملاء المتجر (دول في «العملاء» جوه الأوردرات). العميل صف بحاله: الاسم والبلد والعملة، وهم اللي الفاتورة والتقرير بيحتاجوهم."
           actions={
             <>
               {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(rows.length))} عميل`}</Badge>}
