@@ -47,3 +47,19 @@ export function productCountLabel(count: number): string {
   if (n <= 10) return `${n} منتجات`;
   return `${n} منتج`;
 }
+
+/**
+ * «6 منتجات متاحة» — the count and its adjective agree.
+ *
+ * The shelf said «6 منتج متاح»: a number glued to a singular, in the one sentence a shopper reads before
+ * deciding the shop has enough to bother with. The counting is `productCountLabel`'s; this is the same count
+ * with the word that follows it.
+ */
+export function availableLabel(count: number): string {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (n === 0) return "مفيش منتجات متاحة";
+  if (n === 1) return "منتج واحد متاح";
+  if (n === 2) return "منتجين متاحين";
+  if (n <= 10) return `${n} منتجات متاحة`;
+  return `${n} منتج متاح`;
+}

@@ -6,6 +6,7 @@
 // either does not render or says so plainly.
 
 import { egp } from "./money";
+import { availableLabel } from "./bestsellers";
 
 export type ShippingTable = Record<string, number> | null | undefined;
 
@@ -55,7 +56,8 @@ export function storeFeatures(input: StoreSectionInput): Feature[] {
     features.push({ title: "توصيل للمحافظات", body: `بنوصّل لـ${places.length} محافظة، وسعر الشحن بيتحدد حسب المحافظة.` });
   }
   if (input.productCount > 0) {
-    features.push({ title: `${input.productCount} منتج متاح`, body: "المتجر بيعرض اللي عنده فعلًا بس." });
+    // One counter, one phrase: «6 منتجات متاحة», not «6 منتج متاح».
+    features.push({ title: availableLabel(input.productCount), body: "المتجر بيعرض اللي عنده فعلًا بس." });
   }
   features.push({ title: "من غير حساب", body: "اسم وموبايل وعنوان — ده كل الأوردر، وبيتبعت لحظة ما تأكد." });
   return features;
