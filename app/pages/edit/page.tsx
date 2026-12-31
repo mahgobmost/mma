@@ -13,6 +13,7 @@ import { ACTIVITIES, presetDefaults } from "@/lib/landing/activities";
 import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
 import { sentence } from "@/lib/ui/messages";
+import { supabase } from "@/lib/supabase";
 import { auditFor, describe as say } from "@/lib/landing/a11y";
 import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
@@ -457,17 +458,39 @@ function Control({ field, value, onChange, placeholder, where, onCaret, onLive, 
 }
 
 export default function StudioPage() {
-  const [sourceId, setSourceId] = useState("d14b6f96-738b-4dbe-969e-9fb017851bad");
-  // The editor is opened from a row on the pages screen, which carries the page's id. Read once on mount
-  // (not at render) so the first paint is the server's and the page then loads the one that was clicked.
+  // Which page is being edited. It comes from the link the merchant pressed — never from a value
+  // written into this file: a page id in the source is somebody's page, and an editor that opens on it
+  // shows one merchant another merchant's content.
+  const [sourceId, setSourceId] = useState("");
+  const [picking, setPicking] = useState(true);
   useEffect(() => {
-    try {
-      const wanted = new URLSearchParams(window.location.search).get("id");
-      if (wanted && wanted !== sourceId) setSourceId(wanted);
-    } catch {
-      // No URL to read: the editor opens on the template page.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let alive = true;
+    void (async () => {
+      const wanted = new URLSearchParams(window.location.search).get("id") ?? "";
+      if (wanted) {
+        if (alive) {
+          setSourceId(wanted);
+          setPicking(false);
+        }
+        return;
+      }
+      // No id in the link: open the newest page of the merchant's own workspace, and nothing at all when
+      // she has none. The read goes through her session, so it can only ever answer with her pages.
+      const sb = supabase();
+      const who = await sb.auth.getUser();
+      const uid = who.data.user?.id;
+      const member = uid ? await sb.from("memberships").select("workspace_id").eq("user_id", uid).is("deleted_at", null).limit(1).maybeSingle() : null;
+      const workspaceId = (member?.data as { workspace_id?: string } | null)?.workspace_id ?? "";
+      const newest = workspaceId
+        ? await sb.from("landing_pages").select("id").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(1).maybeSingle()
+        : null;
+      if (!alive) return;
+      setSourceId((newest?.data as { id?: string } | null)?.id ?? "");
+      setPicking(false);
+    })();
+    return () => {
+      alive = false;
+    };
   }, []);
   // Read by the product picker: the catalogue it lists is this page's store, not the cookie's.
   shownLandingId = sourceId;
@@ -1232,6 +1255,18 @@ export default function StudioPage() {
     return params.toString();
   }, [sourceId, values, instances]);
 
+  // The preview is fetched by an iframe and by a plain link, neither of which can carry a header, so the
+  // session token rides in the query. It is the merchant's own short-lived token and it is what stops one
+  // account's editor from opening another account's page.
+  const [previewToken, setPreviewToken] = useState("");
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase().auth.getSession();
+      setPreviewToken(data.session?.access_token ?? "");
+    })();
+  }, []);
+  const withToken = (q: string) => (previewToken ? `${q}&token=${encodeURIComponent(previewToken)}` : q);
+
   useEffect(() => {
     // The first page is asked for at once; after that she gets to stop typing first. Until the next
     // page arrives the frame she is looking at stays up.
@@ -1253,7 +1288,7 @@ export default function StudioPage() {
     // RTL until the measurement finished. Fixed at 0 with visibility hidden it still lays out (which
     // is all the measurement needs) and never adds a pixel to the page.
     frame.style.cssText = "position:fixed;left:0;top:0;width:390px;height:760px;border:0;visibility:hidden;pointer-events:none;z-index:-1";
-    frame.src = `/api/landing/preview?${query}`;
+    frame.src = `/api/landing/preview?${withToken(query)}`;
     let done = false;
     const measure = () => {
       if (done) return;
@@ -1458,7 +1493,7 @@ export default function StudioPage() {
         >
           ↷
         </button>
-        <a href={`/api/landing/preview?${query}`} target="_blank" rel="noopener" style={barButton("outline")}>
+        <a href={`/api/landing/preview?${withToken(query)}`} target="_blank" rel="noopener" style={barButton("outline")}>
           معاينة
         </a>
         <button type="button" onClick={() => { setOpenArea("identity"); setEasyMode(false); if (narrow) setSheetOpen(true); }} style={barButton("outline")}>
@@ -2503,14 +2538,14 @@ export default function StudioPage() {
             return (
               <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid var(--hairline, var(--border-hair))", background: "#fff" }}>
                 {shownSrc ? (
-                  <iframe src={`/api/landing/preview?${shownSrc}`} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
+                  <iframe src={`/api/landing/preview?${withToken(shownSrc)}`} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
                 ) : (
                   <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--text-secondary)", fontSize: 12 }}>بنجهّز المعاينة…</div>
                 )}
                 {target ? (
                   <iframe
                     ref={liveFrame}
-                    src={`/api/landing/preview?${target}`}
+                    src={`/api/landing/preview?${withToken(target)}`}
                     title="معاينة"
                     onLoad={() => {
                       setShownSrc(target);

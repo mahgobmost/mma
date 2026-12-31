@@ -1,7 +1,8 @@
 // The editor's live preview: the same page the publisher would build, rendered from a stored
 // page's own facts and words with a different set of options, and never stored.
 import { NextResponse } from "next/server";
-import { isConfigured } from "../../../../lib/config";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS } from "../../../../lib/landing/options";
@@ -10,7 +11,6 @@ import { presetDefaults } from "../../../../lib/landing/activities";
 import { applyCopyOverrides, bankFromSlots } from "../../../../lib/landing/copy";
 import { settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { FIELDS, TYPE_ELEMENTS } from "../../../../lib/landing/schema";
-import { publicReader } from "../../../../lib/landing/public-reader";
 import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 
@@ -194,9 +194,24 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   if (!id) return new Response("missing id", { status: 400 });
-  const sb = publicReader();
-  const read = await sb.from("landing_pages").select("workspace_id,body").eq("id", id).maybeSingle();
+  // A preview is a working copy, not the published shop: it shows the merchant's own page, half-written.
+  // The public reader answered any id it was given, so the editor of one account could open the page of
+  // another by holding its id. The read now goes through the caller's own session, and the page must
+  // belong to a workspace she is a member of — the same rule the editor itself obeys.
+  const header = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
+  // An iframe and a plain link cannot send a header, so the editor passes the session in the query. The
+  // token is the caller's own, and it is checked the same way either way.
+  const auth = header || (url.searchParams.get("token") ?? "").trim();
+  const session = auth
+    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: `Bearer ${auth}` } },
+      })
+    : null;
+  if (!session) return new Response("sign in to preview a draft", { status: 401 });
+  const read = await session.from("landing_pages").select("workspace_id,body").eq("id", id).maybeSingle();
   const page = read.data as { workspace_id?: string; body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null;
+  const sb = session;
   const body = page?.body;
   if (!body?.slots || !body?.facts) return new Response("source page not found", { status: 404 });
 
