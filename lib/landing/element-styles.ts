@@ -15,6 +15,11 @@ export type ElementStyle = {
   align?: string;
   marginTop?: string;
   marginBottom?: string;
+  /** Space on the leading and trailing side of the element: what moves it across the page. */
+  marginInlineStart?: string;
+  marginInlineEnd?: string;
+  /** How wide the element is allowed to be, so a long headline can sit narrower than the page. */
+  maxWidth?: string;
   letterSpacing?: string;
 };
 
@@ -47,6 +52,8 @@ export function cleanValue(property: keyof ElementStyle, raw: unknown): string |
   if (property === "color") return HEX.test(value) ? value : null;
   if (property === "weight") return WEIGHT.test(value) ? value : null;
   if (property === "align") return ALIGN.has(value) ? value : null;
+  // A width may also be the word that means "no limit"; the margins and the sizes are lengths.
+  if (property === "maxWidth" && value === "none") return value;
   return LENGTH.test(value) ? value : null;
 }
 
@@ -57,7 +64,7 @@ export function cleanElementStyles(raw: unknown): ElementStyles {
   for (const [key, style] of Object.entries(raw as Record<string, unknown>)) {
     if (!BY_KEY.has(key) || !style || typeof style !== "object") continue;
     const clean: ElementStyle = {};
-    for (const property of ["size", "weight", "color", "align", "marginTop", "marginBottom", "letterSpacing"] as const) {
+    for (const property of ["size", "weight", "color", "align", "marginTop", "marginBottom", "marginInlineStart", "marginInlineEnd", "maxWidth", "letterSpacing"] as const) {
       const value = cleanValue(property, (style as Record<string, unknown>)[property]);
       if (value) clean[property] = value;
     }
@@ -93,6 +100,9 @@ export function cssForElementStyles(styles: ElementStyles): string {
     if (style.align) declarations.push(`text-align:${style.align}`);
     if (style.marginTop) declarations.push(`margin-top:${style.marginTop}`);
     if (style.marginBottom) declarations.push(`margin-bottom:${style.marginBottom}`);
+    if (style.marginInlineStart) declarations.push(`margin-inline-start:${style.marginInlineStart}`);
+    if (style.marginInlineEnd) declarations.push(`margin-inline-end:${style.marginInlineEnd}`);
+    if (style.maxWidth) declarations.push(`max-width:${style.maxWidth}`);
     if (style.letterSpacing) declarations.push(`letter-spacing:${style.letterSpacing}`);
     if (declarations.length) rules.push(`${slot.selector}{${declarations.join(";")}}`);
   }
@@ -125,6 +135,9 @@ export function describeElementStyle(style: ElementStyle | undefined): string {
   if (style.align) bits.push(style.align);
   if (style.marginTop) bits.push(`فوق ${style.marginTop}`);
   if (style.marginBottom) bits.push(`تحت ${style.marginBottom}`);
+  if (style.marginInlineStart) bits.push(`من الأول ${style.marginInlineStart}`);
+  if (style.marginInlineEnd) bits.push(`من الآخر ${style.marginInlineEnd}`);
+  if (style.maxWidth) bits.push(`أقصى عرض ${style.maxWidth}`);
   if (style.letterSpacing) bits.push(`تباعد ${style.letterSpacing}`);
   return bits.join(" · ");
 }

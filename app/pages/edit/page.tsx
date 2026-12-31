@@ -1708,6 +1708,9 @@ export default function StudioPage() {
                     </label>
                     {field("فوق", "marginTop", "0px")}
                     {field("تحت", "marginBottom", "12px")}
+                    {field("مسافة من الأول", "marginInlineStart", "0px")}
+                    {field("مسافة من الآخر", "marginInlineEnd", "0px")}
+                    {field("أقصى عرض", "maxWidth", "420px")}
                     {field("تباعد الحروف", "letterSpacing", "0px")}
                     <label style={{ display: "grid", gap: 2, fontSize: 11, fontWeight: 700 }}>
                       المحاذاة

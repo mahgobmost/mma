@@ -25,6 +25,21 @@ describe("per-element control", () => {
     expect(cssForElementStyles(styles)).toBe("");
   });
 
+  it("moves an element across the page with inline margins and a width", () => {
+    const styles = setElementStyle({}, "h1", { marginInlineStart: "24px", marginInlineEnd: "8px", maxWidth: "420px" });
+    const css = cssForElementStyles(styles);
+    expect(css).toContain("margin-inline-start:24px");
+    expect(css).toContain("margin-inline-end:8px");
+    expect(css).toContain("max-width:420px");
+    expect(describeElementStyle(styles.h1)).toContain("أقصى عرض 420px");
+  });
+
+  it("lets a width be lifted, and still refuses a width that is not a length", () => {
+    expect(setElementStyle({}, "h1", { maxWidth: "none" }).h1?.maxWidth).toBe("none");
+    expect(setElementStyle({}, "h1", { maxWidth: "100%;}body{" }).h1).toBeUndefined();
+    expect(setElementStyle({}, "h1", { marginInlineStart: "calc(1px)" }).h1).toBeUndefined();
+  });
+
   it("refuses an element that is not on the page", () => {
     expect(setElementStyle({}, "iframe", { size: "10px" })).toEqual({});
   });
