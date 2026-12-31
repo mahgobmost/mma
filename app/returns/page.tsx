@@ -15,6 +15,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea } from "@/components/ui/kit";
 import { egp } from "@/lib/store/money";
 import { humanError } from "@/lib/ui/error-text";
+import { linesFromOrder } from "@/lib/cod/return-caps";
 
 type Item = { id: string; title: string; quantity: number; restock: boolean };
 type ReturnRow = {
@@ -33,7 +34,21 @@ type ReturnRow = {
   store_return_items: Item[] | null;
 };
 
-type OrderHit = { id: string; order_no: number | null; name: string | null; phone: string | null; total: number | null; bundle: string | null; status: string; created_at: string; product_id: string | null; variant_id: string | null; quantity: number | null };
+type OrderHit = {
+  id: string;
+  order_no: number | null;
+  name: string | null;
+  phone: string | null;
+  total: number | null;
+  bundle: string | null;
+  status: string;
+  created_at: string;
+  product_id: string | null;
+  variant_id: string | null;
+  quantity: number | null;
+  /** The order's own lines — what a cart order actually sold. */
+  items?: Array<{ product_id: string | null; variant_id: string | null; name: string | null; qty: number }>;
+};
 type Product = { id: string; name: string; price: number | null; variants: Array<{ id: string; label: string; stock: number | null }> };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -440,6 +455,15 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     }
   }
 
+  // Why the submit button is not available. Every reason is a sentence on screen, never a dead button.
+  const blocked = !picked
+    ? "اختار الأوردر الأول — المرتجع بيتسجل على أوردر."
+    : lines.length === 0
+      ? "زوّد صنف واحد على الأقل: اختار أوردر ليه صفوف، أو دوس «زوّد صنف» واكتب الاسم."
+      : lines.some((line) => !line.title.trim())
+        ? "فيه سطر من غير اسم صنف — اكتب اسم الصنف عشان المرتجع يتسجل."
+        : null;
+
   // Two dialogs on one screen: the refund confirmation, and the return form. They are siblings, so the
   // return needs the fragment — without it this file did not compile, and every build after the
   // confirmation was added failed on it.
@@ -450,9 +474,14 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
       title="مرتجع جديد"
       onClose={onClose}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-          <Button loading={saving} disabled={!picked || lines.length === 0} onClick={() => void submit()}>سجّل المرتجع</Button>
+        <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
+          {/* A disabled button with no sentence beside it is the same fault as a silent refusal: the
+              merchant sees a dead button and cannot tell what is missing. */}
+          {blocked ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end" }}>{blocked}</span> : null}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+            <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
+            <Button loading={saving} disabled={Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
+          </div>
         </div>
       }
     >
@@ -483,18 +512,18 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                 type="button"
                 onClick={() => {
                   setPicked(hit);
-                  // The line is filled from the order itself: the product and the option the customer
-                  // actually bought. A return line with no `product_id` restocks nothing — the database
-                  // function has no row to give the piece back to.
-                  if (hit.product_id) {
-                    setLines([{
+                  // The lines are filled from the order itself: the products and the option the customer
+                  // actually bought. Reading only `landing_orders.product_id` was the bug — every cart
+                  // order has that column null, so the form came up empty and could not be submitted.
+                  setLines(
+                    linesFromOrder({
                       productId: hit.product_id,
-                      variantId: hit.variant_id ?? "",
-                      title: hit.bundle ?? "",
-                      quantity: hit.quantity ?? 1,
-                      restock: true,
-                    }]);
-                  }
+                      variantId: hit.variant_id,
+                      quantity: hit.quantity,
+                      bundle: hit.bundle,
+                      items: hit.items ?? [],
+                    }),
+                  );
                 }}
                 style={{ textAlign: "start", background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "9px 12px", font: "inherit", cursor: "pointer" }}
               >

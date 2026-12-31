@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { amountProblem, quantityProblem, refundRoom, soldLines } from "./return-caps";
+import { amountProblem, linesFromOrder, quantityProblem, refundRoom, soldLines } from "./return-caps";
 
 describe("how much money an order can still give back", () => {
   it("caps at the invoice when nobody recorded a collection", () => {
@@ -153,5 +153,85 @@ describe("the returns route asks the caps", () => {
 
   it("checks that the amount write changed a row", () => {
     expect(route).toMatch(/update\(\{ amount: refund \}\)\.eq\("id", id\)\.select\(/);
+  });
+});
+
+// The bug this guards: the form filled its lines from `landing_orders.product_id`, which every cart
+// order leaves null — so picking an order produced no lines, and the submit button stayed disabled
+// with nothing on screen saying why.
+describe("picking an order gives the form something to return", () => {
+  it("fills one line per order line on a cart order", () => {
+    const lines = linesFromOrder({
+      productId: null,
+      bundle: "سيرم × 1 · كريم × 2",
+      items: [
+        { product_id: "p1", variant_id: null, name: "سيرم", qty: 1 },
+        { product_id: "p2", variant_id: "v2", name: "كريم", qty: 2 },
+      ],
+    });
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toEqual({ productId: "p2", variantId: "v2", title: "كريم", quantity: 2, restock: true });
+  });
+
+  it("falls back to the order's own product column on an older order", () => {
+    const lines = linesFromOrder({ productId: "p9", variantId: null, quantity: 3, bundle: "T Ultra × 3" });
+    expect(lines).toEqual([{ productId: "p9", variantId: "", title: "T Ultra × 3", quantity: 3, restock: true }]);
+  });
+
+  it("gives nothing rather than a made-up line when the order names no product", () => {
+    expect(linesFromOrder({ productId: null, bundle: null })).toEqual([]);
+  });
+});
+
+// The three cases the live check asked for, run through the rules with the numbers they produce.
+describe("a full return, a partial one, and one that asks for more than came in", () => {
+  // An order of 500 that the courier collected in full, and one of three units with a return already
+  // recorded against it.
+  const collectedOrder = { total: 500, cod_collected: 500, status: "delivered" };
+  const threeUnits = [
+    { productId: "p1", variantId: null, quantity: 2 },
+    { productId: "p2", variantId: null, quantity: 1 },
+  ];
+
+  it("takes a full return: the whole 500, and the unit that went out", () => {
+    const room = refundRoom(collectedOrder, 0);
+    expect(amountProblem(500, room)).toBeNull();
+    expect(quantityProblem({ lines: [{ productId: "p1", quantity: 2 }, { productId: "p2", quantity: 1 }], sold: threeUnits, alreadyReturned: [] })).toBeNull();
+  });
+
+  it("takes a partial return of what is left, and refuses the rest by name", () => {
+    const room = refundRoom(collectedOrder, 200);
+    expect(room.available).toBe(300);
+    expect(amountProblem(300, room)).toBeNull();
+    expect(amountProblem(500, room)?.message).toBe("المبلغ 500 أكتر من اللي متاح للرد على الأوردر ده: 300 (اترد قبل كده 200). الأوردر إجماليه 500.");
+  });
+
+  it("refuses more units than the order sold, counting the ones already back", () => {
+    const problem = quantityProblem({
+      lines: [{ productId: "p1", quantity: 2 }],
+      sold: threeUnits,
+      alreadyReturned: [{ productId: "p1", quantity: 2 }],
+    });
+    expect(problem?.code).toBe("over_quantity");
+    expect(problem?.message).toBe("الكمية المرتجعة 4 أكبر من اللي الأوردر فيه (3). اترجع 2 قبل كده، فالباقي 1.");
+  });
+
+  it("holds one product to its own units when the order still has room overall", () => {
+    const problem = quantityProblem({
+      lines: [{ productId: "p1", quantity: 1, title: "سيرم" }],
+      sold: [
+        { productId: "p1", variantId: null, quantity: 1 },
+        { productId: "p2", variantId: null, quantity: 3 },
+      ],
+      alreadyReturned: [{ productId: "p1", quantity: 1 }],
+    });
+    expect(problem?.code).toBe("over_product_quantity");
+    expect(problem?.message).toBe("«سيرم»: الأوردر فيه 1، واتنزل 1 في مرتجع قبل كده — الباقي 0.");
+  });
+
+  it("refuses a refund larger than the cash that came in, not the invoice", () => {
+    const shortPaid = refundRoom({ total: 1000, cod_collected: 900, status: "delivered" }, 0);
+    expect(amountProblem(1000, shortPaid)?.code).toBe("over_refund");
+    expect(amountProblem(900, shortPaid)).toBeNull();
   });
 });

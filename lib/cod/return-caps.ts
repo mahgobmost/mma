@@ -143,3 +143,52 @@ export function soldLines(
     },
   ];
 }
+
+// --- the lines the form fills when an order is picked ------------------------------------------------
+
+/** The order a merchant picked, as the search returns it: its own columns and, when they exist, its lines. */
+export type OrderPick = {
+  productId?: string | null;
+  variantId?: string | null;
+  quantity?: number | null;
+  bundle?: string | null;
+  items?: Array<{ product_id: string | null; variant_id: string | null; name: string | null; qty: number }>;
+};
+
+/** One line of the return form. */
+export type PickedLine = { productId: string; variantId: string; title: string; quantity: number; restock: boolean };
+
+/**
+ * The lines a picked order offers to return.
+ *
+ * This is the bug that made the return form impossible to submit: the form filled its lines from
+ * `landing_orders.product_id`, and every order placed through the cart has that column null — the
+ * products are in `landing_order_items`. So picking any real order left the form with no lines, the
+ * submit button stayed disabled, and nothing said why.
+ *
+ * The lines come from the order's own rows first, then from the single-product columns an older order
+ * carries. An order with neither gives an empty list — the merchant then types the item by hand.
+ */
+export function linesFromOrder(order: OrderPick): PickedLine[] {
+  const bundle = (order.bundle ?? "").trim();
+  const fromItems = (order.items ?? []).map((item) => ({
+    productId: item.product_id ?? "",
+    variantId: item.variant_id ?? "",
+    title: (item.name ?? "").trim() || bundle,
+    quantity: Math.max(1, Math.floor(Number(item.qty) || 1)),
+    restock: true,
+  }));
+  if (fromItems.length > 0) return fromItems;
+  if (order.productId) {
+    return [
+      {
+        productId: order.productId,
+        variantId: order.variantId ?? "",
+        title: bundle,
+        quantity: Math.max(1, Math.floor(Number(order.quantity) || 1)),
+        restock: true,
+      },
+    ];
+  }
+  return [];
+}

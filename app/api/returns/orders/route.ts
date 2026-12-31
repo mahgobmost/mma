@@ -33,5 +33,30 @@ export async function GET(request: Request) {
     .limit(10);
 
   if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
-  return NextResponse.json({ ok: true, orders: read.data ?? [] });
+
+  // The lines the order actually sold. A cart order carries its products in `landing_order_items` and
+  // leaves the row's own `product_id` null, so the form had nothing to fill and its submit button
+  // stayed disabled. Ten orders at most, so one read with their ids is the whole answer.
+  const rows = (read.data ?? []) as Array<Record<string, unknown> & { id: string }>;
+  const ids = rows.map((row) => row.id);
+  const itemsRead = ids.length
+    ? await sb.from("landing_order_items").select("order_id,product_id,variant_id,name,qty").in("order_id", ids)
+    : { data: [] as Array<{ order_id: string; product_id: string | null; variant_id: string | null; name: string | null; qty: number }>, error: null };
+  // A database older than the line table still answers: the order's own columns are then the record,
+  // and `linesFromOrder` falls back to them.
+  const items = (itemsRead.error ? [] : (itemsRead.data ?? [])) as Array<{
+    order_id: string;
+    product_id: string | null;
+    variant_id: string | null;
+    name: string | null;
+    qty: number;
+  }>;
+  const byOrder = new Map<string, typeof items>();
+  for (const item of items) {
+    const list = byOrder.get(item.order_id) ?? [];
+    list.push(item);
+    byOrder.set(item.order_id, list);
+  }
+
+  return NextResponse.json({ ok: true, orders: rows.map((row) => ({ ...row, items: byOrder.get(row.id) ?? [] })) });
 }
