@@ -263,6 +263,9 @@ async function generateFromBrief(
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
   const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
+  if (member.error) {
+    return NextResponse.json({ ok: false, code: "membership_read_failed", message: member.error.message }, { status: 500 });
+  }
   const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
   if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 });
 

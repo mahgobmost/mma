@@ -81,6 +81,9 @@ export async function POST(request: Request) {
 
   // Read it back from the database, not from what was sent: the check is on the stored row.
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  // The read-back is the proof the write landed: a failed read reported «الحفظ ماثبتش» about a save
+  // that may well have worked.
+  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الحفظ — ${verify.error.message}` }, { status: 500 });
   const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
   const afterText = JSON.stringify(after ?? {});
   const stored = ((after?.options ?? {}) as { shipping?: Record<string, number> }).shipping ?? {};

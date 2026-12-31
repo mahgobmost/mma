@@ -135,6 +135,9 @@ export async function POST(request: Request) {
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return fail(401, "محتاج تسجيل دخول.");
   const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
+  // The workspace this product is written into comes from this read: a failed read must not become
+  // «مفيش مساحة عمل على الحساب ده» — that sentence sends the merchant to create a second shop.
+  if (member.error) return fail(500, `مقدرناش نتأكد من مساحة العمل — ${member.error.message}`);
   const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
   if (!workspaceId) return fail(400, "مفيش مساحة عمل على الحساب ده.");
 

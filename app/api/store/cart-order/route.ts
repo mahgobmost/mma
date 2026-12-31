@@ -197,7 +197,11 @@ export async function POST(request: Request) {
   // whichever path took it.
   let itemsError: string | null = null;
   if (id) {
-    const rows = pricing.lines.map((line) => ({
+    // Sorted by product before writing: `stock_take` locks one stock row per line with `for update`, and
+    // two carts holding the same two products in a different order would lock them in opposite orders
+    // and wait on each other. One order for every cart means the second cart waits, never deadlocks.
+    const ordered = [...pricing.lines].sort((a, b) => String(a.productId).localeCompare(String(b.productId)));
+    const rows = ordered.map((line) => ({
       order_id: id,
       workspace_id: store.workspace_id,
       product_id: line.productId ?? null,

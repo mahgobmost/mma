@@ -16,26 +16,33 @@ export function useTeamRole(workspaceId: string | null | undefined): { role: Tea
     let alive = true;
     void (async () => {
       if (!workspaceId) {
-        setLoading(false);
+        // No workspace is not "everything is allowed": the role is the lowest one until one is open.
+        if (alive) setRole("viewer");
+        if (alive) setLoading(false);
         return;
       }
       const sb = supabase();
       const who = await sb.auth.getUser();
       const uid = who.data.user?.id;
       if (!uid) {
+        if (alive) setRole("viewer");
         if (alive) setLoading(false);
         return;
       }
       const read = await sb.from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", uid).maybeSingle();
       if (!alive) return;
-      setRole(((read.data as { role?: string | null } | null)?.role as TeamRole) ?? "viewer");
+      // A read that failed is not an owner: it is a role nobody knows, and the lowest one is the only
+      // safe answer. The database still decides; the screen simply stops offering what may be refused.
+      if (read.error) setRole("viewer");
+      else setRole(((read.data as { role?: string | null } | null)?.role as TeamRole) ?? "viewer");
       setLoading(false);
     })();
     return () => {
       alive = false;
     };
   }, [workspaceId]);
-  // A role that has not loaded yet is not permission: the buttons stay as they were, and the database
-  // is still the one that decides. Only the owner manages people and settings.
-  return { role, loading, canManage: role === null ? true : role === "owner" };
+  // A role that has not loaded yet is not permission. This used to read `role === null ? true`, which
+  // made «لسه بيتحمّل» and «مفيش مستخدم» and «القراءة فشلت» all mean «تقدر تدير» — the one answer a
+  // screen must never guess. Only the owner manages people and settings.
+  return { role, loading, canManage: role === "owner" };
 }

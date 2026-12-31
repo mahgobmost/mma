@@ -70,6 +70,7 @@ export async function POST(request: Request) {
   if (!(write.data ?? []).length) return NextResponse.json({ ok: false, message: "مش من حقك تعدّل الصفحة دي." }, { status: 403 });
 
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الإصلاح — ${verify.error.message}` }, { status: 500 });
   const after = ((verify.data as PageRow | null)?.body ?? {}) as Record<string, unknown>;
   const afterLength = JSON.stringify(after).length;
   if (after.slug !== slug || afterLength <= 42 || afterLength < beforeLength) {

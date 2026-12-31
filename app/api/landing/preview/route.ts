@@ -209,6 +209,7 @@ export async function GET(request: Request) {
     : null;
   if (!session) return new Response("sign in to preview a draft", { status: 401 });
   const read = await session.from("landing_pages").select("workspace_id,body").eq("id", id).maybeSingle();
+  if (read.error) return new Response(`preview read failed: ${read.error.message}`, { status: 500 });
   const page = read.data as { workspace_id?: string; body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null;
   const sb = session;
   const body = page?.body;

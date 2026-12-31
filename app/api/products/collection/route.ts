@@ -40,6 +40,7 @@ export async function POST(request: Request) {
   if (!((write.data ?? []) as unknown[]).length) return NextResponse.json({ ok: false, message: "مش من حقك تعدّل المنتج ده." }, { status: 403 });
 
   const verify = await sb.from("store_products").select("collection").eq("id", productId).maybeSingle();
+  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نتأكد من الحفظ — ${verify.error.message}` }, { status: 500 });
   const stored = ((verify.data as { collection: string | null } | null)?.collection ?? null) || null;
   if (stored !== collection) {
     return NextResponse.json({ ok: false, message: "القيمة اللي اتحفظت مش هي اللي اتبعتت — التعديل مااتحفظش." }, { status: 409 });

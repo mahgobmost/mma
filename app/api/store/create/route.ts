@@ -120,8 +120,16 @@ export async function POST(request: Request) {
   }
 
   // The slug is unique inside the workspace: a second shop becomes `<name>-2`, never a silent clash.
-  const taken = await sb.from("landing_pages").select("slug:body->>slug").eq("workspace_id", workspaceId);
-  const used = new Set(((taken.data ?? []) as Array<{ slug: string | null }>).map((row) => row.slug).filter(Boolean) as string[]);
+  const taken = await sb.from("landing_pages").select("body").eq("workspace_id", workspaceId);
+  // The address the shop is born with comes from this read. A read that failed would hand out a slug
+  // that is already taken — two shops on one link, and the older one loses it.
+  if (taken.error) return NextResponse.json({ ok: false, code: "slug_read_failed", message: taken.error.message }, { status: 500 });
+  // The address lives inside the row's body (the column arrives with 0133), so it is read from there.
+  const used = new Set(
+    ((taken.data ?? []) as Array<{ body?: { slug?: string | null } | null }>)
+      .map((row) => String(row.body?.slug ?? "").trim())
+      .filter(Boolean),
+  );
   const base = slugify(brand);
   let slug = base;
   for (let n = 2; used.has(slug) && n < 50; n += 1) slug = `${base}-${n}`;

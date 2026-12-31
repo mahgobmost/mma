@@ -59,6 +59,9 @@ export async function POST(request: Request) {
   }
 
   const verify = await sb.from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
+  if (verify.error) {
+    return NextResponse.json({ ok: false, code: "verify_failed", message: `اتحفظ بس مقدرناش نتأكد — ${verify.error.message}` }, { status: 500 });
+  }
   const stored = ((verify.data as PageRow | null)?.body?.options as Record<string, unknown> | undefined) ?? {};
   const missing = Object.entries(incoming).filter(([key, value]) => JSON.stringify(stored[key]) !== JSON.stringify(value));
   if (missing.length) {

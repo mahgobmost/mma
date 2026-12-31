@@ -24,6 +24,18 @@ export async function callerOf(request: Request): Promise<{ ok: true; caller: Ca
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
   const rows = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null);
+  // A failed read is not «this person belongs to nothing»: it used to fall through to a 403 that said
+  // the page was not theirs, when the truth was that the database did not answer. Two different facts,
+  // two different answers.
+  if (rows.error) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, code: "membership_read_failed", message: `مقدرناش نتأكد من عضويتك في المساحة — ${rows.error.message}` },
+        { status: 500 },
+      ),
+    };
+  }
   const workspaceIds = ((rows.data ?? []) as Array<{ workspace_id?: string | null }>)
     .map((row) => String(row.workspace_id ?? ""))
     .filter(Boolean);
