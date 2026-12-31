@@ -8,6 +8,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guard } from "./lib/gateway/guard";
 
+/** كل مسار حقيقي تحت متجر: اللي بعده بيبقى معرّف أو صفحة. أي أول مقطع مش هنا = لينك ميت. */
+const STORE_SEGMENTS = new Set([
+  "p", "cart", "checkout", "collection", "pages", "policies", "search", "thanks", "track", "orders", "__not_found",
+]);
+
 export const config = { matcher: ["/api/:path*", "/s/:path*"] };
 
 export function middleware(request: NextRequest) {
@@ -18,6 +23,19 @@ export function middleware(request: NextRequest) {
   if (pathname.startsWith("/s/")) {
     const headers = new Headers(request.headers);
     headers.set("x-store-slug", decodeURIComponent(pathname.split("/")[2] ?? ""));
+
+    // A store path whose first segment is not one of the shop's own pages is a dead link, and it has to
+    // answer 404 — the page rendered by the not-found boundary said «مش موجودة» while the status was
+    // 200, which tells every crawler that a dead link is a working page. The rewrite carries the status
+    // itself, so the shop's own look and the correct code arrive together.
+    const segments = pathname.split("/").filter(Boolean);
+    const first = segments[2] ?? "";
+    if (first && !STORE_SEGMENTS.has(first)) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/s/${segments[1] ?? ""}/__not_found`;
+      return NextResponse.rewrite(url, { status: 404 });
+    }
+
     return NextResponse.next({ request: { headers } });
   }
 
