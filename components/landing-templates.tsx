@@ -6,7 +6,7 @@
 //
 // المعاينة هي الصفحة نفسها، بتترندر من نفس الـroute اللي الاستوديو بيستخدمه بخيارات القالب: اللي في الكارت
 // هو اللي بيتطبق، مش رسمة عنه. والتطبيق كتابة واحدة على صفحة موجودة، فمفيش قالب بيتطبق على الهوا.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 // The card needs a name, a niche, a style and a reference — not the render options behind them. The
@@ -83,6 +83,8 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
    * template she could not see. The fetch happens here, with the token, and the frame shows the bytes.
    */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftsRef = useRef<Record<string, string>>({});
+  draftsRef.current = drafts;
   const [draftError, setDraftError] = useState<string | null>(null);
 
   async function loadDraft(template: Template): Promise<string | null> {
@@ -101,12 +103,43 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
       }
       const html = await res.text();
       const url = URL.createObjectURL(new Blob([html], { type: "text/html; charset=utf-8" }));
-      setDrafts((current) => ({ ...current, [template.id]: url }));
+      // A blob URL holds its bytes until it is released, and a merchant who previews six templates holds
+      // six pages. The one this replaces is released here, and the open one on close.
+      setDrafts((current) => {
+        const previous = current[template.id];
+        if (previous) URL.revokeObjectURL(previous);
+        return { ...current, [template.id]: url };
+      });
       return url;
     } catch (failure) {
       setDraftError(humanError(failure, "المعاينة مافتحتش — جرّب تاني."));
       return null;
     }
+  }
+
+  // A tab closed with the preview still open never presses «إغلاق», and the page it was holding stays in
+  // memory until the document goes. The unload is the other door out.
+  useEffect(() => {
+    const release = () => {
+      for (const url of Object.values(draftsRef.current) as string[]) URL.revokeObjectURL(url);
+    };
+    window.addEventListener("beforeunload", release);
+    return () => {
+      window.removeEventListener("beforeunload", release);
+      release();
+    };
+  }, []);
+
+  /** Release the page this preview was holding, so closing it actually frees it. */
+  function dropDraft(id: string | null | undefined) {
+    if (!id) return;
+    setDrafts((current) => {
+      const url = current[id];
+      if (url) URL.revokeObjectURL(url);
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
   }
 
   function templateUrl(template: Template): string {
@@ -252,7 +285,7 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
                   >
                     افتح في تاب ↗
                   </button>
-                  <button type="button" onClick={() => setPreview(null)} style={chip(false)}>إغلاق</button>
+                  <button type="button" onClick={() => { dropDraft(template.id); setPreview(null); }} style={chip(false)}>إغلاق</button>
                 </div>
               </div>
               <div style={{ overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "var(--surface-card)" }}>
