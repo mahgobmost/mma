@@ -10,6 +10,8 @@ const input = (over: Partial<BiInput> = {}): BiInput => ({
     { phone: "01000000003", status: "new", total: 600, created_at: "2026-12-22T10:00:00Z" },
   ],
   spend: 1000,
+  // The real screen: the campaigns' spend column has no date, so its sum covers no period.
+  spendPeriod: "undated",
   deliveredRevenue: 2100,
   deliveredCount: 3,
   placed: 4,
@@ -44,8 +46,8 @@ describe("the catalogue and the builder agree", () => {
 });
 
 describe("the numbers the rows support", () => {
-  it("prices an order and a delivered customer from the spend", () => {
-    const metrics = buildMetrics(input());
+  it("prices an order and a delivered customer from spend that covers the same period", () => {
+    const metrics = buildMetrics(input({ spendPeriod: "window" }));
     const value = (key: string) => metrics.find((m) => m.key === key)?.value;
     expect(value("spend")).toBe(1000);
     expect(value("cost_per_placed_order")).toBe(250);
@@ -85,6 +87,20 @@ describe("the numbers the rows cannot support", () => {
     const ltv = buildMetrics(input()).find((m) => m.key === "ltv");
     expect(ltv?.value).toBeNull();
     expect(ltv?.note).toContain("مش قيمة العمر");
+  });
+
+  it("refuses to divide the 90-day orders by spend that has no period", () => {
+    // The defect: «الصرف مش محدود بفترة». A CPA built from this year's spend and last quarter's
+    // orders reads as a fact and is not one, so the three numbers that would do it are unmeasured and
+    // name the missing side.
+    const metrics = buildMetrics(input({ spendPeriod: "undated" }));
+    const metric = (key: string) => metrics.find((m) => m.key === key);
+    expect(metric("spend")?.value).toBe(1000);
+    expect(metric("spend")?.note).toContain("من غير تاريخ");
+    for (const key of ["cost_per_placed_order", "cac_per_delivered", "mer"]) {
+      expect(metric(key)?.value, key).toBeNull();
+      expect(metric(key)?.note, key).toContain("من غير تاريخ");
+    }
   });
 
   it("says why the spend-based numbers are missing when the brain has no campaigns", () => {

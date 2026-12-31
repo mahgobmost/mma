@@ -164,6 +164,9 @@ function BiPage() {
     return buildMetrics({
       orders: orders.map((order) => ({ phone: order.phone, status: order.status, total: order.total, created_at: order.created_at })),
       spend: spendValues.length ? spendValues.reduce((a, b) => a + b, 0) : null,
+      // The campaign rows in the brand brain carry no date, so this sum is a total with no period
+      // while every order here is the last 90 days. Said out loud so the screen stops dividing them.
+      spendPeriod: "undated",
       deliveredRevenue: cod.money.netCollected,
       deliveredCount: cod.counts.delivered,
       placed: cod.placed,
@@ -248,6 +251,19 @@ function BiPage() {
                   <Tile label="منتجات وحملات" value={`${products.length} · ${campaigns.length}`} hint="من البراند برين" tone="ok" />
                 ) : null}
               </div>
+
+              {/* The defect behind this line: the screen divided 90 days of orders by the campaigns'
+                  spend, and that column has no date, so the sum covers no period at all. The three
+                  numbers that did the division now say «مش مقاس» — and this says why on the screen,
+                  not only in a note under each number. */}
+              {campaigns.length > 0 && (
+                <div
+                  role="status"
+                  style={{ border: "1px solid var(--warning-line)", background: "var(--warning-soft)", color: "var(--text-primary)", borderRadius: "var(--radius-field)", padding: "10px 12px", fontSize: "var(--text-13)", lineHeight: 1.8 }}
+                >
+                  فترة الصفحة 90 يوم — كل رقم جاي من الأوردرات عليها. الصرف اللي في ذاكرة الحملات إجمالي من غير تاريخ، فمينفعش يتقسم على أوردرات الفترة: «تكلفة الأوردر المسجّل»، «تكلفة العميل اللي وصل» و«الإيراد مقابل الصرف» مكتوبين «مش مقاس» بسبب كده.
+                </div>
+              )}
 
               <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
                 <div style={{ display: "grid", gap: 8 }}>

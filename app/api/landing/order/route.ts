@@ -260,6 +260,25 @@ export async function POST(request: Request) {
     );
   }
 
+  // The line the order sold. A landing order kept what was bought as a sentence in `bundle` and wrote
+  // no line, so every screen that reads the lines (`/bi`, the returns form) saw an order with nothing
+  // in it. The page carries no product id to attribute, so `product_id` stays null and no stock moves
+  // for a product nobody pointed at — the line names what was sold, how many, and at what price.
+  if (workspaceId) {
+    const lineWrite = await sb.from("landing_order_items").insert({
+      order_id: orderId,
+      workspace_id: workspaceId,
+      product_id: null,
+      variant_id: null,
+      name: bundle || "—",
+      qty: Math.floor(quantity),
+      unit_price: money.unit,
+    });
+    if (lineWrite.error) {
+      console.error("landing/order: order line not written:", lineWrite.error.message, { orderId });
+    }
+  }
+
   // A redemption is written only after the order exists, and checked: a refused insert comes back with
   // no error and no row, and a code whose counter never moves looks unlimited.
   if (coupon) {

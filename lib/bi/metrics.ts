@@ -41,7 +41,7 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
     key: "spend",
     label: "الصرف على الحملات",
     area: "acquisition",
-    formula: "مجموع عمود الصرف في صفوف الحملات بالبراند برين",
+    formula: "مجموع عمود الصرف في صفوف الحملات بالبراند برين — إجمالي، من غير تاريخ",
     inputs: ["campaigns.campaigns.spend"],
     unit: "money",
     direction: "lower",
@@ -50,7 +50,7 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
     key: "cost_per_placed_order",
     label: "تكلفة الأوردر المسجّل",
     area: "acquisition",
-    formula: "الصرف ÷ عدد الأوردرات المسجّلة",
+    formula: "الصرف ÷ عدد الأوردرات المسجّلة — بشرط إن الصرف يبقى على نفس فترة الأوردرات",
     inputs: ["campaigns.campaigns.spend", "landing_orders"],
     unit: "money",
     direction: "lower",
@@ -59,7 +59,7 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
     key: "cac_per_delivered",
     label: "تكلفة العميل اللي وصل",
     area: "acquisition",
-    formula: "الصرف ÷ عدد الأوردرات المتسلّمة",
+    formula: "الصرف ÷ عدد الأوردرات المتسلّمة — بشرط إن الصرف يبقى على نفس فترة الأوردرات",
     inputs: ["campaigns.campaigns.spend", "landing_orders.status"],
     unit: "money",
     direction: "lower",
@@ -68,7 +68,7 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
     key: "mer",
     label: "الإيراد مقابل الصرف",
     area: "acquisition",
-    formula: "الإيراد المحصّل ÷ الصرف — أقل من 1 معناه إن اللي دخل أقل من اللي اتصرف",
+    formula: "الإيراد المحصّل ÷ الصرف على نفس الفترة — أقل من 1 معناه إن اللي دخل أقل من اللي اتصرف",
     inputs: ["landing_orders.total", "campaigns.campaigns.spend"],
     unit: "ratio",
     direction: "higher",
@@ -214,6 +214,12 @@ export type BiInput = {
   orders: Array<{ phone: string | null; status: string; total: number | null; created_at: string }>;
   /** Sum of the campaigns' spend column, or null when the brain has no campaign rows. */
   spend: number | null;
+  /**
+   * What period that sum covers. The campaign rows in the brand brain have no date column
+   * (name, objective, audience, spend, ctr, cpm, cpa, cvr, roas, results, lessons), so the sum is a
+   * total with no period — «undated». Every order number on this screen is the last 90 days.
+   */
+  spendPeriod: "window" | "undated";
   /** The COD report's own numbers, passed in rather than recomputed: one formula, one place. */
   deliveredRevenue: number | null;
   deliveredCount: number;
@@ -245,6 +251,12 @@ function ratio(part: number | null, whole: number | null): number | null {
 
 const NOT_IN_DATA = "البيانات مش موجودة: مفيش جدول ظهور ونقرات متوصل، فالرقم ده مش مقاس — مش صفر";
 
+// The screen's orders are the last 90 days. Campaign spend is a total with no date, so dividing one
+// by the other is not a smaller truth, it is a different sum: a CPA built from this year's spend and
+// last quarter's orders reads as a fact and is not one. The three numbers that would do that stay
+// unmeasured, and say which side is missing a period.
+const SPEND_UNDATED = "الصرف من غير تاريخ — صفوف الحملات في البراند برين مفيهاش تاريخ، فمجموعه مش على نافذة 90 يوم اللي الأوردرات عليها";
+
 /** The catalogue, with a value where the data supports one and the reason where it does not. */
 export function buildMetrics(input: BiInput): Metric[] {
   const phones = new Map<string, number>();
@@ -270,24 +282,52 @@ export function buildMetrics(input: BiInput): Metric[] {
     (order) => normalizeStatus(order.status) === "delivered" && typeof order.total === "number" && Number.isFinite(order.total),
   ).length;
 
+  const undated = input.spendPeriod === "undated";
+
   const value: Record<string, { value: number | null; note: string }> = {
-    spend: { value: money(input.spend), note: input.spend === null ? "البراند برين مفيهوش صفوف حملات فيها صرف" : "مجموع صرف الحملات" },
+    spend: {
+      value: money(input.spend),
+      note:
+        input.spend === null
+          ? "البراند برين مفيهوش صفوف حملات فيها صرف"
+          : undated
+            ? "إجمالي كل الصرف المسجّل — من غير تاريخ، فمش على نافذة 90 يوم"
+            : "مجموع صرف الحملات على نفس الفترة",
+    },
     cost_per_placed_order: {
-      value: input.spend !== null && input.placed > 0 ? money(input.spend / input.placed) : null,
-      note: input.spend === null ? "محتاج صرف الحملات" : input.placed === 0 ? "مفيش أوردرات في الفترة" : `${input.placed} أوردر`,
+      value: input.spend !== null && !undated && input.placed > 0 ? money(input.spend / input.placed) : null,
+      // No spend at all is the nearer reason than «the spend has no period»: say the one the data
+      // owner has to fix first.
+      note:
+        input.spend === null
+          ? "محتاج صرف الحملات"
+          : undated
+            ? SPEND_UNDATED
+            : input.placed === 0
+              ? "مفيش أوردرات في الفترة"
+              : `${input.placed} أوردر`,
     },
     cac_per_delivered: {
-      value: input.spend !== null && input.deliveredCount > 0 ? money(input.spend / input.deliveredCount) : null,
-      note: input.deliveredCount === 0 ? "مفيش أوردر اتسلّم في الفترة" : `${input.deliveredCount} أوردر وصل`,
+      value: input.spend !== null && !undated && input.deliveredCount > 0 ? money(input.spend / input.deliveredCount) : null,
+      note:
+        input.spend === null
+          ? "محتاج صرف الحملات"
+          : undated
+            ? SPEND_UNDATED
+            : input.deliveredCount === 0
+              ? "مفيش أوردر اتسلّم في الفترة"
+              : `${input.deliveredCount} أوردر وصل`,
     },
     mer: {
-      value: ratio(input.deliveredRevenue, input.spend),
+      value: undated ? null : ratio(input.deliveredRevenue, input.spend),
       note:
-        input.deliveredRevenue === null
-          ? "الإيراد المحصّل مش متقاس (مفيش أوردر متسلّم بقيمة)"
-          : input.spend === null
-            ? "محتاج صرف الحملات"
-            : "إيراد محصّل ÷ صرف",
+        input.spend === null
+          ? "محتاج صرف الحملات"
+          : undated
+            ? SPEND_UNDATED
+            : input.deliveredRevenue === null
+              ? "الإيراد المحصّل مش متقاس (مفيش أوردر متسلّم بقيمة)"
+              : "إيراد محصّل ÷ صرف",
     },
     impressions: { value: null, note: NOT_IN_DATA },
     ctr: { value: null, note: NOT_IN_DATA },

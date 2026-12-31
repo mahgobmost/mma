@@ -233,6 +233,25 @@ export async function POST(request: Request) {
   // customer used to read «تم» for an order that does not exist.
   if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
 
+  // The line the order sold, as a row. A cart writes one row per line; this path wrote none, so the
+  // orders it took were the ones the reports counted as "no lines" and the stock trigger never fired
+  // for them. `product_id` and `variant_id` are the real ids here, so the piece is taken from the
+  // shelf by the same trigger the cart uses.
+  const lineWrite = await sb.from("landing_order_items").insert({
+    order_id: id,
+    workspace_id: store.workspace_id,
+    product_id: row.id,
+    variant_id: chosen?.id ?? null,
+    name: `${row.name}${chosen ? ` — ${chosen.label}` : ""}`,
+    qty: Math.floor(quantity),
+    unit_price: Math.round(money.unit),
+  });
+  // The order stands — the customer was already told it went through. What failed is the record of
+  // what was in it, and that is said out loud instead of being dropped.
+  if (lineWrite.error) {
+    console.error("store/order: order line not written, stock not taken:", lineWrite.error.message, { order: id });
+  }
+
   // The count is taken by the trigger on this row (`order_stock_apply`), not here.
   //
   // This route used to subtract as well, and subtract *after* the insert: when the trigger had already
