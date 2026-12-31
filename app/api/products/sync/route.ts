@@ -9,6 +9,7 @@ import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product"
 import { nextPriceAttempt, parseStorePage, readStorePage } from "../../../../lib/store/price";
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
 import { bankFromSlots } from "../../../../lib/landing/copy";
+import { catalogMatch } from "@/lib/landing/catalog-match";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,9 @@ export async function POST(request: Request) {
   const list = await sb.from("landing_pages").select("id").order("created_at", { ascending: false }).limit(300);
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message, route: SYNC_CODE }, { status: 400 });
 
-  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string }> = [];
+  // `catalog` is what happened to the shop's own row: a price written only into the page leaves the
+  // same product at two prices, so every repriced page says whether the catalogue followed it.
+  const report: Array<{ id: string; status: string; from?: number; to?: number; failures?: number; message?: string; catalog?: string }> = [];
   const counts: Record<string, number> = { updated: 0, unchanged: 0, stale: 0, unreadable: 0, manual: 0, write_failed: 0, skipped: 0, missing: 0 };
   const allIds = ((list.data ?? []) as Array<{ id: string }>).map((row) => row.id);
   const window = batchWindow(allIds.length, asked.offset ?? 0, asked.limit ?? 0);
@@ -149,11 +152,42 @@ export async function POST(request: Request) {
       .update({ body: { ...body, facts: nextFacts, html: page }, headline: (slots.headline || "").slice(0, 300) })
       .eq("id", row.id)
       .select("id");
-    report.push(
-      patch.error || (patch.data ?? []).length === 0
-        ? { id: row.id, status: "write_failed", message: patch.error?.message ?? "no row updated" }
-        : { id: row.id, status: "updated", from: facts.price, to: nextFacts.price },
-    );
+    if (patch.error || (patch.data ?? []).length === 0) {
+      report.push({ id: row.id, status: "write_failed", message: patch.error?.message ?? "no row updated" });
+      continue;
+    }
+    // The page is not the catalogue. The shop sells from `store_products`, so a price written only into
+    // the page leaves the same product at two prices — the landing says 450, the storefront charges 400.
+    // A name is not an identity, so this writes only on an unambiguous match and says so otherwise.
+    const named = await sb
+      .from("store_products")
+      .select("id,name")
+      .eq("workspace_id", row.workspace_id)
+      .eq("name", nextFacts.name)
+      .is("deleted_at", null);
+    if (named.error) {
+      report.push({ id: row.id, status: "updated", from: facts.price, to: nextFacts.price, catalog: "read_failed" });
+      continue;
+    }
+    const match = catalogMatch((named.data ?? []) as Array<{ id: string }>);
+    if (match.kind !== "one") {
+      report.push({
+        id: row.id,
+        status: "updated",
+        from: facts.price,
+        to: nextFacts.price,
+        catalog: match.kind === "none" ? "no_product" : "ambiguous",
+      });
+      continue;
+    }
+    const repriced = await sb.from("store_products").update({ price: nextFacts.price }).eq("id", match.row.id).select("id");
+    report.push({
+      id: row.id,
+      status: "updated",
+      from: facts.price,
+      to: nextFacts.price,
+      catalog: repriced.error ? "write_failed" : (repriced.data ?? []).length ? "priced" : "refused",
+    });
   }
 
   for (const item of report) counts[item.status] = (counts[item.status] ?? 0) + 1;
