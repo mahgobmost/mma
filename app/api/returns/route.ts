@@ -72,9 +72,9 @@ async function refundRoomFor(sb: ReturnType<typeof client>, returnId: string): P
 }
 
 export async function GET(request: Request) {
-  if (!isConfigured) return NextResponse.json({ ok: false, message: "السيرفر مش متظبّط." }, { status: 500 });
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "السيرفر مش متظبّط." }, { status: 500 });
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
   const url = new URL(request.url);
   const status = (url.searchParams.get("status") ?? "").trim();
@@ -109,9 +109,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isConfigured) return NextResponse.json({ ok: false, message: "السيرفر مش متظبّط." }, { status: 500 });
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "السيرفر مش متظبّط." }, { status: 500 });
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
   let body: {
     action?: string;
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, message: "الجسم مش JSON." }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "bad_body", message: "الجسم مش JSON." }, { status: 400 });
   }
 
   const sb = client(token);
@@ -135,9 +135,9 @@ export async function POST(request: Request) {
   if (action === "status") {
     const id = String(body.id ?? "").trim();
     const next = String(body.status ?? "").trim();
-    if (!id) return NextResponse.json({ ok: false, message: "محتاج رقم المرتجع." }, { status: 400 });
+    if (!id) return NextResponse.json({ ok: false, code: "missing_return", message: "محتاج رقم المرتجع." }, { status: 400 });
     if (!STATUSES.includes(next as Status)) {
-      return NextResponse.json({ ok: false, message: `حالة «${next}» مش معروفة.` }, { status: 400 });
+      return NextResponse.json({ ok: false, code: "unknown_status", message: `حالة «${next}» مش معروفة.` }, { status: 400 });
     }
     // A refund is a number that left the shop. The status used to move to `refunded` with `amount` null,
     // which left six rows claiming money went back with no money named. The amount is required here, and
@@ -190,18 +190,18 @@ export async function POST(request: Request) {
   }
 
   if (action !== "create") {
-    return NextResponse.json({ ok: false, message: "مش فاهم الطلب." }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "bad_action", message: "مش فاهم الطلب." }, { status: 400 });
   }
 
   const orderId = String(body.orderId ?? "").trim();
-  if (!orderId) return NextResponse.json({ ok: false, message: "اختار الأوردر اللي راجع." }, { status: 400 });
+  if (!orderId) return NextResponse.json({ ok: false, code: "missing_order", message: "اختار الأوردر اللي راجع." }, { status: 400 });
   const reason = String(body.reason ?? "other").trim();
   if (!REASONS.includes(reason as (typeof REASONS)[number])) {
-    return NextResponse.json({ ok: false, message: "سبب الإرجاع مش معروف." }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "unknown_reason", message: "سبب الإرجاع مش معروف." }, { status: 400 });
   }
   const items = (body.items ?? []).filter((line) => Number(line.quantity ?? 0) > 0 && String(line.title ?? "").trim());
   if (items.length === 0) {
-    return NextResponse.json({ ok: false, message: "زوّد صنف واحد على الأقل بكمية." }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "no_items", message: "المرتجع محتاج صنف واحد على الأقل بكمية — من غير صنف مفيش حاجة تترجع ولا مبلغ يتحسب." }, { status: 400 });
   }
 
   // The order is read first: a return belongs to the order's own workspace, and the database's policy
@@ -212,7 +212,7 @@ export async function POST(request: Request) {
     .select("id,workspace_id,total,status,cod_collected,product_id,variant_id,quantity")
     .eq("id", orderId)
     .maybeSingle();
-  if (order.error) return NextResponse.json({ ok: false, message: humanWriteError(order.error) }, { status: 400 });
+  if (order.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanWriteError(order.error) }, { status: 400 });
   const row = order.data as {
     id: string;
     workspace_id: string | null;
@@ -223,7 +223,7 @@ export async function POST(request: Request) {
     variant_id: string | null;
     quantity: number | null;
   } | null;
-  if (!row?.workspace_id) return NextResponse.json({ ok: false, message: "الأوردر ده مش موجود." }, { status: 404 });
+  if (!row?.workspace_id) return NextResponse.json({ ok: false, code: "order_not_found", message: "الأوردر ده مش موجود." }, { status: 404 });
 
   // What this order already gave back, in money and in units, so two partial returns cannot add up to
   // more than the order itself.
