@@ -57,7 +57,7 @@ linear-gradient(to left,rgba(58,22,36,.5) 0%,rgba(58,22,36,.14) 48%,rgba(58,22,3
 .st-hero-eyebrow{font-size:11px;letter-spacing:2.6px;text-transform:uppercase;font-weight:700;opacity:.9}
 .st-hero-title{margin:0;font-weight:800;line-height:1.06;letter-spacing:-.8px;font-size:clamp(34px,6vw,64px);max-width:15ch;text-shadow:0 2px 24px rgba(0,0,0,.35)}
 .st-hero-line{margin:0;font-size:clamp(14px,1.6vw,17px);line-height:1.7;max-width:44ch;opacity:.95;text-shadow:0 1px 12px rgba(0,0,0,.45)}
-.st-hero-cta{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 30px;border-radius:var(--st-radius,2px);background:var(--st-accent,#b25c74);color:#fff;font-weight:700;font-size:14px;letter-spacing:.6px;text-transform:uppercase;text-decoration:none;border:1px solid rgba(255,255,255,.35);transition:background .2s ease,transform .2s ease}
+.st-hero-cta{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 30px;border-radius:var(--st-radius,2px);background:var(--st-accent,#b25c74);color:var(--st-accent-ink,#fff);font-weight:700;font-size:14px;letter-spacing:.6px;text-transform:uppercase;text-decoration:none;border:1px solid rgba(255,255,255,.35);transition:background .2s ease,transform .2s ease}
 .st-hero-cta:hover{background:color-mix(in srgb,var(--st-accent,#b25c74) 78%,#000);transform:translateY(-1px)}
 .st-hero-inner.is-in>*{animation:st-rise .6s ease both}
 .st-hero-inner.is-in>*:nth-child(2){animation-delay:.08s}
