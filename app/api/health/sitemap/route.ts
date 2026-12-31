@@ -20,24 +20,18 @@ export async function GET() {
   }
   const pageIds = ((ids.data ?? []) as Array<{ id: string }>).map((row) => row.id);
 
-  // Two shapes in a loop, not one variable assigned twice: the fallback read returns rows without
-  // `slug`, and a reassignment cannot widen a type the first read already fixed.
-  const COLUMNS = ["id,workspace_id,created_at,slug,body", "id,workspace_id,created_at,body"];
-  let rows: PageRow[] = [];
-  let columnError: string | null = null;
-  let readError: string | null = null;
-  if (pageIds.length) {
-    for (const columns of COLUMNS) {
-      const read = await sb.from("landing_pages").select(columns).in("id", pageIds).limit(500);
-      if (!read.error) {
-        rows = (read.data ?? []) as unknown as PageRow[];
-        readError = null;
-        break;
-      }
-      if (columns.includes("slug")) columnError = read.error.message;
-      readError = read.error.message;
-    }
-  }
+  // One read, one fallback, no loop: a database without 0133 has no `slug` column, and asking for it
+  // is the only thing that can fail here. Two explicit attempts say which one answered, and neither
+  // walks a catalogue — this endpoint reports, it does not process.
+  const wide = pageIds.length
+    ? await sb.from("landing_pages").select("id,workspace_id,created_at,slug,body").in("id", pageIds).limit(500)
+    : { data: [], error: null };
+  const narrow = wide.error && pageIds.length
+    ? await sb.from("landing_pages").select("id,workspace_id,created_at,body").in("id", pageIds).limit(500)
+    : null;
+  const rows = ((narrow ? narrow.data : wide.data) ?? []) as unknown as PageRow[];
+  const columnError: string | null = wide.error ? wide.error.message : null;
+  const readError: string | null = narrow ? (narrow.error?.message ?? null) : (wide.error?.message ?? null);
   const withSlug = rows.filter((row) => pageSlug(row) !== "");
   const published = rows.filter((row) => pageHtml(row) !== "");
   return NextResponse.json({

@@ -5,7 +5,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-const studio = readFileSync(new URL("../../app/studio/page.tsx", import.meta.url), "utf8");
+// The editor moved: the publish button and its refusal live in `app/pages/edit/page.tsx` now, and this
+// guard was still reading the file it left. The conditions it checks are the same two — the button is
+// disabled while a contrast pair is blocking, and the reason is printed above it.
+const studio = readFileSync(new URL("../../app/pages/edit/page.tsx", import.meta.url), "utf8");
 
 describe("the publish button and the reason beside it", () => {
   it("locks on a failing contrast pair", () => {

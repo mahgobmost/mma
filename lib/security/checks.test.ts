@@ -15,12 +15,18 @@ function migrationFiles(): string[] {
 
 function tablesIn(file: string): string[] {
   const sql = readFileSync(file, "utf8");
-  return [...sql.matchAll(/create table (?:if not exists )?([a-z_]+)/gi)].map((match) => String(match[1]).toLowerCase());
+  // A table can be created schema-qualified (`create table public.x`), and 0130 creates one inside
+  // an `execute '…'` — the text is still in the file, so the name is still readable here.
+  return [...sql.matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_]+)/gi)].map((match) => String(match[1]).toLowerCase());
 }
 
 function hasRls(file: string, table: string): boolean {
   const sql = readFileSync(file, "utf8");
-  return new RegExp(`alter table ${table}\\s+enable row level security`, "i").test(sql);
+  // `alter table if exists public.x enable row level security` is the same statement as
+  // `alter table x enable row level security`. The check used to demand the bare form, so 0130 — where
+  // the table is created inside dynamic SQL and closed right after — was reported as an open table
+  // when it is closed. The rule is "the file closes it", not "it closes it in one spelling".
+  return new RegExp(`alter table (?:if exists )?(?:public\\.)?${table}\\s+enable row level security`, "i").test(sql);
 }
 
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git", "coverage", "dist", "build"]);

@@ -11,6 +11,7 @@ import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics"
 import { storeReport } from "@/lib/bi/store";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { humanError } from "@/lib/ui/error-text";
+import { PAGE_LABELS } from "@/lib/nav";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_INTRO = false;
@@ -149,10 +150,12 @@ function BiPage() {
 
   return (
     <AuthGuard>
-      <Shell title="التحليلات">
+      {/* The name comes from the one map, so the header and the tab cannot disagree: this screen said
+          «التحليلات» while its tab said «أرقام المتجر». */}
+      <Shell title={PAGE_LABELS["/bi"] ?? "أرقام المتجر"}>
         <PageHeader
           eyebrow="النمو"
-          title="التحليلات"
+          title={PAGE_LABELS["/bi"] ?? "أرقام المتجر"}
           description="كل رقم هنا ليه معادلة مكتوبة ومصدر مسمّى. الرقم اللي الداتا مش قادرة تقوله مكتوب «مش مقاس» بسببه — مش صفر."
           actions={
             <Badge tone={gaps.length === 0 ? "success" : "warning"}>

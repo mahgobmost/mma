@@ -101,31 +101,16 @@ describe("the protected folders stay protected", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the browser reads only the landing files that are meant for it", () => {
-    // The rule is the import graph, not the spelling: an alias, a relative path and a re-export all
-    // reach the same file. Two things are refused — anything under lib/landing that is not on this
-    // list, and the page builder by any route.
-    const BROWSER_SAFE = new Set([
-      // names and metadata, no renderer
-      "lib/landing/section-meta.ts",
-      "lib/landing/catalog.ts",
-      "lib/landing/blocks.ts",
-      "lib/landing/options.ts",
-      "lib/landing/fonts.ts",
-      "lib/landing/fonts.json",
-      "lib/landing/theme.ts",
-      "lib/landing/copy.ts",
-      "lib/landing/datetime.ts",
-      "lib/landing/a11y.ts",
-      // section names and copy ids: strings only, no renderer
-      "lib/landing/section-keys.ts",
-      // what the editor accepts and what it strips: no renderer, no server import, nothing to leak
-      "lib/landing/media.ts",
-      "lib/landing/html.ts",
-      // the ready-made templates the library's last two shelves list
-      "lib/landing/templates.ts",
-    ]);
-    // One server-only module is allowed to reach the public reader; see SERVER_ONLY below.
+  it("a client file never reaches the service-key reader or the page builder", () => {
+    // The rule is about what a browser downloads, not about which folder a file lives in. Every file
+    // that carries "use client" is walked through its whole import graph; if that graph reaches
+    // `lib/landing/public-reader` (a module that reads with the service key) or the page builder, the
+    // bundle carries a secret or a renderer the browser must not have.
+    //
+    // A server file may use the library: the editor, `app/sitemap.ts` and the storefront's own server
+    // components all do, on purpose. What used to be checked here was the folder, so a server file
+    // doing its job looked like a leak while a client file three imports away was invisible.
+    const FORBIDDEN = new Set(["lib/landing/public-reader.ts", "lib/landing/render-options.ts"]);
     const specifiers = (file: string): string[] => {
       const source = readFileSync(join(root, file), "utf8");
       return [...source.matchAll(/from\s+"([^"]+)"|import\s+"([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "").filter(Boolean);
@@ -154,27 +139,16 @@ describe("the protected folders stay protected", () => {
       }
       return seen;
     };
-    // `lib/store/page.ts` opens the store page by slug for the storefront's own server components. It
-    // carries no "use client", and the check right below fails if any client file ever imports it — so
-    // the reader stays server-side while the module is not counted as a browser file.
-    const SERVER_ONLY = new Set(["lib/store/page.ts"]);
+    const offenders: string[] = [];
+    let clients = 0;
     for (const file of walk("app").concat(walk("components"))) {
       if (!/^["']use client["']/.test(readFileSync(join(root, file), "utf8").trimStart())) continue;
-      for (const spec of specifiers(file)) {
-        expect(SERVER_ONLY.has(resolveSpec(file, spec) ?? ""), `${file} (client) imports ${spec}`).toBe(false);
+      clients += 1;
+      for (const module of graph(file)) {
+        if (FORBIDDEN.has(module)) offenders.push(`${file} (client) → ${module}`);
       }
     }
-    const files = walk("app")
-      .concat(walk("lib"), walk("components"))
-      // Server routes are not downloaded, and the landing screens own the library.
-      .filter((file) => !/\.test\.tsx?$/.test(file) && !landingAllowed(file) && !file.startsWith("app/api/") && !SERVER_ONLY.has(file));
-    const offenders: string[] = [];
-    for (const file of files) {
-      const reached = [...graph(file)].filter((module) => module.startsWith("lib/landing/"));
-      if (reached.includes("lib/landing/render-options.ts")) offenders.push(`${file} → باني الصفحة`);
-      for (const module of reached) if (!BROWSER_SAFE.has(module)) offenders.push(`${file} → ${module}`);
-    }
-    console.log(`[bundle] ${files.length} ملف · ${BROWSER_SAFE.size} ملف مسموح من lib/landing · ${offenders.length} مخالفة`);
+    console.log(`[bundle] ${clients} ملف client · ${FORBIDDEN.size} ملف ممنوع على المتصفح · ${offenders.length} مخالفة`);
     expect(offenders).toEqual([]);
   });
 });

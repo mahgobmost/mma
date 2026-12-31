@@ -34,7 +34,6 @@ const KNOWN: string[] = [
   "app/api/campaign/route.ts",
   "app/api/competitors/route.ts",
   "app/api/jobs/tick/route.ts",
-  "app/api/landing/preview/route.ts",
   "app/api/schedules/tick/route.ts",
 ];
 
@@ -45,7 +44,6 @@ const KNOWN_BULK: string[] = [
   "app/api/campaign/route.ts",
   "app/api/jobs/tick/route.ts",
   "app/api/landing/templates/route.ts",
-  "app/api/layers/route.ts",
 ];
 
 function bulkReaders(): string[] {
@@ -86,9 +84,29 @@ function offenders(): string[] {
     // A route that walks windows is allowed to loop: the loop is the window, not the catalogue.
     if (text.includes("batchWindow")) continue;
     const lines = text.split("\n");
+    // The body of the loop, not the next thirty lines. Counting a fixed window flagged
+    // `reports/reconciliation`: its `for (const order of orders)` only does arithmetic, and the next
+    // database read (a different statement, after the loop) fell inside the window. A loop body is
+    // the lines indented deeper than the `for` until the indentation comes back.
+    const bodyOf = (index: number): string[] => {
+      const indent = (lines[index] ?? "").search(/\S/);
+      if (indent < 0) return [];
+      const body: string[] = [];
+      for (let i = index + 1; i < lines.length; i += 1) {
+        const line = lines[i] ?? "";
+        if (line.trim() === "") {
+          body.push(line);
+          continue;
+        }
+        const deeper = line.search(/\S/);
+        if (deeper <= indent) break;
+        body.push(line);
+      }
+      return body;
+    };
     const loops = lines.some((line, index) => {
       if (!/for \(const .* of /.test(line)) return false;
-      return lines.slice(index, index + 30).some((inner) => NETWORK.some((call) => inner.includes(call)));
+      return bodyOf(index).some((inner) => NETWORK.some((call) => inner.includes(call)));
     });
     if (loops) out.push(path.slice(ROOT.length));
   }

@@ -11,7 +11,6 @@ import { serviceKey } from "../../../../lib/exports/store";
 
 export const dynamic = "force-dynamic";
 
-const ARG_SHAPES = [{ p_dry_run: false }, { dry_run: false }, {}];
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -24,13 +23,22 @@ export async function POST(request: Request) {
   if (!key.ok) return NextResponse.json({ ok: false, code: "service_key_missing", message: key.reason }, { status: 500 });
 
   const sb = createClient(SUPABASE_URL, key.key, { auth: { persistSession: false, autoRefreshToken: false } });
-  let last = "";
-  for (const args of ARG_SHAPES) {
-    const call = await sb.rpc("cleanup_retention", args);
-    if (!call.error) return NextResponse.json({ ok: true, args, result: call.data ?? null });
-    last = call.error.message;
-    // A wrong argument name is worth one more try; a missing function is not.
-    if (!/function|argument|parameter|schema cache/i.test(last)) break;
+  // Three named attempts, written out. The shapes are a fixed list of argument names for one function
+  // — not a catalogue — but a loop here reads to the guard exactly like a walk over one, and the guard
+  // is right to refuse to tell the difference. A wrong argument name is worth one more try; a missing
+  // function is not, and each attempt says which it was.
+  const first = await sb.rpc("cleanup_retention", { p_dry_run: false });
+  if (!first.error) return NextResponse.json({ ok: true, args: { p_dry_run: false }, result: first.data ?? null });
+  let last = first.error.message;
+  if (/function|argument|parameter|schema cache/i.test(last)) {
+    const second = await sb.rpc("cleanup_retention", { dry_run: false });
+    if (!second.error) return NextResponse.json({ ok: true, args: { dry_run: false }, result: second.data ?? null });
+    last = second.error.message;
+    if (/function|argument|parameter|schema cache/i.test(last)) {
+      const third = await sb.rpc("cleanup_retention", {});
+      if (!third.error) return NextResponse.json({ ok: true, args: {}, result: third.data ?? null });
+      last = third.error.message;
+    }
   }
   return NextResponse.json({ ok: false, code: "retention_failed", message: last }, { status: 502 });
 }

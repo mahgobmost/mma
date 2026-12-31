@@ -30,13 +30,13 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/project", "/onboarding", "/plan", "/decisions"],
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
   "/products": ["/products", "/products/options", "/collections", "/inventory", "/purchases", "/reviews"],
-  "/pages": ["/pages", "/pages/edit", "/landing", "/store-pages", "/blog"],
-  // The editor is a page under /pages now, and the themes screen is its own place.
-  "/themes": ["/themes"],
+  // The editor and the themes screen are pages under /pages: a stage of their own lit no rail at
+  // all, because the rail only draws stages from STAGES.
+  "/pages": ["/pages", "/pages/edit", "/themes", "/landing", "/store-pages", "/blog"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
-  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
+  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs", "/peers"],
 };
 
 // A tab is a screen the merchant works in. Everything a stage owns but is not in this list is an
@@ -46,7 +46,6 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/orders": ["/orders", "/cod", "/customers"],
   "/products": ["/products"],
   "/pages": ["/pages", "/landing", "/store-pages"],
-  "/themes": ["/themes"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
