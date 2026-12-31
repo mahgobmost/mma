@@ -117,8 +117,13 @@ export async function POST(request: Request) {
   } catch {
     return fail(400, "الجسم مش JSON.");
   }
-  const action = body.action === "update" || body.action === "duplicate" ? body.action : body.action === "create" ? "create" : null;
-  if (!action) return fail(400, "الإجراء مش معروف — create أو update أو duplicate.");
+  const action =
+    body.action === "update" || body.action === "duplicate" || body.action === "delete"
+      ? body.action
+      : body.action === "create"
+        ? "create"
+        : null;
+  if (!action) return fail(400, "الإجراء مش معروف — create أو update أو duplicate أو delete.");
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -132,6 +137,24 @@ export async function POST(request: Request) {
   const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
   const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
   if (!workspaceId) return fail(400, "مفيش مساحة عمل على الحساب ده.");
+
+  // Deleting a product that was ever ordered would leave the old orders describing something the shop
+  // can no longer name, so it is archived instead: off the shop, still readable in the history. A product
+  // nobody bought is deleted for real — a merchant who typed a name wrong should not carry it forever.
+  if (action === "delete") {
+    const id = text(body.id, 64);
+    if (!id) return fail(400, "مفيش منتج محدد.");
+    const orders = await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).ilike("bundle", `%${id}%`);
+    const used = (orders.count ?? 0) > 0;
+    if (used) {
+      const archived = await sb.from("store_products").update({ active: false }).eq("id", id).eq("workspace_id", workspaceId).select("id");
+      if (archived.error) return fail(400, archived.error.message);
+      return NextResponse.json({ ok: true, archived: true, message: "المنتج له أوردرات، فاتوقف عن البيع وفضل في سجلك بدل ما يتمسح." });
+    }
+    const removed = await sb.from("store_products").delete().eq("id", id).eq("workspace_id", workspaceId).select("id");
+    if (removed.error) return fail(400, removed.error.message);
+    return NextResponse.json({ ok: true, archived: false, message: "المنتج اتمسح." });
+  }
 
   if (action === "duplicate") {
     const id = text(body.id, 64);

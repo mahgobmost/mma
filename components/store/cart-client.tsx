@@ -58,8 +58,33 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     } catch {
       setLines([]);
     }
+    // The shopper's own details survive a refresh, a back button, or a phone that reloaded the tab.
+    try {
+      const draft = JSON.parse(localStorage.getItem(`${key}:details`) ?? "null") as Record<string, string> | null;
+      if (draft) {
+        setGovernorate(draft.governorate ?? "");
+        setCoupon(draft.coupon ?? "");
+        setName(draft.name ?? "");
+        setPhone(draft.phone ?? "");
+        setPhoneAgain(draft.phoneAgain ?? "");
+        setAddress(draft.address ?? "");
+        setEmail(draft.email ?? "");
+      }
+    } catch {
+      // A draft that cannot be read is simply no draft.
+    }
     setReady(true);
   }, [key]);
+
+  // Written as it is typed, so the page can be left and come back to without losing the form.
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem(`${key}:details`, JSON.stringify({ governorate, coupon, name, phone, phoneAgain, address, email }));
+    } catch {
+      // Storage refused; the form still works for this visit.
+    }
+  }, [key, ready, governorate, coupon, name, phone, phoneAgain, address, email]);
 
   // How many times the bag grew. Each one is an AddToCart the merchant paid to see, and a shop that
   // never sends it teaches the ad platform that nobody ever adds anything.
@@ -100,6 +125,10 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   // A product that left the store between visits drops out here rather than becoming a broken line.
   // A line carries the variant it was added with, so the screen says what will be packed and prices
   // what the shop will charge — the same rule the server applies when the order is written.
+  // A line whose product was switched off (or deleted) used to vanish, and a bag with only that line
+  // read «السلة فاضية» — as if the shopper had never added anything. It stays, it says why, and it can
+  // be taken out.
+  const gone = lines.filter((line) => !byId[line.productId]);
   const joined = lines.flatMap((line) => {
     const row = byId[line.productId];
     if (!row) return [];
@@ -141,6 +170,11 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         const orderId = (data.orderId as string | null) ?? null;
         setPlaced({ orderId, number: (data.number as string | null) ?? null, total: Number(data.total) });
         save([]);
+        try {
+          localStorage.removeItem(`${key}:details`);
+        } catch {
+          // Nothing to clear.
+        }
         // The thank-you page is where an order lives: it can be bookmarked, sent to the courier, and it
         // is the screen the Purchase event belongs to. The inline box stays for an order with no id.
         if (orderId) window.location.assign(storePath(slug, `thanks/${orderId}`));
@@ -250,6 +284,14 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+            {gone.map((line) => (
+              <div key={line.productId} style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-gone>
+                <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: 1.7 }}>الصنف ده مش متاح دلوقتي — ممكن تشيليه وتكمّلي.</span>
+                <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer", textDecoration: "underline", padding: 0 }}>
+                  شيله
+                </button>
+              </div>
+            ))}
             {joined.map(({ line, row, variant }) => {
               const unitPrice = variant?.price ?? shownPrice(row);
               const label = variant ? `${row.name} · ${variant.label}` : row.name;

@@ -12,7 +12,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { ProductUpsells } from "@/components/product-upsells";
@@ -75,6 +75,9 @@ function ProductsPage() {
   // Which product's options are open. One at a time: a page of twelve expanded editors is a page nobody
   // can read, and the merchant is editing one product anyway.
   const [openId, setOpenId] = useState<string | null>(null);
+  // The product waiting on a delete confirmation. A native confirm() is not a step a screen can show,
+  // so the question is a dialog with the product's own name in it.
+  const [deleting, setDeleting] = useState<Row | null>(null);
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
   // Which product's linked products are open. Null is closed.
@@ -131,6 +134,27 @@ function ProductsPage() {
       await load();
     } finally {
       setRowBusy(null);
+    }
+  };
+
+  // Deleting is its own call: it answers with a sentence, not a product, because a product that had
+  // orders is archived rather than removed and there is nothing to put back in the list.
+  const remove = async (product: Row) => {
+    setRowBusy(product.id);
+    setNote(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      const reply = await fetch("/api/products/save", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "delete", id: product.id }),
+      });
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      setNote(body.ok ? body.message ?? "المنتج اتمسح." : body.message ?? "المنتج ماتمسحش.");
+      if (body.ok) await load();
+    } finally {
+      setRowBusy(null);
+      setDeleting(null);
     }
   };
 
@@ -311,6 +335,9 @@ function ProductsPage() {
                 <Button kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
                 </Button>
+                <Button kind="destructive" size="sm" onClick={() => setDeleting(product)}>
+                  حذف
+                </Button>
               </div>
 
               {openId === product.id ? <VariantsEditor productId={product.id} workspaceId={product.workspace_id} productPrice={product.price} /> : null}
@@ -329,6 +356,24 @@ function ProductsPage() {
         products={rows.map((row) => ({ id: row.id, name: row.name, price: row.price }))}
         onClose={() => setUpsellTarget(null)}
       />
+
+      <Modal
+        open={deleting !== null}
+        title="حذف المنتج"
+        onClose={() => setDeleting(null)}
+        footer={
+          <>
+            <Button kind="secondary" onClick={() => setDeleting(null)}>إلغاء</Button>
+            <Button kind="destructive" loading={deleting !== null && rowBusy === deleting.id} onClick={() => { if (deleting) void remove(deleting); }}>
+              أيوه، احذفه
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
+          {`هيتشال «${deleting?.name ?? ""}» من الكتالوج. لو المنتج ده اتعمل عليه أوردر قبل كده، هيتوقف عن البيع ويفضل في سجلك — عشان الأوردرات القديمة تفضل تعرف هي باعت إيه.`}
+        </p>
+      </Modal>
 
       <ProductForm
         open={formOpen}
