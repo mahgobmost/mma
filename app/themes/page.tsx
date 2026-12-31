@@ -13,6 +13,7 @@ import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overri
 import ThemeEditor from "./theme-editor";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
 import { humanError } from "@/lib/ui/error-text";
+import { toArabicDigits } from "@/lib/text/digits";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
 // types, and the renderer must never reach the browser bundle.
 type Template = {
