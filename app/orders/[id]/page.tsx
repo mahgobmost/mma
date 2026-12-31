@@ -37,6 +37,7 @@ import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
+import { orderFee } from "@/lib/orders/amount";
 
 type Order = {
   id: string;
@@ -382,6 +383,18 @@ function OrderPage() {
   const listTotal = unitPrice !== null ? Math.round(unitPrice * units) : null;
   const discountValue = order?.discount ?? 0;
   const couponCode = (order?.coupon_code ?? "").trim() || null;
+  // The cash fee has no column of its own: it is charged inside the total, and every part of that total
+  // is recorded, so it is arithmetic rather than a guess. Without this line the parts and the total did
+  // not add up on the screen, and the difference was the courier's fee nobody had shown.
+  const feeValue = order
+    ? orderFee({
+        total: order.total,
+        quantity: order.quantity,
+        unit_price: order.unit_price,
+        shipping: order.shipping,
+        discount: order.discount,
+      })
+    : 0;
 
   return (
     <AuthGuard>
@@ -560,6 +573,13 @@ function OrderPage() {
                         <span className="eo-d-m">{couponCode ? `كود ${couponCode}` : "بدون كوبون"}</span>
                         <span className="eo-d-v">{discountValue > 0 ? `-${amountCell(discountValue)}` : "مفيش خصم"}</span>
                       </div>
+                      {feeValue > 0 ? (
+                        <div className="eo-d-row">
+                          <span className="eo-d-k">رسوم التحصيل</span>
+                          <span className="eo-d-m">كاش عند الاستلام</span>
+                          <span className="eo-d-v">{amountCell(feeValue)}</span>
+                        </div>
+                      ) : null}
                       <div className="eo-d-row eo-d-total">
                         <span className="eo-d-k">الاجمالي</span>
                         <span className="eo-d-m" />

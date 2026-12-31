@@ -37,15 +37,21 @@ export async function POST(request: Request) {
   const governorate = String(body.governorate ?? "").trim();
   const name = String(body.name ?? "").trim();
   const phone = normalizePhone(body.phone);
-  // The browser checks this too, but a form is not a gate: an order with a number the courier cannot
-  // dial is an order the shop pays to collect and never delivers.
-  if (!isEgyptMobile(phone)) {
-    return fail(422, "bad_phone", "اكتبي رقم موبايل صح (11 رقم يبدأ بـ01).");
-  }
   const address = String(body.address ?? "").trim();
   // Optional: the confirmation address, when the shopper chose to give one.
   const email = String(body.email ?? "").trim().slice(0, 160);
   const preview = body.preview === true;
+  // The number is checked on the server, not only in the form: a POST straight at this route with a
+  // number the courier cannot dial is refused. A preview is a price quote, not an order, so it does not
+  // need the number — the check belongs to the order, and asking for a phone to show a total blocked
+  // the cart on the step before the customer had typed anything.
+  // A preview with nothing typed is a price quote and passes; a number that was typed and is wrong is
+  // refused in a preview too (the shopper should hear it before she reaches the button); a real order is
+  // refused in both cases.
+  const phoneTyped = phone.length > 0;
+  if (!isEgyptMobile(phone) && (!preview || phoneTyped)) {
+    return fail(422, "bad_phone", "اكتبي رقم موبايل صح (11 رقم يبدأ بـ01).");
+  }
   const couponInput = normalizeCode(String(body.coupon ?? ""));
   const lines = normalizeCart(body.items);
   if (!slug) return fail(400, "missing_target", "مفيش متجر في الطلب.");
@@ -105,6 +111,16 @@ export async function POST(request: Request) {
   if (!priced.ok) return fail(422, "cart_refused", priced.message);
   const { pricing } = priced;
 
+  // The delivery the customer will actually pay is decided first: the free-over rule is about the goods,
+  // and the cash fee is a line of its own. The coupon is then checked against that final delivery, not
+  // against the rate before the rule was applied. It used to be the other way round, so a free-shipping
+  // code took the delivery off twice: 300 goods + 50 delivery with a free-shipping code and a 300
+  // threshold came to 250 instead of 300, and the shop paid the 50.
+  const rules = shippingRules((store as { body?: { options?: { shippingRules?: unknown } } }).body?.options?.shippingRules);
+  const freeShip = rules.freeOver !== null && rules.freeOver !== undefined && pricing.goods >= rules.freeOver;
+  const shipping = freeShip ? 0 : pricing.shipping;
+  const fee = rules.codFee ?? 0;
+
   let coupon: CouponRow | null = null;
   let discount = 0;
   if (couponInput) {
@@ -120,16 +136,13 @@ export async function POST(request: Request) {
     const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
     if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
     const usedByPhone = phone ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length : 0;
-    const check = couponCheck(coupon, { goods: pricing.goods, shipping: pricing.shipping, now: new Date(), usedByPhone });
+    const check = couponCheck(coupon, { goods: pricing.goods, shipping, now: new Date(), usedByPhone });
     if (!check.ok) return fail(422, "coupon_refused", check.message);
     discount = check.discount;
   }
-  // Free over a threshold is decided on the goods, and the cash fee is a line the customer sees.
-  const rules = shippingRules((store as { body?: { options?: { shippingRules?: unknown } } }).body?.options?.shippingRules);
-  const freeShip = rules.freeOver !== null && rules.freeOver !== undefined && pricing.goods >= rules.freeOver;
-  const shipping = freeShip ? 0 : pricing.shipping;
-  const fee = rules.codFee ?? 0;
-  const total = Math.max(0, pricing.goods + shipping - discount + fee);
+  // One total, from the numbers above and nothing else: the goods, the delivery as decided, the fee the
+  // customer was shown, less the code. The same three numbers are written on the order row.
+  const total = Math.max(0, Math.round((pricing.goods + shipping + fee - discount) * 100) / 100);
 
   // Nothing off the shelf is sold twice: a product the merchant switched off is refused, and a line is
   // refused when its count no longer covers it. The database trigger clamps at zero and records an

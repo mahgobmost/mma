@@ -28,3 +28,27 @@ export function recordedFee(input: {
 export function orderAmount(input: { unitPrice: number; quantity: number; shipping: number | null; discount: number; fee: number }): number {
   return round(input.unitPrice * input.quantity + (input.shipping ?? 0) + input.fee - input.discount);
 }
+
+/**
+ * The cash fee an order carries, read back from the row itself.
+ *
+ * The fee has no column: it is charged inside the total. Every part of that total is recorded now
+ * (`unit_price`, `quantity`, `shipping`, `discount`), so the fee is arithmetic, not a guess — and the
+ * order screen can show the line the customer was charged instead of an unexplained difference between
+ * the parts and the total.
+ */
+export function orderFee(row: {
+  total: number | null;
+  quantity: number | null;
+  unit_price: number | null;
+  shipping: number | null;
+  discount: number | null;
+}): number {
+  return recordedFee({
+    total: row.total,
+    wasQuantity: row.quantity,
+    wasUnitPrice: row.unit_price,
+    shipping: row.shipping,
+    discount: row.discount ?? 0,
+  });
+}
