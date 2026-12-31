@@ -16,6 +16,7 @@ import { StoreBanners, type BannerDraft } from "./store-banners";
 import { bannersToSave, readBanners } from "@/lib/store/banners";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
 import { humanError } from "@/lib/ui/error-text";
+import { accentIsPainted, paintedAccent } from "../../lib/store/painted";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { storeCreatedMessage } from "./messages";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -47,6 +48,12 @@ export default function ThemesPage() {
   // Which theme the customiser is open for. The page stays a gallery; the controls appear when a card
   // asks for them, for that one theme.
   const [editing, setEditing] = useState<ThemeId | null>(null);
+  // Two different questions, and the screen used to answer them with one value. `chosen` is what the
+  // merchant is looking at; the active theme is what her shop is actually wearing. Pressing a card to
+  // compare looks moved `chosen`, and the customiser then wrote its colours onto the look she was
+  // comparing with instead of the one her shop runs — the value was saved, the shop did not change, and
+  // the only way back was to press the card again. The customiser now always edits the active theme.
+  const activeTheme = (themeById(page?.theme).id ?? DEFAULT_THEME.id) as ThemeId;
   const [importText, setImportText] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Every store this account can theme. The screen used to take the newest page with a slug, which on
@@ -311,22 +318,33 @@ export default function ThemesPage() {
   }
 
   async function saveOverrides() {
-    const ok = await writeBody({ themeOverrides: overrides }, "التخصيص اتحفظ على المتجر.");
+    // Only the overrides: saving a colour is not choosing a look. Switching a theme is `use(id)` and it
+    // says so in its own sentence, so a merchant who changed one colour never finds her shop repainted.
+    const ok = await writeBody(
+      { themeOverrides: overrides },
+      `التخصيص اتحفظ على ثيم ${(ALL_THEMES[activeTheme] ?? DEFAULT_THEME).name} — الثيم نفسه زي ما هو.`,
+    );
     if (!ok) return;
     setPage((current) => (current ? { ...current } : current));
     // A save nobody can see is not a save. The storefront is fetched back and the colours that were
     // just written are looked for in what it actually renders: if none of them is there, the screen says
     // so instead of promising a change the merchant will not find on the shop.
-    const hexes = Object.values(overrides).filter((value): value is string => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)).slice(0, 4);
-    if (!page?.slug || !hexes.length) return;
+    // A colour is «on the shop» when the variable the storefront paints with carries it. Searching the
+    // whole page for the hex counted the hydration payload and a comment too, so the screen said «باينة»
+    // while twenty-two elements drew another colour. If the accent cannot be read at all, the sentence
+    // says what is true — saved, and seen after a reload — instead of promising a measurement nobody made.
+    const saved = Object.entries(overrides).find(([key]) => key === "accent" || key === "color.button.primary.bg" || key === "color.announce.bg" || key === "color.hero.cta.bg")?.[1];
+    const accent = typeof saved === "string" ? saved : null;
+    if (!page?.slug || !accent) return;
     try {
       const html = await (await fetch(`/s/${page.slug}`, { cache: "no-store" })).text();
-      const lower = html.toLowerCase();
-      const seen = hexes.filter((hex) => lower.includes(hex.toLowerCase()));
+      const painted = paintedAccent(html);
       setNote(
-        seen.length
-          ? `التخصيص اتحفظ، والألوان الجديدة باينة على المتجر (${toArabicDigits(String(seen.length))} من ${toArabicDigits(String(hexes.length))}).`
-          : "التخصيص اتحفظ في الصفحة، بس المتجر لسه بيرسم الألوان القديمة — القيمة محفوظة ومش واصلة للعرض. بلّغي الفريق.",
+        accentIsPainted(html, accent)
+          ? "التخصيص اتحفظ، واللون الجديد هو اللي المتجر بيرسمه دلوقتي."
+          : painted
+            ? `التخصيص اتحفظ على الصفحة، بس المتجر بيرسم لون تاني (${painted}) — القيمة محفوظة ومش واصلة للعرض. بلّغي الفريق.`
+            : "التخصيص اتحفظ — هتشوفه بعد إعادة تحميل المتجر. مقدرتش أتأكد من اللون على الصفحة دلوقتي.",
       );
     } catch {
       // The save stands; it is the read-back that failed.
@@ -584,7 +602,9 @@ export default function ThemesPage() {
               <button type="button" onClick={() => setEditing(null)} style={{ marginInlineStart: "auto", background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "6px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", color: "var(--text-muted)" }}>
                 إغلاق المحرر
               </button>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                {`التخصيص بيتحفظ على الثيم الفعّال — ${(ALL_THEMES[activeTheme] ?? DEFAULT_THEME).name}. أي حاجة تتغير هنا بتغلب الثيم، والأرقام حرة مش قوائم مقفولة.`}
+              </span>
             </div>
             {/* The editor walks the schema, so every colour, type level and layout value the theme
                 can hold is drawn here — the eleven keys this screen used to show were a sample, and a
@@ -593,7 +613,7 @@ export default function ThemesPage() {
               presets={ALL_THEMES as unknown as Record<string, import("../../lib/theme/tokens").Theme>}
               order={THEME_ORDER}
               schema={THEME_SCHEMA.layers.schema as unknown as Parameters<typeof ThemeEditor>[0]["schema"]}
-              value={{ theme: chosen, overrides }}
+              value={{ theme: activeTheme, overrides }}
               onChange={(next) => { setChosen(next.theme as ThemeId); setOverrides(next.overrides); }}
               onSave={saveOverrides}
               onPublish={saveOverrides}
