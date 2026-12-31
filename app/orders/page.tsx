@@ -16,6 +16,7 @@ import { Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
 import { badgesOf } from "@/lib/orders/blocklist";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
+import { roundMoney } from "@/lib/money/round";
 import { sheetDate } from "@/lib/orders/sheet";
 import {
 
@@ -347,21 +348,46 @@ function OrdersDesk() {
     window.print();
   }
 
-  function exportCsv() {
+  async function exportCsv() {
     if (rows.length === 0) return;
-    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "حالة الدفع", "حالة الطلب", "الدولة", "التاريخ"];
-    const body = rows.map((row) => [
-      row.order_no ?? "",
-      row.name,
-      row.phone,
-      row.address,
-      row.governorate,
-      row.total ?? "",
-      paymentStateOf(row.payment_status).label,
-      orderStateOf(row.status).label,
-      row.ip_country ?? "",
-      sheetDate(row.created_at),
-    ]);
+    const { supabase } = await import("@/lib/supabase");
+    // What came back, per order. The file used to carry the payment state alone, so an order with a
+    // refunded return still read «تم الدفع»: a merchant taking it to their accountant counted 798 collected
+    // where 399 came in. The dashboard already nets refunds off — the export has to answer the same way.
+    const refunds = new Map<string, number>();
+    const read = await supabase().from("store_returns").select("order_id,amount,status").eq("status", "refunded").in("order_id", rows.map((row) => row.id));
+    if (!read.error) {
+      for (const entry of (read.data ?? []) as Array<{ order_id: string | null; amount: number | string | null }>) {
+        if (!entry.order_id) continue;
+        const amount = entry.amount === null || entry.amount === undefined ? 0 : Number(entry.amount);
+        if (!Number.isFinite(amount)) continue;
+        refunds.set(entry.order_id, roundMoney((refunds.get(entry.order_id) ?? 0) + amount));
+      }
+    }
+    // «الدولة» was a column with no value in it: the shop sells to one country and the IP is not a fact
+    // about the customer. An empty column reads as missing data, so it is gone and the two money columns
+    // that were missing take its place.
+    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "التاريخ"];
+    const body = rows.map((row) => {
+      const total = row.total === null || row.total === undefined ? null : Number(row.total);
+      const refunded = refunds.get(row.id) ?? 0;
+      const net = total === null ? null : roundMoney(total - refunded);
+      const paidLabel = paymentStateOf(row.payment_status).label;
+      const label = total !== null && total > 0 && refunded >= total ? "مردود للعميل" : refunded > 0 ? "مردود جزئيًا" : paidLabel;
+      return [
+        row.order_no ?? "",
+        row.name,
+        row.phone,
+        row.address,
+        row.governorate,
+        total ?? "",
+        refunded > 0 ? refunded : "",
+        net ?? "",
+        label,
+        orderStateOf(row.status).label,
+        sheetDate(row.created_at),
+      ];
+    });
     const csv = [header, ...body].map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -370,6 +396,8 @@ function OrdersDesk() {
     link.download = `orders-${sheetDate(new Date().toISOString()).slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+    // What the file holds, said before and after: the table shows a page, the file holds every match.
+    setNote(`هيصدّر ${rows.length} أوردر — كل اللي مطابق للفلتر. الملف نزل.`);
   }
 
   const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0]!, [tab]);
@@ -384,7 +412,7 @@ function OrdersDesk() {
         description="كل طلب بحالته ومبلغه، والبحث والفلاتر بتفضل فوق الجدول."
         actions={
           <>
-            <Button kind="secondary" size="sm" disabled={rows.length === 0} onClick={exportCsv}>
+            <Button kind="secondary" size="sm" disabled={rows.length === 0} onClick={() => void exportCsv()}>
               <ExportIcon /> تصدير
             </Button>
             <Button size="sm" href="/orders/new" prefetch={false}>
