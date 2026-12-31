@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   // Who may change a shop's pixels and currency: the owner, and the database enforces it on the function.
   // Asking here first is what turns a refused write into a sentence — «مش من حقك» with the role she has,
   // instead of an empty answer she cannot act on.
-  const page = await sb.from("landing_pages").select("id,workspace_id").eq("id", pageId).maybeSingle();
+  const page = await sb.from("landing_pages").select("id,workspace_id,slug:body->>slug").eq("id", pageId).maybeSingle();
   if (page.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(page.error) }, { status: 400 });
   const owner = page.data as { id: string; workspace_id: string | null } | null;
   if (!owner?.workspace_id) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
@@ -85,7 +85,29 @@ export async function POST(request: Request) {
     );
   }
 
-  const saved = await sb.rpc("save_store_options", { p_page: pageId, p_options: patch.options });
+  // Which row the storefront actually renders. `/s/<slug>` reads the newest page with that slug, and a shop
+  // that ended up with two rows under one slug had its settings written to the older one: the screen said
+  // «اتحفظت», the value was in the database, and the storefront never showed it. The write goes to the row
+  // the customer sees, and the answer names both ids so a duplicate cannot hide again.
+  const slug = String((owner as { slug?: string | null }).slug ?? "").trim();
+  let target = pageId;
+  let storefrontPageId = pageId;
+  if (slug) {
+    const newest = await sb
+      .from("landing_pages")
+      .select("id")
+      .eq("workspace_id", owner.workspace_id)
+      .eq("body->>slug", slug)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!newest.error && newest.data) {
+      storefrontPageId = String((newest.data as { id: string }).id);
+      target = storefrontPageId;
+    }
+  }
+
+  const saved = await sb.rpc("save_store_options", { p_page: target, p_options: patch.options });
   if (saved.error) {
     const refusal = dbRefusal(saved.error, "إعدادات المتجر ماتحفظتش — جرّب تاني.");
     return NextResponse.json(
@@ -104,12 +126,21 @@ export async function POST(request: Request) {
   }
 
   // Read the row back: the answer has to be what the database holds, not what this handler asked for.
-  const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  const verify = await sb.from("landing_pages").select("id,body").eq("id", target).maybeSingle();
   if (verify.error) {
     return NextResponse.json({ ok: false, code: "verify_failed", message: humanWriteError(verify.error, "الإعدادات اتحفظت بس مقدرناش نتأكد منها — افتح الصفحة تاني.") }, { status: 400 });
   }
   const row = verify.data as { id: string; body?: { options?: unknown } } | null;
   if (!row) return NextResponse.json({ ok: false, code: "not_saved", message: "إعدادات المتجر ماتحفظتش — الصفحة مش موجودة." }, { status: 404 });
 
-  return NextResponse.json({ ok: true, pageId, options: row.body?.options ?? options });
+  return NextResponse.json({
+    ok: true,
+    // Both ids, always: the row that was written and the row the storefront renders. Equal in the normal
+    // case; different means this shop has two pages under one slug and the older one is a leftover.
+    pageId: target,
+    requestedPageId: pageId,
+    storefrontPageId,
+    sameRow: target === pageId,
+    options: row.body?.options ?? options,
+  });
 }

@@ -67,7 +67,7 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
   const free = allFree(input.shipping);
   const cheapest = cheapestRate(input.shipping);
   const faqs: Faq[] = [
-    { q: "بدفع إزاي؟", a: "الدفع عند الاستلام — بتدفعي للمندوب أول ما الأوردر يوصلك." },
+    { q: "بدفع إزاي؟", a: "الدفع عند الاستلام — بتدفع للمندوب أول ما الأوردر يوصلك." },
     {
       q: "الشحن بكام؟",
       a: free
