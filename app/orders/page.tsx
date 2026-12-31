@@ -312,8 +312,21 @@ function OrdersDesk() {
     try {
       const { supabase } = await import("@/lib/supabase");
       const ids = [...picked];
-      const { error: archiveError } = await supabase().from("landing_orders").update({ archived_at: new Date().toISOString() }).in("id", ids);
-      setNote(archiveError ? `الأرشفة فشلت: ${archiveError.message}` : `اتأرشف ${ids.length} أوردر — التاريخ محفوظ.`);
+      const { data: archivedRows, error: archiveError } = await supabase()
+        .from("landing_orders")
+        .update({ archived_at: new Date().toISOString() })
+        .in("id", ids)
+        // Read back: a refused update answers with no error and no row, and the desk would be told
+        // "archived" for orders still sitting in the queue.
+        .select("id");
+      const archived = ((archivedRows ?? []) as unknown[]).length;
+      setNote(
+        archiveError
+          ? `الأرشفة فشلت: ${archiveError.message}`
+          : archived === ids.length
+            ? `اتأرشف ${archived} أوردر — التاريخ محفوظ.`
+            : `اتأرشف ${archived} من ${ids.length} أوردر — الباقي مش من حقك تعدّله.`,
+      );
       setPicked(new Set());
       await load();
     } finally {
