@@ -99,7 +99,7 @@ function Settings() {
       // of 100, so 150 rejects every stage of every run and nothing says why. The field takes any
       // text, so the range is checked here, before the value reaches the database.
       if (item.label.includes("%") && (num < 0 || num > 100)) {
-        setError(`«${item.label}» لازم تكون بين ٠ و١٠٠ — ${toArabicDigits(String(num))} مش قيمة صالحة.`);
+        setError(`«${item.label}» لازم تكون بين 0 و100 — ${toArabicDigits(String(num))} مش قيمة صالحة.`);
         return;
       }
       if (num < 0) { setError(`«${item.label}» مش ممكن تكون بالسالب.`); return; }

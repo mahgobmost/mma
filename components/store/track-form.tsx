@@ -104,7 +104,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
           {result.kind === "loading" ? "بندوّر على الأوردر…" : "اعرضي حالة الأوردر"}
         </button>
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: theme.muted }}>
-          رقم الأوردر هو أول ٨ حروف من اللينك اللي وصلك بعد ما طلبتي. محتاجين الموبايل كمان عشان محدش يشوف أوردر مش بتاعه.
+          رقم الأوردر هو أول 8 حروف من اللينك اللي وصلك بعد ما طلبتي. محتاجين الموبايل كمان عشان محدش يشوف أوردر مش بتاعه.
         </p>
       </form>
 

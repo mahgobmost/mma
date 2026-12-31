@@ -409,7 +409,7 @@ export default async function ProductPage({
             <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>تقييمات المشترين</h2>
             {reviewStats.average !== null ? (
               <span style={{ fontSize: 13, color: theme.muted }}>
-                <strong style={{ color: theme.ink, fontSize: 15 }}>{`${reviewStats.average} من ٥`}</strong>
+                <strong style={{ color: theme.ink, fontSize: 15 }}>{`${reviewStats.average} من 5`}</strong>
                 {` · ${reviewStats.count} تقييم`}
               </span>
             ) : (
@@ -433,7 +433,7 @@ export default async function ProductPage({
                     <strong style={{ fontSize: 13 }}>{review.customer_name}</strong>
                     <span style={{ fontSize: 12, color: theme.muted }}>{reviewDateLine(review.created_at)}</span>
                   </div>
-                  <div style={{ margin: "6px 0 0", fontSize: 13, color: theme.accent, letterSpacing: 2 }} aria-label={`${review.rating} من ٥`}>
+                  <div style={{ margin: "6px 0 0", fontSize: 13, color: theme.accent, letterSpacing: 2 }} aria-label={`${review.rating} من 5`}>
                     {"★".repeat(review.rating)}
                     <span style={{ color: theme.line }}>{"★".repeat(5 - review.rating)}</span>
                   </div>

@@ -165,8 +165,8 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
               </div>
               <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{`${template.style} · المرجع: ${template.doc.reference}`}</p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <Button kind="secondary" size="sm" onClick={() => setPreview({ id: template.id, width: 390 })}>معاينة ٣٩٠</Button>
-                <Button kind="secondary" size="sm" onClick={() => setPreview({ id: template.id, width: 1440 })}>معاينة ١٤٤٠</Button>
+                <Button kind="secondary" size="sm" onClick={() => setPreview({ id: template.id, width: 390 })}>معاينة 390</Button>
+                <Button kind="secondary" size="sm" onClick={() => setPreview({ id: template.id, width: 1440 })}>معاينة 1440</Button>
                 <Button size="sm" loading={applying === template.id} onClick={() => void applyTemplate(template)}>ابدأ من القالب</Button>
               </div>
             </li>
@@ -202,7 +202,7 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
                 <div style={{ marginInlineStart: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {[390, 1440].map((width) => (
                     <button key={width} type="button" onClick={() => setPreview({ id: template.id, width })} style={chip(preview.width === width)}>
-                      {width === 390 ? "٣٩٠" : "١٤٤٠"}
+                      {width === 390 ? "390" : "1440"}
                     </button>
                   ))}
                   <a href={templateUrl(template)} target="_blank" rel="noopener" style={chip(false)}>افتح في تاب ↗</a>

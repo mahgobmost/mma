@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   // The browser checks this too, but a form is not a gate: an order with a number the courier cannot
   // dial is an order the shop pays to collect and never delivers.
   if (!/^01[0-9]{9}$/.test(phone.replace(/[^0-9]/g, ""))) {
-    return fail(422, "bad_phone", "اكتبي رقم موبايل صح (١١ رقم يبدأ بـ01).");
+    return fail(422, "bad_phone", "اكتبي رقم موبايل صح (11 رقم يبدأ بـ01).");
   }
   const address = String(body.address ?? "").trim();
   // Optional: the confirmation address, when the shopper chose to give one.

@@ -140,7 +140,7 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
 // worst answer: she retypes it, then decides the block is broken.
 function dateHint(key: string, value: string): { tone: "bad" | "muted"; text: string } | null {
   if (key !== "offerEndsAt") return null;
-  const when = "من غير وقت → بيقف ٩ بالليل.";
+  const when = "من غير وقت → بيقف 9 بالليل.";
   const text = value.trim();
   if (!text) return { tone: "muted", text: `من غير تاريخ مفيش عدّاد. ${when}` };
   if (toIsoDate(text)) return { tone: "muted", text: when };
@@ -1775,21 +1775,21 @@ export default function StudioPage() {
           onClick={() => setEasyMode(!easyMode)}
           style={{ width: "100%", marginBottom: 10, padding: "10px 12px", borderRadius: 10, border: "none", background: easyMode ? "var(--accent-text)" : "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}
         >
-          {easyMode ? "افتحي الإعدادات الكاملة" : "الوضع السهل — ٧ قرارات بس"}
+          {easyMode ? "افتحي الإعدادات الكاملة" : "الوضع السهل — 7 قرارات بس"}
         </button>
         {easyMode && (
           <div>
             <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 8px" }}>
-              ٧ قرارات وخلاص. الباقي مقفول على قيم مضبوطة، وتقدري تفتحيه في أي وقت.
+              7 قرارات وخلاص. الباقي مقفول على قيم مضبوطة، وتقدري تفتحيه في أي وقت.
             </p>
             {([
-              ["theme", "١ · الستايل"],
-              ["accentColor", "٢ · اللون الأساسي"],
-              ["font", "٣ · الخط"],
-              ["fontSize", "٤ · حجم النص"],
-              ["heroImage", "٥ · صورة الهيرو"],
-              ["buttonSize", "٦ · مقاس الزرار"],
-              ["showWasPrice", "٧ · إظهار السعر القديم"],
+              ["theme", "1 · الستايل"],
+              ["accentColor", "2 · اللون الأساسي"],
+              ["font", "3 · الخط"],
+              ["fontSize", "4 · حجم النص"],
+              ["heroImage", "5 · صورة الهيرو"],
+              ["buttonSize", "6 · مقاس الزرار"],
+              ["showWasPrice", "7 · إظهار السعر القديم"],
             ] as Array<[keyof Values, string]>).map(([key, label]) => {
               const field = FIELDS.find((item) => item.key === key);
               if (!field) return null;
@@ -1918,7 +1918,7 @@ export default function StudioPage() {
           {newOpen && (
             <div style={{ marginTop: 8 }}>
               {([
-                ["name", "اسم المنتج *", "بروتين واي — ٢ كجم"],
+                ["name", "اسم المنتج *", "بروتين واي — 2 كجم"],
                 ["price", "السعر *", "1290"],
                 ["wasPrice", "قبل الخصم", "1590"],
                 ["storeUrl", "لينك صفحة المتجر (لمزامنة السعر)", "https://store.example.com/product"],
@@ -2064,7 +2064,7 @@ export default function StudioPage() {
           <div style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 10, marginBottom: 10 }}>
             <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>لكل عنصر</p>
             <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 8px" }}>
-              {TYPE_ELEMENTS.length} عنصر · ٣ كنترولات لكل واحد (حجم · لون · وزن) و٣ اقتراحات جاهزة، والباقي تحت «متقدم».
+              {TYPE_ELEMENTS.length} عنصر · 3 كنترولات لكل واحد (حجم · لون · وزن) و3 اقتراحات جاهزة، والباقي تحت «متقدم».
             </p>
             {TYPE_ELEMENTS.map((element) => {
               const sizeKey = `${element.key}Size`;
@@ -2115,7 +2115,7 @@ export default function StudioPage() {
                       <label style={{ display: "block", margin: "6px 0", fontSize: 12, fontWeight: 700 }}>
                         الحجم
                         <span style={{ display: "block", fontSize: 10, fontWeight: 400, color: "var(--text-secondary)" }}>
-                          أكبر = أوضح على الموبايل، وأصغر = الصفحة تلمّ أكتر. فوق ٤٠px العنوان بياخد سطرين على ٣٩٠.
+                          أكبر = أوضح على الموبايل، وأصغر = الصفحة تلمّ أكتر. فوق 40px العنوان بياخد سطرين على 390.
                         </span>
                         <Control field={sizeField} value={values[sizeKey] ?? sizeField.value} onChange={(v) => set(sizeKey, v)} />
                       </label>
@@ -2450,8 +2450,8 @@ export default function StudioPage() {
                   { label: "انشر وطلّع لينك", run: () => void publish() },
                   { label: "احفظ الإعدادات", run: () => save() },
                   { label: "رجّع الافتراضي", run: () => { setValues(schemaDefaults()); localStorage.removeItem(STORAGE_KEY); } },
-                  { label: "معاينة موبايل ٣٩٠", run: () => setWidth(390) },
-                  { label: "معاينة ديسكتوب ١٢٨٠", run: () => setWidth(1280) },
+                  { label: "معاينة موبايل 390", run: () => setWidth(390) },
+                  { label: "معاينة ديسكتوب 1280", run: () => setWidth(1280) },
                   ...ACTIVITIES.map((a) => ({ label: `بريست ${a.label}`, run: () => set("activity", a.key) })),
                 ]
                   .filter((command) => command.label.includes(paletteQuery.trim()))

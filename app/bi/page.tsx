@@ -180,7 +180,7 @@ function BiPage() {
             <>
               <div className="kit-tiles">
                 <Tile label="مقاييس متقاسة" value={String(metrics.length - gaps.length)} hint={`من ${metrics.length} في الكتالوج`} tone={gaps.length === 0 ? "ok" : undefined} />
-                <Tile label="أوردرات في الفترة" value={String(orders.length)} hint="آخر ٩٠ يوم" />
+                <Tile label="أوردرات في الفترة" value={String(orders.length)} hint="آخر 90 يوم" />
                 {/* Only when the screen was opened on a project. Otherwise this tile said «مش مقروءة»
                     and «?id=<project>» — a query string shown to the merchant as if it were a result. */}
                 {projectId ? (
@@ -191,17 +191,17 @@ function BiPage() {
               <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
                 <div style={{ display: "grid", gap: 8 }}>
                   <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع إجمالي الأوردر للأوردرات اللي مش ملغية ولا مرتجعة" />
-                  <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل أوردر اتسجل في آخر ٩٠ يوم" />
+                  <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل أوردر اتسجل في آخر 90 يوم" />
                   <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
                   <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />
-                  <Line label="آخر ٧ أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر ٧ أيام وإيرادها" />
-                  <Line label="آخر ٣٠ يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر ٣٠ يوم وإيرادها" />
+                  <Line label="آخر 7 أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر 7 أيام وإيرادها" />
+                  <Line label="آخر 30 يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر 30 يوم وإيرادها" />
                   <Line label="أفضل منتج" value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش مقاس — مفيش أوردر بمنتج"} formula="المنتج اللي جاب أكتر إيراد (مش أكتر عدد أوردرات)" />
                 </div>
               </Card>
 
               {orders.length === 0 && (
-                <Card title="مفيش أوردرات في آخر ٩٠ يوم" description="الكتالوج بيظهر كامل، وكل رقم محتاج أوردر بيتطبع «مش مقاس» بسببه.">
+                <Card title="مفيش أوردرات في آخر 90 يوم" description="الكتالوج بيظهر كامل، وكل رقم محتاج أوردر بيتطبع «مش مقاس» بسببه.">
                   <EmptyState
                     art="orders"
                     title="مفيش أوردر يتقاس عليه"

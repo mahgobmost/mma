@@ -296,7 +296,7 @@ function ExperimentsPage() {
                     value={draft.name}
                     onChange={(next) => setDraft((current) => ({ ...current, name: next }))}
                     placeholder="عنوان مختلف على صفحة المنتج"
-                    error={error === "اسم التجربة قصير." ? "الاسم لازم ٣ حروف على الأقل" : undefined}
+                    error={error === "اسم التجربة قصير." ? "الاسم لازم 3 حروف على الأقل" : undefined}
                   />
                   <Input label="الفرضية" value={draft.hypothesis} onChange={(next) => setDraft((current) => ({ ...current, hypothesis: next }))} placeholder="العنوان اللي بيوعد بالسعر بيكسب" />
                   {/* type="button": a press must run `create` and stay on the form with the answer, not

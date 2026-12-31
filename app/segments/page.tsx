@@ -25,7 +25,7 @@ type Member = { phone: string; name: string | null; orders: number; spend: numbe
 
 const PRESETS: Array<{ name: string; filter: Pick<Segment, "min_orders" | "min_spend" | "governorate" | "last_order_days"> }> = [
   { name: "اشترى أكتر من مرة", filter: { min_orders: 2, min_spend: null, governorate: null, last_order_days: null } },
-  { name: "آخر أوردر في ٣٠ يوم", filter: { min_orders: null, min_spend: null, governorate: null, last_order_days: 30 } },
+  { name: "آخر أوردر في 30 يوم", filter: { min_orders: null, min_spend: null, governorate: null, last_order_days: 30 } },
   { name: "أكتر شراءً", filter: { min_orders: null, min_spend: 5000, governorate: null, last_order_days: null } },
   { name: "محافظة القاهرة", filter: { min_orders: null, min_spend: null, governorate: "القاهرة", last_order_days: null } },
 ];
@@ -178,7 +178,7 @@ export default function SegmentsPage() {
         ) : segments.length === 0 ? (
           <EmptyState
             title="مفيش شرائح لسه"
-            description="الشريحة سؤال بتسميه: «اشترى أكتر من مرة» · «آخر أوردر خلال ٣٠ يوم» · «محافظة القاهرة». ابدأ من واحد جاهز فوق، أو اعمل واحدة بفلترك."
+            description="الشريحة سؤال بتسميه: «اشترى أكتر من مرة» · «آخر أوردر خلال 30 يوم» · «محافظة القاهرة». ابدأ من واحد جاهز فوق، أو اعمل واحدة بفلترك."
             action={<Button onClick={() => setCreating(true)}>شريحة جديدة</Button>}
           />
         ) : (
@@ -320,11 +320,11 @@ function SegmentForm({
     const orders = whole(minOrders);
     const days = whole(lastDays);
     if (orders === "bad") {
-      setProblem("عدد الأوردرات لازم يكون عدد صحيح ١ أو أكتر، أو فاضي.");
+      setProblem("عدد الأوردرات لازم يكون عدد صحيح 1 أو أكتر، أو فاضي.");
       return;
     }
     if (days === "bad") {
-      setProblem("عدد الأيام لازم يكون عدد صحيح ١ أو أكتر، أو فاضي.");
+      setProblem("عدد الأيام لازم يكون عدد صحيح 1 أو أكتر، أو فاضي.");
       return;
     }
     let spend: number | null = null;

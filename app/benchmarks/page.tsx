@@ -139,7 +139,7 @@ function Benchmarks() {
             </div>
 
             <div style={{ marginTop: "var(--space-3)" }}>
-              <Textarea label="المدخل" value={draft.input} onChange={(next) => setDraft({ ...draft, input: next })} rows={4} placeholder="اكتب ٣ إعلانات للمنتج بالعامية المصرية…" required />
+              <Textarea label="المدخل" value={draft.input} onChange={(next) => setDraft({ ...draft, input: next })} rows={4} placeholder="اكتب 3 إعلانات للمنتج بالعامية المصرية…" required />
             </div>
 
             <div style={{ marginTop: "var(--space-4)" }}>

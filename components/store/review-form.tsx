@@ -97,7 +97,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
             key={star}
             type="button"
             onClick={() => setRating(star)}
-            aria-label={`${star} من ٥`}
+            aria-label={`${star} من 5`}
             aria-pressed={rating === star}
             style={{
               width: 44,

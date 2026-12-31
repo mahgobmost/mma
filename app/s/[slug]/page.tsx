@@ -218,7 +218,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         items={[
           "الدفع عند الاستلام",
           free ? "شحن مجاني" : "توصيل لكل المحافظات",
-          "استرجاع خلال ١٤ يوم",
+          "استرجاع خلال 14 يوم",
           "من غير حساب",
         ]}
       />

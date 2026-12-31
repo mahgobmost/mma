@@ -313,7 +313,7 @@ export default function DashboardPage() {
         {orders ? (
           <>
             <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))" }}>
-              {/* One number, one period. «النهاردة: ٣٠» beside a count for the whole window read as a
+              {/* One number, one period. «النهاردة: 30» beside a count for the whole window read as a
                   second, unexplained total in the same card. */}
               <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note="من أول الشهر لحد دلوقتي" />
               <Stat label="الإيراد" value={stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH} note={stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : undefined} />
