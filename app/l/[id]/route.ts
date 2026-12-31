@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const read = isPageId(id)
     ? await sb.from("landing_pages").select("id,body").eq("id", id).maybeSingle()
     : await sb.from("landing_pages").select("id,body").eq("body->>slug", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (read.error) return new Response(`read failed: ${read.error.message}`, { status: 500 });
+  if (read.error) return new Response("الصفحة مش متاحة دلوقتي — جرّب تاني بعد شوية.", { status: 500 });
   const row = read.data as { id?: string; body?: { html?: string; slots?: unknown; facts?: unknown } } | null;
   const body = row?.body;
   const pageId = row?.id ?? id;

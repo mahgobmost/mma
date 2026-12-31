@@ -158,7 +158,7 @@ export default function CouponsPage() {
       : await supabase().from("coupons").insert({ workspace_id: workspaceId, ...fields }).select("id").maybeSingle();
     setBusy(false);
     if (write.error) {
-      setNote(write.error.message.includes("coupons_workspace_code_idx") ? "الكود ده موجود بالفعل على المتجر." : `الحفظ فشل: ${write.error.message}`);
+      setNote(write.error.message.includes("coupons_workspace_code_idx") ? "الكود ده موجود بالفعل على المتجر." : `الحفظ فشل: ${humanError(write.error)}`);
       return;
     }
     setCode("");

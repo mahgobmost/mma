@@ -260,7 +260,7 @@ function OrdersDesk() {
       URL.revokeObjectURL(url);
       setNote(`اتنزّل ملف فيه ${count} أوردر — افتحيه بـGoogle Sheets.`);
     } catch (error) {
-      setNote(error instanceof Error ? error.message : "التصدير فشل");
+      setNote(`التصدير فشل — ${humanError(error)}`);
     } finally {
       setBusy(false);
     }

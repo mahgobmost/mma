@@ -156,7 +156,7 @@ function Pages() {
       setNote(`الصفحة اتنشرت على ${body.url ?? ""}`.trim());
       await load();
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      setError(humanError(error));
     } finally {
       setBusy(false);
     }

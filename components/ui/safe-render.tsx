@@ -5,6 +5,7 @@
 // dialog throws while mounting, React unmounts the tree, and the person sees nothing at all. This
 // catches that, keeps the rest of the screen, and prints the error where the dialog would have been.
 import { Component, type ReactNode } from "react";
+import { humanError } from "@/lib/ui/error-text";
 
 type Props = { children: ReactNode; label: string };
 type State = { error: string | null };
@@ -13,7 +14,7 @@ export class SafeRender extends Component<Props, State> {
   state: State = { error: null };
 
   static getDerivedStateFromError(error: unknown): State {
-    return { error: error instanceof Error ? error.message : String(error) };
+    return { error: humanError(error) };
   }
 
   componentDidCatch(error: unknown) {

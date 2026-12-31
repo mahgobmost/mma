@@ -34,7 +34,7 @@ function FlagsPage() {
       id ? sb.from("organization_flags").select("organization_id,flag_key,enabled,updated_at").eq("organization_id", id) : Promise.resolve({ data: [], error: null }),
     ]);
     if (all.error) setError(humanError(all.error));
-    if ((orgFlags as { error: { message: string } | null }).error) setError((orgFlags as { error: { message: string } }).error.message);
+    if ((orgFlags as { error: { message: string } | null }).error) setError(humanError((orgFlags as { error: { message: string } }).error));
     setFlags((all.data ?? []) as Flag[]);
     setLoading(false);
     setOverrides(((orgFlags as { data: OrgFlag[] | null }).data ?? []) as OrgFlag[]);
