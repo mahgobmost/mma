@@ -68,9 +68,12 @@ function OrgPage() {
       tokens_used: settings.tokens_used ?? 0,
       templates: settings.templates ?? [],
       updated_at: new Date().toISOString(),
-    });
+    }).select("organization_id");
     setBusy(false);
     if (write.error) setError(humanWriteError(write.error));
+    // Read back: a refused upsert answers with no rows and no error, and «الإعدادات اتحفظت» over a
+    // model and a budget that did not move is every run billing the old numbers.
+    else if (!((write.data ?? []) as unknown[]).length) setError("الإعدادات ماتحفظتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل إعدادات المنظمة، يا إما القيم مرفوضة.");
     else setNote("الإعدادات اتحفظت.");
   };
 
@@ -83,10 +86,17 @@ function OrgPage() {
     setError(null);
     const key = generateKey();
     const sb = supabase();
-    const write = await sb.from("organization_api_keys").insert({ organization_id: org.id, label: label.trim(), prefix: keyPrefix(key), hash: await hashKey(key) });
+    // Read back before the key is shown. A key printed on the screen is a key the person copies into a
+    // service; if the row was never written, it opens nothing and the failure surfaces at the integration,
+    // far from here.
+    const write = await sb.from("organization_api_keys").insert({ organization_id: org.id, label: label.trim(), prefix: keyPrefix(key), hash: await hashKey(key) }).select("id");
     setBusy(false);
     if (write.error) {
       setError(humanWriteError(write.error));
+      return;
+    }
+    if (!((write.data ?? []) as unknown[]).length) {
+      setError("المفتاح ماتسجلش — مفيش صف رجع من القاعدة، فالمفتاح اللي كان هيظهر مش هيفتح حاجة. يا إما مش من حقك تعمل مفتاح.");
       return;
     }
     setFreshKey(key);
@@ -97,8 +107,11 @@ function OrgPage() {
 
   const revoke = async (key: ApiKey) => {
     const sb = supabase();
-    const write = await sb.from("organization_api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", key.id);
+    const write = await sb.from("organization_api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", key.id).select("id");
     if (write.error) setError(humanWriteError(write.error));
+    // A revoked key that still works is worse than one that was never created: the person who leaked it
+    // believes it is dead.
+    else if (!((write.data ?? []) as unknown[]).length) setError("المفتاح ماتلغاش — مفيش صف رجع من القاعدة، والمفتاح لسه شغال. يا إما مش من حقك تلغيه، يا إما اتلغى قبل كده.");
     else {
       setNote("المفتاح اتلغى.");
       void load();
