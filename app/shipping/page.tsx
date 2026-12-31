@@ -103,7 +103,7 @@ export default function ShippingPage() {
       return readRate(raw) === null;
     });
     if (bad) {
-      setNote(`سعر «${bad}» مش رقم — اكتبي رقم أو سيبيه فاضي.`);
+      setNote(`سعر «${bad}» مش رقم — اكتبي رقم صحيح صفر أو أكتر، أو سيبيه فاضي (يعني مش بنوصّل هناك).`);
       setBusy(false);
       return;
     }
@@ -216,7 +216,20 @@ export default function ShippingPage() {
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <span data-ship-save>
-            <Button loading={busy} disabled={!page} onClick={() => void save()}>حفظ أسعار الشحن</Button>
+            {/* A disabled button with no sentence reads as a broken screen: a press that does nothing and
+                says nothing. It stays pressable, and it explains what is missing. */}
+            <Button
+              loading={busy}
+              onClick={() => {
+                if (!page) {
+                  setNote("مفيش صفحة متجر منشورة لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول.");
+                  return;
+                }
+                void save();
+              }}
+            >
+              حفظ أسعار الشحن
+            </Button>
           </span>
           {note ? <span data-ship-note style={{ fontSize: "var(--text-xs)", color: note.includes("فشل") || note.includes("مش رقم") ? "var(--error)" : "var(--success)" }}>{note}</span> : null}
         </div>
