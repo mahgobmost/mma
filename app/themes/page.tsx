@@ -13,6 +13,7 @@ import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overri
 import ThemeEditor from "./theme-editor";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
 import { humanError } from "@/lib/ui/error-text";
+import { storeCreatedMessage } from "./messages";
 import { toArabicDigits } from "@/lib/text/digits";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
 // types, and the renderer must never reach the browser bundle.
@@ -126,11 +127,7 @@ export default function ThemesPage() {
       }
       const products = await supabase().from("store_products").select("id", { count: "exact" }).limit(1);
       const count = products.count ?? 0;
-      const message = out.created
-        ? count
-          ? `متجرك جاهز على /s/${out.slug} — وفيه ${count} منتج. اختاري ثيم وافتحيه.`
-          : `متجرك جاهز على /s/${out.slug} — ضيفي منتجاتك من شاشة المنتجات وهتظهر عليه.`
-        : `عندك متجر بالفعل على /s/${out.slug}.`;
+      const message = storeCreatedMessage({ created: Boolean(out.created), slug: String(out.slug ?? ""), productCount: count });
       // The reload is what makes the cards appear, and it would wipe the sentence explaining why. The
       // message waits in sessionStorage for the next render instead of being lost.
       try {
@@ -162,7 +159,7 @@ export default function ThemesPage() {
     // A click that does nothing is the worst answer a screen can give: the merchant presses «استخدمي
     // الثيم ده» and cannot tell a slow save from a refusal. Every path below ends in a sentence.
     if (!page) {
-      setNote("مفيش صفحة متجر على الحساب ده — الثيم بيتلبس على صفحة المتجر، وبتتعمل من البراند برين الأول.");
+      setNote("مفيش متجر على الحساب ده لسه — اعمليه من زرار «اعملي متجرك» في نفس الشاشة، وبعدها الثيمات بتتلبس عليه.");
       return;
     }
     // Applying a theme is a publish: it repaints every page of a live shop. One question first, and
@@ -326,10 +323,15 @@ export default function ThemesPage() {
           <Card>
             <EmptyState
               art="generic"
-              title="مفيش صفحة متجر منشورة لسه"
-              description="الثيم بيتلبس على صفحة المتجر. الصفحة بتتعمل من «الصفحات»، وبعدها الثيمات تظهر هنا."
+              title="مفيش متجر لسه"
+              description="المتجر صفحة بسطر رابط، والثيم بيتلبس عليها. اضغطي الزرار وهيتعمل لك متجر على طول — مش محتاجة تمرّي على البراند برين الأول."
               action={
-                <Button kind="secondary" onClick={() => window.location.assign("/pages")}>افتحي الصفحات</Button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {/* A merchant with no shop is looking for exactly this button; sending her to another
+                      screen to find it was the dead end this replaces. */}
+                  <Button loading={creating} onClick={() => void createStore()}>اعملي متجرك</Button>
+                  <Button kind="secondary" onClick={() => window.location.assign("/pages")}>افتحي الصفحات</Button>
+                </div>
               }
             />
           </Card>
