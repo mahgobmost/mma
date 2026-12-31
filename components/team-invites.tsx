@@ -58,7 +58,16 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       });
       if (insertError) {
         const duplicate = /duplicate key|unique/i.test(insertError.message);
-        setError(duplicate ? "فيه دعوة مفتوحة لنفس الإيميل — استعملي اللينك اللي تحت أو الغيها الأول." : insertError.message);
+        // A constraint name is not a sentence for a merchant. Each refusal that can happen here has a
+        // reason she can act on, and anything else is reported as it came with the label it belongs to.
+        const message = duplicate
+          ? "فيه دعوة مفتوحة لنفس الإيميل — استعملي اللينك اللي تحت أو الغيها الأول."
+          : insertError.message.includes("workspace_invites_team_role_check")
+            ? "الدور اللي اخترتيه مش مقبول على الحساب ده — جرّبي «أوبريدر»."
+            : /row-level security|permission denied/i.test(insertError.message)
+              ? "مش من حقك تدعي حد على مساحة العمل دي."
+              : `الدعوة ماتعملتش: ${insertError.message}`;
+        setError(message);
         return;
       }
       setNote(`اتعملت دعوة لـ ${email.trim()}`);
