@@ -10,9 +10,13 @@ describe("what may be written as the collected cash", () => {
     expect(collectedInput(0, delivered)).toEqual({ ok: true, amount: 0 });
   });
 
-  it("rounds to the pound, because the column is an integer", () => {
-    expect(collectedInput(899.6, delivered)).toEqual({ ok: true, amount: 900 });
-    expect(collectedInput(1000.4, delivered)).toEqual({ ok: true, amount: 1000 });
+  it("keeps the piastres, because the column is numeric(12,2)", () => {
+    // 899.60 collected is 899.60 recorded, not 900: the pound rounding lost the shop real money.
+    expect(collectedInput(899.6, delivered)).toEqual({ ok: true, amount: 899.6 });
+    // And the cap is the invoice to the piastre: 1000.40 on a 1000 invoice is more than was asked for,
+    // which is a typo to refuse rather than a number to round down and accept.
+    expect(collectedInput(1000, delivered)).toEqual({ ok: true, amount: 1000 });
+    expect(collectedInput(1000.4, delivered)).toMatchObject({ ok: false, code: "over_total" });
   });
 
   it("refuses an order that was not delivered", () => {
@@ -61,7 +65,7 @@ describe("what may be written as the collected cash", () => {
 describe("what a delivered order is assumed to have collected", () => {
   it("is the total, which is the only number the order has", () => {
     expect(assumedCollected(1250)).toBe(1250);
-    expect(assumedCollected(1250.4)).toBe(1250);
+    expect(assumedCollected(1250.4)).toBe(1250.4);
   });
 
   it("is nothing when the order never recorded a total", () => {

@@ -10,12 +10,20 @@
 // typo, and it would make the drawer hold more money than the shop ever asked for.
 
 import { isCollectedStatus } from "./revenue";
+import { roundMoney } from "../money/round";
 
 export type CollectedCheck = { ok: true; amount: number } | { ok: false; code: string; message: string };
 
-/** Whole pounds: the column is an integer, and the shop prices in whole pounds. */
+/**
+ * The piastre, not the pound.
+ *
+ * The column was an integer when this file was written and the shop prices to the piastre: an order of
+ * 744.75 was recorded as 745, and `refundRoom` took its cap from the rounded number, so a return could
+ * hand back more than the courier ever collected. `0171_landing_orders_money_numeric.sql` widened the
+ * money columns for exactly this, and one rounding function is the only rounding this file does.
+ */
 function wholePounds(value: number): number {
-  return Math.round(value);
+  return roundMoney(value);
 }
 
 /**
