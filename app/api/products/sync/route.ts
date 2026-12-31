@@ -46,10 +46,10 @@ export async function POST(request: Request) {
   const window = batchWindow(allIds.length, asked.offset ?? 0, asked.limit ?? 0);
   const windowIds = allIds.slice(window.offset, window.offset + window.count);
   const bodies = windowIds.length
-    ? await sb.from("landing_pages").select("id,body").in("id", windowIds)
+    ? await sb.from("landing_pages").select("id,body,workspace_id").in("id", windowIds)
     : { data: [], error: null };
   if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: SYNC_CODE }, { status: 400 });
-  const byId = new Map(((bodies.data ?? []) as Array<{ id: string; body: Body }>).map((row) => [row.id, row]));
+  const byId = new Map(((bodies.data ?? []) as Array<{ id: string; body: Body; workspace_id: string }>).map((row) => [row.id, row]));
   // Every id the window asked for is accounted for, in the report, by name. A page that came back
   // without a source, or did not come back at all, used to be filtered out before the loop: the run
   // then reported fewer pages than it walked, said "done", and left that page's old price in place
@@ -75,6 +75,35 @@ export async function POST(request: Request) {
       continue;
     }
     const html = await readStorePage(storeUrl);
+
+    // The stock the page's quantity field is capped by. It is read from `store_products` — the same row
+    // `/api/store/order` takes down — so the page cannot offer more than the shop can send. Matching is
+    // exact and never a guess: the product's own URL first, then an exact name. No match means the
+    // product is not tracked, and an untracked product keeps an open field instead of being locked.
+    let stock: number | null = null;
+    {
+      const byUrl = await sb
+        .from("store_products")
+        .select("stock,product_url")
+        .eq("workspace_id", row.workspace_id)
+        .eq("product_url", storeUrl)
+        .limit(1)
+        .maybeSingle();
+      let found = byUrl.data as { stock?: number | null } | null;
+      if (!found && facts.name) {
+        const byName = await sb
+          .from("store_products")
+          .select("stock,name")
+          .eq("workspace_id", row.workspace_id)
+          .ilike("name", String(facts.name).trim())
+          .limit(2);
+        const rows = (byName.data ?? []) as Array<{ stock?: number | null }>;
+        // Two products with the same name is not a match — it is a question this route must not answer.
+        found = rows.length === 1 ? rows[0]! : null;
+      }
+      const value = found?.stock;
+      stock = typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null;
+    }
     if (html === null) {
       // One bad run is not a stale price; three in a row is, and then the merchant is told.
       const state = nextPriceAttempt(facts, false, new Date().toISOString());
@@ -100,6 +129,7 @@ export async function POST(request: Request) {
       price: live.price ?? facts.price,
       wasPrice: live.wasPrice ?? facts.wasPrice,
       rating: live.rating === undefined ? facts.rating ?? null : live.rating,
+      stock,
       ...nextPriceAttempt(facts, true, new Date().toISOString()),
     };
 
