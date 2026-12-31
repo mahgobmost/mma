@@ -61,6 +61,10 @@ export default function CouponsPage() {
   const [minTotal, setMinTotal] = useState("0");
   const [maxUses, setMaxUses] = useState("");
   const [perCustomer, setPerCustomer] = useState("");
+  // A coupon that is wrong has to be fixable. Until now the only actions were «فعّليه/وقّفيه», so a typo
+  // in the amount meant switching the code off and living with a wrong row in the list.
+  const [editing, setEditing] = useState<Coupon | null>(null);
+  const [removing, setRemoving] = useState<Coupon | null>(null);
 
   async function load() {
     const read = await supabase()
@@ -85,7 +89,7 @@ export default function CouponsPage() {
     })();
   }, []);
 
-  async function create() {
+  async function save() {
     const clean = code.trim().toUpperCase();
     if (!clean) {
       setNote("اكتبي الكود الأول.");
@@ -106,26 +110,25 @@ export default function CouponsPage() {
     }
     setBusy(true);
     setNote(null);
-    const write = await supabase()
-      .from("coupons")
-      .insert({
-        workspace_id: workspaceId,
-        code: clean,
-        kind,
-        value: amount,
-        min_total: Number(minTotal || 0) || 0,
-        max_uses: maxUses.trim() ? Number(maxUses) : null,
-        per_customer: perCustomer.trim() ? Number(perCustomer) : null,
-      })
-      .select("id")
-      .maybeSingle();
+    const fields = {
+      code: clean,
+      kind,
+      value: amount,
+      min_total: Number(minTotal || 0) || 0,
+      max_uses: maxUses.trim() ? Number(maxUses) : null,
+      per_customer: perCustomer.trim() ? Number(perCustomer) : null,
+    };
+    const write = editing
+      ? await supabase().from("coupons").update(fields).eq("id", editing.id).select("id").maybeSingle()
+      : await supabase().from("coupons").insert({ workspace_id: workspaceId, ...fields }).select("id").maybeSingle();
     setBusy(false);
     if (write.error) {
       setNote(write.error.message.includes("coupons_workspace_code_idx") ? "الكود ده موجود بالفعل على المتجر." : `الحفظ فشل: ${write.error.message}`);
       return;
     }
     setCode("");
-    setNote("الكوبون اتسجّل.");
+    setEditing(null);
+    setNote(editing ? "الكوبون اتعدّل." : "الكوبون اتسجّل.");
     await load();
   }
 
@@ -186,7 +189,8 @@ export default function CouponsPage() {
               </Field>
             </div>
             <div>
-              <Button loading={busy} onClick={() => void create()}>أضيفي الكوبون</Button>
+              <Button loading={busy} onClick={() => void save()}>{editing ? "احفظي التعديل" : "أضيفي الكوبون"}</Button>
+              {editing ? <Button kind="secondary" onClick={() => { setEditing(null); setCode(""); }}>إلغاء التعديل</Button> : null}
             </div>
           </div>
         </Card>
@@ -209,13 +213,71 @@ export default function CouponsPage() {
                 </span>
                 <span style={{ marginInlineStart: "auto", display: "flex", gap: 8, alignItems: "center" }}>
                   <Badge tone={row.active ? "success" : "neutral"}>{row.active ? "مفعّل" : "موقوف"}</Badge>
+                  <Button
+                    kind="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setEditing(row);
+                      setCode(row.code);
+                      setKind(row.kind);
+                      setValue(String(row.value));
+                      setMinTotal(String(row.min_total ?? 0));
+                      setMaxUses(row.max_uses === null ? "" : String(row.max_uses));
+                      setPerCustomer(row.per_customer === null ? "" : String(row.per_customer));
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  >
+                    تعديل
+                  </Button>
                   <Button kind="secondary" size="sm" onClick={() => void toggle(row)}>{row.active ? "وقّفيه" : "فعّليه"}</Button>
+                  <Button kind="secondary" size="sm" onClick={() => setRemoving(row)}>حذف</Button>
                 </span>
               </li>
             ))}
           </ul>
         ) : null}
       </div>
-    </Shell>
+          <Modal
+        open={removing !== null}
+        title="حذف الكوبون"
+        onClose={() => setRemoving(null)}
+        footer={
+          <>
+            <Button kind="secondary" onClick={() => setRemoving(null)}>إلغاء</Button>
+            <Button
+              kind="destructive"
+              onClick={async () => {
+                const row = removing;
+                setRemoving(null);
+                if (!row) return;
+                // A coupon that was already used is not deleted: its redemptions point at it, and the
+                // report of what was discounted would lose the code it names. Switching it off is the
+                // honest action there.
+                if (row.uses_count > 0) {
+                  setNote(`«${row.code}» اتستخدم ${row.uses_count} مرة — مينفعش يتمسح. وقّفيه بدل الحذف.`);
+                  return;
+                }
+                const del = await supabase().from("coupons").delete().eq("id", row.id).select("id");
+                if (del.error) { setNote(`الحذف فشل: ${del.error.message}`); return; }
+                if (!((del.data ?? []) as unknown[]).length) { setNote("الكوبون ماتمسحش — مفيش صلاحية أو الصف اتغيّر."); return; }
+                setNote(`«${row.code}» اتمسح.`);
+                await load();
+              }}
+            >
+              أيوه، امسحيه
+            </Button>
+          </>
+        }
+      >
+        {removing ? (
+          <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
+            {removing.uses_count > 0
+              ? `«${removing.code}» اتستخدم ${removing.uses_count} مرة، فمش هيتمسح — وقّفيه بدل ما تمسحيه.`
+              : `«${removing.code}» هيتشال خالص، وأي حد بيستخدمه بعد كده هيترفض.`}
+          </p>
+        ) : null}
+      </Modal>
+
+</Shell>
   );
 }
