@@ -31,13 +31,13 @@ export const SETTINGS: Array<{ href: string; label: string }> = [
 export const STAGE_PAGES: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/project", "/onboarding", "/plan", "/decisions"],
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
-  "/products": ["/products", "/collections", "/inventory", "/purchases", "/reviews"],
+  "/products": ["/products", "/products/options", "/collections", "/inventory", "/purchases", "/reviews"],
   "/pages": ["/pages", "/landing", "/store-pages", "/blog"],
   "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
+  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
   "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
@@ -52,7 +52,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
+  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
   "/settings": ["/settings", "/team", "/security"],
 };
 
@@ -60,6 +60,7 @@ export const STAGE_TABS: Record<string, string[]> = {
 export const PAGE_LABELS: Record<string, string> = {
   "/reports/sales": "تقرير المبيعات",
   "/reports/inventory": "تقرير المخزون",
+  "/reports/reconciliation": "أوردرات vs حسابات",
   "/projects": "المشاريع",
   "/dashboard": "نظرة عامة",
   "/onboarding": "البداية",
@@ -82,6 +83,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/themes": "الثيمات",
   "/orders": "الأوردرات",
   "/products": "المنتجات",
+  "/products/options": "كل الخيارات",
   "/shipping": "الشحن والمحافظات",
   "/store-pages": "صفحات المتجر",
   "/coupons": "الكوبونات",

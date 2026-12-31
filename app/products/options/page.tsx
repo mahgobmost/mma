@@ -1,0 +1,222 @@
+"use client";
+// «كل الخيارات» — كل اختيارات المنتجات في مكان واحد، مجمّعة تحت منتجها.
+//
+// الاختيارات كانت مبعوترة: كل واحد جوه صفحة منتجه، فالسؤال «عندي كام اختيار؟ وأنهي واحد بلا سعر؟» مكنش
+// ليه إجابة إلا بالتنقل. هنا كل اختيارات الكتالوج في جدول واحد تحت اسم المنتج، وكل صف هو صف حقيقي من
+// `store_variants` — مفيش صف بيتولّد لوحده.
+//
+// المنتج اللي مالوش اختيارات بيظهر برضه، ومكتوب عليه «من غير اختيارات»: إخفاؤه كان هيخلّي الشاشة تقول
+// «كل المنتجات ليها اختيارات» وهي مش كده.
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AuthGuard } from "@/components/auth-guard";
+import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "@/components/ui/kit";
+import { supabase } from "@/lib/supabase";
+import { money } from "@/lib/orders/status";
+import { humanError } from "@/lib/ui/error-text";
+
+type Product = { id: string; name: string; active: boolean | null; price: number | null; stock: number | null };
+type Variant = { id: string; product_id: string; label: string; price: number | null; stock: number | null; cost: number | null };
+
+const PRODUCT_PAGE = 1000;
+const VARIANT_PAGE = 1000;
+const MAX_PAGES = 5;
+
+function OptionsView() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const query = params.get("q") ?? "";
+  const only = params.get("only") ?? "";
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [capped, setCapped] = useState(false);
+
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value.trim()) next.set(key, value.trim());
+    else next.delete(key);
+    const search = next.toString();
+    router.replace(search ? `/products/options/?${search}` : "/products/options/", { scroll: false });
+  };
+
+  const load = useCallback(async () => {
+    const sb = supabase();
+    const readProducts: Product[] = [];
+    const readVariants: Variant[] = [];
+    let hitCap = false;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const read = await sb.from("store_products").select("id,name,active,price,stock").order("name").range(page * PRODUCT_PAGE, page * PRODUCT_PAGE + PRODUCT_PAGE - 1);
+      if (read.error) {
+        setError(humanError(read.error));
+        setState("error");
+        return;
+      }
+      const batch = (read.data ?? []) as Product[];
+      readProducts.push(...batch);
+      if (batch.length < PRODUCT_PAGE) break;
+      if (page === MAX_PAGES - 1) hitCap = true;
+    }
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const read = await sb.from("store_variants").select("id,product_id,label,price,stock,cost").order("position").range(page * VARIANT_PAGE, page * VARIANT_PAGE + VARIANT_PAGE - 1);
+      if (read.error) {
+        setError(humanError(read.error));
+        setState("error");
+        return;
+      }
+      const batch = (read.data ?? []) as Variant[];
+      readVariants.push(...batch);
+      if (batch.length < VARIANT_PAGE) break;
+      if (page === MAX_PAGES - 1) hitCap = true;
+    }
+    setProducts(readProducts);
+    setVariants(readVariants);
+    setCapped(hitCap);
+    setState("ready");
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const groups = useMemo(() => {
+    const byProduct = new Map<string, Variant[]>();
+    for (const variant of variants) {
+      const list = byProduct.get(variant.product_id) ?? [];
+      list.push(variant);
+      byProduct.set(variant.product_id, list);
+    }
+    const needle = query.trim().toLowerCase();
+    return products
+      .map((product) => ({ product, options: byProduct.get(product.id) ?? [] }))
+      .filter((group) => {
+        if (only === "options" && group.options.length === 0) return false;
+        if (only === "priced" && !group.options.some((option) => option.price === null)) return false;
+        if (only === "empty" && !group.options.some((option) => option.stock === 0)) return false;
+        if (!needle) return true;
+        if (group.product.name.toLowerCase().includes(needle)) return true;
+        return group.options.some((option) => option.label.toLowerCase().includes(needle));
+      });
+  }, [products, variants, query, only]);
+
+  const optionCount = variants.length;
+  const withoutPrice = variants.filter((option) => option.price === null).length;
+  const withoutCost = variants.filter((option) => option.cost === null).length;
+  const outOfStock = variants.filter((option) => option.stock === 0).length;
+
+  return (
+    <Shell title="كل الخيارات">
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <PageHeader
+          title="كل الخيارات"
+          description="كل اختيارات المنتجات مجمّعة تحت منتجها: السعر والرصيد والتكلفة، وكل صف هو اختيار حقيقي في الكتالوج."
+          actions={<Link href="/products" prefetch={false} style={{ textDecoration: "none" }}><Button kind="secondary">المنتجات</Button></Link>}
+        />
+
+        <Card title="الفلتر">
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
+            <Input label="دوّري" value={query} onChange={(next) => setParam("q", next)} placeholder="اسم منتج أو اختيار" />
+            <Select
+              label="اعرضي"
+              value={only}
+              onChange={(next) => setParam("only", next)}
+              options={[
+                { value: "", label: "الكل" },
+                { value: "options", label: "اللي ليها اختيارات" },
+                { value: "priced", label: "فيها اختيار من غير سعر" },
+                { value: "empty", label: "فيها اختيار خلص" },
+              ]}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+            <Badge tone="neutral">{`${optionCount} اختيار`}</Badge>
+            <Badge tone={withoutPrice ? "warning" : "neutral"}>{`${withoutPrice} من غير سعر`}</Badge>
+            <Badge tone={withoutCost ? "warning" : "neutral"}>{`${withoutCost} من غير تكلفة`}</Badge>
+            <Badge tone={outOfStock ? "warning" : "neutral"}>{`${outOfStock} خلص`}</Badge>
+          </div>
+        </Card>
+
+        {state === "error" ? <Banner tone="error" title="قراية الاختيارات فشلت">{error}</Banner> : null}
+        {capped ? <Banner tone="warning" title="الشاشة مش كاملة">الكتالوج أكبر من اللي الشاشة بتقراه في مرة واحدة — الفلتر بيشتغل على اللي اتقرا بس.</Banner> : null}
+
+        {state === "loading" ? (
+          <Card title="بنقرا">
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton height={14} width="45%" />
+              <Skeleton />
+              <Skeleton width="75%" />
+            </div>
+          </Card>
+        ) : null}
+
+        {state === "ready" && !groups.length ? (
+          <Card>
+            <EmptyState
+              art="orders"
+              title={query || only ? "مفيش حاجة بالفلتر ده" : "مفيش منتجات"}
+              description={query || only ? "مفيش منتج أو اختيار مطابق. امسحي الفلتر تشوفي الكل." : "الكتالوج فاضي — ضيفي منتج الأول."}
+              action={<Link href="/products" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">المنتجات</Button></Link>}
+            />
+          </Card>
+        ) : null}
+
+        {state === "ready"
+          ? groups.map((group) => (
+              <Card
+                key={group.product.id}
+                title={group.product.name}
+                description={
+                  group.options.length
+                    ? `${group.options.length} اختيار · سعر المنتج ${group.product.price === null ? "مفيش" : money(group.product.price)}`
+                    : "من غير اختيارات — بيتعرض بسعره الأساسي"
+                }
+              >
+                {group.options.length ? (
+                  <div style={{ overflowX: "auto" }}>
+                    <table className="kit-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--text-13)" }}>
+                      <thead>
+                        <tr>
+                          <th style={{ textAlign: "start", padding: "8px 10px" }}>الاختيار</th>
+                          <th style={{ textAlign: "end", padding: "8px 10px" }}>السعر</th>
+                          <th style={{ textAlign: "end", padding: "8px 10px" }}>الرصيد</th>
+                          <th style={{ textAlign: "end", padding: "8px 10px" }}>التكلفة</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.options.map((option) => (
+                          <tr key={option.id}>
+                            <td style={{ padding: "8px 10px" }}>{option.label}</td>
+                            <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>{option.price === null ? "مفيش" : money(option.price)}</td>
+                            <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
+                              {option.stock === null ? "غير متتبَّع" : option.stock === 0 ? <Badge tone="warning">خلص</Badge> : option.stock.toLocaleString("en-US")}
+                            </td>
+                            <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>{option.cost === null ? "مفيش" : money(option.cost)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>منتج بيتعرض بسعره الأساسي، مالوش اختيارات.</div>
+                )}
+              </Card>
+            ))
+          : null}
+      </div>
+    </Shell>
+  );
+}
+
+export default function Page() {
+  return (
+    <AuthGuard>
+      <Suspense fallback={<div style={{ height: 200 }} />}>
+        <OptionsView />
+      </Suspense>
+    </AuthGuard>
+  );
+}
