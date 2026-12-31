@@ -9,7 +9,7 @@
 // Both caps are pure functions here rather than checks inside the route, so the rule can be tested
 // without a database and the message can name the number that is actually available.
 
-import { collectedAmountOf } from "./revenue";
+import { isCollectedStatus } from "./revenue";
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -28,6 +28,8 @@ export type RefundRoom = {
   refunded: number;
   /** What is left to give back. Null when the order never recorded a total, so nothing can be checked. */
   available: number | null;
+  /** Why the room is empty, when it is. Null when there is money to give back, or when it is unknown. */
+  why: "nothing_collected" | "fully_refunded" | null;
 };
 
 /**
@@ -38,19 +40,24 @@ export type RefundRoom = {
  * larger than the money that came in is not a refund, it is a loss dressed as one.
  */
 export function refundRoom(
-  order: { total: number | null; cod_collected?: number | null; status?: string | null },
+  order: { total: number | null; cod_collected?: number | null; status: string },
   alreadyRefunded: number,
 ): RefundRoom {
-  const cap = collectedAmountOf({
-    status: String(order.status ?? ""),
-    total: order.total,
-    collected: order.cod_collected ?? null,
-  });
+  const recorded =
+    typeof order.cod_collected === "number" && Number.isFinite(order.cod_collected) ? round2(order.cod_collected) : null;
+  const invoice = typeof order.total === "number" && Number.isFinite(order.total) ? round2(order.total) : null;
+  // Three cases, and they are not the same case:
+  //   a recorded collection  → that is the cash, whatever the invoice says;
+  //   delivered, none recorded → the invoice is the best record of what came in;
+  //   not delivered, none recorded → nothing came in, so the room is zero. Not the invoice.
+  const cap = recorded !== null ? recorded : isCollectedStatus(order.status) ? invoice : 0;
   const refunded = Number.isFinite(alreadyRefunded) ? round2(alreadyRefunded) : 0;
+  const available = cap === null ? null : Math.max(0, round2(cap - refunded));
   return {
-    cap: cap === null ? null : round2(cap),
+    cap,
     refunded,
-    available: cap === null ? null : Math.max(0, round2(cap - refunded)),
+    available,
+    why: available === 0 ? (cap === 0 ? "nothing_collected" : "fully_refunded") : null,
   };
 }
 
@@ -66,6 +73,12 @@ export function amountProblem(amount: number, room: RefundRoom): { code: string;
     };
   }
   if (round2(amount) > room.available) {
+    if (room.why === "nothing_collected") {
+      return {
+        code: "nothing_collected",
+        message: "الأوردر ده معندهوش كاش داخل: لسه ماتسلّمش ومفيش مبلغ محصّل مسجّل عليه. سجّل المبلغ المحصّل الأول لو العميل دفع فعلًا.",
+      };
+    }
     const already = room.refunded > 0 ? ` (اترد قبل كده ${room.refunded})` : "";
     return {
       code: "over_refund",

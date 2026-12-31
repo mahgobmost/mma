@@ -5,7 +5,7 @@ import { amountProblem, linesFromOrder, quantityProblem, refundRoom, soldLines, 
 
 describe("how much money an order can still give back", () => {
   it("caps at the invoice when nobody recorded a collection", () => {
-    const room = refundRoom({ total: 500, cod_collected: null, status: "returned" }, 0);
+    const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 0);
     expect(room.cap).toBe(500);
     expect(room.available).toBe(500);
   });
@@ -16,24 +16,53 @@ describe("how much money an order can still give back", () => {
   });
 
   it("takes what earlier returns already gave back off the top", () => {
-    const room = refundRoom({ total: 500, cod_collected: null }, 200);
+    const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 200);
     expect(room.refunded).toBe(200);
     expect(room.available).toBe(300);
   });
 
   it("never goes below zero when earlier refunds already passed the cap", () => {
-    expect(refundRoom({ total: 500, cod_collected: null }, 800).available).toBe(0);
+    expect(refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 800).available).toBe(0);
+  });
+
+  // A cancelled parcel never collected a pound: its room is zero, not its invoice.
+  it("gives a cancelled order no room at all, and says why", () => {
+    const room = refundRoom({ total: 500, cod_collected: null, status: "cancelled" }, 0);
+    expect(room.cap).toBe(0);
+    expect(room.available).toBe(0);
+    expect(room.why).toBe("nothing_collected");
+    const problem = amountProblem(500, room);
+    expect(problem?.code).toBe("nothing_collected");
+    expect(problem?.message).toContain("مفيش مبلغ محصّل مسجّل");
+  });
+
+  it("lets a cancelled order give back only the cash that was recorded on it", () => {
+    const room = refundRoom({ total: 500, cod_collected: 200, status: "cancelled" }, 0);
+    expect(room.available).toBe(200);
+    expect(amountProblem(200, room)).toBeNull();
+    expect(amountProblem(300, room)?.code).toBe("over_refund");
+  });
+
+  it("gives a parcel that came back without a collection no room either", () => {
+    const room = refundRoom({ total: 500, cod_collected: null, status: "returned" }, 0);
+    expect(room.available).toBe(0);
+    expect(room.why).toBe("nothing_collected");
+  });
+
+  it("says «اترد بالكامل» when the room is empty because it was all refunded", () => {
+    const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 500);
+    expect(room.why).toBe("fully_refunded");
   });
 
   it("has no ceiling when the order never recorded a total", () => {
-    const room = refundRoom({ total: null, cod_collected: null }, 0);
+    const room = refundRoom({ total: null, cod_collected: null, status: "delivered" }, 0);
     expect(room.cap).toBeNull();
     expect(room.available).toBeNull();
   });
 });
 
 describe("an amount that is not a refund this order can pay", () => {
-  const room = refundRoom({ total: 500, cod_collected: null }, 0);
+  const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 0);
 
   it("refuses 5000 on a 500 order and names what is available", () => {
     const problem = amountProblem(5000, room);
@@ -51,11 +80,11 @@ describe("an amount that is not a refund this order can pay", () => {
   });
 
   it("refuses when the order has no total to cap against", () => {
-    expect(amountProblem(100, refundRoom({ total: null }, 0))?.code).toBe("no_total");
+    expect(amountProblem(100, refundRoom({ total: null, status: "delivered" }, 0))?.code).toBe("no_total");
   });
 
   it("keeps piastres", () => {
-    const exact = refundRoom({ total: 100.55, cod_collected: null }, 0);
+    const exact = refundRoom({ total: 100.55, cod_collected: null, status: "delivered" }, 0);
     expect(exact.available).toBe(100.55);
     expect(amountProblem(100.55, exact)).toBeNull();
     expect(amountProblem(100.56, exact)?.code).toBe("over_refund");

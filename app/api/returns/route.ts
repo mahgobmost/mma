@@ -66,7 +66,7 @@ async function refundRoomFor(sb: ReturnType<typeof client>, returnId: string): P
   );
 
   const row = order.data as { total: number | null; status: string; cod_collected: number | null } | null;
-  return { ok: true, room: refundRoom(row ?? { total: null, status: null, cod_collected: null }, refunded) };
+  return { ok: true, room: refundRoom(row ?? { total: null, status: "", cod_collected: null }, refunded) };
 }
 
 export async function GET(request: Request) {

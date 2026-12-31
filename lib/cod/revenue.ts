@@ -85,11 +85,16 @@ export type RevenueSum = {
  *
  * The recorded collection wins over the order's own total: a courier who handed over less than the
  * invoice (a shortfall, a discount agreed at the door) wrote the real number down, and a report that
- * keeps quoting the invoice is quoting a hope. An order nobody recorded a collection for falls back
- * to its total, which is the only number it has.
+ * keeps quoting the invoice is quoting a hope.
+ *
+ * The invoice stands in for the cash only on an order that was delivered. A cancelled parcel and one
+ * that never left the desk brought nothing in, and reading their total as «collected» is how a refund
+ * bigger than the cash that came in looked payable: an order of 500 cancelled before shipping had a
+ * 500 refund room and nobody had paid a pound of it.
  */
 export function collectedAmountOf(order: RevenueOrder): number | null {
   if (typeof order.collected === "number" && Number.isFinite(order.collected)) return order.collected;
+  if (!isCollectedStatus(order.status)) return null;
   return typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
 }
 

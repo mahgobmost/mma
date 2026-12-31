@@ -8,13 +8,20 @@ describe("recordedFee", () => {
     expect(recordedFee({ total: 960, wasQuantity: 1, wasUnitPrice: 1000, shipping: 50, discount: 100 })).toBe(10);
   });
 
-  it("is zero when the row was built without one", () => {
+  it("is zero when the row was built without one — a proven zero, not a guess", () => {
     expect(recordedFee({ total: 950, wasQuantity: 1, wasUnitPrice: 1000, shipping: 50, discount: 100 })).toBe(0);
   });
 
-  it("is zero when the parts are missing or do not add up", () => {
-    expect(recordedFee({ total: 950, wasQuantity: null, wasUnitPrice: 1000, shipping: 50, discount: 0 })).toBe(0);
-    expect(recordedFee({ total: 100, wasQuantity: 1, wasUnitPrice: 1000, shipping: 50, discount: 0 })).toBe(0);
+  // The row's parts and its total disagree: the fee is unknown, and reading it as zero is how a
+  // quantity edit silently dropped the courier's fee.
+  it("is unknown — not zero — when the parts are missing", () => {
+    expect(recordedFee({ total: 950, wasQuantity: null, wasUnitPrice: 1000, shipping: 50, discount: 0 })).toBeNull();
+    expect(recordedFee({ total: null, wasQuantity: 1, wasUnitPrice: 1000, shipping: 50, discount: 0 })).toBeNull();
+  });
+
+  it("is unknown — not zero — when the parts do not add up to the total", () => {
+    expect(recordedFee({ total: 100, wasQuantity: 1, wasUnitPrice: 1000, shipping: 50, discount: 0 })).toBeNull();
+    expect(recordedFee({ total: 500000, wasQuantity: 1, wasUnitPrice: 1000, shipping: 50, discount: 0 })).toBeNull();
   });
 });
 
@@ -44,7 +51,11 @@ describe("orderFee", () => {
     expect(orderFee({ total: 1950, quantity: 2, unit_price: 1000, shipping: 50, discount: 100 })).toBe(0);
   });
 
-  it("is zero when the row does not carry the parts", () => {
-    expect(orderFee({ total: 1950, quantity: null, unit_price: null, shipping: 50, discount: null })).toBe(0);
+  it("is unknown when the row does not carry the parts", () => {
+    expect(orderFee({ total: 1950, quantity: null, unit_price: null, shipping: 50, discount: null })).toBeNull();
+  });
+
+  it("is unknown when the recorded total was not built from the recorded parts", () => {
+    expect(orderFee({ total: 100, quantity: 1, unit_price: 1000, shipping: 50, discount: 0 })).toBeNull();
   });
 });

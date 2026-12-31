@@ -128,6 +128,18 @@ describe("the cash that was actually handed over", () => {
     expect(collectedAmountOf({ status: "delivered", total: null, collected: null })).toBeNull();
   });
 
+  // A cancelled parcel brought nothing in. Reading its invoice as «collected» is how a 500 order that
+  // never shipped came to have a 500 refund room.
+  it("does not read a cancelled or undelivered order's invoice as cash", () => {
+    for (const status of ["cancelled", "ملغى", "returned", "shipment_returned", "new", "shipped"]) {
+      expect(collectedAmountOf({ status, total: 1000 }), status).toBeNull();
+    }
+  });
+
+  it("still reads a recorded collection on an order that did not end delivered", () => {
+    expect(collectedAmountOf({ status: "returned", total: 1000, collected: 400 })).toBe(400);
+  });
+
   it("adds up the recorded amounts, not the invoices", () => {
     const collected = collectedRevenue([
       { status: "delivered", total: 1000, collected: 900 },

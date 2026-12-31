@@ -86,6 +86,15 @@ export async function POST(request: Request) {
   // from the numbers the row carries instead of assuming zero, so a quantity change does not quietly
   // refund the courier's cash fee.
   const fee = recordedFee({ total: current.total === null ? null : Number(current.total), wasQuantity: wasQty, wasUnitPrice: wasUnit, shipping, discount });
+  // The fee could not be read off the row, so the total cannot be rebuilt without either inventing a fee
+  // or dropping one. Neither is allowed: the edit stops here and says what is wrong with the row.
+  if (fee === null) {
+    return fail(
+      400,
+      "fee_unknown",
+      "الأرقام المسجّلة على الأوردر مش مكوّنة إجماليه، فمش قادر أحافظ على رسوم التحصيل اللي فيه. راجع الشحن أو الخصم أو الإجمالي المسجّل الأول، وبعدين عدّل الكمية.",
+    );
+  }
   const total = orderAmount({ unitPrice, quantity, shipping, discount, fee });
   const oldBundle = (current.bundle ?? "").trim();
   const product = oldBundle.replace(/\s*[×x]\s*\d+\s*$/u, "").trim();

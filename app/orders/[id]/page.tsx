@@ -386,6 +386,8 @@ function OrderPage() {
   // The cash fee has no column of its own: it is charged inside the total, and every part of that total
   // is recorded, so it is arithmetic rather than a guess. Without this line the parts and the total did
   // not add up on the screen, and the difference was the courier's fee nobody had shown.
+  // Null is «the row's parts do not add up to its total, so the fee cannot be read» — printed as such,
+  // never as a zero that would say the courier charged nothing.
   const feeValue = order
     ? orderFee({
         total: order.total,
@@ -394,7 +396,7 @@ function OrderPage() {
         shipping: order.shipping,
         discount: order.discount,
       })
-    : 0;
+    : null;
 
   return (
     <AuthGuard>
@@ -573,7 +575,13 @@ function OrderPage() {
                         <span className="eo-d-m">{couponCode ? `كود ${couponCode}` : "بدون كوبون"}</span>
                         <span className="eo-d-v">{discountValue > 0 ? `-${amountCell(discountValue)}` : "مفيش خصم"}</span>
                       </div>
-                      {feeValue > 0 ? (
+                      {feeValue === null ? (
+                        <div className="eo-d-row">
+                          <span className="eo-d-k">رسوم التحصيل</span>
+                          <span className="eo-d-m">الأرقام المسجّلة مش مكوّنة الإجمالي</span>
+                          <span className="eo-d-v">مش معروفة</span>
+                        </div>
+                      ) : feeValue > 0 ? (
                         <div className="eo-d-row">
                           <span className="eo-d-k">رسوم التحصيل</span>
                           <span className="eo-d-m">كاش عند الاستلام</span>
