@@ -218,6 +218,10 @@ export const FIELDS: Field[] = [
   { key: "t_faq4q", label: "سؤال ٤", group: "text", type: "text", value: "" },
   { key: "t_faq4a", label: "جواب ٤", group: "text", type: "text", value: "" },
   { key: "t_closing", label: "سطر الإغلاق قبل الفوتر", group: "text", type: "text", value: "" },
+  // The line under the quantity field when the product has nothing left. The renderer already prints
+  // it (`T("form.sold_out") || "مش متاح دلوقتي"`), but it had no field, so the merchant could see the
+  // sentence on her page and had no way to change it.
+  { key: "t_sold_out", label: "نص «مش متاح دلوقتي» تحت الكمية", group: "text", type: "text", value: "" },
   // The free text block: the merchant's own words, in his own paragraphs, with nothing generated.
   // A picture on its own, with its own words under it — not the hero's gallery.
   // The slider: the merchant's own pictures, one per line, in the order she wants them. Empty falls

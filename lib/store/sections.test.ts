@@ -22,9 +22,10 @@ describe("shipping numbers behind the sections", () => {
 describe("what the page is allowed to promise", () => {
   it("says free shipping only when every place is actually free", () => {
     const titles = storeFeatures({ slug: "s", productCount: 3, shipping: free, offer: null }).map((f) => f.title);
-    expect(titles).toContain("Free shipping");
+    // The promise is the same, in the language the shop is written in.
+    expect(titles).toContain("شحن مجاني");
     const paidTitles = storeFeatures({ slug: "s", productCount: 3, shipping: paid, offer: null }).map((f) => f.title);
-    expect(paidTitles).not.toContain("Free shipping");
+    expect(paidTitles).not.toContain("شحن مجاني");
     expect(paidTitles).toContain("توصيل لكل المحافظات");
   });
 

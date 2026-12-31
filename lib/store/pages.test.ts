@@ -31,10 +31,10 @@ describe("store pages", () => {
     expect(withPhone).toContain("01000000000");
   });
 
-  it("names the pages in English", () => {
+  it("names the pages in the shop's own language", () => {
     expect(storePageTitle("about")).toBe("عن المتجر");
-    expect(storePageTitle("contact")).toBe("Contact us");
-    expect(storePageTitle("faq")).toBe("FAQ");
+    expect(storePageTitle("contact")).toBe("كلّمينا");
+    expect(storePageTitle("faq")).toBe("أسئلة شائعة");
   });
 });
 
