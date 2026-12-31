@@ -86,8 +86,11 @@ export default function BlogPage() {
       // The first publish stamps the date; unpublishing and republishing keeps the original one, so a
       // reader is never told a three-month-old article went up today.
       if (status === "published" && !post.published_at) patch.published_at = new Date().toISOString();
-      const { error: failure } = await supabase().from("store_posts").update(patch).eq("id", post.id);
+      // Read back: a refused update answers with no rows and no error, and «المقال اتنشر» over an article
+      // the storefront still shows as a draft is the merchant telling a customer to look at nothing.
+      const { data: written, error: failure } = await supabase().from("store_posts").update(patch).eq("id", post.id).select("id");
       if (failure) throw new Error(humanWriteError(failure));
+      if (!((written ?? []) as unknown[]).length) throw new Error("حالة المقال ماتغيّرتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل المقال ده.");
       setNote(status === "published" ? "المقال اتنشر." : "المقال رجع مسودة — مش ظاهر على المتجر.");
       await load();
     } catch (caught) {
@@ -98,9 +101,13 @@ export default function BlogPage() {
   }
 
   async function remove(post: Post) {
-    const { error: failure } = await supabase().from("store_posts").delete().eq("id", post.id);
+    const { data: removed, error: failure } = await supabase().from("store_posts").delete().eq("id", post.id).select("id");
     if (failure) {
       setError(humanError(failure));
+      return;
+    }
+    if (!((removed ?? []) as unknown[]).length) {
+      setError("المقال ماتشالش — مفيش صف رجع من القاعدة. يا إما مش من حقك تحذفه، يا إما اتشال قبل كده.");
       return;
     }
     setNote("المقال اتشال.");
@@ -279,24 +286,27 @@ function PostEditor({
     const sb = supabase();
     try {
       if (post) {
-        const { error: failure } = await sb
+        const { data: written, error: failure } = await sb
           .from("store_posts")
           .update({ title: cleanTitle, slug: cleanSlug, excerpt: excerpt.trim() || null, body, cover_url: cover.trim() || null, updated_at: new Date().toISOString() })
-          .eq("id", post.id);
+          .eq("id", post.id)
+          .select("id");
         if (failure) throw new Error(humanWriteError(failure));
+        if (!((written ?? []) as unknown[]).length) throw new Error("التعديل ماتحفظش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل المقال ده.");
       } else {
         const { data: member, error: memberError } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
         const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
         if (memberError || !workspaceId) throw new Error("مفيش مساحة عمل على الحساب ده.");
-        const { error: failure } = await sb.from("store_posts").insert({
+        const { data: written, error: failure } = await sb.from("store_posts").insert({
           workspace_id: workspaceId,
           title: cleanTitle,
           slug: cleanSlug,
           excerpt: excerpt.trim() || null,
           body,
           cover_url: cover.trim() || null,
-        });
+        }).select("id");
         if (failure) throw new Error(humanWriteError(failure));
+        if (!((written ?? []) as unknown[]).length) throw new Error("المقال ماتضافش — مفيش صف رجع من القاعدة. يا إما مش من حقك تكتب مقال، يا إما البيانات مرفوضة.");
       }
       onSaved();
     } catch (caught) {
