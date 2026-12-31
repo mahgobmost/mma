@@ -17,6 +17,7 @@ import { planExperiment, planLine } from "@/lib/growth/plan";
 import { decide, decisionLine, type Option } from "@/lib/decisions/engine";
 import { humanError } from "@/lib/ui/error-text";
 import { readActiveProject } from "@/lib/projects/active";
+import { moneyOr } from "@/lib/money/format";
 
 type DraftOption = { key: string; label: string; cost: string; value: string; probability: string; source: string };
 
@@ -36,7 +37,7 @@ function number(value: unknown): number | null {
 }
 
 function money(value: number | null): string {
-  return value === null ? "مش مقاس" : `${value.toLocaleString("ar-EG-u-nu-latn")} ج`;
+  return moneyOr(value, "مش مقاس");
 }
 
 function DecisionsPage() {

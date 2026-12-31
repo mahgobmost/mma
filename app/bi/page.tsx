@@ -13,6 +13,7 @@ import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine"
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
 import { inputLabel } from "@/lib/ui/bi-labels";
+import { money } from "@/lib/money/format";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_INTRO = false;
@@ -44,10 +45,6 @@ function average(products: Record<string, unknown>[], key: string): number | nul
 
 // Latin digits everywhere on this screen: the merchant compares these numbers with the ones in the
 // orders screen and the exports, and two digit systems on one page is how a number gets misread.
-function money(value: number): string {
-  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ج.م`;
-}
-
 /** One store number, with the arithmetic written under it the same way the catalogue does. */
 function Line({ label, value, formula }: { label: string; value: string; formula: string }) {
   return (
@@ -74,7 +71,7 @@ function Tile({ label, value, hint, tone }: { label: string; value: string; hint
 
 function show(metric: Metric): string {
   if (metric.value === null) return "مش مقاس";
-  if (metric.unit === "money") return `${metric.value.toLocaleString("en-US")} ج.م`;
+  if (metric.unit === "money") return money(metric.value);
   if (metric.unit === "percent") return `${metric.value}%`;
   if (metric.unit === "ratio") return `${metric.value}×`;
   return String(metric.value);

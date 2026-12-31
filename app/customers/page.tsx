@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
 import { humanError } from "@/lib/ui/error-text";
+import { money } from "@/lib/money/format";
 
 type OrderRow = {
   id: string;
@@ -54,9 +55,6 @@ const TONE: Record<string, "neutral" | "info" | "success" | "warning" | "error">
   returning: "warning", returned: "error",
 };
 
-function money(value: number): string {
-  return `${Math.round(value).toLocaleString("en-US")} ج.م`;
-}
 
 // The same stamp every other screen writes: «30 ديسمبر 2026», Latin digits with the Arabic month.
 // `toLocaleDateString("ar-EG-u-nu-latn")` was printing «30‏/12‏/2026» here — the one screen that mixed

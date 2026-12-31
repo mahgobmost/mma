@@ -5,6 +5,10 @@
 // The currency a customer reads, never the code the database stores. The shopfront speaks English, so
 // the pound is written EGP on every screen: the hero, the cards, the product page, the cart and the
 // checkout all call this one function, so a price cannot be written two ways in the same shop.
+import { money } from "../money/format";
+
+const NBSP = "\u00A0";
+
 const SYMBOLS: Record<string, string> = {
   // The shop is Arabic, so the pound is written the way an Egyptian customer writes it. The digits stay
   // Latin with a thousands separator: 1,300 ج.م reads at a glance, ١٣٠٠ does not.
@@ -19,12 +23,15 @@ const SYMBOLS: Record<string, string> = {
 };
 
 export function egp(value: number | null | undefined, currency = "EGP"): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   const raw = (currency ?? "").trim();
-  const label = SYMBOLS[raw.toUpperCase()] ?? SYMBOLS[raw] ?? (raw || "EGP");
-  // A no-break space, not a normal one: «349 ج.م» was wrapping into two lines on a 390px screen, the
-  // number on one and the currency on the next, which reads like two different figures.
-  return `${Math.round(value).toLocaleString("en-US")}\u00A0${label}`;
+  const code = raw.toUpperCase();
+  // The pound is one shape across the whole product, so it goes through the one formatter. Any other
+  // currency keeps its own label: the shop may sell in dollars, and pretending it does not would be a
+  // worse lie than a second format.
+  if (!raw || code === "EGP" || raw === "ج.م") return money(value);
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  const label = SYMBOLS[code] ?? SYMBOLS[raw] ?? raw;
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}${NBSP}${label}`;
 }
 
 /** A product row's two prices: what the shop sells it for, and what it crossed out. */

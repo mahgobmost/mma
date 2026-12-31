@@ -17,7 +17,4 @@ export function statusOf(key: string): { label: string; tone: string } {
   return { label: state.label, tone: state.tone };
 }
 
-export function money(value: number | null): string {
-  if (value === null || Number.isNaN(value)) return "—";
-  return `${value.toLocaleString("en-US")} ج.م`;
-}
+export { money } from "../money/format";

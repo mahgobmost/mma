@@ -30,6 +30,7 @@ import OutputsPanel from "./outputs-panel";
 import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
 import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
 import { humanError } from "@/lib/ui/error-text";
+import { money } from "@/lib/money/format";
 
 type Values = Record<string, string | number | boolean | string[]>;
 /** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
@@ -1887,7 +1888,7 @@ export default function StudioPage() {
           <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "var(--accent-text)" }}>
             {priceState.priceStale
               ? `السعر مش متأكد منه — فشلت ${priceState.priceFailures ?? 3} قراءات ورا بعض`
-              : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
+              : `السعر من المتجر: ${money(priceState.price)}${priceState.wasPrice ? ` (قبل: ${money(priceState.wasPrice)})` : ""}`}
             {priceState.priceCheckedAt ? ` · آخر قراءة ناجحة ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG-u-nu-latn")}` : ""}
           </p>
         )}

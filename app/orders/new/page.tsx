@@ -13,6 +13,7 @@ import { GOVERNORATES } from "@/lib/orders/governorates";
 import { orderTotal, rateMap, rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
+import { money } from "@/lib/money/format";
 
 type Draft = {
   name: string;
@@ -201,13 +202,13 @@ function NewOrderPage() {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "var(--text-secondary)" }}>
                 <span>الشحن{draft.governorate ? ` — ${draft.governorate}` : ""}</span>
                 <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>
-                  {!draft.governorate ? "اختار المحافظة" : shipping === null ? "مش مقروء — مش هيتسجل" : shipping === 0 ? "مجاني" : `${shipping} ج.م`}
+                  {!draft.governorate ? "اختار المحافظة" : shipping === null ? "مش مقروء — مش هيتسجل" : shipping === 0 ? "مجاني" : money(shipping)}
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
                 <span style={{ fontWeight: 600 }}>الإجمالي</span>
                 <span dir="ltr" style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "var(--text-base)", fontVariantNumeric: "tabular-nums" }}>
-                  {total === null ? "—" : `${total.toLocaleString("en-US")} ج.م`}
+                  {total === null ? "—" : money(total)}
                 </span>
               </div>
             </div>

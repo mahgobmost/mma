@@ -12,6 +12,7 @@ import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 import { REVENUE_LABELS } from "@/lib/cod/revenue";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { money as moneyOf } from "@/lib/money/format";
 
 type OrderRow = CodOrder & { id: string };
 
@@ -41,7 +42,7 @@ function unitNumbers(value: unknown): CodUnitNumbers {
 
 const show = (value: number | null, unit: "money" | "percent" | "count"): string => {
   if (value === null) return "مش مقاس";
-  if (unit === "money") return `${value.toLocaleString("ar-EG-u-nu-latn")} ج`;
+  if (unit === "money") return moneyOf(value);
   if (unit === "percent") return `${toArabicDigits(String(value))}%`;
   return toArabicDigits(String(value));
 };
