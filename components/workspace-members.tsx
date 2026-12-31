@@ -51,13 +51,26 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
 
   const canManage = mine === "owner";
 
+  // A write that matched no row is not a write. Asking for the rows back is the only way to tell a
+  // change from a policy quietly refusing it: without it the screen says «اتغيّر» and the row comes
+  // back on the next load, which is exactly how «إزالة» was lying.
   const changeRole = async (row: Row, teamRole: string) => {
     setBusy(row.user_id);
     setError(null);
-    const write = await supabase().from("memberships").update({ role: teamRole }).eq("workspace_id", workspaceId).eq("user_id", row.user_id);
+    setNote(null);
+    const write = await supabase()
+      .from("memberships")
+      .update({ role: teamRole })
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", row.user_id)
+      .select("user_id");
     setBusy(null);
     if (write.error) {
       setError(humanWriteError(write.error));
+      return;
+    }
+    if ((write.data ?? []).length === 0) {
+      setError("الدور ماتغيّرش — مش مسموح لك تغيّر دور العضو ده. تغيير الأدوار للمالك بس.");
       return;
     }
     setNote(`دور ${row.email ?? "العضو"} بقى ${ROLES.find((item) => item.value === teamRole)?.label.split(" — ")[0] ?? teamRole}.`);
@@ -67,13 +80,26 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
   const remove = async (row: Row) => {
     setBusy(row.user_id);
     setError(null);
-    const write = await supabase().from("memberships").update({ deleted_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("user_id", row.user_id);
+    setNote(null);
+    const write = await supabase()
+      .from("memberships")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", row.user_id)
+      .select("user_id");
     setBusy(null);
-    setRemoving(null);
     if (write.error) {
+      setRemoving(null);
       setError(humanWriteError(write.error));
       return;
     }
+    if ((write.data ?? []).length === 0) {
+      // Zero rows means the database refused, not that the person is gone. The dialog stays open so
+      // the refusal is read where the action was taken.
+      setError("العضو ماتشالش — الحذف للمالك بس، والصف اللي شايفه لسه موجود.");
+      return;
+    }
+    setRemoving(null);
     setNote(`${row.email ?? "العضو"} اتشال من المساحة.`);
     void load();
   };
