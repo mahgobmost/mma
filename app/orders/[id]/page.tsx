@@ -424,6 +424,23 @@ function OrderPage() {
               description={orderedAtLine(order.created_at)}
               actions={
                 <>
+                  {/* The cancellation used to exist only inside the status menu, so opening the order
+                      showed no way to cancel it: a merchant with the customer on the phone had to
+                      guess that the state chip is a button. It is a button of its own now, on every
+                      order that has not reached the customer. */}
+                  {moves.includes("cancelled") ? (
+                    <Button
+                      kind="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setMenu(null);
+                        setCancelReason("");
+                        setCancelling(true);
+                      }}
+                    >
+                      إلغاء الأوردر
+                    </Button>
+                  ) : null}
                   <div className="eo-d-chips">
               <div className="eo-d-chipwrap">
                 <button

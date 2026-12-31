@@ -73,7 +73,11 @@ const ALLOWED: Record<CodStatus, CodStatus[]> = {
   awaiting_shipment: ["shipped", "shipment_returned", "cancelled"],
   // A parcel the courier brings back is either re-sent or closed as a return; a return the customer
   // asked for starts a return in progress, and a delivery can still end as a return later.
-  shipped: ["delivered", "shipment_returned", "return_requested"],
+  // A parcel already with the courier is still the customer's until it is in her hands: the desk
+  // takes that call every day ("العميل اتصل يلغي قبل ما يستلم"). Cancelling it records
+  // `cancelled_at` and is the customer changing her mind; a parcel that comes back anyway is
+  // `shipment_returned`, and one she refuses at the door is a return, not a cancellation.
+  shipped: ["delivered", "shipment_returned", "return_requested", "cancelled"],
   shipment_returned: ["shipped", "returned"],
   return_requested: ["returning", "delivered"],
   returning: ["returned"],
