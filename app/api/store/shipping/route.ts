@@ -112,19 +112,40 @@ export async function POST(request: Request) {
       updated_at: new Date().toISOString(),
     }));
     if (rows.length) {
-      const up = await sb.from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
+      // Read back, because a refused upsert answers with no error and no row: the screen said the rates
+      // were saved, the table kept the old price, and the customer was charged the difference.
+      const up = await sb.from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" }).select("governorate");
       if (up.error) {
         return NextResponse.json(
           { ok: false, code: "rates_table_failed", message: `الأسعار اتحفظت على الصفحة بس مش على جدول الشحن: ${humanWriteError(up.error)}` },
           { status: 502 },
         );
       }
-      mirrored = rows.length;
+      const wrote = ((up.data ?? []) as unknown[]).length;
+      if (wrote !== rows.length) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "rates_table_failed",
+            message: `الأسعار اتحفظت على الصفحة بس ${wrote} من ${rows.length} محافظة وصلوا لجدول الشحن — الشحن هيتحسب غلط لحد ما تتحل.`,
+          },
+          { status: 502 },
+        );
+      }
+      mirrored = wrote;
       // An empty box means «we do not deliver there». Upserting alone leaves the old row in the table,
       // and the checkout would keep charging a governorate the screen shows as empty — the same split
       // as before, in the other direction.
       const keep = Object.keys(clean);
-      const del = await sb.from("shipping_rates").delete().eq("workspace_id", workspaceId).not("governorate", "in", `(${keep.map((g) => `"${g.replace(/"/g, '\\"')}"`).join(",")})`);
+      // Read back too: the rows that went are named, and a delete that removed nothing when something
+      // should have gone is the split this whole block exists to close. Zero rows is allowed here only
+      // when there was nothing to remove, which the governorate list already decided.
+      const del = await sb
+        .from("shipping_rates")
+        .delete()
+        .eq("workspace_id", workspaceId)
+        .not("governorate", "in", `(${keep.map((g) => `"${g.replace(/"/g, '\\"')}"`).join(",")})`)
+        .select("governorate");
       if (del.error) {
         return NextResponse.json(
           { ok: false, code: "rates_delete_failed", message: `محافظة اتشالت من الشاشة ولسه على جدول الشحن: ${humanWriteError(del.error)}` },
