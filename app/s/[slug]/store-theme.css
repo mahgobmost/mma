@@ -88,7 +88,9 @@
    كان بيقعد فوق سطر الحقوق ويقصّه. المساحة بتتحسب بنفس ارتفاع البار + منطقة الأمان. */
 @media (max-width: 640px) {
   .st-page {
-    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    /* 104px: the bar is ~84 and a measurement on a 390px screen found the last footer line 8px
+       under it. The extra 20 is the margin that measurement asked for. */
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   }
 }
 

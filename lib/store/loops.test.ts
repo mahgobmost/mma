@@ -39,6 +39,10 @@ const KNOWN: string[] = [
  * kills these before they do any work: 36 landing pages came back as 1.79 MB and answered 503.
  * This list may only shrink too — the fix is ids first, then the window's rows. */
 const KNOWN_BULK: string[] = [
+  // These two stopped looping (so they left KNOWN) but they still read a whole collection with every
+  // column in one answer, which is the other half of the same problem on the free Worker.
+  "app/api/campaign/route.ts",
+  "app/api/jobs/tick/route.ts",
   "app/api/landing/templates/route.ts",
 ];
 

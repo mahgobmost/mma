@@ -90,7 +90,9 @@ function CeoPage() {
       <Shell title={PAGE_LABELS["/ceo"] ?? "نظرة المدير"}>
         <PageHeader
           eyebrow="التشغيل"
-          title="نظرة المدير"
+          // The same source as the tab: this screen was named «نظرة المدير» in its header and
+          // «مؤشرات الإدارة» in the rail, and a second literal is how that happens.
+          title={PAGE_LABELS["/ceo"] ?? ""}
           description="أحد عشر مؤشرًا، وثلاث حالات، وطريق من كل مؤشر لسببه الجذري. المؤشر اللي الداتا مش بتجاوب عليه بيقول كده — مش صفر."
           actions={
             <>
