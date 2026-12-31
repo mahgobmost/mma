@@ -34,6 +34,17 @@ type Placed = { orderId: string | null; number: string | null; total: number };
 // every other screen said «2,890 ج.م», the same price in two alphabets inside one session.
 const money = (value: number, currency = "EGP") => egp(roundMoney(value), currency);
 
+/**
+ * Whether the bag's own card is on screen.
+ *
+ * `step` decides which of the three cards is open, but a bag with nothing in it belongs to step one
+ * whatever the step was left on: hiding the card hid «السلة فاضية» and the way back to the products
+ * with it, and the shopper saw a page with a title and nothing under it.
+ */
+export function cartLinesVisible(step: number, lineCount: number): boolean {
+  return step === 1 || lineCount === 0;
+}
+
 export default function CartClient({
   slug,
   theme,
@@ -544,7 +555,10 @@ export default function CartClient({
           بياناتك محفوظة — رجعناك لخطوة السلة. اضغطي رجوع تاني لو عايزة تسيبي الشيك أوت.
         </span>
       ) : null}
-      <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
+      {/* The bag's own card. An empty bag is a state of step one, never a hidden card: a shopper who
+          removed the last line while the step was on 2 used to be left with a blank page under the title,
+          because this container hid itself and the empty state lived inside it. */}
+      <div style={{ ...card, display: cartLinesVisible(step, priced.length) ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
           <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
           <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{countLabel}</span>
@@ -561,7 +575,14 @@ export default function CartClient({
               حاجتك في السلة زي ما هي — المشكلة في قراية المنتجات مش فيها. جرّب تحديث الصفحة بعد شوية.
             </span>
           </div>
-        ) : !ready ? null : priced.length === 0 ? (
+        ) : !ready ? (
+          // The cart lives in this browser, so the first paint cannot know whether it holds anything. It
+          // used to paint nothing at all, and a shopper on a slow connection saw an empty page under the
+          // title until the read landed. A quiet line is honest; «السلة فاضية» before the read would not be.
+          <div data-cart-loading style={{ display: "grid", justifyItems: "center", gap: 10, padding: "44px 12px 52px" }}>
+            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line }}>بنجهّز سلتك…</span>
+          </div>
+        ) : priced.length === 0 ? (
           <div
             data-cart-empty
             style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "44px 12px 52px" }}
