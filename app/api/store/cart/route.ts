@@ -70,21 +70,23 @@ export async function POST(request: Request) {
   const store = page.data as { id: string; workspace_id: string } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
-  // The subtotal is written as null on purpose: the browser's number is not money this shop has
-  // agreed to, and the screen prices the lines from the product rows when it shows them.
-  const write = await sb
-    .from("store_carts")
-    .upsert(
-      {
-        workspace_id: store.workspace_id,
-        store_id: store.id,
-        token,
-        phone,
-        lines,
-        last_seen_at: new Date().toISOString(),
-      },
-      { onConflict: "workspace_id,token" },
-    );
+  // The write goes through the database's own function, not a table update.
+  //
+  // An anonymous shopper has insert and update on store_carts but no read: an update that has to find
+  // the row first cannot work without seeing it, and granting read would let one browser list every
+  // shop's carts. `cart_update` is security definer and keyed by the token, so it writes exactly the row
+  // the browser already owns and nothing else.
+  //
+  // The subtotal is written as null on purpose: the browser's number is not money this shop has agreed
+  // to, and the screen prices the lines from the product rows when it shows them.
+  const write = await sb.rpc("cart_update", {
+    p_token: token,
+    p_lines: lines,
+    p_subtotal: null,
+    p_phone: phone ?? null,
+    p_workspace: store.workspace_id,
+    p_store: store.id,
+  });
   if (write.error) return fail(400, "cart_write_failed", write.error.message);
   return NextResponse.json({ ok: true, lines: lines.length, phone: Boolean(phone) });
 }
