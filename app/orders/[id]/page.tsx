@@ -33,7 +33,7 @@ import { OrderWhatsapp } from "@/components/order-whatsapp";
 import { OrderShipping } from "@/components/order-shipping";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
-import { Banner, EmptyState, PageHeader } from "@/components/ui/kit";
+import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 
 type Order = {
@@ -725,7 +725,7 @@ function OrderPage() {
               label="سبب الإلغاء (اختياري)"
               placeholder="مثال: العميل مش موجود / العنوان غلط"
               value={cancelReason}
-              onChange={(next) => setCancelReason(next)}
+              onChange={(next: string) => setCancelReason(next)}
               help="بيتسجل في تاريخ الأوردر، مش بيتبعت للعميل."
             />
           </div>

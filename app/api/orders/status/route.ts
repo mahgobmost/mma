@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
-  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number };
+  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number; note?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
