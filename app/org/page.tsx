@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { KNOWN_MODELS, budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
+import { KNOWN_MODELS, allowanceNotInstalled, budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Table } from "@/components/ui/kit";
 import { StatTile } from "@/components/stat-tile";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -20,6 +20,8 @@ function OrgPage() {
   const [settings, setSettings] = useState<Partial<OrgSettings>>({ templates: [] });
   /** Whether the allowance row is this person's to see. Owner only, and the screen says nothing otherwise. */
   const [usageVisible, setUsageVisible] = useState(false);
+  /** `0191` not on the database yet: the line says so instead of vanishing, which would read as «not yours». */
+  const [usageUnavailable, setUsageUnavailable] = useState(false);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [freshKey, setFreshKey] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -49,6 +51,7 @@ function OrgPage() {
     if (keysRead.error) setError(humanError(keysRead.error));
     const usage = usageRead.error ? null : (usageRead.data as { monthly_token_budget: number | null; tokens_used: number | null } | null);
     setUsageVisible(Boolean(usage));
+    setUsageUnavailable(Boolean(usageRead.error && allowanceNotInstalled(usageRead.error)));
     setSettings({ ...((row.data as OrgSettings) ?? { organization_id: found.id, templates: [] }), ...(usage ?? {}) });
     setKeys((keysRead.data ?? []) as ApiKey[]);
   }, []);
@@ -75,7 +78,12 @@ function OrgPage() {
       updated_at: new Date().toISOString(),
     }).select("organization_id");
     setBusy(false);
+    // Read back: a refused upsert answers with no rows and no error, and «الإعدادات اتحفظت» over a model that
+    // did not move is every run billing the old one. This check ran only when the allowance row was hidden,
+    // which is the opposite of when it matters.
+    const settingsSaved = !write.error && ((write.data ?? []) as unknown[]).length > 0;
     if (write.error) setError(humanWriteError(write.error));
+    else if (!settingsSaved) setError("الإعدادات ماتحفظتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل إعدادات المنظمة، يا إما القيم مرفوضة.");
     // The two money columns left `organization_settings` in `0191`. They are written to their own row, and a
     // member's attempt is refused by the policy there rather than by a screen that hides the box.
     if (usageVisible) {
@@ -86,11 +94,9 @@ function OrgPage() {
         updated_at: new Date().toISOString(),
       }).select("organization_id");
       if (usage.error) setError(humanWriteError(usage.error));
-    }
-    // Read back: a refused upsert answers with no rows and no error, and «الإعدادات اتحفظت» over a
-    // model and a budget that did not move is every run billing the old numbers.
-    else if (!((write.data ?? []) as unknown[]).length) setError("الإعدادات ماتحفظتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل إعدادات المنظمة، يا إما القيم مرفوضة.");
-    else setNote("الإعدادات اتحفظت.");
+      else if (!((usage.data ?? []) as unknown[]).length) setError("سقف الميزانية ماتحفظش — مفيش صف رجع من القاعدة، والرقم اللي على الشاشة مش اللي هيتصرف عليه.");
+      else if (settingsSaved) setNote("الإعدادات اتحفظت.");
+    } else if (settingsSaved) setNote("الإعدادات اتحفظت.");
   };
 
   const createKey = async () => {
@@ -155,6 +161,9 @@ function OrgPage() {
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {/* Not installed yet is said out loud: a hidden line reads as «this is not yours», which is a
+              different fact and the wrong one. */}
+          {usageUnavailable ? <Banner tone="warning" title="الحصة مش متاحة دلوقتي">الجدول اللي بيحفظ سقف الميزانية لسه ما اتنزّلش على القاعدة، فالسقف مش بيتحفظ ومش بيوقف نداء.</Banner> : null}
           {note ? <Banner tone="success">{note}</Banner> : null}
 
           <Card title="الموديلات والميزانية" description="الموديل العميق بيتستخدم للمحكّم، والخفيف للتحليل والإصلاح.">

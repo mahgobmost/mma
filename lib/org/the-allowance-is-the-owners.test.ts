@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { quotaAsBudget } from "./settings";
+import { allowanceNotInstalled, quotaAsBudget } from "./settings";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -42,5 +42,45 @@ describe("حصة المنظمة للمالك", () => {
     // No ceiling, or a member asking about someone else's organization.
     expect(quotaAsBudget(null)).toBeNull();
     expect(quotaAsBudget(undefined)).toBeNull();
+  });
+});
+
+describe("ميجريشن أول، كود بعده", () => {
+  it("غياب الجدول أو الدالة مش عطل — النداء بيمشي من غير سقف", () => {
+    // `0191` بيوصل القاعدة بإيد حد تاني، فالنشرة ممكن تسبقه. الحالة دي هي نفس الحالة اللي كان عليها
+    // الراوت قبل ما الحصة توجد، ومش سبب لرفض كل نداء موديل.
+    expect(allowanceNotInstalled({ code: "PGRST202", message: "Could not find the function public.organization_quota_left(p_org) in the schema cache" })).toBe(true);
+    expect(allowanceNotInstalled({ code: "42P01", message: 'relation "public.organization_usage" does not exist' })).toBe(true);
+    expect(allowanceNotInstalled({ code: "42883", message: "function organization_quota_left(uuid) does not exist" })).toBe(true);
+    // الرفض والانقطاع عطل حقيقي، وبيفضل يرفض النداء.
+    expect(allowanceNotInstalled({ code: "42501", message: "permission denied for table organization_usage" })).toBe(false);
+    expect(allowanceNotInstalled({ code: "", message: "fetch failed" })).toBe(false);
+    expect(allowanceNotInstalled(null)).toBe(false);
+    expect(allowanceNotInstalled(undefined)).toBe(false);
+  });
+
+  it("التلات راوتس بتستحمل غياب الميجريشن قبل ما ترفض", () => {
+    for (const path of ["app/api/landing/generate/route.ts", "app/api/playground/route.ts", "app/api/benchmark/run/route.ts"]) {
+      const source = read(path);
+      expect(source).toContain('rpc("organization_quota_left"');
+      expect(source).toContain("allowanceNotInstalled(");
+      // الغياب بيتحوّل لـ«مفيش سقف»، مش لخطأ 500.
+      expect(source).toContain("quotaAsBudget(");
+    }
+  });
+
+  it("شاشة المنظمة بتقول «مش متاحة» بدل ما السطر يختفي", () => {
+    const page = read("app/org/page.tsx");
+    expect(page).toContain("usageUnavailable");
+    expect(page).toContain("الحصة مش متاحة دلوقتي");
+    expect(page).toContain("allowanceNotInstalled(usageRead.error)");
+  });
+
+  it("الحفظ بيتأكد من صف الإعدادات في كل الحالات، مش لما الحصة تكون مخفية بس", () => {
+    const page = read("app/org/page.tsx");
+    expect(page).toContain("const settingsSaved =");
+    expect(page).toContain("else if (!settingsSaved)");
+    // الفحص مربوط بكتابة الإعدادات نفسها، مش بشرط الحصة.
+    expect(page).toContain("if (write.error) setError(humanWriteError(write.error));\n    else if (!settingsSaved)");
   });
 });

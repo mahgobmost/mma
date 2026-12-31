@@ -11,7 +11,7 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { clampMaxTokens, DEFAULT_OUTPUT_TOKENS, isQuotaError } from "../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../lib/ai/spend";
 import { cookieWorkspace, resolveWorkspace } from "../../../lib/api/workspace-choice";
-import { quotaAsBudget } from "@/lib/org/settings";
+import { allowanceNotInstalled, quotaAsBudget } from "@/lib/org/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -109,7 +109,9 @@ export async function POST(request: Request) {
   // The remaining allowance, from the one function that answers it. The budget and the spend are the
   // owner's numbers now (`0191`); a member learns how much is left and nothing else.
   const left = organizationId ? await sb.rpc("organization_quota_left", { p_org: organizationId }) : null;
-  if (left?.error) {
+  // A deploy can reach the app before `0191` reaches the database: not installed is «no ceiling», and the call
+  // goes ahead. A real read failure still refuses it.
+  if (left?.error && !allowanceNotInstalled(left.error)) {
     return NextResponse.json(
       { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
       { status: 500 },

@@ -6,6 +6,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { allowanceNotInstalled, quotaAsBudget } from "../../../../lib/org/settings";
 import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
 import { humanError, humanWriteError } from "../../../../lib/ui/error-text";
 
@@ -53,12 +54,10 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-  const settings = await sb
-    .from("organization_settings")
-    .select("monthly_token_budget,tokens_used")
-    .eq("organization_id", benchCase.data.organization_id as string)
-    .maybeSingle();
-  if (settings.error) {
+  // The allowance from the one function that answers it (`0191`): the budget and the spend are the owner's
+  // numbers, and a benchmark run spends the same allowance a stage does. Not installed yet is «no ceiling».
+  const left = await sb.rpc("organization_quota_left", { p_org: benchCase.data.organization_id as string });
+  if (left.error && !allowanceNotInstalled(left.error)) {
     return NextResponse.json(
       { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
       { status: 500 },
@@ -66,7 +65,7 @@ export async function POST(request: Request) {
   }
   const refusal = callRefusal({
     requestsToday: today.count ?? 0,
-    budget: (settings.data as { monthly_token_budget: number | null; tokens_used: number | null } | null) ?? null,
+    budget: quotaAsBudget(left.data),
   });
   if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
 

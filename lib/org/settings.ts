@@ -167,6 +167,26 @@ export function templateProblems(templates: Template[]): Problem[] {
  * owner's. The gate asks «has this been used up», so the left-over becomes the ceiling and nothing is counted
  * against it: `null` stays «no ceiling».
  */
+/**
+ * Whether the allowance's row and function are not on the database yet.
+ *
+ * `0191` reaches the database through someone else's hands, so a deploy can land first. A missing table or
+ * function means «the ceiling is not installed», which is exactly the state these routes were in before the
+ * allowance existed — not a reason to refuse every model call. Anything else, a refused read or a broken
+ * connection, is a real failure and still refuses.
+ */
+export function allowanceNotInstalled(error: unknown): boolean {
+  const shape = (error ?? {}) as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+  const code = typeof shape.code === "string" ? shape.code : "";
+  // 42P01 undefined_table, 42883 undefined_function, PGRST202/PGRST205 absent from PostgREST's schema cache.
+  if (code === "42P01" || code === "42883" || code === "PGRST202" || code === "PGRST205") return true;
+  const text = [shape.message, shape.details, shape.hint]
+    .filter((part): part is string => typeof part === "string")
+    .join(" ")
+    .toLowerCase();
+  return /could not find the (table|function)|relation .* does not exist|function .* does not exist/.test(text);
+}
+
 export function quotaAsBudget(left: unknown): { monthly_token_budget: number | null; tokens_used: number } | null {
   const value = typeof left === "string" ? Number(left.trim()) : typeof left === "number" ? left : null;
   if (value === null || !Number.isFinite(value)) return null;
