@@ -72,6 +72,22 @@ same ones:
 > (`supabase/rollbacks/0163_purchase_restock_product_id_rollback.sql`) came from the database agent as
 > the definition that was live before the change.
 
+### Rollbacks that are not verified
+
+These four restore a copy of something the database has changed since. They describe what happened; they
+are not something to run.
+
+| Rollback | Why it is not verified |
+| --- | --- |
+| `0069_invite_sets_organization.sql` | restores the 0068 function, which omits `organization_id` — running it reintroduces the not-null failure on acceptance |
+| `0072_stage_needs_user_transition.sql` | restores the 0008 transition guard from the repo, not the one running |
+| `0073_run_totals_view.sql` | drops `run_totals` and takes an edge out of the guard, on a copy written at the time |
+| `0074_rejected_can_requeue.sql` | restores the 0073 guard from the repo, not the one running |
+
+`supabase/rollbacks/destructive/` holds the rollbacks that drop a table with real rows in it, and
+`scripts/rollback-guard.mjs` (run by `npm run check`) fails if one of them loses its warning line or if
+the guard is asked to run one without an explicit confirmation.
+
 ### Where the repo is behind the database
 
 These functions are defined more than once in `supabase/migrations`, and the live definition is newer

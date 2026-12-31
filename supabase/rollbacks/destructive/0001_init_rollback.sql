@@ -1,3 +1,8 @@
+-- DESTRUCTIVE: drops audit_log which holds real rows. Not for routine rollback. Requires a backup and an explicit decision.
+--
+-- It lives in `destructive/` on purpose: the folder is the warning. `scripts/rollback-guard.mjs`
+-- refuses to run it without --i-know-this-deletes-data, and `npm run check` fails if this line
+-- goes missing.
 drop trigger if exists on_auth_user_created on auth.users;
 drop function if exists handle_new_user();
 drop function if exists bb_write(uuid,text,text,text,jsonb,claim_tag,text,confidence_level,text,text);
