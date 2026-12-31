@@ -9,12 +9,13 @@
 //
 // Zero is the default a merchant starts with: a shop whose price already includes delivery keeps every
 // governorate at «مجاني» and never opens this screen again.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, Field, Input, PageHeader } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, Field, Input, PageHeader, Select } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
+import { pickStore, type StoreRow } from "@/lib/store/store-options";
 
 const GOVERNORATES = [
   "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
@@ -24,7 +25,7 @@ const GOVERNORATES = [
 ];
 
 type Body = { slug?: string; options?: { shipping?: Record<string, number>; shippingRules?: { freeOver?: number | null; codFee?: number | null }; deliveryDays?: number | null; [key: string]: unknown }; [key: string]: unknown };
-type Page = { id: string; headline: string | null; body?: Body; workspace_id?: string | null };
+type Page = { id: string; headline: string | null; body?: Body; workspace_id?: string | null; slug?: string | null };
 
 const FIELD: CSSProperties = { minWidth: 0, width: 74, boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "7px 8px", fontSize: 13, textAlign: "center", background: "var(--surface-sunken)", fontVariantNumeric: "tabular-nums" };
 const CHIP: CSSProperties = { border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
@@ -48,61 +49,77 @@ export default function ShippingPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The shops this account can set shipping for, and which one is being edited. The screen used to take the
+  // newest page that carried rates, fall back to whichever page came back first, and write the rates there,
+  // so a second shop was never the row being edited and the screen never said so — the pixel card's defect.
+  const [stores, setStores] = useState<StoreRow[]>([]);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [pickNote, setPickNote] = useState<string | null>(null);
 
-  useEffect(() => {
-    void (async () => {
-      // The newest page is not always the one carrying rates: a page published without shipping
-      // options would make the screen say «صفر محافظة بسعر» while an older page has them all. Read a
-      // few and edit the one that actually carries rates, naming it.
-      const read = await supabase()
-        .from("landing_pages")
-        .select("id,headline,body,workspace_id")
-        .order("created_at", { ascending: false })
-        // Enough to reach the published store page: it is not always among the newest few, and a screen
-        // that edits a draft would change a number nobody is charged.
-        .limit(60);
-      if (read.error) {
-        setError(humanError(read.error));
-        setState("error");
-        return;
-      }
-      const pages = (read.data ?? []) as Page[];
-      // Only a page that has a slug is a page a customer can reach: a generated draft carrying rates is
-      // not the storefront, and editing it would change a number nobody is charged while the real page
-      // kept the old one. So the screen edits the newest page that both has rates and is live.
-      const withRates = pages.find((row) => Boolean(row.body?.slug) && Object.values(row.body?.options?.shipping ?? {}).some((value) => Number.isFinite(value)));
-      const chosen = withRates ?? pages[0] ?? null;
-      setPage(chosen);
-      // الأسعار بتتقرا من جدول `shipping_rates` — نفس الجدول اللي الكاشير بيحسب منه. قبل كده كانت
-      // الشاشة بتقرا نسخة الصفحة (٣ محافظات) والكاشير بيحسب من الجدول (٢٧)، فأوردر أسوان اتحصّل ١٢٠
-      // والتاجر شايف «بدون سعر». النسخة اللي في الصفحة بتفضل مرآة للعرض بس، مش مصدر.
-      let shipping: Record<string, number> = {};
-      const wsId = chosen?.workspace_id ?? null;
-      if (wsId) {
-        const rates = await supabase().from("shipping_rates").select("governorate,price").eq("workspace_id", wsId);
-        if (!rates.error) {
-          for (const row of (rates.data ?? []) as Array<{ governorate: string; price: number | string }>) {
-            const value = Number(row.price);
-            if (Number.isFinite(value)) shipping[row.governorate] = value;
-          }
+  const load = useCallback(async (id: string | null) => {
+    // A shop is a page with a slug: the newest page is not always the one carrying rates, and a generated
+    // draft carrying rates is not a storefront — editing it would change a number nobody is charged.
+    const read = await supabase()
+      .from("landing_pages")
+      .select("id,headline,body,workspace_id,slug:body->>slug")
+      .not("body->>slug", "is", null)
+      .order("created_at", { ascending: false })
+      // Every published shop, not the newest few: a second shop is a shop a customer can reach, and it is
+      // the one the merchant came to this screen to edit.
+      .limit(60);
+    if (read.error) {
+      setError(humanError(read.error));
+      setState("error");
+      return;
+    }
+    const rows = ((read.data ?? []) as Page[]).filter((row) => Boolean(row.body?.slug));
+    const shops: StoreRow[] = rows.map((row) => ({ id: row.id, slug: String(row.body?.slug ?? ""), body: row.body as unknown as Record<string, unknown> }));
+    setStores(shops);
+    // One shop chooses itself; more than one and nothing chosen is a question, not a guess.
+    const pick = pickStore(shops, id);
+    if (!pick.ok) {
+      setPage(null);
+      setPickNote(pick.code === "choose_store" ? "عندك أكتر من متجر منشور — اختاري المتجر اللي بتعدّلي شحنه من القايمة فوق. القيم اللي تحت هتبقى قيمه، والحفظ بيروح عليه لوحده." : null);
+      setState("ready");
+      return;
+    }
+    setPickNote(null);
+    setChosenId(pick.row.id);
+    const chosen = rows.find((row) => row.id === pick.row.id) ?? null;
+    setPage(chosen);
+    // الأسعار بتتقرا من جدول `shipping_rates` — نفس الجدول اللي الكاشير بيحسب منه. قبل كده كانت
+    // الشاشة بتقرا نسخة الصفحة (٣ محافظات) والكاشير بيحسب من الجدول (٢٧)، فأوردر أسوان اتحصّل ١٢٠
+    // والتاجر شايف «بدون سعر». النسخة اللي في الصفحة بتفضل مرآة للعرض بس، مش مصدر.
+    let shipping: Record<string, number> = {};
+    const wsId = chosen?.workspace_id ?? null;
+    if (wsId) {
+      const rates = await supabase().from("shipping_rates").select("governorate,price").eq("workspace_id", wsId);
+      if (!rates.error) {
+        for (const row of (rates.data ?? []) as Array<{ governorate: string; price: number | string }>) {
+          const value = Number(row.price);
+          if (Number.isFinite(value)) shipping[row.governorate] = value;
         }
       }
-      // A workspace whose table is still empty falls back to the page's own copy, so the screen is not
-      // blank for a shop that has not been migrated yet.
-      if (!Object.keys(shipping).length) shipping = (chosen?.body?.options?.shipping ?? {}) as Record<string, number>;
-      const storedRules = chosen?.body?.options?.shippingRules ?? {};
-      setFreeOver(storedRules.freeOver === null || storedRules.freeOver === undefined ? "" : String(storedRules.freeOver));
-      setCodFee(storedRules.codFee === null || storedRules.codFee === undefined ? "" : String(storedRules.codFee));
-      setDraft(Object.fromEntries(GOVERNORATES.map((gov) => [gov, shipping[gov] === undefined ? "" : String(shipping[gov])])));
+    }
+    // A workspace whose table is still empty falls back to the page's own copy, so the screen is not
+    // blank for a shop that has not been migrated yet.
+    if (!Object.keys(shipping).length) shipping = (chosen?.body?.options?.shipping ?? {}) as Record<string, number>;
+    const storedRules = chosen?.body?.options?.shippingRules ?? {};
+    setFreeOver(storedRules.freeOver === null || storedRules.freeOver === undefined ? "" : String(storedRules.freeOver));
+    setCodFee(storedRules.codFee === null || storedRules.codFee === undefined ? "" : String(storedRules.codFee));
+    setDraft(Object.fromEntries(GOVERNORATES.map((gov) => [gov, shipping[gov] === undefined ? "" : String(shipping[gov])])));
     const storedDays = chosen?.body?.options?.deliveryDays;
     setDeliveryDays(storedDays === null || storedDays === undefined ? "" : String(storedDays));
-      setState("ready");
-    })().catch((caught) => {
-      // A read that threw left the screen on «بنقرا…» for ever.
+    setState("ready");
+  }, []);
+
+  useEffect(() => {
+    // A read that threw left the screen on «بنقرا…» for ever.
+    load(chosenId).catch((caught) => {
       setError(humanError(caught, "مقدرناش نقرا أسعار الشحن — جرّبي تحديث الصفحة."));
       setState("error");
     });
-  }, []);
+  }, [load, chosenId]);
 
   const filled = GOVERNORATES.filter((gov) => draft[gov] !== undefined && draft[gov] !== "");
   // «بسعر» means a price the customer actually pays. A filled box with 0 is free shipping, not a
@@ -113,7 +130,21 @@ export default function ShippingPage() {
   const missing = GOVERNORATES.length - filled.length;
 
   const save = async () => {
-    if (!page) return;
+    // More than one shop and none chosen: refuse by name rather than write the rates on whichever row the
+    // read returned first.
+    const pick = pickStore(stores, chosenId);
+    if (!pick.ok) {
+      setNote(
+        pick.code === "no_store"
+          ? "مفيش متجر منشور على المساحة دي لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول."
+          : "اختاري المتجر الأول من القايمة فوق — الحفظ بيروح على المتجر المختار بس.",
+      );
+      return;
+    }
+    if (!page) {
+      setNote("مفيش متجر منشور لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول.");
+      return;
+    }
     setBusy(true);
     setNote(null);
     const shipping: Record<string, number> = {};
@@ -169,11 +200,38 @@ export default function ShippingPage() {
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</Badge>
-          {state === "ready" ? <Badge tone="success">{priced.length} بسعر</Badge> : null}
-          {state === "ready" ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
-          {state === "ready" && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
+          {/* The counts describe one shop's rates, so they appear once there is a shop to describe. */}
+          {state === "ready" && page ? <Badge tone="success">{priced.length} بسعر</Badge> : null}
+          {state === "ready" && page ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
+          {state === "ready" && page && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
         </div>
 
+        {/* Two shops and no choice: the screen asks instead of writing the rates on whichever row came back
+            first. One shop needs no click. */}
+        {state === "ready" && stores.length > 1 ? (
+          <Card title="المتجر اللي بتعدّلي شحنه">
+            <Select
+              label="المتجر"
+              value={chosenId ?? ""}
+              onChange={(value) => setChosenId(value || null)}
+              options={[{ value: "", label: "اختاري المتجر" }, ...stores.map((row) => ({ value: row.id, label: `/s/${row.slug}` }))]}
+              help="الأسعار بتتحفظ على مساحة العمل بتاعة المتجر المختار، والقيم تحت هتبقى قيمه."
+            />
+          </Card>
+        ) : null}
+
+        {/* A failed read and a refused save are shown whatever the state: a banner that only renders when a
+            shop is chosen disappears in exactly the case where nothing is. */}
+        {state === "error" ? <Banner tone="error" title="قراية الأسعار فشلت">{error}</Banner> : null}
+        {note ? <Banner tone={note.includes("فشل") || note.includes("مش رقم") ? "error" : "success"} onClose={() => setNote("")}>{note}</Banner> : null}
+
+        {state === "ready" && !page ? (
+          <Banner tone="info" title={pickNote ? "اختاري المتجر الأول" : "مفيش متجر منشور لسه"}>
+            {pickNote ?? "أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول، وبعدها الشاشة دي هتفتح على محافظاتها."}
+          </Banner>
+        ) : null}
+
+        {page ? (<>
         <Card title="قاعدتين على كل الأوردرات">
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <Field label="شحن مجاني فوق مبلغ" help="بالجنيه، على مجموع المنتجات قبل الشحن. فاضي = مفيش شحن مجاني.">
@@ -196,9 +254,6 @@ export default function ShippingPage() {
         <Banner tone="info" title="0 ج = شحن مجاني">
           اكتبي السعر بالجنيه في الخانة اللي جنب اسم المحافظة، أو دوسي <strong>مجاني</strong>. سيبيها <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
         </Banner>
-
-        {state === "error" ? <Banner tone="error" title="قراية الأسعار فشلت">{error}</Banner> : null}
-        {note ? <Banner tone={note.includes("فشل") || note.includes("مش رقم") ? "error" : "success"} onClose={() => setNote("")}>{note}</Banner> : null}
 
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "var(--space-2)" }}>
           {GOVERNORATES.map((gov) => {
@@ -233,6 +288,7 @@ export default function ShippingPage() {
             );
           })}
         </ul>
+        </>) : null}
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <span data-ship-save>
@@ -240,13 +296,7 @@ export default function ShippingPage() {
                 says nothing. It stays pressable, and it explains what is missing. */}
             <Button
               loading={busy}
-              onClick={() => {
-                if (!page) {
-                  setNote("مفيش صفحة متجر منشورة لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول.");
-                  return;
-                }
-                void save();
-              }}
+              onClick={() => void save()}
             >
               حفظ أسعار الشحن
             </Button>
