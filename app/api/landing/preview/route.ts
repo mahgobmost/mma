@@ -239,13 +239,15 @@ export async function GET(request: Request) {
   // found» in English told the merchant nothing about what to do. The sentence names the next step.
   if (!body?.slots) {
     return new Response("الصفحة دي مش متولّدة من المحرر — مفيش نسخة تتفرج عليها. اعمل صفحة لاندنج من المحرر الأول، وبعدها القوالب هتفتح.", {
-      status: 404,
+      // 409, not 404: the page is there, it is the source that is missing. A 404 reads as «the link is
+      // wrong», and the merchant goes looking for a link that was never the problem.
+      status: 409,
       headers: { "content-type": "text/plain; charset=utf-8" },
     });
   }
   if (!body?.facts) {
     return new Response("الصفحة دي مالهاش أرقام مسجّلة (السعر والمواصفات) — اكتبها في البراند برين الأول، وبعدها المعاينة تفتح.", {
-      status: 404,
+      status: 409,
       headers: { "content-type": "text/plain; charset=utf-8" },
     });
   }

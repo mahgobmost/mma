@@ -32,6 +32,8 @@ describe("معاينة القوالب", () => {
     const route = read("app/api/landing/preview/route.ts");
     expect(route).not.toContain('"source page not found"');
     expect(route).toContain("اعمل صفحة لاندنج من المحرر الأول");
+    // The page exists; the source is what is missing. 404 says «اللينك غلط» and sends her hunting a link.
+    expect(route).toContain("status: 409");
     expect(route).toContain("مالهاش أرقام مسجّلة");
   });
 
