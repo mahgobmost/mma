@@ -113,8 +113,8 @@ function ReportView() {
     <div className="flex min-h-screen flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
         <div className="flex items-center gap-3">
-          <Link href={`/run/?id=${projectId}`} className="text-sm text-muted">رجوع للتشغيل</Link>
-          <Link href={`/project/?id=${projectId}`} className="text-sm text-muted">البراند برين</Link>
+          <Link href={`/outputs/?id=${projectId}`} className="text-sm text-muted">رجوع للمخرجات</Link>
+          <Link href={`/project/?id=${projectId}`} className="text-sm text-muted">المشروع</Link>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => frame.current?.contentWindow?.print()} disabled={!html} className="btn btn-quiet">طباعة / حفظ PDF</button>

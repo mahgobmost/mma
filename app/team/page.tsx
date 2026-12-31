@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTeamRole } from "@/lib/auth/role";
 import { WorkspaceMembers } from "@/components/workspace-members";
+import { TeamInvites } from "@/components/team-invites";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -105,6 +106,8 @@ function TeamPage() {
 
         <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
           {workspaceId ? <WorkspaceMembers workspaceId={workspaceId} /> : null}
+          {/* الدعوات كانت شاشة لوحدها ومحدش بيرندرها: مفيش زرار دعوة في /team أصلًا. */}
+          {workspaceId ? <TeamInvites workspaceId={workspaceId} /> : null}
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
           {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 
