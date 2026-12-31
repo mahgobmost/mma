@@ -80,17 +80,34 @@ export async function POST(request: Request) {
   }
 
   if (action === "block") {
-    const write = await sb.from("blocked_phones").upsert(
-      {
-        workspace_id: order.workspace_id,
-        phone,
-        reason: reason || null,
-        source_order_id: orderId,
-        blocked_by: userId,
-      },
-      { onConflict: "workspace_id,phone", ignoreDuplicates: true },
-    );
+    const write = await sb
+      .from("blocked_phones")
+      .upsert(
+        {
+          workspace_id: order.workspace_id,
+          phone,
+          reason: reason || null,
+          source_order_id: orderId,
+          blocked_by: userId,
+        },
+        { onConflict: "workspace_id,phone", ignoreDuplicates: true },
+      )
+      // Read back: ignoreDuplicates answers with no row both when the number was already blocked and
+      // when the write was refused, so "blocked" has to be proven by a row that is really there.
+      .select("phone");
     if (write.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: write.error.message }, { status: 400 });
+    if (!write.data || write.data.length === 0) {
+      const already = await sb
+        .from("blocked_phones")
+        .select("phone")
+        .eq("workspace_id", order.workspace_id)
+        .eq("phone", phone)
+        .maybeSingle();
+      if (already.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: already.error.message }, { status: 400 });
+      if (!already.data) {
+        return NextResponse.json({ ok: false, code: "block_refused", message: "الحظر ماتسجلش — مش من حقك تحظر الرقم ده." }, { status: 403 });
+      }
+    }
     return NextResponse.json({ ok: true, action, blocked: true, phone, cancelledOrder: false, deletedOrder: false });
   }
 
