@@ -130,7 +130,7 @@ function OnboardingPage() {
     const q = state.projectId ? `?id=${state.projectId}` : "";
     return [
       { key: "project", title: "أنشئ مشروع", done: state.projects > 0, detail: state.projects > 0 ? `${state.projects} مشروع` : "مفيش مشروع لسه", href: "/projects" },
-      { key: "brain", title: "املأ البراند برين", done: state.filled >= 20, detail: `${state.filled} من ${ALL_FIELDS.length} حقل`, href: `/brand/${q}` },
+      { key: "brain", title: "املأ البراند برين", done: state.filled >= 20, detail: `${state.filled} من ${ALL_FIELDS.length} حقل`, href: `/project${q}` },
       { key: "plan", title: "اعتمد خطة المشروع", done: state.plan, detail: state.plan ? "فيه خطة معتمدة" : "مفيش خطة معتمدة", href: `/plan/${q}` },
       { key: "run", title: "شغّل السلسلة", done: state.runs > 0, detail: state.runs > 0 ? `${state.runs} تشغيلة` : "مفيش تشغيل", href: `/run/${q}` },
       { key: "outputs", title: "راجع المخرجات", done: state.outputs > 0, detail: `${state.outputs} مخرج مرحلـة`, href: `/outputs/${q}` },

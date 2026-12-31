@@ -82,7 +82,9 @@ function NewProjectPage() {
         setNote(project.error ? humanError(project.error) : "المشروع ماتعملش.");
         return;
       }
-      router.push(`/brand/?id=${(project.data as { id: string }).id}`);
+      // The screen that reads the project back is `/project`, and there has never been an `/brand`:
+      // a merchant finished her first project and landed on a 404.
+      router.push(`/project?id=${(project.data as { id: string }).id}`);
     } finally {
       setBusy(false);
     }
