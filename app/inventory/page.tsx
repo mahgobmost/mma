@@ -102,15 +102,20 @@ export default function InventoryPage() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ productId, variantId, delta: value, reason }),
     });
-    const data = (await response.json()) as { ok?: boolean; message?: string; warning?: string };
+    const data = (await response.json()) as { ok?: boolean; message?: string; oldStock?: number | null; newStock?: number };
     setBusy(false);
     if (!response.ok || data.ok !== true) {
       setNote({ tone: "error", text: data.message ?? humanWriteError({ message: "التعديل اترفض." }) });
       return;
     }
+    // The two numbers come back from the function itself: the count before and after, not a guess made by
+    // adding the difference to whatever the screen last read.
     setNote({
       tone: "success",
-      text: data.warning ? `الكمية اتعدلت، بس الحركة ماتسجلتش: ${data.message ?? ""}` : "الكمية اتعدلت والحركة اتسجلت.",
+      text:
+        typeof data.newStock === "number"
+          ? `الستوك بقى ${data.newStock} بدل ${data.oldStock ?? "—"}، والحركة اتسجلت في الدفتر.`
+          : "الكمية اتعدلت والحركة اتسجلت.",
     });
     setEditing(null);
     setDelta("");
