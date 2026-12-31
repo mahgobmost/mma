@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { auditRow, deletionRow, versionRow } from "../../../lib/audit/events";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanError, humanWriteError } from "../../../lib/ui/error-text";
+import { activeWorkspaceFor } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 
@@ -50,8 +51,14 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const { data: project } = await sb.from("projects").select("workspace_id,organization_id").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (!project) return NextResponse.json({ ok: false, code: "no_project" }, { status: 409 });
+  // Which workspace, and therefore which project. This read had no workspace filter at all: it took the
+  // newest project of any workspace the caller belongs to and then wrote the agent into it — a write in
+  // another client's workspace on an agency account, not just a wrong list.
+  const workspace = await activeWorkspaceFor(request, sb);
+  if (workspace.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: "مقدرناش نقرا مساحة العمل — جرّب تحديث الصفحة." }, { status: 400 });
+  if (!workspace.id) return NextResponse.json({ ok: false, code: "no_workspace", message: "حسابك مش مربوط بمساحة عمل." }, { status: 409 });
+  const { data: project } = await sb.from("projects").select("workspace_id,organization_id").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!project) return NextResponse.json({ ok: false, code: "no_project", message: "مفيش مشروع في المساحة دي — اعمل مشروع الأول." }, { status: 409 });
   const workspaceId = (project as { workspace_id: string }).workspace_id;
   const organizationId = (project as { organization_id: string }).organization_id;
 

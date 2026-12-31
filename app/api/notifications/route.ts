@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { activeWorkspaceFor } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,17 @@ export async function GET(request: Request) {
   if (me.error || !me.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
   const userId = me.data.user.id;
 
+  // The workspace first, the limit second. Without the filter the fifty rows were the fifty newest of every
+  // workspace the caller belongs to: a busy workspace pushed another one's notifications off the page, so the
+  // screen said «١٠٠ إشعار» over a list that could never show them, and the rest were simply lost.
+  const workspace = await activeWorkspaceFor(request, sb);
+  if (workspace.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: "مقدرناش نقرا مساحة العمل — جرّب تحديث الصفحة." }, { status: 400 });
+  if (!workspace.id) return NextResponse.json({ ok: true, notifications: [], unread: 0, note: "حسابك مش مربوط بمساحة عمل." });
+
   const rows = await sb
     .from("notifications")
     .select("id,workspace_id,event,title,body,status,created_at")
+    .eq("workspace_id", workspace.id)
     .order("created_at", { ascending: false })
     .limit(LIMIT);
   if (rows.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(rows.error, "الإشعارات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });

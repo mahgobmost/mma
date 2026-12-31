@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { activeWorkspaceFor } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 
@@ -112,7 +113,12 @@ export async function GET(request: Request) {
   if (!projectId) {
     // No project named: the editor needs the picker before it can show anything, so answer with the
     // projects this caller may see instead of an error the screen would have to explain.
-    const list = await sb.from("projects").select("id,product_name").is("deleted_at", null).order("created_at", { ascending: false }).limit(20);
+    // The picker belongs to the workspace on screen: it listed the newest twenty projects of every workspace
+    // the caller belongs to, so another client's projects appeared in the list and pushed these out of it.
+    const workspace = await activeWorkspaceFor(request, sb);
+    if (workspace.error) return fail(400, "workspace_read_failed", "مقدرناش نقرا مساحة العمل — جرّب تحديث الصفحة.");
+    if (!workspace.id) return NextResponse.json({ ok: true, projects: [] });
+    const list = await sb.from("projects").select("id,product_name").eq("workspace_id", workspace.id).is("deleted_at", null).order("created_at", { ascending: false }).limit(20);
     if (list.error) return fail(400, "projects_read_failed", list.error.message);
     return NextResponse.json({ ok: true, projects: (list.data ?? []) as Array<{ id: string; product_name: string | null }> });
   }
