@@ -13,6 +13,7 @@ import { StatTile } from "@/components/stat-tile";
 import { supabase } from "@/lib/supabase";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { ladderLine, priceLadder } from "@/lib/profit/optimize";
+import { shownPrice, type PriceRow } from "@/lib/store/money";
 import { planExperiment, planLine } from "@/lib/growth/plan";
 import { decide, decisionLine, type Option } from "@/lib/decisions/engine";
 import { humanError } from "@/lib/ui/error-text";
@@ -69,9 +70,14 @@ function DecisionsPage() {
       id = remembered || ((newest.data as { id?: string } | null)?.id ?? "");
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const [orderRows, brain] = await Promise.all([
+    const [orderRows, brain, catalogRows] = await Promise.all([
       sb.from("landing_orders").select("status,total,governorate,created_at").gte("created_at", since).limit(1000),
       id ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
+      // The price ladder has to start from what the shop actually sells at. `price` in the brand brain is a
+      // suggestion the owner wrote while filling the brain, not a selling price: two suggestions of 699 and
+      // 1,299 made the average 999, and a ladder, a top ad cost and a break-even were all built on a number
+      // nobody charges.
+      sb.from("store_products").select("price,sale_price,displayed_price,active").eq("active", true).limit(1000),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
@@ -82,7 +88,9 @@ function DecisionsPage() {
       const values = rows.map((row) => number(row[key])).filter((v): v is number => v !== null);
       return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
     };
-    setNumbers({ price: avg("price"), cost: avg("cost"), shipping: avg("shipping"), return_cost: avg("return_cost") });
+    const selling = ((catalogRows.data ?? []) as PriceRow[]).map(shownPrice).filter((value): value is number => typeof value === "number" && value > 0);
+    const catalogPrice = selling.length ? selling.reduce((sum, value) => sum + value, 0) / selling.length : null;
+    setNumbers({ price: catalogPrice, cost: avg("cost"), shipping: avg("shipping"), return_cost: avg("return_cost") });
     setCatalog(rows);
     setLoading(false);
   }, []);
@@ -96,7 +104,14 @@ function DecisionsPage() {
   // screen falls back to the shop's averages and says which of the two it used.
   const unit = useMemo(() => {
     const row = catalog[picked];
-    if (!row) return { numbers, from: "average" as const, label: "متوسط البراند برين" };
+    if (!row) {
+      return {
+        numbers,
+        from: "average" as const,
+        // Named for where the number comes from. «متوسط البراند برين» was the wrong source for a price.
+        label: numbers.price === null ? "مفيش أسعار مسجّلة في الكتالوج" : "متوسط أسعار الكتالوج",
+      };
+    }
     return { numbers: productNumbers(row), from: "product" as const, label: productLabel(row, picked) };
   }, [catalog, picked, numbers]);
   const ladder = useMemo(
