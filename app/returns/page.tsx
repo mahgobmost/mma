@@ -397,6 +397,11 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
   const [lines, setLines] = useState<Array<{ productId: string; variantId: string; title: string; quantity: number; restock: boolean }>>([]);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // The shop's last orders, listed before anything is typed. The box asks for a phone or an order
+  // number, and a merchant opening a return is holding a parcel, not a phone: with only the search, the
+  // one way to start a return was to already know a number, and the search itself needed three
+  // characters — «#1» and «1» answered nothing, so the screen read as «مفيش طريقة تعمل مرتجع».
+  const [recent, setRecent] = useState<OrderHit[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -406,6 +411,19 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
         const res = await fetch("/api/returns/catalog", { headers: { authorization: `Bearer ${t}` } });
         const body = (await res.json().catch(() => ({}))) as { ok?: boolean; products?: Product[] };
         setProducts(body.products ?? []);
+        // The last ten orders of the shop this screen is working on, so a return can start by picking one.
+        const { supabase } = await import("@/lib/supabase");
+        const { listWorkspaces, pickActive, chosenWorkspace } = await import("@/lib/workspaces/active");
+        const sb = supabase();
+        const { rows: workspaces } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+        const workspaceId = pickActive(workspaces, chosenWorkspace()) ?? "";
+        const read = await sb
+          .from("landing_orders")
+          .select("id,order_no,name,phone,total,bundle,status,created_at,product_id,variant_id,quantity")
+          .eq("workspace_id", workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(10);
+        setRecent((read.error ? [] : (read.data ?? [])) as OrderHit[]);
       } catch {
         // A shop with no catalogue yet can still record a return by typing the item's name.
         setProducts([]);
@@ -437,6 +455,31 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     }, 350);
     return () => clearTimeout(timer);
   }, [query, open, picked]);
+
+  /** Take an order and fill the form from what it actually sold. */
+  async function pickOrder(hit: OrderHit) {
+    let items: NonNullable<OrderHit["items"]> = hit.items ?? [];
+    if (!items.length) {
+      // A cart order keeps its lines in `landing_order_items` and leaves the row's own product null.
+      const { supabase } = await import("@/lib/supabase");
+      const read = await supabase()
+        .from("landing_order_items")
+        .select("order_id,product_id,variant_id,name,qty")
+        .eq("order_id", hit.id);
+      items = (read.error ? [] : (read.data ?? [])) as NonNullable<OrderHit["items"]>;
+    }
+    const withItems: OrderHit = { ...hit, items };
+    setPicked(withItems);
+    setLines(
+      linesFromOrder({
+        productId: withItems.product_id,
+        variantId: withItems.variant_id,
+        quantity: withItems.quantity,
+        bundle: withItems.bundle,
+        items,
+      }),
+    );
+  }
 
   async function submit() {
     // One press, one return. The guard is for the click already in flight: `disabled` covers the button,
@@ -534,6 +577,40 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             <Input label="الأوردر" placeholder="رقم تليفون العميل أو رقم الأوردر" value={query} onChange={(value) => setQuery(value)} />
+            {/* The last orders, before anything is typed: a merchant holding a parcel should be able to
+                start from the list instead of remembering a phone number. */}
+            {!picked && query.trim().length < 3 && recent.length ? (
+              <div style={{ display: "grid", gap: 6 }}>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>آخر أوردرات المتجر — دوس على واحد يفتح المرتجع عليه، أو اكتب فوق للبحث.</span>
+                {recent.map((row) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => void pickOrder(row)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      textAlign: "start",
+                      background: "var(--surface-sunken)",
+                      border: "1px solid var(--border-hair)",
+                      borderRadius: "var(--radius-card)",
+                      padding: "9px 12px",
+                      font: "inherit",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>
+                      {row.order_no ? `#${row.order_no}` : "أوردر قديم"} · {row.name || "من غير اسم"} · {row.phone || "من غير رقم"} · {stamp(row.created_at)}
+                    </span>
+                    <span style={{ fontSize: "var(--text-13)", fontWeight: 700, color: "var(--text-primary)" }}>
+                      {row.total === null || row.total === undefined ? "مبلغ مش متسجل" : egp(row.total)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {searching ? <Skeleton height={36} /> : null}
             {!searching && query.trim().length >= 3 && hits.length === 0 ? (
               <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أوردر بالرقم ده. جرّب رقم تليفون العميل.</span>
@@ -542,21 +619,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
               <button
                 key={hit.id}
                 type="button"
-                onClick={() => {
-                  setPicked(hit);
-                  // The lines are filled from the order itself: the products and the option the customer
-                  // actually bought. Reading only `landing_orders.product_id` was the bug — every cart
-                  // order has that column null, so the form came up empty and could not be submitted.
-                  setLines(
-                    linesFromOrder({
-                      productId: hit.product_id,
-                      variantId: hit.variant_id,
-                      quantity: hit.quantity,
-                      bundle: hit.bundle,
-                      items: hit.items ?? [],
-                    }),
-                  );
-                }}
+                onClick={() => void pickOrder(hit)}
                 style={{
                   display: "flex",
                   alignItems: "center",
