@@ -9,6 +9,7 @@
 // row holds a link that opens, not a file that only this browser can see.
 import { useEffect, useRef, useState } from "react";
 import { parseMoney } from "@/lib/store/price";
+import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace } from "@/lib/workspaces/active";
@@ -55,6 +56,7 @@ export default function ProductForm({
   product,
   collections,
   hasOptions = false,
+  storeCurrency,
   onClose,
   onSaved,
 }: {
@@ -63,6 +65,8 @@ export default function ProductForm({
   collections: string[];
   /** The product has options: the count lives on them, and this form does not write it. */
   hasOptions?: boolean;
+  /** The shop's own currency. A new product is stamped with it, never with an empty value. */
+  storeCurrency?: string | null;
   onClose: () => void;
   onSaved: (saved: SavedProduct, created: boolean) => void;
 }) {
@@ -191,7 +195,23 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price: numbers.price ?? null, salePrice: numbers.salePrice ?? null, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt: numbers.lowStockAt ?? null, stock: hasOptions || !tracked ? null : numbers.stock ?? null },
+          product: {
+            name,
+            price: numbers.price ?? null,
+            salePrice: numbers.salePrice ?? null,
+            imageUrl,
+            collection,
+            active: active === "1",
+            // A currency is three Latin letters or it is nothing the database accepts
+            // (`store_products_currency_check`, `^[A-Z]{3}$`). The form sent `null` on a new product and
+            // the route filled it with «ج.م» — the insert was refused and the merchant read a banner about
+            // her data. The shop's own currency, or the pound, never an empty value.
+            currency: product?.currency ?? (isValidCurrency(storeCurrency ?? "") ? String(storeCurrency).trim().toUpperCase() : DEFAULT_CURRENCY),
+            description,
+            images,
+            lowStockAt: numbers.lowStockAt ?? null,
+            stock: hasOptions || !tracked ? null : numbers.stock ?? null,
+          },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean };

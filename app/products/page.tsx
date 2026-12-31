@@ -18,6 +18,7 @@ import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { egp } from "../../lib/store/money";
 import { parseMoney } from "@/lib/store/price";
+import { DEFAULT_CURRENCY, readStoreOptions } from "@/lib/store/store-options";
 import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
@@ -100,6 +101,10 @@ function ProductsPage() {
   // The products in the list that are sold in options: their count lives on the options, and the form
   // must not offer a second one.
   const [withOptions, setWithOptions] = useState<Set<string>>(new Set());
+  // The shop's own currency, read from the store page the way the storefront reads it. A new product used
+  // to be created with an empty currency and the route filled it with «ج.م», which the column's check
+  // (`^[A-Z]{3}$`) refuses — the product never saved and the merchant read a banner about her data.
+  const [storeCurrency, setStoreCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   const load = useCallback(async () => {
     // The filter is a query, not a filter over the page: a shop with 400 products would otherwise
@@ -124,6 +129,18 @@ function ProductsPage() {
     }
     const listed = (read.data ?? []) as Row[];
     setRows(listed);
+    // One read for the shop's currency, tolerated: without it the form still saves, in the default.
+    const storeRead = await supabase()
+      .from("landing_pages")
+      .select("body")
+      .not("body->>slug", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!storeRead.error) {
+      const body = (storeRead.data as { body?: { options?: unknown } } | null)?.body ?? null;
+      setStoreCurrency(readStoreOptions(body?.options).currency);
+    }
     // Which of these products are sold in options. The quick edit from this list opened the form without
     // it, so a product with options offered a «الكمية» field, the merchant typed a number, the route
     // dropped it (an option owns the count) and the screen said «اتعدّل» — a number that was never saved.
@@ -415,6 +432,7 @@ function ProductsPage() {
         product={formTarget}
         collections={collections}
         hasOptions={formTarget ? withOptions.has(formTarget.id) : false}
+        storeCurrency={storeCurrency}
         onClose={() => setFormOpen(false)}
         onSaved={(savedProduct, created) => {
           setFormOpen(false);
