@@ -126,7 +126,7 @@ function ReportView() {
         <div className="m-4 grid gap-2 border px-4 py-3 text-sm" style={{ borderColor: "var(--border-hair)", borderRadius: "var(--radius-card)", background: "var(--surface-card)", color: "var(--text-secondary)" }}>
           <strong style={{ color: "var(--text-primary)" }}>مفيش تقرير للمشروع ده لسه</strong>
           <span>التقرير بيتكتب بعد ما مرحلة تخلص في التشغيل. افتحي التشغيل، شغّلي المرحلة، وارجعي هنا — الصفحة دي بتقرا آخر تقرير اتحفظ.</span>
-          <Link href={`/run/?id=${projectId}`} className="btn btn-quiet" style={{ justifySelf: "start", textDecoration: "none" }}>افتحي التشغيل</Link>
+          <Link href={`/outputs/?id=${projectId}`} className="btn btn-quiet" style={{ justifySelf: "start", textDecoration: "none" }}>افتحي المخرجات</Link>
         </div>
       ) : null}
       {html && (

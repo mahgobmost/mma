@@ -108,7 +108,7 @@ function Landing() {
             {error}
             {needsBrain ? (
               <div style={{ marginTop: 8 }}>
-                <Link href={`/brand/?id=${projectId}`} style={{ color: "var(--accent-text)", fontWeight: 700 }}>
+                <Link href={`/project/?id=${projectId}`} style={{ color: "var(--accent-text)", fontWeight: 700 }}>
                   افتح البراند برين
                 </Link>
               </div>

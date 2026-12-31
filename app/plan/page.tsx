@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { buildPlan, goalFieldLabels, planErrors, type Plan, type PlanGoal } from "@/lib/plan/plan";
+import { buildPlan, goalFieldLabels, planErrors, planMoney, type Plan, type PlanGoal } from "@/lib/plan/plan";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
@@ -78,6 +78,7 @@ function PlanPage() {
     [goal, filled, saved],
   );
   const problems = useMemo(() => planErrors(plan), [plan]);
+  const money = useMemo(() => planMoney(goal), [goal]);
 
   const save = async (status: "draft" | "approved") => {
     if (!projectId) return;
@@ -144,10 +145,10 @@ function PlanPage() {
               {projectId ? (
                 <>
                   <Link
-                    href={`/run/?id=${projectId}`}
+                    href={`/outputs/?id=${projectId}`}
                     style={{ display: "inline-flex", alignItems: "center", minHeight: 40, padding: "0 14px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-sm)", fontWeight: 600, textDecoration: "none" }}
                   >
-                    افتح التشغيل
+                    افتح المخرجات
                   </Link>
                   <Button kind="secondary" onClick={() => void save("draft")} loading={busy}>احفظ مسودة</Button>
                   <Button onClick={() => void save("approved")} loading={busy}>اعتمد الخطة</Button>
@@ -209,7 +210,43 @@ function PlanPage() {
                 </p>
               </Card>
 
-              <Card title="2) تقسيم الهدف" description="خمس مراحل، وكل مرحلة بتقول إيه اللي محتاجاه من البراند برين قبل ما تشتغل.">
+              <Card
+                title="2) أرقام الخطة"
+                description="الإيراد والتكلفة والربح من أرقامك انت. اللي مابتكتبهوش بيفضل فاضي — مفيش رقم بيتخمن من شاشة تانية."
+              >
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", minWidth: 0 }}>
+                  <Input label="سعر البيع للوحدة (ج.م)" value={goal.price ?? ""} onChange={(next) => setGoal((current) => ({ ...current, price: next }))} placeholder="450" />
+                  <Input label="تكلفة الوحدة (ج.م)" value={goal.unit_cost ?? ""} onChange={(next) => setGoal((current) => ({ ...current, unit_cost: next }))} placeholder="180" />
+                  <Input label="عدد الأوردرات المتوقع" value={goal.expected_orders ?? ""} onChange={(next) => setGoal((current) => ({ ...current, expected_orders: next }))} placeholder="300" />
+                  <Input label="ميزانية الإعلان (ج.م)" value={goal.ad_budget ?? ""} onChange={(next) => setGoal((current) => ({ ...current, ad_budget: next }))} placeholder="15000" />
+                </div>
+                <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
+                  {[
+                    { label: "الإيراد", value: money.revenue, tone: "var(--text-primary)" },
+                    { label: "تكلفة البضاعة", value: money.goods, tone: "var(--text-secondary)" },
+                    { label: "الإعلان", value: money.ads, tone: "var(--text-secondary)" },
+                    { label: "الربح", value: money.profit, tone: money.profit !== null && money.profit < 0 ? "var(--danger-line)" : "var(--success)" },
+                  ].map((row) => (
+                    <div key={row.label} style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3)", minWidth: 0 }}>
+                      <p style={{ ...mutedLine, margin: 0 }}>{row.label}</p>
+                      <p style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: row.tone, fontVariantNumeric: "tabular-nums" }}>
+                        {row.value === null ? "—" : `${toArabicDigits(row.value.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م`}
+                      </p>
+                    </div>
+                  ))}
+                  <div style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3)", minWidth: 0 }}>
+                    <p style={{ ...mutedLine, margin: 0 }}>هامش الربح</p>
+                    <p style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+                      {money.margin === null ? "—" : `${toArabicDigits(String(money.margin))}%`}
+                    </p>
+                  </div>
+                </div>
+                {money.missing.length > 0 ? (
+                  <p style={{ ...mutedLine, marginTop: "var(--space-3)" }}>{`عشان يطلع الرقم كامل، ناقص: ${money.missing.join(" · ")}`}</p>
+                ) : null}
+              </Card>
+
+              <Card title="3) تقسيم الهدف" description="خمس مراحل، وكل مرحلة بتقول إيه اللي محتاجاه من البراند برين قبل ما تشتغل.">
                 <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
                   {plan.phases.map((phase, index) => (
                     <div key={phase.key} style={{ display: "grid", gap: 6, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3) var(--space-4)", minWidth: 0 }}>

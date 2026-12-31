@@ -108,7 +108,7 @@ function ProjectsPage() {
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <Link href={`/brand/?id=${project.id}`} style={linkSkin}>البراند برين</Link>
+                    <Link href={`/project/?id=${project.id}`} style={linkSkin}>المشروع</Link>
                     <Link href={`/landing/?id=${project.id}`} style={linkSkin}>اللاندنج</Link>
                     <Link href="/pages" style={linkSkin}>المحرر</Link>
                   </div>

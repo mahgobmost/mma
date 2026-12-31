@@ -34,6 +34,9 @@ function Plugins() {
 
   const load = useCallback(async () => {
     const sb = supabase();
+    // The built-in connectors are rows, not a drawing: if the table is empty the screen has nothing
+    // to show and looks broken. Seeding is idempotent and never switches anything on.
+    await sb.rpc("plugins_seed_builtin");
     const [p, r] = await Promise.all([
       sb.from("plugins").select("id,key,name,kind,description,enabled,is_builtin,config").is("deleted_at", null).order("created_at"),
       sb.from("plugin_runs").select("id,plugin_id,ok,duration_ms,error_text,created_at").order("created_at", { ascending: false }).limit(20),

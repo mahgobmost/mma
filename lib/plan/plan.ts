@@ -74,7 +74,47 @@ export type PlanGoal = {
   success_metric: string;
   deadline: string;
   priority: "low" | "normal" | "high";
+  // The money behind the plan. Not required to approve a plan: a plan can be written before the
+  // price is set. Empty stays empty — nothing here is guessed from another screen.
+  price?: string;
+  unit_cost?: string;
+  expected_orders?: string;
+  ad_budget?: string;
 };
+
+/** What the plan is worth if it hits its own numbers, worked out from what the user typed. */
+export type PlanMoney = {
+  revenue: number | null;
+  goods: number | null;
+  ads: number | null;
+  profit: number | null;
+  margin: number | null;
+  /** The fields that are still empty, by their label, so the screen can name them. */
+  missing: string[];
+};
+
+function amount(value: string | undefined): number | null {
+  const text = (value ?? "").trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  if (!text) return null;
+  const n = Number(text.replace(/[,٬\s]/g, ""));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+export function planMoney(goal: Partial<PlanGoal>): PlanMoney {
+  const price = amount(goal.price);
+  const unitCost = amount(goal.unit_cost);
+  const orders = amount(goal.expected_orders);
+  const ads = amount(goal.ad_budget);
+  const missing: string[] = [];
+  if (price === null) missing.push("سعر البيع");
+  if (unitCost === null) missing.push("تكلفة الوحدة");
+  if (orders === null) missing.push("عدد الأوردرات المتوقع");
+  const revenue = price !== null && orders !== null ? price * orders : null;
+  const goods = unitCost !== null && orders !== null ? unitCost * orders : null;
+  const profit = revenue !== null && goods !== null ? revenue - goods - (ads ?? 0) : null;
+  const margin = profit !== null && revenue ? Math.round((profit / revenue) * 1000) / 10 : null;
+  return { revenue, goods, ads, profit, margin, missing };
+}
 
 export type PlanPhase = { key: PhaseKey; title: string; stages: string[]; titles: string[]; blocked_by: string[] };
 

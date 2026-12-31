@@ -11,6 +11,7 @@ import {
   parallelGroups,
   phaseOf,
   planErrors,
+  planMoney,
   stageDepths,
 } from "./plan";
 import { STAGE_ORDER, STAGE_READS } from "../runs/dependencies";
@@ -146,5 +147,31 @@ describe("nothing is invented", () => {
   it("keeps missing knowledge a set, not a repeat", () => {
     const missing = missingKnowledge(["a", "b", "a"], ["b"]);
     expect(missing).toEqual(["a"]);
+  });
+});
+
+describe("planMoney", () => {
+  it("works out revenue, cost and profit from what the user typed", () => {
+    const m = planMoney({ price: "450", unit_cost: "180", expected_orders: "300", ad_budget: "15000" });
+    expect(m.revenue).toBe(135000);
+    expect(m.goods).toBe(54000);
+    expect(m.profit).toBe(66000);
+    expect(m.margin).toBeCloseTo(48.9, 1);
+    expect(m.missing).toEqual([]);
+  });
+
+  it("leaves a figure empty when its input is empty instead of guessing", () => {
+    const m = planMoney({ price: "450" });
+    expect(m.revenue).toBeNull();
+    expect(m.profit).toBeNull();
+    expect(m.missing).toEqual(["تكلفة الوحدة", "عدد الأوردرات المتوقع"]);
+  });
+
+  it("treats a missing ad budget as zero rather than as an unknown", () => {
+    expect(planMoney({ price: "100", unit_cost: "40", expected_orders: "10" }).profit).toBe(600);
+  });
+
+  it("shows a loss as a loss", () => {
+    expect(planMoney({ price: "100", unit_cost: "90", expected_orders: "10", ad_budget: "500" }).profit).toBe(-400);
   });
 });
