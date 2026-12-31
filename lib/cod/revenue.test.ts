@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { collectedRevenue, isLostStatus, placedRevenue } from "./revenue";
+import {
+  collectedAmountOf,
+  collectedRevenue,
+  isCollectedStatus,
+  isLostStatus,
+  moneyWhereOf,
+  netOfRefunds,
+  placedRevenue,
+  refundedSum,
+  splitMoney,
+} from "./revenue";
 
 const orders = [
   { status: "new", total: 1000 },
@@ -35,5 +45,119 @@ describe("two revenues, two sums", () => {
     expect(isLostStatus("Delivered")).toBe(false);
     const withReturnedShipment = [...orders, { status: "shipment_returned", total: 500 }];
     expect(placedRevenue(withReturnedShipment).value).toBe(4000);
+  });
+});
+
+// The bug this guards: three screens each kept their own list of statuses, and none of the lists
+// carried «ملغى» (alef maqsura) or `canceled` (one l). A row written either way was a sale on every
+// screen at once — a cancelled order counted as revenue, and nobody could see it in the total.
+describe("one definition of «ملغي», whatever spelling the row used", () => {
+  it("knows the spellings the rows actually carry", () => {
+    for (const spelling of ["cancelled", "canceled", "ملغي", "ملغى", "Cancelled", " cancelled "]) {
+      expect(isLostStatus(spelling), spelling).toBe(true);
+      expect(moneyWhereOf(spelling), spelling).toBe("lost");
+    }
+  });
+
+  it("counts a return and a refusal as lost, not as a sale", () => {
+    for (const spelling of ["returned", "shipment_returned", "refused", "مرتجع", "مرفوض"]) {
+      expect(isLostStatus(spelling), spelling).toBe(true);
+    }
+  });
+
+  it("drops «ملغى» out of the placed revenue instead of adding it", () => {
+    const placed = placedRevenue([
+      { status: "new", total: 500 },
+      { status: "ملغى", total: 900 },
+      { status: "canceled", total: 900 },
+    ]);
+    expect(placed.value).toBe(500);
+    expect(placed.orders).toBe(1);
+  });
+});
+
+describe("where the money is", () => {
+  it("calls a delivered parcel collected and nothing else", () => {
+    expect(moneyWhereOf("delivered")).toBe("collected");
+    expect(moneyWhereOf("مسلّم")).toBe("collected");
+    for (const other of ["new", "confirmed", "preparing", "awaiting_shipment", "shipped", "return_requested", "returning"]) {
+      expect(moneyWhereOf(other), other).toBe("on_the_road");
+    }
+  });
+
+  it("does not call a paid order collected before it was delivered", () => {
+    // The reconciliation screen used to read `payment_status = paid` as money in the drawer, so an
+    // order that was still `new` sat in «اتحصّل» and the screen reconciled itself against a number
+    // that had never arrived.
+    const split = splitMoney([
+      { status: "new", total: 700, payment_status: "paid" },
+      { status: "delivered", total: 300, payment_status: "paid" },
+    ]);
+    expect(split.collected.count).toBe(1);
+    expect(split.collected.amount).toBe(300);
+    expect(split.onTheRoad.amount).toBe(700);
+    // ...and it is named, so the merchant can see the cash the delivery status does not explain.
+    expect(split.paidNotDelivered).toEqual({ count: 1, amount: 700 });
+  });
+
+  it("puts every order in exactly one box, so the boxes add up to the orders", () => {
+    const split = splitMoney([
+      { status: "new", total: 100 },
+      { status: "ملغى", total: 200 },
+      { status: "delivered", total: 300 },
+      { status: "returning", total: 400 },
+    ]);
+    expect(split.collected.amount).toBe(300);
+    expect(split.onTheRoad.amount).toBe(500);
+    expect(split.lost.amount).toBe(200);
+    expect(split.collected.count + split.onTheRoad.count + split.lost.count).toBe(4);
+    expect(split.unknownStates).toEqual([]);
+  });
+
+  it("keeps a state it has never seen in the road box and names it", () => {
+    const split = splitMoney([{ status: "حالة-من-نسخة-تانية", total: 50 }]);
+    expect(split.onTheRoad.amount).toBe(50);
+    expect(split.unknownStates).toEqual(["حالة-من-نسخة-تانية"]);
+  });
+});
+
+describe("the cash that was actually handed over", () => {
+  it("prefers the recorded collection over the order's own total", () => {
+    expect(collectedAmountOf({ status: "delivered", total: 1000, collected: 950 })).toBe(950);
+    expect(collectedAmountOf({ status: "delivered", total: 1000, collected: null })).toBe(1000);
+    expect(collectedAmountOf({ status: "delivered", total: null, collected: null })).toBeNull();
+  });
+
+  it("adds up the recorded amounts, not the invoices", () => {
+    const collected = collectedRevenue([
+      { status: "delivered", total: 1000, collected: 900 },
+      { status: "delivered", total: 1000 },
+    ]);
+    expect(collected.value).toBe(1900);
+    expect(collected.count).toBe(2);
+  });
+
+  it("only collects a delivered order", () => {
+    expect(isCollectedStatus("new")).toBe(false);
+    expect(isCollectedStatus("مسلّم")).toBe(true);
+  });
+});
+
+describe("refunds come off what was collected", () => {
+  it("counts a refund with no amount as unmeasured, never as zero", () => {
+    const refunds = refundedSum([{ amount: 150 }, { amount: null }, { amount: 50 }]);
+    expect(refunds.value).toBe(200);
+    expect(refunds.count).toBe(2);
+    expect(refunds.unmeasured).toBe(1);
+  });
+
+  it("nets the refunds off the collected money", () => {
+    expect(netOfRefunds(1000, 200)).toBe(800);
+    expect(netOfRefunds(1000, 0)).toBe(1000);
+    expect(netOfRefunds(null, 200)).toBeNull();
+  });
+
+  it("keeps piastres instead of rounding the net", () => {
+    expect(netOfRefunds(1000.55, 0.3)).toBe(1000.25);
   });
 });

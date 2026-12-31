@@ -10,13 +10,14 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
+import { isCollectedStatus, isLostStatus } from "../../../../lib/cod/revenue";
 
 export const dynamic = "force-dynamic";
 
 const PAGE = 1000;
 const MAX_PAGES = 20;
-/** A parcel that came back or was called off is not a sale. Everything else counts. */
-const LOST = new Set(["cancelled", "shipment_returned", "returned"]);
+// «ضاع/رجع» و«اتحصّل» مش معرّفين هنا: `lib/cod/revenue.ts` هو المكان الوحيد اللي بيرد على السؤال ده،
+// وكل الشاشات بتقرا منه — قايمة تانية هنا معناها رقمين مختلفين لنفس الأوردر على شاشتين.
 
 type Row = {
   id: string;
@@ -163,7 +164,7 @@ export async function GET(request: Request) {
   for (const row of rows) {
     const amount = row.total === null ? 0 : Number(row.total);
     const state = normalizeOrderState(row.status);
-    const isLost = LOST.has(state);
+    const isLost = isLostStatus(row.status);
     const payment = paymentStateOf(row.payment_status);
 
     // The status and payment tables list every order, cancellations included — that is the point of them.
@@ -188,7 +189,7 @@ export async function GET(request: Request) {
     counted += 1;
     revenue += amount;
     shipping += row.shipping === null ? 0 : Number(row.shipping);
-    if (state === "delivered") deliveredRevenue += amount;
+    if (isCollectedStatus(row.status)) deliveredRevenue += amount;
   }
 
   // The names for the products those orders point at, so the screen says «سيرم فيتامين سي» and not an id.

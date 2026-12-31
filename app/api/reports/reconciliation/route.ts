@@ -3,19 +3,20 @@
 // الشاشة مش تقرير تاني عن المبيعات؛ دي مطابقة. بتقسم أوردرات الفترة على ثلاثة صناديق (اتحصّل، لسه في
 // الطريق، ضاع/رجع) وبتشوف مجموعهم بيساوي إجمالي الأوردرات ولا لأ، وبتقارن المردودات المسجّلة في
 // `store_returns` بالكوبونات المستخدمة في `coupon_redemptions`. الفرق بيتطبع كفرق — مش بيتظبط بصفر.
+//
+// التعريفات مش هنا: «اتحصّل» و«ملغي» و«في الطريق» كلهم من `lib/cod/revenue.ts`، زي باقي الشاشات.
+// كان في الملف ده نسخة رابعة من قايمة الحالات، وكانت بتعتبر أي أوردر متدفوع محصّل حتى لو لسه `new`،
+// وبتخصم المرتجعات من ولا حاجة — فكانت الشاشة اللي المفروض تكشف الفرق هي نفسها بتحسبه غلط.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { normalizeOrderState, normalizePaymentState } from "../../../../lib/orders/parity";
+import { normalizeOrderState } from "../../../../lib/orders/parity";
+import { netOfRefunds, refundedSum, splitMoney } from "../../../../lib/cod/revenue";
 
 export const dynamic = "force-dynamic";
 
 const PAGE = 1000;
 const MAX_PAGES = 20;
-
-/** Where the parcel's money is: in the drawer, still on the road, or gone with the parcel. */
-const LOST = new Set(["cancelled", "shipment_returned", "returned"]);
-const ON_THE_ROAD = new Set(["new", "confirmed", "preparing", "awaiting_shipment", "shipped"]);
 
 type OrderRow = {
   id: string;
@@ -108,14 +109,6 @@ export async function GET(request: Request) {
   const coupons = (couponsRead.data ?? []) as Array<{ id: string; order_id: string | null; amount: number | null }>;
   const couponsAvailable = !couponsRead.error;
 
-  let collected = 0;
-  let collectedCount = 0;
-  let onTheRoad = 0;
-  let onTheRoadCount = 0;
-  let gone = 0;
-  let goneCount = 0;
-  let shippingCollected = 0;
-  const unknown: string[] = [];
   const byStatus = new Map<string, { key: string; orders: number; total: number }>();
 
   for (const order of orders) {
@@ -125,32 +118,28 @@ export async function GET(request: Request) {
     bucket.orders += 1;
     bucket.total += amount;
     byStatus.set(state, bucket);
-
-    const paid = normalizePaymentState(order.payment_status) === "paid";
-    if (LOST.has(state)) {
-      gone += amount;
-      goneCount += 1;
-    } else if (state === "delivered" || paid) {
-      collected += amount;
-      collectedCount += 1;
-      shippingCollected += order.shipping === null ? 0 : Number(order.shipping);
-    } else if (ON_THE_ROAD.has(state)) {
-      onTheRoad += amount;
-      onTheRoadCount += 1;
-    } else {
-      // A state this build does not know: counted apart so the check can fail loudly instead of the
-      // order vanishing from every bucket.
-      unknown.push(state);
-      onTheRoad += amount;
-      onTheRoadCount += 1;
-    }
   }
 
-  const allTotal = orders.reduce((sum, order) => sum + (order.total === null ? 0 : Number(order.total)), 0);
-  const boxesTotal = collected + onTheRoad + gone;
+  // Where the money is, from the one place that answers it. An order marked paid but still `new` is
+  // in the road box, not the drawer: a payment flag is not a parcel in the customer's hands.
+  const split = splitMoney(orders);
+  const collectedGross = split.collected.amount;
+  const shippingCollected = split.collected.shipping;
+  const collectedCount = split.collected.count;
+  const onTheRoad = split.onTheRoad.amount;
+  const onTheRoadCount = split.onTheRoad.count;
+  const gone = split.lost.amount;
+  const goneCount = split.lost.count;
 
-  const refunded = returns.filter((row) => row.status === "refunded" && row.amount !== null);
-  const refundedAmount = refunded.reduce((sum, row) => sum + Number(row.amount), 0);
+  const allTotal = orders.reduce((sum, order) => sum + (order.total === null ? 0 : Number(order.total)), 0);
+  const boxesTotal = collectedGross + onTheRoad + gone;
+
+  // What was paid back in this period, whichever period the order came from: a refund is money that
+  // left the drawer now. A refunded row with no amount is counted apart, so the net below is known
+  // to be an upper bound rather than printed as exact.
+  const refundedRows = returns.filter((row) => row.status === "refunded");
+  const refunds = refundedSum(refundedRows);
+  const collectedNet = netOfRefunds(collectedGross, refunds.value);
   const pendingReturns = returns.filter((row) => row.status !== "refunded");
   const couponAmount = coupons.reduce((sum, row) => sum + (row.amount === null ? 0 : Number(row.amount)), 0);
 
@@ -169,7 +158,7 @@ export async function GET(request: Request) {
       left: boxesTotal,
       right: allTotal,
       ok: Math.abs(boxesTotal - allTotal) < 0.01,
-      note: "كل أوردر لازم يكون في صندوق واحد بالظبط: اتحصّل، أو لسه في الطريق، أو ضاع/رجع.",
+      note: "كل أوردر لازم يكون في صندوق واحد بالظبط: اتحصّل، أو لسه في الطريق، أو ضاع/رجع. الصناديق دي قيمة الأوردرات قبل خصم المردودات، والمردودات بتتخصم من «اتحصّل» في الكارت فوق.",
     },
     {
       key: "statuses",
@@ -191,8 +180,8 @@ export async function GET(request: Request) {
       key: "shipping",
       label: "الشحن المحصّل أقل من أو يساوي المحصّل",
       left: shippingCollected,
-      right: collected,
-      ok: shippingCollected <= collected + 0.01,
+      right: collectedGross,
+      ok: shippingCollected <= collectedGross + 0.01,
       note: "الشحن جزء من الإجمالي اللي اتحصّل، مش مبلغ زيادة عليه.",
     },
   ];
@@ -205,21 +194,37 @@ export async function GET(request: Request) {
     orders: {
       count: orders.length,
       total: allTotal,
-      collected: { count: collectedCount, amount: collected, shipping: shippingCollected },
+      // `amount` is what stayed in the drawer after the refunds recorded in this period; `gross` is
+      // what the delivered parcels were worth before them. Both are printed, so the merchant can see
+      // which number they are reading instead of subtracting it themselves.
+      collected: {
+        count: collectedCount,
+        amount: collectedNet,
+        gross: collectedGross,
+        refunded: refunds.value,
+        shipping: shippingCollected,
+      },
       onTheRoad: { count: onTheRoadCount, amount: onTheRoad },
       gone: { count: goneCount, amount: gone },
+      // Cash marked paid on a parcel that never arrived: it is in the road box above, and named here
+      // so nobody reads the road box as "nothing came in".
+      paidNotDelivered: split.paidNotDelivered,
     },
     byStatus: [...byStatus.values()].sort((a, b) => b.orders - a.orders),
     returns: {
       available: returnsAvailable,
       count: returns.length,
-      refundedCount: refunded.length,
-      refundedAmount,
+      // The two numbers on the card's «اتردّ منها» line are about the same rows: the ones that
+      // carry an amount. The rest are named on their own line instead of inflating the count.
+      refundedCount: refunds.count,
+      refundedAmount: refunds.value,
+      // Refunded with no amount written: the deduction above is short by this many rows.
+      refundedUnmeasured: refunds.unmeasured,
       pending: pendingReturns.length,
       returnedWithoutRecord,
     },
     coupons: { available: couponsAvailable, count: coupons.length, amount: couponAmount },
     checks,
-    unknownStates: [...new Set(unknown)],
+    unknownStates: split.unknownStates,
   });
 }

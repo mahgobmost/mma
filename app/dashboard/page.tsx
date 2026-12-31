@@ -12,6 +12,7 @@ import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSte
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
+import { isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -37,8 +38,8 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 /** The order state as one of the kit's four tones, so a badge means the same thing on every screen. */
 function toneOf(key: string): "success" | "warning" | "error" | "info" | "neutral" {
-  if (key === "confirmed" || key === "delivered") return "success";
-  if (key === "cancelled" || key === "returned" || key === "shipment_returned") return "error";
+  if (key === "confirmed" || isCollectedStatus(key)) return "success";
+  if (isLostStatus(key)) return "error";
   if (key === "new" || key === "return_requested" || key === "returning") return "warning";
   if (key === "preparing" || key === "awaiting_shipment" || key === "shipped") return "info";
   return "neutral";
@@ -140,11 +141,13 @@ export default function DashboardPage() {
     // Money is two facts, not one: what the orders were worth, and what actually came back. The card used
     // to print one figure under «الإيراد» — every order added up, cancelled and unpaid included — while
     // the COD screen said the collected money was a fraction of it. Same orders, two screens, two totals.
+    // «اتسلّم» is the one definition in `lib/cod/revenue.ts`, so a row written «مسلّم» or «تم التسليم»
+    // counts here exactly as it counts on the reports.
     const collected = orders.reduce(
-      (sum, order) => (order.status === "delivered" && typeof order.total === "number" ? sum + order.total : sum),
+      (sum, order) => (isCollectedStatus(order.status) && typeof order.total === "number" ? sum + order.total : sum),
       0,
     );
-    const collectedCount = orders.filter((order) => order.status === "delivered").length;
+    const collectedCount = orders.filter((order) => isCollectedStatus(order.status)).length;
     const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
     // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to
     // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table

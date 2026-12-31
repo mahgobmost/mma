@@ -4,6 +4,15 @@
 // delivered is money. Two screens quoting "الإيراد" over different sets is how a merchant compares
 // the board to the report and believes a change that never happened. So each sense has one function,
 // one label that says what it counts, and one note that says what it does not.
+//
+// The same rule answers the other money question — «where is this order's money?» — and it is the
+// only answer in the product. It used to be answered in four places with four lists: this file, the
+// sales report, the reconciliation screen and the dashboard each had their own set of statuses, and
+// each list was missing a different spelling. A row written «ملغى» was a cancellation to none of
+// them, so it was counted as a sale on every screen at once. One list, one normalizer, and every
+// screen reads this file.
+
+import { normalizeOrderState, normalizePaymentState } from "../orders/parity";
 
 /** What each number is called on screen. Two names for two different sums, never one for both. */
 export const REVENUE_LABELS = {
@@ -17,14 +26,52 @@ export const REVENUE_NOTES = {
   collected: "مجموع قيمة الأوردرات اللي اتسلّمت بس — الفلوس اللي دخلت فعلًا",
 } as const;
 
-/** The statuses whose money is not revenue: cancelled, came back, or refused at the door. */
-const LOST = new Set(["canceled", "cancelled", "ملغي", "مرتجع", "returned", "refused", "مرفوض", "shipment_returned"]);
+// --- where the money is ---------------------------------------------------------------------------
 
-export function isLostStatus(status: string): boolean {
-  return LOST.has(String(status ?? "").trim().toLowerCase());
+/** The one state whose money is in the drawer: the parcel arrived and was paid for. */
+const COLLECTED = new Set(["delivered"]);
+
+/** States the parcel is still moving in: no money yet, and none lost yet. */
+const ON_THE_ROAD = new Set(["new", "confirmed", "preparing", "awaiting_shipment", "shipped", "return_requested", "returning"]);
+
+/** States whose money is not revenue: cancelled, came back, or refused at the door. */
+const LOST = new Set(["cancelled", "shipment_returned", "returned"]);
+
+export type MoneyWhere = "collected" | "on_the_road" | "lost" | "unknown";
+
+/**
+ * The one answer to «where is this order's money?».
+ *
+ * Every spelling the rows already carry goes through `normalizeOrderState` first, because the rows
+ * are not consistent: `canceled`, «ملغي» and «ملغى» are the same state as `cancelled`, and
+ * `refused` and «مرفوض» are the same state as `returned`. A screen that keeps its own list has to
+ * remember all of them; this one does not, so a spelling it has never seen is normalized once and
+ * every screen agrees.
+ */
+export function moneyWhereOf(status: string | null | undefined): MoneyWhere {
+  const key = normalizeOrderState(String(status ?? "")).trim().toLowerCase();
+  if (COLLECTED.has(key)) return "collected";
+  if (ON_THE_ROAD.has(key)) return "on_the_road";
+  if (LOST.has(key)) return "lost";
+  return "unknown";
 }
 
-export type RevenueOrder = { status: string; total: number | null };
+export function isCollectedStatus(status: string | null | undefined): boolean {
+  return moneyWhereOf(status) === "collected";
+}
+
+export function isLostStatus(status: string | null | undefined): boolean {
+  return moneyWhereOf(status) === "lost";
+}
+
+// --- the two revenues ------------------------------------------------------------------------------
+
+export type RevenueOrder = {
+  status: string;
+  total: number | null;
+  /** The cash written down when it was handed over, when someone wrote it down. */
+  collected?: number | null;
+};
 
 export type RevenueSum = {
   /** Null when no order carries a usable value — a sum of nothing is not zero. */
@@ -33,9 +80,25 @@ export type RevenueSum = {
   count: number;
 };
 
-function sumTotals(orders: RevenueOrder[]): RevenueSum {
+/**
+ * The cash one order actually brought in.
+ *
+ * The recorded collection wins over the order's own total: a courier who handed over less than the
+ * invoice (a shortfall, a discount agreed at the door) wrote the real number down, and a report that
+ * keeps quoting the invoice is quoting a hope. An order nobody recorded a collection for falls back
+ * to its total, which is the only number it has.
+ */
+export function collectedAmountOf(order: RevenueOrder): number | null {
+  if (typeof order.collected === "number" && Number.isFinite(order.collected)) return order.collected;
+  return typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
+}
+
+function sumTotals(
+  orders: RevenueOrder[],
+  pick: (order: RevenueOrder) => number | null = (order) => order.total,
+): RevenueSum {
   const totals = orders
-    .map((order) => order.total)
+    .map(pick)
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   return {
     value: totals.length ? totals.reduce((a, b) => a + b, 0) : null,
@@ -51,8 +114,8 @@ export function placedRevenue(orders: RevenueOrder[]): RevenueSum & { orders: nu
 
 /** What was actually collected: the orders that were delivered, and nothing else. */
 export function collectedRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number } {
-  const delivered = orders.filter((order) => String(order.status ?? "").trim().toLowerCase() === "delivered");
-  return { ...sumTotals(delivered), orders: delivered.length };
+  const delivered = orders.filter((order) => isCollectedStatus(order.status));
+  return { ...sumTotals(delivered, collectedAmountOf), orders: delivered.length };
 }
 
 /** What the averages are called on screen: the set they divide over is in the name. */
@@ -74,4 +137,121 @@ export function averageOrder(orders: RevenueOrder[]): { value: number | null; pr
     priced: sum.count,
     orders: live.length,
   };
+}
+
+// --- the boxes -------------------------------------------------------------------------------------
+
+export type MoneyBucket = { count: number; amount: number; shipping: number };
+
+export type MoneyOrder = RevenueOrder & {
+  shipping?: number | null;
+  payment_status?: string | null;
+};
+
+export type MoneySplit = {
+  /** In the drawer: delivered, valued at the cash that was recorded for it. */
+  collected: MoneyBucket;
+  /**
+   * Still moving. A state this build does not know lands here too, so no order disappears from the
+   * boxes; it is named in `unknownStates` so the screen can say it saw something it does not know.
+   */
+  onTheRoad: MoneyBucket;
+  /** Gone with the parcel: cancelled, returned, refused. */
+  lost: MoneyBucket;
+  /** The spellings that were not a state at all — printed, never silently filed. */
+  unknownStates: string[];
+  /**
+   * Money marked as paid on an order that was never delivered. It is not collected (a payment flag
+   * is not a parcel in the customer's hands), and it is not nothing either: it is counted here so a
+   * merchant can see the cash the delivery status does not explain.
+   */
+  paidNotDelivered: { count: number; amount: number };
+};
+
+function emptyBucket(): MoneyBucket {
+  return { count: 0, amount: 0, shipping: 0 };
+}
+
+/**
+ * Every order into exactly one box, with the money that box holds.
+ *
+ * The reconciliation screen, the sales report and the dashboard all ask this question, and they used
+ * to answer it with three different lists — which is how a cancelled order was a loss on one screen
+ * and a sale on another. The sum of the three boxes is the value of every order given to this
+ * function, so the check that says «الأوردرات = الصناديق» has something true to compare.
+ */
+export function splitMoney(orders: MoneyOrder[]): MoneySplit {
+  const split: MoneySplit = {
+    collected: emptyBucket(),
+    onTheRoad: emptyBucket(),
+    lost: emptyBucket(),
+    unknownStates: [],
+    paidNotDelivered: { count: 0, amount: 0 },
+  };
+  const unknown = new Set<string>();
+
+  for (const order of orders) {
+    const where = moneyWhereOf(order.status);
+    const total = typeof order.total === "number" && Number.isFinite(order.total) ? order.total : 0;
+    const bucket = where === "collected" ? split.collected : where === "lost" ? split.lost : split.onTheRoad;
+    bucket.count += 1;
+    if (where === "collected") {
+      bucket.amount += collectedAmountOf(order) ?? 0;
+      bucket.shipping += typeof order.shipping === "number" && Number.isFinite(order.shipping) ? order.shipping : 0;
+    } else {
+      bucket.amount += total;
+    }
+    if (where === "unknown") unknown.add(String(order.status ?? "").trim() || "—");
+    // A paid flag on a parcel that never arrived is cash the boxes cannot place. It is named, not
+    // folded into the collected box: the delivery status is what says money came in, not the flag.
+    if (where !== "collected" && normalizePaymentState(order.payment_status) === "paid") {
+      split.paidNotDelivered.count += 1;
+      split.paidNotDelivered.amount += total;
+    }
+  }
+
+  split.unknownStates = [...unknown];
+  return split;
+}
+
+// --- refunds ---------------------------------------------------------------------------------------
+
+export type RefundRow = { amount: number | null };
+
+export type RefundSum = {
+  /** What was paid back, over the rows that carry an amount. */
+  value: number;
+  /** How many refunded rows carried an amount. */
+  count: number;
+  /** Refunded rows with no amount recorded — counted, never read as zero and never dropped. */
+  unmeasured: number;
+};
+
+/**
+ * What came back to customers.
+ *
+ * A refund row with no amount is the interesting one: the money left, nobody wrote how much, and a
+ * total that quietly skips it says the merchant got back more than they did. So it is counted in
+ * `unmeasured` and the screen says the deduction is incomplete, instead of printing a total that
+ * looks exact.
+ */
+export function refundedSum(rows: RefundRow[]): RefundSum {
+  let value = 0;
+  let count = 0;
+  let unmeasured = 0;
+  for (const row of rows) {
+    if (typeof row.amount === "number" && Number.isFinite(row.amount)) {
+      value += row.amount;
+      count += 1;
+    } else {
+      unmeasured += 1;
+    }
+  }
+  return { value: Math.round(value * 100) / 100, count, unmeasured };
+}
+
+/** Collected money less what was paid back. Null stays null: a sum of nothing is not a net of zero. */
+export function netOfRefunds(collected: number | null, refunded: number): number | null {
+  if (collected === null || !Number.isFinite(collected)) return null;
+  return Math.round((collected - refunded) * 100) / 100;
 }

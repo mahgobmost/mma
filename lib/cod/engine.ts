@@ -9,6 +9,7 @@
 // module cannot support is a number it refuses to print.
 
 import { COD_STATUSES, deliveryRate, normalizeStatus, type CodStatus } from "./lifecycle";
+import { collectedAmountOf, isCollectedStatus } from "./revenue";
 
 export type CodOrder = {
   status: string;
@@ -17,6 +18,8 @@ export type CodOrder = {
   created_at: string;
   /** How many times the courier tried. Null on rows written before the column existed. */
   ship_attempts?: number | null;
+  /** The cash written down at collection, when it was written down. */
+  collected?: number | null;
 };
 
 /** The owner's own numbers, from the brand brain's product row. Null means the brain does not say. */
@@ -155,9 +158,11 @@ export function codReport(
   const returnsBase = counts.delivered + counts.returned + counts.shipment_returned;
   const returns = returnsBase > 0 ? pct(counts.returned, returnsBase) : null;
 
+  // «اتسلّم» من `lib/cod/revenue.ts`، والمبلغ هو اللي اتسجّل عند التحصيل لو حد سجّله: نفس التعريف
+  // اللي التقارير والمطابقة بيقراوا منه، فمفيش شاشة بتقول رقم والـCEO بيقول رقم تاني.
   const deliveredTotals = known
-    .filter((o) => o.normalized === "delivered")
-    .map((o) => o.total)
+    .filter((o) => isCollectedStatus(o.status))
+    .map((o) => collectedAmountOf(o))
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const deliveredRevenue = money(sum(deliveredTotals));
   // Divided by the delivered orders that carry a value, not by every delivered order: an order with
