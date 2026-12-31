@@ -12,6 +12,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { EMPTY_STORE_PATH, readStorePath, storePathDone, storeSteps } from "@/lib/onboarding/store-path";
+import { workspaceProgress } from "@/lib/onboarding/progress";
 
 type Step = { key: string; title: string; done: boolean; detail: string; href: string };
 
@@ -136,11 +137,15 @@ function OnboardingPage() {
     ];
   }, [state]);
 
-  const done = steps.filter((step) => step.done).length;
-  const percent = Math.round((done / steps.length) * 100);
   const shopSteps = useMemo(() => storeSteps(storePath), [storePath]);
   const shopDone = storePathDone(storePath);
-  const shopPercent = Math.round((shopSteps.filter((step) => step.done).length / shopSteps.length) * 100);
+  // One place computes the numbers: the overall figure counts both journeys, and each section shows its own
+  // group from the same call. The screen used to say «1 من 5 · 20%» at the top and «3 من 4» two inches lower.
+  const progress = useMemo(() => workspaceProgress(steps, shopSteps), [steps, shopSteps]);
+  const done = progress.build.done;
+  const percent = progress.build.percent;
+  const shopPercent = progress.shop.percent;
+  const overall = progress.overall;
   const brandDone = done === steps.length;
 
   return (
@@ -152,8 +157,12 @@ function OnboardingPage() {
           description="خمس خطوات من غير مشروع لأول مخرج. كل خطوة بتتحقق من صفوف حقيقية في القاعدة، مش من علامة اتأشرت."
           actions={
             <>
-              {loading ? null : <Badge tone={done === steps.length ? "success" : "neutral"}>{`${toArabicDigits(String(done))} من ${toArabicDigits(String(steps.length))} خطوات`}</Badge>}
-              {loading ? null : <Badge tone={percent >= 60 ? "info" : "neutral"}>{`${toArabicDigits(String(percent))}%`}</Badge>}
+              {loading ? null : (
+                <Badge tone={overall.done === overall.total ? "success" : "neutral"}>
+                  {`${toArabicDigits(String(overall.done))} من ${toArabicDigits(String(overall.total))} خطوة — المنتج والمتجر`}
+                </Badge>
+              )}
+              {loading ? null : <Badge tone={overall.percent >= 60 ? "info" : "neutral"}>{`${toArabicDigits(String(overall.percent))}%`}</Badge>}
             </>
           }
         />
