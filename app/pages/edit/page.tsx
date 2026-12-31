@@ -20,6 +20,7 @@ import PageTree from "@/components/studio/PageTree";
 import SectionLibrary from "@/components/studio/SectionLibrary";
 import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
+import PageImages from "@/components/studio/PageImages";
 import { COPY_LIBRARY_NOTICE, copiesForSection, copiesOf, insertCopy, mergeCopies, saveCopy, sectionsWithCopy, type SectionCopy } from "@/lib/landing/copy-library";
 import type { SectionKey } from "@/lib/landing/section-keys";
 import { mediaKindOfField } from "@/lib/landing/media";
@@ -2060,6 +2061,16 @@ export default function StudioPage() {
             </div>
           </div>
         )}
+
+        {openArea === "images" && sourceId ? (
+          <div style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 10, marginBottom: 10 }}>
+            <p style={{ fontSize: 13, fontWeight: 800, margin: "0 0 4px" }}>صور الصفحة</p>
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "0 0 8px" }}>
+              ضيف أو شيل أو رتّب، واختار الصورة الرئيسية، واكتب وصف كل صورة. النشر بيترفض من غير صورة واحدة.
+            </p>
+            <PageImages sourceId={sourceId} />
+          </div>
+        ) : null}
 
         {openArea === "identity" && (
           <div style={{ borderTop: "1px solid var(--border-hair)", paddingTop: 10, marginBottom: 10 }}>

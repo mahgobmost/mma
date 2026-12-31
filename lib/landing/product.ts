@@ -21,6 +21,12 @@ export type ProductFacts = {
    * prints one size exactly as it did before.
    */
   imageVariants?: Record<string, { "480"?: string; "800"?: string }>;
+  /**
+   * What each photo shows, keyed by its URL. It is the photo's `alt`, which is what a screen reader
+   * says and what a search engine reads, so a photo with no description of its own falls back to the
+   * product's name rather than to an empty attribute.
+   */
+  imageAlt?: Record<string, string>;
   bundles: Array<{ qty: number; price: number; label: string }>;
   trust: string[];
   specs: Array<{ label: string; value: string }>;

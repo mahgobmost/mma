@@ -31,6 +31,18 @@ describe("srcset from the page's own copies", () => {
       expect(html).toContain("https://cdn.example.com/a.webp 1600w");
     });
   }
+  it("prints the photo's own description when the merchant wrote one", () => {
+    const withAlt = { ...facts, imageAlt: { "https://cdn.example.com/a.webp": "الساعة على معصم بني" } };
+    const { html } = renderLanding(withAlt, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).toContain('alt="الساعة على معصم بني"');
+  });
+
+  it("falls back to the product name so no photo is announced as a bare image", () => {
+    const { html } = renderLanding(facts, copy, bank, { hero: "full" } as Partial<RenderOptions>);
+    expect(html).not.toContain('alt=""');
+    expect(html).toContain('alt="ساعة"');
+  });
+
   it("keeps a single source when the photo has no copies", () => {
     const { html } = renderLanding({ ...facts, imageVariants: undefined }, copy, bank, { hero: "full" } as Partial<RenderOptions>);
     expect(html).not.toContain("480w");

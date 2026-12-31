@@ -389,6 +389,9 @@ export function renderLanding(
     const base = match[1] ?? "";
     return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w"${sizes}`;
   };
+  // A photo's own description when the merchant wrote one, the product's name when she did not: an
+  // empty alt is a photo a screen reader announces as "image".
+  const altOf = (src: string): string => String(facts.imageAlt?.[src] ?? "").trim() || facts.name;
   const showRating = o.showRating !== false;
   // The upsell block is the merchant's own second product: a name, a price she states and a link.
   // Missing any of the name or a safe link means no block at all — the page never guesses what else
@@ -658,13 +661,13 @@ ${ctaLine}
         const only = tiles[0]!;
         return only.clip
           ? `<video class="hero-clip" src="${esc(only.src)}"${o.videoPoster ? ` poster="${esc(o.videoPoster)}"` : ""} muted loop playsinline autoplay preload="metadata" aria-label="${esc(facts.name)}"></video>`
-          : `<img src="${esc(only.src)}"${srcSet(only.src)} alt="${esc(facts.name)}" width="480" height="480" fetchpriority="high">`;
+          : `<img src="${esc(only.src)}"${srcSet(only.src)} alt="${esc(altOf(only.src))}" width="480" height="480" fetchpriority="high">`;
       }
       const captions = [esc(trust[0] ?? ""), esc(trust[1] ?? trust[0] ?? ""), esc(trust[2] ?? trust[1] ?? ""), esc(trust[0] ?? "")];
       const inner = (tile: { src: string; clip: boolean }, index: number, first: boolean): string =>
         tile.clip
           ? `<video src="${esc(tile.src)}"${o.videoPoster ? ` poster="${esc(o.videoPoster)}"` : ""} muted loop playsinline autoplay preload="metadata" aria-label="${esc(facts.name)}"></video>`
-          : `<img src="${esc(tile.src)}"${srcSet(tile.src)} alt="${esc(facts.name)}" width="480" height="480" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+          : `<img src="${esc(tile.src)}"${srcSet(tile.src)} alt="${esc(altOf(tile.src))}" width="480" height="480" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
       const slides = tiles
         .map((tile, index) => `<figure class="slide${index === 0 ? " is-on" : ""}">${inner(tile, index, index === 0)}<figcaption>${captions[index] ?? ""}</figcaption></figure>`)
         .join("");
@@ -778,7 +781,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       const slides = shots
         .map((src, i) => {
           const caption = captions[i] ? `<figcaption>${esc(captions[i]!)}</figcaption>` : "";
-          return `<figure class="ss"><img src="${esc(src)}" alt="${esc(facts.name)}" loading="${i === 0 ? "eager" : "lazy"}" decoding="async">${caption}</figure>`;
+          return `<figure class="ss"><img src="${esc(src)}" alt="${esc(altOf(src))}" loading="${i === 0 ? "eager" : "lazy"}" decoding="async">${caption}</figure>`;
         })
         .join("");
       // Native scroll with snap: a phone swipes it, a desktop scrolls it, and no script is needed to
