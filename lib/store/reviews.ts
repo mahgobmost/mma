@@ -3,6 +3,7 @@
 // Nothing here invents a number. An average is computed from the published rows that exist; with no
 // rows there is no average at all, and the page says «لسه مفيش تقييمات» instead of «0 من 5», which
 // would read as «everyone hated it». The same rule the COD screen follows for a missing measurement.
+import { storeDate } from "./dates";
 
 export type ReviewRow = {
   id: string;
@@ -50,7 +51,6 @@ export function reviewProblems(input: { rating: number; body: string; orderNo: s
 }
 
 export function reviewDateLine(iso: string): string {
-  const when = new Date(iso);
-  if (Number.isNaN(when.getTime())) return "";
-  return when.toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" });
+  // One formatter for every date a shopper reads; see lib/store/dates.ts for why ICU is not asked.
+  return storeDate(iso);
 }

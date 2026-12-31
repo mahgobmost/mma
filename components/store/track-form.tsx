@@ -6,6 +6,7 @@
 "use client";
 
 import { egp } from "../../lib/store/money";
+import { storeDate } from "../../lib/store/dates";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 
@@ -125,7 +126,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
             <Row
               theme={theme}
               label="تاريخ الأوردر"
-              value={when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }) : "—"}
+              value={storeDate(when) || "—"}
             />
           </div>
         </div>
