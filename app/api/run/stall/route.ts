@@ -10,7 +10,14 @@ import { publicReader, hasServiceKey } from "../../../../lib/landing/public-read
 
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+export async function POST(request: Request) {
+  // A mutation endpoint anyone can call is a mutation endpoint anyone can call a thousand times. It runs
+  // from the runs screen, which is signed in, so the session is required — the service key stays the
+  // Worker's own, not the caller's.
+  const auth = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
+  if (!auth) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  }
   if (!hasServiceKey()) {
     return NextResponse.json({ ok: false, code: "no_service_key", message: "مفتاح الخدمة مش متظبط — التنضيف مابيتنفذش." }, { status: 501 });
   }

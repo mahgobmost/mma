@@ -147,7 +147,11 @@ function Runs() {
     } catch {
       // A browser that refuses storage still gets the sweep on every visit.
     }
-    void fetch("/api/run/stall", { method: "POST" }).catch(() => {});
+    void (async () => {
+      const { supabase } = await import("@/lib/supabase");
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      await fetch("/api/run/stall", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {} }).catch(() => {});
+    })();
   }, []);
 
   return (
