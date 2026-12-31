@@ -111,7 +111,10 @@ function ProductsPage() {
     // search only the first 60 it happened to load.
     let request = supabase()
       .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock");
+      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock")
+      // A deleted product is gone from the catalogue: the row stays because orders, movements and reviews
+      // name it, and the merchant's list is not the place that history is read from.
+      .is("deleted_at", null);
     if (query.trim()) request = request.ilike("name", `%${query.trim()}%`);
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);

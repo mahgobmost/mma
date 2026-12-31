@@ -6,13 +6,13 @@
 // والتعديل بيفتح نفس الفورم اللي في القايمة — مش نسخة تانية منه.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import ProductForm, { type FormProduct, type SavedProduct } from "../product-form";
 
 type Row = {
@@ -61,6 +61,9 @@ function ProductPage() {
   const [hasOptions, setHasOptions] = useState(false);
   // What a save had to say that is not an error: a count the route dropped because the options own it.
   const [note, setNote] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeNote, setRemoveNote] = useState<string | null>(null);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -79,6 +82,57 @@ function ProductPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /**
+   * Deleting a product a merchant created by mistake.
+   *
+   * A product is marked, never dropped: its options, the customer reviews and the purchase-order lines all
+   * point at it with `on delete cascade`, so a row delete takes the shop's history with it. And a product
+   * something already names — an order, a stock movement, a review, a supplier's order — is not deleted at
+   * all: hiding it is the action that keeps the ledger honest, so the sentence offers that instead.
+   */
+  const remove = async () => {
+    if (!row) return;
+    setRemoving(true);
+    setError(null);
+    setRemoveNote(null);
+    try {
+      const counts = await Promise.all([
+        supabase().from("landing_order_items").select("id", { count: "exact", head: true }).eq("product_id", row.id),
+        supabase().from("stock_movements").select("id", { count: "exact", head: true }).eq("product_id", row.id),
+        supabase().from("store_reviews").select("id", { count: "exact", head: true }).eq("product_id", row.id),
+        supabase().from("purchase_order_items").select("id", { count: "exact", head: true }).eq("product_id", row.id),
+      ]);
+      const used = counts.reduce((sum, answer) => sum + (answer.count ?? 0), 0);
+      if (used > 0) {
+        setRemoveNote(
+          `المنتج ده مستخدم في ${used.toLocaleString("en-US")} سجل (أوردر أو حركة مخزون أو تقييم أو أمر شراء) — مينفعش يتمسح، لأن مسحه بيفصل السجل عن المتجر. عطّله بدل ما تمسحه: بيختفي من المتجر وسجله يفضل زي ما هو.`,
+        );
+        return;
+      }
+      // Read back, over a row that is still live: a refused write answers with no rows and no error, and
+      // «اتمسح» over a product still on the shelf is the screen lying about the database.
+      const write = await supabase()
+        .from("store_products")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .is("deleted_at", null)
+        .select("id");
+      if (write.error) {
+        setError(humanWriteError(write.error));
+        return;
+      }
+      if (!((write.data ?? []) as unknown[]).length) {
+        setError("المنتج متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة وجرّب تاني.");
+        return;
+      }
+      router.push("/products");
+    } catch (caught) {
+      setError(humanError(caught));
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const saved = (next: SavedProduct) => {
     // The route answers with the row it wrote; the page shows that, not what the form hoped for.
@@ -172,6 +226,31 @@ function ProductPage() {
                   <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش لينك للمنتج — بيتعمل لما المتجر يكون له رابط.</span>
                 )}
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>لينك الصفحة دي: /products/{row.id.slice(0, 8)}…</span>
+              </div>
+            </Card>
+
+            {/* Deleting is not a quick action beside the card in the list: it lives here, on the product's
+                own page, with a sentence that says what stays behind. */}
+            <Card title="مسح المنتج">
+              <div style={{ display: "grid", gap: 10, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+                <span>
+                  المسح بيشيل المنتج من المتجر ومن الكتالوج، وسجله (الأوردرات والحركات والتقييمات) بيفضل محفوظ. لو محتاج توقفه
+                  بس، استعمل «موقوف» من التعديل.
+                </span>
+                {removeNote ? <Banner tone="warning" title="مش هينفع يتمسح">{removeNote}</Banner> : null}
+                <div>
+                  <Button
+                    kind="tertiary"
+                    size="sm"
+                    loading={removing}
+                    onClick={() => {
+                      if (!window.confirm(`«${row.name}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة. تأكد؟`)) return;
+                      void remove();
+                    }}
+                  >
+                    امسح المنتج
+                  </Button>
+                </div>
               </div>
             </Card>
 

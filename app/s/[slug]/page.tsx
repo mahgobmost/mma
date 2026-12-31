@@ -68,9 +68,13 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const COLUMNS = "id,name,price,sale_price,displayed_price,currency,image_url,created_at,collection";
   const readProducts = (columns: string) =>
     sb.from("store_products").select(columns).eq("workspace_id", store.workspace_id).eq("active", true).limit(24);
-  const wide = await readProducts(`${COLUMNS},stock`);
+  // `deleted_at` is asked for only in the wide read: on a database that does not have the column yet the
+  // wide read fails and the plain one carries the shop, exactly like `stock` above.
+  const wide = await readProducts(`${COLUMNS},stock,deleted_at`);
   const products = wide.error ? await readProducts(COLUMNS) : wide;
-  const rows = (products.data ?? []) as unknown as ProductRow[];
+  const rows = ((products.data ?? []) as unknown as Array<ProductRow & { deleted_at?: string | null }>).filter(
+    (row) => !row.deleted_at,
+  );
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
   const writtenHero = (store.body.options as { hero?: { headline?: unknown; eyebrow?: unknown; line?: unknown } } | undefined)?.hero;
