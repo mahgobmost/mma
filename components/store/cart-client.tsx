@@ -31,6 +31,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  // Optional, and never required to buy: a cash-on-delivery shopper who gives no email still gets her
+  // order. When she does give one, the confirmation goes there.
+  const [email, setEmail] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +101,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone, address, preview }),
+        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone, address, email, preview }),
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
@@ -256,7 +259,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
               Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0))} before shipping
             </button>
-            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>Shipping is calculated by governorate at the next step.</span>
+            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب حسب المحافظة في الخطوة الجاية.</span>
           </div>
         ) : null}
       </div>
@@ -265,9 +268,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         <div style={{ ...card, display: step === 2 ? "block" : "none" }} data-cart-details>
           <div style={{ display: "grid", gap: 10 }}>
             <div>
-              <label style={label} htmlFor="gov">Governorate</label>
+              <label style={label} htmlFor="gov">المحافظة</label>
               <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); }} style={input} data-cart-gov>
-                <option value="">Choose your governorate</option>
+                <option value="">اختاري المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
                     {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)) : "مش متاح دلوقتي"}
@@ -276,22 +279,27 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               </select>
             </div>
             <div>
-              <label style={label} htmlFor="code">Discount code (optional)</label>
+              <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
               <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); }} style={input} placeholder="EID10" data-cart-coupon />
             </div>
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
               <div>
-                <label style={label} htmlFor="nm">Name</label>
+                <label style={label} htmlFor="nm">الاسم</label>
                 <input id="nm" value={name} onChange={(event) => setName(event.target.value)} style={input} autoComplete="name" />
               </div>
               <div>
-                <label style={label} htmlFor="ph">Phone</label>
+                <label style={label} htmlFor="ph">الموبايل</label>
                 <input id="ph" value={phone} onChange={(event) => setPhone(event.target.value)} style={input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
               </div>
             </div>
             <div>
-              <label style={label} htmlFor="ad">Address</label>
+              <label style={label} htmlFor="ad">العنوان</label>
               <input id="ad" value={address} onChange={(event) => setAddress(event.target.value)} style={input} autoComplete="street-address" />
+            </div>
+            <div>
+              <label style={label} htmlFor="em">الإيميل (اختياري)</label>
+              <input id="em" value={email} onChange={(event) => setEmail(event.target.value)} style={input} inputMode="email" autoComplete="email" placeholder="name@example.com" dir="ltr" />
+              <span style={{ fontSize: 11, color: theme.muted }}>لو كتبتيه، بيتبعت عليه تأكيد الأوردر. مش مطلوب عشان تكمّلي.</span>
             </div>
             <button
               type="button"

@@ -11,6 +11,8 @@ import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import type { ShippingRates } from "../../../../lib/store/slice";
+import { sendEmail } from "../../../../lib/email/brevo";
+import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { liveRates } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +34,8 @@ export async function POST(request: Request) {
   const name = String(body.name ?? "").trim();
   const phone = String(body.phone ?? "").replace(/\s|-/g, "");
   const address = String(body.address ?? "").trim();
+  // Optional: the confirmation address, when the shopper chose to give one.
+  const email = String(body.email ?? "").trim().slice(0, 160);
   const preview = body.preview === true;
   const couponInput = normalizeCode(String(body.coupon ?? ""));
   const lines = normalizeCart(body.items);
@@ -132,9 +136,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const inserted = await sb
-    .from("landing_orders")
-    .insert({
+  const order = {
       workspace_id: store.workspace_id,
       landing_id: store.id,
       // The shop this cart was bought from, kept on the order: a page can be renamed or deleted later,
@@ -153,11 +155,17 @@ export async function POST(request: Request) {
       quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
       unit_price: pricing.lines.length === 1 ? Math.round(pricing.lines[0]?.unit ?? 0) : null,
       status: "new",
-    })
-    .select("id")
-    .maybeSingle();
+    };
+  // The email column arrives with its own migration. An order must never be lost because a column the
+  // customer did not even have to fill is missing, so a write that fails on that column is retried
+  // without it.
+  let inserted = await sb.from("landing_orders").insert({ ...order, ...(email ? { email } : {}) }).select("id,order_no").maybeSingle();
+  if (inserted.error && email && /email/i.test(inserted.error.message ?? "")) {
+    inserted = await sb.from("landing_orders").insert(order).select("id,order_no").maybeSingle();
+  }
   if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
-  const id = (inserted.data as { id?: string } | null)?.id ?? null;
+  const saved = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
+  const id = saved?.id ?? null;
 
   // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
   // path that writes an order — this one, a manual order, an import — subtracts exactly once. This route
@@ -166,6 +174,25 @@ export async function POST(request: Request) {
   // order that was accepted is never cancelled for stock: the count stops at zero and the movement is
   // recorded as oversold, which is a number to fix, not a customer to turn away.
 
+  // The confirmation goes out by itself when the shopper left an address. It is best-effort on purpose:
+  // a mail provider that is down, or a shop that never connected one, must not cost the shop an order.
+  if (id && email) {
+    try {
+      const brand = (store.body as unknown as { brand?: { name?: string } } | null)?.brand?.name?.trim();
+      const composed = orderConfirmationEmail({
+        orderNo: saved?.order_no ?? null,
+        name,
+        bundle: cartSummary(pricing.lines),
+        total,
+        shipping,
+        governorate,
+        storeName: brand || "المتجر",
+      });
+      await sendEmail({ to: email, subject: composed.subject, text: composed.text });
+    } catch {
+      // Nothing to report to the shopper: her order is written, and the merchant can resend from the order.
+    }
+  }
   if (coupon && id) {
     await sb.from("coupon_redemptions").insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount });
     await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
