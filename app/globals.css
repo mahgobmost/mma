@@ -662,14 +662,25 @@ select.field-input { padding-inline-end: 28px; }
 }
 .auth-form { width: 100%; max-width: 400px; }
 
-/* Touch first on a phone: nothing the finger has to hit is smaller than 44px tall. */
+/* Touch first on a phone: nothing the finger has to hit is smaller than 44px tall.
+   A blanket rule, and it overrode every explicit height: a slider dot drawn 8px became an 8×44 bar, a
+   small icon button grew into a block, and the fix each time was a `!important` in the component — which
+   teaches the next screen nothing. `data-compact` is the way out: the element keeps its own size, and the
+   hit area is widened with padding so a finger still lands on it. Opting out is explicit, so a new small
+   control does not have to fight the rule. */
 @media (max-width: 760px) {
-  button,
-  .btn,
-  .chip,
-  a[role="button"],
-  [role="button"] {
+  :where(button, .btn, .chip, a[role="button"], [role="button"]):not([data-compact]) {
     min-height: 44px;
+  }
+  :where([data-compact]) {
+    min-height: 0;
+    /* The visible size stays; the target does not shrink below a fingertip. */
+    position: relative;
+  }
+  :where([data-compact])::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
   }
   .chip { padding-block: 8px; }
 }
