@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import { saveCart } from "../../../../../lib/store/cart-capture";
-import { isValidMobile, MOBILE_HINT } from "../../../../../lib/orders/blocklist";
+import { MOBILE_HINT } from "../../../../../lib/orders/blocklist";
+import { isEgyptMobile, normalizePhone } from "../../../../../lib/orders/phone";
 import type { StoreTheme } from "../../../../../lib/store/themes";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -55,7 +56,10 @@ export default function BuyForm({
   // What the shop has counted for the thing she is buying: the option's own count when she picked one,
   // the product's otherwise. A quantity above it is refused here, with the number, before the form is
   // sent — the button used to clear the form and say nothing.
-  const phoneOk = isValidMobile(phone);
+  // The same normalizer and the same rule the order route applies: «+20 100 000 0876», «0020…» and a
+  // number typed with spaces are all the same number, and the form used to refuse them without saying
+  // why — the button was disabled and the press did nothing.
+  const phoneOk = isEgyptMobile(normalizePhone(phone));
   // A product sold in options, before one is picked: the page above the form already says «فاضل 4 بس»
   // from the options' own counts, so the field has to carry the same number. It carried 99, and the
   // shopper could type a quantity the shop does not have — the order was then refused at submit with a
@@ -155,7 +159,7 @@ export default function BuyForm({
       const res = await fetch("/api/store/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon, variantId: variantId || null }),
+        body: JSON.stringify({ slug, productId, name, phone: normalizePhone(phone), governorate, address, quantity, coupon, variantId: variantId || null }),
       });
       const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string; code?: string };
       if (!res.ok || !out.ok) {
@@ -279,7 +283,7 @@ export default function BuyForm({
         <div style={{ display: "grid", gap: 4 }}>
           <input
             value={phone}
-            onChange={(e) => { setPhone(e.target.value); if (isValidMobile(e.target.value)) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }}
+            onChange={(e) => { setPhone(e.target.value); if (isEgyptMobile(normalizePhone(e.target.value))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], normalizePhone(e.target.value)); }}
             inputMode="tel"
             required
             style={{ ...input, direction: "ltr" }}

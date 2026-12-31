@@ -14,7 +14,8 @@ import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
 import { GOVERNORATES } from "../../lib/orders/governorates";
-import { isValidMobile, MOBILE_HINT, normalizePhone } from "../../lib/orders/blocklist";
+import { MOBILE_HINT } from "../../lib/orders/blocklist";
+import { isEgyptMobile, normalizePhone } from "../../lib/orders/phone";
 import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 
@@ -192,7 +193,7 @@ export default function CartClient({
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone, address, email, preview }),
+        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone: normalizePhone(phone), address, email, preview }),
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
@@ -235,7 +236,9 @@ export default function CartClient({
     }
   };
 
-  const phoneOk = isValidMobile(phone);
+  // One rule, shared with the order route: the number is normalized first, so «+20 100…» and «0020…»
+  // are the same number instead of a disabled button with no explanation.
+  const phoneOk = isEgyptMobile(normalizePhone(phone));
   const phoneMatches = phoneOk && normalizePhone(phone) === normalizePhone(phoneAgain);
   const card = { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, boxShadow: "none" } as const;
   const label = { fontSize: 12, fontWeight: 700, color: theme.muted, display: "block", marginBottom: 6 } as const;
