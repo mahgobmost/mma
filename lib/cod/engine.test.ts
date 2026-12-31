@@ -111,6 +111,28 @@ describe("what one delivered parcel costs", () => {
     expect(report.money.breakEvenCpaPerPlacedOrder).toBeLessThan(report.money.marginPerDelivered ?? 0);
   });
 
+  it("charges each parcel its own product's cost, not the catalogue average", () => {
+    // Three delivered parcels, two of a 400-cost product and one of a 150-cost product. The average
+    // (275) belongs to neither: the cost per parcel has to come from the lines.
+    const orders = [
+      order("delivered", { unit_cost: 400, total: 900 }),
+      order("delivered", { unit_cost: 400, total: 900 }),
+      order("delivered", { unit_cost: 150, total: 400 }),
+    ];
+    const report = codReport({ orders, numbers });
+    // (400 + 400 + 150) + shipping 60 × 3 delivered, over 3 delivered parcels.
+    expect(report.money.costPerDelivered).toBe(376.67);
+    expect(report.money.costBasis).toEqual({ ownProduct: 3, catalogueAverage: 0 });
+  });
+
+  it("falls back to the catalogue average for a parcel with no product cost, and counts it", () => {
+    const orders = [order("delivered", { unit_cost: 400, total: 900 }), order("delivered", { unit_cost: null, total: 700 })];
+    const report = codReport({ orders, numbers });
+    // (400 + 200 average) + 60 × 2, over 2 parcels.
+    expect(report.money.costPerDelivered).toBe(360);
+    expect(report.money.costBasis).toEqual({ ownProduct: 1, catalogueAverage: 1 });
+  });
+
   it("refuses the cost when the brain does not state it, and names the field", () => {
     const report = codReport({ orders: funnel, numbers: { ...numbers, cost: null } });
     expect(report.money.costPerDelivered).toBeNull();

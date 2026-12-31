@@ -11,6 +11,7 @@ import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics"
 import { storeReport, type StoreLine } from "@/lib/bi/store";
 import { netCollected } from "@/lib/cod/revenue";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
+import { orderUnitCosts } from "@/lib/cod/unit-cost";
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
 import { inputLabel } from "@/lib/ui/bi-labels";
@@ -159,7 +160,13 @@ function BiPage() {
       shipping: average(products, "shipping"),
       return_cost: average(products, "return_cost"),
     };
-    const cod = codReport({ orders, numbers });
+    // Each parcel's own product cost where its lines name one — the catalogue average is the
+    // fallback, and the note under the number says how many orders took it.
+    const costs = orderUnitCosts(lines, products);
+    const cod = codReport({
+      orders: orders.map((order) => ({ ...order, unit_cost: costs.byOrder.get(order.id) ?? null })),
+      numbers,
+    });
     const spendValues = campaigns.map((row) => number(row.spend)).filter((v): v is number => v !== null);
     return buildMetrics({
       orders: orders.map((order) => ({ phone: order.phone, status: order.status, total: order.total, created_at: order.created_at })),
@@ -174,10 +181,11 @@ function BiPage() {
       delivery: cod.rates.delivery,
       returns: cod.rates.returns,
       costPerDelivered: cod.money.costPerDelivered,
+      costBasis: cod.money.costBasis,
       marginPerDelivered: cod.money.marginPerDelivered,
       breakEvenCpa: cod.money.breakEvenCpaPerPlacedOrder,
     });
-  }, [orders, products, campaigns]);
+  }, [orders, products, campaigns, lines]);
 
   // The shop's own numbers come from the same rows, so the screen is useful before a single campaign
   // row exists. Campaign numbers stay «مش مقاس» because the source really is missing — the shop's

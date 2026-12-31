@@ -228,6 +228,8 @@ export type BiInput = {
   delivery: number | null;
   returns: number | null;
   costPerDelivered: number | null;
+  /** Which product cost each delivered parcel was charged: its own order's, or the catalogue average. */
+  costBasis?: { ownProduct: number; catalogueAverage: number };
   marginPerDelivered: number | null;
   breakEvenCpa: number | null;
 };
@@ -349,7 +351,15 @@ export function buildMetrics(input: BiInput): Metric[] {
           : `${deliveredWithTotal} أوردر متسلّم بقيمة من ${input.deliveredCount}${deliveredWithTotal < input.deliveredCount ? " — الباقي من غير إجمالي مسجّل" : ""}`,
     },
     revenue_collected: { value: money(input.deliveredRevenue), note: input.deliveredRevenue === null ? "مفيش أوردر متسلّم بقيمة" : "الفلوس اللي دخلت فعلًا" },
-    cost_per_delivered: { value: money(input.costPerDelivered), note: input.costPerDelivered === null ? "ناقص رقم في البراند برين — السبب في شاشة الدفع عند الاستلام" : "من تقرير الدفع عند الاستلام" },
+    cost_per_delivered: {
+      value: money(input.costPerDelivered),
+      note:
+        input.costPerDelivered === null
+          ? "ناقص رقم في البراند برين — السبب في شاشة الدفع عند الاستلام"
+          : input.costBasis && input.costBasis.catalogueAverage > 0
+            ? `من تقرير الدفع عند الاستلام · ${input.costBasis.ownProduct} أوردر بتكلفة منتجه و${input.costBasis.catalogueAverage} بمتوسط الكتالوج`
+            : "من تقرير الدفع عند الاستلام",
+    },
     margin_per_delivered: { value: money(input.marginPerDelivered), note: input.marginPerDelivered === null ? "محتاج القيمة والتكلفة" : "قيمة − تكلفة" },
     break_even_cpa: { value: money(input.breakEvenCpa), note: input.breakEvenCpa === null ? "محتاج نسبة تسليم متقاسة" : "هامش × تسليم" },
     repeat_order_rate: {

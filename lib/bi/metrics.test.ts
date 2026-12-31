@@ -103,6 +103,12 @@ describe("the numbers the rows cannot support", () => {
     }
   });
 
+  it("says which parcels were charged their own product and which took the catalogue average", () => {
+    const metrics = buildMetrics(input({ costPerDelivered: 360, costBasis: { ownProduct: 1, catalogueAverage: 1 } }));
+    const note = metrics.find((m) => m.key === "cost_per_delivered")?.note ?? "";
+    expect(note).toContain("1 أوردر بتكلفة منتجه و1 بمتوسط الكتالوج");
+  });
+
   it("says why the spend-based numbers are missing when the brain has no campaigns", () => {
     const metrics = buildMetrics(input({ spend: null }));
     expect(metrics.find((m) => m.key === "cost_per_placed_order")?.value).toBeNull();

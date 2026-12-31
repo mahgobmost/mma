@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
+import { orderUnitCosts, type UnitLine } from "@/lib/cod/unit-cost";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 import { REVENUE_LABELS } from "@/lib/cod/revenue";
@@ -19,6 +20,8 @@ type OrderRow = CodOrder & { id: string };
 
 /** How many orders this screen reads. Hitting it is printed, not hidden. */
 const ORDERS_MAX = 1000;
+/** How many order lines the cost lookup reads in one go. Hitting it is printed on the cost card. */
+const LINES_MAX = 5000;
 
 function number(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -33,9 +36,12 @@ function number(value: unknown): number | null {
   return null;
 }
 
-/** The product row's own numbers, averaged over the products that have them. */
-function unitNumbers(value: unknown): CodUnitNumbers {
-  const rows = Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object") : [];
+function productRows(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object") : [];
+}
+
+/** The product row's own numbers, averaged over the products that have them — the fallback, not the cost. */
+function unitNumbers(rows: Record<string, unknown>[]): CodUnitNumbers {
   const average = (key: string): number | null => {
     const values = rows.map((row) => number(row[key])).filter((v): v is number => v !== null);
     if (values.length === 0) return null;
@@ -78,6 +84,10 @@ function CodPage() {
   const [numbers, setNumbers] = useState<CodUnitNumbers>({ price: null, cost: null, shipping: null, return_cost: null });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // The order lines and the catalogue rows behind each parcel's own cost, and whether the read was cut.
+  const [lines, setLines] = useState<UnitLine[]>([]);
+  const [products, setProducts] = useState<Record<string, unknown>[]>([]);
+  const [linesCapped, setLinesCapped] = useState(false);
 
   const load = useCallback(async () => {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
@@ -93,7 +103,7 @@ function CodPage() {
       return;
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const [orderRows, brain, refundRows] = await Promise.all([
+    const [orderRows, brain, refundRows, lineRows] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,status,total,governorate,created_at,ship_attempts,cod_collected")
@@ -109,6 +119,15 @@ function CodPage() {
         .eq("workspace_id", workspace.id)
         .eq("status", "refunded")
         .gte("refunded_at", since),
+      // What each order actually sold. Without it every parcel is charged the catalogue average, and
+      // a shop with two products gets a margin that belongs to neither.
+      sb
+        .from("landing_order_items")
+        .select("order_id,name,qty")
+        .eq("workspace_id", workspace.id)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(LINES_MAX),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
@@ -120,8 +139,15 @@ function CodPage() {
       })),
     );
     setRefunds(((refundRows.data ?? []) as Array<{ amount: number | null }>) ?? []);
+    // A failed line read is not a page error: the cost card then says the average was used, and names
+    // how many parcels it covered.
+    const lineData = (lineRows.data ?? []) as UnitLine[];
+    setLines(lineData);
+    setLinesCapped(lineData.length >= LINES_MAX);
     const productRow = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []).find((row) => row.field_key === "products");
-    setNumbers(unitNumbers(productRow?.value));
+    const catalogue = productRows(productRow?.value);
+    setProducts(catalogue);
+    setNumbers(unitNumbers(catalogue));
     setLoading(false);
   }, []);
 
@@ -129,7 +155,14 @@ function CodPage() {
     void load();
   }, [load]);
 
-  const report = useMemo(() => codReport({ orders, numbers, refunds }), [orders, numbers, refunds]);
+  const report = useMemo(() => {
+    const costs = orderUnitCosts(lines, products);
+    return codReport({
+      orders: orders.map((order) => ({ ...order, unit_cost: costs.byOrder.get(order.id) ?? null })),
+      numbers,
+      refunds,
+    });
+  }, [orders, numbers, refunds, lines, products]);
   const weakest = weakestStep(report);
 
   return (
@@ -197,10 +230,18 @@ function CodPage() {
                     </div>
                   </Card>
 
-                  <Card title="تكلفة الأوردر المتسلّم" description="تكلفة المنتج + الشحن + نصيب المرتجعات + الشحن المكرر، مقسومة على الأوردرات اللي وصلت فعلًا. الأرقام من صف المنتج في البراند برين.">
+                  <Card title="تكلفة الأوردر المتسلّم" description="تكلفة منتج الأوردر نفسه + الشحن + نصيب المرتجعات + الشحن المكرر، مقسومة على الأوردرات اللي وصلت فعلًا. الشحن ونسبة المرتجع من صف المنتج في البراند برين.">
                     <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", minWidth: 0 }}>
                       <Metric label="متوسط الأوردر المتسلّم" value={show(report.money.averageDeliveredOrder, "money")} />
-                      <Metric label="تكلفة الأوردر المتسلّم" value={show(report.money.costPerDelivered, "money")} />
+                      <Metric
+                        label="تكلفة الأوردر المتسلّم"
+                        value={show(report.money.costPerDelivered, "money")}
+                        hint={
+                          report.money.costPerDelivered === null
+                            ? undefined
+                            : `تكلفة المنتج: ${toArabicDigits(String(report.money.costBasis.ownProduct))} أوردر بمنتجه · ${toArabicDigits(String(report.money.costBasis.catalogueAverage))} بمتوسط الكتالوج${linesCapped ? ` · أول ${toArabicDigits(String(LINES_MAX))} سطر` : ""}`
+                        }
+                      />
                       <Metric
                         label="هامش الأوردر المتسلّم"
                         value={show(report.money.marginPerDelivered, "money")}
@@ -214,6 +255,14 @@ function CodPage() {
                         hint={`اتحصّل ${show(report.money.deliveredRevenue, "money")} · مردود ${show(report.money.refunded, "money")} — الأوردرات المتسلّمة بس`}
                       />
                     </div>
+                    {/* A parcel charged the catalogue average is not charged its own cost, and the
+                        margin above it is a different number. The sentence says which parcels those
+                        are, so the average never passes as the parcel's own cost. */}
+                    {report.money.costBasis.catalogueAverage > 0 ? (
+                      <p style={{ margin: "var(--space-3) 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                        {toArabicDigits(String(report.money.costBasis.catalogueAverage))} أوردر متسلّم اتاخدلهم متوسط الكتالوج، لأن سطورهم مش مسجّلة أو منتجهم مش في البراند برين بتكلفة. الأوردرات اللي منتجها معروف اتاخدت تكلفة منتجها هي.
+                      </p>
+                    ) : null}
                   </Card>
 
                   <Card title="المحافظات" description="النسبة بتتطبع مع حجم العيّنة. محافظة بعيّنة صغيرة مكتوب عليها إن النسبة مش دليل.">

@@ -20,6 +20,12 @@ export type CodOrder = {
   ship_attempts?: number | null;
   /** The cash written down at collection, when it was written down. */
   collected?: number | null;
+  /**
+   * The cost of the products this order actually sold, summed from its own lines (see
+   * `lib/cod/unit-cost.ts`). Null when the lines do not name a product the catalogue prices, and then
+   * the report charges the catalogue average and counts the order as one that used it.
+   */
+  unit_cost?: number | null;
 };
 
 /** The owner's own numbers, from the brand brain's product row. Null means the brain does not say. */
@@ -56,6 +62,12 @@ export type CodReport = {
     marginPerDelivered: number | null;
     breakEvenCpaPerPlacedOrder: number | null;
     repeatShipCost: number | null;
+    /**
+     * Which product cost each delivered parcel was charged: its own order's product, or the
+     * catalogue average when the order's lines did not price. The screen prints both counts, because
+     * a margin built on the average is a different number from a margin built on the parcel's own cost.
+     */
+    costBasis: { ownProduct: number; catalogueAverage: number };
   };
   byGovernorate: GovernorateLine[];
   missing: Array<{ what: string; reason: string }>;
@@ -200,6 +212,7 @@ export function codReport(
 
   const numbers = input.numbers;
   let costPerDelivered: number | null = null;
+  let costBasis = { ownProduct: 0, catalogueAverage: 0 };
   const costPartsMissing: string[] = [];
   if (numbers.cost === null) costPartsMissing.push("تكلفة المنتج");
   if (numbers.shipping === null) costPartsMissing.push("تكلفة الشحن");
@@ -212,7 +225,14 @@ export function codReport(
   } else if (numbers.cost !== null && numbers.shipping !== null) {
     const returnShare = counts.returned > 0 && numbers.return_cost !== null ? numbers.return_cost * counts.returned : 0;
     const repeatShare = numbers.shipping !== null ? numbers.shipping * extraAttempts : 0;
-    costPerDelivered = money((numbers.cost * counts.delivered + numbers.shipping * counts.delivered + returnShare + repeatShare) / counts.delivered);
+    // The parcel's own product cost where its lines named one, the catalogue average where they did
+    // not. Summed per order, not per line, so a parcel counts once however many lines it has.
+    const delivered = known.filter((order) => normalizeStatus(order.status) === "delivered");
+    const own = delivered.filter((order) => typeof order.unit_cost === "number" && Number.isFinite(order.unit_cost));
+    const ownCost = own.reduce((sum, order) => sum + (order.unit_cost as number), 0);
+    costBasis = { ownProduct: own.length, catalogueAverage: delivered.length - own.length };
+    const productCost = ownCost + costBasis.catalogueAverage * numbers.cost;
+    costPerDelivered = money((productCost + numbers.shipping * counts.delivered + returnShare + repeatShare) / counts.delivered);
   }
 
   const marginPerDelivered =
@@ -246,6 +266,7 @@ export function codReport(
       marginPerDelivered,
       breakEvenCpaPerPlacedOrder: breakEven,
       repeatShipCost,
+      costBasis,
     },
     byGovernorate,
     missing,
