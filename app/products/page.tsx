@@ -22,7 +22,7 @@ import { DEFAULT_CURRENCY, readStoreOptions } from "@/lib/store/store-options";
 import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
-import { chosenWorkspace } from "@/lib/workspaces/active";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 
 type Row = {
@@ -90,7 +90,13 @@ function ProductsPage() {
   // fail at the database.
   // The catalogue is guarded by `is_workspace_editor()` in the database: owner and editor both write
   // products. `canManage` (owner only) is for people and settings, not for this screen.
-  const { canEdit: canManage } = useTeamRole(rows[0]?.workspace_id ?? null);
+  // The workspace this screen is looking at, resolved the way every other screen resolves it — never from
+  // the products themselves. It used to read `rows[0]?.workspace_id`, so a merchant with no products had
+  // no workspace, and no workspace meant «viewer»: the permission that guards the catalogue was derived
+  // from the catalogue, and the first product could never be created. It also meant a merchant whose list
+  // happened to start with another store's row was checked against that store.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const { canEdit: canManage } = useTeamRole(workspaceId);
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
   // Which product's linked products are open. Null is closed.
@@ -132,6 +138,10 @@ function ProductsPage() {
     }
     const listed = (read.data ?? []) as Row[];
     setRows(listed);
+    // The workspace is read once for the screen, from the memberships — the same source /settings and
+    // /team use. While it is loading the button stays shut, which is the safe answer.
+    const { rows: workspaces } = await listWorkspaces(supabase() as unknown as Parameters<typeof listWorkspaces>[0]);
+    setWorkspaceId(pickActive(workspaces, chosenWorkspace()));
     // One read for the shop's currency, tolerated: without it the form still saves, in the default.
     const storeRead = await supabase()
       .from("landing_pages")
