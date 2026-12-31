@@ -50,16 +50,16 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   const free = allFree(ctx.shipping);
   const cheapest = cheapestRate(ctx.shipping);
   if (key === "about") {
-    const lines = [`${ctx.brand} is an Egyptian shop, and everything is cash on delivery.`];
-    if (ctx.productCount > 0) lines.push(`We list ${ctx.productCount} products, and we only sell what we actually hold.`);
+    const lines = [`${ctx.brand} متجر مصري، والدفع عند الاستلام على كل حاجة.`];
+    if (ctx.productCount > 0) lines.push(`بنعرض ${ctx.productCount} منتج، وبنبيع اللي عندنا فعلًا بس.`);
     if (places.length) {
       lines.push(
         free
-          ? "We ship to every governorate we serve, and shipping is free."
-          : `We ship to ${places.length} governorates${cheapest === null ? "" : `, from ${egp(cheapest)}`}.`,
+          ? "بنوصّل لكل المحافظات اللي بنشتغل فيها، والشحن مجاني."
+          : `بنوصّل لـ${places.length} محافظة${cheapest === null ? "" : `، من ${egp(cheapest)}`}.`,
       );
     }
-    if (hasContact(ctx.contact)) lines.push("If you want to ask something before ordering, the contact page has the way to reach us.");
+    if (hasContact(ctx.contact)) lines.push("لو عايز تسأل عن حاجة قبل ما تطلب، صفحة التواصل فيها طريقة توصلك بينا.");
     return lines.join("\n\n");
   }
   if (key === "faq") {
@@ -69,16 +69,16 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
   }
   const contact = ctx.contact ?? {};
   const lines: string[] = [];
-  if (contact.phone) lines.push(`Phone: ${contact.phone}`);
-  if (contact.whatsapp) lines.push(`WhatsApp: ${contact.whatsapp}`);
+  if (contact.phone) lines.push(`تليفون: ${contact.phone}`);
+  if (contact.whatsapp) lines.push(`واتساب: ${contact.whatsapp}`);
   if (!lines.length) {
     // Nothing about the dashboard belongs on a page a customer reads: she cannot see one, and telling
     // her a number is missing only tells her the shop is half-built.
-    lines.push("The shop has not published a contact number online.");
-    lines.push("If you already ordered, you can follow it from the track order page.");
+    lines.push("المتجر لسه مانشرش رقم تواصل على النت.");
+    lines.push("ولو عملت أوردر خلاص، تقدر تتابعه من صفحة تتبع الأوردر.");
     return lines.join("\n\n");
   }
-  lines.push("We answer questions about products and orders during working hours.");
+  lines.push("بنرد على أسئلة المنتجات والأوردرات في مواعيد الشغل.");
   return lines.join("\n\n");
 }
 
