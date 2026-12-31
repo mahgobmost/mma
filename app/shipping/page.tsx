@@ -18,6 +18,7 @@ import { humanError } from "@/lib/ui/error-text";
 import { toArabicDigits } from "@/lib/text/digits";
 import { pickStore, type StoreRow } from "@/lib/store/store-options";
 import { useTeamRole } from "@/lib/auth/role";
+import { rateFromRow } from "@/lib/store/shipping-rates";
 
 const GOVERNORATES = [
   "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
@@ -104,11 +105,14 @@ export default function ShippingPage() {
     const wsId = chosen?.workspace_id ?? null;
     setWorkspaceId(wsId);
     if (wsId) {
-      const rates = await supabase().from("shipping_rates").select("governorate,price").eq("workspace_id", wsId);
+      const rates = await supabase().from("shipping_rates").select("governorate,price,is_free").eq("workspace_id", wsId);
       if (!rates.error) {
-        for (const row of (rates.data ?? []) as Array<{ governorate: string; price: number | string }>) {
-          const value = Number(row.price);
-          if (Number.isFinite(value)) shipping[row.governorate] = value;
+        for (const row of (rates.data ?? []) as Array<{ governorate: string; price: number | string | null; is_free?: boolean | null }>) {
+          // `is_free` is read, not inferred. A row with no price and no «مجاني» means «مش بنوصّل هناك»:
+          // the box stays empty and the row is not counted as free. Reading `price` alone printed 0 for
+          // the twenty-six untouched rows and called them free while the checkout refused every order.
+          const value = rateFromRow(row);
+          if (value !== null) shipping[row.governorate] = value;
         }
       }
     }
@@ -194,7 +198,7 @@ export default function ShippingPage() {
     const response = await fetch("/api/store/shipping", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, rates: shipping, rules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null }, deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : null }),
+      body: JSON.stringify({ pageId: page.id, rates: shipping, free: GOVERNORATES.filter((gov) => draft[gov] !== "" && readRate(draft[gov] ?? "") === 0), rules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null }, deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : null }),
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; saved?: number };
     if (!response.ok || data.ok !== true) {

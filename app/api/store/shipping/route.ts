@@ -21,6 +21,8 @@ type Body = {
   rates?: Record<string, number | null>;
   rules?: { freeOver?: number | null; codFee?: number | null };
   deliveryDays?: number | string | null;
+  /** The governorates the merchant marked free. Stated, never inferred from a stored zero. */
+  free?: string[];
   /** The whole list is being replaced. Off by default: a screen that sends two governorates is editing two. */
   replaceAll?: boolean;
 };
@@ -148,12 +150,17 @@ export async function POST(request: Request) {
   // both here is what closes the hole that made an order typed by hand ship free while the storefront
   // charged 50: the screen wrote the page, the manual order read the table, and the table was empty.
   // A failure to mirror is reported, not swallowed — a half-written rate is a wrong price at checkout.
+  // Which governorates the merchant marked free, said out loud. Inferring «free» from a stored zero is
+  // what made the same row mean «مجاني» on the screen and «مش بنوصّل» at the till, so the flag is
+  // written, not derived: a rate of 0 the caller did not name is not free shipping.
+  const freeList = Array.isArray(body.free) ? body.free.filter((gov) => typeof gov === "string") : [];
   let mirrored = 0;
   if (workspaceId) {
     const rows = Object.entries(clean).map(([governorate, price]) => ({
       workspace_id: workspaceId,
       governorate,
       price,
+      is_free: freeList.includes(governorate),
       updated_at: new Date().toISOString(),
     }));
     if (rows.length) {
