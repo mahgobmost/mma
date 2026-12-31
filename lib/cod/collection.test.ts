@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assumedCollected, collectedInput, paymentAfterCollection } from "./collection";
+import { averageOrder } from "./revenue";
 
 const delivered = { total: 1000, status: "delivered" };
 
@@ -85,5 +86,17 @@ describe("the cash moves the payment flag with it", () => {
 
   it("a state the caller asked for wins", () => {
     expect(paymentAfterCollection(315, "refund_pending")).toBeNull();
+  });
+});
+
+describe("no collected amount is rounded to the pound anywhere", () => {
+  it("the average order keeps its piastres", () => {
+    const orders = [
+      { status: "delivered", total: 500, payment_status: "paid" },
+      { status: "delivered", total: 1124.75, payment_status: "paid" },
+    ];
+    // 1624.75 over two orders is 812.375, which is 812.38 and never 812.
+    const value = averageOrder(orders as never).value;
+    expect(value).toBe(812.38);
   });
 });

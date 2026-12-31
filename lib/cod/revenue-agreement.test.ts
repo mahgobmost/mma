@@ -47,11 +47,11 @@ describe("«الإيراد» is one number on every screen", () => {
   it("the average is the same average everywhere, over the orders that carry a value", () => {
     const dashboard = salesTotals(ORDERS.map((order) => ({ status: order.status, total: order.total, landing_id: null })));
     const shop = storeReport(ORDERS.map((order) => ({ id: order.id, phone: order.phone, status: order.status, total: order.total, created_at: order.created_at })), NOW);
-    // Six live orders carry a value, and 3,400 / 6 = 566.67, printed as the whole pound the one
-    // definition rounds to: 567.
-    expect(averageOrder(ORDERS).value).toBe(567);
-    expect(dashboard.average).toBe(567);
-    expect(shop.aov).toBe(567);
+    // Six live orders carry a value, and 3,400 / 6 = 566.67 — money to the piastre, like every other
+    // sum on these screens. The whole pound it used to round to was the same loss, one division later.
+    expect(averageOrder(ORDERS).value).toBe(566.67);
+    expect(dashboard.average).toBe(566.67);
+    expect(shop.aov).toBe(566.67);
   });
 
   it("«اتحصّل» is the same number on the COD screen, the reconciliation and the definition", () => {

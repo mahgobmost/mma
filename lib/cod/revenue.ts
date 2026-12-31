@@ -139,7 +139,9 @@ export function averageOrder(orders: RevenueOrder[]): { value: number | null; pr
   const live = orders.filter((order) => !isLostStatus(order.status));
   const sum = sumTotals(live);
   return {
-    value: sum.value !== null && sum.count > 0 ? Math.round(sum.value / sum.count) : null,
+    // The average is money like any other sum: 812.375 of two orders is 406.19, not 406. Rounding it to
+    // the pound here is the same loss the rest of this file was fixed for, one division later.
+    value: sum.value !== null && sum.count > 0 ? roundMoney(sum.value / sum.count) : null,
     priced: sum.count,
     orders: live.length,
   };
