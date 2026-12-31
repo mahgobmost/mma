@@ -79,17 +79,16 @@ export function budgetAllows(state: BudgetState): boolean {
   return state.state !== "exceeded";
 }
 
-/** Off unless switched on. With it off a budget is a number the screen reports, as it was before. */
-export function orgBudgetEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.ORG_BUDGET === "on";
-}
-
-export type BudgetGate = { allowed: true } | { allowed: false; code: string; message: string };
+export type BudgetGate = { allowed: true } | { allowed: false; code: "org_budget_exceeded"; message: string };
 
 /**
- * Whether the organization's own ceiling stops a stage before the provider does. No settings row is
+ * Whether the organization's own ceiling stops a call before the provider does. No settings row is
  * not a zero: an organization that never set a ceiling is allowed, and the reason is that there is
  * nothing to enforce — not that the budget is spent.
+ *
+ * This used to sit behind `ORG_BUDGET=on`, which made the ceiling a number the screen reported and
+ * nothing else: a budget the owner typed on /org never stopped a single call. A ceiling that is set
+ * is a ceiling, and `lib/ai/spend.ts` asks this before a model is asked.
  */
 export function budgetGate(
   settings: Pick<OrgSettings, "monthly_token_budget" | "tokens_used"> | null | undefined,

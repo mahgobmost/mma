@@ -7,13 +7,35 @@
 export const DAILY_REQUEST_LIMIT = 500;
 
 /**
- * The counter above is a guard against an open loop, and it used to stop a run dead: at 500 calls
- * the stage failed with «daily_limit_reached» before the model was asked, even though the provider
- * still had quota of its own. The platform's ceiling is the real limit and it answers with its own
- * named error, so the guard reports and the call proceeds; a run pauses only when a provider says
- * the allowance is gone.
+ * The counter used to report and let the call through — «advisory», the comment said, because the
+ * platform's own ceiling is the real limit. A guard that only reports is not a guard: a screen
+ * retrying in a loop spent the day's allowance and the first anyone heard of it was the provider's
+ * 429 in a stage's error. It stops the call now, before the model is asked, and the message says
+ * which counter ran out. `canSpendRequest` is the rule and `dailySpendRefusal` is where a caller
+ * asks it.
  */
-export const COUNTER_IS_ADVISORY = true;
+
+/**
+ * The most tokens one answer may ask for. The ceiling is the largest cap this code already asks
+ * for — a stage writing twenty-seven seven-cell rows needs 8192 — so nothing that works today is
+ * capped below what it needs, and nothing can ask for a hundred thousand in one request.
+ */
+export const MAX_OUTPUT_TOKENS = 8192;
+
+/** What a caller that names no cap gets when it has no opinion of its own. */
+export const DEFAULT_OUTPUT_TOKENS = 512;
+
+/**
+ * The cap a call actually uses. `maxTokens` arrives from the client on the playground route, and a
+ * request for 100,000 tokens spends the day's free allowance in one call: a number above the
+ * ceiling is the ceiling, a number that is not a number is the caller's fallback, and a number
+ * below one is not a cap at all.
+ */
+export function clampMaxTokens(requested: unknown, fallback: number = DEFAULT_OUTPUT_TOKENS): number {
+  const asked = typeof requested === "number" ? requested : Number(requested);
+  const usable = Number.isFinite(asked) && asked >= 1 ? Math.floor(asked) : fallback;
+  return Math.min(usable, MAX_OUTPUT_TOKENS);
+}
 
 /** What the user reads when the day's model allowance is gone. */
 export const QUOTA_MESSAGE =
@@ -55,4 +77,25 @@ export function dailyLimitState(used: number, limit: number = DAILY_REQUEST_LIMI
 /** A run may start only while it still has a request left for its first stage. */
 export function canSpendRequest(state: LimitState, needed = 1): boolean {
   return !state.exhausted && state.remaining >= Math.max(1, needed);
+}
+
+export type SpendRefusal = {
+  code: "daily_limit_reached";
+  message: string;
+  used: number;
+  limit: number;
+};
+
+/**
+ * Why a call cannot be made, or null when it can. This is the one place the counter becomes a wall,
+ * so a route and a stage answer the same sentence for the same state.
+ */
+export function dailySpendRefusal(state: LimitState, needed = 1): SpendRefusal | null {
+  if (canSpendRequest(state, needed)) return null;
+  return {
+    code: "daily_limit_reached",
+    message: `حد النداءات اليومي وصل (${state.used}/${state.limit}). ${QUOTA_MESSAGE}`,
+    used: state.used,
+    limit: state.limit,
+  };
 }

@@ -29,7 +29,9 @@ What runs today, and what each part waits on.
 - Numbers: `/bi` (every metric with its formula and its named gaps) and `/decisions` (price ladder, experiment sample size, option ranking).
 - Trust: `/security` (the controls it has, the ones that are partial, the ones missing) and `/learning` (what the run history says should change, as proposals a person applies).
 
-**Feature switches** — all off by default, listed with where each is read in `docs/ops/settings.md`: `GATEWAY_GUARD` · `PEER_REVIEW` · `APPROVAL_GATES` · `FRAMEWORK_REASON` · `FRAMEWORK_LIBRARY` · `TOOL_LAYER` · `QUEUE_HANDLERS` · `PLAYBOOK_SCOPING` · `CACHE` · `EXPORT_ENABLED` · `PLUGIN_HTTP` · `STAGE_EVIDENCE` · `ORG_BUDGET`.
+**Feature switches** — all off by default, listed with where each is read in `docs/ops/settings.md`: `GATEWAY_GUARD` · `PEER_REVIEW` · `APPROVAL_GATES` · `FRAMEWORK_REASON` · `FRAMEWORK_LIBRARY` · `TOOL_LAYER` · `QUEUE_HANDLERS` · `PLAYBOOK_SCOPING` · `CACHE` · `EXPORT_ENABLED` · `PLUGIN_HTTP` · `STAGE_EVIDENCE`.
+
+**Spending ceilings** are not switches: the day's request counter (`DAILY_REQUEST_LIMIT`) and the organization's monthly token budget stop a model call before it is made, through `lib/ai/spend.ts`. A budget that is set is a budget — there is no flag to turn it on.
 
 **Known limits**
 - Rows written before `0028` have no `reasoning` or `recommendations`, and the report names them instead of pretending it read them.

@@ -4,6 +4,8 @@
 // `no_model_key`, because a fake answer that looks like real agent output is worse
 // than an error. Tests use an explicitly named `stub` provider and nothing else.
 
+import { clampMaxTokens } from "./limits";
+
 /** A model call that has not answered in this long is not going to answer in time. */
 const MODEL_TIMEOUT_MS = 60_000;
 
@@ -105,7 +107,7 @@ class ClaudeProvider implements ModelProvider {
       },
       body: JSON.stringify({
         model: "claude-sonnet-4-5",
-        max_tokens: req.maxTokens ?? 2048,
+        max_tokens: clampMaxTokens(req.maxTokens, 2048),
         ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
         system: req.system,
         messages: [{ role: "user", content: req.prompt }],
@@ -152,7 +154,7 @@ export class OpenAICompatProvider implements ModelProvider {
       headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify({
         model: this.model,
-        max_tokens: req.maxTokens ?? 2048,
+        max_tokens: clampMaxTokens(req.maxTokens, 2048),
         ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
         // Every caller of this provider asks for one JSON object (stage output, judge verdict,
         // repair). Saying so to the endpoint is the difference between a model that answers in
@@ -199,7 +201,7 @@ export class CloudflareAiProvider implements ModelProvider {
         { role: "system", content: req.system },
         { role: "user", content: req.prompt },
       ],
-      max_tokens: req.maxTokens ?? 2048,
+      max_tokens: clampMaxTokens(req.maxTokens, 2048),
       ...(req.temperature === undefined ? {} : { temperature: req.temperature }),
     })) as {
       response?: string;

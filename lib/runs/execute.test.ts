@@ -74,9 +74,23 @@ describe("the executor keeps the prompt verbatim", () => {
     if (result.status === "failed") expect(result.reason).toBe("no_model_key");
   });
 
-  it("still asks the model when our own counter is spent: the provider's quota is the real ceiling", async () => {
-    const result = await executeStage(input, { provider: stub(JSON.stringify(validOutput)), judge: judgeStub(), limit: dailyLimitState(500), judgeStages: new Set(["agent_8"]) });
-    expect(result.status).toBe("done");
+  it("refuses to spend a call our own counter has already used up", async () => {
+    let calls = 0;
+    const counting: ModelProvider = {
+      key: "counting",
+      async generate() {
+        calls += 1;
+        return { text: JSON.stringify(validOutput), tokensIn: 1, tokensOut: 1, provider: "counting" };
+      },
+    };
+    const result = await executeStage(input, { provider: counting, judge: judgeStub(), limit: dailyLimitState(500), judgeStages: new Set(["agent_8"]) });
+    expect(result.status).toBe("failed");
+    if (result.status === "failed") {
+      expect(result.reason).toBe("daily_limit_reached");
+      expect(result.error).toContain("500");
+    }
+    // The model was never asked: a counter that stops the stage after the call has stopped nothing.
+    expect(calls).toBe(0);
   });
 
   it("accepts an output that satisfies the contract and the quality gate", async () => {

@@ -9,7 +9,7 @@
 // named stub provider and a real database writer is the only thing left to wire.
 import type { ModelProvider } from "../ai/provider";
 import { NoModelKeyError } from "../ai/provider";
-import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
+import { dailySpendRefusal, isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
 import { extractJson, lenientJson } from "./json";
@@ -877,9 +877,14 @@ export async function executeStage(
   input: StageInput,
   deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState; judgeStages?: Set<string> },
 ): Promise<StageResult> {
-  // The daily counter is our own guard, not the provider's ceiling. It used to fail the stage here
-  // before the model was asked; now it only says so, and a provider that is really out answers with
-  // its own error and the run pauses on that.
+  // The daily counter is our own guard, not the provider's ceiling — but a guard that only reports
+  // is not a guard. It stopped the stage here, then it was made advisory and the stage spent a call
+  // the counter had already refused, so an open loop ran until the provider's 429 named it. It stops
+  // the stage again, before the model is asked, and the run records the reason with the numbers.
+  const spent = dailySpendRefusal(deps.limit);
+  if (spent) {
+    return { status: "failed", reason: "daily_limit_reached", error: spent.message, tokensIn: 0, tokensOut: 0, calls: [] };
+  }
 
   let text: string;
   let tokensIn = 0;

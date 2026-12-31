@@ -7,7 +7,6 @@ import {
   hashKey,
   keyPrefix,
   keyUsable,
-  orgBudgetEnabled,
   settingsProblems,
   templateProblems,
 } from "./settings";
@@ -89,12 +88,8 @@ describe("templates", () => {
 });
 
 describe("the organization's own ceiling", () => {
-  it("is off until someone says on", () => {
-    expect(orgBudgetEnabled({})).toBe(false);
-    expect(orgBudgetEnabled({ ORG_BUDGET: "1" })).toBe(false);
-    expect(orgBudgetEnabled({ ORG_BUDGET: "on" })).toBe(true);
-  });
-
+  // It used to be off unless `ORG_BUDGET=on`, which made the ceiling a number the screen reported
+  // and nothing else. There is no switch now: a ceiling that is set is a ceiling.
   it("lets an organization with no settings row through, and says nothing to refuse", () => {
     expect(budgetGate(null)).toEqual({ allowed: true });
     expect(budgetGate({ monthly_token_budget: null, tokens_used: 999_999 })).toEqual({ allowed: true });

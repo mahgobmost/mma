@@ -89,7 +89,7 @@ export const CONTROLS: Control[] = [
     control: "سقف صرف بيمنع قبل ما الموديل يتنده",
     where: "lib/org/settings.ts",
     status: "partial",
-    note: "بيشتغل لما `ORG_BUDGET=on`. مقفول افتراضيًا، فالسقف في الإعداد الافتراضي تقرير مش حاجز.",
+    note: "بقى حاجز دايماً لو فيه سقف متسجل: `lib/ai/spend.ts` بيسأل `budgetGate` قبل أي نداء موديل في الملعب والبنشمارك والمراحل. لسه مش على مولّد اللاندنج (`app/api/landing/generate`) ولا على نداءات التشخيص (`ai/check` · `model/probe`).",
   },
   {
     key: "orders_scope",

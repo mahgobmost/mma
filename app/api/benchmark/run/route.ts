@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
+import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,38 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (benchCase.error) return NextResponse.json({ ok: false, code: "case_read_failed", message: benchCase.error.message }, { status: 400 });
   if (!benchCase.data) return NextResponse.json({ ok: false, code: "case_not_found" }, { status: 404 });
+
+  // The two ceilings, read before the model is asked: the day's count for this workspace and the
+  // organization's month. A benchmark run spends the same allowance a stage does.
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const today = await sb
+    .from("benchmark_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", benchCase.data.workspace_id as string)
+    .gte("created_at", dayStart.toISOString());
+  if (today.error) {
+    return NextResponse.json(
+      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
+      { status: 500 },
+    );
+  }
+  const settings = await sb
+    .from("organization_settings")
+    .select("monthly_token_budget,tokens_used")
+    .eq("organization_id", benchCase.data.organization_id as string)
+    .maybeSingle();
+  if (settings.error) {
+    return NextResponse.json(
+      { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
+      { status: 500 },
+    );
+  }
+  const refusal = callRefusal({
+    requestsToday: today.count ?? 0,
+    budget: (settings.data as { monthly_token_budget: number | null; tokens_used: number | null } | null) ?? null,
+  });
+  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
 
   let cfAi: CloudflareAiBinding | undefined;
   // The binding is on the request's Cloudflare context, never on a global the worker does not set.
