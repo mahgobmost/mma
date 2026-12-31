@@ -85,12 +85,22 @@ function Approvals() {
     // for a retry. Either way the run is never left stopped with no way forward.
     const runId = typeof row?.payload?.run_id === "string" ? row.payload.run_id : null;
     if (runId) {
-      const resumed = await supabase().from("runs").update({ status: "running", finished_at: null }).eq("id", runId);
+      // Both writes are read back: the decision is the only thing that moves a paused run, and a refused
+      // update answers with no rows and no error — the screen would say «اتعمد» over a run still stopped.
+      const resumed = await supabase().from("runs").update({ status: "running", finished_at: null }).eq("id", runId).select("id");
       if (resumed.error) { setError(humanError(resumed.error)); return; }
+      if (!((resumed.data ?? []) as unknown[]).length) {
+        setError("الطلب اتعمد بس التشغيل مارضيش يكمل — مفيش صف رجع من القاعدة. جرّبي تحديث الصفحة.");
+        return;
+      }
       const stageNo = typeof row?.payload?.stage_no === "number" ? row.payload.stage_no : null;
       if (status === "rejected" && stageNo !== null) {
-        const back = await supabase().from("run_stages").update({ status: "rejected" }).eq("run_id", runId).eq("stage_no", stageNo);
+        const back = await supabase().from("run_stages").update({ status: "rejected" }).eq("run_id", runId).eq("stage_no", stageNo).select("id");
         if (back.error) { setError(humanError(back.error)); return; }
+        if (!((back.data ?? []) as unknown[]).length) {
+          setError("الطلب اترفض بس المرحلة ماتغيّرتش — مفيش صف رجع من القاعدة. جرّبي تحديث الصفحة.");
+          return;
+        }
       }
     }
     // The rail's badge counts what is still waiting for a yes. This decision changes that number, and
