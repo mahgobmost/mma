@@ -106,7 +106,10 @@ describe("an order that was written but never confirmed", () => {
     // The forward button, the details step, the fixed bar and the confirmation are all closed while a
     // recovered order is on screen; the only ways on are the order itself and a clean bag.
     expect(source).toMatch(/priced\.length > 0 && !recovered \?/);
-    expect(source).toMatch(/priced\.length > 0 && quote && !recovered \?/);
+    // The confirm box now also needs the lines themselves, not just a quote: it could open on a step with
+    // an empty basket list while the rows were still loading. `confirmReady` is that condition, in one place.
+    expect(source).toContain("confirmReady(confirmLines.length, Boolean(quote))");
+    expect(source).toMatch(/quote && confirmReady\(confirmLines\.length, true\) && !recovered \?/);
     expect(source).toContain("data-cart-recovered-new");
   });
 
