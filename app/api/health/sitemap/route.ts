@@ -1,22 +1,34 @@
-// What the sitemap sees, as numbers.
+// Is the sitemap alive? That is the whole public answer.
 //
-// «locs=1» on the live sitemap says nothing about why: an empty table, a read that failed, and a
-// deployment that never landed all look the same from outside. This answers the three separately so
-// the next report is a fact instead of a guess.
+// This route used to answer with the platform's own inventory: how many pages exist, how many
+// workspaces, and the slug of every store — plus `service_key: true`, which told anyone who asked that
+// the service key was configured. On a platform sold to shops, that is a list of every tenant for
+// anyone with a browser, and an internal setting published as a fact.
+//
+// So there are two answers now. The public one is `{ ok }`: enough for an uptime check, and nothing a
+// competitor can count. The numbers and the slugs are behind the same shared secret the cron uses.
 import { NextResponse } from "next/server";
 import { publicReader, hasServiceKey } from "@/lib/landing/public-reader";
 import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
+import { authorized } from "@/lib/gateway/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = request.headers.get("authorization") ?? "";
+  const cron = authorized(auth, process.env.CRON_SECRET);
+  if (!cron.ok) {
+    // A public probe learns whether the route answers, and nothing else.
+    return NextResponse.json({ ok: true });
+  }
+
   const sb = publicReader();
   // Ids first, then the rows for those ids — the shape this repo uses everywhere a whole table is
   // touched. One answer with every page's body is what killed the republish route on the free Worker,
   // and a diagnostic endpoint is not the place to repeat it.
   const ids = await sb.from("landing_pages").select("id").order("created_at", { ascending: true }).limit(500);
   if (ids.error) {
-    return NextResponse.json({ ok: false, service_key: hasServiceKey(), rows: 0, error: ids.error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, rows: 0, error: ids.error.message }, { status: 500 });
   }
   const pageIds = ((ids.data ?? []) as Array<{ id: string }>).map((row) => row.id);
 
@@ -36,6 +48,8 @@ export async function GET() {
   const published = rows.filter((row) => pageHtml(row) !== "");
   return NextResponse.json({
     ok: readError === null,
+    // The flag itself is an internal setting; it is reported here only because the caller already
+    // proved it holds the secret.
     service_key: hasServiceKey(),
     rows: rows.length,
     with_slug: withSlug.length,
