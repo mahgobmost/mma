@@ -42,6 +42,10 @@ export default function ThemesPage() {
   // What the merchant changed on top of the theme. Flat keys, the same shape a file carries, so the
   // export and the form cannot drift apart.
   const [overrides, setOverrides] = useState<Record<string, string | number>>({});
+  // What the database holds right now. «تراجع» goes back to this, not to nothing: a merchant pressing undo
+  // once lost every colour she had customised, because the screen reset to `{}` while the row still had her
+  // values and the next save wrote the empty object over them.
+  const [savedOverrides, setSavedOverrides] = useState<Record<string, string | number>>({});
   // The look that was live before the last switch. Applying a theme repaints a whole shop, so the
   // screen keeps a way back instead of asking the merchant to remember what it was.
   const [lastPublished, setLastPublished] = useState<ThemeId | null>(null);
@@ -149,7 +153,9 @@ export default function ThemesPage() {
       const body = (full.data as { body?: { themeOverrides?: Record<string, string | number>; options?: { themeOverrides?: Record<string, string | number> } } } | null)?.body;
       // Top level first, then the copy older publishes left under `options`: the editor opens on what the
       // page actually carries, so pressing save cannot wipe a customisation the merchant made before.
-      setOverrides(body?.themeOverrides ?? body?.options?.themeOverrides ?? {});
+      const stored = (body?.themeOverrides ?? body?.options?.themeOverrides ?? {}) as Record<string, string | number>;
+      setOverrides(stored);
+      setSavedOverrides(stored);
     setBanners(draftsOf(body?.options));
       setBanners(draftsOf(body?.options));
       const items = await supabase()
@@ -218,7 +224,9 @@ export default function ThemesPage() {
     setNote(null);
     const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
     const body = (full.data as { body?: { themeOverrides?: Record<string, string | number>; options?: { themeOverrides?: Record<string, string | number> } } } | null)?.body;
-    setOverrides(body?.themeOverrides ?? body?.options?.themeOverrides ?? {});
+    const stored = (body?.themeOverrides ?? body?.options?.themeOverrides ?? {}) as Record<string, string | number>;
+    setOverrides(stored);
+    setSavedOverrides(stored);
   }
 
   async function use(id: ThemeId) {
@@ -317,14 +325,45 @@ export default function ThemesPage() {
     setNote(bannersToSave(banners).length ? "البانرات اتحفظت — هتظهر في أعلى المتجر بعد النشر." : "البانرات اتشالت.");
   }
 
+  /**
+   * «رجّعي الأصل»: the whole customisation goes, and the screen says so only after the row says so.
+   *
+   * Clearing the form alone left the shop painted while the screen showed the theme's own colours, and the
+   * next save wrote the empty object over everything. Clearing is a save like any other.
+   */
+  async function clearOverrides() {
+    const ok = await writeBody({ themeOverrides: {} }, "التخصيص اتشال — المتجر رجع لألوان الثيم نفسه.");
+    if (!ok) return;
+    setOverrides({});
+    setSavedOverrides({});
+  }
+
   async function saveOverrides() {
     // Only the overrides: saving a colour is not choosing a look. Switching a theme is `use(id)` and it
     // says so in its own sentence, so a merchant who changed one colour never finds her shop repainted.
+    //
+    // And merged onto the row, never written over it: a key the screen never showed is not a key the
+    // merchant deleted. `null` or an empty field removes, a key that is absent leaves the stored one alone —
+    // the same rule the store's other screens follow.
+    const current = page ? await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle() : null;
+    if (!current || current.error) {
+      setNote(`قراية الصفحة فشلت: ${humanError(current?.error ?? new Error("no page"))}`);
+      return;
+    }
+    const body = ((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}) as Record<string, unknown>;
+    const stored = (body.themeOverrides ?? (body.options as Record<string, unknown> | undefined)?.themeOverrides ?? {}) as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...stored };
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === null || value === undefined || value === "") delete merged[key];
+      else merged[key] = value;
+    }
     const ok = await writeBody(
-      { themeOverrides: overrides },
+      { themeOverrides: merged },
       `التخصيص اتحفظ على ثيم ${(ALL_THEMES[activeTheme] ?? DEFAULT_THEME).name} — الثيم نفسه زي ما هو.`,
     );
     if (!ok) return;
+    setOverrides(merged as Record<string, string | number>);
+    setSavedOverrides(merged as Record<string, string | number>);
     setPage((current) => (current ? { ...current } : current));
     // A save nobody can see is not a save. The storefront is fetched back and the colours that were
     // just written are looked for in what it actually renders: if none of them is there, the screen says
@@ -617,7 +656,7 @@ export default function ThemesPage() {
               onChange={(next) => { setChosen(next.theme as ThemeId); setOverrides(next.overrides); }}
               onSave={saveOverrides}
               onPublish={saveOverrides}
-              onUndo={() => setOverrides({})}
+              onUndo={() => setOverrides(savedOverrides)}
               saving={saving !== null}
               error={null}
               previewUrl={page?.slug ? `/s/${page.slug}?theme=${chosen}` : undefined}
@@ -636,7 +675,7 @@ export default function ThemesPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setOverrides({})}
+                onClick={() => void clearOverrides()}
                 style={{ background: "var(--surface-card)", color: "var(--text-muted)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
               >
                 رجّعي الأصل

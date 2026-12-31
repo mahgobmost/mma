@@ -18,7 +18,8 @@ describe("the theme customiser", () => {
   });
 
   it("saves the colours on that theme and does not switch the look", () => {
-    expect(page).toContain("writeBody(\n      { themeOverrides: overrides },");
+    // The save writes the merged value (the row's own keys plus this screen's), never the raw form state.
+    expect(page).toContain("{ themeOverrides: merged },");
     // Switching is `use(id)`, with its own sentence. A colour save must not repaint the shop.
     expect(page).toContain("async function use(id: ThemeId)");
     expect(page).toContain("الثيم نفسه زي ما هو");
