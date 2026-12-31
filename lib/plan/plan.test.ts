@@ -10,6 +10,7 @@ import {
   missingKnowledge,
   parallelGroups,
   phaseOf,
+  planActuals,
   planErrors,
   planMoney,
   stageDepths,
@@ -173,5 +174,32 @@ describe("planMoney", () => {
 
   it("shows a loss as a loss", () => {
     expect(planMoney({ price: "100", unit_cost: "90", expected_orders: "10", ad_budget: "500" }).profit).toBe(-400);
+  });
+});
+
+describe("planActuals", () => {
+  it("counts only orders that still stand", () => {
+    const a = planActuals(
+      [
+        { total: 450, quantity: 1, status: "new" },
+        { total: 900, quantity: 2, status: "confirmed" },
+        { total: 450, quantity: 1, status: "cancelled" },
+        { total: 450, quantity: 1, status: "new", spam_at: "2026-01-01T00:00:00Z" },
+      ],
+      "180",
+    );
+    expect(a.orders).toBe(2);
+    expect(a.dropped).toBe(2);
+    expect(a.units).toBe(3);
+    expect(a.revenue).toBe(1350);
+    expect(a.cost).toBe(540);
+    expect(a.profit).toBe(810);
+  });
+
+  it("does not invent a cost when the unit cost is not written", () => {
+    const a = planActuals([{ total: 450, quantity: 1, status: "new" }], "");
+    expect(a.revenue).toBe(450);
+    expect(a.cost).toBeNull();
+    expect(a.profit).toBeNull();
   });
 });

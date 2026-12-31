@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { buildPlan, goalFieldLabels, planErrors, planMoney, type Plan, type PlanGoal } from "@/lib/plan/plan";
+import { buildPlan, goalFieldLabels, planActuals, planErrors, planMoney, type OrderRow, type Plan, type PlanGoal } from "@/lib/plan/plan";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
@@ -32,6 +32,8 @@ function PlanPage() {
   const [product, setProduct] = useState("");
   const [filled, setFilled] = useState<string[]>([]);
   const [saved, setSaved] = useState<SavedPlan | null>(null);
+  // The real side of the plan: the orders that actually came in for this project's pages.
+  const [orderRows, setOrderRows] = useState<OrderRow[]>([]);
   const [goal, setGoal] = useState<Partial<PlanGoal>>({ priority: "normal" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,20 @@ function PlanPage() {
     ]);
     const first = project.error ?? fields.error ?? plans.error;
     if (first) setError(humanError(first));
+    // Orders are the source of truth for what the plan earned. They are attached to the landing
+    // pages of this project, so the pages come first and the orders follow them.
+    const pages = await sb.from("landing_pages").select("id").eq("project_id", id).limit(500);
+    const pageIds = ((pages.data ?? []) as { id: string }[]).map((page) => page.id);
+    if (pageIds.length > 0) {
+      const orders = await sb
+        .from("landing_orders")
+        .select("total,quantity,status,spam_at")
+        .in("landing_id", pageIds)
+        .limit(2000);
+      setOrderRows((orders.data ?? []) as OrderRow[]);
+    } else {
+      setOrderRows([]);
+    }
     setProduct((project.data as { product_name?: string } | null)?.product_name ?? "");
     const keys = ((fields.data ?? []) as { field_key: string; value: unknown }[])
       .filter((row) => {
@@ -79,6 +95,7 @@ function PlanPage() {
   );
   const problems = useMemo(() => planErrors(plan), [plan]);
   const money = useMemo(() => planMoney(goal), [goal]);
+  const actual = useMemo(() => planActuals(orderRows, goal.unit_cost), [orderRows, goal.unit_cost]);
 
   const save = async (status: "draft" | "approved") => {
     if (!projectId) return;
@@ -244,6 +261,29 @@ function PlanPage() {
                 {money.missing.length > 0 ? (
                   <p style={{ ...mutedLine, marginTop: "var(--space-3)" }}>{`عشان يطلع الرقم كامل، ناقص: ${money.missing.join(" · ")}`}</p>
                 ) : null}
+
+                <div style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--border-hair)", minWidth: 0 }}>
+                  <p style={{ ...mutedLine, margin: 0 }}>{"الفعلي من أوردرات المشروع — من نفس جداول الأوردرات، مش تقدير"}</p>
+                  <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-2)", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", minWidth: 0 }}>
+                    {[
+                      { label: "أوردرات محسوبة", text: toArabicDigits(String(actual.orders)) },
+                      { label: "قطع مبيعة", text: toArabicDigits(String(actual.units)) },
+                      { label: "إيراد فعلي", text: `${toArabicDigits(actual.revenue.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م` },
+                      { label: "تكلفة فعلية", text: actual.cost === null ? "—" : `${toArabicDigits(actual.cost.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م` },
+                      { label: "ربح فعلي", text: actual.profit === null ? "—" : `${toArabicDigits(actual.profit.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م` },
+                    ].map((row) => (
+                      <div key={row.label} style={{ minWidth: 0 }}>
+                        <p style={{ ...mutedLine, margin: 0 }}>{row.label}</p>
+                        <p style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{row.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p style={{ ...mutedLine, marginTop: "var(--space-2)" }}>
+                    {actual.orders === 0 && actual.dropped === 0
+                      ? "لسه مفيش أوردرات على صفحات المشروع. الأرقام دي هتتعبى لوحدها أول ما أوردر يدخل."
+                      : `التكلفة محسوبة بتكلفة الوحدة اللي كتبتها فوق${actual.cost === null ? " — اكتبها عشان يطلع الربح" : ""}${actual.dropped > 0 ? ` · ${toArabicDigits(String(actual.dropped))} أوردر مش محسوب (ملغي أو سبام)` : ""}`}
+                  </p>
+                </div>
               </Card>
 
               <Card title="3) تقسيم الهدف" description="خمس مراحل، وكل مرحلة بتقول إيه اللي محتاجاه من البراند برين قبل ما تشتغل.">

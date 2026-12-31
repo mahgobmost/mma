@@ -315,3 +315,52 @@ export function planErrors(plan: Plan): string[] {
   }
   return out;
 }
+
+/** One order as the plan reads it: what it was worth, how many units, and whether it still counts. */
+export type OrderRow = {
+  total: number | string | null;
+  quantity: number | string | null;
+  status: string | null;
+  spam_at?: string | null;
+};
+
+export type PlanActuals = {
+  /** Orders that count: not spam, not cancelled. */
+  orders: number;
+  /** Orders left out because they were cancelled or marked spam. */
+  dropped: number;
+  units: number;
+  revenue: number;
+  /** Cost of the units sold, from the unit cost the user typed. Null when that is empty. */
+  cost: number | null;
+  profit: number | null;
+};
+
+function count(value: number | string | null | undefined): number {
+  const n = typeof value === "number" ? value : Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * The plan's real side: what the orders that came in were actually worth. The orders are the source
+ * of truth — nothing here is estimated, and an order that was cancelled is not revenue.
+ */
+export function planActuals(rows: readonly OrderRow[], unitCost: string | undefined): PlanActuals {
+  const dead = new Set(["cancelled", "canceled", "ملغي", "ملغى"]);
+  let orders = 0;
+  let dropped = 0;
+  let units = 0;
+  let revenue = 0;
+  for (const row of rows) {
+    if (row.spam_at || dead.has((row.status ?? "").trim().toLowerCase())) {
+      dropped += 1;
+      continue;
+    }
+    orders += 1;
+    units += Math.max(1, count(row.quantity));
+    revenue += count(row.total);
+  }
+  const unit = amount(unitCost);
+  const cost = unit === null ? null : unit * units;
+  return { orders, dropped, units, revenue, cost, profit: cost === null ? null : revenue - cost };
+}
