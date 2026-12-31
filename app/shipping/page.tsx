@@ -81,7 +81,11 @@ export default function ShippingPage() {
     const storedDays = chosen?.body?.options?.deliveryDays;
     setDeliveryDays(storedDays === null || storedDays === undefined ? "" : String(storedDays));
       setState("ready");
-    })();
+    })().catch((caught) => {
+      // A read that threw left the screen on «بنقرا…» for ever.
+      setError(humanError(caught, "مقدرناش نقرا أسعار الشحن — جرّبي تحديث الصفحة."));
+      setState("error");
+    });
   }, []);
 
   const filled = GOVERNORATES.filter((gov) => draft[gov] !== undefined && draft[gov] !== "");

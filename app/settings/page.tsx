@@ -41,6 +41,8 @@ function Settings() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    // A read that throws used to leave «بيتحمّل…» on the screen for ever: nothing set `loading` back.
+    try {
     const sb = supabase();
     const { rows: workspaces, error: wsErr } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
     const activeId = pickActive(workspaces, chosenWorkspace());
@@ -73,6 +75,10 @@ function Settings() {
     setShip(shipMap);
     setFree(freeMap);
     setLoading(false);
+    } catch (caught) {
+      setError(humanError(caught, "مقدرناش نقرا الإعدادات — جرّبي تحديث الصفحة."));
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
