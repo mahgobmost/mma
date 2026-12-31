@@ -15,6 +15,9 @@ const ORIGIN = "https://mma.mahgobmost.workers.dev";
 /** The weekly trigger, matching `triggers.crons` in wrangler.jsonc. */
 const WEEKLY_CRON = "0 3 * * SUN";
 
+/** The daily trigger: the retention sweep, which has no pg_cron behind it on this plan. */
+const DAILY_CRON = "0 4 * * *";
+
 /** Jobs one cron may take off the queue. One tick runs one job, and a job can call a model. */
 const TICKS = 6;
 
@@ -55,6 +58,13 @@ export default {
       // copy is real work against the model-free guard, and doing it 288 times a day would spend the
       // Worker's budget on the same rows. `event.cron` is what the trigger fired, so the branch is on
       // the schedule itself and not on a guess about the clock.
+      if (event.cron === DAILY_CRON) {
+        const retention = await post("/api/jobs/retention", key);
+        const body = retention.body && typeof retention.body === "object" ? retention.body : {};
+        console.log(`[cron] ${started} daily retention status=${retention.status} ok=${body.ok ?? "?"} ${body.message ?? ""}`);
+        return;
+      }
+
       if (event.cron === WEEKLY_CRON) {
         const audit = await post("/api/copy/audit", key);
         const body = audit.body && typeof audit.body === "object" ? audit.body : {};

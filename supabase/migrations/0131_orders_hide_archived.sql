@@ -86,4 +86,10 @@ create or replace function orders_page(
   );
 $$;
 
+-- المنحة بتتكتب صريح. `drop function` + `create` بيرجّع الدالة لحالتها الافتراضية، وأي تشديد عملته
+-- ميجريشن تانية على المنح بيروح معاه — وساعتها القايمة بترجع `permission denied` للمستخدم المسجّل
+-- بدل ما تقرا. المنحة جزء من الدالة، مش خطوة تانية يتنسى حد يعملها.
+grant execute on function public.orders_page(text, text, int, int, text, text, text, date, date)
+  to authenticated, service_role;
+
 commit;
