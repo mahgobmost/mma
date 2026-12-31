@@ -27,6 +27,30 @@ type Body = {
 
 type PageRow = { id: string; workspace_id?: string | null; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
 
+
+/**
+ * Rebuild the published page with the rates that were just saved.
+ *
+ * The page carries the shipping it was published with. Saving a rate and leaving the page alone is how the
+ * customer was shown one number and charged another: the storefront read the live table and the landing
+ * form read the copy. Publishing the page again in the same request closes that gap — and when the
+ * republish fails, the save says so instead of leaving the difference for a report to find.
+ */
+async function republishPage(request: Request, token: string, pageId: string): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const response = await fetch(new URL("/api/landing/republish", request.url).toString(), {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ids: [pageId] }),
+    });
+    const answer = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+    if (!response.ok || answer.ok === false) return { ok: false, reason: answer.message ?? `HTTP ${response.status}` };
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : "النداء فشل" };
+  }
+}
+
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "Supabase مش متظبط." }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
@@ -264,9 +288,15 @@ export async function POST(request: Request) {
       { status: 409 },
     );
   }
+  // The published copy is rebuilt now, in this request: the page prints the shipping it was published
+  // with, and a customer who reads a stale number must not be charged the live one.
+  const republished = await republishPage(request, token, pageId);
+
   return NextResponse.json({
     ok: true,
     saved: savedRates,
+    republished: republished.ok,
+    ...(republished.ok ? {} : { republishFailed: true, republishReason: republished.reason ?? "النسخة المنشورة ماتجددتش" }),
     removed: removed.length,
     replacedAll: body.replaceAll === true,
     mirrored,

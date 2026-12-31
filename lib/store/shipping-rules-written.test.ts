@@ -68,3 +68,21 @@ describe("a save that edits two governorates does not delete the other twenty-fi
     expect(source).toContain("replacedAll: body.replaceAll === true");
   });
 });
+
+describe("the published page is rebuilt with the rates that were saved", () => {
+  const source = readFileSync(join(process.cwd(), "app/api/store/shipping/route.ts"), "utf8");
+
+  it("calls the republish route in the same request", () => {
+    expect(source).toContain('"/api/landing/republish"');
+    expect(source).toContain("ids: [pageId]");
+  });
+
+  it("says when the republish failed instead of leaving the page stale in silence", () => {
+    expect(source).toContain("republishFailed: true");
+    expect(source).toContain("republishReason");
+  });
+
+  it("rebuilds after the rates and the page copy are written, not before", () => {
+    expect(source.indexOf("await republishPage(")).toBeGreaterThan(source.indexOf('from("landing_pages").update'));
+  });
+});
