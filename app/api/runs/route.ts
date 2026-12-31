@@ -1,0 +1,274 @@
+// «شغّل المشروع» — the door the product described and never had.
+//
+// The onboarding names five steps: project, brain, plan, **run**, outputs. The chain that does the work
+// exists (`lib/runs/execute.ts`) and nothing called it: no route inserted a `runs` row, no screen started a
+// stage, and `/report` answered «مفيش مراحل على المشروع — ابدأ تشغيل الأول» with no way to start one. A
+// message that asks for something the product cannot do is the worst kind of dead end.
+//
+// This route is the one door. It refuses by name, it never leaves a run «running» for ever, and every model
+// call inside it passes the same spend gate every other route passes.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { createProvider, type CloudflareAiBinding } from "../../../lib/ai/provider";
+import { issueSpendPermit, REFUSAL_STATUS } from "../../../lib/ai/spend";
+import { recordUsage } from "../../../lib/ai/usage";
+import { requestsToday } from "../../../lib/ai/requests-today";
+import { readAllowance } from "../../../lib/org/quota";
+import { executeStage, type StageInput } from "../../../lib/runs/execute";
+import type { AgentOutput } from "../../../lib/runs/output-contract";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+/** The QA gate's number, from the workspace's own settings. No row is the seeded default, not a code rule. */
+const DEFAULT_PASS_THRESHOLD = 85;
+
+type PlanRow = { plan?: { dependencies?: { agents?: unknown } } | null };
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const auth = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
+  if (!auth) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+
+  let body: { projectId?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body", message: "الجسم مش JSON." }, { status: 400 });
+  }
+  const projectId = String(body.projectId ?? "").trim();
+  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project", message: "محتاج رقم المشروع." }, { status: 400 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${auth}` } },
+  });
+
+  const me = await sb.auth.getUser();
+  if (me.error || !me.data.user) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة انتهت — سجّل دخول تاني." }, { status: 401 });
+  }
+
+  // The project, and the workspace it belongs to. Everything below is scoped by this read, not by the body.
+  const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
+  if (project.error) {
+    return NextResponse.json({ ok: false, code: "project_read_failed", message: "مقدرناش نقرا المشروع — جرّب تاني." }, { status: 500 });
+  }
+  const row = project.data as { product_name: string | null; workspace_id: string; organization_id: string | null } | null;
+  if (!row) return NextResponse.json({ ok: false, code: "project_not_found", message: "المشروع مش موجود أو مش من حقك." }, { status: 404 });
+  if (!row.organization_id) {
+    return NextResponse.json({ ok: false, code: "no_organization", message: "المشروع مش مربوط بمؤسسة، فمش هينفع يتحسب على حد." }, { status: 409 });
+  }
+
+  // The approved plan, and the order it settled on. A run without an approved plan is a run with no goal.
+  const plan = await sb
+    .from("project_plans")
+    .select("plan")
+    .eq("project_id", projectId)
+    .eq("status", "approved")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (plan.error) {
+    return NextResponse.json({ ok: false, code: "plan_read_failed", message: "مقدرناش نقرا الخطة — جرّب تاني." }, { status: 500 });
+  }
+  const agents = ((plan.data as PlanRow | null)?.plan?.dependencies?.agents ?? []) as unknown;
+  const order = Array.isArray(agents) ? agents.filter((key): key is string => typeof key === "string" && key.trim() !== "") : [];
+  if (!order.length) {
+    return NextResponse.json(
+      { ok: false, code: "no_approved_plan", message: "مفيش خطة معتمدة للمشروع ده — اعتمد الخطة الأول، والتشغيل بيمشي عليها." },
+      { status: 409 },
+    );
+  }
+
+  // One run at a time per project. Two chains on one project write two answers to the same question.
+  const busy = await sb
+    .from("runs")
+    .select("id,status")
+    .eq("project_id", projectId)
+    .is("deleted_at", null)
+    .in("status", ["queued", "running", "paused_approval"])
+    .limit(1)
+    .maybeSingle();
+  if (busy.error) {
+    return NextResponse.json({ ok: false, code: "run_read_failed", message: "مقدرناش نتأكد إن فيه تشغيل شغال — جرّب تاني." }, { status: 500 });
+  }
+  if (busy.data) {
+    return NextResponse.json({ ok: false, code: "run_in_progress", message: "فيه تشغيل شغال على المشروع ده — استنى يخلص." }, { status: 409 });
+  }
+
+  // The ceiling is asked before the first stage, with the real day's count.
+  const today = await requestsToday(sb as never, row.workspace_id);
+  if (today.error) {
+    return NextResponse.json({ ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنشغّل من غير ما نعرف الباقي." }, { status: 500 });
+  }
+  const allowance = await readAllowance(sb as never, row.organization_id);
+  if (allowance.state === "refused") {
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+  }
+  const gate = issueSpendPermit({
+    requestsToday: today.count,
+    budget: allowance.budget,
+    record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id!, workspaceId: row.workspace_id, ...usage }),
+  });
+  if (!gate.ok) {
+    return NextResponse.json(
+      { ok: false, code: gate.refusal.code, message: gate.refusal.message },
+      { status: gate.refusal.code === "org_budget_exceeded" ? REFUSAL_STATUS : REFUSAL_STATUS },
+    );
+  }
+
+  // The brain this run reads. A stage gets the fields the brain has; an empty brain is refused by name
+  // rather than producing twenty stages of guesses.
+  const brain = await sb.from("brand_brain_fields").select("section_key,field_key,value,tag,source,confidence").eq("project_id", projectId).is("deleted_at", null).limit(500);
+  if (brain.error) {
+    return NextResponse.json({ ok: false, code: "brain_read_failed", message: "مقدرناش نقرا البراند برين — جرّب تاني." }, { status: 500 });
+  }
+  const brandBrain = ((brain.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string | null; source: string | null; confidence: string | null }>)
+    .filter((field) => field.value !== null && field.value !== undefined && String(field.value).trim() !== "")
+    .map((field) => ({ field: `${field.section_key}.${field.field_key}`, value: field.value, tag: field.tag ?? "FACT", confidence: field.confidence, source: field.source }));
+  if (brandBrain.length === 0) {
+    return NextResponse.json(
+      { ok: false, code: "brain_empty", message: "البراند برين فاضي — مفيش حاجة نبني عليها. املأ البراند برين الأول، والتشغيل بيقرا منه." },
+      { status: 409 },
+    );
+  }
+
+  // The prompts the stages run on. An agent with no active version cannot be run, and saying which one is
+  // missing is the difference between a merchant who can fix it and one who retries.
+  const versions = await sb
+    .from("agent_definitions")
+    .select("key,agent_versions(system_prompt,is_active)")
+    .eq("workspace_id", row.workspace_id)
+    .in("key", order);
+  if (versions.error) {
+    return NextResponse.json({ ok: false, code: "agents_read_failed", message: "مقدرناش نقرا الوكلاء — جرّب تاني." }, { status: 500 });
+  }
+  const prompts = new Map<string, string>();
+  for (const agent of (versions.data ?? []) as Array<{ key: string; agent_versions?: Array<{ system_prompt: string | null; is_active: boolean }> }>) {
+    const active = (agent.agent_versions ?? []).find((version) => version.is_active);
+    if (active?.system_prompt && active.system_prompt.trim()) prompts.set(agent.key, active.system_prompt);
+  }
+  const missing = order.filter((key) => !prompts.has(key));
+  if (missing.length) {
+    return NextResponse.json(
+      { ok: false, code: "agents_missing", message: `مفيش نسخة مبنية للوكيل ${missing[0]} (${missing.length} وكيل ناقص) — ابني الوكلاء من «المُبني» الأول.`, missing },
+      { status: 409 },
+    );
+  }
+
+  const thresholdRow = await sb.from("settings").select("key,value").eq("workspace_id", row.workspace_id).eq("key", "qa.pass_threshold").maybeSingle();
+  const thresholdValue = (thresholdRow.data as { value?: { value?: number } } | null)?.value?.value;
+  const qualityThreshold = typeof thresholdValue === "number" && thresholdValue > 0 ? thresholdValue : DEFAULT_PASS_THRESHOLD;
+
+  // The run exists before the first call, so a crash leaves a row that says what happened rather than
+  // nothing at all.
+  const created = await sb
+    .from("runs")
+    .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, project_id: projectId, mode: "full", status: "queued", created_by: me.data.user.id })
+    .select("id")
+    .maybeSingle();
+  const runId = (created.data as { id?: string } | null)?.id ?? "";
+  if (created.error || !runId) {
+    return NextResponse.json({ ok: false, code: "run_not_created", message: "التشغيل ماتسجلش — مفيش صف رجع من القاعدة." }, { status: 500 });
+  }
+  const started = await sb.from("runs").update({ status: "running" }).eq("id", runId).select("id").maybeSingle();
+  if (started.error || !(started.data as { id?: string } | null)?.id) {
+    return NextResponse.json({ ok: false, code: "run_not_started", message: "التشغيل اتسجل بس مابدأش — جرّب تاني.", runId }, { status: 500 });
+  }
+
+  let cfAi: CloudflareAiBinding | undefined;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const ctx = getCloudflareContext() as unknown as { env?: { AI?: CloudflareAiBinding } } | undefined;
+    const binding = ctx?.env?.AI;
+    if (binding && typeof binding.run === "function") cfAi = binding;
+  } catch {
+    cfAi = undefined;
+  }
+  const provider = createProvider(process.env, cfAi);
+  const judge = createProvider(process.env, cfAi);
+  const limit = { used: today.count, limit: 500, remaining: Math.max(0, 500 - today.count), exhausted: today.count >= 500 };
+
+  const prior: NonNullable<StageInput["priorOutputs"]> = [];
+  const done: Array<{ stageNo: number; agentKey: string; status: string; score: number | null }> = [];
+  let failure: { agentKey: string; message: string } | null = null;
+
+  for (const [index, agentKey] of order.entries()) {
+    const stageNo = index + 1;
+    const stage = await sb
+      .from("run_stages")
+      .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id })
+      .select("id")
+      .maybeSingle();
+    const stageId = (stage.data as { id?: string } | null)?.id ?? "";
+    if (stage.error || !stageId) {
+      failure = { agentKey, message: "المرحلة ماتسجلتش — مفيش صف رجع من القاعدة." };
+      break;
+    }
+
+    const result = await executeStage(
+      {
+        runId,
+        stageNo,
+        agentKey,
+        promptText: prompts.get(agentKey) ?? "",
+        brandBrain,
+        qualityThreshold,
+        priorOutputs: prior,
+      },
+      {
+        provider,
+        judge,
+        limit,
+        // The stage's own calls are recorded like every other call: the run is not outside the ceiling.
+        record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id!, workspaceId: row.workspace_id, runId, ...usage }),
+      },
+    );
+
+    if (result.status === "done") {
+      const output = result.output as AgentOutput;
+      await sb.from("stage_outputs").insert({
+        workspace_id: row.workspace_id,
+        organization_id: row.organization_id,
+        run_stage_id: stageId,
+        claims: output.facts ?? [],
+        missing: output.missing_information ?? [],
+        assumptions: output.assumptions ?? [],
+        body: output.summary ?? "",
+        self_score: output.self_critique ?? null,
+        next_action: output.next_agent ?? null,
+        created_by: me.data.user.id,
+      }).select("id").maybeSingle();
+      // A refused write answers with no row and no error. The stage is only «done» when its output is stored.
+      const stored = await sb.from("run_stages").update({ status: "done", score: result.judge?.percent ?? null, finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      if (!(stored.data as { id?: string } | null)?.id) {
+        failure = { agentKey, message: "مخرجات المرحلة ماتسجلتش — مفيش صف رجع من القاعدة." };
+        break;
+      }
+      prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
+      done.push({ stageNo, agentKey, status: "done", score: result.judge?.percent ?? null });
+      continue;
+    }
+
+    const message = result.status === "failed" ? result.error : `المرحلة رجّعت نتيجة مش مقبولة (${result.reason}).`;
+    await sb.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+    failure = { agentKey, message };
+    break;
+  }
+
+  // A run that stopped is a run that says why. «running» for ever is the state that hides a failure.
+  if (failure) {
+    await sb.from("runs").update({ status: "failed" }).eq("id", runId).select("id").maybeSingle();
+    return NextResponse.json(
+      { ok: false, code: "stage_failed", message: `التشغيل وقف عند ${failure.agentKey}: ${failure.message}`, runId, stages: done },
+      { status: 502 },
+    );
+  }
+  const finished = await sb.from("runs").update({ status: "done" }).eq("id", runId).select("id").maybeSingle();
+  if (!(finished.data as { id?: string } | null)?.id) {
+    return NextResponse.json({ ok: false, code: "run_not_closed", message: "التشغيل خلص مراحله بس حالته ماتكتبتش — جرّب تحديث الصفحة وكلّمنا لو فضل «شغال».", runId, stages: done }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true, runId, stages: done, count: done.length });
+}

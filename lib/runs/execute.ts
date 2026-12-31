@@ -884,7 +884,14 @@ export function rowRepairNote(parsed: unknown, errors: string[]): string {
  */
 export async function executeStage(
   input: StageInput,
-  deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState; judgeStages?: Set<string> },
+  deps: {
+    provider: ModelProvider;
+    judge: ModelProvider;
+    limit: LimitState;
+    judgeStages?: Set<string>;
+    /** Where a paid call writes what it spent. Absent means the stage's calls are not recorded. */
+    record?: (usage: { model: string | null; tokensIn: number | null; tokensOut: number | null }) => Promise<void>;
+  },
 ): Promise<StageResult> {
   // The daily counter is our own guard, not the provider's ceiling — but a guard that only reports
   // is not a guard. It stopped the stage here, then it was made advisory and the stage spent a call
@@ -892,7 +899,7 @@ export async function executeStage(
   // the stage again, before the model is asked, and the run records the reason with the numbers.
   // The permit the provider will ask for. The counter here is the one the caller already read, so the
   // stage is refused before the model is asked — and the provider refuses a call that carries no permit.
-  const permit = issueSpendPermit({ requestsToday: deps.limit.used });
+  const permit = issueSpendPermit({ requestsToday: deps.limit.used, record: deps.record });
   if (!permit.ok) {
     return { status: "failed", reason: permit.refusal.code, error: permit.refusal.message, tokensIn: 0, tokensOut: 0, calls: [] };
   }

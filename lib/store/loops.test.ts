@@ -32,8 +32,13 @@ const NETWORK = [
 const KNOWN: string[] = [
   "app/api/ai/check/route.ts",
   "app/api/competitors/route.ts",
+  "app/api/runs/route.ts",
   "app/api/schedules/tick/route.ts",
 ];
+// `app/api/runs` loops over the plan's stages and calls the model inside the loop. That loop is the product:
+// a chain is stage 1 then stage 2. It is bounded by the approved plan (twelve stages), not by a catalogue that
+// can grow behind it — which is the failure this ratchet exists for. A stage-per-request design is the next
+// step if the free Worker's subrequest ceiling bites; until then the bound is stated here, not discovered.
 
 /** Routes that read a whole collection with every column in one answer. The free Worker's CPU limit
  * kills these before they do any work: 36 landing pages came back as 1.79 MB and answered 503.
@@ -44,6 +49,9 @@ const KNOWN_BULK: string[] = [
   "app/api/campaign/route.ts",
   "app/api/jobs/tick/route.ts",
   "app/api/landing/templates/route.ts",
+  // The run's brain read: six columns, and the ceiling is the field catalogue itself (96 rows) — not a
+  // collection a merchant can grow. It cannot be narrowed without dropping a column a stage needs.
+  "app/api/runs/route.ts",
 ];
 
 function bulkReaders(): string[] {

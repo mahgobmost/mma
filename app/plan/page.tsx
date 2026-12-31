@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { buildPlan, goalFieldLabels, planActuals, planErrors, planMoney, type OrderRow, type Plan, type PlanGoal } from "@/lib/plan/plan";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
 import { ProjectPicker } from "@/components/project-picker";
+import { StartRun } from "@/components/start-run";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -172,6 +173,9 @@ function PlanPage() {
                   </Link>
                   <Button kind="secondary" onClick={() => void save("draft")} loading={busy}>احفظ مسودة</Button>
                   <Button onClick={() => void save("approved")} loading={busy}>اعتمد الخطة</Button>
+                  {/* «اعتماد الخطة» writes the plan, and the run reads it. The button sits next to it so the
+                      order is visible: approve, then run. */}
+                  <StartRun projectId={projectId} />
                 </>
               ) : null}
             </>

@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { ProjectPicker } from "@/components/project-picker";
 import { Shell } from "@/components/shell";
 import { PageHeader } from "@/components/ui/kit";
+import { StartRun } from "@/components/start-run";
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
 
@@ -128,8 +129,11 @@ function ReportView() {
       {!error && !html && !loading ? (
         <div className="m-4 grid gap-2 border px-4 py-3 text-sm" style={{ borderColor: "var(--border-hair)", borderRadius: "var(--radius-card)", background: "var(--surface-card)", color: "var(--text-secondary)" }}>
           <strong style={{ color: "var(--text-primary)" }}>مفيش تقرير للمشروع ده لسه</strong>
-          <span>التقرير بيتكتب بعد ما مرحلة تخلص في التشغيل. افتحي التشغيل، شغّلي المرحلة، وارجعي هنا — الصفحة دي بتقرا آخر تقرير اتحفظ.</span>
-          <Link href={`/outputs/?id=${projectId}`} className="btn btn-quiet" style={{ justifySelf: "start", textDecoration: "none" }}>افتحي المخرجات</Link>
+          <span>التقرير بيتكتب بعد ما مرحلة تخلص. التشغيل بيبدأ من الخطة المعتمدة — والزرار تحت بيعمل ده دلوقتي.</span>
+          {/* A message that asks for an action carries the action. «شغّلي المرحلة» with nothing to press was
+              the dead end this screen ended on. */}
+          <StartRun projectId={projectId} onDone={() => window.location.reload()} />
+          <Link href={`/plan?id=${projectId}`} className="btn btn-quiet" style={{ justifySelf: "start", textDecoration: "none" }}>افتحي الخطة</Link>
         </div>
       ) : null}
       {html && (
