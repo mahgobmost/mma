@@ -45,6 +45,35 @@ export function cartLinesVisible(step: number, lineCount: number): boolean {
   return step === 1 || lineCount === 0;
 }
 
+/**
+ * What the shopper is about to buy, said out loud on the step where they say yes.
+ *
+ * The confirm box used to open with «المنتجات 2,890 ج.م» — one summed number. A cash-on-delivery buyer
+ * pressing «أكّد الأوردر» could not see a single product name or quantity, so a wrong line or a wrong
+ * quantity would only surface when the courier was at the door. The lines sit above the totals, small.
+ */
+export type ConfirmLine = { name: string; qty: number; unit: number };
+
+export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[]; currency: string; theme: StoreTheme }) {
+  if (!items.length) return null;
+  return (
+    <div data-cart-confirm-lines style={{ display: "grid", gap: 6, borderBottom: `1px solid ${theme.line}`, paddingBottom: 8, marginBottom: 2 }}>
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, color: theme.muted }}>الطلب</span>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+        {items.map((item, index) => (
+          <li key={`${item.name}-${index}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, fontSize: 13.5, lineHeight: 1.5, color: theme.ink }}>
+            <span style={{ minWidth: 0 }}>
+              {item.name}
+              <span style={{ color: theme.muted }} data-confirm-qty> × {item.qty}</span>
+            </span>
+            <span style={{ fontFamily: theme.fontDisplay, whiteSpace: "nowrap" }}>{money(item.unit * item.qty, currency)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function CartClient({
   slug,
   theme,
@@ -318,6 +347,12 @@ export default function CartClient({
     return [{ line, row, variant }];
   });
   const priced = joined.map((item) => item.line);
+  // The same lines the shopper is agreeing to, priced the way the bag prices them.
+  const confirmLines = joined.map((item) => ({
+    name: item.row.name,
+    qty: item.line.qty,
+    unit: item.variant?.price ?? shownPrice(item.row) ?? 0,
+  }));
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
   // One label for the count, used by the header and the fixed bar. Two hand-rolled ternaries drifted
   // apart in the mock that was sent as proof, which is the whole argument for having one: a cart that
@@ -791,6 +826,7 @@ export default function CartClient({
 
       {priced.length > 0 && quote && !recovered ? (
         <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
+          <ConfirmLines items={confirmLines} currency={currency} theme={theme} />
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods, currency)}</span></span>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping, currency)}</span></span>
