@@ -15,7 +15,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea } from "@/components/ui/kit";
 import { egp } from "@/lib/store/money";
 import { humanError } from "@/lib/ui/error-text";
-import { linesFromOrder, soldLines } from "@/lib/cod/return-caps";
+import { linesFromOrder, soldLines, stripQuantity } from "@/lib/cod/return-caps";
 import { roundMoney } from "@/lib/money/round";
 
 type Item = { id: string; title: string; quantity: number; restock: boolean };
@@ -266,7 +266,12 @@ export default function ReturnsPage() {
                     <span style={{ display: "grid", gap: 2 }}>
                       {items.slice(0, 2).map((item) => (
                         <span key={item.id}>
-                          {item.title} × {item.quantity}
+                          {/* A stored title can carry the quantity already («Night Cream 50 ml × 1») — it is
+                              filled from the order's `bundle`, which is written as «name × qty» — so appending
+                              the count printed it twice: «× 1 × 1», on the one screen where the merchant is
+                              counting what came back. The title is stripped to the name, then the row's own
+                              number is said once. Old rows are fixed by this too, without a migration. */}
+                          {stripQuantity(item.title) || item.title} × {item.quantity}
                           {item.restock ? "" : " · مش راجع للمخزن"}
                         </span>
                       ))}
