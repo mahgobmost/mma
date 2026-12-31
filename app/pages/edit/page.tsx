@@ -1377,7 +1377,7 @@ export default function StudioPage() {
     } catch {
       /* a full quota costs the copies, never the page's own settings */
     }
-    const stamp = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    const stamp = new Date().toLocaleTimeString("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
     setSaved(stamp);
     setDirty(false);
     lastSavedRef.current = JSON.stringify({ values, instances });
@@ -1888,7 +1888,7 @@ export default function StudioPage() {
             {priceState.priceStale
               ? `السعر مش متأكد منه — فشلت ${priceState.priceFailures ?? 3} قراءات ورا بعض`
               : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
-            {priceState.priceCheckedAt ? ` · آخر قراءة ناجحة ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG")}` : ""}
+            {priceState.priceCheckedAt ? ` · آخر قراءة ناجحة ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG-u-nu-latn")}` : ""}
           </p>
         )}
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 10px" }}>

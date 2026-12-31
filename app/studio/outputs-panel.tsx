@@ -332,7 +332,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
                     >
                       v{row.version_no}
                     </button>
-                    <span style={{ fontSize: 11, color: "#8a93a3" }}>{new Date(row.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</span>
+                    <span style={{ fontSize: 11, color: "#8a93a3" }}>{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn", { dateStyle: "short", timeStyle: "short" })}</span>
                     <button type="button" onClick={() => copyFrom(row)} disabled={busy} style={{ marginInlineStart: "auto", border: "1px solid #cfd6e4", background: "#fff", borderRadius: 8, font: "inherit", fontSize: 11, padding: "4px 8px", cursor: "pointer" }}>
                       نسخة منها
                     </button>
