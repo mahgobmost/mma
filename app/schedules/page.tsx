@@ -10,6 +10,7 @@ import { advance, type Cadence } from "@/lib/jobs/schedule";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { tickSummary } from "@/lib/jobs/tick-summary";
 
 type Row = {
   id: string;
@@ -128,9 +129,12 @@ function SchedulesPage() {
     const session = await sb.auth.getSession();
     const token = session.data.session?.access_token ?? "";
     const response = await fetch("/api/schedules/tick", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-    const body = (await response.json().catch(() => ({}))) as { message?: string };
+    const body = (await response.json().catch(() => ({}))) as Parameters<typeof tickSummary>[0];
     setBusy(false);
-    setNote(body.message ?? "اتنفّذ.");
+    // The sentence comes from what the response says happened: `due: 0` is «مفيش مستحق», not «اتنفّذ».
+    const note = tickSummary(body, response.ok);
+    setNote(note.text);
+    if (note.tone === "error") setError(note.text);
     void load();
   };
 
