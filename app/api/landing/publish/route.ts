@@ -18,7 +18,7 @@ import { withStoreImages } from "../../../../lib/landing/facts-images";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "السيرفر مش متظبط على قاعدة البيانات — النشر مش ممكن دلوقتي، وده مش من عندك." }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
@@ -27,10 +27,10 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "bad_body", message: "الطلب وصل مش مقروء — اضغط «انشر» تاني، ولو اتكرر اعملي ريفريش للصفحة." }, { status: 400 });
   }
   const sourceId = String(body.sourceId ?? "").trim();
-  if (!sourceId) return NextResponse.json({ ok: false, code: "missing_source" }, { status: 400 });
+  if (!sourceId) return NextResponse.json({ ok: false, code: "missing_source", message: "مفيش صفحة محددة تنشر — افتحي الصفحة من قايمة الصفحات واضغطي «انشر» من هناك." }, { status: 400 });
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -38,7 +38,18 @@ export async function POST(request: Request) {
   });
 
   const read = await sb.from("landing_pages").select("id,workspace_id,organization_id,project_id,body").eq("id", sourceId).maybeSingle();
-  if (read.error || !read.data) return NextResponse.json({ ok: false, code: "source_not_found", message: read.error?.message }, { status: 404 });
+  if (read.error || !read.data) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "source_not_found",
+        // The database's own sentence is for the log. The merchant gets one she can act on, and it says
+        // which of the two things happened: a real read failure, or a page that is not hers to publish.
+        message: read.error ? `قراية الصفحة فشلت: ${read.error.message}` : "الصفحة دي مش موجودة أو مش من حقك تنشرها.",
+      },
+      { status: 404 },
+    );
+  }
   const row = read.data as {
     id: string;
     workspace_id: string;
@@ -48,7 +59,22 @@ export async function POST(request: Request) {
   };
   const sourceSlots = row.body?.slots;
   let facts = row.body?.facts;
-  if (!sourceSlots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
+  if (!sourceSlots || !facts) {
+    // Which of the two things this row is decides what the merchant should do next, and the answer is not
+    // the same: a store has its own address and needs no HTML published; a landing draft is missing its
+    // copy and has to be finished in the editor first.
+    const looksLikeStore = Boolean(row.body?.slug) && !sourceSlots;
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "source_incomplete",
+        message: looksLikeStore
+          ? "الصف ده متجر مش صفحة لاندنج — المتجر بيتعرض على /s/<اللينك> ومش محتاج نشر HTML. لو عايزة صفحة لاندنج، اعمليها من «لاندنج جديدة»."
+          : "الصفحة ناقصة الكوبي (العنوان والوصف والزر) — كمّليها في المحرر الأول، وبعدها انشريها.",
+      },
+      { status: 400 },
+    );
+  }
 
   // Publishing from the pages screen sends the id alone: the request carries no settings, and the
   // draft holds what the merchant set in the studio. The publish has to print that, not the
@@ -138,7 +164,18 @@ export async function POST(request: Request) {
   });
   const failed = gates.filter((g) => !g.ok);
   if (failed.length) {
-    return NextResponse.json({ ok: false, code: "gates_failed", gates, failed: failed.map((g) => g.gate) }, { status: 422 });
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "gates_failed",
+        gates,
+        failed: failed.map((g) => g.gate),
+        // The gates are named in the answer, and the sentence names them too: a refusal that lists its
+        // reasons only in a field the screen does not read is a dead button with a 422 behind it.
+        message: `الصفحة ماتنشرتش — فيها ${failed.length} حاجة ناقصة: ${failed.map((g) => g.note || g.gate).slice(0, 3).join(" · ")}`,
+      },
+      { status: 422 },
+    );
   }
 
   // The readable link is worked out before the insert, so the page is born with the address the
