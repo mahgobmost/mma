@@ -37,3 +37,40 @@ export function callRefusal(input: { requestsToday: number; budget?: CallBudget;
 
 /** Both ceilings answer the same way: too many requests for the allowance there is. */
 export const REFUSAL_STATUS = 429;
+
+/**
+ * The gate's answer, in the only shape a model call accepts.
+ *
+ * Asking the gate was a convention: each route that spent was expected to call `callRefusal` first, and
+ * three of them did not — the landing generator's main path asked nothing, and the two diagnostics passed
+ * `requestsToday: 0`, which is a counter that can never refuse. A convention is not a guard: the day a new
+ * route calls `provider.generate` it is outside every ceiling, and nobody finds out until the free
+ * allowance is gone in the middle of the month.
+ *
+ * So the answer became a value. `generate` takes a permit and refuses to run without one, which means a
+ * route that forgets to ask fails on its first call instead of spending quietly.
+ */
+export type SpendPermit = { readonly granted: true };
+
+const PERMIT: SpendPermit = Object.freeze({ granted: true as const });
+
+/** A model call that reached the provider without passing the gate. A bug in our code, not the merchant's. */
+export class SpendNotGranted extends Error {
+  readonly code = "spend_not_gated";
+  constructor() {
+    super("spend_not_gated: النداء ده وصل للموديل من غير ما يسأل بوابة الصرف — التصريح ناقص.");
+  }
+}
+
+export type PermitAnswer = { ok: true; permit: SpendPermit } | { ok: false; refusal: CallRefusal };
+
+/** The gate, asked once: a refusal to answer with, or the permit that lets the call through. */
+export function issueSpendPermit(input: { requestsToday: number; budget?: CallBudget; needed?: number }): PermitAnswer {
+  const refusal = callRefusal(input);
+  if (refusal) return { ok: false, refusal };
+  return { ok: true, permit: PERMIT };
+}
+
+export function assertSpendPermit(permit: unknown): void {
+  if (!permit || (permit as SpendPermit).granted !== true) throw new SpendNotGranted();
+}

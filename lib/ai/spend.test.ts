@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { callRefusal, REFUSAL_STATUS } from "./spend";
+import { assertSpendPermit, callRefusal, issueSpendPermit, REFUSAL_STATUS, SpendNotGranted } from "./spend";
 import { DAILY_REQUEST_LIMIT, MAX_OUTPUT_TOKENS } from "./limits";
 import { STAGE_MAX_TOKENS } from "../runs/execute";
 
@@ -39,6 +39,28 @@ describe("may this call be made", () => {
   });
 });
 
+describe("a model call cannot happen without the gate", () => {
+  it("hands back a permit when the counter and the month both have room", () => {
+    const gate = issueSpendPermit({ requestsToday: 0 });
+    expect(gate.ok).toBe(true);
+    if (gate.ok) expect(() => assertSpendPermit(gate.permit)).not.toThrow();
+  });
+
+  it("hands back the refusal instead, with the code and the number, when the day is spent", () => {
+    const gate = issueSpendPermit({ requestsToday: DAILY_REQUEST_LIMIT });
+    expect(gate.ok).toBe(false);
+    if (!gate.ok) expect(gate.refusal).toMatchObject({ code: "daily_limit_reached", used: DAILY_REQUEST_LIMIT });
+  });
+
+  it("refuses a call that carries no permit at all", () => {
+    // The old rule was a convention: each route was expected to ask first, and three did not. Now the call
+    // itself refuses, so a route written tomorrow fails on its first call instead of spending quietly.
+    expect(() => assertSpendPermit(undefined)).toThrow(SpendNotGranted);
+    expect(() => assertSpendPermit({})).toThrow(SpendNotGranted);
+    expect(() => assertSpendPermit({ granted: "yes" })).toThrow(SpendNotGranted);
+  });
+});
+
 describe("no file calls a model without a declared way in", () => {
   const root = process.cwd();
 
@@ -56,7 +78,7 @@ describe("no file calls a model without a declared way in", () => {
     .filter((file) => readFileSync(join(root, file), "utf8").includes("provider.generate("))
     .sort();
 
-  /** Asks the gate before the call: the daily counter, and the organization's month where it is known. */
+  /** Asks the gate, takes the permit, and passes it to the call. */
   const gated = [
     "app/api/ai/check/route.ts",
     "app/api/benchmark/run/route.ts",
@@ -65,29 +87,26 @@ describe("no file calls a model without a declared way in", () => {
     "app/api/playground/route.ts",
     "lib/runs/execute.ts",
   ];
-  /** Nothing is on this list now; it stays so the next exception has a named place to be declared. */
-  const notYet: string[] = [];
-  /** The diagnostics moved into `gated`: a short call is still a call, and a loop makes it expensive. */
-  const diagnostic: string[] = [];
-  /** Reached only from inside the gate: the judge runs after the stage, and the chain is the call. */
+  /** Carries the permit it was handed: the judge is called from inside the stage, and the chain is the call. */
   const insideTheGate = ["lib/ai/provider.ts", "lib/runs/judge.ts"];
 
   it("declares every one of them, so a new spending file is a decision and not an accident", () => {
-    expect(spenders).toEqual([...gated, ...notYet, ...diagnostic, ...insideTheGate].sort());
+    expect(spenders).toEqual([...gated, ...insideTheGate].sort());
   });
 
-  it("asks the gate before the call in the files that spend a workspace's allowance", () => {
+  it("asks the gate and passes the permit in every file that spends an allowance", () => {
     for (const file of gated) {
       const source = readFileSync(join(root, file), "utf8");
-      expect(/callRefusal\(|dailySpendRefusal\(/.test(source), `${file} بيصرف بلا ما يسأل`).toBe(true);
+      expect(/issueSpendPermit\(|dailySpendRefusal\(/.test(source), `${file} بيصرف بلا ما يسأل`).toBe(true);
+      expect(/\.permit/.test(source), `${file} بيسأل ومابياخدش التصريح`).toBe(true);
     }
   });
 
-  it("keeps the declared exceptions honest: the day it asks, it leaves the list", () => {
-    for (const file of [...notYet, ...diagnostic]) {
-      const source = readFileSync(join(root, file), "utf8");
-      expect(/callRefusal\(|dailySpendRefusal\(/.test(source), `${file} بقى بيسأل — اشيله من القايمة دي`).toBe(false);
-    }
+  it("refuses inside the provider itself, so the guard is not a convention", () => {
+    const provider = readFileSync(join(root, "lib/ai/provider.ts"), "utf8");
+    const calls = provider.match(/async generate\([^)]*\): Promise<ModelResult> \{/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(provider.match(/assertSpendPermit\(permit\)/g)?.length).toBe(calls.length);
   });
 
   it("holds one answer to the ceiling a stage already needs, so no working call is cut", () => {

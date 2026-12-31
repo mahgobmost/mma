@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { issueSpendPermit } from "./spend";
 import { ChainProvider, createProvider, isModelConfigured, isProviderRejection, NoModelKeyError, providerCandidates, type ModelProvider } from "./provider";
+
+// Every model call needs the gate's permit, exactly as production does. Asking the real gate keeps the
+// tests honest: a provider that would run without one fails here first.
+function permit() {
+  const gate = issueSpendPermit({ requestsToday: 0 });
+  if (!gate.ok) throw new Error("the gate refused a call with a clear counter");
+  return gate.permit;
+}
+
 
 describe("model boundary", () => {
   it("reports the model as unconfigured when there is no key", () => {
@@ -11,8 +21,8 @@ describe("model boundary", () => {
   it("fails loudly instead of returning fake agent output", async () => {
     const provider = createProvider({});
     expect(provider.key).toBe("none");
-    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toBeInstanceOf(NoModelKeyError);
-    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toMatchObject({ code: "no_model_key" });
+    await expect(provider.generate({ system: "s", prompt: "p" }, permit())).rejects.toBeInstanceOf(NoModelKeyError);
+    await expect(provider.generate({ system: "s", prompt: "p" }, permit())).rejects.toMatchObject({ code: "no_model_key" });
   });
 
   it("picks the real provider once a key exists", () => {
@@ -31,7 +41,7 @@ describe("model boundary", () => {
     expect(isModelConfigured({}, binding)).toBe(true);
     const provider = createProvider({}, binding);
     expect(provider.key).toBe("cloudflare_ai");
-    const out = await provider.generate({ system: "s", prompt: "p" });
+    const out = await provider.generate({ system: "s", prompt: "p" }, permit());
     expect(out).toMatchObject({ text: "ok", tokensIn: 5, tokensOut: 7, provider: "cloudflare_ai" });
     expect(calls[0]?.model).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     expect(calls[0]?.inputs).toMatchObject({ messages: [{ role: "system" }, { role: "user" }] });
@@ -45,7 +55,7 @@ describe("model boundary", () => {
 
   it("fails loudly when the binding returns nothing usable", async () => {
     const binding = { async run() { return {}; } };
-    await expect(createProvider({}, binding).generate({ system: "s", prompt: "p" })).rejects.toThrow("model_request_failed");
+    await expect(createProvider({}, binding).generate({ system: "s", prompt: "p" }, permit())).rejects.toThrow("model_request_failed");
   });
 
   it("uses the OpenAI-compatible provider when a Groq key is present", () => {
@@ -72,7 +82,7 @@ describe("explicit stub", () => {
   };
 
   it("is named stub and satisfies the provider interface", async () => {
-    const result = await stub.generate({ system: "s", prompt: "p" });
+    const result = await stub.generate({ system: "s", prompt: "p" }, permit());
     expect(stub.key).toBe("stub");
     expect(result.provider).toBe("stub");
     expect(result.text).toBe("stub-output");
@@ -98,7 +108,7 @@ describe("an added key is the whole switch", () => {
   it("fails loudly with nothing at all", async () => {
     const provider = createProvider({});
     expect(provider.key).toBe("none");
-    await expect(provider.generate({ system: "s", prompt: "p" })).rejects.toThrow(/no_model_key/);
+    await expect(provider.generate({ system: "s", prompt: "p" }, permit())).rejects.toThrow(/no_model_key/);
   });
 });
 
@@ -144,19 +154,19 @@ describe("a provider that refuses its key", () => {
 
   it("moves to the next provider instead of failing the call", async () => {
     const chain = new ChainProvider([rejecting("gemini", "model_request_failed:401:Invalid API Key"), answering("groq", "ok")]);
-    const out = await chain.generate({ system: "s", prompt: "p" });
+    const out = await chain.generate({ system: "s", prompt: "p" }, permit());
     expect(out.text).toBe("ok");
     expect(out.provider).toBe("groq");
   });
 
   it("names every provider it tried when they all refuse", async () => {
     const chain = new ChainProvider([rejecting("gemini", "model_request_failed:401:Invalid API Key"), rejecting("claude", "model_request_failed:401:unauthorized")]);
-    await expect(chain.generate({ system: "s", prompt: "p" })).rejects.toThrow(/all_providers_exhausted[\s\S]*gemini[\s\S]*claude/);
+    await expect(chain.generate({ system: "s", prompt: "p" }, permit())).rejects.toThrow(/all_providers_exhausted[\s\S]*gemini[\s\S]*claude/);
   });
 
   it("still throws at once on a request the caller got wrong", async () => {
     const chain = new ChainProvider([rejecting("gemini", "model_request_failed:400:bad request"), answering("groq", "ok")]);
-    await expect(chain.generate({ system: "s", prompt: "p" })).rejects.toThrow(/400/);
+    await expect(chain.generate({ system: "s", prompt: "p" }, permit())).rejects.toThrow(/400/);
   });
 
   it("puts the provider named in the setting first", () => {
@@ -209,7 +219,7 @@ describe("temperature travels only where it is asked for", () => {
     capture();
     try {
       const provider = createProvider({ GROQ_API_KEY: "k" });
-      await provider.generate({ system: "s", prompt: "p", temperature: 0 });
+      await provider.generate({ system: "s", prompt: "p", temperature: 0 }, permit());
       expect(seen[0]?.temperature).toBe(0);
     } finally {
       globalThis.fetch = realFetch;
@@ -221,7 +231,7 @@ describe("temperature travels only where it is asked for", () => {
     capture();
     try {
       const provider = createProvider({ GROQ_API_KEY: "k" });
-      await provider.generate({ system: "s", prompt: "p" });
+      await provider.generate({ system: "s", prompt: "p" }, permit());
       expect("temperature" in (seen[0] ?? {})).toBe(false);
     } finally {
       globalThis.fetch = realFetch;

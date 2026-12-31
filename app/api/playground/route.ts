@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { clampMaxTokens, DEFAULT_OUTPUT_TOKENS, isQuotaError } from "../../../lib/ai/limits";
-import { callRefusal, REFUSAL_STATUS } from "../../../lib/ai/spend";
+import { issueSpendPermit, REFUSAL_STATUS } from "../../../lib/ai/spend";
 import { cookieWorkspace, resolveWorkspace } from "../../../lib/api/workspace-choice";
 import { readAllowance } from "@/lib/org/quota";
 
@@ -113,12 +113,12 @@ export async function POST(request: Request) {
   if (allowance.state === "refused") {
     return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
   }
-  const refusal = callRefusal({
+  const gate = issueSpendPermit({
     requestsToday: today.count ?? 0,
     // «Left» as the two numbers the gate reads: a ceiling equal to what is left, and nothing spent against it.
     budget: allowance.budget,
   });
-  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
+  if (!gate.ok) return NextResponse.json({ ok: false, ...gate.refusal }, { status: REFUSAL_STATUS });
 
   let cfAi: CloudflareAiBinding | undefined;
   // The binding is on the request's Cloudflare context, never on a global the worker does not set.
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
   // it to the ceiling this code already asks for and the provider holds it again.
   const maxTokens = clampMaxTokens(body.maxTokens, DEFAULT_OUTPUT_TOKENS);
   try {
-    const result = await provider.generate({ system: prompt, prompt: "", maxTokens });
+    const result = await provider.generate({ system: prompt, prompt: "", maxTokens }, gate.permit);
     text = result.text;
     tokensIn = result.tokensIn;
     tokensOut = result.tokensOut;

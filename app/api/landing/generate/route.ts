@@ -16,7 +16,8 @@ import { buildLandingPrompt, checkCampaignAgreement, parseSlots, type Campaign }
 import { renderLanding, visibleSlotLabels } from "../../../../lib/landing/render";
 import { assemblePage, briefCacheKey, buildBriefPrompt, mergeAnswer, parseBriefAnswer, validateBrief, type Brief } from "../../../../lib/landing/brief";
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../../lib/ai/limits";
-import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { requestsToday } from "../../../../lib/ai/requests-today";
 import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 import { humanError } from "@/lib/ui/error-text";
 import { readAllowance } from "@/lib/org/quota";
@@ -105,9 +106,33 @@ export async function POST(request: Request) {
   }
   const { system, prompt } = buildLandingPrompt(campaign, String(row.product_name ?? ""));
 
+  // This is the generator the product actually uses, and it was the one route that asked nothing: it went
+  // straight from the brain to the model while the free allowance was the thing paying for it. The gate is
+  // asked here now, and `provider.generate` will not run without the permit it hands back.
+  const today = await requestsToday(sb as never, row.workspace_id);
+  if (today.error) {
+    return NextResponse.json(
+      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
+      { status: 500 },
+    );
+  }
+  const allowance = await readAllowance(sb as never, row.organization_id);
+  if (allowance.state === "refused") {
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+  }
+  const gate = issueSpendPermit({ requestsToday: today.count, budget: allowance.budget });
+  if (!gate.ok) {
+    return NextResponse.json(
+      gate.refusal.code === "daily_limit_reached"
+        ? { ok: false, code: "quota_exhausted", used: gate.refusal.used, limit: gate.refusal.limit, message: `الحصة اليومية للمولّد خلصت (${gate.refusal.used}/${gate.refusal.limit}). ${QUOTA_MESSAGE}` }
+        : { ok: false, code: gate.refusal.code, message: gate.refusal.message },
+      { status: gate.refusal.code === "daily_limit_reached" ? 409 : REFUSAL_STATUS },
+    );
+  }
+
   let text = "";
   try {
-    const result = await provider.generate({ system, prompt, maxTokens: 1200 });
+    const result = await provider.generate({ system, prompt, maxTokens: 1200 }, gate.permit);
     text = result.text.trim();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -352,26 +377,26 @@ async function generateFromBrief(
   }
   // The response still reports the same counter it always reported: the day's number and its limit.
   const state = dailyLimitState(used.count ?? 0, DAILY_REQUEST_LIMIT);
-  const refusal = callRefusal({
+  const gate = issueSpendPermit({
     requestsToday: state.used,
     // «Left» as the two numbers the gate reads: a ceiling equal to what is left, and nothing spent against it.
     budget: allowance.budget,
   });
   // The day's answer stays exactly what the generator already answered — same code, same status —
   // and the budget's answer is the one every other route gives.
-  if (refusal?.code === "daily_limit_reached") {
+  if (!gate.ok && gate.refusal.code === "daily_limit_reached") {
     return NextResponse.json(
       {
         ok: false,
         code: "quota_exhausted",
-        used: refusal.used,
-        limit: refusal.limit,
-        message: `الحصة اليومية للمولّد خلصت (${refusal.used}/${refusal.limit}). ${QUOTA_MESSAGE}`,
+        used: gate.refusal.used,
+        limit: gate.refusal.limit,
+        message: `الحصة اليومية للمولّد خلصت (${gate.refusal.used}/${gate.refusal.limit}). ${QUOTA_MESSAGE}`,
       },
       { status: 409 },
     );
   }
-  if (refusal) return NextResponse.json({ ok: false, code: refusal.code, message: refusal.message }, { status: REFUSAL_STATUS });
+  if (!gate.ok) return NextResponse.json({ ok: false, code: gate.refusal.code, message: gate.refusal.message }, { status: REFUSAL_STATUS });
 
   const assembly = assemblePage(brief);
 
@@ -406,7 +431,7 @@ async function generateFromBrief(
   let model: string | null = null;
   let modelNote: string | null = null;
   try {
-    const result = await provider.generate({ system, prompt, maxTokens: 700 });
+    const result = await provider.generate({ system, prompt, maxTokens: 700 }, gate.permit);
     model = provider.key;
     const answer = parseBriefAnswer(result.text.trim());
     if (answer) {

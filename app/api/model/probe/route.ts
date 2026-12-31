@@ -7,7 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../../../lib/config";
 import { createProvider, NoModelKeyError } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
-import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { requestsToday } from "../../../../lib/ai/requests-today";
 import { readAllowance } from "../../../../lib/org/quota";
 import { activeWorkspaceFor } from "../../../../lib/workspaces/server";
 
@@ -54,8 +55,24 @@ export async function POST(request: Request) {
   if (allowance.state === "refused") {
     return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
   }
-  const refusal = callRefusal({ requestsToday: 0, budget: allowance.budget });
-  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
+  if (!space.id) {
+    return NextResponse.json(
+      { ok: false, code: "no_workspace", message: "مفيش مساحة عمل محددة، فمش هنصرف نداء مش محسوب على حد." },
+      { status: 409 },
+    );
+  }
+  const today = await requestsToday(sb as never, space.id);
+  if (today.error) {
+    return NextResponse.json(
+      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
+      { status: 500 },
+    );
+  }
+  // The permit is the gate's answer, and `provider.generate` refuses to run without one — the
+  // diagnostics passed `requestsToday: 0` for a year, which is a counter that can never refuse.
+  const gate = issueSpendPermit({ requestsToday: today.count, budget: allowance.budget });
+  if (!gate.ok) return NextResponse.json({ ok: false, ...gate.refusal }, { status: REFUSAL_STATUS });
+
 
   let body: { prompt?: string; maxTokens?: number; only?: string };
   try {
@@ -73,7 +90,7 @@ export async function POST(request: Request) {
       system: "جاوب في سطر واحد بالعامية المصرية.",
       prompt: String(body.prompt ?? "قول تمام بس"),
       maxTokens: Math.max(16, Math.min(200, Number(body.maxTokens ?? 40))),
-    });
+    }, gate.permit);
     return NextResponse.json({
       ok: Boolean(result.text.trim()),
       provider: result.provider,

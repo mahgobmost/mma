@@ -5,6 +5,7 @@
 // and scores what is on the page. The gate reads the judge's average, and the writer's
 // own `quality_score` is stored next to it so the two can be compared later.
 import type { ModelProvider } from "../ai/provider";
+import type { SpendPermit } from "../ai/spend";
 import { extractJson } from "./json";
 import { brainLine } from "./brain-text";
 import { SCORE_DIMENSIONS, type ScoreKey } from "./scoring";
@@ -168,7 +169,7 @@ export function parseVerdict(
  */
 export async function judgeOutput(
   args: { output: unknown; brandBrain: Array<{ field: string; value: unknown; tag: string }>; agentKey: string },
-  deps: { provider: ModelProvider },
+  deps: { provider: ModelProvider; permit: SpendPermit },
 ): Promise<JudgeResult> {
   let tokensIn = 0;
   let tokensOut = 0;
@@ -180,7 +181,7 @@ export async function judgeOutput(
   // the same score to the same work twice, and a verdict that swings sixty points between runs is
   // not a measure of anything.
   const attempt = async (sys: string) => {
-    const res = await deps.provider.generate({ system: sys, prompt, temperature: 0 });
+    const res = await deps.provider.generate({ system: sys, prompt, temperature: 0 }, deps.permit);
     tokensIn += res.tokensIn;
     tokensOut += res.tokensOut;
     return parseVerdict(extractJson(res.text), profile);

@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { issueSpendPermit } from "../ai/spend";
+
+function permit() {
+  const gate = issueSpendPermit({ requestsToday: 0 });
+  if (!gate.ok) throw new Error("the gate refused a call with a clear counter");
+  return gate.permit;
+}
 import type { ModelProvider } from "../ai/provider";
 import { judgeInstruction, judgeOutput, judgeOutputText, parseVerdict, weakestDimensions } from "./judge";
 import { JUDGED_STAGES } from "./execute";
@@ -100,7 +107,7 @@ describe("calling the judge", () => {
   it("asks once more when the answer does not fit the shape", async () => {
     const result = await judgeOutput(
       { output: { summary: "ملخص" }, brandBrain: [], agentKey: "agent_8" },
-      { provider: judge(["مش JSON", JSON.stringify({ dimensions: scoresFor(research) })]) },
+      { provider: judge(["مش JSON", JSON.stringify({ dimensions: scoresFor(research) })]), permit: permit() },
     );
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.verdict.percent).toBe(90);
@@ -109,7 +116,7 @@ describe("calling the judge", () => {
   it("reports a judge that never answers instead of inventing a score", async () => {
     const result = await judgeOutput(
       { output: { summary: "ملخص" }, brandBrain: [], agentKey: "agent_8" },
-      { provider: judge(["لا", "ولا"]) },
+      { provider: judge(["لا", "ولا"]), permit: permit() },
     );
     expect(result.ok).toBe(false);
   });

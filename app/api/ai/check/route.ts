@@ -9,7 +9,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { providerCandidates, type CloudflareAiBinding } from "../../../../lib/ai/provider";
-import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { requestsToday } from "../../../../lib/ai/requests-today";
 import { readAllowance } from "../../../../lib/org/quota";
 import { activeWorkspaceFor } from "../../../../lib/workspaces/server";
 
@@ -69,8 +70,24 @@ export async function POST(request: Request) {
   if (allowance.state === "refused") {
     return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
   }
-  const refusal = callRefusal({ requestsToday: 0, budget: allowance.budget });
-  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
+  if (!space.id) {
+    return NextResponse.json(
+      { ok: false, code: "no_workspace", message: "مفيش مساحة عمل محددة، فمش هنصرف نداء مش محسوب على حد." },
+      { status: 409 },
+    );
+  }
+  const today = await requestsToday(sb as never, space.id);
+  if (today.error) {
+    return NextResponse.json(
+      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
+      { status: 500 },
+    );
+  }
+  // The permit is the gate's answer, and `provider.generate` refuses to run without one — the
+  // diagnostics passed `requestsToday: 0` for a year, which is a counter that can never refuse.
+  const gate = issueSpendPermit({ requestsToday: today.count, budget: allowance.budget });
+  if (!gate.ok) return NextResponse.json({ ok: false, ...gate.refusal }, { status: REFUSAL_STATUS });
+
 
   // The Workers AI binding is only reachable from the runtime, exactly as the run route reads it.
   let cfAi: CloudflareAiBinding | undefined;
@@ -93,7 +110,7 @@ export async function POST(request: Request) {
   for (const provider of candidates) {
     const started = Date.now();
     try {
-      const out = await provider.generate({ system: "أجب بكلمة واحدة فقط.", prompt: "قول: تم" });
+      const out = await provider.generate({ system: "أجب بكلمة واحدة فقط.", prompt: "قول: تم" }, gate.permit);
       checks.push({
         provider: provider.key,
         model: modelName(provider.key, process.env),

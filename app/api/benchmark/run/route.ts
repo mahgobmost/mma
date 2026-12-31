@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
-import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { readAllowance } from "../../../../lib/org/quota";
 import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
 import { humanError, humanWriteError } from "../../../../lib/ui/error-text";
@@ -61,11 +61,11 @@ export async function POST(request: Request) {
   if (allowance.state === "refused") {
     return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
   }
-  const refusal = callRefusal({
+  const gate = issueSpendPermit({
     requestsToday: today.count ?? 0,
     budget: allowance.budget,
   });
-  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
+  if (!gate.ok) return NextResponse.json({ ok: false, ...gate.refusal }, { status: REFUSAL_STATUS });
 
   let cfAi: CloudflareAiBinding | undefined;
   // The binding is on the request's Cloudflare context, never on a global the worker does not set.
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   const provider = createProvider(process.env, cfAi);
   let text = "";
   try {
-    const result = await provider.generate({ system: String(benchCase.data.input), prompt: "", maxTokens: 700 });
+    const result = await provider.generate({ system: String(benchCase.data.input), prompt: "", maxTokens: 700 }, gate.permit);
     text = result.text;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

@@ -5,6 +5,7 @@
 // than an error. Tests use an explicitly named `stub` provider and nothing else.
 
 import { clampMaxTokens } from "./limits";
+import { assertSpendPermit, type SpendPermit } from "./spend";
 
 /** A model call that has not answered in this long is not going to answer in time. */
 const MODEL_TIMEOUT_MS = 60_000;
@@ -35,7 +36,7 @@ export type ModelResult = {
 
 export interface ModelProvider {
   readonly key: string;
-  generate(req: ModelRequest): Promise<ModelResult>;
+  generate(req: ModelRequest, permit: SpendPermit): Promise<ModelResult>;
 }
 
 /**
@@ -80,7 +81,8 @@ export type CloudflareAiBinding = {
 
 class MissingKeyProvider implements ModelProvider {
   readonly key = "none";
-  async generate(): Promise<ModelResult> {
+  async generate(_req: ModelRequest, permit: SpendPermit): Promise<ModelResult> {
+    assertSpendPermit(permit);
     throw new NoModelKeyError();
   }
 }
@@ -94,7 +96,8 @@ class ClaudeProvider implements ModelProvider {
   readonly key = "claude";
   constructor(private readonly apiKey: string) {}
 
-  async generate(req: ModelRequest): Promise<ModelResult> {
+  async generate(req: ModelRequest, permit: SpendPermit): Promise<ModelResult> {
+    assertSpendPermit(permit);
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       // A provider that stops answering must fail the stage, not hold the request until the
@@ -145,7 +148,8 @@ export class OpenAICompatProvider implements ModelProvider {
     this.model = opts.model;
   }
 
-  async generate(req: ModelRequest): Promise<ModelResult> {
+  async generate(req: ModelRequest, permit: SpendPermit): Promise<ModelResult> {
+    assertSpendPermit(permit);
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       // A provider that stops answering must fail the stage, not hold the request until the
@@ -195,7 +199,8 @@ export class CloudflareAiProvider implements ModelProvider {
     this.model = model;
   }
 
-  async generate(req: ModelRequest): Promise<ModelResult> {
+  async generate(req: ModelRequest, permit: SpendPermit): Promise<ModelResult> {
+    assertSpendPermit(permit);
     const out = (await this.binding.run(this.model, {
       messages: [
         { role: "system", content: req.system },
@@ -267,12 +272,13 @@ export class ChainProvider implements ModelProvider {
     this.key = providers[0]?.key ?? "none";
   }
 
-  async generate(req: ModelRequest): Promise<ModelResult> {
+  async generate(req: ModelRequest, permit: SpendPermit): Promise<ModelResult> {
+    assertSpendPermit(permit);
     const failures: string[] = [];
     for (const provider of this.providers) {
       for (let attempt = 0; attempt <= this.waits.length; attempt += 1) {
         try {
-          const result = await provider.generate(req);
+          const result = await provider.generate(req, permit);
           if (result.text.trim()) return { ...result, provider: provider.key };
           failures.push(`${provider.key}:empty`);
           break;

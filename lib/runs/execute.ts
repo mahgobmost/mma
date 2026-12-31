@@ -9,7 +9,8 @@
 // named stub provider and a real database writer is the only thing left to wire.
 import type { ModelProvider } from "../ai/provider";
 import { NoModelKeyError } from "../ai/provider";
-import { dailySpendRefusal, isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
+import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
+import { issueSpendPermit } from "../ai/spend";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
 import { extractJson, lenientJson } from "./json";
@@ -570,7 +571,7 @@ function tokenOrNull(v: unknown): number | null {
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[]; toolDecisions?: ToolDecision[] }
   | { status: "needs_retry"; reason: "invalid_output" | "quality_gate" | "self_score_floor"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
-  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
+  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "org_budget_exceeded" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
 
 /**
  * The model's own score is not a gate — it is unstable, and a writer marking itself low is not
@@ -889,9 +890,11 @@ export async function executeStage(
   // is not a guard. It stopped the stage here, then it was made advisory and the stage spent a call
   // the counter had already refused, so an open loop ran until the provider's 429 named it. It stops
   // the stage again, before the model is asked, and the run records the reason with the numbers.
-  const spent = dailySpendRefusal(deps.limit);
-  if (spent) {
-    return { status: "failed", reason: "daily_limit_reached", error: spent.message, tokensIn: 0, tokensOut: 0, calls: [] };
+  // The permit the provider will ask for. The counter here is the one the caller already read, so the
+  // stage is refused before the model is asked — and the provider refuses a call that carries no permit.
+  const permit = issueSpendPermit({ requestsToday: deps.limit.used });
+  if (!permit.ok) {
+    return { status: "failed", reason: permit.refusal.code, error: permit.refusal.message, tokensIn: 0, tokensOut: 0, calls: [] };
   }
 
   let text: string;
@@ -908,7 +911,7 @@ export async function executeStage(
     // is why a copy stage returned "unparseable" and an empty reasoning instead of twenty lines.
     const systemPrompt = buildSystemPrompt(input);
     const userPrompt = buildUserPrompt(input);
-    const result = await deps.provider.generate({ system: systemPrompt, prompt: userPrompt, maxTokens: STAGE_MAX_TOKENS });
+    const result = await deps.provider.generate({ system: systemPrompt, prompt: userPrompt, maxTokens: STAGE_MAX_TOKENS }, permit.permit);
     // Why the answer is unparseable is a measurement, not a guess: a cut answer and a prose answer
     // need different fixes, and the difference is in these three numbers.
     const shape = { finish: result.finishReason ?? "unknown", raw: result.text.length, prompt: systemPrompt.length + userPrompt.length };
@@ -981,7 +984,7 @@ export async function executeStage(
     ].filter(Boolean).join("\n\n");
     const repairStart = Date.now();
     try {
-      const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
+      const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS }, permit.permit);
       tokensIn += second.tokensIn;
       tokensOut += second.tokensOut;
       calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
@@ -1068,7 +1071,7 @@ export async function executeStage(
       ].filter((line) => line !== "").join("\n");
       const start = Date.now();
       try {
-        const more = await deps.provider.generate({ system: ask, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS });
+        const more = await deps.provider.generate({ system: ask, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS }, permit.permit);
         tokensIn += more.tokensIn;
         tokensOut += more.tokensOut;
         const extra = extractJson(more.text) as AgentOutput | null;
@@ -1159,7 +1162,7 @@ export async function executeStage(
   }
 
   const judgeStart = Date.now();
-  const judged = await judgeOutput({ output, brandBrain: input.brandBrain, agentKey: input.agentKey }, { provider: deps.judge });
+  const judged = await judgeOutput({ output, brandBrain: input.brandBrain, agentKey: input.agentKey }, { provider: deps.judge, permit: permit.permit });
   tokensIn += judged.tokensIn;
   tokensOut += judged.tokensOut;
   calls.push({
