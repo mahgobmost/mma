@@ -27,7 +27,9 @@ describe("an invoice is not edited behind a collection", () => {
 describe("the cart's unit price keeps its piastres", () => {
   it("is written with the one rounding function", () => {
     const source = read("app/api/store/cart-order/route.ts");
-    expect(source).toContain("unit_price: pricing.lines.length === 1 ? roundMoney(");
+    // The piastre rule still holds, and an unknown unit price is null rather than a zero-priced line.
+    expect(source).toContain("? roundMoney(pricing.lines[0]!.unit)");
+    expect(source).not.toContain("roundMoney(pricing.lines[0]?.unit ?? 0)");
     expect(source).not.toMatch(/unit_price:.*Math\.round/);
   });
 });

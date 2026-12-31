@@ -24,6 +24,6 @@ describe("الرسالة ليها عمر", () => {
 
   it("رسالة جديدة بتبدأ العد من أول، وإعادة الرسم مابتعيدهاش", () => {
     // التوقيت متعلق بالنص مش بالدالة: كل شاشة بتبعت arrow جديد كل رسم.
-    expect(banner).toContain("[ttl, title, said]");
+    expect(banner).toContain("[ttl, title, said, sticky]");
   });
 });

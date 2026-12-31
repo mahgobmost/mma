@@ -182,7 +182,7 @@ function KpiPage() {
           ) : null}
 
           {tokensCounted < calls.length || msCounted < calls.length ? (
-            <Banner tone="info" title="أرقام مش مقاسة بالكامل">
+            <Banner sticky tone="info" title="أرقام مش مقاسة بالكامل">
               {tokensCounted < calls.length
                 ? `${toArabicDigits(String(calls.length - tokensCounted))} نداء من ${toArabicDigits(String(calls.length))} مالوش توكنات مقاسة — مجموع التوكنات أقل من الحقيقي.`
                 : ""}
@@ -192,7 +192,7 @@ function KpiPage() {
           ) : null}
 
           {!loading && runs.length === 0 ? (
-            <Banner tone="neutral" title="لسه مفيش تشغيل">
+            <Banner sticky tone="neutral" title="لسه مفيش تشغيل">
               أول ما تشغّل مشروع، المؤشرات هتتقاس من التشغيلة نفسها. لحد ساعتها كل مؤشر بيقول «مفيش داتا».
             </Banner>
           ) : null}

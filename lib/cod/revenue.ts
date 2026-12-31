@@ -174,6 +174,14 @@ export type MoneySplit = {
    * merchant can see the cash the delivery status does not explain.
    */
   paidNotDelivered: { count: number; amount: number };
+  /**
+   * Delivered orders whose collected amount was never recorded.
+   *
+   * `null` is not zero: adding it as zero put a delivered order in the drawer at 0 while the merchant was
+   * owed its total, and the box still said «collected». Counted here instead, so the screen can say the
+   * drawer is short by this many orders rather than print a number it does not have.
+   */
+  collectedUnmeasured: number;
 };
 
 function emptyBucket(): MoneyBucket {
@@ -195,6 +203,7 @@ export function splitMoney(orders: MoneyOrder[]): MoneySplit {
     lost: emptyBucket(),
     unknownStates: [],
     paidNotDelivered: { count: 0, amount: 0 },
+    collectedUnmeasured: 0,
   };
   const unknown = new Set<string>();
 
@@ -204,7 +213,11 @@ export function splitMoney(orders: MoneyOrder[]): MoneySplit {
     const bucket = where === "collected" ? split.collected : where === "lost" ? split.lost : split.onTheRoad;
     bucket.count += 1;
     if (where === "collected") {
-      bucket.amount += collectedAmountOf(order) ?? 0;
+      // The same rule the shipping line below already follows: a number that was never recorded is not a
+      // zero. An order delivered with no cash written down is counted as unmeasured, and the drawer says so.
+      const collected = collectedAmountOf(order);
+      if (collected === null) split.collectedUnmeasured += 1;
+      else bucket.amount += collected;
       bucket.shipping += typeof order.shipping === "number" && Number.isFinite(order.shipping) ? order.shipping : 0;
     } else {
       bucket.amount += total;

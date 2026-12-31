@@ -169,7 +169,7 @@ function ReportView() {
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
         {report?.capped ? (
-          <Banner tone="warning" title="الحركة مش كاملة">
+          <Banner sticky tone="warning" title="الحركة مش كاملة">
             الحركات في الفترة دي أكتر من اللي التقرير بيقدر يقراه في مرة واحدة. قصّري الفترة عشان أرقام الحركة تبقى كاملة.
           </Banner>
         ) : null}

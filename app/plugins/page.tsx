@@ -126,7 +126,7 @@ function Plugins() {
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
         {canRun === false ? (
-          <Banner tone="warning" title="الإرسال مش مفعّل على السيرفر">
+          <Banner sticky tone="warning" title="الإرسال مش مفعّل على السيرفر">
             إرسال البلاگنز (الطلبات اللي بتخرج للمزوّدين) مقفول على السيرفر. تقدر تسجّل بلاگن وتظبط إعداداته، لكن «شغّله» هيفضل مقفول لحد ما يتفعّل — كلّم الدعم.
           </Banner>
         ) : null}

@@ -171,7 +171,7 @@ function NewOrderPage() {
           <div style={{ gridColumn: "1 / -1", display: "grid", gap: "var(--space-3)" }}>
           {note ? <Banner tone="error" title="الأوردر ماتسجّلش">{note}</Banner> : null}
           {ratesError ? (
-            <Banner tone="warning" title="أسعار الشحن مش مقروءة دلوقتي">
+            <Banner sticky tone="warning" title="أسعار الشحن مش مقروءة دلوقتي">
               الشحن مش هيتحسب في الإجمالي، والأوردر هيتسجل من غير شحن مسجّل — مش بصفر.{" "}
               <button type="button" onClick={() => setRatesAttempt((n) => n + 1)} style={{ font: "inherit", fontWeight: 600, color: "var(--accent-text)", background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}>
                 جرّب تقراها تاني

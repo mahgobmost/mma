@@ -22,6 +22,7 @@ describe("افتحي المتجر", () => {
 
   it("السبب ظاهر في الصفحة، مش في tooltip بس", () => {
     // A disabled button's `title` never shows on a phone.
-    expect(source).toMatch(/<Banner tone="warning" title="المتجر مش منشور على لينك لسه">/);
+    // A state that stops the screen does not remove itself: the banner is `sticky`.
+    expect(source).toMatch(/<Banner sticky tone="warning" title="المتجر مش منشور على لينك لسه">/);
   });
 });

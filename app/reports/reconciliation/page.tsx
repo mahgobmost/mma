@@ -145,7 +145,7 @@ function ReconcileView() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="المطابقة مقدرتش تتحسب">{error}</Banner> : null}
-        {report?.capped ? <Banner tone="warning" title="مش كاملة">الأوردرات في الفترة أكتر من اللي المطابقة بتقراه في مرة — قصّري الفترة.</Banner> : null}
+        {report?.capped ? <Banner sticky tone="warning" title="مش كاملة">الأوردرات في الفترة أكتر من اللي المطابقة بتقراه في مرة — قصّري الفترة.</Banner> : null}
 
         {state === "loading" ? (
           <Card title="بنطابق">

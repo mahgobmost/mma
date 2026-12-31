@@ -455,7 +455,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
  * typed. Every banner closes itself — sooner for a note, later for a refusal — and the close button is always
  * there. One rule here instead of a timer on each of forty screens.
  */
-export function Banner({ tone = "info", title, children, onClose, seconds }: { tone?: Tone; title?: string; children: ReactNode; onClose?: () => void; seconds?: number }) {
+export function Banner({ tone = "info", title, children, onClose, seconds, sticky = false }: { tone?: Tone; title?: string; children: ReactNode; onClose?: () => void; seconds?: number; sticky?: boolean }) {
   const skin = toneSkin[tone];
   const [gone, setGone] = useState(false);
   // The message itself, not the element identity: a new sentence restarts the clock, a re-render does not.
@@ -463,6 +463,9 @@ export function Banner({ tone = "info", title, children, onClose, seconds }: { t
   const ttl = seconds ?? (tone === "error" ? 20 : 9);
   useEffect(() => {
     setGone(false);
+    // `sticky` is for the sentence that says why the screen cannot work — «مفيش متجر منشور» is a state, not a
+    // notification, and a state that removes itself leaves a blank screen and a button that answers nothing.
+    if (sticky) return;
     const timer = setTimeout(() => {
       setGone(true);
       onClose?.();
@@ -471,7 +474,7 @@ export function Banner({ tone = "info", title, children, onClose, seconds }: { t
     // `onClose` is deliberately not a dependency: most call sites pass a new arrow each render, and the
     // timer would restart on every keystroke and never fire.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttl, title, said]);
+  }, [ttl, title, said, sticky]);
   if (gone) return null;
   return (
     <div role="status" style={{ display: "flex", gap: 10, alignItems: "flex-start", background: skin.soft, border: `1px solid ${skin.line}`, borderRadius: t.rCard, padding: "12px 14px" }}>

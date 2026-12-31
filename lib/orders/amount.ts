@@ -25,9 +25,11 @@ export function recordedFee(input: {
   shipping: number | null;
   discount: number;
 }): number | null {
-  // Without the parts there is no arithmetic to do, so the fee is unknown, not zero.
-  if (input.total === null || input.wasQuantity === null || input.wasUnitPrice === null) return null;
-  const parts = round(input.wasUnitPrice * input.wasQuantity + (input.shipping ?? 0) - input.discount);
+  // Without the parts there is no arithmetic to do, so the fee is unknown, not zero. Shipping is one of the
+  // parts: a null delivery was never recorded, and folding it in as zero made the recomputed total drop the
+  // delivery the customer actually paid — `orderParts` in this same file already calls that «مش معروف».
+  if (input.total === null || input.wasQuantity === null || input.wasUnitPrice === null || input.shipping === null) return null;
+  const parts = round(input.wasUnitPrice * input.wasQuantity + input.shipping - input.discount);
   const fee = round(input.total - parts);
   // The parts and the total agree: the shop charged no cash fee, and that is a fact worth printing.
   if (Math.abs(fee) < 0.01) return 0;

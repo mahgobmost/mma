@@ -473,7 +473,7 @@ export default function ThemesPage() {
         {/* The reason the button is off, said where it can be read: a disabled control with only a tooltip
             is a control a phone never explains. */}
         {!slug && state === "ready" ? (
-          <Banner tone="warning" title="المتجر مش منشور على لينك لسه">
+          <Banner sticky tone="warning" title="المتجر مش منشور على لينك لسه">
             الثيم بيتحفظ على المتجر زي ما هو، بس «افتحي المتجر» بيفتح بعد ما تنشري المتجر من «الصفحات» — ساعتها اللينك بيبقى شغال.
           </Banner>
         ) : null}

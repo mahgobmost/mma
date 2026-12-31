@@ -141,7 +141,7 @@ function OptionsView() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="قراية الاختيارات فشلت">{error}</Banner> : null}
-        {capped ? <Banner tone="warning" title="الشاشة مش كاملة">الكتالوج أكبر من اللي الشاشة بتقراه في مرة واحدة — الفلتر بيشتغل على اللي اتقرا بس.</Banner> : null}
+        {capped ? <Banner sticky tone="warning" title="الشاشة مش كاملة">الكتالوج أكبر من اللي الشاشة بتقراه في مرة واحدة — الفلتر بيشتغل على اللي اتقرا بس.</Banner> : null}
 
         {state === "loading" ? (
           <Card title="بنقرا">

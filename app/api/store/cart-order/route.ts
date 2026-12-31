@@ -298,7 +298,12 @@ export async function POST(request: Request) {
       quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
       // The unit price to the piastre: `landing_orders.unit_price` is numeric(12,2), and the pound
       // rounding here wrote a number the order detail then printed back as the charged price.
-      unit_price: pricing.lines.length === 1 ? roundMoney(pricing.lines[0]?.unit ?? 0) : null,
+      // A line whose unit price is not a number is not a free line: writing 0 put a product on the order at
+      // no price at all. Unknown stays null, and the money screens print «مش متسجل».
+      unit_price:
+        pricing.lines.length === 1 && typeof pricing.lines[0]?.unit === "number" && Number.isFinite(pricing.lines[0]?.unit)
+          ? roundMoney(pricing.lines[0]!.unit)
+          : null,
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.

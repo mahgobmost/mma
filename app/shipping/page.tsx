@@ -257,7 +257,7 @@ export default function ShippingPage() {
         {note ? <Banner tone={note.includes("فشل") || note.includes("مش رقم") ? "error" : "success"} onClose={() => setNote("")}>{note}</Banner> : null}
 
         {state === "ready" && !page ? (
-          <Banner tone="info" title={pickNote ? "اختاري المتجر الأول" : "مفيش متجر منشور لسه"}>
+          <Banner sticky tone="info" title={pickNote ? "اختاري المتجر الأول" : "مفيش متجر منشور لسه"}>
             <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
               <span>{pickNote ?? "أسعار الشحن بتتحفظ على صفحة المتجر. اعملي المتجر من «الثيمات» بزرار «اعملي متجرك» الأول، وبعدها الشاشة دي هتفتح على محافظاتها."}</span>
               {/* A sentence that says where to go is half the way out; this is the other half. */}
@@ -270,7 +270,7 @@ export default function ShippingPage() {
             row of counters. The shop refuses every order in that state, so it is the first thing on the page,
             in the colour of something that is broken. */}
         {state === "ready" && page && priced.length === 0 ? (
-          <Banner tone="error" title="مفيش محافظة بسعر شحن">
+          <Banner sticky tone="error" title="مفيش محافظة بسعر شحن">
             عملاؤك مش هيقدروا يعملوا أوردر. حدّد سعر محافظة واحدة على الأقل. اكتب 0 في المحافظة اللي بتوصّللها ببلاش،
             وسيب فاضي اللي مش بتوصّللها، وبعدها احفظ.
           </Banner>

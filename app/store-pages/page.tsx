@@ -157,7 +157,7 @@ export default function StorePagesScreen() {
         {/* The sentence was right and led nowhere: the merchant was told to publish a shop with no
             button that makes one. The shop is created on the themes screen, so the way out sits here. */}
         {state === "ready" && !page ? (
-          <Banner tone="error" title="مفيش صفحة متجر منشورة بعد">
+          <Banner sticky tone="error" title="مفيش صفحة متجر منشورة بعد">
             <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
               <span>المتجر بيتعمل من شاشة «الثيمات» بزرار «اعملي متجرك» — وبعدها الصفحات دي بتفتح عليه.</span>
               <Button size="sm" onClick={() => window.location.assign("/themes")}>اعملي المتجر</Button>

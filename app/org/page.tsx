@@ -163,7 +163,7 @@ function OrgPage() {
           {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
           {/* Not installed yet is said out loud: a hidden line reads as «this is not yours», which is a
               different fact and the wrong one. */}
-          {usageUnavailable ? <Banner tone="warning" title="الحصة مش متاحة دلوقتي">الجدول اللي بيحفظ سقف الميزانية لسه ما اتنزّلش على القاعدة، فالسقف مش بيتحفظ ومش بيوقف نداء.</Banner> : null}
+          {usageUnavailable ? <Banner sticky tone="warning" title="الحصة مش متاحة دلوقتي">الجدول اللي بيحفظ سقف الميزانية لسه ما اتنزّلش على القاعدة، فالسقف مش بيتحفظ ومش بيوقف نداء.</Banner> : null}
           {note ? <Banner tone="success">{note}</Banner> : null}
 
           <Card title="الموديلات والميزانية" description="الموديل العميق بيتستخدم للمحكّم، والخفيف للتحليل والإصلاح.">
