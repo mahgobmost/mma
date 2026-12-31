@@ -14,6 +14,7 @@ import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
 import { parseMoney } from "@/lib/store/price";
+import { variantUsage, type Usage } from "@/lib/products/variant-usage";
 
 type Variant = {
   id: string;
@@ -47,6 +48,9 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A delete waiting on an explicit yes: the option is used by orders or the stock ledger, so the screen
+  // asks first instead of taking it in one click.
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const load = async () => {
     const read = await supabase()
@@ -84,9 +88,28 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     setDrafts(next.map((row, at) => ({ ...row, position: at })));
   };
 
-  const save = async () => {
+  /** What the database says about an option before it is deleted: orders, order lines, stock, purchases. */
+  const usageOf = async (ids: string[]): Promise<Usage[]> => {
+    const sb = supabase();
+    const tables: { table: Usage["table"]; from: string }[] = [
+      { table: "orders", from: "landing_orders" },
+      { table: "order_items", from: "landing_order_items" },
+      { table: "movements", from: "stock_movements" },
+      { table: "purchases", from: "purchase_order_items" },
+    ];
+    const counts = await Promise.all(
+      tables.map(async (entry) => {
+        const read = await sb.from(entry.from).select("id", { count: "exact", head: true }).in("variant_id", ids);
+        return { table: entry.table, count: read.count ?? 0 } satisfies Usage;
+      }),
+    );
+    return counts;
+  };
+
+  const save = async (confirmed = false) => {
     setBusy(true);
     setNote(null);
+    setConfirmDelete(null);
     const live = drafts.filter((row) => !row.removed);
     const named = live.filter((row) => row.label.trim());
     if (live.length !== named.length) {
@@ -95,6 +118,17 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
       return;
     }
     const removed = drafts.filter((row) => row.removed && !row.isNew);
+    // An option that appears in an order or in the stock ledger is not deleted on one click: the order
+    // loses which option was sold and the ledger loses its rows with it. The question is asked here, with
+    // the counts in it, and the delete waits for a second press.
+    if (removed.length && !confirmed) {
+      const usage = variantUsage(await usageOf(removed.map((row) => row.id)));
+      if (usage.used) {
+        setConfirmDelete(usage.sentence);
+        setBusy(false);
+        return;
+      }
+    }
     // Every write asks for the row back. A delete or update that matches nothing returns no error and no
     // row, so «اتحفظ» said over a write the database refused is the bug this replaces.
     const gone = await Promise.all(removed.map((row) => supabase().from("store_variants").delete().eq("id", row.id).select("id")));
@@ -190,6 +224,19 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         </button>
         {note ? <span style={{ fontSize: 12, color: note.includes("فشل") ? "#a11" : "#0b7a3b", fontWeight: 700 }} data-variant-note>{note}</span> : null}
       </div>
+      {confirmDelete ? (
+        <div style={{ display: "grid", gap: 8, border: "1px solid #f0c9c4", background: "#fdf6f5", borderRadius: 10, padding: 10 }} data-variant-delete-confirm>
+          <p style={{ margin: 0, fontSize: 12, color: "#7a271a", lineHeight: 1.7 }}>{confirmDelete}</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" disabled={busy} onClick={() => void save(true)} style={{ ...SMALL, background: "#a11", color: "#fff", borderColor: "#a11" }} data-variant-delete-yes>
+              امسحي الخيار رغم كده
+            </button>
+            <button type="button" disabled={busy} onClick={() => { setConfirmDelete(null); setDrafts((current) => current.map((row) => (row.removed ? { ...row, removed: false } : row))); }} style={SMALL} data-variant-delete-no>
+              سيبيه زي ما هو
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
