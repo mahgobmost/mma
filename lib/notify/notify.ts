@@ -28,13 +28,17 @@ export type NotifyInput = {
 /** The smallest shape a Supabase client needs to write a notification. */
 type Inserter = {
   from: (table: string) => {
-    insert: (row: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+    // `.select()` after the write: a row-level policy refuses by matching nothing and answering no error,
+    // so the write has to be asked what it wrote before the feed says it said something.
+    insert: (row: Record<string, unknown>) => {
+      select: (columns: string) => Promise<{ data: unknown[] | null; error: { message: string } | null }>;
+    };
   };
 };
 
 /** One row in the feed. A failure to notify is reported, never thrown: the run matters more. */
 export async function notify(sb: Inserter, input: NotifyInput): Promise<{ ok: boolean; error?: string }> {
-  const { error } = await sb.from("notifications").insert({
+  const { data, error } = await sb.from("notifications").insert({
     workspace_id: input.workspaceId,
     organization_id: input.organizationId,
     project_id: input.projectId,
@@ -47,8 +51,12 @@ export async function notify(sb: Inserter, input: NotifyInput): Promise<{ ok: bo
     // same reason. One row in production is 646 characters; this stops the next one, it does not edit it.
     body: input.body ? input.body.slice(0, 500) : null,
     status: "pending",
-  });
-  return error ? { ok: false, error: error.message } : { ok: true };
+  }).select("id");
+  if (error) return { ok: false, error: error.message };
+  // Zero rows and no error is the policy refusing the write. An alert nobody can see is worse than a
+  // failed one: the merchant is never told the order arrived.
+  if (!(data ?? []).length) return { ok: false, error: "notification_not_written: مفيش صف رجع من القاعدة" };
+  return { ok: true };
 }
 
 /** Which event a finished stage is worth, if any. Silence is a valid answer. */
