@@ -10,19 +10,21 @@ export type StorePath = {
   store: boolean;
   /** How many products are on sale. */
   products: number;
+  /** How many governorates have a delivery price. Zero means every order is refused. */
+  shipping: number;
   /** The store row carries a theme name. */
   theme: boolean;
   /** How many orders the store has taken, test or real. */
   orders: number;
 };
 
-export type StoreStep = { key: "store" | "product" | "theme" | "order"; title: string; done: boolean; detail: string; href: string };
+export type StoreStep = { key: "store" | "product" | "shipping" | "theme" | "order"; title: string; done: boolean; detail: string; href: string };
 
-export const EMPTY_STORE_PATH: StorePath = { store: false, products: 0, theme: false, orders: 0 };
+export const EMPTY_STORE_PATH: StorePath = { store: false, products: 0, shipping: 0, theme: false, orders: 0 };
 
 /** True when the merchant has nothing left to set up. */
 export function storePathDone(path: StorePath): boolean {
-  return path.store && path.products > 0 && path.theme && path.orders > 0;
+  return path.store && path.products > 0 && path.shipping > 0 && path.theme && path.orders > 0;
 }
 
 export function storeSteps(path: StorePath): StoreStep[] {
@@ -42,6 +44,17 @@ export function storeSteps(path: StorePath): StoreStep[] {
       done: path.products > 0,
       detail: path.products > 0 ? `${path.products} منتج على البيع` : "مفيش منتج على البيع",
       href: "/products",
+    },
+    {
+      // The step that was missing, and the one that stops a real order: with no price for the governorate
+      // the order is refused at checkout, so the shop looked finished and took nothing. It sits right after
+      // the product because that is the order a merchant does it in — she prices delivery once she has
+      // something to deliver.
+      key: "shipping",
+      title: "حدّد سعر الشحن",
+      done: path.shipping > 0,
+      detail: path.shipping > 0 ? `${path.shipping} محافظة بسعر` : "مفيش سعر شحن مسجّل — الأوردرات هتترفض",
+      href: "/shipping",
     },
     {
       key: "theme",
@@ -81,7 +94,9 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle()) as { data: { body?: { slug?: string; theme?: string } } | null; error: { message: string } | null };
-  const products = (await sb.from("store_products").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("active", true)) as Counted;
+  const products = (await sb.from("store_products").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("active", true).is("deleted_at", null)) as Counted;
+  // The rates the checkout charges from. A shop with no row here refuses every order with «مش بنوصّل».
+  const shipping = (await sb.from("shipping_rates").select("governorate", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
   const orders = (await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
 
   const body = (page.data?.body ?? {}) as { slug?: string; theme?: string; html?: string };
@@ -92,6 +107,7 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
       // its own address, so counting it as «done» here told the merchant her shop was open when it was not.
       store: hasStoreSlug(body),
       products: products.count ?? 0,
+      shipping: shipping.count ?? 0,
       theme: Boolean(body.theme && String(body.theme).trim()),
       orders: orders.count ?? 0,
     },
