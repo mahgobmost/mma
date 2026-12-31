@@ -9,17 +9,9 @@
 // instead of being turned into a one-link sitemap that looks like a success.
 import type { MetadataRoute } from "next";
 import { publicReader } from "@/lib/landing/public-reader";
+import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
 
 export const revalidate = 3600;
-
-type PageRow = {
-  id: string;
-  workspace_id: string;
-  created_at: string | null;
-  /** The address as a column (0133). Absent until that migration is applied. */
-  slug?: string | null;
-  body: { slug?: string; html?: string } | null;
-};
 
 const COLUMNS = ["id,workspace_id,created_at,slug,body", "id,workspace_id,created_at,body"];
 
@@ -29,7 +21,7 @@ async function readPages(): Promise<{ rows: PageRow[]; error: string | null }> {
   let lastError = "no read attempted";
   for (const columns of COLUMNS) {
     const read = await sb.from("landing_pages").select(columns).order("created_at", { ascending: true }).limit(500);
-    if (!read.error) return { rows: (read.data ?? []) as PageRow[], error: null };
+    if (!read.error) return { rows: (read.data ?? []) as unknown as PageRow[], error: null };
     lastError = read.error.message;
   }
   return { rows: [], error: lastError };
@@ -50,7 +42,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // owns the address.
   const bySlug = new Map<string, PageRow>();
   for (const row of rows) {
-    const slug = String(row.slug ?? row.body?.slug ?? "").trim();
+    const slug = pageSlug(row);
     if (!slug) continue;
     const seen = bySlug.get(slug);
     if (!seen || String(row.created_at ?? "") >= String(seen.created_at ?? "")) bySlug.set(slug, row);
@@ -61,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({ url: `${base}/s/${slug}`, lastModified: row.created_at ?? undefined, changeFrequency: "daily", priority: 0.9 });
     // The published landing page has its own finished HTML at /l/<slug>. A row without html is a
     // draft, and a draft link answers 404 — it stays out until it is published.
-    if (String(row.body?.html ?? "").trim() !== "") {
+    if (pageHtml(row) !== "") {
       entries.push({ url: `${base}/l/${slug}`, lastModified: row.created_at ?? undefined, changeFrequency: "daily", priority: 0.8 });
     }
     const products = await publicReader()

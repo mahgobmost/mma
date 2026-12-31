@@ -5,6 +5,7 @@
 // the next report is a fact instead of a guess.
 import { NextResponse } from "next/server";
 import { publicReader, hasServiceKey } from "@/lib/landing/public-reader";
+import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +16,9 @@ export async function GET() {
   if (read.error) {
     read = await sb.from("landing_pages").select("id,workspace_id,created_at,body").order("created_at", { ascending: true }).limit(500);
   }
-  const rows = (read.data ?? []) as Array<{ id: string; workspace_id: string; created_at: string | null; slug?: string | null; body: { slug?: string; html?: string } | null }>;
-  const withSlug = rows.filter((row) => String(row.slug ?? row.body?.slug ?? "").trim() !== "");
-  const published = rows.filter((row) => String(row.body?.html ?? "").trim() !== "");
+  const rows = (read.data ?? []) as unknown as PageRow[];
+  const withSlug = rows.filter((row) => pageSlug(row) !== "");
+  const published = rows.filter((row) => pageHtml(row) !== "");
   return NextResponse.json({
     ok: !read.error,
     service_key: hasServiceKey(),
@@ -25,7 +26,7 @@ export async function GET() {
     with_slug: withSlug.length,
     published: published.length,
     workspaces: [...new Set(rows.map((row) => row.workspace_id))].length,
-    slugs: withSlug.slice(0, 20).map((row) => ({ slug: String(row.slug ?? row.body?.slug ?? "").trim(), published: String(row.body?.html ?? "").trim() !== "" })),
+    slugs: withSlug.slice(0, 20).map((row) => ({ slug: pageSlug(row), published: pageHtml(row) !== "" })),
     column_error: columnError,
     error: read.error?.message ?? null,
   });

@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     workspace_id: string;
     organization_id: string;
     project_id: string;
-    body: { slots?: LandingCopy; facts?: ProductFacts; html?: string; options?: Record<string, unknown>; theme?: unknown; themeOverrides?: unknown };
+    body: { slots?: LandingCopy; facts?: ProductFacts; html?: string; options?: Record<string, unknown>; theme?: unknown; themeOverrides?: unknown; slug?: string };
   };
   const sourceSlots = row.body?.slots;
   let facts = row.body?.facts;
@@ -141,15 +141,21 @@ export async function POST(request: Request) {
   // on the same address.
   // The product name, not the headline: a headline is a sentence, and a sentence makes a 60-letter
   // address nobody can read out.
+  // A page that already has an address keeps it. Publishing builds a new body, it does not rename the
+  // shop: every outside link — an ad, a WhatsApp message, an order-tracking link — breaks if the slug
+  // moves. A new address is generated only for a page that never had one.
+  const existing = String(row.body?.slug ?? "").trim();
   const base = slugFor(String(facts.name || slots.headline || ""), sourceId);
-  const taken = await sb
-    .from("landing_pages")
-    .select("id,body")
-    .eq("workspace_id", row.workspace_id)
-    .eq("body->>slug", base)
-    .limit(1)
-    .maybeSingle();
-  const slug = taken.data ? `${base}-${Date.now().toString(36).slice(-4)}` : base;
+  const taken = existing
+    ? { data: null as unknown }
+    : await sb
+        .from("landing_pages")
+        .select("id,body")
+        .eq("workspace_id", row.workspace_id)
+        .eq("body->>slug", base)
+        .limit(1)
+        .maybeSingle();
+  const slug = existing || (taken.data ? `${base}-${Date.now().toString(36).slice(-4)}` : base);
 
   // A draft that was never published is completed in its own row. Inserting a copy left the draft
   // sitting in the pages screen as «مسودة» with a publish button, so every press made another row and
