@@ -20,6 +20,18 @@ export type Problem = { code: string; message: string };
 
 export const DEFAULT_MODELS = { deep: "gemini-3.5-flash-lite", cheap: "gemini-3.5-flash-lite" };
 
+/**
+ * The models this codebase actually calls, taken from the provider files rather than invented: the
+ * Google endpoint in `lib/ai/provider.ts`, the Cloudflare binding in the same file, and the router's
+ * OpenAI-compatible default. A free-text box let an operator save «-5» as a model name.
+ */
+export const KNOWN_MODELS = [
+  { value: "", label: "افتراضي (من إعدادات البيئة)" },
+  { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite — Google، الأسرع والأرخص" },
+  { value: "openai/gpt-oss-120b", label: "openai/gpt-oss-120b — OpenAI-compatible" },
+  { value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "@cf/meta/llama-3.3-70b-instruct-fp8-fast — Cloudflare AI" },
+];
+
 export function settingsProblems(input: Partial<OrgSettings>): Problem[] {
   const problems: Problem[] = [];
   if (input.ai_model_deep !== undefined && input.ai_model_deep !== null && !String(input.ai_model_deep).trim()) {

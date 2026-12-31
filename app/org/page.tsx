@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Table } from "@/components/ui/kit";
+import { KNOWN_MODELS, budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Table } from "@/components/ui/kit";
 import { StatTile } from "@/components/stat-tile";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
@@ -130,8 +130,10 @@ function OrgPage() {
 
           <Card title="الموديلات والميزانية" description="الموديل العميق بيتستخدم للمحكّم، والخفيف للتحليل والإصلاح.">
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", minWidth: 0 }}>
-              <Input label="موديل المهام العميقة" value={settings.ai_model_deep ?? ""} onChange={(next) => setSettings((current) => ({ ...current, ai_model_deep: next }))} />
-              <Input label="موديل المهام الخفيفة" value={settings.ai_model_cheap ?? ""} onChange={(next) => setSettings((current) => ({ ...current, ai_model_cheap: next }))} />
+              {/* A list, not a box: a free-text model name accepted «-5» and then every run failed at the
+                  provider with a 404 nobody could read. */}
+              <Select label="موديل المهام العميقة" value={settings.ai_model_deep ?? ""} options={KNOWN_MODELS} onChange={(next) => setSettings((current) => ({ ...current, ai_model_deep: next }))} />
+              <Select label="موديل المهام الخفيفة" value={settings.ai_model_cheap ?? ""} options={KNOWN_MODELS} onChange={(next) => setSettings((current) => ({ ...current, ai_model_cheap: next }))} />
               <Input
                 label="سقف التوكِنات الشهري"
                 value={settings.monthly_token_budget === null || settings.monthly_token_budget === undefined ? "" : String(settings.monthly_token_budget)}

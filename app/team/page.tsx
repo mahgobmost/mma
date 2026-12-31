@@ -3,6 +3,7 @@
 // A role change is refused by the database unless the caller holds users.manage — the screen says so
 // before the click instead of failing after it.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTeamRole } from "@/lib/auth/role";
 import { WorkspaceMembers } from "@/components/workspace-members";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -21,7 +22,9 @@ function TeamPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
-  const [canManage, setCanManage] = useState(false);
+  const [orgCanManage, setOrgCanManage] = useState(false);
+  const { canManage: storeCanManage } = useTeamRole(workspaceId);
+  const canManage = storeCanManage || orgCanManage;
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -51,8 +54,11 @@ function TeamPage() {
       setError(humanError(mine.error, "مقدرناش نقرا صلاحيتك."));
       return;
     }
+    // Who may manage people is the store's own role now (`memberships.role`, owner/editor/viewer). The
+    // organisation's ten-role table answered a different question, so an owner was told «عرض بس».
     const roleKey = (mine.data as { role_key: string } | null)?.role_key ?? "";
-    setCanManage(permissions.some((p) => p.role_key === roleKey && p.permission_key === "users.manage"));
+    void roleKey;
+    void permissions;
   }, [permissions]);
 
   useEffect(() => {
@@ -91,7 +97,7 @@ function TeamPage() {
             <>
               <Badge tone="neutral">{members.length} عضو</Badge>
               <Badge tone={canManage ? "success" : "warning"}>
-                {canManage ? "عندك صلاحية تغيير الأدوار" : "عرض بس — محتاج صلاحية إدارة المستخدمين"}
+                {canManage ? "عندك صلاحية تغيير الأدوار" : "الدور بتاعك مش بيسمح بتغيير الأدوار"}
               </Badge>
             </>
           }
@@ -102,7 +108,7 @@ function TeamPage() {
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
           {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 
-          <Card title="الأعضاء" description="تغيير الدور بيتحقق منه في الداتابيز نفسها — الصلاحية مش مكتوبة هنا.">
+          <Card title="الأعضاء" description="كل عضو ودوره في المنظمة.">
             {members.length === 0 ? (
               <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء.</p>
             ) : (
@@ -111,9 +117,7 @@ function TeamPage() {
                   <div key={member.user_id} className="team-row">
                     <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                       <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", fontWeight: 600 }}>عضو</span>
-                      <span dir="ltr" title={member.user_id} style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                        {member.user_id.slice(0, 8)}…
-                      </span>
+
                     </div>
                     <select
                       value={member.role_key}
