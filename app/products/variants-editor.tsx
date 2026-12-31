@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
+import { Banner } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 import { parseMoney } from "@/lib/store/price";
 import { partialSaveNote, variantUsage, type Usage } from "@/lib/products/variant-usage";
@@ -106,7 +107,27 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     return counts;
   };
 
+  /**
+   * The save, wrapped so that every path ends in a sentence and a free button.
+   *
+   * Pressing «حفظ الخيارات» with nothing to say is the worst answer a money-adjacent screen can give: the
+   * person cannot tell a save from a refusal from a crash. Whatever happens inside, this ends with a note and
+   * `busy` cleared — including a thrown error, which used to leave the button reading «بيتحفظ…» for ever.
+   */
   const save = async (confirmed = false) => {
+    setBusy(true);
+    setNote(null);
+    setConfirmDelete(null);
+    try {
+      await saveInner(confirmed);
+    } catch (caught) {
+      setNote(`حفظ الخيارات فشل: ${humanError(caught)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveInner = async (confirmed = false) => {
     setBusy(true);
     setNote(null);
     setConfirmDelete(null);
@@ -227,8 +248,8 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...SMALL, background: "var(--accent-solid)", color: "#fff", borderColor: "var(--accent-solid)", opacity: busy ? 0.6 : 1 }} data-variant-save>
           {busy ? "بيتحفظ…" : "حفظ الخيارات"}
         </button>
-        {note ? <span style={{ fontSize: 12, color: note.includes("فشل") ? "#a11" : "#0b7a3b", fontWeight: 700 }} data-variant-note>{note}</span> : null}
       </div>
+      {note ? <div data-variant-note><Banner tone={note.includes("فشل") || note.includes("مفيش") ? "error" : "success"}>{note}</Banner></div> : null}
       {confirmDelete ? (
         <div style={{ display: "grid", gap: 8, border: "1px solid #f0c9c4", background: "#fdf6f5", borderRadius: 10, padding: 10 }} data-variant-delete-confirm>
           <p style={{ margin: 0, fontSize: 12, color: "#7a271a", lineHeight: 1.7 }}>{confirmDelete}</p>
