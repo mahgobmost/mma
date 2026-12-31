@@ -46,17 +46,29 @@ export function HeroSlider({ banners, theme, brand }: Props) {
     >
       <style>{`
 .st-slider-track{display:flex;width:${count * 100}%;transition:transform 700ms cubic-bezier(.22,.61,.36,1);will-change:transform}
-.st-slide{position:relative;flex:0 0 ${100 / count}%;min-height:clamp(260px,42vw,520px)}
-.st-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.st-slide-scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.18))}
-.st-slide-body{position:absolute;inset:auto 0 0 0;padding:clamp(16px,3vw,40px);display:grid;gap:10px;max-width:${theme.maxWidth}px;margin:0 auto;color:#fff}
-.st-slide-title{font-size:clamp(20px,3.4vw,44px);line-height:1.15;font-weight:${theme.h1.weight};letter-spacing:${theme.h1.letter};margin:0;text-shadow:0 2px 18px rgba(0,0,0,.45)}
-.st-slide-line{font-size:clamp(13px,1.4vw,17px);line-height:1.6;margin:0;text-shadow:0 1px 10px rgba(0,0,0,.4)}
-.st-slide-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:${theme.button.radius}px;background:${theme.accent};color:${theme.accentInk};font-weight:${theme.button.weight};text-decoration:none;width:max-content}
-.st-dots{position:absolute;inset:auto 0 14px 0;display:flex;gap:8px;justify-content:center;margin:0;padding:0;list-style:none}
-.st-dot{width:10px;height:10px;border-radius:999px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.35);padding:0;cursor:pointer}
-.st-dot[aria-current="true"]{background:#fff;width:26px}
-@media(max-width:640px){.st-slide{min-height:clamp(220px,64vw,380px)}.st-slide-body{padding:16px}}
+/* One shape at every width: a fixed ratio, capped. Before this the band was a min-height, so on a wide
+   screen the photograph filled 1425×520 and the product was cropped top and bottom. */
+.st-slide{position:relative;flex:0 0 ${100 / count}%;aspect-ratio:2.4/1;max-height:620px;min-height:0}
+/* object-position keeps the product in frame when the ratio does crop: a centred crop of a tall object
+   cuts its head and its foot. */
+.st-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;display:block}
+/* Two scrims: one rising from the bottom, where the words sit, and one from the reading edge. The old
+   single side-gradient left white text on a bright grey band on a phone. */
+.st-slide-scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.8) 0%,rgba(0,0,0,.52) 34%,rgba(0,0,0,.18) 62%,rgba(0,0,0,0) 100%),linear-gradient(90deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 60%)}
+/* Room is reserved under the call to action for the dots: they used to be drawn on top of it on a phone,
+   where the one button that sells was hidden behind them. */
+.st-slide-body{position:absolute;inset:auto 0 0 0;padding:clamp(16px,3vw,40px);padding-bottom:calc(clamp(16px,3vw,40px) + 26px);display:grid;gap:10px;max-width:${theme.maxWidth}px;margin:0 auto;color:#fff}
+/* The scale the title never had: 26px on a phone, 52 on a wide screen. */
+.st-slide-title{font-size:clamp(26px,3.6vw,52px);line-height:1.12;font-weight:${theme.h1.weight};letter-spacing:${theme.h1.letter};margin:0;text-shadow:0 2px 18px rgba(0,0,0,.45)}
+.st-slide-line{font-size:clamp(15px,1.3vw,18px);line-height:1.55;margin:0;max-width:52ch;text-shadow:0 1px 10px rgba(0,0,0,.4)}
+.st-slide-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 22px;border-radius:${theme.button.radius}px;background:${theme.accent};color:${theme.accentInk};font-size:15px;font-weight:${theme.button.weight};text-decoration:none;width:max-content}
+.st-dots{position:absolute;inset:auto 0 10px 0;display:flex;align-items:center;gap:16px;justify-content:center;margin:0;padding:0;list-style:none}
+.st-dots li{display:flex}
+.st-dot{position:relative;width:8px;height:8px;border-radius:999px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4);padding:0;cursor:pointer}
+/* 8px of ink, a finger-sized target: the dot is small on purpose, the button it sits in is not. */
+.st-dot::after{content:"";position:absolute;inset:-12px}
+.st-dot[aria-current="true"]{background:#fff;width:22px}
+@media(max-width:640px){.st-slide{aspect-ratio:4/3;max-height:none}.st-slide-body{padding:16px;padding-bottom:42px}}
 @media(prefers-reduced-motion:reduce){.st-slider-track{transition:none}}
       `}</style>
       <div ref={track} className="st-slider-track" style={{ transform: `translateX(${index * (100 / count)}%)` }}>

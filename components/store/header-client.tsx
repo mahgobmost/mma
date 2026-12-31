@@ -265,8 +265,13 @@ export default function StoreHeaderBar({
   .st-hero-title { font-size: var(--st-h1-mobile, 32px); }
 }
 
-.st-page p,
-.st-page li {
+/* The shop's default body size, at the lowest possible weight.
+   :where() counts for nothing in specificity, so this rule is worth (0,0,1) — an element — and any
+   component that sizes its own p keeps its size. Written as ".st-page p" it was worth (0,1,1) and beat
+   every class in the shop: the banner title, the section headings, the prices all rendered at this one
+   16px while the stylesheet said 44 and 26 and 20. The whole page read as one flat size for that reason,
+   not because the sizes were missing. */
+.st-page :where(p, li) {
   font-size: var(--st-body-size, 16px);
   line-height: var(--st-body-line, 1.6);
 }
