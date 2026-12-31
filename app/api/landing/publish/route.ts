@@ -12,6 +12,7 @@ import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../..
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { slugFor } from "../../../../lib/landing/slug";
 import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
+import { withStoreImages } from "../../../../lib/landing/facts-images";
 
 export const dynamic = "force-dynamic";
 
@@ -42,18 +43,38 @@ export async function POST(request: Request) {
     workspace_id: string;
     organization_id: string;
     project_id: string;
-    body: { slots?: LandingCopy; facts?: ProductFacts; html?: string };
+    body: { slots?: LandingCopy; facts?: ProductFacts; html?: string; options?: Record<string, unknown>; theme?: unknown; themeOverrides?: unknown };
   };
   const sourceSlots = row.body?.slots;
-  const facts = row.body?.facts;
+  let facts = row.body?.facts;
   if (!sourceSlots || !facts) return NextResponse.json({ ok: false, code: "source_incomplete" }, { status: 400 });
 
+  // Publishing from the pages screen sends the id alone: the request carries no settings, and the
+  // draft holds what the merchant set in the studio. The publish has to print that, not the
+  // renderer's defaults — otherwise the live link wears a different design from the one she built.
+  const draftBody = (row.body ?? {}) as Record<string, unknown>;
+  const storedOptions = (draftBody.options ?? {}) as Record<string, unknown>;
+  const supplied: Record<string, unknown> =
+    body.options && Object.keys(body.options).length
+      ? (body.options as unknown as Record<string, unknown>)
+      : {
+          ...storedOptions,
+          ...(draftBody.theme && !storedOptions.theme ? { theme: draftBody.theme } : {}),
+          ...(draftBody.themeOverrides && !storedOptions.themeOverrides ? { themeOverrides: draftBody.themeOverrides } : {}),
+        };
+  // A theme the renderer does not know would fall through to nothing and leave the page unstyled.
+  // Only the three it ships are allowed; anything else is dropped, not passed on.
+  if ("theme" in supplied && !["a", "b", "c"].includes(String(supplied.theme))) delete supplied.theme;
+  if ("themeOverrides" in supplied && (typeof supplied.themeOverrides !== "object" || supplied.themeOverrides === null || Array.isArray(supplied.themeOverrides))) {
+    delete supplied.themeOverrides;
+  }
+
   // The activity preset supplies defaults; anything the merchant set herself wins over it.
-  const asked = body.activity ?? body.options?.activity ?? "";
+  const asked = body.activity ?? (supplied.activity as string | undefined) ?? "";
   // The same rule the editor and the preview follow: a headline she wrote is the page's headline, so
   // the variant slider cannot hide it.
   const options = settleHeadlineIndex(
-    applyActivity(String(asked), { ...(body.options ?? {}) }) as unknown as Record<string, unknown>,
+    applyActivity(String(asked), { ...supplied }) as unknown as Record<string, unknown>,
   ) as unknown as Partial<RenderOptions>;
 
   // The shipping table travels into the page at publish time: the published form has to charge what
@@ -92,15 +113,19 @@ export async function POST(request: Request) {
       if (rows.length) options.products = rows;
     }
   }
-  const slots = applyCopyOverrides(sourceSlots, (body.options ?? {}) as Record<string, unknown>);
+  const slots = applyCopyOverrides(sourceSlots, supplied);
   // A section's own CSS is stored as `css_<section>` beside the page's, because the settings panel is a
   // flat list of fields and a nested object would have no box to type in. The renderer scopes each one.
   const sectionCss = Object.fromEntries(
-    Object.entries((body.options ?? {}) as Record<string, unknown>)
+    Object.entries(supplied)
       .filter(([key, value]) => key.startsWith("css_") && typeof value === "string" && value.trim().length > 0)
       .map(([key, value]): [string, string] => [key.slice(4).trim(), value as string])
       .filter(([section]) => section.length > 0),
   );
+  // A brief written on an empty store must not refuse to publish for ever: the pictures come from the
+  // store's own products at publish time, the same way the price and the shipping do.
+  facts = await withStoreImages(sb as unknown as Parameters<typeof withStoreImages>[0], row.workspace_id, facts);
+
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), {
     ...options,
     sectionCss: Object.keys(sectionCss).length ? sectionCss : undefined,
@@ -125,6 +150,24 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle();
   const slug = taken.data ? `${base}-${Date.now().toString(36).slice(-4)}` : base;
+
+  // A draft that was never published is completed in its own row. Inserting a copy left the draft
+  // sitting in the pages screen as «مسودة» with a publish button, so every press made another row and
+  // the owner ended up with two or three pages and no idea which link was the live one.
+  const wasDraft = !row.body?.html;
+  if (wasDraft) {
+    const completed = await sb
+      .from("landing_pages")
+      .update({
+        body: { ...draftBody, html, slots, facts, options, slug },
+        headline: (slots.headline || "").slice(0, 300),
+        subheadline: (slots.subhead || "").slice(0, 400),
+        campaign_promise: slots.headline,
+      })
+      .eq("id", row.id);
+    if (completed.error) return NextResponse.json({ ok: false, code: "store_failed", message: completed.error.message }, { status: 400 });
+    return NextResponse.json({ ok: true, id: row.id, url: `/l/${slug}`, slug, idUrl: `/l/${row.id}`, gates, completed_draft: true });
+  }
 
   const stored = await sb
     .from("landing_pages")

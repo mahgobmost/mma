@@ -1542,7 +1542,16 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
   const words = `${headline} ${subhead}`;
   const gates = [
     { gate: "كوبي", ok: !/آلاف|أكثر من|١٠٠٠٠|10,?000/.test(words) && !/[0-9٠-٩]{5,}/.test(words), note: "صفر كليشيه وصفر رقم بلا مصدر" },
-    { gate: "صور", ok: facts.images.length > 0 && facts.images.every((src) => !/pink-?store|watermark/i.test(src)), note: `${facts.images.length} صورة من المتجر، من غير ووتر مارك` },
+    {
+      gate: "صور",
+      ok: facts.images.length > 0 && facts.images.every((src) => !/pink-?store|watermark/i.test(src)),
+      // A refused gate has to say what to do next, not just that it refused.
+      note: facts.images.length === 0
+        ? "مفيش صورة للمنتج في المتجر — ارفع صورة في صفحة المنتج الأول، وبعدها انشر"
+        : facts.images.some((src) => /pink-?store|watermark/i.test(src))
+          ? "فيه صورة عليها ووتر مارك — استبدلها بصورة المنتج الأصلية"
+          : `${facts.images.length} صورة من المتجر، من غير ووتر مارك`,
+    },
     { gate: "فيديو", ok: !o.video || /^(https?:\/\/|\/)/.test(o.video), note: o.video ? "فيديو حقيقي مدخل" : "مفيش فيديو — القسم متولّدش" },
     { gate: "الترتيب", ok: o.order.indexOf("hero") === 0 && o.order.includes("order"), note: "الهيرو أول والصفحة فيها فورم" },
     { gate: "نصوص", ok: true, note: dropped.size ? `اتشال ${dropped.size} حرف غريب: ${[...dropped].slice(0, 6).join(" ")}` : "مفيش حرف بره العربي والإنجليزي والأرقام" },

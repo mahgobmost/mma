@@ -20,6 +20,7 @@ const REPUBLISH_BATCH = 3;
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { bankFromSlots } from "../../../../lib/landing/copy";
+import { withStoreImages } from "../../../../lib/landing/facts-images";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,10 @@ export async function POST(request: Request) {
     options.shipping = ratesByWorkspace.get(row.workspace_id) ?? {};
     if (!options.order) options.order = ORDER_PRESETS.classic!.order as SectionKey[];
 
-    const { html, gates } = renderLanding(stored.facts, stored.slots, bankFromSlots(stored.slots, stored.facts), options);
+    // Same reason as publishing: a brief written on an empty store would otherwise stay refused by
+    // the صور gate for ever, however many times the page is rebuilt.
+    const facts = await withStoreImages(sb as unknown as Parameters<typeof withStoreImages>[0], row.workspace_id, stored.facts);
+    const { html, gates } = renderLanding(facts, stored.slots, bankFromSlots(stored.slots, facts), options);
     const failed = gates.filter((gate) => !gate.ok);
     // A page that fails a gate is not rebuilt: publishing it would put a broken page in front of
     // customers under a link that already works.
@@ -146,7 +150,7 @@ export async function POST(request: Request) {
     // The page that was there is kept before it is replaced. Without it a republish is a one-way
     // door across thirty live links, and nobody agrees to that.
     const backup: Backup = stored.backup ?? { html: stored.html, options: stored.options ?? null, at: new Date().toISOString() };
-    const written = await sb.from("landing_pages").update({ body: { ...stored, html, options, backup } }).eq("id", row.id);
+    const written = await sb.from("landing_pages").update({ body: { ...stored, html, facts, options, backup } }).eq("id", row.id);
     if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
     updated.push(row.id);
   }

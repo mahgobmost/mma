@@ -146,8 +146,11 @@ function Pages() {
       });
       const body = (await res.json()) as { ok?: boolean; url?: string; message?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
       if (!res.ok || !body.ok) {
-        const failed = (body.gates ?? []).filter((gate) => !gate.ok).map((gate) => gate.gate);
-        setError(body.message ?? (failed.length ? `الصفحة مش نافذة من البوابات: ${failed.join(" · ")}` : "النشر ماحصلش."));
+        // The gate that refused and the step it asks for, not "النشر ماحصلش": the owner has to know
+        // whether to upload a picture or rewrite a line before pressing the button again.
+        const blocked = (body.gates ?? []).filter((gate) => !gate.ok);
+        const said = blocked.map((gate) => `«${gate.gate}»: ${gate.note}`).join(" · ");
+        setError(body.message ?? (blocked.length ? `النشر اترفض — ${said}` : "النشر ماحصلش."));
         return;
       }
       setNote(`الصفحة اتنشرت على ${body.url ?? ""}`.trim());
