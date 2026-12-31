@@ -58,7 +58,7 @@ function daysAgo(days: number): string {
 function readDay(key: string): string {
   const at = new Date(`${key}T00:00:00`);
   if (!Number.isFinite(at.getTime())) return key;
-  return at.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+  return at.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 }
 
 function percent(rate: number | null): string {
@@ -203,13 +203,13 @@ function ReportView() {
           <>
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
               <Card title="المبيعات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.revenue)}</div></Card>
-              <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.counted.toLocaleString("ar-EG")}</div></Card>
+              <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
               <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
               <Card title="الشحن المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.shipping)}</div></Card>
               <Card title="اتسلّم فعلاً"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.deliveredRevenue)}</div></Card>
               <Card title="ملغية ومرتجعة">
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.lost.toLocaleString("ar-EG")}</span>
+                  <span style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.lost.toLocaleString("en-US")}</span>
                   <Badge tone={totals.lostRate && totals.lostRate > 0.15 ? "warning" : "neutral"}>{percent(totals.lostRate)}</Badge>
                 </div>
               </Card>
@@ -219,7 +219,7 @@ function ReportView() {
               <Table
                 columns={[
                   { key: "day", label: "اليوم", render: (row: Bucket & { id: string }) => readDay(row.key) },
-                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("ar-EG") },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
                   { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={dayRows}
@@ -231,7 +231,7 @@ function ReportView() {
               <Table
                 columns={[
                   { key: "gov", label: "المحافظة", render: (row: Bucket & { id: string }) => row.label },
-                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("ar-EG") },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
                   { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={govRows}
@@ -244,7 +244,7 @@ function ReportView() {
                 <Table
                   columns={[
                     { key: "label", label: "الحالة", render: (row: Bucket & { id: string }) => row.label },
-                    { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("ar-EG") },
+                    { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
                   ]}
                   rows={statusRows}
                   empty={<EmptyState art="orders" title="مفيش حالات" description="مفيش أوردرات في الفترة دي." />}
@@ -254,7 +254,7 @@ function ReportView() {
                 <Table
                   columns={[
                     { key: "label", label: "الدفع", render: (row: Bucket & { id: string }) => row.label },
-                    { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("ar-EG") },
+                    { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
                   ]}
                   rows={paymentRows}
                   empty={<EmptyState art="orders" title="مفيش مدفوعات" description="مفيش أوردرات في الفترة دي." />}
@@ -266,7 +266,7 @@ function ReportView() {
               <Table
                 columns={[
                   { key: "product", label: "المنتج", render: (row: Bucket & { id: string }) => row.label },
-                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("ar-EG") },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
                   { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={productRows}
@@ -278,7 +278,7 @@ function ReportView() {
               <Table
                 columns={[
                   { key: "source", label: "المصدر", render: (row: Bucket & { id: string }) => row.label },
-                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("ar-EG") },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
                   { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={sourceRows}

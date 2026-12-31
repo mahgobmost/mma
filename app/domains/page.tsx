@@ -202,7 +202,7 @@ export default function DomainsPage() {
                       <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.domain}</strong>
                       <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>
                       {row.last_checked_at ? (
-                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>آخر فحص {new Date(row.last_checked_at).toLocaleDateString("ar-EG")}</span>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>آخر فحص {new Date(row.last_checked_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                       ) : null}
                       <span style={{ marginInlineStart: "auto", display: "flex", gap: 6 }}>
                         <Button kind="tertiary" size="sm" loading={busy === row.id} onClick={() => void check(row)}>تحقق</Button>

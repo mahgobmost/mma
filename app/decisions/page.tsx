@@ -36,7 +36,7 @@ function number(value: unknown): number | null {
 }
 
 function money(value: number | null): string {
-  return value === null ? "مش مقاس" : `${value.toLocaleString("ar-EG")} ج`;
+  return value === null ? "مش مقاس" : `${value.toLocaleString("ar-EG-u-nu-latn")} ج`;
 }
 
 function DecisionsPage() {

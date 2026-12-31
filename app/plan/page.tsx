@@ -247,7 +247,7 @@ function PlanPage() {
                     <div key={row.label} style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3)", minWidth: 0 }}>
                       <p style={{ ...mutedLine, margin: 0 }}>{row.label}</p>
                       <p style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: row.tone, fontVariantNumeric: "tabular-nums" }}>
-                        {row.value === null ? "—" : `${toArabicDigits(row.value.toLocaleString("ar-EG", { maximumFractionDigits: 0 }))} ج.م`}
+                        {row.value === null ? "—" : `${toArabicDigits(row.value.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م`}
                       </p>
                     </div>
                   ))}
@@ -268,9 +268,9 @@ function PlanPage() {
                     {[
                       { label: "أوردرات محسوبة", text: toArabicDigits(String(actual.orders)) },
                       { label: "قطع مبيعة", text: toArabicDigits(String(actual.units)) },
-                      { label: "إيراد فعلي", text: `${toArabicDigits(actual.revenue.toLocaleString("ar-EG", { maximumFractionDigits: 0 }))} ج.م` },
-                      { label: "تكلفة فعلية", text: actual.cost === null ? "—" : `${toArabicDigits(actual.cost.toLocaleString("ar-EG", { maximumFractionDigits: 0 }))} ج.م` },
-                      { label: "ربح فعلي", text: actual.profit === null ? "—" : `${toArabicDigits(actual.profit.toLocaleString("ar-EG", { maximumFractionDigits: 0 }))} ج.م` },
+                      { label: "إيراد فعلي", text: `${toArabicDigits(actual.revenue.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م` },
+                      { label: "تكلفة فعلية", text: actual.cost === null ? "—" : `${toArabicDigits(actual.cost.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م` },
+                      { label: "ربح فعلي", text: actual.profit === null ? "—" : `${toArabicDigits(actual.profit.toLocaleString("en-US", { maximumFractionDigits: 0 }))} ج.م` },
                     ].map((row) => (
                       <div key={row.label} style={{ minWidth: 0 }}>
                         <p style={{ ...mutedLine, margin: 0 }}>{row.label}</p>

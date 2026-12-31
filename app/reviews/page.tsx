@@ -156,7 +156,7 @@ export default function ReviewsPage() {
                       <Badge tone={row.status === "published" ? "success" : row.status === "pending" ? "warning" : "neutral"}>
                         {row.status === "published" ? "منشورة" : row.status === "pending" ? "مستنية نشر" : "مخفية"}
                       </Badge>
-                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من 5 · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG")}</span>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من 5 · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                       <button
                         type="button"
                         disabled={busy === row.id}

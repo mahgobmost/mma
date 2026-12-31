@@ -75,7 +75,7 @@ function stamp(value: string | null): string {
   if (!value) return "مش متسجل";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "مش متسجل";
-  return date.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+  return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 }
 
 async function token(): Promise<string> {

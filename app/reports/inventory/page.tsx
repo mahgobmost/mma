@@ -57,7 +57,7 @@ function daysAgo(days: number): string {
 function readDay(key: string): string {
   const at = new Date(`${key}T00:00:00`);
   if (!Number.isFinite(at.getTime())) return key;
-  return at.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+  return at.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 }
 
 function ReportView() {
@@ -181,30 +181,30 @@ function ReportView() {
         {state === "ready" && report && totals ? (
           <>
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
-              <Card title="قطع في المخزون"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.pieces.toLocaleString("ar-EG")}</div></Card>
+              <Card title="قطع في المخزون"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.pieces.toLocaleString("en-US")}</div></Card>
               <Card title="قيمة المخزون (بالتكلفة)">
                 <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.value === null ? NOT_RECORDED : money(totals.value)}</div>
                 {totals.missingCost ? <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>{totals.missingCost} صنف من غير تكلفة — القيمة مش كاملة.</div> : null}
               </Card>
-              <Card title="أصناف متتبَّعة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.tracked.toLocaleString("ar-EG")}</div></Card>
-              <Card title="غير متتبَّع"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.untracked.toLocaleString("ar-EG")}</div></Card>
+              <Card title="أصناف متتبَّعة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.tracked.toLocaleString("en-US")}</div></Card>
+              <Card title="غير متتبَّع"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.untracked.toLocaleString("en-US")}</div></Card>
               <Card title="قرب يخلص">
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.low.toLocaleString("ar-EG")}</span>
+                  <span style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.low.toLocaleString("en-US")}</span>
                   <Badge tone={totals.low ? "warning" : "neutral"}>تحت حد التنبيه</Badge>
                 </div>
               </Card>
-              <Card title="خلص"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.out.toLocaleString("ar-EG")}</div></Card>
-              <Card title="حركات في الفترة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.moves.toLocaleString("ar-EG")}</div></Card>
+              <Card title="خلص"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.out.toLocaleString("en-US")}</div></Card>
+              <Card title="حركات في الفترة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.moves.toLocaleString("en-US")}</div></Card>
             </div>
 
             <Card title="الحركة بالسبب" description={`${readDay(report.from)} — ${readDay(report.to)}`}>
               <Table
                 columns={[
                   { key: "label", label: "السبب", render: (row: Reason & { id: string }) => row.label },
-                  { key: "in", label: "دخل", align: "end" as const, render: (row: Reason & { id: string }) => row.inQty.toLocaleString("ar-EG") },
-                  { key: "out", label: "خرج", align: "end" as const, render: (row: Reason & { id: string }) => row.outQty.toLocaleString("ar-EG") },
-                  { key: "moves", label: "حركات", align: "end" as const, render: (row: Reason & { id: string }) => row.moves.toLocaleString("ar-EG") },
+                  { key: "in", label: "دخل", align: "end" as const, render: (row: Reason & { id: string }) => row.inQty.toLocaleString("en-US") },
+                  { key: "out", label: "خرج", align: "end" as const, render: (row: Reason & { id: string }) => row.outQty.toLocaleString("en-US") },
+                  { key: "moves", label: "حركات", align: "end" as const, render: (row: Reason & { id: string }) => row.moves.toLocaleString("en-US") },
                 ]}
                 rows={reasonRows}
                 empty={<EmptyState art="orders" title="مفيش حركة" description="مفيش حركة مخزون في الفترة دي." />}
@@ -215,8 +215,8 @@ function ReportView() {
               <Table
                 columns={[
                   { key: "label", label: "الصنف", render: (row: ProductMove & { id: string }) => row.label },
-                  { key: "in", label: "دخل", align: "end" as const, render: (row: ProductMove & { id: string }) => row.inQty.toLocaleString("ar-EG") },
-                  { key: "out", label: "خرج", align: "end" as const, render: (row: ProductMove & { id: string }) => row.outQty.toLocaleString("ar-EG") },
+                  { key: "in", label: "دخل", align: "end" as const, render: (row: ProductMove & { id: string }) => row.inQty.toLocaleString("en-US") },
+                  { key: "out", label: "خرج", align: "end" as const, render: (row: ProductMove & { id: string }) => row.outQty.toLocaleString("en-US") },
                 ]}
                 rows={productRows}
                 empty={<EmptyState art="orders" title="مفيش حركة" description="مفيش حركة مخزون في الفترة دي." />}
@@ -228,8 +228,8 @@ function ReportView() {
                 <Table
                   columns={[
                     { key: "label", label: "الصنف", render: (row: StockRow & { id: string }) => row.label },
-                    { key: "total", label: "الرصيد", align: "end" as const, render: (row: StockRow & { id: string }) => (row.total ?? 0).toLocaleString("ar-EG") },
-                    { key: "threshold", label: "حد التنبيه", align: "end" as const, render: (row: StockRow & { id: string }) => (row.threshold ?? 0).toLocaleString("ar-EG") },
+                    { key: "total", label: "الرصيد", align: "end" as const, render: (row: StockRow & { id: string }) => (row.total ?? 0).toLocaleString("en-US") },
+                    { key: "threshold", label: "حد التنبيه", align: "end" as const, render: (row: StockRow & { id: string }) => (row.threshold ?? 0).toLocaleString("en-US") },
                   ]}
                   rows={lowRows}
                   empty={<EmptyState art="orders" title="مفيش حاجة قربت تخلص" description="كل صنف فوق حد التنبيه بتاعه." />}

@@ -235,7 +235,7 @@ function Pages() {
                       {row.headline ?? row.campaign_promise ?? "بدون عنوان"}
                     </strong>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                      {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG"))} ·{" "}
+                      {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn"))} ·{" "}
                       {row.body?.html ? (
                         <Link href={`/l/${row.slug || row.body?.slug || row.id}`} target="_blank" style={{ color: "var(--accent-text)" }}>
                           افتح الصفحة

@@ -221,7 +221,7 @@ export default function InventoryPage() {
                         {move.delta > 0 ? `+${move.delta}` : move.delta}
                       </span>
                       <span>{REASON_LABEL[move.reason] ?? move.reason}</span>
-                      <span style={{ marginInlineStart: "auto", color: "var(--text-muted)" }}>{new Date(move.created_at).toLocaleDateString("ar-EG")}</span>
+                      <span style={{ marginInlineStart: "auto", color: "var(--text-muted)" }}>{new Date(move.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                     </div>
                   ))}
                 </div>

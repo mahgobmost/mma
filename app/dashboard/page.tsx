@@ -316,8 +316,8 @@ export default function DashboardPage() {
               {/* One number, one period. «النهاردة: ٣٠» beside a count for the whole window read as a
                   second, unexplained total in the same card. */}
               <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note="من أول الشهر لحد دلوقتي" />
-              <Stat label="الإيراد" value={stats ? `${stats.revenue.toLocaleString("ar-EG")} ج.م` : DASH} note={stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : undefined} />
-              <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("ar-EG")} ج.م` : DASH} />
+              <Stat label="الإيراد" value={stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH} note={stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : undefined} />
+              <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH} />
               <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />
             </div>
 
@@ -326,14 +326,14 @@ export default function DashboardPage() {
                 columns={[
                   { key: "landing", label: "اللاندنج", render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{landingNames[row.id] ?? "صفحة من غير اسم"}</span> },
                   { key: "count", label: "أوردرات", align: "end" },
-                  { key: "revenue", label: "إيراد", align: "end", render: (row) => (row.revenue ? `${row.revenue.toLocaleString("ar-EG")} ج.م` : DASH) },
+                  { key: "revenue", label: "إيراد", align: "end", render: (row) => (row.revenue ? `${row.revenue.toLocaleString("en-US")} ج.م` : DASH) },
                 ]}
                 rows={stats ? stats.byLanding.map(([landing, row]) => ({ id: landing, count: row.count, revenue: row.revenue })) : []}
                 empty={<EmptyState title="مفيش أوردرات في الفترة دي" description="الأرقام هتظهر أول ما يوصل أول أوردر حقيقي." />}
               />
               {stats && stats.noLanding.count > 0 ? (
                 <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                  {`+ ${stats.noLanding.count} أوردر من غير لاندنج (${stats.noLanding.revenue.toLocaleString("ar-EG")} ج.م) — أوردرات اتسجلت من غير صفحة، مش لاندنج.`}
+                  {`+ ${stats.noLanding.count} أوردر من غير لاندنج (${stats.noLanding.revenue.toLocaleString("en-US")} ج.م) — أوردرات اتسجلت من غير صفحة، مش لاندنج.`}
                 </p>
               ) : null}
             </Card>
@@ -345,7 +345,7 @@ export default function DashboardPage() {
             >
               <Table
                 columns={[
-                  { key: "created_at", label: "التاريخ", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</span> },
+                  { key: "created_at", label: "التاريخ", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn", { dateStyle: "short", timeStyle: "short" })}</span> },
                   {
                     key: "name",
                     label: "العميل",

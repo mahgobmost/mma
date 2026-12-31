@@ -523,7 +523,7 @@ function ThemePreview({ theme, brand, headline, products }: { theme: StoreTheme;
               <div style={{ padding: "6px 7px 8px" }}>
                 <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item?.name ?? "منتجك"}</span>
                 <span style={{ display: "block", marginTop: 2, fontSize: 9, fontWeight: 800, color: theme.accent }}>
-                  {item?.price === null || item?.price === undefined ? "—" : `${Math.round(item.price).toLocaleString("ar-EG")} ج.م`}
+                  {item?.price === null || item?.price === undefined ? "—" : `${Math.round(item.price).toLocaleString("en-US")} ج.م`}
                 </span>
               </div>
             </div>

@@ -43,7 +43,7 @@ function stamp(value: string | null): string {
   if (!value) return "مفيش";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "مفيش";
-  return date.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+  return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 }
 
 export default function SegmentsPage() {

@@ -42,11 +42,10 @@ function average(products: Record<string, unknown>[], key: string): number | nul
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
-// The same digits as the rest of the merchant screens. This screen used to print Latin ones on the
-// argument that the merchant compares them with the exports — but the orders screen it is compared
-// with prints Arabic-Indic, and two digit systems on two screens is how a number gets misread.
+// Latin digits everywhere on this screen: the merchant compares these numbers with the ones in the
+// orders screen and the exports, and two digit systems on one page is how a number gets misread.
 function money(value: number): string {
-  return `${value.toLocaleString("ar-EG", { maximumFractionDigits: 2 })} ج.م`;
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ج.م`;
 }
 
 /** One store number, with the arithmetic written under it the same way the catalogue does. */
@@ -75,7 +74,7 @@ function Tile({ label, value, hint, tone }: { label: string; value: string; hint
 
 function show(metric: Metric): string {
   if (metric.value === null) return "مش مقاس";
-  if (metric.unit === "money") return `${metric.value.toLocaleString("ar-EG")} ج.م`;
+  if (metric.unit === "money") return `${metric.value.toLocaleString("en-US")} ج.م`;
   if (metric.unit === "percent") return `${metric.value}%`;
   if (metric.unit === "ratio") return `${metric.value}×`;
   return String(metric.value);

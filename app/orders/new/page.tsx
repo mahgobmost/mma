@@ -207,7 +207,7 @@ function NewOrderPage() {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
                 <span style={{ fontWeight: 600 }}>الإجمالي</span>
                 <span dir="ltr" style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "var(--text-base)", fontVariantNumeric: "tabular-nums" }}>
-                  {total === null ? "—" : `${total.toLocaleString("ar-EG")} ج.م`}
+                  {total === null ? "—" : `${total.toLocaleString("en-US")} ج.م`}
                 </span>
               </div>
             </div>

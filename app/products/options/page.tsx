@@ -192,7 +192,7 @@ function OptionsView() {
                             <td style={{ padding: "8px 10px" }}>{option.label}</td>
                             <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>{option.price === null ? "مفيش" : money(option.price)}</td>
                             <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
-                              {option.stock === null ? "غير متتبَّع" : option.stock === 0 ? <Badge tone="warning">خلص</Badge> : option.stock.toLocaleString("ar-EG")}
+                              {option.stock === null ? "غير متتبَّع" : option.stock === 0 ? <Badge tone="warning">خلص</Badge> : option.stock.toLocaleString("en-US")}
                             </td>
                             <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>{option.cost === null ? "مفيش" : money(option.cost)}</td>
                           </tr>

@@ -175,7 +175,7 @@ function Audit() {
               },
               { key: "entity", label: "الكيان", width: 160, render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{entityLabel(row.entity)}</span> },
               { key: "entity_id", label: "المعرّف", width: 190, render: (row) => <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.entity_id ?? "—"}</span> },
-              { key: "at", label: "الوقت", align: "end", width: 190, render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.at).toLocaleString("ar-EG")}</span> },
+              { key: "at", label: "الوقت", align: "end", width: 190, render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.at).toLocaleString("ar-EG-u-nu-latn")}</span> },
             ]}
           />
         )}
@@ -184,7 +184,7 @@ function Audit() {
           opened ? (
             <Card
               title={`القيم قبل وبعد — ${ACTION_LABEL[opened.action] ?? opened.action}`}
-              description={`${entityLabel(opened.entity)} · ${new Date(opened.at).toLocaleString("ar-EG")}`}
+              description={`${entityLabel(opened.entity)} · ${new Date(opened.at).toLocaleString("ar-EG-u-nu-latn")}`}
               actions={<Button kind="tertiary" size="sm" onClick={() => setOpenId(null)}>إغلاق</Button>}
             >
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
