@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
+import { readStoreOptions } from "../../../../lib/store/store-options";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
 
   const read = await sb
     .from("landing_orders")
-    .select("id,workspace_id,order_no,name,phone,bundle,total,shipping,governorate,email,source,landing_id")
+    .select("id,workspace_id,order_no,name,phone,bundle,total,shipping,discount,coupon_code,governorate,email,source,landing_id")
     .eq("id", orderId)
     .maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
@@ -52,6 +53,8 @@ export async function POST(request: Request) {
         bundle: string | null;
         total: number | null;
         shipping: number | null;
+        discount: number | null;
+        coupon_code: string | null;
         governorate: string | null;
         email: string | null;
         source: string | null;
@@ -68,12 +71,28 @@ export async function POST(request: Request) {
 
   // The shop's name, so the customer reads who is writing to them and not a product name.
   const storeName = order.source?.trim() ? order.source.trim() : "المتجر";
+  // The shop's currency, from the page the order came from — the same read the order screen makes for
+  // the delivery promise. A page that never chose one leaves the pound, which is the shopfront's rule.
+  const page = order.landing_id
+    ? await sb.from("landing_pages").select("body").eq("id", order.landing_id).maybeSingle()
+    : await sb
+        .from("landing_pages")
+        .select("body")
+        .eq("workspace_id", order.workspace_id)
+        .eq("body->>slug", order.source ?? "")
+        .limit(1)
+        .maybeSingle();
+  const currency = readStoreOptions((page.data as { body?: { options?: unknown } } | null)?.body?.options).currency;
+
   const mail = orderConfirmationEmail({
     orderNo: order.order_no,
     name: order.name,
     bundle: order.bundle,
     total: order.total,
     shipping: order.shipping,
+    currency,
+    discount: order.discount,
+    couponCode: order.coupon_code,
     governorate: order.governorate,
     storeName,
   });

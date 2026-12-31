@@ -5,6 +5,12 @@
 // والرسالة بتفضل صحيحة.
 //
 // الرسالة نص عادي (مش HTML مركّب): أسهل في القراءة على الموبايل، وأقل حاجة تتكسر في أي بريد.
+//
+// الفلوس بعملة المتجر نفسها، من نفس الدالة اللي الشغل كله بيكتب بيها (`egp`): متجر بيبيع بالريال
+// وكان بيتبعتله «جنيه» بيقرا رقم مش رقمه. والخصم بيتكتب بس لما الأوردر شايله في عموده، وبالكود اللي
+// اتحسب بيه — الرقم اللي في «الإجمالي» لازم يبان إيه اللي وصله.
+import { egp } from "../store/money";
+import { DEFAULT_CURRENCY } from "../store/store-options";
 
 export type ConfirmationOrder = {
   orderNo: number | null;
@@ -12,6 +18,11 @@ export type ConfirmationOrder = {
   bundle: string | null;
   total: number | null;
   shipping: number | null;
+  /** The code the shop sells in. Missing means the shop never chose one, and the pound is the fallback. */
+  currency?: string | null;
+  /** What the code took off, read from the order's own column. Zero or missing writes no discount line. */
+  discount?: number | null;
+  couponCode?: string | null;
   governorate: string | null;
   storeName: string;
   supportPhone?: string | null;
@@ -19,9 +30,9 @@ export type ConfirmationOrder = {
 
 export type ComposedEmail = { subject: string; text: string };
 
-function money(value: number | null): string | null {
+function money(value: number | null, currency: string): string | null {
   if (value === null || !Number.isFinite(value)) return null;
-  return `${value.toLocaleString("en-US")} EGP`;
+  return egp(value, currency);
 }
 
 export function orderConfirmationEmail(order: ConfirmationOrder): ComposedEmail {
@@ -42,9 +53,15 @@ export function orderConfirmationEmail(order: ConfirmationOrder): ComposedEmail 
     lines.push("");
   }
 
-  const total = money(order.total);
-  const shipping = money(order.shipping);
+  const currency = (order.currency ?? "").trim().toUpperCase() || DEFAULT_CURRENCY;
+  const total = money(order.total, currency);
+  const shipping = money(order.shipping, currency);
+  const discount = order.discount !== null && order.discount !== undefined && order.discount > 0 ? money(order.discount, currency) : null;
   if (shipping !== null) lines.push(`الشحن: ${shipping}`);
+  if (discount !== null) {
+    const code = order.couponCode?.trim();
+    lines.push(`الخصم${code ? ` (${code})` : ""}: -${discount}`);
+  }
   if (total !== null) lines.push(`الإجمالي: ${total}`);
   if (total === null) lines.push("الإجمالي بيتأكد معاك قبل الشحن.");
   if (order.governorate?.trim()) lines.push(`التوصيل: ${order.governorate.trim()}`);

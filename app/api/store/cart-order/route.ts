@@ -10,6 +10,7 @@ import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/car
 import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
+import { readStoreOptions } from "../../../../lib/store/store-options";
 import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
@@ -341,6 +342,11 @@ export async function POST(request: Request) {
         bundle: cartSummary(pricing.lines),
         total,
         shipping,
+        // The shop's own currency, read the same way the storefront reads it, and the discount the
+        // row above was written with — the customer is told the number she paid and what came off it.
+        currency: readStoreOptions((store as { body?: { options?: unknown } }).body?.options).currency,
+        discount,
+        couponCode: coupon?.code ?? null,
         governorate,
         storeName: brand || "المتجر",
       });
