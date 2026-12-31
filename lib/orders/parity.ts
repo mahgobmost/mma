@@ -90,6 +90,29 @@ export function paymentStateOf(raw: string | null | undefined): PaymentState {
   return PAYMENT_STATES.find((state) => state.key === key) ?? UNPAID;
 }
 
+/**
+ * The payment line a cash-on-delivery order actually deserves.
+ *
+ * A COD order carries no `payment_state` — the money is collected by the courier — so it used to read
+ * «في انتظار الدفع» even after it was delivered and the cash was in hand. That is the wrong answer on
+ * the screen a merchant reconciles her day from. This reads the method and the order's own state:
+ * a delivered COD order has been collected; one still moving has not yet.
+ */
+export function paymentStateFor(
+  raw: string | null | undefined,
+  orderState: string | null | undefined,
+  method: string | null | undefined,
+): PaymentState {
+  const paid = (raw ?? "").trim();
+  if (paid) return paymentStateOf(paid);
+  const isCod = (method ?? "").trim().toLowerCase() === "cod";
+  if (!isCod) return paymentStateOf(paid);
+  const delivered = normalizeOrderState(orderState ?? "") === "delivered";
+  return delivered
+    ? { key: "cod_collected", label: "الدفع عند الاستلام — اتحصّل", tone: "#0ABB45", measured: true }
+    : { key: "cod_pending", label: "الدفع عند الاستلام — لسه", tone: "#A57100", measured: true };
+}
+
 // --- tabs ----------------------------------------------------------------------------------------
 
 export type Tab = { id: string; label: string; kind: "all" | "status" | "payment" | "risk" };
