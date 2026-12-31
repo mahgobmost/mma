@@ -114,9 +114,12 @@ function Pages() {
             <Badge tone={stale.length ? "warning" : "success"}>
               {stale.length ? `${toArabicDigits(String(stale.length))} بفورم قديم` : "كله على الفورم الجديد"}
             </Badge>
-            <Button onClick={() => void republish(stale.map((row) => row.id))} disabled={busy || stale.length === 0} loading={busy}>
-              أعد نشر الكل
-            </Button>
+            {/* Nothing to republish is not a button that does nothing: with no stale page it is not drawn. */}
+            {stale.length ? (
+              <Button onClick={() => void republish(stale.map((row) => row.id))} disabled={busy} loading={busy}>
+                أعد نشر {toArabicDigits(String(stale.length))}
+              </Button>
+            ) : null}
           </>
         }
       />
