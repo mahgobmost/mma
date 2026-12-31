@@ -135,11 +135,15 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
   );
 }
 
-function Row({ theme, label, value }: { theme: StoreTheme; label: string; value: string }) {
+export function Row({ theme, label, value }: { theme: StoreTheme; label: string; value: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderBottom: `1px solid ${theme.line}`, paddingBottom: 8 }}>
       <span style={{ color: theme.muted }}>{label}</span>
-      <span style={{ fontWeight: 700 }}>{value}</span>
+      {/* The card sits inside an LTR box, and a date written «31 ديسمبر 2026» laid out there as
+          «31 2026 ديسمبر» — the year between the day and the month, measured on the live card by
+          reading the position of each word. An isolated RTL run keeps the words in the order a shopper
+          reads them; the same isolation leaves «2,955 ج.م» reading correctly. */}
+      <bdi dir="rtl" style={{ fontWeight: 700 }}>{value}</bdi>
     </div>
   );
 }
