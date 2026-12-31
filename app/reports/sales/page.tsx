@@ -147,10 +147,10 @@ function ReportView() {
   const productRows = (report?.products ?? []).map((bucket) => ({ ...bucket, id: bucket.key || "none" }));
 
   return (
-    <Shell title="تقارير المبيعات">
+    <Shell title="تقرير المبيعات">
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <PageHeader
-          title="تقارير المبيعات"
+          title="تقرير المبيعات"
           description="اختاري الفترة، والأرقام بتتحسب من الأوردرات اللي في الفترة دي. المبيعات = الأوردرات اللي لسه محسوبة، من غير الملغية والمرتجعة."
           actions={
             <Button kind="secondary" loading={downloading} onClick={() => void download()} disabled={state !== "ready" || empty}>

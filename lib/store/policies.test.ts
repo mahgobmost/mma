@@ -14,7 +14,8 @@ describe("store policies", () => {
 
   it("falls back to the standing text, which never invents a number", () => {
     const text = policyText("returns", null, "متجري");
-    expect(text).toContain("14 days");
+    // The standing text is Arabic now, so the number is written in Arabic-Indic digits.
+    expect(text).toContain("14 يوم");
     // Nothing here may claim a courier, an address or a registration the merchant never gave.
     expect(text).not.toMatch(/شركة شحن معينة|سجل تجاري|رقم ضريبي/);
   });
