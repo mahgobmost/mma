@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toolReportLines, type ToolDecision } from "@/lib/tools/decide";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { REQUIRED_FIELDS, REQUIRED_FIELD_COUNT } from "../../lib/brand/required-fields";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -125,7 +125,11 @@ function describe(result: { ok: boolean; stage?: number; agent?: string; status?
 
 function Runs() {
   const params = useSearchParams();
+  const router = useRouter();
   const projectId = params.get("id") ?? "";
+  // No project in the URL is not an empty screen: the run needs a project, and whoever pressed «التشغيل»
+  // from the rail never passed one, so every button answered «مفيش projectId في الطلب».
+  const [noProject, setNoProject] = useState(false);
   const [project, setProject] = useState<Project | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);
@@ -221,7 +225,26 @@ function Runs() {
   };
 
   const load = useCallback(async () => {
-    if (!projectId) { setLoading(false); return; }
+    if (!projectId) {
+      // The newest project is the one the person was last working on; opening the screen on it is what
+      // pressing «التشغيل» meant. An account with no project at all gets a sentence and a way to make one.
+      const newest = await supabase()
+        .from("projects")
+        .select("id")
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const id = (newest.data as { id?: string } | null)?.id;
+      if (newest.error) setError(humanError(newest.error));
+      if (id) {
+        router.replace(`/run/?id=${id}`);
+        return;
+      }
+      setNoProject(true);
+      setLoading(false);
+      return;
+    }
     const sb = supabase();
     setLoading(true);
     const pRes = await sb.from("projects").select("id,product_name,country,status").eq("id", projectId).maybeSingle();
@@ -284,7 +307,7 @@ function Runs() {
       setStages([]);
     }
     setLoading(false);
-  }, [projectId]);
+  }, [projectId, router]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -474,7 +497,22 @@ function Runs() {
           </Banner>
         ) : null}
 
-        {!notApplied && !loading && !run ? (
+        {noProject && !loading ? (
+          <Card>
+            <EmptyState
+              art="generic"
+              title="مفيش مشروع لسه"
+              description="التشغيل بيمشي على مشروع: منتج وبلد، وبعده البراند برين. ابدأ مشروع من «المشاريع» وبعدها ارجع هنا."
+              action={
+                <Link href="/projects/" style={{ textDecoration: "none" }}>
+                  <Button>افتح المشاريع</Button>
+                </Link>
+              }
+            />
+          </Card>
+        ) : null}
+
+        {!notApplied && !loading && !run && !noProject ? (
           <Card>
             <EmptyState art="generic" title="مفيش تشغيل لسه على المشروع ده" description="التشغيل الكامل بيمشي على الوكلاء بالترتيب من البراند برين، وبيفضل واقف بعد التموضع لحد موافقتك." />
           </Card>

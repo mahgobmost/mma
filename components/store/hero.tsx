@@ -37,7 +37,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
   const title = headline ?? brand;
   const withPhoto = products.filter((product) => Boolean(product.image_url));
   const h1 = (size: number, max: number) => ({
-    fontSize: `clamp(26px, 5.6vw, ${Math.min(size, max)}px)`,
+    fontSize: `clamp(${Math.round(size * 0.42)}px, 5.6vw, ${Math.min(size, max)}px)`,
     lineHeight: theme.h1.line,
     fontWeight: theme.h1.weight,
     letterSpacing: theme.h1.letter,
@@ -97,7 +97,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           }}
         >
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "New season"}</span>
-          <h1 style={{ ...h1(theme.h1.size, 76), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
+          <h1 style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
           {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
@@ -155,7 +155,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
     const words = (
       <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: "none" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 style={{ ...h1(theme.h1.size, 52), maxWidth: 420 }}>{title}</h1>
+        <h1 style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 420 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />
@@ -184,7 +184,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "center" }}>
             <div>
               <Eyebrow theme={theme}>{brand}</Eyebrow>
-              <h1 style={{ ...h1(theme.h1.size, 46) }}>{title}</h1>
+              <h1 style={{ ...h1(theme.h1.size, theme.h1.size) }}>{title}</h1>
               <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 520 }}>{line}</p>
               <div style={{ marginTop: 18 }}>
                 <TrustBadges theme={theme} />
@@ -208,7 +208,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
     <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
       <div style={container(theme)}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 style={{ ...h1(theme.h1.size, 52), maxWidth: 820 }}>{title}</h1>
+        <h1 style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />

@@ -178,6 +178,18 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    // The brand brain and what is built on it: the project, its facts, the agents that write from them,
+    // and the decisions taken on top. Four screens that only make sense next to each other, so they are
+    // one group rather than four rows under Settings.
+    title: "البراند برين",
+    items: [
+      { href: "/projects", label: "المشاريع" },
+      { href: "/brand", label: "البراند برين" },
+      { href: "/agents", label: "الوكلاء" },
+      { href: "/decisions", label: "القرارات" },
+    ],
+  },
+  {
     title: "Online Store",
     items: [
       { href: "/themes", label: "Themes" },

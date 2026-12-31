@@ -83,7 +83,7 @@ export default function StoreHeaderBar({
   return (
     <>
       <style>{`
-:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px}
+:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.round(theme.h1.size * 0.62)}px;--st-h2:${theme.h2.size}px;--st-body:${theme.body.size}px;--st-grid-min:${theme.grid.min}px;--st-btn-radius:${theme.button.radius}px}
 .st-ann{background:var(--st-accent);color:var(--st-accent-ink);font-size:10px;font-weight:700;letter-spacing:1.4px;text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
@@ -180,13 +180,13 @@ export default function StoreHeaderBar({
 .st-hero-media{aspect-ratio:4/5;border-radius:calc(var(--st-radius) + 6px)}
 .st-hero-copy{padding:0}
 .st-hero-title{font-size:clamp(34px,3.2vw,46px)}
-.st-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.st-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--st-grid-min,150px),180px)),1fr));gap:18px}
 .st-card:hover .st-card-name{color:var(--st-accent)}
 .st-card-name{font-size:14px}
 .st-price-now{font-size:16px}
 .st-footer-in{grid-template-columns:repeat(4,minmax(0,1fr));padding:40px var(--st-gutter) 46px;gap:28px}
 }
-@media(min-width:1100px){.st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}}
+@media(min-width:1100px){.st-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--st-grid-min,150px),200px)),1fr));gap:24px}}
 @media(prefers-reduced-motion:reduce){.st-card-media img{transition:none}}
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip

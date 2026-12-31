@@ -15,6 +15,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
+import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -76,6 +77,8 @@ export default function ProductsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
+  // Which product's linked products are open. Null is closed.
+  const [upsellTarget, setUpsellTarget] = useState<Row | null>(null);
   const [formTarget, setFormTarget] = useState<FormProduct | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -273,6 +276,9 @@ export default function ProductsPage() {
                 >
                   تعديل المنتج
                 </Button>
+                <Button kind="secondary" size="sm" onClick={() => setUpsellTarget(product)}>
+                  منتجات مرتبطة
+                </Button>
                 <Button kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void call({ action: "duplicate", id: product.id }, product.id, () => `عملنا نسخة من «${product.name}» — مخفية لحد ما تعدّليها.`)}>
                   نسخ
                 </Button>
@@ -316,6 +322,13 @@ export default function ProductsPage() {
           كل منتج ليه صفحة على المتجر، والخيارات (المقاسات/الألوان) ليها سعر ومخزون خاص بيها من «الخيارات».
         </p>
       </div>
+
+      <ProductUpsells
+        open={upsellTarget !== null}
+        product={upsellTarget ? { id: upsellTarget.id, name: upsellTarget.name } : null}
+        products={rows.map((row) => ({ id: row.id, name: row.name, price: row.price }))}
+        onClose={() => setUpsellTarget(null)}
+      />
 
       <ProductForm
         open={formOpen}

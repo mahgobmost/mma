@@ -127,18 +127,49 @@ export async function POST(request: Request) {
     const rows = (source.data ?? []) as Array<{ number: number; title: string; source_text: string }>;
     if (rows.length === 0) return fail(409, "no_agents", "مفيش وكلاء ولا نصوص برومت في القاعدة.");
 
+    // The copy is not a plain insert. A workspace whose agents were all switched off reads as empty (the
+    // roster filters `deleted_at is null`), and inserting `agent_3` again collides with the row that is
+    // still there — `agent_definitions_workspace_id_key_key` counts deleted rows too. So a row that
+    // exists is brought back, and only a row that never existed is created.
+    const existing = await sb.from("agent_definitions").select("id,key,deleted_at").eq("workspace_id", proj.workspace_id);
+    if (existing.error) return fail(400, "agents_read_failed", existing.error.message);
+    const byKey = new Map(
+      ((existing.data ?? []) as Array<{ id: string; key: string; deleted_at: string | null }>).map((row) => [row.key, row]),
+    );
+
     for (const row of rows) {
       const key = `agent_${row.number - 2}`;
-      const def = await sb
-        .from("agent_definitions")
-        .insert({ workspace_id: proj.workspace_id, organization_id: proj.organization_id, key, name: row.title, order_no: row.number - 2, is_builtin: true })
-        .select("id")
-        .single();
-      if (def.error) return fail(400, "agent_seed_failed", def.error.message);
+      const found = byKey.get(key);
+      let definitionId: string;
+      if (found) {
+        const revived = await sb
+          .from("agent_definitions")
+          .update({ name: row.title, order_no: row.number - 2, is_builtin: true, deleted_at: null })
+          .eq("id", found.id)
+          .select("id")
+          .single();
+        if (revived.error) return fail(400, "agent_seed_failed", revived.error.message);
+        definitionId = (revived.data as { id: string }).id;
+      } else {
+        const def = await sb
+          .from("agent_definitions")
+          .insert({ workspace_id: proj.workspace_id, organization_id: proj.organization_id, key, name: row.title, order_no: row.number - 2, is_builtin: true })
+          .select("id")
+          .single();
+        if (def.error) return fail(400, "agent_seed_failed", def.error.message);
+        definitionId = (def.data as { id: string }).id;
+      }
+
+      // A prompt is written only when this definition has none active: a workspace that already edited its
+      // prompt keeps the edit, and the seed never overwrites a person's text with the registry's copy.
+      const active = await sb.from("agent_versions").select("id").eq("agent_definition_id", definitionId).eq("is_active", true).limit(1);
+      if (active.error) return fail(400, "agent_version_seed_failed", active.error.message);
+      if (((active.data ?? []) as unknown[]).length > 0) continue;
+
       const ver = await sb.from("agent_versions").insert({
         workspace_id: proj.workspace_id,
         organization_id: proj.organization_id,
-        agent_definition_id: def.data.id,
+        agent_definition_id: definitionId,
         version: 1,
         source_text: row.source_text,
         is_active: true,
