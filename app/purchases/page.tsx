@@ -9,6 +9,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { Confirm } from "@/components/ui/confirm";
@@ -79,13 +80,19 @@ export default function PurchasesPage() {
     setLoading(true);
     setError(null);
     const sb = supabase();
+    // The shop the person has open: purchase orders and the catalogue are rows per workspace, and both
+    // reads were unfiltered — a merchant with two shops read one list of orders costing money in the
+    // other one.
+    const shop = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    const shopId = shop.id ?? "";
     const [orders, catalogue] = await Promise.all([
       sb
         .from("purchase_orders")
         .select("id,supplier,status,expected_at,notes,created_at,received_at,purchase_order_items(id,product_id,variant_id,quantity,unit_cost)")
+        .eq("workspace_id", shopId)
         .order("created_at", { ascending: false })
         .limit(200),
-      sb.from("store_products").select("id,name,store_variants(id,label)").is("deleted_at", null).eq("active", true).order("name").limit(300),
+      sb.from("store_products").select("id,name,store_variants(id,label)").eq("workspace_id", shopId).is("deleted_at", null).eq("active", true).order("name").limit(300),
     ]);
     const first = orders.error ?? catalogue.error;
     if (first) {
@@ -381,9 +388,12 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
     setSaving(true);
     const sb = supabase();
     try {
-      const { data: member } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
-      const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
-      if (!workspaceId) throw new Error("مفيش مساحة عمل على الحساب ده.");
+      // The same shop the list above reads. «أول صف عضوية» is whichever row the database returned first:
+      // with two shops the order was written into the other one, and the list — now scoped to the open
+      // shop — would have made it disappear the moment it was saved.
+      const shop = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      const workspaceId = shop.id ?? "";
+      if (!workspaceId) throw new Error(shop.error ?? "مفيش مساحة عمل على الحساب ده.");
 
       const created = await sb
         .from("purchase_orders")

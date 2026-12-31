@@ -11,6 +11,7 @@ import { Shell } from "@/components/shell";
 import { Banner, Card, Input, PageHeader, Select, Skeleton } from "@/components/ui/kit";
 import { StatTile } from "@/components/stat-tile";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { ladderLine, priceLadder } from "@/lib/profit/optimize";
 import { shownPrice, type PriceRow } from "@/lib/store/money";
@@ -70,14 +71,18 @@ function DecisionsPage() {
       id = remembered || ((newest.data as { id?: string } | null)?.id ?? "");
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    // One shop's numbers. Both reads were unfiltered, so an account with two shops built one ladder out of
+    // the orders and the prices of both — a break-even nobody could charge against.
+    const shop = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    const shopId = shop.id ?? "";
     const [orderRows, brain, catalogRows] = await Promise.all([
-      sb.from("landing_orders").select("status,total,governorate,created_at").gte("created_at", since).limit(1000),
+      sb.from("landing_orders").select("status,total,governorate,created_at").eq("workspace_id", shopId).gte("created_at", since).limit(1000),
       id ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
       // The price ladder has to start from what the shop actually sells at. `price` in the brand brain is a
       // suggestion the owner wrote while filling the brain, not a selling price: two suggestions of 699 and
       // 1,299 made the average 999, and a ladder, a top ad cost and a break-even were all built on a number
       // nobody charges.
-      sb.from("store_products").select("price,sale_price,displayed_price,active").is("deleted_at", null).eq("active", true).limit(1000),
+      sb.from("store_products").select("price,sale_price,displayed_price,active").eq("workspace_id", shopId).is("deleted_at", null).eq("active", true).limit(1000),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));

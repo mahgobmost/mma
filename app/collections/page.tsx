@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -38,7 +39,10 @@ export default function CollectionsPage() {
     // A read that throws used to leave the screen saying «بنقرا المجموعات» for ever: the promise rejected,
     // nothing set the state, and the merchant waited on a screen that had already given up.
     try {
-      const read = await supabase().from("store_products").select("id,name,collection,active,price").is("deleted_at", null).order("name").limit(200);
+      // The open shop's products. Unfiltered, a merchant with two shops sorted one shop's products into
+      // collections that belong to the other.
+      const shop = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      const read = await supabase().from("store_products").select("id,name,collection,active,price").eq("workspace_id", shop.id ?? "").is("deleted_at", null).order("name").limit(200);
       if (read.error) {
         setError(humanError(read.error));
         setState("error");
