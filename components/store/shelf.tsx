@@ -25,6 +25,8 @@ export type ShelfProduct = {
   /** Only when the shop actually holds ratings: an invented star row is worse than none. */
   rating?: number | null;
   rating_count?: number | null;
+  /** Null means the shop does not count this product, which is not the same as zero. */
+  stock?: number | null;
 };
 
 export function Shelf({
@@ -65,7 +67,9 @@ export function Shelf({
                       New
                     </span>
                   ) : null}
-                  {shown === null ? null : (
+                  {product.stock === 0 ? (
+                    <span className="st-tile-sold">Sold out</span>
+                  ) : shown === null ? null : (
                     <div className="st-tile-add">
                       <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
                     </div>

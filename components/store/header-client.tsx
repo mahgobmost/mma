@@ -137,6 +137,7 @@ export default function StoreHeaderBar({
 /* The quick add sits on the picture and is always there: a white pill with dark type, the way the
    reference shop does it. Hover only lifts it a little — it never appears out of nothing, because a
    button that only exists on a mouse is a button half the shoppers never see. */
+.st-tile-sold{position:absolute;inset-inline:12px;bottom:12px;display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;background:#fff;color:rgba(21,21,21,.55);font-family:var(--st-display);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
 .st-tile-add{position:absolute;inset-inline:12px;bottom:12px;transition:transform .2s ease}
 .st-tile-add .st-quickadd{background:#fff;color:#151515;border:0;min-height:40px;height:40px;padding:0 10px;border-radius:999px;font-size:10px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
 .st-tile-add .st-quickadd:hover{background:#fff;transform:none;opacity:.9}

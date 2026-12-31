@@ -51,7 +51,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const sb = publicReader();
   const products = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,created_at,collection")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,created_at,collection,stock")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(24);
