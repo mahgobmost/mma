@@ -55,6 +55,10 @@ export async function POST(request: Request) {
   const rows = (data ?? []) as Array<Schedule & { workspace_id: string; organization_id: string; project_id: string | null }>;
   const due = dueSchedules(rows, now);
   const fired: Array<{ schedule: string; job: string | null; next_run_at: string }> = [];
+  // A schedule that could not be written for does not move. `next_run_at` is the only thing that makes
+  // the next tick look at this schedule again, so advancing it past a job that was never queued is the
+  // work disappearing without a trace — the exact failure this route is here to prevent.
+  const failed: Array<{ schedule: string; code: string; message: string }> = [];
 
   for (const schedule of due) {
     const source = rows.find((row) => row.id === schedule.id)!;
@@ -73,10 +77,35 @@ export async function POST(request: Request) {
       })
       .select("id")
       .maybeSingle();
+    const jobId = (queued.data as { id?: string } | null)?.id ?? null;
+    if (queued.error || !jobId) {
+      // The row is the proof the work exists. No row, no move: the schedule stays due and the next tick
+      // tries again, and this attempt says so instead of reporting a success with a null job.
+      if (queued.error) console.error(`schedules/tick: job_write_failed: ${queued.error.message}`);
+      failed.push({
+        schedule: schedule.id,
+        code: "job_write_failed",
+        message: "الشغلانة ماتكتبتش، فالجدولة وقفت مكانها — المحاولة الجاية هتعيدها.",
+      });
+      continue;
+    }
+
     const next = nextRunAfter(schedule, now);
-    await sb.from("schedules").update({ next_run_at: next, last_run_at: now.toISOString() }).eq("id", schedule.id);
-    fired.push({ schedule: schedule.id, job: queued.data?.id ?? null, next_run_at: next });
+    const moved = await sb.from("schedules").update({ next_run_at: next, last_run_at: now.toISOString() }).eq("id", schedule.id);
+    if (moved.error) {
+      // The job exists but the schedule did not move, so the next tick would queue the same work twice.
+      // Named with the job id rather than left to look like a clean run.
+      console.error(`schedules/tick: schedule_advance_failed: ${moved.error.message}`);
+      failed.push({
+        schedule: schedule.id,
+        code: "schedule_advance_failed",
+        message: `الشغلانة اتكتبت (${jobId}) بس الجدولة ماعرفتش تتقدّم — ممكن تتكرر في المحاولة الجاية.`,
+      });
+      continue;
+    }
+
+    fired.push({ schedule: schedule.id, job: jobId, next_run_at: next });
   }
 
-  return NextResponse.json({ ok: true, due: due.length, fired });
+  return NextResponse.json({ ok: true, due: due.length, fired, failed });
 }
