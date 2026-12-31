@@ -15,6 +15,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Select } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
+import { toArabicDigits } from "@/lib/text/digits";
 import { pickStore, type StoreRow } from "@/lib/store/store-options";
 import { useTeamRole } from "@/lib/auth/role";
 
@@ -219,7 +220,16 @@ export default function ShippingPage() {
           <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</Badge>
           {/* The counts describe one shop's rates, so they appear once there is a shop to describe. */}
           {state === "ready" && page ? <Badge tone="success">{priced.length} بسعر</Badge> : null}
-          {state === "ready" && page && ratesRecorded ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
+          {/* The count says what the boxes mean. An empty governorate is not free shipping — the
+              checkout refuses the order — and a screen that called it «مجاني» taught the merchant she
+              delivers everywhere for nothing. */}
+          {state === "ready" && page && ratesRecorded ? (
+            <>
+              <Badge tone={priced.length ? "info" : "warning"}>{toArabicDigits(String(priced.length))} متسعّر</Badge>
+              <Badge tone={missing ? "warning" : "neutral"}>{toArabicDigits(String(missing))} مش بنوصّل</Badge>
+              {free.length ? <Badge tone="success">{toArabicDigits(String(free.length))} شحن مجاني</Badge> : null}
+            </>
+          ) : null}
           {state === "ready" && page && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
         </div>
 
@@ -279,8 +289,8 @@ export default function ShippingPage() {
           </div>
         </Card>
 
-        <Banner tone="info" title="0 ج = شحن مجاني">
-          اكتبي السعر بالجنيه في الخانة اللي جنب اسم المحافظة، أو دوسي <strong>مجاني</strong>. سيبيها <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
+        <Banner tone="info" title="0 = شحن مجاني · فاضي = مش بنوصّل">
+          اكتبي السعر بالجنيه في الخانة اللي جنب اسم المحافظة. <strong>صفر</strong> معناه شحن مجاني. الخانة <strong>الفاضية</strong> معناها إنك مش بتوصّلي هناك — والأوردر للمحافظة دي بيترفض برسالة «مش بنوصّل».
         </Banner>
 
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "var(--space-2)" }}>
@@ -298,7 +308,7 @@ export default function ShippingPage() {
                     className="ship-rate"
                     style={{ ...FIELD, color: tone, fontWeight: 600 }}
                     inputMode="numeric"
-                    placeholder="بلا سعر"
+                    placeholder="مش بنوصّل"
                     aria-label={`سعر الشحن ${gov} بالجنيه`}
                     data-ship-input
                   />

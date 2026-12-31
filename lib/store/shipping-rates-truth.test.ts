@@ -16,7 +16,11 @@ describe("أسعار الشحن على الشاشة", () => {
   });
 
   it("«مجاني» مابيتقالش قبل ما يبقى فيه سعر مسجّل", () => {
-    expect(page).toContain("ratesRecorded ? <Badge tone=\"info\">{free.length} شحن مجاني");
+    // العدّاد بقى بيفرّق تلات حالات: متسعّر · مش بنوصّل · مجاني. اللي كان بيقول «شحن مجاني» على
+    // المحافظة الفاضية هو نفس العيب اللي الشاشة دي بتحرسه.
+    expect(page).toContain("} متسعّر<");
+    expect(page).toContain("} مش بنوصّل<");
+    expect(page).toContain("ratesRecorded ? (");
     expect(page).toContain("مفيش أسعار شحن مسجّلة");
     // The sentence says what an empty box means, because that is the difference that costs money.
     expect(page).toContain("الفاضي هنا معناه «مفيش سعر»، مش");
