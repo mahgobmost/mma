@@ -16,6 +16,7 @@ import { storePage } from "../../../../lib/store/page";
 import { egp } from "../../../../lib/store/money";
 import { STATUS_LABELS } from "../../../../lib/cod/lifecycle";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
+import { storeDate } from "@/lib/store/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,7 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
               <li key={order.id} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 14, display: "grid", gap: 6 }}>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline" }}>
                   <strong style={{ fontSize: 14 }}>{order.order_no === null ? "طلب من غير رقم" : `طلب #${order.order_no}`}</strong>
-                  <span style={{ fontSize: 13, color: theme.muted }}>{new Date(order.created_at).toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "long", day: "numeric" })}</span>
+                  <span style={{ fontSize: 13, color: theme.muted }}>{storeDate(order.created_at) || "—"}</span>
                 </div>
                 <span style={{ fontSize: 13, color: theme.ink, fontWeight: 700 }}>{STATUS_LABELS[order.status as keyof typeof STATUS_LABELS] ?? "قيد المتابعة"}</span>
                 {order.bundle ? <span style={{ fontSize: 13, color: theme.muted, lineHeight: 1.8 }}>{order.bundle}</span> : null}
