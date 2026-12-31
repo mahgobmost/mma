@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import { saveCart } from "../../../../../lib/store/cart-capture";
+import { isValidMobile, MOBILE_HINT } from "../../../../../lib/orders/blocklist";
 import type { StoreTheme } from "../../../../../lib/store/themes";
 
 type BuyVariant = { id: string; label: string; price: number | null; stock: number | null };
@@ -53,6 +54,7 @@ export default function BuyForm({
   // What the shop has counted for the thing she is buying: the option's own count when she picked one,
   // the product's otherwise. A quantity above it is refused here, with the number, before the form is
   // sent — the button used to clear the form and say nothing.
+  const phoneOk = isValidMobile(phone);
   const available = chosen?.stock ?? stock ?? null;
   const overStock = available !== null && quantity > available;
   const [coupon, setCoupon] = useState("");
@@ -94,6 +96,10 @@ export default function BuyForm({
   async function submit() {
     if (needsVariant && !variantId) {
       setNote("اختاري المقاس أو اللون الأول.");
+      return;
+    }
+    if (!phoneOk) {
+      setNote(MOBILE_HINT);
       return;
     }
     if (overStock) {
@@ -214,7 +220,19 @@ export default function BuyForm({
         </div>
       ) : null}
       {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
-      {field("الموبايل", <input value={phone} onChange={(e) => { setPhone(e.target.value); if (/^0?1[0-9]{9}$/.test(e.target.value.replace(/[\s-]/g, ""))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
+      {field("الموبايل", (
+        <div style={{ display: "grid", gap: 4 }}>
+          <input
+            value={phone}
+            onChange={(e) => { setPhone(e.target.value); if (isValidMobile(e.target.value)) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }}
+            inputMode="tel"
+            required
+            style={{ ...input, direction: "ltr" }}
+            data-buy-phone
+          />
+          {phone && !phoneOk ? <span style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-phone-hint>{MOBILE_HINT}</span> : null}
+        </div>
+      ))}
       {field(
         "المحافظة",
         <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
@@ -271,7 +289,7 @@ export default function BuyForm({
           {note}
         </p>
       ) : null}
-      <button type="submit" disabled={busy || unitPrice === null || overStock} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
+      <button type="submit" disabled={busy || unitPrice === null || overStock || !phoneOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {busy ? "بنسجّل…" : `أكّدي الأوردر — ${productName}`}
       </button>
     </form>

@@ -28,6 +28,18 @@ export function normalizePhone(raw: string | null | undefined): string {
   return digits.slice(-10);
 }
 
+/**
+ * A number the courier can actually call: eleven digits starting with 01, which is every Egyptian
+ * mobile. The form used to accept anything typed twice — «abcdefghij» matched itself, went through, and
+ * the shop collected an order nobody could deliver.
+ */
+export function isValidMobile(raw: string | null | undefined): boolean {
+  const digits = (raw ?? "").replace(/[^0-9]/g, "");
+  return /^01[0-9]{9}$/.test(digits);
+}
+
+export const MOBILE_HINT = "اكتبي رقم موبايل صح (١١ رقم يبدأ بـ01).";
+
 export type CustomerFlags = { blocked: boolean; spam: boolean };
 
 export type FlagBadge = { key: "blocked" | "spam"; label: string; tone: string; background: string };

@@ -14,7 +14,7 @@ import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
 import { GOVERNORATES } from "../../lib/orders/governorates";
-import { normalizePhone } from "../../lib/orders/blocklist";
+import { isValidMobile, MOBILE_HINT, normalizePhone } from "../../lib/orders/blocklist";
 import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 
@@ -152,6 +152,8 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     }
   };
 
+  const phoneOk = isValidMobile(phone);
+  const phoneMatches = phoneOk && normalizePhone(phone) === normalizePhone(phoneAgain);
   const card = { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, boxShadow: "none" } as const;
   const label = { fontSize: 12, fontWeight: 700, color: theme.muted, display: "block", marginBottom: 6 } as const;
   const input = { width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 15, fontFamily: theme.font, color: theme.ink, background: theme.paper, border: `1px solid ${theme.line}`, borderRadius: 8, minWidth: 0 } as const;
@@ -243,7 +245,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               data-cart-empty-cta
               style={{ ...buttonStyle(theme), display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", marginTop: 6, paddingInline: 26 }}
             >
-              Shop the products
+              شوفي المنتجات
             </Link>
           </div>
         ) : (
@@ -266,7 +268,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="Less">−</button>
                       <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="More">+</button>
-                      <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>Remove</button>
+                      <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيل</button>
                     </div>
                   </div>
                   <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{unitPrice === null ? "—" : money(unitPrice * line.qty)}</strong>
@@ -277,7 +279,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         )}
         {suggestions.length ? (
           <div style={{ marginTop: 16, borderTop: `1px solid ${theme.line}`, paddingTop: 12 }}>
-            <strong style={{ fontSize: 13, color: theme.ink }}>Add it</strong>
+            <strong style={{ fontSize: 13, color: theme.ink }}>ضيفي كمان</strong>
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", marginTop: 8 }}>
               {suggestions.map((product) => (
                 <Link
@@ -342,7 +344,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
             <div>
               <label style={label} htmlFor="ph2">أكّدي الموبايل</label>
               <input id="ph2" value={phoneAgain} onChange={(event) => setPhoneAgain(event.target.value)} style={input} inputMode="tel" autoComplete="off" placeholder="اكتبي نفس الرقم تاني" />
-              {phone && phoneAgain && normalizePhone(phone) !== normalizePhone(phoneAgain) ? (
+              {phone && !phoneOk ? (
+                <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span>
+              ) : phone && phoneAgain && !phoneMatches ? (
                 <span style={{ fontSize: 12, color: "#b42318" }}>الرقمين مش زي بعض — الرقم الغلط معناه إننا مش هنوصلك.</span>
               ) : null}
             </div>
@@ -357,9 +361,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
             </div>
             <button
               type="button"
-              disabled={busy || !governorate || !name || !phone || !address || normalizePhone(phone) !== normalizePhone(phoneAgain)}
+              disabled={busy || !governorate || !name || !phoneMatches || !address}
               onClick={() => post(true)}
-              style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phone || !address || normalizePhone(phone) !== normalizePhone(phoneAgain) ? 0.55 : 1, cursor: busy || !governorate || !name || !phone || !address || normalizePhone(phone) !== normalizePhone(phoneAgain) ? "not-allowed" : "pointer" }}
+              style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phoneMatches || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phoneMatches || !address ? "not-allowed" : "pointer" }}
               data-cart-quote
             >
               {busy ? "بنحسب…" : "راجعي الأوردر"}
