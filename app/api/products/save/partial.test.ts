@@ -119,3 +119,21 @@ describe("priceValue", () => {
     expect(priceValue({})).toBe("bad");
   });
 });
+
+describe("التحقق بيشمل الكمية والحد", () => {
+  it("الكمية المبعوتة هي المتوقعة", () => {
+    const { expected } = updateProduct({ ...parsed(), stock: 12 }, sender({ stock: true }), current, "2026-01-01T00:00:00.000Z");
+    expect(expected.stock).toBe(12);
+  });
+
+  it("الكمية اللي الشاشة مالمستهاش بتفضل رقم الصف", () => {
+    const { expected } = updateProduct(parsed(), sender({ active: false }), { ...current, stock: 7, low_stock_at: 3 }, "2026-01-01T00:00:00.000Z");
+    expect(expected.stock).toBe(7);
+    expect(expected.lowStockAt).toBe(3);
+  });
+
+  it("الحد المبعوت هو المتوقع", () => {
+    const { expected } = updateProduct({ ...parsed(), lowStockAt: 5 }, sender({ lowStockAt: true }), current, "2026-01-01T00:00:00.000Z");
+    expect(expected.lowStockAt).toBe(5);
+  });
+});

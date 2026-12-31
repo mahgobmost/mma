@@ -44,6 +44,7 @@ type StoredRow = {
   description: string | null;
   images: unknown;
   low_stock_at: number | string | null;
+  stock: number | string | null;
 };
 
 function text(value: unknown, max: number): string {
@@ -101,7 +102,7 @@ function shape(row: StoredRow) {
   };
 }
 
-const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at";
+const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at,stock";
 
 function fail(status: number, message: string) {
   return NextResponse.json({ ok: false, message }, { status });
@@ -319,7 +320,7 @@ export async function POST(request: Request) {
   const { patch, expected } = updateProduct(
     { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: stockCount },
     (key) => sentField(input, key),
-    { name: before.name, price: number(before.price), sale_price: number(before.sale_price), active: before.active },
+    { name: before.name, price: number(before.price), sale_price: number(before.sale_price), active: before.active, stock: number(before.stock), low_stock_at: number(before.low_stock_at) },
     new Date().toISOString(),
   );
 
@@ -337,7 +338,11 @@ export async function POST(request: Request) {
     number(stored.price) !== expected.price ||
     number(stored.sale_price) !== expected.salePrice ||
     number(stored.displayed_price) !== expected.displayed ||
-    stored.active !== expected.active
+    stored.active !== expected.active ||
+    // The count and the threshold: a save that reports success while the shelf number never moved is the
+    // same lie as «اتحفظت» over an empty write.
+    number(stored.stock) !== expected.stock ||
+    number(stored.low_stock_at) !== expected.lowStockAt
   ) {
     return fail(409, "اللي اتحفظ مش هو اللي اتبعت — التعديل مااتحفظش كامل. جرّبي تاني.");
   }

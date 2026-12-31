@@ -33,12 +33,24 @@ export type CurrentProduct = {
   price: number | null;
   sale_price: number | null;
   active: boolean;
+  // The count and the threshold are part of what this write must leave behind: the read-back check used
+  // to skip them, so a stock write the database refused read as a save.
+  stock?: number | null;
+  low_stock_at?: number | null;
 };
 
 export type ProductUpdate = {
   patch: Record<string, unknown>;
   /** What the row must read after the write, for the read-back check. */
-  expected: { name: string; price: number | null; salePrice: number | null; displayed: number | null; active: boolean };
+  expected: {
+    name: string;
+    price: number | null;
+    salePrice: number | null;
+    displayed: number | null;
+    active: boolean;
+    stock: number | null;
+    lowStockAt: number | null;
+  };
 };
 
 /**
@@ -94,6 +106,9 @@ export function updateProduct(parsed: ParsedProduct, sent: (key: string) => bool
       salePrice,
       displayed,
       active: sent("active") ? parsed.active : current.active,
+      // Absent is «the screen did not touch it», so the expectation is the row's own number — not null.
+      stock: sent("stock") ? parsed.stock : (current.stock ?? null),
+      lowStockAt: sent("lowStockAt") ? parsed.lowStockAt : (current.low_stock_at ?? null),
     },
   };
 }
