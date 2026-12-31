@@ -58,7 +58,13 @@ export async function storePage(slug: string, previewTheme?: string | null): Pro
   const body = row.body ?? {};
   // `?theme=` renders the store in another look without writing anything; an unknown name falls back
   // to the page's own rather than to a blank page.
-  const theme = applyOverrides(themeById(previewTheme ?? body.theme), body.themeOverrides);
+  // Both shapes, because both are written in rows: a page saved before the publish path was fixed carries
+  // its overrides under `options`, and reading only the top level dropped them the day the write moved.
+  // The storefront page makes the same read (`app/s/[slug]/page.tsx`), and the two must agree or the theme
+  // object and the CSS variables disagree about what the shop looks like.
+  const storedOverrides =
+    body.themeOverrides ?? (body.options as { themeOverrides?: Record<string, string | number> } | undefined)?.themeOverrides ?? null;
+  const theme = applyOverrides(themeById(previewTheme ?? body.theme), storedOverrides);
   const brand = body.facts?.brandName?.trim() || "المتجر";
   const hasContact = Boolean(body.options?.contact?.phone?.trim() || body.options?.contact?.whatsapp?.trim());
   // Published is the finished HTML the publish path wrote. A row with slots and facts but no html is a
