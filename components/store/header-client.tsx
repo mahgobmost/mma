@@ -83,8 +83,8 @@ export default function StoreHeaderBar({
   return (
     <>
       <style>{`
-:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.round(theme.h1.size * 0.62)}px;--st-h2:${theme.h2.size}px;--st-body:${theme.body.size}px;--st-grid-min:${theme.grid.min}px;--st-btn-radius:${theme.button.radius}px}
-.st-ann{background:var(--st-accent);color:var(--st-accent-ink);font-size:10px;font-weight:700;letter-spacing:1.4px;text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
+:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.round(theme.h1.size * 0.62)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
+.st-ann{background:var(--st-accent);color:var(--st-accent-ink);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
    covered, so a new section cannot arrive wearing the wrong voice. */
@@ -131,7 +131,7 @@ export default function StoreHeaderBar({
 .st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:10px;padding:0 14px;border:1px solid var(--st-accent);background:var(--st-accent);color:var(--st-accent-ink);font-family:var(--st-display);font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;transition:background .2s ease,color .2s ease}
 .st-quickadd:hover{background:color-mix(in srgb,var(--st-accent) 76%,#000)}
 .st-tile{position:relative}
-.st-tile-media{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--st-soft,#fdf2f5);border-radius:2px}
+.st-tile-media{position:relative;aspect-ratio:var(--st-grid-ratio,3/4);overflow:hidden;background:var(--st-soft,#fdf2f5);border-radius:2px}
 .st-tile-media img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;transition:transform .4s ease}
 .st-tile:hover .st-tile-media img{transform:scale(1.04)}
 /* The quick add sits on the picture and is always there: a white pill with dark type, the way the
@@ -153,7 +153,7 @@ export default function StoreHeaderBar({
 .st-tile a,.st-tile button{transition:opacity .22s ease,transform .22s ease}
 .st-tile a:focus-visible,.st-tile button:focus-visible,.st-header a:focus-visible,.st-header button:focus-visible{outline:2px solid var(--st-accent);outline-offset:3px;border-radius:2px}
 @media(prefers-reduced-motion:reduce){.st-img-in{animation:none}.st-tile a,.st-tile button{transition:none}}
-.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:15px;color:var(--st-ink)}
+.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--st-label-size,12px);font-weight:400;text-transform:uppercase;letter-spacing:.48px;line-height:1.25;color:var(--st-ink)}
 .st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:var(--st-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-tile-price{display:block;font-size:12px;font-weight:700;letter-spacing:.48px;line-height:15px;margin-top:5px;color:var(--st-ink);font-variant-numeric:tabular-nums}
 .st-tile-rating{display:inline-flex;align-items:baseline;gap:3px;margin-top:8px;font-size:12px;line-height:12px}
