@@ -19,6 +19,12 @@ type Body = {
   faqs?: Array<{ q: string; a: string }>;
   images?: string[];
   specs?: Array<{ label: string; value: string }>;
+  /**
+   * The smaller copies of each photo, keyed by the photo's own URL and then by the width they were
+   * made for. The browser resizes before it uploads, so the page can carry a real srcset; a page made
+   * without them keeps one size and still works.
+   */
+  imageVariants?: unknown;
   cod?: boolean;
   returnDays?: number;
   freeShipping?: boolean;
@@ -84,6 +90,22 @@ export async function POST(request: Request) {
   const benefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean).slice(0, 6);
   const faqs = (body.faqs ?? []).filter((item) => item && item.q && item.a).slice(0, 6);
   const images = (body.images ?? []).map((src) => String(src).trim()).filter(Boolean);
+  // Only the photos this page actually lists keep their smaller copies, and only over https: a key
+  // that is not one of the page's own images would put a stranger's URL into the page's srcset.
+  const variantsIn = body.imageVariants && typeof body.imageVariants === "object" && !Array.isArray(body.imageVariants)
+    ? (body.imageVariants as Record<string, unknown>)
+    : {};
+  const imageVariants: Record<string, { "480"?: string; "800"?: string }> = {};
+  for (const src of images) {
+    const raw = variantsIn[src];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const entry: { "480"?: string; "800"?: string } = {};
+    for (const width of ["480", "800"] as const) {
+      const value = (raw as Record<string, unknown>)[width];
+      if (typeof value === "string" && /^https?:\/\//i.test(value.trim())) entry[width] = value.trim();
+    }
+    if (Object.keys(entry).length) imageVariants[src] = entry;
+  }
 
   const facts = {
     name,
@@ -92,6 +114,7 @@ export async function POST(request: Request) {
     wasPrice,
     currency: "ج.م",
     images,
+    ...(Object.keys(imageVariants).length ? { imageVariants } : {}),
     bundles: [
       { qty: 1, price, label: "عبوة واحدة" },
       { qty: 2, price: Math.round(price * 1.9), label: "عبوتين" },
