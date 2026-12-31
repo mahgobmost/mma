@@ -10,7 +10,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
 import type { Caller } from "./workspace-ownership";
 
 export type { Caller };
-export { ownsWorkspace } from "./workspace-ownership";
+export { canEditWorkspace, ownsWorkspace } from "./workspace-ownership";
 
 /** The caller's id and workspaces, or the response that ends the request. */
 export async function callerOf(request: Request): Promise<{ ok: true; caller: Caller } | { ok: false; response: NextResponse }> {
@@ -23,7 +23,9 @@ export async function callerOf(request: Request): Promise<{ ok: true; caller: Ca
   });
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
-  const rows = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null);
+  // The role comes back with the membership: a viewer reads the shop and does not change it, and a guard
+  // that only knew «is a member» could not tell the two apart.
+  const rows = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
   // A failed read is not «this person belongs to nothing»: it used to fall through to a 403 that said
   // the page was not theirs, when the truth was that the database did not answer. Two different facts,
   // two different answers.
@@ -36,10 +38,20 @@ export async function callerOf(request: Request): Promise<{ ok: true; caller: Ca
       ),
     };
   }
-  const workspaceIds = ((rows.data ?? []) as Array<{ workspace_id?: string | null }>)
-    .map((row) => String(row.workspace_id ?? ""))
-    .filter(Boolean);
-  return { ok: true, caller: { userId: who.data.user.id, workspaceIds } };
+  const memberships = ((rows.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>)
+    .map((row) => ({ workspaceId: String(row.workspace_id ?? ""), role: String(row.role ?? "") }))
+    .filter((row) => row.workspaceId !== "");
+  const workspaceIds = memberships.map((row) => row.workspaceId);
+  const editorWorkspaceIds = memberships.filter((row) => row.role === "owner" || row.role === "editor").map((row) => row.workspaceId);
+  return { ok: true, caller: { userId: who.data.user.id, workspaceIds, editorWorkspaceIds } };
+}
+
+/** 403 for a write in a workspace where the caller is only a viewer — a different fact from «not yours». */
+export function forbiddenEdit(): NextResponse {
+  return NextResponse.json(
+    { ok: false, code: "workspace_read_only", message: "مش من حقك تعدّل في المساحة دي — تحتاج صلاحية تعديل (مالك أو محرّر)." },
+    { status: 403 },
+  );
 }
 
 /** 403 for a workspace the caller is not a member of — the same answer whichever route asks. */
