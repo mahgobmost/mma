@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sentField, updateProduct, type CurrentProduct, type ParsedProduct } from "./partial";
+import { priceValue, sentField, updateProduct, type CurrentProduct, type ParsedProduct } from "./partial";
 
 // The regression these tests lock down: a screen that sends one field must move one field.
 const current: CurrentProduct = { name: "سيرم فيتامين سي", price: 250, sale_price: null, active: true };
@@ -85,5 +85,37 @@ describe("updateProduct", () => {
   it("still writes an explicit empty gallery, because that is how a merchant removes the images", () => {
     const { patch } = updateProduct(parsed({ images: [] }), sender({ images: [] }), current, "2026-01-01T00:00:00.000Z");
     expect(patch.images).toEqual([]);
+  });
+});
+
+// The screen said «السعر لازم يكون رقم موجب» and the route stored 0. A product at 0 takes orders for
+// free, so zero is refused like a negative; an empty box stays null («بلا سعر»).
+describe("priceValue", () => {
+  it("refuses zero, because zero is a price the shop would sell at", () => {
+    expect(priceValue(0)).toBe("bad");
+    expect(priceValue("0")).toBe("bad");
+    expect(priceValue("0.00")).toBe("bad");
+  });
+
+  it("refuses a negative amount", () => {
+    expect(priceValue(-5)).toBe("bad");
+    expect(priceValue("-5")).toBe("bad");
+  });
+
+  it("keeps an empty box as «no price», not as zero", () => {
+    expect(priceValue("")).toBeNull();
+    expect(priceValue(null)).toBeNull();
+    expect(priceValue(undefined)).toBeNull();
+  });
+
+  it("reads a real amount, separators and all", () => {
+    expect(priceValue("1,200")).toBe(1200);
+    expect(priceValue("١٢٠٠")).toBe(1200);
+    expect(priceValue(649.5)).toBe(649.5);
+  });
+
+  it("refuses words and objects instead of turning them into a number", () => {
+    expect(priceValue("على حسب")).toBe("bad");
+    expect(priceValue({})).toBe("bad");
   });
 });

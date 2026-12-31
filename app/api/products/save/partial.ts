@@ -12,6 +12,7 @@
 // Kept out of the route so the rule can be tested without a database: the route parses text and numbers,
 // this file decides what survives.
 import { shownPrice } from "@/lib/store/money";
+import { parseMoney } from "@/lib/store/price";
 
 export type ParsedProduct = {
   name: string;
@@ -39,6 +40,21 @@ export type ProductUpdate = {
   /** What the row must read after the write, for the read-back check. */
   expected: { name: string; price: number | null; salePrice: number | null; displayed: number | null; active: boolean };
 };
+
+/**
+ * A price the shop may charge, or «not stated», or a refusal.
+ *
+ * Zero is a price and it is not one this shop sells at — a product at 0 takes orders for free — while an
+ * empty box means «no price yet» and stays null. The sentence the merchant reads already said «رقم موجب»
+ * while the code accepted 0; the two now agree.
+ */
+export function priceValue(value: unknown): number | null | "bad" {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && typeof value !== "string") return "bad";
+  const amount = parseMoney(value);
+  if (amount === null || amount <= 0) return "bad";
+  return amount;
+}
 
 /** True only when the key was in the payload — an own property, not a value that happens to be null. */
 export function sentField(input: Record<string, unknown>, key: string): boolean {

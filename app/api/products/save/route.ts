@@ -17,7 +17,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
-import { sentField, updateProduct } from "./partial";
+import { priceValue, sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "./workspace";
 
@@ -65,11 +65,7 @@ function latinDigits(value: string): string {
  * cannot read as 1 here while it reads as 1200 on another screen.
  */
 function money(value: unknown): number | null | "bad" {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value !== "number" && typeof value !== "string") return "bad";
-  const amount = parseMoney(value);
-  if (amount === null || amount < 0) return "bad";
-  return amount;
+  return priceValue(value);
 }
 
 /** A threshold typed by a person: a whole count of zero or more, or null for «no alert». */
