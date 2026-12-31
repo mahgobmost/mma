@@ -326,7 +326,7 @@ export default function DashboardPage() {
         {staleSince ? <Banner tone="warning" title="الأرقام من آخر قراية ناجحة">آخر تحديث فشل — أعد تحميل الصفحة قبل ما تقرر عليها.</Banner> : null}
 
         {!storePathDone(shop) && nextStoreStep(shop) ? (
-          <Card title="جهّز متجرك" description={`${toArabicDigits(String(shopStepsDone))} من ${toArabicDigits(String(storeSteps(shop).length))} خطوات — الباقي تحت.`}>
+          <Card title="جهّز متجرك" description={`${toArabicDigits(String(shopStepsDone))} من ${toArabicDigits(String(storeSteps(shop).length))} خطوات — الفاضل ${toArabicDigits(String(storeSteps(shop).length - shopStepsDone))}.`}>
             <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
               <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
                 <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{nextStoreStep(shop)?.title}</strong>
