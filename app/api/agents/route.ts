@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { auditRow, deletionRow, versionRow } from "../../../lib/audit/events";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { humanError, humanWriteError } from "../../../lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
   if (body.action === "delete") {
     if (!body.id) return NextResponse.json({ ok: false, code: "missing_id" }, { status: 400 });
     const read = await sb.from("agent_definitions").select("is_builtin").eq("id", body.id).maybeSingle();
-    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "الوكلاء ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
     if (!read.data) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
     if ((read.data as { is_builtin: boolean }).is_builtin) {
       return NextResponse.json({ ok: false, code: "builtin_readonly", message: "الوكلاء المدمجين مش بيتحذفوا من هنا." }, { status: 400 });
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     // A policy that hides the row answers with zero rows and no error: without `.select()` the route
     // says «deleted» about a row that is still there.
     const del = await sb.from("agent_definitions").update({ deleted_at: new Date().toISOString() }).eq("id", body.id).select("id");
-    if (del.error) return NextResponse.json({ ok: false, code: "delete_failed", message: del.error.message }, { status: 400 });
+    if (del.error) return NextResponse.json({ ok: false, code: "delete_failed", message: humanWriteError(del.error, "الوكيل ماتشالش — جرّب تاني.") }, { status: 400 });
     if (!(del.data ?? []).length) return NextResponse.json({ ok: false, code: "delete_refused", message: "الوكيل ماتحذفش — الصلاحية منعت الكتابة." }, { status: 403 });
     // A deletion keeps the row's last state: after this there is nothing left to read. The audit row is
     // the record of it, so a write that did not land is said out loud rather than assumed.
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
   }
 
   const roster = await sb.from("agent_definitions").select("key,order_no").is("deleted_at", null).order("order_no", { ascending: false }).limit(1);
-  if (roster.error) return NextResponse.json({ ok: false, code: "roster_read_failed", message: roster.error.message }, { status: 400 });
+  if (roster.error) return NextResponse.json({ ok: false, code: "roster_read_failed", message: humanError(roster.error, "قايمة الوكلاء ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
   const top = (roster.data ?? [])[0] as { order_no: number } | undefined;
   const orderNo = (top?.order_no ?? 0) + 10;
   const key = `custom-${Date.now().toString(36)}`;
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
     .insert({ workspace_id: workspaceId, organization_id: organizationId, key, name, order_no: orderNo, is_builtin: false })
     .select("id")
     .single();
-  if (def.error) return NextResponse.json({ ok: false, code: "definition_failed", message: def.error.message }, { status: 400 });
+  if (def.error) return NextResponse.json({ ok: false, code: "definition_failed", message: humanWriteError(def.error, "الوكيل ماتضافش — جرّب تاني.") }, { status: 400 });
 
   const version = await sb.from("agent_versions").insert({
     workspace_id: workspaceId,
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
   }).select("id");
   if (version.error) {
     await sb.from("agent_definitions").delete().eq("id", def.data.id).select("id");
-    return NextResponse.json({ ok: false, code: "version_failed", message: version.error.message }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "version_failed", message: humanWriteError(version.error, "نسخة البرومت ماتكتبتش — جرّب تاني.") }, { status: 400 });
   }
   if (!(version.data ?? []).length) {
     // No row came back: the definition exists with no prompt version, which is an agent that cannot run.

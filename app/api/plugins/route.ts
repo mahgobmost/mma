@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { runPlugin, type PluginRow } from "../../../lib/plugins/run";
+import { humanError, humanWriteError } from "../../../lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   if (body.action === "run") {
     if (!body.id) return NextResponse.json({ ok: false, code: "missing_id" }, { status: 400 });
     const read = await sb.from("plugins").select("id,workspace_id,organization_id,key,name,kind,config,enabled").eq("id", body.id).maybeSingle();
-    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+    if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "الإضافات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
     if (!read.data) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
     const plugin = read.data as PluginRow & { enabled: boolean };
     if (!plugin.enabled) return NextResponse.json({ ok: false, code: "disabled", message: "البلاگن مقفول — افتحه الأول." }, { status: 409 });
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
     .insert({ workspace_id: ws.workspace_id, organization_id: ws.organization_id, key, name, kind, description: String(body.description ?? "").trim() || null, enabled: false, is_builtin: false })
     .select("id")
     .single();
-  if (insert.error) return NextResponse.json({ ok: false, code: "insert_failed", message: insert.error.message }, { status: 400 });
+  if (insert.error) return NextResponse.json({ ok: false, code: "insert_failed", message: humanWriteError(insert.error, "الإضافة ماتضافتش — جرّب تاني.") }, { status: 400 });
   return NextResponse.json({ ok: true, id: insert.data.id, enabled: false });
 }
 
@@ -86,7 +87,7 @@ export async function PATCH(request: Request) {
   }
   if (!body.id || typeof body.enabled !== "boolean") return NextResponse.json({ ok: false, code: "missing_fields" }, { status: 400 });
   const upd = await client(token).from("plugins").update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq("id", body.id).select("id");
-  if (upd.error) return NextResponse.json({ ok: false, code: "update_failed", message: upd.error.message }, { status: 400 });
+  if (upd.error) return NextResponse.json({ ok: false, code: "update_failed", message: humanWriteError(upd.error, "الإضافة ماتغيّرتش — جرّب تاني.") }, { status: 400 });
   // Zero rows and no error is the policy refusing the write: the screen would show the new state on a
   // plugin that never changed.
   if (!(upd.data ?? []).length) return NextResponse.json({ ok: false, code: "update_refused", message: "الإضافة ماتغيّرتش — الصلاحية منعت الكتابة." }, { status: 403 });

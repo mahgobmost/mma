@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { VAPID_PUBLIC_KEY } from "../../../../lib/push/vapid";
 import { SUBSCRIPTION_LIMIT } from "../../../../lib/push/dispatch";
+import { humanWriteError } from "../../../../lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
     .from("push_subscriptions")
     .upsert({ workspace_id: workspaceId, user_id: userId, endpoint, p256dh, auth }, { onConflict: "endpoint" })
     .select("id");
-  if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+  if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: humanWriteError(written.error, "الاشتراك ماتسجلش — جرّب تاني.") }, { status: 400 });
   // The browser has already asked the push service to send here. If no row was stored, the phone looks
   // subscribed and never buzzes, so the answer says the subscription did not land.
   if (!(written.data ?? []).length) {
@@ -82,7 +83,7 @@ export async function DELETE(request: Request) {
   const endpoint = String(body.endpoint ?? "").trim();
   if (!endpoint) return NextResponse.json({ ok: false, code: "missing_endpoint" }, { status: 400 });
   const removed = await userClient(token).from("push_subscriptions").delete().eq("endpoint", endpoint).select("id");
-  if (removed.error) return NextResponse.json({ ok: false, code: "delete_failed", message: removed.error.message }, { status: 400 });
+  if (removed.error) return NextResponse.json({ ok: false, code: "delete_failed", message: humanWriteError(removed.error, "الاشتراك ماتشالش — جرّب تاني.") }, { status: 400 });
   // The browser is about to unsubscribe itself; if the row stayed, the next push goes to an endpoint
   // that no longer answers, and the merchant keeps a subscription she turned off.
   if (!(removed.data ?? []).length) return NextResponse.json({ ok: false, code: "delete_refused", message: "الاشتراك ماتشالش من السجل — جرّب تاني." }, { status: 409 });

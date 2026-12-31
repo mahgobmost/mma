@@ -65,3 +65,38 @@ describe("a 401 is a sentence, not a code", () => {
     expect(source).toContain("message:");
   });
 });
+
+// The database's own words, in English, on a screen a merchant reads.
+//
+// A refused read answered `message: error.message`, so PostgREST's text reached the person: "permission
+// denied for table agent_definitions", "duplicate key value violates unique constraint". The route
+// keeps its code; the sentence is now written for the person, and the raw text goes to the console.
+describe("خطأ القاعدة مايوصلش للشخص بلغته", () => {
+  const AREAS = ["app/api/agents", "app/api/jobs", "app/api/schedules", "app/api/plugins", "app/api/push", "app/api/benchmark"];
+
+  it("مافيش رد بياخد نص الخطأ الخام", () => {
+    const raw: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (name === "route.ts" || name.endsWith(".ts")) {
+          const source = readFileSync(path, "utf8");
+          source.split("\n").forEach((line, index) => {
+            // `message: something.error.message` is the database speaking; `humanError(...)` is a sentence.
+            if (/message:\s*[A-Za-z_$][\w$]*\.error\.message/.test(line)) raw.push(`${path.slice(root.length + 1)}:${index + 1}`);
+          });
+        }
+      }
+    };
+    for (const area of AREAS) walk(join(root, area));
+    expect(raw).toEqual([]);
+  });
+
+  it("الملفات اللي كانت بتسرّب بقت بتستعمل الجملة", () => {
+    for (const file of ["app/api/agents/route.ts", "app/api/plugins/route.ts", "app/api/push/subscribe/route.ts", "app/api/benchmark/run/route.ts"]) {
+      const source = readFileSync(join(root, file), "utf8");
+      expect(source, `${file} لازم يستعمل humanError/humanWriteError`).toMatch(/human(Error|WriteError)\(/);
+    }
+  });
+});

@@ -7,6 +7,7 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { isQuotaError } from "../../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
+import { humanError, humanWriteError } from "../../../../lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     .select("id,workspace_id,organization_id,kind,name,input,expectations")
     .eq("id", body.caseId)
     .maybeSingle();
-  if (benchCase.error) return NextResponse.json({ ok: false, code: "case_read_failed", message: benchCase.error.message }, { status: 400 });
+  if (benchCase.error) return NextResponse.json({ ok: false, code: "case_read_failed", message: humanError(benchCase.error, "حالة الاختبار ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
   if (!benchCase.data) return NextResponse.json({ ok: false, code: "case_not_found" }, { status: 404 });
 
   // The two ceilings, read before the model is asked: the day's count for this workspace and the
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
     text = result.text;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
+    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: humanError(err, "مفتاح الموديل مش متظبّط.") }, { status: 400 });
     if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
     return NextResponse.json({ ok: false, code: "model_error", message: message.slice(0, 300) }, { status: 502 });
   }
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   // A failed read is not "no previous run": without the baseline the result reads as the first ever
   // measurement, and nobody can tell whether the change helped.
-  if (previous.error) return NextResponse.json({ ok: false, code: "benchmark_read_failed", message: previous.error.message }, { status: 500 });
+  if (previous.error) return NextResponse.json({ ok: false, code: "benchmark_read_failed", message: humanError(previous.error, "الدرجة القديمة ماتقروش — التشغيل مش هيتقارن.") }, { status: 500 });
   const previousScore = previous.data ? Number(previous.data.score) : null;
 
   // The row is the measurement. A benchmark whose result is not stored cannot be compared with the next
