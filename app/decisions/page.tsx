@@ -16,6 +16,7 @@ import { ladderLine, priceLadder } from "@/lib/profit/optimize";
 import { planExperiment, planLine } from "@/lib/growth/plan";
 import { decide, decisionLine, type Option } from "@/lib/decisions/engine";
 import { humanError } from "@/lib/ui/error-text";
+import { readActiveProject } from "@/lib/projects/active";
 
 type DraftOption = { key: string; label: string; cost: string; value: string; probability: string; source: string };
 
@@ -57,8 +58,10 @@ function DecisionsPage() {
     // numbers come from it instead of a screen of «افتح الشاشة من مشروع».
     let id = new URLSearchParams(window.location.search).get("id") ?? "";
     if (!id) {
+      // The project chosen last time wins over the newest one: the desk is working on that one.
+      const remembered = readActiveProject();
       const newest = await sb.from("projects").select("id").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      id = (newest.data as { id?: string } | null)?.id ?? "";
+      id = remembered || ((newest.data as { id?: string } | null)?.id ?? "");
     }
     setProjectId(id);
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();

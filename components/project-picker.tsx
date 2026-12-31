@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Button, Card, EmptyState } from "@/components/ui/kit";
+import { readActiveProject, writeActiveProject } from "@/lib/projects/active";
 
 type ProjectRow = { id: string; product_name: string; website: string | null };
 
@@ -45,7 +46,15 @@ export function ProjectPicker({
       // One project is not a choice. Asking a merchant to pick from a list of one is a click that
       // teaches her nothing, and the rail link never carried an id to begin with.
       if (list.length === 1) {
+        writeActiveProject(list[0].id);
         router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${list[0].id}`);
+        return;
+      }
+      // Several projects, but one was chosen before: open that one instead of asking again on every
+      // screen. A project that no longer exists falls through to the list.
+      const remembered = readActiveProject();
+      if (remembered && list.some((row) => row.id === remembered)) {
+        router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${remembered}`);
       }
     })();
     return () => { alive = false; };
