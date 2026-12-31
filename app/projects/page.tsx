@@ -104,7 +104,7 @@ function ProjectsPage() {
                       {[project.country, project.website].filter(Boolean).join(" · ") || "من غير بلد أو لينك"}
                     </span>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                      {`اتعمل ${new Date(project.created_at).toLocaleDateString("ar-EG-u-nu-latn")}`}
+                      {`اتعمل ${new Date(project.created_at).toLocaleDateString("ar-EG")}`}
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

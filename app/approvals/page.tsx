@@ -36,7 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function when(value: string): string {
-  return new Date(value).toLocaleDateString("ar-EG-u-nu-latn");
+  return new Date(value).toLocaleDateString("ar-EG");
 }
 
 function Approvals() {

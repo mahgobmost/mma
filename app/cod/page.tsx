@@ -41,7 +41,7 @@ function unitNumbers(value: unknown): CodUnitNumbers {
 
 const show = (value: number | null, unit: "money" | "percent" | "count"): string => {
   if (value === null) return "مش مقاس";
-  if (unit === "money") return `${toArabicDigits(value.toLocaleString("en-US"))} ج`;
+  if (unit === "money") return `${toArabicDigits(value.toLocaleString("ar-EG"))} ج`;
   if (unit === "percent") return `${toArabicDigits(String(value))}%`;
   return toArabicDigits(String(value));
 };

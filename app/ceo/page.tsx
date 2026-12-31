@@ -25,7 +25,7 @@ const LIGHT: Record<Widget["state"], { tone: "success" | "warning" | "error" | "
 
 function show(widget: Widget): string {
   if (widget.value === null) return widget.note;
-  if (widget.unit === "currency") return `${Math.round(widget.value).toLocaleString("ar-EG-u-nu-latn")} ج`;
+  if (widget.unit === "currency") return `${Math.round(widget.value).toLocaleString("ar-EG")} ج`;
   if (widget.unit === "percent") return `${toArabicDigits(String(widget.value))}%`;
   return toArabicDigits(String(widget.value));
 }

@@ -50,7 +50,7 @@ function daysAgo(days: number): string {
 function readDay(key: string): string {
   const at = new Date(`${key}T00:00:00`);
   if (!Number.isFinite(at.getTime())) return key;
-  return at.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+  return at.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
 }
 
 function ReconcileView() {
@@ -151,10 +151,10 @@ function ReconcileView() {
             )}
 
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
-              <Card title="إجمالي الأوردرات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.total)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.count.toLocaleString("en-US")} أوردر</div></Card>
-              <Card title="اتحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.collected.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.collected.count.toLocaleString("en-US")} أوردر · شحن {money(report.orders.collected.shipping)}</div></Card>
-              <Card title="لسه في الطريق"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.onTheRoad.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.onTheRoad.count.toLocaleString("en-US")} أوردر</div></Card>
-              <Card title="ملغي ومرتجع"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.gone.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.gone.count.toLocaleString("en-US")} أوردر</div></Card>
+              <Card title="إجمالي الأوردرات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.total)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.count.toLocaleString("ar-EG")} أوردر</div></Card>
+              <Card title="اتحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.collected.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.collected.count.toLocaleString("ar-EG")} أوردر · شحن {money(report.orders.collected.shipping)}</div></Card>
+              <Card title="لسه في الطريق"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.onTheRoad.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.onTheRoad.count.toLocaleString("ar-EG")} أوردر</div></Card>
+              <Card title="ملغي ومرتجع"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.gone.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.gone.count.toLocaleString("ar-EG")} أوردر</div></Card>
             </div>
 
             <Card title="الفحوصات">
@@ -167,9 +167,9 @@ function ReconcileView() {
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                        {check.left.toLocaleString("en-US")} ↔ {check.right.toLocaleString("en-US")}
+                        {check.left.toLocaleString("ar-EG")} ↔ {check.right.toLocaleString("ar-EG")}
                       </span>
-                      <Badge tone={check.ok ? "success" : "warning"}>{check.ok ? "مطابق" : `فرق ${(check.left - check.right).toLocaleString("en-US")}`}</Badge>
+                      <Badge tone={check.ok ? "success" : "warning"}>{check.ok ? "مطابق" : `فرق ${(check.left - check.right).toLocaleString("ar-EG")}`}</Badge>
                     </div>
                   </div>
                 ))}
@@ -178,13 +178,13 @@ function ReconcileView() {
 
             <Card title="المرتجعات والكوبونات">
               <div style={{ display: "grid", gap: 10, fontSize: "var(--text-13)" }}>
-                <div>مرتجعات في الفترة: {report.returns.available ? `${report.returns.count.toLocaleString("en-US")} سجل` : "الجدول مش موجود"}</div>
-                <div>اتردّ منها: {report.returns.available ? `${report.returns.refundedCount.toLocaleString("en-US")} — ${money(report.returns.refundedAmount)}` : "مفيش"}</div>
-                <div>لسه معلّقة: {report.returns.available ? report.returns.pending.toLocaleString("en-US") : "مفيش"}</div>
+                <div>مرتجعات في الفترة: {report.returns.available ? `${report.returns.count.toLocaleString("ar-EG")} سجل` : "الجدول مش موجود"}</div>
+                <div>اتردّ منها: {report.returns.available ? `${report.returns.refundedCount.toLocaleString("ar-EG")} — ${money(report.returns.refundedAmount)}` : "مفيش"}</div>
+                <div>لسه معلّقة: {report.returns.available ? report.returns.pending.toLocaleString("ar-EG") : "مفيش"}</div>
                 <div style={{ color: report.returns.returnedWithoutRecord ? "var(--text-primary)" : "var(--text-muted)" }}>
-                  أوردرات «تم الإرجاع» من غير سجل مرتجع: {report.returns.available ? report.returns.returnedWithoutRecord.toLocaleString("en-US") : "مفيش"}
+                  أوردرات «تم الإرجاع» من غير سجل مرتجع: {report.returns.available ? report.returns.returnedWithoutRecord.toLocaleString("ar-EG") : "مفيش"}
                 </div>
-                <div>كوبونات مستخدمة: {report.coupons.available ? `${report.coupons.count.toLocaleString("en-US")} — ${money(report.coupons.amount)}` : "الجدول مش موجود"}</div>
+                <div>كوبونات مستخدمة: {report.coupons.available ? `${report.coupons.count.toLocaleString("ar-EG")} — ${money(report.coupons.amount)}` : "الجدول مش موجود"}</div>
               </div>
             </Card>
 
@@ -192,7 +192,7 @@ function ReconcileView() {
               <Table
                 columns={[
                   { key: "status", label: "الحالة", render: (row: StatusRow & { id: string }) => row.key },
-                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: StatusRow & { id: string }) => row.orders.toLocaleString("en-US") },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: StatusRow & { id: string }) => row.orders.toLocaleString("ar-EG") },
                   { key: "total", label: "إجمالي", align: "end" as const, render: (row: StatusRow & { id: string }) => money(row.total) },
                 ]}
                 rows={statusRows}

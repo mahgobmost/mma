@@ -134,7 +134,7 @@ function PeersPage() {
                     render: (row) => (
                       <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                         <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{`${agentLabel(row.reviewer_agent, names)} راجع ${agentLabel(row.reviewed_agent, names)}`}</span>
-                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn")}</span>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleString("ar-EG")}</span>
                       </div>
                     ),
                   },

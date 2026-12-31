@@ -146,7 +146,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
                 <Badge tone="neutral">{`مرحلة ${toArabicDigits(String(row.stage_no))}`}</Badge>
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.agent_key}</span>
                 <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                  {row.finished_at ? new Date(row.finished_at).toLocaleString("ar-EG-u-nu-latn", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}
+                  {row.finished_at ? new Date(row.finished_at).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.7, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>

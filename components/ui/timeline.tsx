@@ -16,7 +16,7 @@ export function Timeline({ items, empty = "مفيش أحداث." }: { items: Tim
           <div>
             <p className="text-sm">{item.title}</p>
             {item.detail && <p className="text-xs text-muted">{item.detail}</p>}
-            <p className="text-xs text-muted">{new Date(item.at).toLocaleString("ar-EG-u-nu-latn")}</p>
+            <p className="text-xs text-muted">{new Date(item.at).toLocaleString("ar-EG")}</p>
           </div>
         </li>
       ))}

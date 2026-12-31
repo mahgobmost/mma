@@ -33,7 +33,7 @@ export function confirmationMessage(order: WhatsappOrder, deliveryDays: string |
       : `شكرًا لطلبك رقم ${order.orderNo} من عندنا.`,
   );
   if (order.bundle?.trim()) lines.push(`الطلب: ${order.bundle.trim()}`);
-  if (order.total !== null) lines.push(`الإجمالي: ${order.total.toLocaleString("en-US")} EGP — الدفع عند الاستلام.`);
+  if (order.total !== null) lines.push(`الإجمالي: ${order.total.toLocaleString("ar-EG")} EGP — الدفع عند الاستلام.`);
   if (deliveryDays?.trim()) lines.push(`التوصيل في حدود ${deliveryDays.trim()}.`);
   lines.push("لو محتاج تغيّر أي حاجة في الطلب، رد على الرسالة دي.");
   return lines.join("\n");

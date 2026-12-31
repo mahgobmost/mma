@@ -203,7 +203,7 @@ function OrgPage() {
                     key: "created_at",
                     label: "اتعمل",
                     width: 140,
-                    render: (key) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(key.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>,
+                    render: (key) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(key.created_at).toLocaleDateString("ar-EG")}</span>,
                   },
                   {
                     key: "revoke",

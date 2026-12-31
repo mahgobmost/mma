@@ -268,7 +268,7 @@ function Plugins() {
                   <li key={entry.id} style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "baseline", borderTop: "1px solid var(--border-hair)", padding: "8px 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
                     <span>{`${plugins.find((plugin) => plugin.id === entry.plugin_id)?.name ?? "بلاگن"} · ${entry.ok ? "نجح" : "فشل"}`}</span>
                     <span style={{ color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                      {`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي · ${new Date(entry.created_at).toLocaleTimeString("ar-EG-u-nu-latn")}`}
+                      {`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي · ${new Date(entry.created_at).toLocaleTimeString("ar-EG")}`}
                     </span>
                   </li>
                 ))}

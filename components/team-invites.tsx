@@ -144,7 +144,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
             <li key={inviteRow.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }} className="text-xs">
               <span dir="ltr">{inviteRow.email}</span>
               <span className="text-muted">· {ROLE_LABEL.get(inviteRow.role) ?? inviteRow.role}</span>
-              <span className="text-muted">· لحد {new Date(inviteRow.expires_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
+              <span className="text-muted">· لحد {new Date(inviteRow.expires_at).toLocaleDateString("ar-EG")}</span>
               <button className="btn btn-quiet" style={{ fontSize: 12 }} onClick={() => void copy(inviteRow.token)}>انسخي اللينك</button>
               <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy} onClick={() => void revoke(inviteRow.id)}>الغي</button>
             </li>

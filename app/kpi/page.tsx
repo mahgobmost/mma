@@ -148,7 +148,7 @@ function KpiPage() {
                   <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{kpi.label}</span>
                     <strong style={{ fontSize: "var(--text-xl)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
-                      {kpi.value === null ? NO_DATA : `${kpi.value.toLocaleString("ar-EG-u-nu-latn")}${UNIT[kpi.unit]}`}
+                      {kpi.value === null ? NO_DATA : `${kpi.value.toLocaleString("ar-EG")}${UNIT[kpi.unit]}`}
                     </strong>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
                       {kpi.target === null ? "بلا هدف" : `الهدف ${toArabicDigits(String(kpi.target))}${UNIT[kpi.unit]}`} · {kpi.note}

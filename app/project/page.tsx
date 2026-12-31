@@ -388,7 +388,7 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
                   <span>{TAG_LABELS[(h.tag as Tag) ?? "MISSING"]}</span>
                   {h.source ? <span>{`· مصدر: ${h.source}`}</span> : null}
                   {h.reason ? <span>{`· ${h.reason}`}</span> : null}
-                  <span>{`· ${new Date(h.created_at).toLocaleString("ar-EG-u-nu-latn")}`}</span>
+                  <span>{`· ${new Date(h.created_at).toLocaleString("ar-EG")}`}</span>
                 </li>
               ))}
             </ul>

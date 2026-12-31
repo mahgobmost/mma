@@ -26,7 +26,7 @@ function stamp(value: string | null): string {
   if (!value) return "مش منشور";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "مش منشور";
-  return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+  return date.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
 }
 
 /** A link a person can read: the title's own words, Arabic included, with no punctuation in the path. */

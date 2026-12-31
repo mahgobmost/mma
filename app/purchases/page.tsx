@@ -49,7 +49,7 @@ function day(value: string | null): string {
   if (!value) return "مش متحدد";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "مش متحدد";
-  return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+  return date.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
 }
 
 /** The order's own arithmetic: what each line costs times how many, added up. */

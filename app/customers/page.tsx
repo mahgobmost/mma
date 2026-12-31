@@ -55,11 +55,11 @@ const TONE: Record<string, "neutral" | "info" | "success" | "warning" | "error">
 };
 
 function money(value: number): string {
-  return `${Math.round(value).toLocaleString("en-US")} ج.م`;
+  return `${Math.round(value).toLocaleString("ar-EG")} ج.م`;
 }
 
 // The same stamp every other screen writes: «30 ديسمبر 2026», Latin digits with the Arabic month.
-// `toLocaleDateString("ar-EG-u-nu-latn")` was printing «30‏/12‏/2026» here — the one screen that mixed
+// `toLocaleDateString("ar-EG")` was printing «30‏/12‏/2026» here — the one screen that mixed
 // Arabic-Indic digits into a page whose money and dates are Latin.
 function day(iso: string): string {
   return arabicStamp(iso) || iso;

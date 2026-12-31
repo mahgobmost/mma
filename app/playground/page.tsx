@@ -118,7 +118,7 @@ function Playground() {
                         {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(entry.tokens_out ?? 0))} توكن`}</Badge>}
                         {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي`}</Badge>}
                         <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                          {new Date(entry.created_at).toLocaleString("ar-EG-u-nu-latn")}
+                          {new Date(entry.created_at).toLocaleString("ar-EG")}
                         </span>
                       </div>
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{entry.prompt_text.slice(0, 140)}</span>

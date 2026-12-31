@@ -1833,7 +1833,7 @@ export default function StudioPage() {
         <h1 style={{ fontSize: 18, margin: "0 0 4px" }}>إعدادات اللاندنج</h1>
         <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "0 0 10px" }}>
           {FIELDS.length} إعداد في {GROUPS.length} مجموعات ·{" "}
-          {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("en-US")} تركيبة`}
+          {schemaCount() > 1e15 ? "أكثر من 10^15 تركيبة (العدّ بيتوقف عند الحد ده)" : `${schemaCount().toLocaleString("ar-EG")} تركيبة`}
         </p>
 
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "0 0 10px" }}>
@@ -1887,7 +1887,7 @@ export default function StudioPage() {
           <p style={{ fontSize: 11, margin: "0 0 10px", color: priceState.priceStale ? "#a11" : "var(--accent-text)" }}>
             {priceState.priceStale
               ? `السعر مش متأكد منه — فشلت ${priceState.priceFailures ?? 3} قراءات ورا بعض`
-              : `السعر من المتجر: ${priceState.price?.toLocaleString("en-US")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("en-US")})` : ""}`}
+              : `السعر من المتجر: ${priceState.price?.toLocaleString("ar-EG")} ج.م${priceState.wasPrice ? ` (قبل: ${priceState.wasPrice.toLocaleString("ar-EG")})` : ""}`}
             {priceState.priceCheckedAt ? ` · آخر قراءة ناجحة ${new Date(priceState.priceCheckedAt).toLocaleString("ar-EG")}` : ""}
           </p>
         )}

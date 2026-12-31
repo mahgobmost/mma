@@ -25,7 +25,7 @@ export function Logs({ lines, height = 240 }: { lines: LogLine[]; height?: numbe
         {shown.length === 0 && <p className="text-muted">مفيش سطور.</p>}
         {shown.map((line, i) => (
           <p key={`${line.at}-${i}`} style={{ color: LEVEL[line.level], margin: 0, whiteSpace: "pre-wrap" }}>
-            {new Date(line.at).toLocaleTimeString("ar-EG-u-nu-latn")} {line.agent ? `[${line.agent}] ` : ""}
+            {new Date(line.at).toLocaleTimeString("ar-EG")} {line.agent ? `[${line.agent}] ` : ""}
             {line.text}
           </p>
         ))}

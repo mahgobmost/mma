@@ -108,7 +108,7 @@ function ClientsPage() {
                 render: (row) => (
                   <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                     <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.name}</strong>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleDateString("ar-EG")}</span>
                   </div>
                 ),
               },

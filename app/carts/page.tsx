@@ -54,7 +54,7 @@ function reminderMessage(lines: Line[], total: number | null): string {
     .map((line) => `${priceOf.get(line.productId)?.name ?? "منتج"} × ${line.qty}`)
     .join(" · ");
   const body = parts ? `وحشتينا! سلة حضرتك لسه محفوظة عندنا: ${parts}.` : "وحشتينا! سلة حضرتك لسه محفوظة عندنا.";
-  const money = total === null ? "" : ` الإجمالي ${total.toLocaleString("en-US")} ج.م.`;
+  const money = total === null ? "" : ` الإجمالي ${total.toLocaleString("ar-EG")} ج.م.`;
   return `${body}${money} تحبي نكمّل الأوردر؟`;
 }
 
@@ -245,7 +245,7 @@ function CartsPage() {
 
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
                   <span style={{ fontWeight: 700, fontSize: "var(--text-13)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
-                    {anyUnknown ? "الإجمالي مش مكتمل — فيه منتج بلا سعر" : `${Math.round(total).toLocaleString("en-US")} ج.م`}
+                    {anyUnknown ? "الإجمالي مش مكتمل — فيه منتج بلا سعر" : `${Math.round(total).toLocaleString("ar-EG")} ج.م`}
                   </span>
                   {cart.phone && waNumber(cart.phone) ? (
                     <a
