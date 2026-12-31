@@ -67,33 +67,6 @@ function TeamPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The role is written to `memberships`, the one table the database lets an owner update
-  // (`mem_update`). `org_members.role_key` has no update policy at all, so the old write matched zero
-  // rows and the screen said «الدور اتغيّر» about nothing — a lie the reload then undid.
-  const setRole = async (member: Member, roleKey: string) => {
-    if (!workspaceId || !canManage) {
-      setNote("تغيير الأدوار محتاج صلاحية المالك على المساحة.");
-      return;
-    }
-    const sb = supabase();
-    const write = await sb
-      .from("memberships")
-      .update({ role: roleKey })
-      .eq("workspace_id", workspaceId)
-      .eq("user_id", member.user_id)
-      .select("user_id");
-    if (write.error) {
-      setError(humanWriteError(write.error));
-      return;
-    }
-    if ((write.data ?? []).length === 0) {
-      setError("الدور ماتغيّرش — الداتابيز رفضت التعديل. تغيير الأدوار للمالك بس.");
-      return;
-    }
-    setNote("الدور اتغيّر.");
-    void load();
-  };
-
   const matrix = useMemo(() => {
     const byRole = new Map<string, string[]>();
     for (const row of permissions) byRole.set(row.role_key, [...(byRole.get(row.role_key) ?? []), row.permission_key]);
@@ -110,8 +83,11 @@ function TeamPage() {
           actions={
             <>
               <Badge tone="neutral">{members.length} عضو</Badge>
+              {/* What this badge describes is the workspace role, the only one that can change: the
+                  organisation role below is read-only, and saying «عندك صلاحية تغيير الأدوار» next to
+                  it was a promise this screen could not keep. */}
               <Badge tone={canManage ? "success" : "warning"}>
-                {canManage ? "عندك صلاحية تغيير الأدوار" : "الدور بتاعك مش بيسمح بتغيير الأدوار"}
+                {canManage ? "تقدر تغيّر دور المساحة" : "تغيير دور المساحة للمالك بس"}
               </Badge>
             </>
           }
@@ -124,7 +100,7 @@ function TeamPage() {
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
           {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 
-          <Card title="الأعضاء" description="كل عضو ودوره في المنظمة.">
+          <Card title="الأعضاء" description="دور المؤسسة لكل عضو — بيتحدد وقت الدعوة، والتعديل من هنا لسه مش متاح. الدور اللي بيتغيّر هو دور المساحة في الكارت اللي فوق.">
             {members.length === 0 ? (
               <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء.</p>
             ) : (
@@ -135,28 +111,28 @@ function TeamPage() {
                       <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", fontWeight: 600 }}>عضو</span>
 
                     </div>
-                    <select
-                      value={member.role_key}
-                      disabled={!canManage}
-                      onChange={(event) => void setRole(member, event.target.value)}
-                      aria-label="الدور"
+                    {/* The organisation role is read-only on purpose: `org_members` has no update
+                        policy, so a select here only ever looked editable and never changed anything.
+                        It is still shown — it is written when an invitation is accepted, and the
+                        team needs to see it. The role that can change is the workspace one above. */}
+                    <span
+                      aria-label="دور المؤسسة"
+                      title="دور المؤسسة بيتحدد وقت الدعوة — التعديل من هنا لسه مش متاح"
                       style={{
-                        width: "100%",
+                        display: "inline-flex",
+                        alignItems: "center",
                         height: 36,
                         borderRadius: "var(--radius-field)",
-                        border: "1px solid var(--border-default)",
-                        background: canManage ? "var(--surface-card)" : "var(--surface-sunken)",
-                        color: canManage ? "var(--text-primary)" : "var(--text-muted)",
+                        border: "1px solid var(--border-hair)",
+                        background: "var(--surface-sunken)",
+                        color: "var(--text-secondary)",
                         fontSize: "var(--text-13)",
-                        fontFamily: "inherit",
-                        padding: "0 10px",
-                        cursor: canManage ? "pointer" : "not-allowed",
+                        padding: "0 12px",
+                        whiteSpace: "nowrap",
                       }}
                     >
-                      {roles.map((role) => (
-                        <option key={role.key} value={role.key}>{role.label}</option>
-                      ))}
-                    </select>
+                      {roles.find((role) => role.key === member.role_key)?.label ?? member.role_key}
+                    </span>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end", whiteSpace: "nowrap" }}>
                       من {new Date(member.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
                     </span>
