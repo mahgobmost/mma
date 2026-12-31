@@ -20,7 +20,7 @@
 // Bumped from 2026-12-31.2: the struck price and its «خصم» badge now print only when the merchant turned
 // the control on and stated a price higher than what she charges. A page already out carries the badge
 // its old template computed, and this bump is what puts it on the republish list.
-export const RENDER_VERSION = "2026-12-31.4";
+export const RENDER_VERSION = "2026-12-31.5";
 
 /** True when the page was built by an older template than this one. A page with no stamp is old. */
 export function isStaleRender(body: unknown): boolean {

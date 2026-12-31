@@ -59,6 +59,9 @@ const TEMPLATES: Array<{ version: string; fingerprint: string }> = [
   { version: "2026-12-31.3", fingerprint: "324f757c8516ade8" },
   // The shop's type scale and frames, from one set of tokens for every theme.
   { version: "2026-12-31.4", fingerprint: "1cc2ceb16485db4e" },
+  // The template stops promising a returns window, a warranty and a delivery time the merchant never set:
+  // those lines came out of the badges and the footer, which is a change in the rendered page.
+  { version: "2026-12-31.5", fingerprint: "7d862d04dac4c7be" },
 ];
 
 function hash(html: string): string {

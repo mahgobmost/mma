@@ -143,8 +143,11 @@ export async function POST(request: Request) {
   const beforePixels = ((before.options?.pixels as Record<string, string> | undefined) ?? {});
   const nextPixels = pixelsSent ? nextPixelsIn : beforePixels;
   const nextOptions: Record<string, unknown> = { ...(before.options ?? {}), contact: nextContact };
+  // Pixels belong to the settings screen. This route used to delete them whenever the editor's own pixel
+  // boxes were empty — and they are empty on this screen, so a section save wiped the ids the merchant had
+  // just stored. An empty object in the row is the scar of that: `options.pixels` was `{}` on every page.
+  // Nothing here removes a pixel; only a caller that actually sends ids changes them.
   if (Object.keys(nextPixels).length) nextOptions.pixels = nextPixels;
-  else delete nextOptions.pixels;
   if (warrantySent) {
     if (warrantyText) nextOptions.warranty = warrantyText;
     else delete nextOptions.warranty;
