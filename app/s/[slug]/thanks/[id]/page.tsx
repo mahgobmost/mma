@@ -88,7 +88,7 @@ export default async function ThanksPage({
   // The currency the shop sells in, from the product the order names. A shop selling in dollars that
   // reports EGP to the ad platform misprices every sale it counts.
   const productCurrency = order.product_id
-    ? ((await publicReader().from("store_products").select("currency").eq("id", order.product_id).maybeSingle()).data as { currency?: string | null } | null)?.currency ?? null
+    ? ((await publicReader().from("store_products").select("currency").is("deleted_at", null).eq("id", order.product_id).maybeSingle()).data as { currency?: string | null } | null)?.currency ?? null
     : null;
   // The shop's own currency when the merchant saved one in its settings, then the product's, then the
   // pound. The settings field is the one she can see; the product's is the older answer.

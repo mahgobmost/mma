@@ -42,7 +42,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   const read = term
     ? await sb
         .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection")
+        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection").is("deleted_at", null)
         .eq("workspace_id", store.workspace_id)
         .eq("active", true)
         .ilike("name", `%${term}%`)
@@ -50,7 +50,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         .limit(48)
     : { data: [] as ProductRow[] };
   const rows = (read.data ?? []) as ProductRow[];
-  const groups = await sb.from("store_products").select("collection").eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
+  const groups = await sb.from("store_products").select("collection").is("deleted_at", null).eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
   const names = [...new Set(((groups.data ?? []) as { collection: string | null }[]).map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
 
   const field: React.CSSProperties = {

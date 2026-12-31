@@ -55,7 +55,7 @@ export default async function CartPage({
     .from("store_products")
     // The sale price travels with the row: the cart draws the price the shopper was quoted on the product
     // page, and reading only `price` there showed 1,300 for a product on sale at 699.
-    .select("id,name,price,sale_price,displayed_price,image_url,collection")
+    .select("id,name,price,sale_price,displayed_price,image_url,collection").is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(100);

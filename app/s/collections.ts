@@ -6,7 +6,7 @@
 import { publicReader } from "../../lib/landing/public-reader";
 
 export async function collectionsFor(workspaceId: string): Promise<string[]> {
-  const read = await publicReader().from("store_products").select("collection").eq("workspace_id", workspaceId).eq("active", true).limit(200);
+  const read = await publicReader().from("store_products").select("collection").is("deleted_at", null).eq("workspace_id", workspaceId).eq("active", true).limit(200);
   // A failed read is not a reason to hide the header's other links: no groups is a valid answer.
   const rows = (read.data ?? []) as { collection: string | null }[];
   const names = rows.map((row) => row.collection?.trim() ?? "").filter((name) => name.length > 0);

@@ -136,7 +136,7 @@ function BiPage() {
     // and a card that printed it as the product named something the merchant cannot find in her shop.
     const lineProductIds = [...new Set(((lineRows.data ?? []) as Array<{ product_id: string | null }>).map((line) => line.product_id).filter((id): id is string => Boolean(id)))];
     if (lineProductIds.length) {
-      const named = await sb.from("store_products").select("id,name").in("id", lineProductIds).limit(lineProductIds.length);
+      const named = await sb.from("store_products").select("id,name").is("deleted_at", null).in("id", lineProductIds).limit(lineProductIds.length);
       const found = ((named.data ?? []) as Array<{ id: string; name: string | null }>).filter((row) => row.name);
       setProductNames(new Map(found.map((row) => [row.id, String(row.name)])));
     } else {

@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const read = workspaceId
     ? await publicReader()
         .from("store_products")
-        .select("name,image_url")
+        .select("name,image_url").is("deleted_at", null)
         .eq("id", id)
         .eq("workspace_id", workspaceId)
         .eq("active", true)
@@ -106,7 +106,7 @@ export default async function ProductPage({
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock").is("deleted_at", null)
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     // A product the merchant switched off is not for sale: its page answers not-found rather than
@@ -164,7 +164,7 @@ export default async function ProductPage({
   const relatedRead = group
     ? await sb
         .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url")
+        .select("id,name,price,sale_price,displayed_price,currency,image_url").is("deleted_at", null)
         .eq("workspace_id", store.workspace_id)
         .eq("collection", group)
         .eq("active", true)

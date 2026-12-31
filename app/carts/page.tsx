@@ -108,7 +108,7 @@ function CartsPage() {
       // The products those carts point at, so the screen can say «سيرم فيتامين سي × 2» instead of an id.
       const ids = [...new Set(rows.flatMap((cart) => (cart.lines ?? []).map((line) => line.productId)).filter(Boolean))];
       if (!ids.length) return;
-      const products = await supabase().from("store_products").select("id,name,price,displayed_price,sale_price").in("id", ids);
+      const products = await supabase().from("store_products").select("id,name,price,displayed_price,sale_price").is("deleted_at", null).in("id", ids);
       for (const row of (products.data ?? []) as Array<{ id: string; name: string; price: number | null; displayed_price: number | null; sale_price: number | null }>) {
         // The price the shop actually charges, not the list price beside it: `shownPrice` is the one
         // rule the product page, the cart and the order use, so this screen cannot quote a number the

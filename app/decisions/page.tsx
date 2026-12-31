@@ -77,7 +77,7 @@ function DecisionsPage() {
       // suggestion the owner wrote while filling the brain, not a selling price: two suggestions of 699 and
       // 1,299 made the average 999, and a ladder, a top ad cost and a break-even were all built on a number
       // nobody charges.
-      sb.from("store_products").select("price,sale_price,displayed_price,active").eq("active", true).limit(1000),
+      sb.from("store_products").select("price,sale_price,displayed_price,active").is("deleted_at", null).eq("active", true).limit(1000),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));

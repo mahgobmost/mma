@@ -52,7 +52,7 @@ export default async function StoreOwnPage({
   const { theme, brand } = store;
   const products = await publicReader()
     .from("store_products")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: true }).is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true);
 

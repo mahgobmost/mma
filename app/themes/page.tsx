@@ -99,7 +99,7 @@ export default function ThemesPage() {
       setOverrides(body?.themeOverrides ?? {});
       const items = await supabase()
         .from("store_products")
-        .select("name,price,image_url")
+        .select("name,price,image_url").is("deleted_at", null)
         .eq("workspace_id", store.workspace_id ?? "")
         .eq("active", true)
         .order("created_at", { ascending: false })
@@ -125,7 +125,7 @@ export default function ThemesPage() {
         setNote(out.message ?? "المتجر ماتعملش.");
         return;
       }
-      const products = await supabase().from("store_products").select("id", { count: "exact" }).limit(1);
+      const products = await supabase().from("store_products").select("id", { count: "exact" }).is("deleted_at", null).limit(1);
       const count = products.count ?? 0;
       const message = storeCreatedMessage({ created: Boolean(out.created), slug: String(out.slug ?? ""), productCount: count });
       // The reload is what makes the cards appear, and it would wipe the sentence explaining why. The

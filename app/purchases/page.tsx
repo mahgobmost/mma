@@ -85,7 +85,7 @@ export default function PurchasesPage() {
         .select("id,supplier,status,expected_at,notes,created_at,received_at,purchase_order_items(id,product_id,variant_id,quantity,unit_cost)")
         .order("created_at", { ascending: false })
         .limit(200),
-      sb.from("store_products").select("id,name,store_variants(id,label)").eq("active", true).order("name").limit(300),
+      sb.from("store_products").select("id,name,store_variants(id,label)").is("deleted_at", null).eq("active", true).order("name").limit(300),
     ]);
     const first = orders.error ?? catalogue.error;
     if (first) {

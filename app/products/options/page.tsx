@@ -50,7 +50,7 @@ function OptionsView() {
     const readVariants: Variant[] = [];
     let hitCap = false;
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const read = await sb.from("store_products").select("id,name,active,price,stock").order("name").range(page * PRODUCT_PAGE, page * PRODUCT_PAGE + PRODUCT_PAGE - 1);
+      const read = await sb.from("store_products").select("id,name,active,price,stock").is("deleted_at", null).order("name").range(page * PRODUCT_PAGE, page * PRODUCT_PAGE + PRODUCT_PAGE - 1);
       if (read.error) {
         setError(humanError(read.error));
         setState("error");

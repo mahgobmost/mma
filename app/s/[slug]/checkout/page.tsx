@@ -60,7 +60,7 @@ export default async function CheckoutPage({
 
   const products = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,image_url")
+    .select("id,name,price,sale_price,displayed_price,image_url").is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(100);

@@ -57,7 +57,7 @@ export default async function CollectionPage({
 
   const read = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at").is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .eq("collection", collection)
@@ -76,7 +76,7 @@ export default async function CollectionPage({
     stockOf.set(variant.product_id, (stockOf.get(variant.product_id) ?? 0) + variant.stock);
   }
   // The whole catalogue, so the header can offer the other groups without a second round trip per link.
-  const all = await sb.from("store_products").select("collection").eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
+  const all = await sb.from("store_products").select("collection").is("deleted_at", null).eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
   const names = [...new Set(((all.data ?? []) as { collection: string | null }[]).map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
   // A group nobody uses is not an empty shelf: it is a link that should not exist.
   if (!rows.length && !names.includes(collection)) {

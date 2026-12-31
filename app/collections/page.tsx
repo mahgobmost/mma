@@ -38,7 +38,7 @@ export default function CollectionsPage() {
     // A read that throws used to leave the screen saying «بنقرا المجموعات» for ever: the promise rejected,
     // nothing set the state, and the merchant waited on a screen that had already given up.
     try {
-      const read = await supabase().from("store_products").select("id,name,collection,active,price").order("name").limit(200);
+      const read = await supabase().from("store_products").select("id,name,collection,active,price").is("deleted_at", null).order("name").limit(200);
       if (read.error) {
         setError(humanError(read.error));
         setState("error");
@@ -126,7 +126,7 @@ export default function CollectionsPage() {
         }
       }
       // The write is only believed after a read: `store_products` is the record, this screen is a copy.
-      const check = await supabase().from("store_products").select("id,collection").in("id", ids);
+      const check = await supabase().from("store_products").select("id,collection").is("deleted_at", null).in("id", ids);
       const rowsBack = check.error ? null : ((check.data ?? []) as { id: string; collection: string | null }[]);
       const back = rowsBack ? rowsBack.filter((row) => (row.collection ?? "").trim() === name).length : null;
       setUndo(null);

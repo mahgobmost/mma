@@ -57,7 +57,7 @@ export default function InventoryPage() {
     }
     const [p, v, m] = await Promise.all([
       readAllRows<ProductRow>((from, to) =>
-        sb.from("store_products").select("id,name,stock,low_stock_at,active").eq("workspace_id", ws).order("name").range(from, to),
+        sb.from("store_products").select("id,name,stock,low_stock_at,active").is("deleted_at", null).eq("workspace_id", ws).order("name").range(from, to),
       ),
       readAllRows<VariantRow>((from, to) =>
         sb.from("store_variants").select("id,product_id,label,stock").eq("workspace_id", ws).order("position").range(from, to),
