@@ -139,3 +139,19 @@ export function matchOrder<T extends { id: string }>(orders: T[], number: string
   if (wanted.length < 4) return null;
   return orders.find((order) => order.id.toLowerCase().replace(/-/g, "").startsWith(wanted)) ?? null;
 }
+
+/**
+ * The range a uuid prefix covers, so the database can answer «that order» instead of the page guessing.
+ *
+ * The number a customer reads back is the first characters of the order's uuid. Matching it in memory over
+ * the last twenty orders of her phone meant an older order answered «مفيش أوردر» — the customer was told
+ * her order does not exist while it sat in the shop. A uuid compares as its hex text, so a prefix is a
+ * closed range: everything from `<prefix>-0000…` up to (not including) `<prefix>-ffff…`.
+ */
+export function uuidPrefixRange(number: string): { from: string; to: string } | null {
+  const wanted = normalizeOrderNumber(number).replace(/[^0-9a-f]/g, "");
+  if (wanted.length < 4 || wanted.length > 32) return null;
+  const from = `${wanted}-0000-0000-0000-000000000000`.slice(0, 36);
+  const to = `${wanted}-ffff-ffff-ffff-ffffffffffff`.slice(0, 36);
+  return { from, to };
+}

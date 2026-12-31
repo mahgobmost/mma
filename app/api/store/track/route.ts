@@ -7,7 +7,7 @@
 import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
-import { matchOrder, normalizeOrderNumber, orderStatusLabel, phoneCandidates, type TrackedOrder } from "../../../../lib/store/track";
+import { uuidPrefixRange, matchOrder, normalizeOrderNumber, orderStatusLabel, phoneCandidates, type TrackedOrder } from "../../../../lib/store/track";
 
 export const dynamic = "force-dynamic";
 
@@ -42,16 +42,19 @@ export async function POST(request: Request) {
   const store = page.data as { id: string; workspace_id: string } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
+  // The order is asked for by its own number, not found by scanning the customer's recent history. The
+  // number she reads back is the start of the order's uuid, and a uuid prefix is a closed range — so the
+  // database answers with the row, and an order older than her last twenty is not reported as missing.
+  const range = uuidPrefixRange(number);
   const rows = await sb
     .from("landing_orders")
     .select("id,status,created_at,total,bundle,governorate")
     .eq("workspace_id", store.workspace_id)
     .in("phone", phones)
-    // PostgREST will not pattern-match a uuid column (`id::text like` is refused by Postgres), so the
-    // number is matched here on the rows her own phone returns. A window, not her whole history: an
-    // order she can look up is one of her recent ones, and twenty is far more than a COD shop sees.
+    .gte("id", range?.from ?? "")
+    .lt("id", range?.to ?? "z")
     .order("created_at", { ascending: false })
-    .limit(20);
+    .limit(5);
   if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
 
   const found = matchOrder((rows.data ?? []) as TrackedOrder[], number);
