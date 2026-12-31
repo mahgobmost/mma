@@ -19,6 +19,7 @@ export function ProductImage({
   ratio = "4 / 5",
   radius,
   alt,
+  fit = "cover",
 }: {
   src: string | null | undefined;
   name: string;
@@ -26,6 +27,13 @@ export function ProductImage({
   /** The card's shape. A 4:5 card and a square thumbnail both use it. */
   ratio?: string;
   radius?: string;
+  /**
+   * How the picture fills its frame. `cover` crops, which is right when the frame and the photo share a
+   * shape. A card in a 4:5 frame holding a square photo crops 10% off the top and the bottom — measured on
+   * this shop's own six photos, one of them loses part of the product in that band. `contain` keeps the
+   * whole photo and pads with the frame's own background, which is the same near-white as the photos.
+   */
+  fit?: "cover" | "contain";
   /** Set only where the picture is the content (the product page's main image). */
   alt?: string;
 }) {
@@ -44,7 +52,7 @@ export function ProductImage({
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="st-img-in" src={src} alt={alt ?? ""} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
+        <img className="st-img-in" src={src} alt={alt ?? ""} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: fit, objectPosition: "center", display: "block" }} />
       ) : (
         <span
           aria-hidden="true"
