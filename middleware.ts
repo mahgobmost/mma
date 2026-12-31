@@ -7,6 +7,7 @@
 // again is the same change, and if the smoke shows any route differing, the guard stays off.
 import { NextResponse, type NextRequest } from "next/server";
 import { guard } from "./lib/gateway/guard";
+import { closedAccount } from "./lib/auth/closed-account";
 
 /** كل مسار حقيقي تحت متجر: اللي بعده بيبقى معرّف أو صفحة. أي أول مقطع مش هنا = لينك ميت. */
 const STORE_SEGMENTS = new Set([
@@ -15,7 +16,7 @@ const STORE_SEGMENTS = new Set([
 
 export const config = { matcher: ["/api/:path*", "/s/:path*"] };
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   // A store page that does not exist is a real 404, and Next answers a 404 through the not-found
   // boundary — which receives no route params. The shop's slug rides along in a header so that page can
   // still carry her name and her colours instead of a nameless grey apology.
@@ -39,9 +40,19 @@ export function middleware(request: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
 
+  const token = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
+
+  // A closed account is refused here, in one place, rather than in every route: the access token it still
+  // holds outlives the closure by up to an hour, and the API must not keep answering it.
+  if (token && (await closedAccount(token))) {
+    return NextResponse.json(
+      { ok: false, code: "account_closed", message: "الحساب ده مقفول — بيانات الدخول اتقفلت نهائيًا." },
+      { status: 403 },
+    );
+  }
+
   if ((process.env.GATEWAY_GUARD ?? "").trim().toLowerCase() !== "on") return NextResponse.next();
 
-  const token = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
   // The caller is the token when there is one, so one person's burst cannot spend another's window.
   const caller = token || request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "anonymous";
   const route = `${request.method} ${new URL(request.url).pathname}`;
