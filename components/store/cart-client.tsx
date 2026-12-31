@@ -183,6 +183,9 @@ export default function CartClient({
   });
   const priced = joined.map((item) => item.line);
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
+  // What the goods cost before shipping. One number for the in-page button and the fixed bar, so the
+  // two can never disagree about the cart they are both describing.
+  const goodsTotal = joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0);
   // The value of the bag as the shop prices it: the variant's price when the shopper picked one, the
   // product's price otherwise. Without it Meta records the start of a checkout with no amount, and the
   // ad that started it is scored as a checkout worth nothing — no ROAS, no value-based bidding.
@@ -287,22 +290,18 @@ export default function CartClient({
 
   const steps = ["السلة", "بياناتك", "التأكيد"] as const;
   const rail = (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }} data-cart-steps>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }} data-cart-steps aria-label="خطوات الأوردر">
       {steps.map((title, index) => {
         const number = index + 1;
         const active = step === number;
         const done = step > number;
-        return (
-          <button
-            key={title}
-            type="button"
-            onClick={() => (number < step ? setStep(number) : undefined)}
-            style={{
-              display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", padding: 0,
-              cursor: number < step ? "pointer" : "default", fontFamily: theme.font, fontSize: 13, fontWeight: 700,
-              color: active ? theme.ink : theme.muted, opacity: number > step ? 0.55 : 1,
-            }}
-          >
+        const look = {
+          display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", padding: 0,
+          fontFamily: theme.font, fontSize: 13, fontWeight: 700,
+          color: active ? theme.ink : theme.muted, opacity: number > step ? 0.55 : 1,
+        } as const;
+        const body = (
+          <>
             <span
               style={{
                 width: 22, height: 22, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
@@ -314,7 +313,27 @@ export default function CartClient({
             </span>
             {title}
             {number < steps.length ? <span style={{ color: theme.line, marginInlineStart: 2 }}>—</span> : null}
+          </>
+        );
+        // A step she has already finished is a real button: tapping it goes back and changes what the
+        // order was built from. The step she is on, and the ones after it, are a stepper and not a
+        // control — pressing them does nothing, so they must not be shaped like something pressable.
+        // The live check pressed all four and nothing happened, on something that looked like a button.
+        return done ? (
+          <button
+            key={title}
+            type="button"
+            onClick={() => setStep(number)}
+            style={{ ...look, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}
+            aria-label={`ارجع لخطوة ${title}`}
+            data-cart-step-back
+          >
+            {body}
           </button>
+        ) : (
+          <span key={title} style={{ ...look, cursor: "default" }} aria-current={active ? "step" : undefined} data-cart-step>
+            {body}
+          </span>
         );
       })}
     </div>
@@ -439,7 +458,7 @@ export default function CartClient({
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              كمّلي — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0))} قبل الشحن
+              كمّلي — {money(goodsTotal)} قبل الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب حسب المحافظة في الخطوة الجاية.</span>
           </div>
@@ -506,6 +525,39 @@ export default function CartClient({
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
         </div>
+      ) : null}
+
+      {/* On a 390px screen the cart, the rail and one product card fill the first screen, and the
+          «كمّلي» button sits under the shelf — a shopper who never scrolls never sees the way forward.
+          This is the same fixed bar the product page uses, carrying the total and the step forward, and
+          it leaves the iPhone's home indicator its room. */}
+      {priced.length > 0 && step === 1 ? (
+        <>
+          <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
+          <div
+            className="store-sticky"
+            style={{
+              display: "none", position: "fixed", insetInline: 0, bottom: 0, zIndex: 40, background: theme.card,
+              borderTop: `1px solid ${theme.line}`, padding: "10px 14px",
+              paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))",
+              alignItems: "center", gap: 12, boxSizing: "border-box", maxWidth: "100%", overflowX: "hidden",
+            }}
+            data-cart-bar
+          >
+            <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
+              <span style={{ fontSize: 11, color: theme.muted }}>{`${count} ${count === 1 ? "قطعة" : "قطع"}`}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: theme.fontDisplay }} data-cart-bar-total>{money(goodsTotal)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              style={{ ...buttonStyle(theme), marginInlineStart: "auto", padding: "12px 20px", fontSize: 15, flexShrink: 0 }}
+              data-cart-bar-next
+            >
+              كمّلي
+            </button>
+          </div>
+        </>
       ) : null}
 
       {priced.length > 0 && quote ? (
