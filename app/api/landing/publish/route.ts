@@ -196,7 +196,10 @@ export async function POST(request: Request) {
         subheadline: (slots.subhead || "").slice(0, 400),
         campaign_promise: slots.headline,
       })
-      .eq("id", row.id);
+      .eq("id", row.id)
+      // Read back: a refused update answers with no rows and no error, and the answer would say the draft
+      // was completed while the page stayed a draft in the pages screen.
+      .select("id");
     if (completed.error) {
       console.error("landing/publish: draft completion failed", completed.error.message, { page: row.id });
       // The unique index is global and it has the last word. A clash here is a real address conflict,
@@ -215,6 +218,9 @@ export async function POST(request: Request) {
         { ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — جرّب تاني، ولو فضلت المشكلة قوللنا." },
         { status: 400 },
       );
+    }
+    if (!((completed.data ?? []) as unknown[]).length) {
+      return NextResponse.json({ ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — مش من حقك تعدّل الصفحة دي، فمفيش حاجة اتغيّرت." }, { status: 403 });
     }
     return NextResponse.json({ ok: true, id: row.id, url: `/l/${slug}`, slug, idUrl: `/l/${row.id}`, gates, completed_draft: true });
   }
