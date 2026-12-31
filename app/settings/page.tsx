@@ -134,10 +134,9 @@ function Settings() {
       <PageHeader
         eyebrow="الحساب"
         title="الإعدادات"
-        description="اسم مساحة العمل، الدومين، البكسل، حدود الجودة والقرار، والشحن لكل محافظة — كلها بتتقرا من القاعدة وبتتحكم في التشغيل."
+        description="اسم مساحة العمل، الدومين، البكسل، وحدود الجودة والقرار — كلها بتتقرا من القاعدة وبتتحكم في التشغيل. أسعار الشحن ليها شاشتها."
         actions={
           <>
-            {loading ? null : <Badge tone="neutral">{toArabicDigits(String(GOVERNORATES.length))} محافظة</Badge>}
             <Button onClick={() => void save()} disabled={loading || !workspaceId || !canManage} title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الإعدادات"}>
               حفظ الإعدادات
             </Button>
@@ -182,38 +181,12 @@ function Settings() {
               </div>
             </Card>
 
-            <Card
-              title="الشحن لكل محافظة"
-              description="السعر اللي بيتحسب على الأوردر حسب محافظة العميل. علّم «مجاني» لو بتشحن للمحافظة دي ببلاش. الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة."
-            >
-              <div style={{ display: "grid", gap: "var(--space-4)" }}>
-                <Banner tone="info">
-                  الأسعار دي بتوصل للمتجر على طول بعد الحفظ — مفيش خطوة نشر مخفية. سيب الخانة فاضية يعني «مش بنوصّل» للمحافظة دي، وعلّم «مجاني» لو بتشحن لها ببلاش.
-                </Banner>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-3)" }}>
-                  {GOVERNORATES.map((governorate) => (
-                    <div key={governorate} style={{ display: "grid", gap: 6, alignContent: "start" }}>
-                      <Input
-                        label={governorate}
-                        value={free[governorate] ? "مجاني" : ship[governorate] ?? ""}
-                        placeholder="—"
-                        onChange={(next) => {
-                          if (free[governorate]) return;
-                          setShip({ ...ship, [governorate]: next });
-                        }}
-                        inputMode="numeric"
-                      />
-                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
-                        <input
-                          type="checkbox"
-                          checked={free[governorate] === true}
-                          onChange={(event) => setFree({ ...free, [governorate]: event.target.checked })}
-                        />
-                        شحن مجاني
-                      </label>
-                    </div>
-                  ))}
-                </div>
+            {/* The shipping prices have their own screen, with the governorate list, the free-delivery
+                switch and the validation. A second copy here meant two places to change one price. */}
+            <Card title="الشحن" description="أسعار التوصيل لكل محافظة على شاشتها — فيها الشحن المجاني والتحقق من الأرقام.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <Button kind="secondary" onClick={() => window.location.assign("/shipping")}>افتحي أسعار الشحن</Button>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>المتجر بيقرا الأسعار دي على طول بعد الحفظ.</span>
               </div>
             </Card>
 

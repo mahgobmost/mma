@@ -134,6 +134,7 @@ function Plugins() {
             </div>
           </Card>
 
+          {plugins.length ? (
           <Card title="المسجلين" description="كل بلاگن بحالته وآخر نداء.">
             <Table<Plugin>
               rows={loading ? [] : plugins}
@@ -220,6 +221,7 @@ function Plugins() {
               ]}
             />
           </Card>
+          ) : null}
 
           <Card title="آخر النداءات" description={`${toArabicDigits(String(runs.length))} نداء مسجّل.`}>
             {runs.length === 0 ? (
