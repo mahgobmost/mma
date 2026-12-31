@@ -410,6 +410,9 @@ function Runs() {
   const firstPendingNo = pendingStages.length
     ? [...pendingStages].sort((a, b) => a.stage_no - b.stage_no)[0]?.stage_no ?? null
     : null;
+  // A stage parked on `needs_user` is waiting for a person, and the screen said nothing about it: the
+  // chain simply stopped at 3 of 24 with no sentence anywhere.
+  const waitingStage = stages.find((stage) => stage.status === "needs_user") ?? null;
   const showStalled = Boolean(run) && run?.status !== "done" && pendingStages.length > 0 && idleMinutes !== null && idleMinutes >= 2 && !chain?.running;
 
   const awaitingGate = run?.status === "paused_approval";
@@ -445,6 +448,15 @@ function Runs() {
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
               <span>{`فاضل ${toArabicDigits(String(pendingStages.length))} مرحلة من ${toArabicDigits(String(stages.length))}. كمّل من المرحلة ${firstPendingNo !== null ? toArabicDigits(String(stageOrder[firstPendingNo] ?? firstPendingNo)) : ""}.`}</span>
               <Button onClick={() => { stopRequested.current = false; void runWholeChain(); }} disabled={busy !== null || brainFilled === 0}>كمّل من هنا</Button>
+            </div>
+          </Banner>
+        ) : null}
+
+        {waitingStage ? (
+          <Banner tone="warning" title={`المرحلة ${toArabicDigits(String(stageOrder[waitingStage.stage_no] ?? waitingStage.stage_no))} محتاجة معلومة منك`}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <span>السلسلة واقفة لحد ما تفتح المرحلة دي وتكمّل اللي ناقص، وبعدها «كمّل السلسلة» بيمشي.</span>
+              <Link href="/approvals" style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">افتحي بوابة الموافقة</Button></Link>
             </div>
           </Banner>
         ) : null}

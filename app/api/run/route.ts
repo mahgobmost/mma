@@ -235,6 +235,33 @@ export async function POST(request: Request) {
   }
 
   if (action === "start") {
+    // One open run per project. A double press used to open two runs of thirty-eight stages each, and
+    // the screen then walked one while the other sat «running» for ever. An open run is returned as it
+    // is; starting again means finishing or stopping what is already there.
+    const open = await sb
+      .from("runs")
+      .select("id,status,started_at")
+      .eq("project_id", projectId)
+      .eq("status", "running")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!open.error && open.data) {
+      const existing = open.data as { id: string };
+      const done = await sb
+        .from("run_stages")
+        .select("stage_no,status")
+        .eq("run_id", existing.id)
+        .in("status", ["done", "skipped"]);
+      const doneCount = (done.data ?? []).length;
+      return NextResponse.json({
+        ok: true,
+        reused: true,
+        runId: existing.id,
+        done: doneCount,
+        message: "فيه رن مفتوح بالفعل على المشروع ده — كمّلنا عليه بدل ما نفتح واحد جديد.",
+      });
+    }
     const run = await sb
       .from("runs")
       .insert({
