@@ -22,7 +22,10 @@ type Totals = {
   untracked: number;
   pieces: number;
   value: number | null;
+  /** Products with no cost, and the pieces they stand for: a merchant counts the shelf in units. */
   missingCost: number;
+  valuedProducts?: number;
+  missingCostPieces?: number;
   low: number;
   out: number;
   /** Products an alert can fire for, and products with no threshold at all. */
@@ -187,7 +190,19 @@ function ReportView() {
               <Card title="قطع في المخزون"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.pieces.toLocaleString("en-US")}</div></Card>
               <Card title="قيمة المخزون (بالتكلفة)">
                 <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.value === null ? NOT_RECORDED : money(totals.value)}</div>
-                {totals.missingCost ? <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>{totals.missingCost} صنف من غير تكلفة — القيمة مش كاملة.</div> : null}
+                {/* The value covers the pieces that have a cost. What it left out is said in pieces, not
+                    only in products: a product with no cost is not one line, it is however many units sit on
+                    the shelf, and that is the part of the number the merchant cannot see. */}
+                {(totals.missingCostPieces ?? 0) > 0 ? (
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--warning)", marginTop: 4 }} data-cost-coverage>
+                    {(totals.missingCostPieces ?? 0).toLocaleString("en-US")} قطعة بلا تكلفة — مش محسوبة.
+                  </div>
+                ) : null}
+                {totals.value !== null && (totals.valuedProducts ?? 0) > 0 ? (
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 2 }}>
+                    محسوبة على {(totals.valuedProducts ?? 0).toLocaleString("en-US")} صنف من {totals.tracked.toLocaleString("en-US")}.
+                  </div>
+                ) : null}
               </Card>
               <Card title="أصناف متتبَّعة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.tracked.toLocaleString("en-US")}</div></Card>
               <Card title="غير متتبَّع"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.untracked.toLocaleString("en-US")}</div></Card>
