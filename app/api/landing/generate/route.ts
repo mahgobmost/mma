@@ -17,6 +17,7 @@ import { renderLanding, visibleSlotLabels } from "../../../../lib/landing/render
 import { assemblePage, briefCacheKey, buildBriefPrompt, mergeAnswer, parseBriefAnswer, validateBrief, type Brief } from "../../../../lib/landing/brief";
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,10 @@ export async function POST(request: Request) {
   // from a campaign in the brain. Same route, same provider, same quota, same error vocabulary —
   // a second route would have meant a second quota and a second set of messages.
   if (String(body.mode ?? "") === "from-brief") {
-    return generateFromBrief(sb, body.brief ?? {}, String(body.imageUrl ?? ""));
+    return generateFromBrief(sb, body.brief ?? {}, String(body.imageUrl ?? ""), {
+      explicit: request.headers.get("x-workspace-id"),
+      cookie: cookieWorkspace(request.headers.get("cookie")),
+    });
   }
 
   const projectId = String(body.projectId ?? "").trim();
@@ -237,6 +241,8 @@ async function generateFromBrief(
   sb: SupabaseClient<any, "public", "public", any, any>,
   briefInput: Partial<Brief>,
   imageUrl: string,
+  /** Where the shop is named: the header the screen sent, and the cookie the person picked. */
+  named: { explicit: string | null; cookie: string | null },
 ): Promise<Response> {
   const check = validateBrief(briefInput);
   if (!check.ok) {
@@ -263,12 +269,22 @@ async function generateFromBrief(
 
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
-  const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
-  if (member.error) {
-    return NextResponse.json({ ok: false, code: "membership_read_failed", message: member.error.message }, { status: 500 });
+  const memberRows = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
+  if (memberRows.error) {
+    return NextResponse.json({ ok: false, code: "membership_read_failed", message: "مقدرناش نتأكد من عضويتك — جرّبي تاني." }, { status: 500 });
   }
-  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
-  if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 });
+  // Same rule as every other write: the shop is named, then picked, then the only one — never «the first
+  // membership», which on a second shop generation cached and charged the wrong one.
+  const resolved = resolveWorkspace({
+    explicit: named.explicit,
+    cookie: named.cookie,
+    memberships: ((memberRows.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+      workspaceId: String(row.workspace_id ?? ""),
+      role: String(row.role ?? ""),
+    })),
+  });
+  if (!resolved.ok) return NextResponse.json({ ok: false, code: resolved.code, message: resolved.message }, { status: resolved.status });
+  const workspaceId = resolved.workspaceId;
 
   const cacheKey = briefCacheKey(brief);
   const cached = await sb

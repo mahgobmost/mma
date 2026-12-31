@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { checkMedia, kindOfPath } from "../../../../lib/landing/media";
+import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 
 export const dynamic = "force-dynamic";
 
@@ -26,15 +27,23 @@ async function workspaceOf(request: Request) {
   });
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return { error: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) } as const;
-  const member = await sb
-    .from("memberships")
-    .select("workspace_id")
-    .eq("user_id", who.data.user.id)
-    .is("deleted_at", null)
-    .limit(1)
-    .maybeSingle();
-  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
-  if (!workspaceId) return { error: NextResponse.json({ ok: false, code: "no_workspace" }, { status: 400 }) } as const;
+  // The upload's shop: named by the screen, or the one the person picked, or their only editable shop.
+  // It used to be the first membership row — the same «write into whichever shop came back first» that
+  // the products route had, with a viewer passing the check.
+  const memberRows = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
+  if (memberRows.error) {
+    return { error: NextResponse.json({ ok: false, code: "membership_read_failed", message: "مقدرناش نتأكد من عضويتك — جرّبي تاني." }, { status: 500 }) } as const;
+  }
+  const resolved = resolveWorkspace({
+    explicit: request.headers.get("x-workspace-id"),
+    cookie: cookieWorkspace(request.headers.get("cookie")),
+    memberships: ((memberRows.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+      workspaceId: String(row.workspace_id ?? ""),
+      role: String(row.role ?? ""),
+    })),
+  });
+  if (!resolved.ok) return { error: NextResponse.json({ ok: false, code: resolved.code, message: resolved.message }, { status: resolved.status }) } as const;
+  const workspaceId = resolved.workspaceId;
   return { sb, workspaceId } as const;
 }
 

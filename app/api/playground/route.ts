@@ -10,6 +10,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/conf
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { clampMaxTokens, DEFAULT_OUTPUT_TOKENS, isQuotaError } from "../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../lib/ai/spend";
+import { cookieWorkspace, resolveWorkspace } from "../../../lib/api/workspace-choice";
 
 export const dynamic = "force-dynamic";
 
@@ -33,34 +34,53 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  // Whose allowance this call spends: the project's workspace when the request names a project the
-  // caller can read, and otherwise the workspace the caller belongs to. A call nobody can attribute
-  // is a call nobody counts, and the count is the whole guard.
-  const project = body.projectId
-    ? await sb.from("projects").select("workspace_id,organization_id").eq("id", body.projectId).maybeSingle()
-    : null;
-  if (project?.error) {
+  // Whose allowance this call spends. The memberships are the caller's own — the query used to have no
+  // `user_id` at all, so the first membership in the table (another merchant's) could pay for this call.
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const memberRows = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
+  if (memberRows.error) {
     return NextResponse.json(
-      { ok: false, code: "project_read_failed", message: "مقدرناش نقرا المشروع، ومش هنصرف نداء على مساحة مش معروفة." },
+      { ok: false, code: "membership_read_failed", message: "مقدرناش نتأكد من عضويتك، ومش هنصرف نداء من غير ما نعرف على مين يتحسب." },
       { status: 500 },
     );
   }
-  const projectRow = project?.data as { workspace_id?: string | null; organization_id?: string | null } | undefined;
-  let workspaceId = String(projectRow?.workspace_id ?? "");
-  let organizationId = String(projectRow?.organization_id ?? "");
-  if (!workspaceId) {
-    const member = await sb.from("memberships").select("workspace_id").is("deleted_at", null).limit(1).maybeSingle();
-    if (member.error) {
+  const memberships = ((memberRows.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+    workspaceId: String(row.workspace_id ?? ""),
+    role: String(row.role ?? ""),
+  }));
+
+  let workspaceId = "";
+  let organizationId = "";
+  let projectChecked = false;
+  if (body.projectId) {
+    // A project named by the browser is read, then checked: a project in a shop the caller cannot edit
+    // would spend that shop's allowance for a call it never asked for.
+    const project = await sb.from("projects").select("workspace_id,organization_id").eq("id", body.projectId).maybeSingle();
+    if (project.error) {
       return NextResponse.json(
-        { ok: false, code: "membership_read_failed", message: "مقدرناش نتأكد من عضويتك، ومش هنصرف نداء من غير ما نعرف على مين يتحسب." },
+        { ok: false, code: "project_read_failed", message: "مقدرناش نقرا المشروع، ومش هنصرف نداء على مساحة مش معروفة." },
         { status: 500 },
       );
     }
-    workspaceId = String((member.data as { workspace_id?: string | null } | null)?.workspace_id ?? "");
-    if (workspaceId) {
-      const space = await sb.from("workspaces").select("organization_id").eq("id", workspaceId).maybeSingle();
-      organizationId = String((space.data as { organization_id?: string | null } | null)?.organization_id ?? "");
+    const projectRow = project.data as { workspace_id?: string | null; organization_id?: string | null } | null;
+    const inProject = String(projectRow?.workspace_id ?? "");
+    if (!inProject || !resolveWorkspace({ explicit: inProject, memberships }).ok) {
+      return NextResponse.json({ ok: false, code: "project_forbidden", message: "المشروع ده مش في مساحة من حقك تشتغل فيها." }, { status: 403 });
     }
+    workspaceId = inProject;
+    organizationId = String(projectRow?.organization_id ?? "");
+    projectChecked = true;
+  } else {
+    const resolved = resolveWorkspace({
+      explicit: request.headers.get("x-workspace-id"),
+      cookie: cookieWorkspace(request.headers.get("cookie")),
+      memberships,
+    });
+    if (!resolved.ok) return NextResponse.json({ ok: false, code: resolved.code, message: resolved.message }, { status: resolved.status });
+    workspaceId = resolved.workspaceId;
+    const space = await sb.from("workspaces").select("organization_id").eq("id", workspaceId).maybeSingle();
+    organizationId = String((space.data as { organization_id?: string | null } | null)?.organization_id ?? "");
   }
   if (!workspaceId) {
     return NextResponse.json(
@@ -128,7 +148,7 @@ export async function POST(request: Request) {
   // A run that is not stored is a run nobody can compare against. If the write fails, the text is
   // still returned — losing the answer over a bookkeeping row would be the worse trade.
   let stored: string | null = null;
-  if (body.projectId && projectRow) {
+  if (body.projectId && projectChecked) {
     const inserted = await sb
       .from("prompt_runs")
       .insert({
