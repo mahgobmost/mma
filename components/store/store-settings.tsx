@@ -148,8 +148,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
 
   return (
     <Card
-      title="بيكسل الإعلانات والعملة"
-      description="البيكسل بيربط المتجر بميتا أو تيك توك عشان الأوردرات تتحسب هناك. والعملة هي اللي البيكسل بيبلّغ بيها القيمة — لو المتجر بيدفع بغير الجنيه، غيّريها."
+      title="إعدادات المتجر"
+      description="البيكسل بيربط المتجر بحساب الإعلانات، والعملة هي اللي البيكسل بيبلّغ بيها القيمة. والاسترجاع وعد بيتقال للشاري — مايتكتبش هنا إلا لو المتجر بيعمله فعلًا."
     >
       {state === "loading" ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بيتحمّل…</p> : null}
       {state === "none" ? (
@@ -184,6 +184,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
               عندك {String(stores.length)} متاجر منشورة. اختار واحد من القايمة فوق، والقيم اللي تحت هتبقى قيمه — والحفظ بيروح عليه لوحده.
             </p>
           ) : null}
+          <strong style={{ fontSize: "var(--text-13)", fontWeight: 700, color: "var(--text-secondary)", marginTop: 4 }}>البيكسلات</strong>
           <Input label="بيكسل ميتا" value={meta} onChange={setMeta} placeholder="123456789012345" help="الرقم اللي في إعدادات الإعلانات في ميتا — 15 أو 16 رقم." />
           <Input label="بيكسل تيك توك" value={tiktok} onChange={setTiktok} placeholder="CABCDEFGHIJKLMNOPQRS" help="الـID اللي في إعدادات الإعلانات في تيك توك — 20 حرف." />
           <Input label="معرّف جوجل (GA4)" value={gtag} onChange={setGtag} placeholder="G-" help="معرّف القياس اللي في جوجل أناليتكس، في «تدفّقات البيانات» — بيبدأ بحرف G وشَرطة." />
@@ -193,6 +194,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
               مفيش بيكسل متسجل على المتجر ده — الزيارات والأوردرات مش بتتحسب على ميتا ولا جوجل ولا تيك توك.
             </p>
           ) : null}
+          <strong style={{ fontSize: "var(--text-13)", fontWeight: 700, color: "var(--text-secondary)", marginTop: 4 }}>المتجر</strong>
           <Select label="عملة المتجر" value={currency} onChange={setCurrency} options={CURRENCIES.map((row) => ({ value: row.code, label: `${row.label} (${row.code})` }))} help="البيكسل بيبعت القيمة بالعملة دي." />
           {/* The returns window is the shop's own promise. Left empty, the storefront says nothing about
               returns: the template used to promise fourteen days for every shop, and the merchant never
