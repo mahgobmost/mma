@@ -1,0 +1,111 @@
+// «ابعت تأكيد الأوردر» — من تفاصيل الأوردر، بضغطة.
+//
+// الطلب بيقرا الأوردر بتوكن المستخدم (فالـRLS هي اللي بتقرر إذا كان من حقه)، وبيبعت بمفتاح بريفو من البيئة،
+// وبيسجل المحاولة في `order_emails` بحالتها. لو الإرسال فشل، الرد بيقول السبب ومن غير ما يعدّي كإنه نجح.
+//
+// العنوان: اللي في الطلب لو موجود، أو اللي التاجر كتبه دلوقتي (أوردر جاله بالتليفون). العنوان بيتحفظ على
+// الأوردر بعد أول إرسال ناجح، فالمرة الجاية مش محتاج يكتبه تاني.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { sendEmail } from "../../../../lib/email/brevo";
+import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
+
+export const dynamic = "force-dynamic";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export async function POST(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, message: "السيرفر مش متظبّط." }, { status: 500 });
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
+
+  let body: { orderId?: string; email?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, message: "الجسم مش JSON." }, { status: 400 });
+  }
+
+  const orderId = String(body.orderId ?? "").trim();
+  if (!orderId) return NextResponse.json({ ok: false, message: "محتاج رقم الأوردر." }, { status: 400 });
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const read = await sb
+    .from("landing_orders")
+    .select("id,workspace_id,order_no,name,phone,bundle,total,shipping,governorate,email,source,landing_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
+  const order = read.data as
+    | {
+        id: string;
+        workspace_id: string | null;
+        order_no: number | null;
+        name: string | null;
+        phone: string | null;
+        bundle: string | null;
+        total: number | null;
+        shipping: number | null;
+        governorate: string | null;
+        email: string | null;
+        source: string | null;
+        landing_id: string | null;
+      }
+    | null;
+  if (!order) return NextResponse.json({ ok: false, message: "الأوردر مش موجود أو مش من حقك." }, { status: 404 });
+  if (!order.workspace_id) return NextResponse.json({ ok: false, message: "الأوردر ده مش مربوط بمساحة عمل." }, { status: 400 });
+
+  const typed = String(body.email ?? "").trim();
+  if (typed && !EMAIL.test(typed)) return NextResponse.json({ ok: false, message: "الإيميل ده مش صحيح." }, { status: 400 });
+  const to = typed || (order.email ?? "").trim();
+  if (!to) return NextResponse.json({ ok: false, message: "مفيش إيميل على الأوردر — اكتب إيميل العميل الأول." }, { status: 400 });
+
+  // The shop's name, so the customer reads who is writing to them and not a product name.
+  const storeName = order.source?.trim() ? order.source.trim() : "المتجر";
+  const mail = orderConfirmationEmail({
+    orderNo: order.order_no,
+    name: order.name,
+    bundle: order.bundle,
+    total: order.total,
+    shipping: order.shipping,
+    governorate: order.governorate,
+    storeName,
+  });
+
+  const sent = await sendEmail({ to, toName: order.name, subject: mail.subject, text: mail.text });
+
+  await sb.from("order_emails").insert({
+    workspace_id: order.workspace_id,
+    order_id: order.id,
+    to_email: to,
+    subject: mail.subject,
+    status: sent.ok ? "sent" : "failed",
+    provider: "brevo",
+    provider_id: sent.ok ? sent.messageId : null,
+    error: sent.ok ? null : sent.reason,
+  });
+
+  if (!sent.ok) {
+    const message =
+      sent.reason === "brevo_key_missing"
+        ? "مفتاح بريفو مش متظبّط على السيرفر — الإيميل مابعتش."
+        : sent.reason === "brevo_sender_missing"
+          ? "إيميل المرسل مش متظبّط — الإيميل مابعتش."
+          : sent.reason === "bad_recipient"
+            ? "الإيميل ده مش صحيح."
+            : `بريفو رفض الإرسال (${sent.reason}).`;
+    return NextResponse.json({ ok: false, reason: sent.reason, message }, { status: 400 });
+  }
+
+  if (typed && typed !== (order.email ?? "").trim()) {
+    await sb.from("landing_orders").update({ email: typed }).eq("id", order.id);
+  }
+
+  return NextResponse.json({ ok: true, to, messageId: sent.messageId });
+}

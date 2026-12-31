@@ -28,6 +28,7 @@ import {
   riskOf,
 } from "@/lib/orders/parity";
 import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type BlockAction, type CustomerFlags } from "@/lib/orders/blocklist";
+import { OrderConfirmEmail } from "@/components/order-confirm-email";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, EmptyState, PageHeader } from "@/components/ui/kit";
@@ -45,6 +46,7 @@ type Order = {
   status: string;
   payment_status: string | null;
   payment_method: string | null;
+  email: string | null;
   total: number | null;
   shipping: number | null;
   quantity: number | null;
@@ -99,7 +101,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,email,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -470,6 +472,8 @@ function OrderPage() {
                       </div>
                     </div>
                   </section>
+
+                  <OrderConfirmEmail orderId={order.id} email={(order as { email?: string | null }).email ?? null} />
 
                   <section className="eo-d-card kit-card">
                     <header>
