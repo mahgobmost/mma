@@ -41,7 +41,6 @@ function money(value: number | null): string {
 }
 
 function DecisionsPage() {
-  const [projectId, setProjectId] = useState("");
   const [orders, setOrders] = useState<CodOrder[]>([]);
   const [numbers, setNumbers] = useState<CodUnitNumbers>({ price: null, cost: null, shipping: null, return_cost: null });
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +63,6 @@ function DecisionsPage() {
       const newest = await sb.from("projects").select("id").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
       id = remembered || ((newest.data as { id?: string } | null)?.id ?? "");
     }
-    setProjectId(id);
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [orderRows, brain] = await Promise.all([
       sb.from("landing_orders").select("status,total,governorate,created_at").gte("created_at", since).limit(1000),

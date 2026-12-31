@@ -19,7 +19,6 @@ type Role = { key: string; label: string };
 type Permission = { role_key: string; permission_key: string };
 
 function TeamPage() {
-  const [orgId, setOrgId] = useState<string | null>(null);
   // The store's own membership table, which is where an accepted invitation lands.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -37,7 +36,6 @@ function TeamPage() {
     setWorkspaceId((member.data as { workspace_id?: string } | null)?.workspace_id ?? null);
     const org = await sb.from("organizations").select("id").order("created_at", { ascending: true }).limit(1).maybeSingle();
     const id = (org.data as { id: string } | null)?.id ?? null;
-    setOrgId(id);
     if (!id) return;
     const [memberRows, roleRows, permRows] = await Promise.all([
       sb.from("org_members").select("user_id,role_key,created_at").eq("organization_id", id).is("deleted_at", null).limit(100),
