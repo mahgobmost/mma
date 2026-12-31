@@ -52,8 +52,11 @@ function FlagsPage() {
     if (!orgId) return;
     setError(null);
     const sb = supabase();
-    const write = await sb.from("organization_flags").upsert({ organization_id: orgId, flag_key: key, enabled, updated_at: new Date().toISOString() });
+    // Read back: a refused upsert answers with no rows and no error, and the switch would read «اتفتح»
+    // while the organisation kept the old answer.
+    const write = await sb.from("organization_flags").upsert({ organization_id: orgId, flag_key: key, enabled, updated_at: new Date().toISOString() }).select("flag_key");
     if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) setError("العلم ماتغيّرش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل أعلام المنظمة.");
     else {
       setNote(enabled ? "العلم اتفتح للمنظمة." : "العلم اتقفل للمنظمة.");
       void load();
@@ -67,8 +70,9 @@ function FlagsPage() {
       return;
     }
     const sb = supabase();
-    const write = await sb.from("feature_flags").insert({ key: draft.key.trim(), default_enabled: false, description: draft.description.trim() });
+    const write = await sb.from("feature_flags").insert({ key: draft.key.trim(), default_enabled: false, description: draft.description.trim() }).select("key");
     if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) setError("العلم ماتسجلش — مفيش صف رجع من القاعدة. يا إما مش من حقك تضيف علم، يا إما المفتاح مرفوض.");
     else {
       setNote("العلم اتسجل — مقفول افتراضيًا.");
       setDraft({ key: "", description: "" });
