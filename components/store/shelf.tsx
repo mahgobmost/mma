@@ -101,7 +101,7 @@ export function Shelf({
             style={{
               display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 28px",
               border: `1px solid ${theme.ink}`, color: theme.ink, background: "transparent",
-              fontFamily: theme.fontDisplay, fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", textDecoration: "none",
+              fontFamily: theme.fontDisplay, fontSize: 12, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", textDecoration: "none",
             }}
           >
             {viewAllLabel ?? "شوف الكل"}

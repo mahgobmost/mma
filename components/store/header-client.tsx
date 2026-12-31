@@ -112,7 +112,7 @@ export default function StoreHeaderBar({
 .st-side.end{justify-content:flex-end}
 /* The wordmark sits in the middle of the bar, the way the theme's own shop does it: the shop's name is
    the anchor, and the links read as one quiet line rather than a menu button. */
-.st-brand{font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
+.st-brand{display:inline-flex;align-items:center;min-height:44px;font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
 .st-nav{display:none}
 .st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:14px;font-weight:600;letter-spacing:0;padding:6px 0;white-space:nowrap}
 .st-nav a:hover{color:var(--st-accent)}
@@ -151,11 +151,11 @@ export default function StoreHeaderBar({
    button that only exists on a mouse is a button half the shoppers never see. */
 .st-tile-sold{position:absolute;inset-inline:12px;bottom:12px;display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;background:var(--st-card);color:var(--st-muted);font-family:var(--st-display);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
 .st-tile-add{position:absolute;inset-inline:12px;bottom:12px;transition:transform .2s ease}
-.st-tile-add .st-quickadd{background:var(--st-card);color:var(--st-ink);border:0;min-height:40px;height:40px;padding:0 10px;border-radius:999px;font-size:10px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
+.st-tile-add .st-quickadd{background:var(--st-card);color:var(--st-ink);border:0;min-height:40px;height:40px;padding:0 10px;border-radius:999px;font-size:12px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
 .st-tile-add .st-quickadd:hover{background:var(--st-card);transform:none;opacity:.9}
 .st-tile:hover .st-tile-add{transform:translateY(-2px)}
 @media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:10px;bottom:10px;width:36px}
-.st-tile-add .st-quickadd{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;font-size:0;background:var(--st-card);color:var(--st-ink);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.st-tile-add .st-quickadd{width:44px;height:44px;min-height:44px;padding:0;border-radius:999px;font-size:0;background:var(--st-card);color:var(--st-ink);box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .st-tile-add .st-quickadd::before{content:"+";font-size:18px;font-weight:600;letter-spacing:0}}
 .st-tile-body{padding:10px 0 0;text-align:center}
 /* Motion, kept short: a picture settles in, a card lifts a hair, and every link the keyboard reaches

@@ -660,8 +660,11 @@ export default function CartClient({
         ) : null}
         {priced.length > 0 && !recovered ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
-            <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              كمّل — {money(goodsTotal, currency)} قبل الشحن
+            {/* 48px at every width: the touch rule in globals.css only reaches 760px, and this button is
+                the way forward for a shopper on a laptop too. The number is the goods total, and the label
+                says what is still missing instead of leaving a shopper to think 2,890 is the whole bill. */}
+            <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%", minHeight: 48 }} data-cart-next>
+              كمّل — {money(goodsTotal, currency)} + الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>{flatShippingLine(rates, (amount) => money(amount, currency)) ?? "الشحن بيتحدد في الخطوة الجاية."}</span>
           </div>
@@ -756,7 +759,7 @@ export default function CartClient({
             <button
               type="button"
               onClick={() => goTo(2)}
-              style={{ ...buttonStyle(theme), marginInlineStart: "auto", padding: "12px 20px", fontSize: 15, flexShrink: 0 }}
+              style={{ ...buttonStyle(theme), marginInlineStart: "auto", padding: "12px 20px", fontSize: 15, flexShrink: 0, minHeight: 48 }}
               data-cart-bar-next
             >
               كمّل
@@ -781,8 +784,8 @@ export default function CartClient({
                   <span>العنوان</span>
                   <span style={{ textAlign: "left" }}>{address}</span>
                 </span>
-                <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy ? 0.55 : 1 }} data-cart-place>
-                  {busy ? "بنسجّل…" : uncertain ? "جرّب تاني — لو اتسجل هنرجّعه ومش هيتكرر" : "أكّد الأوردر — الدفع عند الاستلام"}
+                <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, minHeight: 48, opacity: busy ? 0.55 : 1 }} data-cart-place>
+                  {busy ? "بنسجّل…" : uncertain ? "جرّب تاني — لو اتسجل هنرجّعه ومش هيتكرر" : `أكّد الأوردر — ${money(quote.total, currency)}`}
                 </button>
                 <button type="button" onClick={() => backTo(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للبيانات</button>
                 {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}

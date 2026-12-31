@@ -62,7 +62,7 @@ export function HeroSlider({ banners, theme, brand }: Props) {
 .st-slide-title{font-size:clamp(26px,3.6vw,52px);line-height:1.12;font-weight:${theme.h1.weight};letter-spacing:${theme.h1.letter};margin:0;text-shadow:0 2px 18px rgba(0,0,0,.45)}
 .st-slide-line{font-size:clamp(15px,1.3vw,18px);line-height:1.55;margin:0;max-width:52ch;text-shadow:0 1px 10px rgba(0,0,0,.4)}
 .st-slide-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 22px;border-radius:${theme.button.radius}px;background:${theme.accent};color:${theme.accentInk};font-size:15px;font-weight:${theme.button.weight};text-decoration:none;width:max-content}
-.st-dots{position:absolute;inset:auto 0 10px 0;display:flex;align-items:center;gap:16px;justify-content:center;margin:0;padding:0;list-style:none}
+.st-dots{position:absolute;inset:auto 0 10px 0;display:flex;align-items:center;gap:36px;justify-content:center;margin:0;padding:0;list-style:none}
 .st-dots li{display:flex}
 /* The ink is the pseudo-element, not the button. The app stylesheet gives every button a 44px minimum
    height on a phone, so a button painted with the dot colour drew an 8x44 bar sitting on the call to
@@ -70,7 +70,7 @@ export function HeroSlider({ banners, theme, brand }: Props) {
 .st-dot{position:relative;display:flex;align-items:center;justify-content:center;width:8px;border:0;background:transparent;padding:0;cursor:pointer}
 .st-dot::before{content:"";display:block;width:8px;height:8px;border-radius:999px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4)}
 /* A finger-sized target around 8px of ink. */
-.st-dot::after{content:"";position:absolute;inset:-12px}
+.st-dot::after{content:"";position:absolute;inset:-18px}
 .st-dot[aria-current="true"]{width:22px}
 .st-dot[aria-current="true"]::before{width:22px;background:#fff}
 /* 78px on a phone: the dots button is 44 tall there, so the ink sits 32px above the bottom edge and the
