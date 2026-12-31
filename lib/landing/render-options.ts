@@ -878,11 +878,21 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
         : "",
     // The offer line carries a price. On a page whose price is not confirmed there is no offer line
     // to print, so the section shows the trust lines and stops there.
-    trust: `<section><h2>${esc(T("proof.trust_title"))}</h2>${
-      o.trustLayout === "grid"
-        ? `<ul class="trustgrid">${trust.map((t) => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join("")}</ul>`
-        : `<ul class="trust">${trust.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`
-    }${facts.price ? `<p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p>` : ""}</section>`,
+    // The trust lines and the shipping policy are the same promises told twice: «الدفع عند الاستلام»
+    // appeared in both lists, one under the other, and a page that repeats itself reads as a page with
+    // nothing to say. A line the policy section already printed is not printed again here; if nothing
+    // is left and there is no offer line, the section is not drawn at all.
+    trust: (() => {
+      const alreadySaid = new Set(policyLines.map((l) => l.trim().replace(/\.$/, "")));
+      const shown = trust.filter((t) => !alreadySaid.has(t.trim().replace(/\.$/, "")));
+      const list = shown.length
+        ? o.trustLayout === "grid"
+          ? `<ul class="trustgrid">${shown.map((t) => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join("")}</ul>`
+          : `<ul class="trust">${shown.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`
+        : "";
+      const offer = facts.price ? `<p class="trustline">${esc(pick(bank.offer, o.offerIndex))}</p>` : "";
+      return list || offer ? `<section><h2>${esc(T("proof.trust_title"))}</h2>${list}${offer}</section>` : "";
+    })(),
     order: `<section id="order"><h2>${esc(T("form.order_title", { name: facts.name }))}</h2>
   <form class="order" id="order-form" novalidate data-checkout="${o.checkout}">
     ${formBody}
