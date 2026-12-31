@@ -401,6 +401,13 @@ function OrderPage() {
 
   async function copyWaybill() {
     if (!order) return;
+    // Nothing to copy is not a browser problem. The old sentence blamed the clipboard for an order that has
+    // no waybill number yet, and the merchant went looking in her browser settings.
+    if (!waybillText(order).trim()) {
+      setNote("مفيش رقم بوليصة على الأوردر ده تنسخه — سجّل رقم البوليصة الأول.");
+      setMenu(null);
+      return;
+    }
     try {
       await navigator.clipboard.writeText(waybillText(order));
       setNote("اتنسخ نص البوليصة");

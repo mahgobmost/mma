@@ -926,7 +926,7 @@ function OrdersDesk() {
             {firstShown}-{lastShown} من {total}
           </span>
           <div className="eo-pages">
-            <button type="button" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>
+            <button type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>
             {pageWindow(page, pages).map((item, index) =>
               item === null ? (
                 <span key={`gap-${index}`} className="eo-gap">…</span>
@@ -941,7 +941,7 @@ function OrdersDesk() {
                 </button>
               ),
             )}
-            <button type="button" disabled={page >= pages - 1} onClick={() => setPage((value) => Math.min(pages - 1, value + 1))}>›</button>
+            <button type="button" aria-label="الصفحة التالية" title="الصفحة التالية" disabled={page >= pages - 1} onClick={() => setPage((value) => Math.min(pages - 1, value + 1))}>›</button>
           </div>
         </div>
       </section>
