@@ -325,7 +325,9 @@ function ProductsPage() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
-        {note ? <Banner tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
+        {/* Sticky: the save buttons sit far down the list, and a note at the top of the page was a screen away
+            from the button that caused it. */}
+        {note ? <Banner sticky tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
 
         {state === "loading" ? (
           <Card title="بنقرا المنتجات">

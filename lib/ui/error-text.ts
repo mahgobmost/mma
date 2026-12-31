@@ -154,12 +154,35 @@ export function humanError(error: unknown, fallback = "حصلت مشكلة وإ�
   return fallback;
 }
 
-/** The same, for a write that did not land: a refusal to write, not a refusal to read. */
+/**
+ * The same, for a write that did not land: a refusal to write, not a refusal to read.
+ *
+ * It used to fall through to `humanError`, and `humanError` carries the read rules — «مش عارفين نقرا
+ * الصفحة، جرّب تحديث الصفحة». A failed **save** then told the merchant to refresh, which throws away what
+ * she typed, and named a read she never asked for. Three screens said «قراية الصفحة/الخيارات فشلت» over a
+ * write that never landed.
+ *
+ * So a write is answered from its own vocabulary: a permission, a dead connection, a constraint it broke,
+ * and otherwise «الحفظ مامشيش». None of these ask her to refresh.
+ */
 export function humanWriteError(error: unknown, fallback = "الحفظ مامشيش — جرّب تاني."): string {
   const raw = rawText(error);
-  if (/row-level security|permission denied|not authorized|42501/i.test(raw)) return "مش من حقك تعمل التعديل ده.";
-  if (/failed to fetch|networkerror|load failed|fetch failed|timeout/i.test(raw)) return "النت قطع والحفظ مامشى — جرّب تاني.";
-  return humanError(error, fallback);
+  if (!raw) return fallback;
+  // A sentence we wrote ourselves is already right: the route's Arabic refusal, or a caller's own words.
+  if (ARABIC.test(raw)) return raw;
+  if (typeof console !== "undefined") console.error("[write failed]", raw);
+  if (/row-level security|permission denied|not authorized|invalid api key|42501/i.test(raw)) return "مش من حقك تعمل التعديل ده.";
+  if (/jwt expired|invalid jwt|PGRST301|token is expired|refresh_token_not_found|session_not_found/i.test(raw)) {
+    return "الجلسة خلصت — سجّل دخول تاني، واللي كتبته لسه على الشاشة.";
+  }
+  if (/failed to fetch|networkerror|network error|load failed|fetch failed|err_internet|timeout|aborted/i.test(raw)) {
+    return "النت قطع والحفظ مامشى — جرّب تاني. اللي كتبته لسه على الشاشة.";
+  }
+  const known = readableDbError(raw);
+  if (known !== raw) return known;
+  const constraint = constraintSentence(raw);
+  if (constraint) return constraint;
+  return fallback;
 }
 
 /**

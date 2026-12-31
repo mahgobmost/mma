@@ -48,7 +48,6 @@ type OrderRow = {
   total: number | null;
   created_at: string;
   viewed_at: string | null;
-  ip_country: string | null;
   /** The store the order was placed from, copied onto the row at order time (migration 0098). */
   source?: string | null;
   spam_at?: string | null;
@@ -225,7 +224,9 @@ function OrdersDesk() {
   /* A column every row on this page leaves empty says nothing, so it goes: the desk gets a quieter
      table instead of two columns of the same word. */
   const showPay = rows.some((row) => Boolean(row.payment_status));
-  const showCountry = rows.some((row) => Boolean(row.ip_country));
+  // The country came from the order's IP, and the IP column is being taken away from `authenticated`: a
+  // screen that still asks for it fails the whole read. The column is gone from the table with it.
+  const showCountry = false;
   /* The store column answers «الطلب ده جاي من أنهي متجر» — a question only a merchant with more than one
      shop is asking. With a single shop every row repeated the same slug, so the column earns its width
      only when the orders on the page name more than one source. */
@@ -780,7 +781,7 @@ function OrdersDesk() {
                 <th className="eo-c-total">المبلغ الاجمالي</th>
                 {showPay && <th className="eo-c-pay">حالة الدفع</th>}
                 <th className="eo-c-status">حالة الطلب</th>
-                {showCountry && <th className="eo-c-ip">الدولة</th>}
+
                 {showSource && <th className="eo-c-src" style={{ width: 130 }}>المتجر</th>}
                 <th className="eo-c-date">
                   <button
@@ -897,11 +898,6 @@ function OrdersDesk() {
                           <ClockIcon /> {state.label}
                         </span>
                       </td>
-                      {showCountry && (
-                        <td className="eo-c-ip">
-                          {row.ip_country ? row.ip_country.toUpperCase() : <span className="eo-blank">—</span>}
-                        </td>
-                      )}
                       {showSource && (
                         <td className="eo-c-src" title={row.source ?? undefined}>
                           {row.source ? row.source : <span className="eo-blank">—</span>}
