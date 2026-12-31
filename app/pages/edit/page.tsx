@@ -522,6 +522,11 @@ export default function StudioPage() {
   // `message` is the sentence the server wrote for the merchant: a publish that fails for a reason other
   // than a gate (a duplicate link, a permission, a database error) used to arrive with no `failed` list,
   // and the line under the button read «متنشرتش — » with nothing after the dash.
+  // A refusal that only reaches the settings panel is a refusal the merchant never sees: the panel
+  // shows one area at a time, and publish is also reachable from the command palette with the panel
+  // closed. This one is drawn over the whole screen, so a 422 with three failed gates reads as three
+  // lines wherever the button was pressed.
+  const [refusal, setRefusal] = useState<{ message: string; gates: Array<{ gate: string; note: string }> } | null>(null);
   const [result, setResult] = useState<{ ok: boolean; id?: string; url?: string; failed?: string[]; message?: string; code?: string; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
   // The readable address of the published page, and the box the merchant types a new one in. It is a
   // second way in: the id link keeps working, so changing this never breaks a link already shared.
@@ -1468,6 +1473,7 @@ export default function StudioPage() {
       });
       const json = (await res.json()) as { ok: boolean; id?: string; url?: string; failed?: string[]; message?: string; code?: string; gates?: Array<{ gate: string; ok: boolean; note: string }> };
       if (json.ok) {
+        setRefusal(null);
         // What is live is the settings that were published, not the ones on screen now.
         const sig = JSON.stringify(values);
         setPublishedSig(sig);
@@ -1478,8 +1484,17 @@ export default function StudioPage() {
         }
       }
       setResult(json);
+      // The server answers a gate refusal with every gate that failed and the sentence that names
+      // them; the screen shows each one on its own line instead of a button that did nothing.
+      if (!json.ok) {
+        setRefusal({
+          message: json.message || "الصفحة ماتنشرتش.",
+          gates: (json.gates ?? []).filter((gate) => !gate.ok),
+        });
+      }
     } catch (error) {
       setResult({ ok: false, failed: [String(error)] });
+      setRefusal({ message: "النشر ماحصلش — السيرفر مش رادّ. جرّب تاني.", gates: [] });
     } finally {
       setPublishing(false);
     }
@@ -2960,6 +2975,61 @@ export default function StudioPage() {
             </aside>
           );
         })() : null}
+        {refusal && (
+          <div
+            role="alert"
+            style={{
+              position: "fixed",
+              top: "calc(12px + env(safe-area-inset-top))",
+              insetInlineStart: 12,
+              insetInlineEnd: 12,
+              marginInline: "auto",
+              maxWidth: "min(560px, calc(100vw - 24px))",
+              zIndex: 85,
+              background: "#fff",
+              color: "var(--text-primary)",
+              border: "1px solid #a11",
+              borderInlineStartWidth: 4,
+              borderRadius: 10,
+              padding: "12px 14px",
+              fontSize: 13,
+              lineHeight: 1.6,
+              boxShadow: "0 16px 40px rgba(0,0,0,.22)",
+              display: "grid",
+              gap: 8,
+              textAlign: "start",
+            }}
+          >
+            <strong style={{ color: "#a11" }}>{refusal.message}</strong>
+            {refusal.gates.length ? (
+              <ul style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 4 }}>
+                {refusal.gates.map((gate) => (
+                  <li key={gate.gate}>
+                    <span style={{ fontWeight: 800 }}>{gate.gate}:</span> {gate.note}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {refusal.gates.some((gate) => gate.gate === "صور") ? (
+                <button
+                  type="button"
+                  onClick={() => { setOpenArea("images"); setRefusal(null); }}
+                  style={{ minHeight: 36, padding: "0 14px", borderRadius: 8, border: "none", background: "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}
+                >
+                  ارفع صور
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setRefusal(null)}
+                style={{ minHeight: 36, padding: "0 14px", borderRadius: 8, border: "1px solid var(--border-default)", background: "#fff", color: "var(--text-primary)", font: "inherit", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+              >
+                تمام
+              </button>
+            </div>
+          </div>
+        )}
         {toast && (
           <div
             role="status"
