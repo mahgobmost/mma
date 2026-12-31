@@ -8,6 +8,7 @@
 //
 // The lines are ids and quantities, never prices. What the cart is worth is priced here from the
 // product rows, so a number on this screen is the shop's price and not the browser's.
+import { roundMoney } from "@/lib/money/round";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -253,7 +254,7 @@ function CartsPage() {
                   </span>
                   {cart.phone && waNumber(cart.phone) ? (
                     <a
-                      href={`https://wa.me/${waNumber(cart.phone)}?text=${encodeURIComponent(reminderMessage(lines, anyUnknown ? null : Math.round(total)))}`}
+                      href={`https://wa.me/${waNumber(cart.phone)}?text=${encodeURIComponent(reminderMessage(lines, anyUnknown ? null : roundMoney(total)))}`}
                       target="_blank"
                       rel="noreferrer"
                       style={{ textDecoration: "none" }}
