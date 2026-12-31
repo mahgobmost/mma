@@ -33,7 +33,7 @@ type ReturnRow = {
   store_return_items: Item[] | null;
 };
 
-type OrderHit = { id: string; order_no: number | null; name: string | null; phone: string | null; total: number | null; bundle: string | null; status: string; created_at: string };
+type OrderHit = { id: string; order_no: number | null; name: string | null; phone: string | null; total: number | null; bundle: string | null; status: string; created_at: string; product_id: string | null; variant_id: string | null; quantity: number | null };
 type Product = { id: string; name: string; price: number | null; variants: Array<{ id: string; label: string; stock: number | null }> };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -448,7 +448,21 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
               <button
                 key={hit.id}
                 type="button"
-                onClick={() => setPicked(hit)}
+                onClick={() => {
+                  setPicked(hit);
+                  // The line is filled from the order itself: the product and the option the customer
+                  // actually bought. A return line with no `product_id` restocks nothing — the database
+                  // function has no row to give the piece back to.
+                  if (hit.product_id) {
+                    setLines([{
+                      productId: hit.product_id,
+                      variantId: hit.variant_id ?? "",
+                      title: hit.bundle ?? "",
+                      quantity: hit.quantity ?? 1,
+                      restock: true,
+                    }]);
+                  }
+                }}
                 style={{ textAlign: "start", background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "9px 12px", font: "inherit", cursor: "pointer" }}
               >
                 {hit.order_no ? `#${hit.order_no}` : "أوردر قديم"} · {hit.name || "من غير اسم"} · {hit.phone || "من غير رقم"} · {stamp(hit.created_at)}
