@@ -65,7 +65,9 @@ function Benchmarks() {
     if (draft.contains.trim()) expectations.push({ kind: "contains", value: draft.contains.trim() });
     if (draft.tagged) expectations.push({ kind: "tagged" });
     if (draft.noMsa) expectations.push({ kind: "no_msa" });
-    const { error: writeError } = await sb.from("benchmark_cases").insert({
+    // Read back: a refused insert answers with no rows and no error, and the form cleared itself as if the
+    // case had been added.
+    const { data: written, error: writeError } = await sb.from("benchmark_cases").insert({
       workspace_id: workspaceId ?? "",
       organization_id: (org.data as { id?: string } | null)?.id ?? "",
       kind: draft.kind,
@@ -73,8 +75,9 @@ function Benchmarks() {
       input: draft.input.trim(),
       expectations,
       created_by: session.session?.user.id ?? null,
-    });
+    }).select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!((written ?? []) as unknown[]).length) setError("الحالة ماتضافتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تضيف حالة، يا إما البيانات مرفوضة.");
     else { setDraft({ ...draft, name: "", input: "", contains: "" }); await load(); }
     setBusy(null);
   }
