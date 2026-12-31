@@ -12,7 +12,7 @@ import { TelegramChannel } from "@/components/telegram-channel";
 import { Badge, Banner, Button, Card, Input, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { parseMoney } from "@/lib/store/price";
+import { planSettings, stageFailure } from "@/lib/settings/save-plan";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -41,6 +41,9 @@ function Settings() {
   // save it. `canManage` is owner-only and belongs to the team screen.
   const { canEdit: canManage } = useTeamRole(workspaceId);
   const [error, setError] = useState<string | null>(null);
+  // Whether the message describes a save that partly landed. The banner title has to match the sentence:
+  // «الحفظ ماحصلش» over a write that did land sends the merchant to save again for nothing.
+  const [errorPartial, setErrorPartial] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -91,58 +94,50 @@ function Settings() {
   async function save() {
     if (!workspaceId) return;
     setError(null);
+    setErrorPartial(false);
     setNotice(null);
+
+    // Everything is checked before anything is written. A save that writes the name and then stops at an
+    // empty field is a save that says «failed» over a row that moved.
+    const name = workspaceName.trim();
+    if (!name) {
+      setError("اسم مساحة العمل فاضي — اكتبيه الأول، وبعدها احفظي.");
+      return;
+    }
+    const plan = planSettings(EDITABLE.map((item) => ({ key: item.key, label: item.label, raw: values[item.key] ?? "" })));
+    if (!plan.ok) {
+      setError(plan.problems.join(" · "));
+      return;
+    }
+
     setSaving(true);
+    // What has already landed. Every refusal below names it, so «فشل» is only said when nothing moved.
+    const saved: string[] = [];
+    const stop = (failed: string, reason: string) => {
+      setError(stageFailure(saved, failed, reason));
+      setErrorPartial(saved.length > 0);
+    };
     try {
       // A name is written, not assumed: the row comes back or the save failed. `if (!error)` was the bug —
       // row-level security refuses a write by matching no row and answering no error, so the screen said
       // «اتحفظت» over an empty write.
-      const nameWrite = await supabase().from("workspaces").update({ name: workspaceName.trim() }).eq("id", workspaceId).select("id");
-      if (nameWrite.error) {
-        setError(humanError(nameWrite.error));
-        return;
-      }
+      const nameWrite = await supabase().from("workspaces").update({ name }).eq("id", workspaceId).select("id");
+      if (nameWrite.error) return stop("اسم مساحة العمل", humanError(nameWrite.error));
       if (!((nameWrite.data ?? []) as unknown[]).length) {
-        setError("اسم مساحة العمل ماتحفظش — إما مفيش صلاحية تعديل، أو المساحة مش موجودة. جرّبي تحديث الصفحة.");
-        return;
+        return stop("اسم مساحة العمل", "مفيش صف رجع من القاعدة — إما مفيش صلاحية تعديل، أو المساحة مش موجودة.");
       }
+      saved.push("اسم مساحة العمل");
 
-      for (const item of EDITABLE) {
-        const raw = (values[item.key] ?? "").trim();
-        // An empty box is not «leave it as it was»: the merchant opened the field, so an empty one is a
-        // mistake to name, not a silent skip that reports success.
-        if (raw === "") {
-          setError(`«${item.label}» فاضية — اكتبي رقم، أو سيبيه على القيمة اللي ظاهرة قبل ما تفتحيه.`);
-          return;
-        }
-        // «٩٩» is ninety-nine: the digits of the language are part of the input, and one guard reads them.
-        const num = parseMoney(raw);
-        if (num === null) {
-          setError(`قيمة غير رقمية في «${item.label}».`);
-          return;
-        }
-        // A percentage over 100 is not a stricter gate, it is an impossible one: the judge scores out
-        // of 100, so 150 rejects every stage of every run and nothing says why.
-        if (item.label.includes("%") && (num < 0 || num > 100)) {
-          setError(`«${item.label}» لازم تكون بين 0 و100 — ${num} مش قيمة صالحة.`);
-          return;
-        }
-        if (num < 0) {
-          setError(`«${item.label}» مش ممكن تكون بالسالب.`);
-          return;
-        }
+      for (const item of plan.planned) {
         const write = await supabase()
           .from("settings")
-          .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num }, updated_at: new Date().toISOString() }, { onConflict: "workspace_id,key" })
+          .upsert({ workspace_id: workspaceId, key: item.key, value: { value: item.value }, updated_at: new Date().toISOString() }, { onConflict: "workspace_id,key" })
           .select("key");
-        if (write.error) {
-          setError(humanWriteError(write.error));
-          return;
-        }
+        if (write.error) return stop(`«${item.label}»`, humanWriteError(write.error));
         if (!((write.data ?? []) as unknown[]).length) {
-          setError(`«${item.label}» ماتحفظتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية تعديل على المساحة دي، أو القيمة مرفوضة.`);
-          return;
+          return stop(`«${item.label}»`, "مفيش صف رجع من القاعدة. إما مفيش صلاحية تعديل على المساحة دي، أو القيمة مرفوضة.");
         }
+        saved.push(`«${item.label}»`);
       }
 
       // An empty box is «مفيش سعر» for a governorate the shop does not ship to, and a typed zero is free
@@ -157,21 +152,15 @@ function Settings() {
       }));
       if (rows.length) {
         const shipWrite = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" }).select("governorate");
-        if (shipWrite.error) {
-          setError(humanWriteError(shipWrite.error));
-          return;
-        }
+        if (shipWrite.error) return stop("أسعار الشحن", humanWriteError(shipWrite.error));
         if (!((shipWrite.data ?? []) as unknown[]).length) {
-          setError("أسعار الشحن ماتحفظتش — مفيش صف رجع من القاعدة. جرّبي تحديث الصفحة.");
-          return;
+          return stop("أسعار الشحن", "مفيش صف رجع من القاعدة — جرّبي تحديث الصفحة.");
         }
+        saved.push("أسعار الشحن");
       }
       if (cleared.length) {
         const clearWrite = await supabase().from("shipping_rates").delete().eq("workspace_id", workspaceId).in("governorate", cleared).select("governorate");
-        if (clearWrite.error) {
-          setError(humanWriteError(clearWrite.error));
-          return;
-        }
+        if (clearWrite.error) return stop("مسح المحافظات الفاضية", humanWriteError(clearWrite.error));
       }
 
       // The sentence is said here, after every write came back with a row — not before the first one.
@@ -200,7 +189,7 @@ function Settings() {
       />
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)", minWidth: 0 }}>
-        {error ? <Banner tone="error" title="الحفظ ماحصلش">{error}</Banner> : null}
+        {error ? <Banner tone="error" title={errorPartial ? "الحفظ حصل جزئيًا" : "الحفظ ماحصلش"}>{error}</Banner> : null}
         {notice ? <Banner tone="success" onClose={() => setNotice(null)}>{notice}</Banner> : null}
 
         {loading ? (
