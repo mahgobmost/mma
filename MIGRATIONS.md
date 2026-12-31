@@ -57,6 +57,40 @@ same ones:
 | `0157_membership_update` | `mem_update` policy + `guard_membership_update` trigger |
 | `0158_membership_touch` | `touch_membership_row` |
 
+## Function migrations (2026-12-31)
+
+| # | What it does | Status |
+| --- | --- | --- |
+| `0159` | `purchase_order_receive`: the restock movement names `product_id` | ❌ withdrew (built on a stale copy) |
+| `0163` | `purchase_order_receive`: `product_id` in the variant branch too — the merged body from `pg_get_functiondef` | ✅ applied to the database (2026-12-31) |
+
+> The 0159 file was removed because it was written against an old copy of `purchase_order_receive`: it
+> would have dropped `app.stock_ledger`, the `for update` on the purchase order,
+> `order by coalesce(variant_id, product_id)` and `purchase_line_has_no_product`. What is applied is
+> 0163 — the live function's own text, not a copy typed by hand. Its rollback is owed by the database
+> agent; until it lands, 0163 has no rollback in this folder.
+
+### Where the repo is behind the database
+
+These functions are defined more than once in `supabase/migrations`, and the live definition is newer
+than every file. **Do not apply a repo copy of them.** The list, with what applying the old copy would
+cost:
+
+| Function | If the repo's copy were applied |
+| --- | --- |
+| `accept_workspace_invite` | it breaks — it still writes `team_role`, dropped in `0125` |
+| `notify_new_order` | a hole: the old copy takes `p_title`/`p_body` from the caller, so the notification text comes from outside |
+| `order_stock_apply` · `order_stock_reverse` · `order_items_stock_reverse` | duplicate `adjustment` movements and deadlocks |
+| `guard_run_transition` | pending runs close the wrong way |
+| `store_shipping_rates` | an empty link is priced as a store |
+| `landing_orders_set_no` | duplicate order numbers under concurrency |
+| `is_workspace_owner` · `landing_page_belongs` | cosmetic (schema qualifier only) |
+
+Every other function defined more than once in this folder — `orders_page`, `set_tenant_columns`,
+`guard_run_stage_transition`, `bb_write`, `handle_new_user`, `workspace_members`,
+`store_return_set_status`, `purchase_order_receive`, `plugins_seed_builtin` — is **not verified**
+against the live one either. Treat them as risk areas until the comparison lands.
+
 ## A migration that redefines a function starts from the database
 
 `create or replace function` writes the **whole** body, so a migration built on the copy in this folder
@@ -66,10 +100,11 @@ repo copy does not (`app.stock_ledger` on, `for update` on the purchase order, t
 `order by coalesce(variant_id, product_id)`, and `purchase_line_has_no_product`), and applying it would
 have removed all four.
 
-The rule: before writing a migration that replaces an existing function, take
-`pg_get_functiondef('public.<name>(<args>)'::regproc)` from the database, change only the lines the
-migration is about, and keep the rest byte for byte. A rollback does the same — it restores the
-definition that was live, not the one in this folder.
+The rule, and the order it implies: **apply, then dump, then commit.** A function is changed in the
+database first, `pg_get_functiondef('public.<name>(<args>)'::regproc)` is taken afterwards, and that
+text becomes the migration file — so the file describes what is live instead of what someone hoped to
+write. A rollback follows the same rule: it restores the definition that was live, never the one in this
+folder.
 
 ## Reserved numbers
 
