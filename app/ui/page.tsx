@@ -7,7 +7,7 @@ export default function Page() {
     <ScreenClosed
       title="مكتبة المكوّنات"
       reason="كانت كتالوج للمكوّنات اللي الشاشات مبنية منها — مرجع للمطوّر، مش شاشة شغل. التصميم بيتظبط من المحرر والثيمات."
-      movedTo={{ href: "/studio", label: "افتح المحرر والثيمات" }}
+      movedTo={{ href: "/pages", label: "افتح الصفحات واللينك" }}
     />
   );
 }

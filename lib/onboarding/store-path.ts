@@ -32,7 +32,9 @@ export function storeSteps(path: StorePath): StoreStep[] {
       title: "اعمل متجر",
       done: path.store,
       detail: path.store ? "المتجر منشور وله لينك" : "لسه مفيش متجر منشور",
-      href: "/studio",
+      // The editor lives on the pages screen. A link that lands on a redirect makes the merchant wonder
+      // whether she pressed the wrong thing; this points at the screen itself.
+      href: "/pages",
     },
     {
       key: "product",
