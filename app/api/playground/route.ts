@@ -11,6 +11,7 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { clampMaxTokens, DEFAULT_OUTPUT_TOKENS, isQuotaError } from "../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../lib/ai/spend";
 import { cookieWorkspace, resolveWorkspace } from "../../../lib/api/workspace-choice";
+import { quotaAsBudget } from "@/lib/org/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -105,10 +106,10 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-  const settings = organizationId
-    ? await sb.from("organization_settings").select("monthly_token_budget,tokens_used").eq("organization_id", organizationId).maybeSingle()
-    : null;
-  if (settings?.error) {
+  // The remaining allowance, from the one function that answers it. The budget and the spend are the
+  // owner's numbers now (`0191`); a member learns how much is left and nothing else.
+  const left = organizationId ? await sb.rpc("organization_quota_left", { p_org: organizationId }) : null;
+  if (left?.error) {
     return NextResponse.json(
       { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
       { status: 500 },
@@ -116,7 +117,8 @@ export async function POST(request: Request) {
   }
   const refusal = callRefusal({
     requestsToday: today.count ?? 0,
-    budget: (settings?.data as { monthly_token_budget: number | null; tokens_used: number | null } | null) ?? null,
+    // «Left» as the two numbers the gate reads: a ceiling equal to what is left, and nothing spent against it.
+    budget: quotaAsBudget(left?.data),
   });
   if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
 

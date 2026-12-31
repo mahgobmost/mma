@@ -159,3 +159,16 @@ export function templateProblems(templates: Template[]): Problem[] {
   }
   return problems;
 }
+
+/**
+ * The remaining allowance, shaped as the gate reads it.
+ *
+ * `organization_quota_left` answers with one number — what is left — because the budget and the spend are the
+ * owner's. The gate asks «has this been used up», so the left-over becomes the ceiling and nothing is counted
+ * against it: `null` stays «no ceiling».
+ */
+export function quotaAsBudget(left: unknown): { monthly_token_budget: number | null; tokens_used: number } | null {
+  const value = typeof left === "string" ? Number(left.trim()) : typeof left === "number" ? left : null;
+  if (value === null || !Number.isFinite(value)) return null;
+  return { monthly_token_budget: value, tokens_used: 0 };
+}

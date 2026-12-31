@@ -19,6 +19,7 @@ import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../..
 import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 import { humanError } from "@/lib/ui/error-text";
+import { quotaAsBudget } from "@/lib/org/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -336,10 +337,10 @@ async function generateFromBrief(
   }
   const space = await sb.from("workspaces").select("organization_id").eq("id", workspaceId).maybeSingle();
   const organizationId = String((space.data as { organization_id?: string | null } | null)?.organization_id ?? "");
-  const settings = organizationId
-    ? await sb.from("organization_settings").select("monthly_token_budget,tokens_used").eq("organization_id", organizationId).maybeSingle()
-    : null;
-  if (space.error || settings?.error) {
+  // The remaining allowance, from the one function that answers it. The budget and the spend are the
+  // owner's numbers now (`0191`); a member learns how much is left and nothing else.
+  const left = organizationId ? await sb.rpc("organization_quota_left", { p_org: organizationId }) : null;
+  if (space.error || left?.error) {
     return NextResponse.json(
       { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
       { status: 500 },
@@ -349,7 +350,8 @@ async function generateFromBrief(
   const state = dailyLimitState(used.count ?? 0, DAILY_REQUEST_LIMIT);
   const refusal = callRefusal({
     requestsToday: state.used,
-    budget: (settings?.data as { monthly_token_budget: number | null; tokens_used: number | null } | null) ?? null,
+    // «Left» as the two numbers the gate reads: a ceiling equal to what is left, and nothing spent against it.
+    budget: quotaAsBudget(left?.data),
   });
   // The day's answer stays exactly what the generator already answered — same code, same status —
   // and the budget's answer is the one every other route gives.

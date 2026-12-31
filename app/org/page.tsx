@@ -18,6 +18,8 @@ const line = { margin: 0, fontSize: "var(--text-13)", color: "var(--text-seconda
 function OrgPage() {
   const [org, setOrg] = useState<Org | null>(null);
   const [settings, setSettings] = useState<Partial<OrgSettings>>({ templates: [] });
+  /** Whether the allowance row is this person's to see. Owner only, and the screen says nothing otherwise. */
+  const [usageVisible, setUsageVisible] = useState(false);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [freshKey, setFreshKey] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -36,13 +38,18 @@ function OrgPage() {
     if (!orgs.data) return;
     const found = orgs.data as Org;
     setOrg(found);
-    const [row, keysRead] = await Promise.all([
-      sb.from("organization_settings").select("organization_id,ai_model_deep,ai_model_cheap,monthly_token_budget,tokens_used,templates").eq("organization_id", found.id).maybeSingle(),
+    const [row, keysRead, usageRead] = await Promise.all([
+      sb.from("organization_settings").select("organization_id,ai_model_deep,ai_model_cheap,templates").eq("organization_id", found.id).maybeSingle(),
       sb.from("organization_api_keys").select("id,label,prefix,created_at,last_used_at,revoked_at").eq("organization_id", found.id).order("created_at", { ascending: false }).limit(50),
+      // The allowance is the owner's row (`0191`). A refused read is not an error to show a member: it means
+      // «this is not yours to see», and the line stays off the screen instead of reading zero.
+      sb.from("organization_usage").select("organization_id,monthly_token_budget,tokens_used").eq("organization_id", found.id).maybeSingle(),
     ]);
     if (row.error) setError(humanError(row.error));
     if (keysRead.error) setError(humanError(keysRead.error));
-    setSettings((row.data as OrgSettings) ?? { organization_id: found.id, templates: [] });
+    const usage = usageRead.error ? null : (usageRead.data as { monthly_token_budget: number | null; tokens_used: number | null } | null);
+    setUsageVisible(Boolean(usage));
+    setSettings({ ...((row.data as OrgSettings) ?? { organization_id: found.id, templates: [] }), ...(usage ?? {}) });
     setKeys((keysRead.data ?? []) as ApiKey[]);
   }, []);
 
@@ -64,13 +71,22 @@ function OrgPage() {
       organization_id: org.id,
       ai_model_deep: settings.ai_model_deep ?? null,
       ai_model_cheap: settings.ai_model_cheap ?? null,
-      monthly_token_budget: settings.monthly_token_budget ?? null,
-      tokens_used: settings.tokens_used ?? 0,
       templates: settings.templates ?? [],
       updated_at: new Date().toISOString(),
     }).select("organization_id");
     setBusy(false);
     if (write.error) setError(humanWriteError(write.error));
+    // The two money columns left `organization_settings` in `0191`. They are written to their own row, and a
+    // member's attempt is refused by the policy there rather than by a screen that hides the box.
+    if (usageVisible) {
+      const usage = await sb.from("organization_usage").upsert({
+        organization_id: org.id,
+        monthly_token_budget: settings.monthly_token_budget ?? null,
+        tokens_used: settings.tokens_used ?? 0,
+        updated_at: new Date().toISOString(),
+      }).select("organization_id");
+      if (usage.error) setError(humanWriteError(usage.error));
+    }
     // Read back: a refused upsert answers with no rows and no error, and «الإعدادات اتحفظت» over a
     // model and a budget that did not move is every run billing the old numbers.
     else if (!((write.data ?? []) as unknown[]).length) setError("الإعدادات ماتحفظتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل إعدادات المنظمة، يا إما القيم مرفوضة.");
@@ -130,7 +146,7 @@ function OrgPage() {
           description="الموديلات اللي المنظمة بتشتغل عليها، وسقف الصرف، والمفاتيح اللي طلعت منها، والقوالب اللي المشاريع بتبدأ منها."
           actions={
             <>
-              <Badge tone={budgetTone}>{budget.message}</Badge>
+              {usageVisible ? <Badge tone={budgetTone}>{budget.message}</Badge> : null}
               <Badge tone="neutral">{`${toArabicDigits(String(keys.length))} مفتاح`}</Badge>
               <Button kind="secondary" onClick={() => void save()} loading={busy}>احفظ</Button>
             </>
@@ -147,13 +163,17 @@ function OrgPage() {
                   provider with a 404 nobody could read. */}
               <Select label="موديل المهام العميقة" value={settings.ai_model_deep ?? ""} options={KNOWN_MODELS} onChange={(next) => setSettings((current) => ({ ...current, ai_model_deep: next }))} />
               <Select label="موديل المهام الخفيفة" value={settings.ai_model_cheap ?? ""} options={KNOWN_MODELS} onChange={(next) => setSettings((current) => ({ ...current, ai_model_cheap: next }))} />
-              <Input
-                label="سقف التوكِنات الشهري"
-                value={settings.monthly_token_budget === null || settings.monthly_token_budget === undefined ? "" : String(settings.monthly_token_budget)}
-                onChange={(next) => setSettings((current) => ({ ...current, monthly_token_budget: next === "" ? null : Number(next) }))}
-                inputMode="numeric"
-                help="سيبه فاضي لو مفيش سقف."
-              />
+              {/* The allowance is the owner's. A member does not see the box, the number, or a zero standing
+                  in for «not yours». */}
+              {usageVisible ? (
+                <Input
+                  label="سقف التوكِنات الشهري"
+                  value={settings.monthly_token_budget === null || settings.monthly_token_budget === undefined ? "" : String(settings.monthly_token_budget)}
+                  onChange={(next) => setSettings((current) => ({ ...current, monthly_token_budget: next === "" ? null : Number(next) }))}
+                  inputMode="numeric"
+                  help="سيبه فاضي لو مفيش سقف."
+                />
+              ) : null}
             </div>
             <div style={{ marginTop: "var(--space-3)" }}>
               <Button onClick={() => void save()} loading={busy}>احفظ الإعدادات</Button>
