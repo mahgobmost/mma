@@ -61,6 +61,9 @@ export default function CouponsPage() {
   const [minTotal, setMinTotal] = useState("0");
   const [maxUses, setMaxUses] = useState("");
   const [perCustomer, setPerCustomer] = useState("");
+  // When the code stops working. Optional: an empty field is a code with no end, and a date is the last
+  // day it is accepted — the shop's own check already refuses a code past its end.
+  const [endsAt, setEndsAt] = useState("");
   // A coupon that is wrong has to be fixable. Until now the only actions were «فعّليه/وقّفيه», so a typo
   // in the amount meant switching the code off and living with a wrong row in the list.
   const [editing, setEditing] = useState<Coupon | null>(null);
@@ -117,6 +120,8 @@ export default function CouponsPage() {
       min_total: Number(minTotal || 0) || 0,
       max_uses: maxUses.trim() ? Number(maxUses) : null,
       per_customer: perCustomer.trim() ? Number(perCustomer) : null,
+      // The end of the day she picked, so a code that says «ينتهي في ٣٠» still works on the 30th.
+      ends_at: endsAt ? new Date(`${endsAt}T23:59:59`).toISOString() : null,
     };
     const write = editing
       ? await supabase().from("coupons").update(fields).eq("id", editing.id).select("id").maybeSingle()
@@ -187,6 +192,9 @@ export default function CouponsPage() {
               <Field label="لكل عميل" help="فاضي = بلا حد" htmlFor="coupon-per">
                 <input id="coupon-per" value={perCustomer} onChange={(event) => setPerCustomer(event.target.value)} inputMode="numeric" style={FIELD} />
               </Field>
+              <Field label="ينتهي في" help="فاضي = بلا نهاية" htmlFor="coupon-ends">
+                <input id="coupon-ends" type="date" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} style={FIELD} />
+              </Field>
             </div>
             <div>
               <Button loading={busy} onClick={() => void save()}>{editing ? "احفظي التعديل" : "أضيفي الكوبون"}</Button>
@@ -224,6 +232,7 @@ export default function CouponsPage() {
                       setMinTotal(String(row.min_total ?? 0));
                       setMaxUses(row.max_uses === null ? "" : String(row.max_uses));
                       setPerCustomer(row.per_customer === null ? "" : String(row.per_customer));
+                      setEndsAt(row.ends_at ? String(row.ends_at).slice(0, 10) : "");
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                   >

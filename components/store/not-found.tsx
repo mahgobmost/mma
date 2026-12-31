@@ -25,17 +25,17 @@ const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }
   page: {
     eyebrow: "الصفحة مش موجودة",
     title: "الصفحة اللي بتدوري عليها مش هنا.",
-    body: "The link may have changed or the page was removed. From here you can go back to the shop or ask us.",
+    body: "يمكن اللينك اتغيّر أو الصفحة اتشالت. من هنا ترجعي للمتجر، أو تسألينا لو محتاجة حاجة.",
   },
   product: {
     eyebrow: "المنتج مش موجود",
     title: "المنتج ده مش متاح دلوقتي.",
-    body: "يمكن Sold out أو اللينك بتاعه اتغيّر. شوف باقي Products، ولو محتاجه كلّمنا وهنقولك إمتى يرجع.",
+    body: "يمكن خلص من المخزن أو اللينك بتاعه اتغيّر. شوفي باقي المنتجات، ولو محتاجاه كلّمينا وهنقولك إمتى يرجع.",
   },
   order: {
     eyebrow: "الأوردر مش موجود",
     title: "مفيش أوردر بالرقم ده في المتجر ده",
-    body: "Check the whole link arrived. If the order did go through, look it up by phone number on the tracking page.",
+    body: "اتأكدي إن اللينك وصل كامل. ولو الأوردر اتعمل فعلًا، دوري عليه برقم الموبايل في صفحة تتبع الأوردر.",
   },
 };
 
