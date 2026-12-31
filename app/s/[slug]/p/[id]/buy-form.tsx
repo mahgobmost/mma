@@ -56,7 +56,13 @@ export default function BuyForm({
   // the product's otherwise. A quantity above it is refused here, with the number, before the form is
   // sent — the button used to clear the form and say nothing.
   const phoneOk = isValidMobile(phone);
-  const available = chosen?.stock ?? stock ?? null;
+  // A product sold in options, before one is picked: the page above the form already says «فاضل 4 بس»
+  // from the options' own counts, so the field has to carry the same number. It carried 99, and the
+  // shopper could type a quantity the shop does not have — the order was then refused at submit with a
+  // number that contradicted the line on the page.
+  const countedOptions = variants.filter((variant) => variant.stock !== null);
+  const optionsLeft = countedOptions.length ? countedOptions.reduce((sum, variant) => sum + (variant.stock ?? 0), 0) : null;
+  const available = chosen?.stock ?? stock ?? optionsLeft;
   // A chosen option with nothing left is a dead end, said out loud: the button stops instead of
   // sending an order the server will refuse.
   const soldOutChosen = available !== null && available <= 0;
