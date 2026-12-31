@@ -13,7 +13,6 @@ import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
 import { liveRates } from "../../../../../lib/orders/shipping";
 import { PixelEvent } from "../../../../../components/store/pixel-event";
-import { publicReader } from "../../../../../lib/landing/public-reader";
 import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { resolveTheme } from "../../../../../lib/theme/tokens";

@@ -4,7 +4,7 @@
 // lib/store/pages. Nothing on this page is invented, and the contact details are only ever the ones the
 // merchant typed into the dashboard.
 import type { Metadata } from "next";
-import { storeMeta, storeDescription } from "../../../../metadata";
+import { storeMeta, storeDescription } from "../../../metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";

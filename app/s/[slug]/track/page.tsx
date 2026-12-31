@@ -3,7 +3,7 @@
 // The store's own theme and frame, the same as its other pages. The lookup itself lives in the form and
 // the route behind it; this page only knows the store's name and look.
 import type { Metadata } from "next";
-import { storeMeta, storeDescription } from "../../../metadata";
+import { storeMeta, storeDescription } from "../../metadata";
 import { notFound } from "next/navigation";
 import { collectionsFor } from "../../collections";
 import { FORM_PAGE_MAX } from "../../../../lib/store/widths";

@@ -187,9 +187,8 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
           key={added}
           event="AddToCart"
           data={{
-            value: priced.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0),
             currency: "EGP",
-            num_items: priced.reduce((sum, item) => sum + item.line.qty, 0),
+            num_items: priced.reduce((sum, line) => sum + line.qty, 0),
           }}
         />
       ) : null}

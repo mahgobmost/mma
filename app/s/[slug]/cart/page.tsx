@@ -1,7 +1,7 @@
 // The cart page: the same frame as the rest of the store, so it reads as the shop's own checkout and
 // not as a form bolted onto it.
 import type { Metadata } from "next";
-import { storeMeta, storeDescription } from "../../../metadata";
+import { storeMeta, storeDescription } from "../../metadata";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { publicReader } from "../../../../lib/landing/public-reader";

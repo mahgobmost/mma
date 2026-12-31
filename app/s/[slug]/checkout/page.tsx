@@ -4,7 +4,7 @@
 // the same data, so a shopper who arrives from an ad at `/checkout` and one who tapped the bag land in
 // the same three steps — and a change to the form cannot reach one and miss the other.
 import type { Metadata } from "next";
-import { storeMeta, storeDescription } from "../../../metadata";
+import { storeMeta, storeDescription } from "../../metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../lib/landing/public-reader";
