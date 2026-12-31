@@ -358,6 +358,10 @@ export function renderLanding(
   // the button that sends the form and nothing else — the header link and the sticky bar are the
   // page's own call to action, and renaming the submit must not rename them.
   const submitLabel = (T("form.submit") || "").trim() || pick(bank.cta, o.ctaIndex);
+  // What the store says it has. `null` means the page states no count, and the field stays uncapped
+  // rather than inventing a limit; a number caps the field, and zero disables the order entirely.
+  const stockLeft = typeof facts.stock === "number" && Number.isFinite(facts.stock) ? Math.max(0, Math.floor(facts.stock)) : null;
+  const soldOut = stockLeft === 0;
   const headerCta = esc(pick(bank.cta, o.ctaIndex));
   const headline = clean(pick(bank.headline, o.headlineIndex));
   const subhead = clean(pick(bank.subhead, o.subheadIndex));
@@ -432,7 +436,13 @@ export function renderLanding(
     name: `<label>${esc(T("form.name"))}<input name="name" required autocomplete="name" aria-describedby="err-name"><small class="err" id="err-name" data-err="name" hidden></small></label>`,
     phone: `<label>${esc(T("form.phone"))}<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx" aria-describedby="err-phone"><small class="err" id="err-phone" data-err="phone" hidden></small></label>`,
     gov: `<label>${esc(T("form.gov"))}<select name="governorate" required aria-describedby="err-gov"><option value="">${esc(T("form.gov_placeholder"))}</option>${SHIPPING.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select><small class="err" id="err-gov" data-err="gov" hidden></small></label>`,
-    qty: `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric" required aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty" hidden></small></label>`,
+    // The field is capped by the stock the store states, not by a number in the template. A page that
+    // let a shopper ask for 99 of five is a page that takes an order the shop cannot deliver — the
+    // server refuses it, and the shopper finds out after typing her address. Zero stock is said out
+    // loud instead of being discovered at checkout.
+    qty: soldOut
+      ? `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1" value="1" disabled aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty">${esc(T("form.sold_out") || "مش متاح دلوقتي")}</small></label>`
+      : `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1"${stockLeft === null ? "" : ` max="${stockLeft}"`} step="1" value="1" inputmode="numeric" required aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty" hidden></small></label>`,
     notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
     address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
   };
@@ -443,14 +453,14 @@ export function renderLanding(
   if (o.checkout === "bundleTop") {
     // The bundle-first shape puts the choices on top, but the form still needs the one control that
     // sends it: a form whose button lives only in another variant is a form nobody can submit.
-    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<button class="btn wide" type="submit">${esc(submitLabel)}</button>`;
+    formBody = `<div class="bundles">${bundleCards}</div>${totalRow}${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<button class="btn wide" type="submit"${soldOut ? " disabled" : ""}>${soldOut ? esc(T("form.sold_out") || "مش متاح دلوقتي") : esc(submitLabel)}</button>`;
   } else if (o.checkout === "two") {
     formBody = `<fieldset class="step" id="step1"><legend>${esc(T("form.step1"))}</legend>${fields.name}${fields.phone}<button class="btn" type="button" id="next">${esc(T("form.next"))}</button></fieldset>
-      <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit">${esc(submitLabel)}</button></fieldset>`;
+      <fieldset class="step" id="step2" hidden><legend>${esc(T("form.step2"))}</legend>${fields.gov}${fields.address}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<p class="summary" id="summary"></p><button class="btn" type="submit"${soldOut ? " disabled" : ""}>${soldOut ? esc(T("form.sold_out") || "مش متاح دلوقتي") : esc(submitLabel)}</button></fieldset>`;
   } else if (o.checkout === "coupon") {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit">${esc(submitLabel)}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${couponField}${totalRow}<button class="btn" type="submit"${soldOut ? " disabled" : ""}>${soldOut ? esc(T("form.sold_out") || "مش متاح دلوقتي") : esc(submitLabel)}</button>`;
   } else {
-    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit">${esc(submitLabel)}</button>`;
+    formBody = `${fields.name}${fields.phone}${fields.gov}${fields.address}${fields.qty}${fields.notes}<label>${esc(T("form.bundle"))}<select name="bundle" id="bundle">${bundleOptions}</select></label>${totalRow}<button class="btn" type="submit"${soldOut ? " disabled" : ""}>${soldOut ? esc(T("form.sold_out") || "مش متاح دلوقتي") : esc(submitLabel)}</button>`;
   }
 
   // A policy line the store does not state is dropped, not printed empty: a product without a
