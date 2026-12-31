@@ -7,7 +7,13 @@
 //
 // The old marker (`bundlePrice` in the HTML) stays as a second answer: a page published before this
 // stamp existed has no version at all, and "no version" is stale, not current.
-export const RENDER_VERSION = "2026-12-31.1";
+// Bumped from 2026-12-31.1 for two template fixes that have to reach pages already out:
+//   · the currency pixel in `landing-pixel-currency` (a page sent the wrong currency with its events),
+//   · and the `currency` line that was flipping the page's numbers into pounds.
+// A page stamped with an older version is what the «أعد نشر» button is for, so this number is the switch
+// that makes it appear. Raise it in the same commit as the template change it belongs to — never on its
+// own, and never without the reason written here: the next person has to know what they are reprinting.
+export const RENDER_VERSION = "2026-12-31.2";
 
 /** True when the page was built by an older template than this one. A page with no stamp is old. */
 export function isStaleRender(body: unknown): boolean {

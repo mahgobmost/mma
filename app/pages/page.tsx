@@ -273,7 +273,11 @@ function Pages() {
                 render: (row) => {
                   const html = row.body?.html ?? "";
                   const draft = !html;
-                  const current = html.includes(CURRENT_FORM);
+                  // The same rule the bulk button uses: a page is current only when it carries the form
+                  // marker AND the stamp of this build. The per-row button read the marker alone, so a
+                  // page published with an older template — the case «أعد نشر» exists for — kept saying
+                  // «الفورم الجديد» and offered no way to republish it.
+                  const current = html.includes(CURRENT_FORM) && !isStaleRender(row.body);
                   return (
                     <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
                       {/* The editor opens on this page: the merchant edits the page she is looking at,
