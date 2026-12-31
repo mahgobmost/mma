@@ -35,6 +35,46 @@ export function recordedFee(input: {
   return fee;
 }
 
+export type OrderParts = {
+  /** The goods before the discount: unit price × units. Null when the order never recorded a unit price. */
+  goods: number | null;
+  shipping: number | null;
+  discount: number;
+  fee: number | null;
+  total: number | null;
+  /** Every part is known and the parts add up to the printed total. */
+  addsUp: boolean;
+};
+
+/**
+ * The order's own parts, and whether they reconstruct its total.
+ *
+ * The order screen printed «المجموع الفرعي» as `total − shipping` and then listed the discount and the
+ * fee underneath it. On a multi-line order — no single unit price, so no list total — that made the
+ * rows read goods + delivery − discount + fee, which is the total less the discount: a screen whose
+ * parts do not add up to its own total. The goods figure is now either the recorded unit price × units
+ * or unknown, and `addsUp` says whether the column reconciles instead of leaving the reader to notice.
+ */
+export function orderParts(row: {
+  total: number | null;
+  quantity: number | null;
+  unit_price: number | null;
+  shipping: number | null;
+  discount: number | null;
+}): OrderParts {
+  const discount = row.discount ?? 0;
+  const fee = orderFee(row);
+  const units = row.quantity !== null && row.quantity >= 1 ? Math.floor(row.quantity) : null;
+  const goods = row.unit_price !== null && units !== null ? round(row.unit_price * units) : null;
+  const addsUp =
+    goods !== null &&
+    row.shipping !== null &&
+    fee !== null &&
+    row.total !== null &&
+    Math.abs(round(goods + row.shipping - discount + fee) - row.total) < 0.01;
+  return { goods, shipping: row.shipping, discount, fee, total: row.total, addsUp };
+}
+
 /** The new total: the goods, the delivery that was recorded, the fee that was charged, less the discount. */
 export function orderAmount(input: { unitPrice: number; quantity: number; shipping: number | null; discount: number; fee: number }): number {
   return round(input.unitPrice * input.quantity + (input.shipping ?? 0) + input.fee - input.discount);

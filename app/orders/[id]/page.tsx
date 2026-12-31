@@ -37,7 +37,7 @@ import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
-import { orderFee } from "@/lib/orders/amount";
+import { orderFee, orderParts } from "@/lib/orders/amount";
 
 type Order = {
   id: string;
@@ -395,6 +395,16 @@ function OrderPage() {
   // not add up on the screen, and the difference was the courier's fee nobody had shown.
   // Null is «the row's parts do not add up to its total, so the fee cannot be read» — printed as such,
   // never as a zero that would say the courier charged nothing.
+  // Every part of the total in one place, with the answer to «do these rows add up to the total?».
+  const parts = order
+    ? orderParts({
+        total: order.total,
+        quantity: order.quantity,
+        unit_price: order.unit_price,
+        shipping: order.shipping,
+        discount: order.discount,
+      })
+    : null;
   const feeValue = order
     ? orderFee({
         total: order.total,
@@ -607,8 +617,12 @@ function OrderPage() {
                     <div className="eo-d-rows">
                       <div className="eo-d-row">
                         <span className="eo-d-k">المجموع الفرعي</span>
-                        <span className="eo-d-m">{itemCount} المنتجات</span>
-                        <span className="eo-d-v">{amountCell(listTotal ?? subtotal)}</span>
+                        <span className="eo-d-m">
+                          {/* المجموع الفرعي كان «الإجمالي ناقص الشحن»، والخصم متخصوم جواه أصلًا؛
+                              فالسطور اللي تحته كانت بتخصم الخصم تاني. */}
+                          {parts?.goods === null ? "الأوردر من غير سعر وحدة مسجّل — المنتجات مش مقاسة" : `${itemCount} المنتجات`}
+                        </span>
+                        <span className="eo-d-v">{parts?.goods === null ? "مش معروفة" : amountCell(parts?.goods ?? listTotal ?? subtotal)}</span>
                       </div>
                       <div className="eo-d-row">
                         <span className="eo-d-k">رسوم التوصيل</span>
@@ -639,6 +653,13 @@ function OrderPage() {
                         <span className="eo-d-v">{amountCell(order.total)}</span>
                       </div>
                     </div>
+                    {/* A column that does not add up is said out loud. It used to be left to the reader,
+                        who saw a subtotal, a delivery, a discount and a total that did not agree. */}
+                    {parts && !parts.addsUp ? (
+                      <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                        السطور اللي فوق مش مكوّنة الإجمالي: الأوردر مالوش سعر وحدة مسجّل (أوردر متعدد البنود)، فالمنتجات والخصم مش مقاسين من الأوردر نفسه. الإجمالي اللي اتحصّل هو الرقم اللي فوق.
+                      </p>
+                    ) : null}
                     {/* الكاش اللي المندوب سلّمه فعلًا. التقارير كانت بتفترض إنه إجمالي الأوردر؛ الخانة دي
                         هي المكان الوحيد اللي يتكتب فيه الرقم الحقيقي، والحد الأعلى هو إجمالي الأوردر. */}
                     {isCollectedStatus(order.status) ? (

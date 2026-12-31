@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { orderAmount, orderFee, recordedFee } from "./amount";
+import { orderAmount, orderFee, orderParts, recordedFee } from "./amount";
 
 describe("recordedFee", () => {
   it("reads back the fee that was charged", () => {
@@ -74,5 +74,33 @@ describe("editing an amount leaves the order's own lines alone", () => {
 
   it("says in the trail that the lines were left as they were", () => {
     expect(route).toContain("بنود الأوردر زي ما هي");
+  });
+});
+
+describe("orderParts", () => {
+  it("adds up when every part is recorded", () => {
+    // 2 × 500 goods + 50 delivery + 30 fee − 100 discount = 980
+    const parts = orderParts({ total: 980, quantity: 2, unit_price: 500, shipping: 50, discount: 100 });
+    expect(parts.goods).toBe(1000);
+    expect(parts.fee).toBe(30);
+    expect(parts.addsUp).toBe(true);
+    expect(Math.round(((parts.goods ?? 0) + (parts.shipping ?? 0) - parts.discount + (parts.fee ?? 0)) * 100) / 100).toBe(980);
+  });
+
+  it("says the goods are unknown on a multi-line order instead of printing total − shipping", () => {
+    // No single unit price: the goods cannot be read from the row, and `total − shipping` already had
+    // the discount inside it — the screen then subtracted the discount a second time.
+    const parts = orderParts({ total: 1040, quantity: 3, unit_price: null, shipping: 50, discount: 100 });
+    expect(parts.goods).toBeNull();
+    expect(parts.addsUp).toBe(false);
+  });
+
+  it("refuses to call a column that does not reconcile «مكوّنة»", () => {
+    // The total is below its own parts, so there is no fee that explains the difference: the fee is
+    // unknown (not zero) and the column is not said to add up.
+    const parts = orderParts({ total: 900, quantity: 2, unit_price: 500, shipping: 50, discount: 0 });
+    expect(parts.goods).toBe(1000);
+    expect(parts.fee).toBeNull();
+    expect(parts.addsUp).toBe(false);
   });
 });
