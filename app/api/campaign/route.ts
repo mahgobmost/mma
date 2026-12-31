@@ -81,7 +81,7 @@ export async function GET(request: Request) {
 
   const landing = await sb
     .from("landing_pages")
-    .select("id,content,created_at")
+    .select("id,body,created_at")
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -107,7 +107,11 @@ export async function GET(request: Request) {
     })),
     hooks,
     angles,
-    landing: landing.data ?? null,
+    // `content` is what the screen reads and `body` is what the table has: the row is passed with both
+    // names so the column fix does not become a second bug in the screen.
+    landing: landing.data
+      ? { ...(landing.data as { id: string; body: unknown; created_at: string }), content: (landing.data as { body: unknown }).body }
+      : null,
   });
 }
 

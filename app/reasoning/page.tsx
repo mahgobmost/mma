@@ -47,7 +47,7 @@ const STATE_TONE: Record<string, "success" | "neutral" | "warning" | "error"> = 
   unbuilt: "error",
 };
 
-type StageRow = { id: string; stage_no: number; agent: string; status: string };
+type StageRow = { id: string; stage_no: number; agent_key: string; status: string };
 type OutputRow = {
   run_stage_id: string;
   reasoning: string | null;
@@ -87,7 +87,7 @@ function ReasoningPage() {
       return;
     }
     const runId = (run.data as { id: string }).id;
-    const rows = await sb.from("run_stages").select("id,stage_no,agent,status").eq("run_id", runId).order("stage_no", { ascending: true });
+    const rows = await sb.from("run_stages").select("id,stage_no,agent_key,status").eq("run_id", runId).order("stage_no", { ascending: true });
     if (rows.error) {
       setError(humanError(rows.error));
       setLoading(false);
@@ -105,7 +105,7 @@ function ReasoningPage() {
         const output = byStage.get(stage.id);
         return {
           stage_no: stage.stage_no,
-          agent: stage.agent,
+          agent: stage.agent_key,
           status: stage.status,
           output: output
             ? {

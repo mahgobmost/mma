@@ -54,9 +54,18 @@ export async function POST(request: Request) {
   const [brainRead, copiesRead, conflictsRead] = await Promise.all([
     sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null),
     sb.from("copy_drafts").select("hook,core_promise").eq("project_id", projectId).order("created_at", { ascending: false }).limit(24),
-    sb.from("brand_brain_conflicts").select("field,status,detail").eq("project_id", projectId).eq("status", "open").limit(20),
+    sb.from("brand_brain_conflicts").select("field_a,description,status").eq("project_id", projectId).eq("status", "open").limit(20),
   ]);
   if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: brainRead.error.message }, { status: 400 });
+  // A conflict list that could not be read is not an empty list. The generator used to build the page
+  // from the brain alone and never learn that two answers disagree — the one thing the page must not
+  // do quietly. A read that fails stops the generation and says why.
+  if (conflictsRead.error) {
+    return NextResponse.json(
+      { ok: false, code: "conflicts_read_failed", message: `مقدرناش نقرا تعارضات البرين — مش هبني صفحة من غير ما أعرف إن كان فيه تعارض. (${conflictsRead.error.message})` },
+      { status: 400 },
+    );
+  }
 
   const brain = (brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>;
   const asText = (v: unknown) => (typeof v === "string" ? v : v === null ? "" : JSON.stringify(v));
@@ -67,7 +76,9 @@ export async function POST(request: Request) {
   }
 
   const hooks = ((copiesRead.data ?? []) as Array<{ hook: string }>).map((c) => c.hook).filter(Boolean).slice(0, 8);
-  const conflicts = ((conflictsRead.data ?? []) as Array<{ field: string; detail: string | null }>).map((c) => `${c.field}: ${c.detail ?? ""}`.trim());
+  const conflicts = ((conflictsRead.data ?? []) as Array<{ field_a: string | null; description: string | null }>)
+    .map((c) => `${c.field_a ?? ""}: ${c.description ?? ""}`.trim())
+    .filter(Boolean);
   const campaign: Campaign = { promise, hooks, offerTerms: [], openConflicts: conflicts.length ? conflicts : ["الشحن"] };
 
   let cfAi: CloudflareAiBinding | undefined;

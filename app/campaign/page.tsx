@@ -31,7 +31,7 @@ type Campaign = {
   copies: Copy[];
   hooks: Array<{ shape: string; hook: string; why: string }>;
   angles: Array<{ angle: string; segment: string; objection: string; count: number; example: string }>;
-  landing: { id: string; content: unknown } | null;
+  landing: { id: string; body: unknown; content?: unknown } | null;
   code?: string;
   message?: string;
 };
@@ -77,7 +77,10 @@ function CampaignView() {
     void load();
   }, [load]);
 
-  const landing = data?.landing?.content as
+  // The page stores its words in `body`. This read asked for `content`, a column the table never had,
+  // so the landing block on the campaign screen was always empty. The words are the page's slots.
+  const landingBody = (data?.landing?.content ?? data?.landing?.body) as { slots?: Record<string, unknown> } | undefined;
+  const landing = (landingBody?.slots ?? landingBody) as
     | { headline?: string; subheadline?: string; features?: string[]; faq?: Array<{ q?: string; a?: string }>; cta?: string }
     | undefined;
 

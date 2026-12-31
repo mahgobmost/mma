@@ -41,15 +41,72 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
       setLoading(false);
       return;
     }
-    const read = await supabase()
-      .from("run_stages")
-      .select("stage_no,agent_key,status,output,finished_at")
+    // Three tables, because the outputs live in the third one: `run_stages` has no `output` and no
+    // `project_id`, and `stage_outputs.body` is where the words are. The panel asked for both columns
+    // anyway, so every open was a failed read and an empty box.
+    const runs = await supabase()
+      .from("runs")
+      .select("id")
       .eq("project_id", projectId)
-      .not("output", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(12);
+    if (runs.error) {
+      setError(humanError(runs.error));
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const runIds = ((runs.data ?? []) as Array<{ id: string }>).map((run) => run.id);
+    if (!runIds.length) {
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const stages = await supabase()
+      .from("run_stages")
+      .select("id,stage_no,agent_key,status,finished_at")
+      .in("run_id", runIds)
       .order("finished_at", { ascending: false })
-      .limit(40);
-    if (read.error) setError(humanError(read.error));
-    setRows((read.data ?? []) as Row[]);
+      .limit(60);
+    if (stages.error) {
+      setError(humanError(stages.error));
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const stageRows = (stages.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string; finished_at: string | null }>;
+    if (!stageRows.length) {
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const outputs = await supabase()
+      .from("stage_outputs")
+      .select("run_stage_id,body")
+      .in("run_stage_id", stageRows.map((stage) => stage.id))
+      .not("body", "is", null)
+      .limit(60);
+    if (outputs.error) {
+      setError(humanError(outputs.error));
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const bodyByStage = new Map(
+      ((outputs.data ?? []) as Array<{ run_stage_id: string; body: string | null }>).map((row) => [row.run_stage_id, row.body]),
+    );
+    setError(null);
+    setRows(
+      stageRows
+        .map((stage) => ({
+          stage_no: stage.stage_no,
+          agent_key: stage.agent_key,
+          status: stage.status,
+          output: bodyByStage.get(stage.id) ?? null,
+          finished_at: stage.finished_at,
+        }))
+        .filter((row) => (row.output ?? "").trim() !== ""),
+    );
     setLoading(false);
   }, [getToken]);
 
