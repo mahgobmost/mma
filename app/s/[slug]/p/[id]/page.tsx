@@ -227,7 +227,7 @@ export default async function ProductPage({
 
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         <nav style={{ padding: "14px 0", fontSize: 12, color: theme.muted }}>
-          <Link href={storePath(slug)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>Shop</Link>
+          <Link href={storePath(slug)} style={{ color: theme.muted, textDecoration: "none", fontWeight: 700 }}>المتجر</Link>
           <span> / </span>
           <span>{row.name}</span>
         </nav>
@@ -251,8 +251,8 @@ export default async function ProductPage({
 
           <div>
             <Eyebrow theme={theme}>{brand}</Eyebrow>
-            // The product name can be English inside an Arabic page: `data-bidi="auto"` lets the line take its
-            // direction from its own first strong character instead of flipping the punctuation.
+            {/* The product name can be English inside an Arabic page: `data-bidi="auto"` lets the line take
+                its direction from its own first strong character instead of flipping the punctuation. */}
             <h1 data-bidi="auto" className="st-display" style={{ fontSize: `clamp(26px, 5vw, ${theme.h2.size + 8}px)`, lineHeight: 1.35, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
             <p style={{ margin: "14px 0 0", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
               {/* A product sold in sizes does not have one price: the cheapest option is where its price

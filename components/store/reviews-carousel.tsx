@@ -19,7 +19,7 @@ export function ReviewsCarousel({ theme, items }: { theme: StoreTheme; items: St
     return (
       <section style={{ padding: "clamp(48px, 7vw, 88px) 0", borderBlock: `1px solid ${theme.line}` }}>
         <p style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 2.4vw, 30px)", lineHeight: 1.35, letterSpacing: "-0.02em", maxWidth: "36ch" }}>
-          No reviews yet — they appear here once the first customer receives an order and writes one.
+          لسه مفيش تقييمات — بتظهر هنا أول ما أول عميل يستلم أوردر ويكتب واحد.
         </p>
       </section>
     );

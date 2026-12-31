@@ -107,7 +107,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
       </button>
       {count > 0 ? (
         <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, fontSize: 14, textDecoration: "none" }} data-cart-link>
-          Cart ({count}) ←
+          السلة ({count}) ←
         </Link>
       ) : null}
       </div>

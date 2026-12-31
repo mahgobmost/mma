@@ -42,6 +42,9 @@ describe("what the page is allowed to promise", () => {
   });
 
   it("keeps the empty-reviews line honest", () => {
-    expect(NO_REVIEWS_LINE).toContain("No reviews yet");
+    // The shop is Arabic; the line says the same thing it always said — that a review only appears
+    // after a real order was received — without switching language mid-page.
+    expect(NO_REVIEWS_LINE).toContain("لسه مفيش تقييمات");
+    expect(NO_REVIEWS_LINE).toMatch(/أوردر/);
   });
 });

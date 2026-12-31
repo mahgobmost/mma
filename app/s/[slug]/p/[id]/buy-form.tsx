@@ -217,7 +217,7 @@ export default function BuyForm({
       <span style={{ fontSize: 13, color: theme.muted }}>
         {unitPrice === null
           ? "المنتج ده لسه من غير سعر، فمش هينفع يتطلب."
-          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + shipping from ${egp(shippingFrom, currency)}`}`}
+          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + الشحن من ${egp(shippingFrom, currency)}`}`}
       </span>
       {needsVariant ? (
         <div style={{ display: "grid", gap: 6 }}>

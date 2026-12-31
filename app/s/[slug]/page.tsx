@@ -185,7 +185,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           <section style={{ padding: sectionPad(true), borderTop: `1px solid ${theme.line}` }}>
             <Eyebrow theme={theme}>كمّل اللوك</Eyebrow>
             <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "52ch" }}>
-              Two or three pieces that work together — chosen from this shop&apos;s own shelf.
+              قطعتين أو تلاتة بيكمّلوا بعض — مختارين من رفّ المتجر نفسه.
             </p>
             <ul className="st-grid" style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}>
               {rows.slice(-3).map((product) => (

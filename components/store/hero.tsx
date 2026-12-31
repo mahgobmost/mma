@@ -100,7 +100,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           {/* An English headline inside an Arabic page must take its own direction, or the full stop
               jumps to the front of the line. */}
           <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
-          {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
+          {line ? <p data-bidi="auto" style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
             style={{
@@ -145,8 +145,8 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
         ) : null}
         <div className="st-hero-copy">
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.6px", color: theme.muted, textTransform: "uppercase" }}>{brand}</span>
-          <h1 className="st-hero-title" style={{ marginTop: 10 }}>{title}</h1>
-          <p className="st-hero-line">{line}</p>
+          <h1 data-bidi="auto" className="st-hero-title" style={{ marginTop: 10 }}>{title}</h1>
+          <p data-bidi="auto" className="st-hero-line">{line}</p>
           <a href="#products" className="st-hero-cta">اتفرج على المنتجات</a>
         </div>
       </section>
@@ -157,7 +157,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
     const words = (
       <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: "none" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 420 }}>{title}</h1>
+        <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 420 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />
@@ -186,7 +186,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "center" }}>
             <div>
               <Eyebrow theme={theme}>{brand}</Eyebrow>
-              <h1 style={{ ...h1(theme.h1.size, theme.h1.size) }}>{title}</h1>
+              <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size) }}>{title}</h1>
               <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 520 }}>{line}</p>
               <div style={{ marginTop: 18 }}>
                 <TrustBadges theme={theme} />
@@ -210,7 +210,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
     <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
       <div style={container(theme)}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
+        <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />
