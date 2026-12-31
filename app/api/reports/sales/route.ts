@@ -15,6 +15,7 @@ import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { averageOrder, collectedRevenue, isLostStatus, netOfRefunds, placedRevenue, refundedSum, type RefundRow } from "../../../../lib/cod/revenue";
 import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
+import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -114,18 +115,18 @@ export async function GET(request: Request) {
   const asked = (url.searchParams.get("workspace") ?? "").trim();
   const guard = await callerOf(request);
   if (!guard.ok) return guard.response;
-  const picked = resolveWorkspace({
-    explicit: asked || null,
-    cookie: null,
+  const fallback = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const resolved = resolveReportWorkspace({
+    asked,
     memberships: guard.caller.workspaceIds.map((workspaceId) => ({
       workspaceId,
       role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
     })),
+    fallbackId: fallback.id,
   });
-  const fallback = picked.ok ? null : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
-  const workspaceId = picked.ok ? picked.workspaceId : fallback?.id ?? "";
-  if (!workspaceId) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
-  const workspace = { id: workspaceId };
+  if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
+  const workspace = { id: resolved.id };
+  const workspaceSource = resolved.source;
 
   // The order now names the product it was for, which is what lets this report split by product. The
   // column may not be there yet on a database that has not run the latest migration: probe once and read
@@ -260,7 +261,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     // Which shop these numbers are: a report that does not say is a report about an unknown store.
-    workspace: { id: workspace.id, source: asked ? "requested" : "default" },
+    workspace: { id: workspace.id, source: workspaceSource },
     from: dayKey(from.toISOString()),
     to: dayKey(toRaw.toISOString()),
     scanned: rows.length,

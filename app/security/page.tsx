@@ -11,6 +11,7 @@ import { Badge, Banner, Button, Card, Input, Modal, PageHeader } from "@/compone
 import { CONTROLS, controlsByStatus, summary, type Control } from "@/lib/security/posture";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { Confirm } from "@/components/ui/confirm";
 
 const TONE: Record<Control["status"], { label: string; tone: "success" | "warning" | "error" }> = {
   enforced: { label: "مطبّق", tone: "success" },
@@ -87,6 +88,8 @@ function AccountSection() {
   const [closing, setClosing] = useState(false);
   const [exported, setExported] = useState(false);
   const [closed, setClosed] = useState(false);
+  // الخروج من كل الأجهزة مابيرجعش: بيقفل الجهاز ده كمان. كان بينفذ من أول ضغطة من غير سؤال.
+  const [confirmOut, setConfirmOut] = useState(false);
 
   const loadSessions = useCallback(async () => {
     // القراية ليها ثلاث نهايات مختلفة، والرسالة لازم تفرّق بينهم: وصلت، القاعدة رفضت وقالت ليه، أو
@@ -245,7 +248,10 @@ function AccountSection() {
         </div>
       </Card>
 
-      <Card title="الأجهزة الداخلة" description="كل جلسة لسه شغالة على حسابك، وآخر نشاط عليها.">
+      <Card
+        title="الأجهزة الداخلة"
+        description="كل جلسة لسه شغالة على حسابك، وآخر نشاط عليها. «اخرج من كل الأجهزة» بيلغي الجلسات كلها فورًا، وتوكن الجلسة اللي في إيد المتصفح بيبطل مفعوله في مدة قصيرة — أقصر من 10 دقايق، لأن عمر التوكن 10 دقايق."
+      >
         {sessionsNote ? (
           <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.8 }}>{sessionsNote}</p>
         ) : sessions.length === 0 ? (
@@ -265,9 +271,22 @@ function AccountSection() {
         )}
         <div style={{ marginTop: "var(--space-3)", display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button kind="secondary" onClick={() => void loadSessions()} loading={busy}>حدّث القايمة</Button>
-          <Button kind="destructive" onClick={() => void signOutEverywhere()} loading={busy}>اخرج من كل الأجهزة</Button>
+          <Button kind="destructive" onClick={() => setConfirmOut(true)} loading={busy}>اخرج من كل الأجهزة</Button>
         </div>
       </Card>
+
+      <Confirm
+        open={confirmOut}
+        title="الخروج من كل الأجهزة"
+        body="هتخرج من كل جهاز داخل بحسابك — الجهاز ده كمان — وهتحتاج تسجّل دخول تاني في كل واحد فيهم."
+        confirmLabel="أيوه، اخرج"
+        tone="danger"
+        onCancel={() => setConfirmOut(false)}
+        onConfirm={() => {
+          setConfirmOut(false);
+          void signOutEverywhere();
+        }}
+      />
 
       <Card title="قفل الحساب" description="ده مش إيقاف مؤقت — الحساب مابيرجعش.">
         {closed ? (

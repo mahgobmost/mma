@@ -32,6 +32,8 @@ import {
   type Risk,
 } from "@/lib/orders/parity";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { useTeamRole } from "@/lib/auth/role";
+import { chosenWorkspace } from "@/lib/workspaces/active";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_PAGE_NOTE = false;
@@ -105,6 +107,8 @@ function OrdersDesk() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  // الدور: مشاهد بيشوف الأزرار ويدوسها، والسيرفر بيرفض الكتابة بصفر صفوف. الشاشة تسأل نفس السؤال قبل الرسم.
+  const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(chosenWorkspace());
   // What came back per order on this page. The desk saw «تم الدفع» on a row whose money had returned:
   // the payment column answers «what was collected», and the refund is a different fact that has to be
   // said on the row, not only inside the order.
@@ -772,13 +776,18 @@ function OrdersDesk() {
             {picked.size > 0 && <span className="eo-bulk-badge">{picked.size}</span>}
           </button>
           <span className="eo-bulk-count">العناصر المحددة: {picked.size}</span>
+          {roleLoading ? null : canEdit ? null : (
+            <span className="eo-bulk-count" role="status">
+              دورك مشاهد — قراءة بس. الأزرار دي بتفتح لما المالك يديك دور محرر.
+            </span>
+          )}
           {picked.size === 0 ? (
             <span className="eo-bulk-count" role="status">
               محددتش أوردر — علّم على الأوردر اللي عايز تشتغل عليه الأول، والأزرار دي بتفتح.
             </span>
           ) : null}
           <div className="eo-bulk-actions">
-            <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={() => setMenu(menu === "status" ? null : "status")}>
+            <button type="button" className="eo-btn eo-btn-outline" disabled={busy || roleLoading || !canEdit || picked.size === 0} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => setMenu(menu === "status" ? null : "status")}>
               <CogIcon /> تحديث حالة الطلب
             </button>
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={printSelected}>
@@ -787,7 +796,7 @@ function OrdersDesk() {
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => void downloadSheet()} title="ملف TSV بيفتح في Google Sheets وبيلزق خلاياه">
               <SendIcon /> تصدير الأوردرات إلى Google Sheets
             </button>
-            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || picked.size === 0} onClick={() => void archiveSelected()}>
+            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || roleLoading || !canEdit || picked.size === 0} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => void archiveSelected()}>
               أرشفة
             </button>
           </div>

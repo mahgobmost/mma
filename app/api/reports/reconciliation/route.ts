@@ -15,6 +15,7 @@ import { netCollected, refundedSum, splitMoney } from "../../../../lib/cod/reven
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
+import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -105,18 +106,18 @@ export async function GET(request: Request) {
   const asked = (url.searchParams.get("workspace") ?? "").trim();
   const guard = await callerOf(request);
   if (!guard.ok) return guard.response;
-  const picked = resolveWorkspace({
-    explicit: asked || null,
-    cookie: null,
+  const fallback = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const resolved = resolveReportWorkspace({
+    asked,
     memberships: guard.caller.workspaceIds.map((workspaceId) => ({
       workspaceId,
       role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
     })),
+    fallbackId: fallback.id,
   });
-  const fallback = picked.ok ? null : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
-  const workspaceId = picked.ok ? picked.workspaceId : fallback?.id ?? "";
-  if (!workspaceId) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
-  const workspace = { id: workspaceId };
+  if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
+  const workspace = { id: resolved.id };
+  const workspaceSource = resolved.source;
 
   const orders: OrderRow[] = [];
   let capped = false;

@@ -15,6 +15,7 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
+import { useTeamRole } from "@/lib/auth/role";
 
 type Draft = {
   name: string;
@@ -48,6 +49,8 @@ function NewOrderPage() {
   // The order has to belong to a workspace or nobody can see it: the read policy from 0061 hides an
   // order with no owner, so an insert without this writes a row the desk will never show.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  // نفس السؤال اللي السيرفر بيسأله، قبل الرسم: هل الدور بيسمح بالكتابة؟
+  const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(workspaceId);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -219,8 +222,19 @@ function NewOrderPage() {
             </div>
           </Card>
 
-          <div>
-            <Button loading={busy} onClick={() => void save()}>سجّل الأوردر</Button>
+          <div style={{ display: "grid", gap: 8 }}>
+            {/* الدور بيتقرا قبل الرسم: مشاهد بيكتب أوردر كامل ويضغط «سجّل» فتترفض الكتابة على السيرفر
+                — الشاشة كانت بتوعد بزرار شغال وهو مش شغال. */}
+            {roleLoading ? null : canEdit ? null : (
+              <Banner tone="warning" sticky title="دورك مشاهد — قراءة بس">
+                الأوردر بيحتاج صلاحية تعديل على المتجر. اطلب من المالك يديك دور محرر، وبعدها الزرار بيفتح.
+              </Banner>
+            )}
+            <div>
+              <Button loading={busy} disabled={roleLoading || !canEdit} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => void save()}>
+                سجّل الأوردر
+              </Button>
+            </div>
           </div>
           </div>
 

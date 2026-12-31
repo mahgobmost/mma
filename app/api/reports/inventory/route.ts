@@ -17,7 +17,8 @@ import { alertCoverage } from "../../../../lib/inventory/alerts";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { callerOf } from "../../../../lib/api/workspace-guard";
-import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
+import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
+import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
@@ -88,16 +89,17 @@ export async function GET(request: Request) {
   // write uses, checked against the memberships that came back for this caller.
   const guard = await callerOf(request);
   if (!guard.ok) return guard.response;
-  const picked = resolveWorkspace({
-    explicit: (url.searchParams.get("workspace") ?? "").trim() || null,
-    cookie: null,
+  const fallback = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const resolved = resolveReportWorkspace({
+    asked: url.searchParams.get("workspace"),
     memberships: guard.caller.workspaceIds.map((workspaceId) => ({
       workspaceId,
       role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
     })),
+    fallbackId: fallback.id,
   });
-  if (!picked.ok) return fail(picked.status, picked.code, picked.message);
-  const workspaceId = picked.workspaceId;
+  if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
+  const workspaceId = resolved.id;
 
   const products: Product[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
