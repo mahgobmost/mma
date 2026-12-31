@@ -100,6 +100,13 @@ export async function POST(request: Request) {
     if (!STATUSES.includes(next as Status)) {
       return NextResponse.json({ ok: false, message: `حالة «${next}» مش معروفة.` }, { status: 400 });
     }
+    // A refund is a number that left the shop. The status used to move to `refunded` with `amount` null,
+    // which left six rows claiming money went back with no money named. The amount is required here, and
+    // it is written after the status moves — never as a zero standing in for "not decided".
+    const refund = typeof body.amount === "number" && Number.isFinite(body.amount) ? Math.round(body.amount * 100) / 100 : null;
+    if (next === "refunded" && (refund === null || refund <= 0)) {
+      return NextResponse.json({ ok: false, code: "amount_required", message: "اكتب المبلغ اللي اترد فعلًا — صفر مش رد مبلغ." }, { status: 400 });
+    }
     const done = await sb.rpc("store_return_set_status", { p_return: id, p_status: next });
     if (done.error) {
       const message = done.error.message.includes("status_goes_forward_only")
@@ -111,7 +118,16 @@ export async function POST(request: Request) {
             : done.error.message;
       return NextResponse.json({ ok: false, code: "return_status_failed", message }, { status: 400 });
     }
-    return NextResponse.json({ ok: true, return: done.data });
+    if (next === "refunded" && refund !== null) {
+      const wrote = await sb.from("store_returns").update({ amount: refund }).eq("id", id);
+      if (wrote.error) {
+        return NextResponse.json(
+          { ok: false, code: "amount_not_saved", message: `الحالة اتسجلت بس المبلغ ماتحفظش: ${wrote.error.message}` },
+          { status: 400 },
+        );
+      }
+    }
+    return NextResponse.json({ ok: true, return: done.data, ...(next === "refunded" ? { amount: refund } : {}) });
   }
 
   if (action !== "create") {

@@ -131,7 +131,7 @@ export default function ReturnsPage() {
     return map;
   }, [rows]);
 
-  async function move(row: ReturnRow) {
+  async function move(row: ReturnRow, refund?: number) {
     const next = NEXT_STEP[row.status];
     if (!next) return;
     setBusy(row.id);
@@ -141,7 +141,7 @@ export default function ReturnsPage() {
       const res = await fetch("/api/returns", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${t}` },
-        body: JSON.stringify({ action: "status", id: row.id, status: next.status }),
+        body: JSON.stringify({ action: "status", id: row.id, status: next.status, ...(refund === undefined ? {} : { amount: refund }) }),
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
       if (!res.ok || body.ok === false) throw new Error(body.message || "الخطوة ماتنفذتش.");
@@ -158,6 +158,10 @@ export default function ReturnsPage() {
   // Refunding is money leaving the shop. It is asked once, in the app's own dialog, with the amount and
   // the order in front of the person pressing it — not a single unguarded click.
   const [refunding, setRefunding] = useState<ReturnRow | null>(null);
+  // What actually went back. The order's total is only the starting number: a partial refund is the
+  // normal case, so the field is editable and the recorded amount is the one the merchant typed.
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundProblem, setRefundProblem] = useState<string | null>(null);
 
   return (
     <AuthGuard>
@@ -266,7 +270,16 @@ export default function ReturnsPage() {
                       kind={next.status === "refunded" ? "destructive" : "secondary"}
                       size="sm"
                       loading={busy === row.id}
-                      onClick={() => (next.status === "refunded" ? setRefunding(row) : void move(row))}
+                      onClick={() => {
+                        if (next.status !== "refunded") {
+                          void move(row);
+                          return;
+                        }
+                        const total = row.landing_orders?.total ?? null;
+                        setRefundAmount(total === null ? "" : String(Math.round(total)));
+                        setRefundProblem(null);
+                        setRefunding(row);
+                      }}
                     >
                       {next.label}
                     </Button>
@@ -296,7 +309,21 @@ export default function ReturnsPage() {
       footer={
         <>
           <Button kind="secondary" onClick={() => setRefunding(null)}>إلغاء</Button>
-          <Button kind="destructive" onClick={() => { const row = refunding; setRefunding(null); if (row) void move(row); }}>
+          <Button
+            kind="destructive"
+            onClick={() => {
+              const row = refunding;
+              if (!row) return;
+              const amount = Number(refundAmount.replace(/,/g, ""));
+              if (!Number.isFinite(amount) || amount <= 0) {
+                setRefundProblem("اكتب المبلغ اللي اترد فعلًا — صفر مش رد مبلغ.");
+                return;
+              }
+              setRefundProblem(null);
+              setRefunding(null);
+              void move(row, Math.round(amount * 100) / 100);
+            }}
+          >
             أيوه، اترد المبلغ
           </Button>
         </>
@@ -304,7 +331,9 @@ export default function ReturnsPage() {
     >
       {refunding ? (
         <div style={{ display: "grid", gap: 8, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
-          <span>{`هنسجّل إن مبلغ ${refunding.amount === null ? "المرتجع" : egp(refunding.amount)} اترد لصاحب الأوردر ${refunding.landing_orders?.order_no ?? ""}.`}</span>
+          <span>{`هنسجّل مبلغ اترد لصاحب الأوردر ${refunding.landing_orders?.order_no ?? ""} — إجمالي الأوردر ${refunding.landing_orders?.total === null || refunding.landing_orders?.total === undefined ? "مش متسجل" : egp(refunding.landing_orders.total)}.`}</span>
+          <Input label="المبلغ اللي اترد" placeholder="مثال: 450" value={refundAmount} onChange={(value) => { setRefundAmount(value); setRefundProblem(null); }} help="بيتسجل على المرتجع، وتقدر تعدّله بعد كده من نفس الصف." />
+          {refundProblem ? <span role="alert" style={{ color: "var(--error-line)", fontWeight: 700 }}>{refundProblem}</span> : null}
           <span style={{ color: "var(--text-muted)" }}>الخطوة دي مش بتحوّل فلوس بنفسها — هي بتسجّل إنك ردّيتها، فمتسجّلهاش غير بعد ما التحويل يتم فعلًا.</span>
         </div>
       ) : null}
