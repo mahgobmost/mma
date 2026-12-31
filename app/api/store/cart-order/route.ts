@@ -193,6 +193,31 @@ export async function POST(request: Request) {
       // Nothing to report to the shopper: her order is written, and the merchant can resend from the order.
     }
   }
+  // A new order is the one thing a shop owner must hear about without opening the dashboard. The
+  // landing-page route has always written this row; the store routes never did, so a shop that sells
+  // from its own storefront told its owner nothing.
+  if (id) {
+    try {
+      const org = await sb.from("workspaces").select("organization_id").eq("id", store.workspace_id).maybeSingle();
+      const organizationId = (org.data as { organization_id?: string | null } | null)?.organization_id ?? null;
+      if (organizationId) {
+        await sb.from("notifications").insert({
+          workspace_id: store.workspace_id,
+          organization_id: organizationId,
+          project_id: null,
+          user_id: null,
+          channel: "in_app",
+          event: "new_order",
+          title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
+          body: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code}` : ""} · موبايل ${phone}`,
+          status: "pending",
+        });
+      }
+    } catch {
+      // The order is written; a missing alert is a nuisance, not a lost sale.
+    }
+  }
+
   if (coupon && id) {
     await sb.from("coupon_redemptions").insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount });
     await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
