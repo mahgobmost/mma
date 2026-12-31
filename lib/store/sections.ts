@@ -77,7 +77,7 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
           // for the next, and the merchant could not edit it. The rate is per governorate and the cart
           // prints it before the order is placed.
           ? "سعر الشحن بيتحدد حسب المحافظة، وبيظهر في السلة قبل الدفع."
-          : "أسعار الشحن بتتحدد من صفحة الشحن؛ لو مش ظاهرة في السلة، كلّمينا.",
+          : "أسعار الشحن بتتحدد من صفحة الشحن؛ لو مش ظاهرة في السلة، كلّمنا.",
     },
   ];
   if (places.length) {

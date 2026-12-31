@@ -20,7 +20,7 @@ export function isStorePageKey(value: string): value is StorePageKey {
 export function storePageTitle(key: StorePageKey): string {
   if (key === "about") return "عن المتجر";
   if (key === "faq") return "أسئلة شائعة";
-  return "كلّمينا";
+  return "كلّمنا";
 }
 
 export type StoreContact = { phone?: string; whatsapp?: string };

@@ -33,7 +33,7 @@ describe("store pages", () => {
 
   it("names the pages in the shop's own language", () => {
     expect(storePageTitle("about")).toBe("عن المتجر");
-    expect(storePageTitle("contact")).toBe("كلّمينا");
+    expect(storePageTitle("contact")).toBe("كلّمنا");
     expect(storePageTitle("faq")).toBe("أسئلة شائعة");
   });
 });

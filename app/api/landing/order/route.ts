@@ -114,7 +114,7 @@ export async function POST(request: Request) {
   const rate = recordedRate(liveRatesForShop.rates, governorate);
   if (!rate.recorded || rate.price === null) {
     return NextResponse.json(
-      { ok: false, code: "no_rate", message: `مش بنوصّل لـ${governorate} دلوقتي — كلّمينا ونجهّزلك الشحن.` },
+      { ok: false, code: "no_rate", message: `مش بنوصّل لـ${governorate} دلوقتي — كلّمنا ونجهّزلك الشحن.` },
       { status: 422 },
     );
   }
