@@ -107,18 +107,35 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
 
   useEffect(() => { setOpen(false); }, [pathname]);
 
+  // The two numbers beside the rail, read when the screen changes and when the work changes.
+  //
+  // A badge that only refreshed on navigation kept saying «Approvals 1» after the approval was done —
+  // the count was read before the click and never again. So the counter listens for the app's own
+  // change notice and for the window regaining focus, which is when a merchant comes back from
+  // approving something in another tab.
   useEffect(() => {
     let alive = true;
-    void (async () => {
-      const sb = supabase();
-      const [pending, failed] = await Promise.all([
-        sb.from("approvals").select("id", { count: "exact", head: true }).eq("status", "pending"),
-        sb.from("jobs").select("id", { count: "exact", head: true }).eq("status", "failed"),
-      ]);
-      if (!alive) return;
-      setCounts({ approvals: pending.count ?? 0, failed: failed.count ?? 0 });
-    })().catch(() => undefined);
-    return () => { alive = false; };
+    const read = () => {
+      void (async () => {
+        const sb = supabase();
+        const [pending, failed] = await Promise.all([
+          sb.from("approvals").select("id", { count: "exact", head: true }).eq("status", "pending"),
+          sb.from("jobs").select("id", { count: "exact", head: true }).eq("status", "failed"),
+        ]);
+        if (!alive) return;
+        setCounts({ approvals: pending.count ?? 0, failed: failed.count ?? 0 });
+      })().catch(() => undefined);
+    };
+    read();
+    const onFocus = () => read();
+    const onChange = () => read();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("mma-counts-change", onChange as EventListener);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("mma-counts-change", onChange as EventListener);
+    };
   }, [pathname]);
   useEffect(() => {
     supabase().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
