@@ -57,6 +57,12 @@ same ones:
 | `0157_membership_update` | `mem_update` policy + `guard_membership_update` trigger |
 | `0158_membership_touch` | `touch_membership_row` |
 
+## Not yet applied
+
+| # | What it does | Rollback |
+| --- | --- | --- |
+| `0159_purchase_restock_product_id` | `purchase_order_receive` writes `product_id` on the restock movement of a product with no options, so a per-product history can explain the pieces | `supabase/rollbacks/0159_purchase_restock_product_id_rollback.sql` |
+
 ## Reserved numbers
 
 `0113` and `0136`–`0152` are **reserved**: those files exist so the numbering stays continuous (the
