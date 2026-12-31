@@ -47,7 +47,12 @@ export async function POST(request: Request) {
 
   if (body.action === "run") {
     if (!body.id) return NextResponse.json({ ok: false, code: "missing_id" }, { status: 400 });
-    const read = await sb.from("plugins").select("id,workspace_id,organization_id,key,name,kind,config,enabled").eq("id", body.id).maybeSingle();
+    const read = await sb
+      .from("plugins")
+      .select("id,workspace_id,organization_id,key,name,kind,config,enabled,deleted_at")
+      .eq("id", body.id)
+      .is("deleted_at", null)
+      .maybeSingle();
     if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "الإضافات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
     if (!read.data) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
     const plugin = read.data as PluginRow & { enabled: boolean };
@@ -65,6 +70,30 @@ export async function POST(request: Request) {
   const project = await sb.from("projects").select("workspace_id,organization_id").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!project.data) return NextResponse.json({ ok: false, code: "no_project" }, { status: 409 });
   const ws = project.data as { workspace_id: string; organization_id: string };
+
+  // A key that was deleted before still holds the row: `unique (workspace_id, key)` counts it. Adding the
+  // same key again brings the old row back — with its run history, which is the reason it was kept.
+  const existing = await sb
+    .from("plugins")
+    .select("id,deleted_at")
+    .eq("workspace_id", ws.workspace_id)
+    .eq("key", key)
+    .maybeSingle();
+  if (existing.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(existing.error, "الإضافات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
+  const found = existing.data as { id: string; deleted_at: string | null } | null;
+  if (found && !found.deleted_at) {
+    return NextResponse.json({ ok: false, code: "key_taken", message: "فيه إضافة بالمفتاح ده في المتجر — غيّر المفتاح." }, { status: 409 });
+  }
+  if (found) {
+    const back = await sb
+      .from("plugins")
+      .update({ deleted_at: null, name, kind, description: String(body.description ?? "").trim() || null, updated_at: new Date().toISOString() })
+      .eq("id", found.id)
+      .select("id");
+    if (back.error) return NextResponse.json({ ok: false, code: "insert_failed", message: humanWriteError(back.error, "الإضافة ماتضافتش — جرّب تاني.") }, { status: 400 });
+    if (!(back.data ?? []).length) return NextResponse.json({ ok: false, code: "insert_refused", message: "الإضافة ماتضافتش — الصلاحية منعت الكتابة." }, { status: 403 });
+    return NextResponse.json({ ok: true, id: found.id, enabled: false, revived: true });
+  }
 
   const insert = await sb
     .from("plugins")
@@ -86,10 +115,57 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   if (!body.id || typeof body.enabled !== "boolean") return NextResponse.json({ ok: false, code: "missing_fields" }, { status: 400 });
-  const upd = await client(token).from("plugins").update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq("id", body.id).select("id");
+  const upd = await client(token)
+    .from("plugins")
+    .update({ enabled: body.enabled, updated_at: new Date().toISOString() })
+    .eq("id", body.id)
+    .is("deleted_at", null)
+    .select("id");
   if (upd.error) return NextResponse.json({ ok: false, code: "update_failed", message: humanWriteError(upd.error, "الإضافة ماتغيّرتش — جرّب تاني.") }, { status: 400 });
   // Zero rows and no error is the policy refusing the write: the screen would show the new state on a
   // plugin that never changed.
   if (!(upd.data ?? []).length) return NextResponse.json({ ok: false, code: "update_refused", message: "الإضافة ماتغيّرتش — الصلاحية منعت الكتابة." }, { status: 403 });
   return NextResponse.json({ ok: true, id: body.id, enabled: body.enabled });
+}
+
+/**
+ * Deleting a plugin keeps the row.
+ *
+ * `plugin_runs.plugin_id` cascades on delete: a real `delete` takes every run the plugin ever made with
+ * it, and the dashboard then shows a merchant a plugin that never ran. The row is marked `deleted_at`,
+ * the plugin stops appearing and stops running, and the history stays. Adding the same key again brings
+ * the row back with that history.
+ */
+export async function DELETE(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  let body: { id?: string };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, code: "bad_body", message: "الجسم مش JSON." }, { status: 400 });
+  }
+  const id = String(body.id ?? "").trim();
+  if (!id) return NextResponse.json({ ok: false, code: "missing_id", message: "مفيش إضافة محددة." }, { status: 400 });
+
+  const sb = client(token);
+  const marked = await sb
+    .from("plugins")
+    .update({ deleted_at: new Date().toISOString(), enabled: false, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("deleted_at", null)
+    .select("id");
+  if (marked.error) return NextResponse.json({ ok: false, code: "delete_failed", message: humanWriteError(marked.error, "الإضافة ماتشالتش — جرّب تاني.") }, { status: 400 });
+  if (!(marked.data ?? []).length) {
+    return NextResponse.json({ ok: false, code: "delete_refused", message: "الإضافة ماتشالتش — إما مش موجودة أو الصلاحية منعت." }, { status: 403 });
+  }
+  // Read back: a policy that refuses comes back as zero rows and no error, and «اتشالت» has to be the
+  // database's answer, not this handler's hope.
+  const after = await sb.from("plugins").select("id,deleted_at").eq("id", id).maybeSingle();
+  const row = after.data as { id: string; deleted_at: string | null } | null;
+  if (!row || !row.deleted_at) {
+    return NextResponse.json({ ok: false, code: "delete_refused", message: "الإضافة لسه موجودة — المحاولة ماتمّتش." }, { status: 409 });
+  }
+  return NextResponse.json({ ok: true, id, deleted: true });
 }
