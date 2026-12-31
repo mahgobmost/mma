@@ -37,8 +37,8 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/tracking", "/kpi", "/ceo", "/experiments", "/report"],
-  "/settings": ["/settings", "/team", "/security", "/taxes", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
+  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
 // A tab is a screen the merchant works in. Everything a stage owns but is not in this list is an
