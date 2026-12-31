@@ -3,7 +3,7 @@
 // prints as free shipping. Nothing here invents a price.
 import { GOVERNORATES } from "./governorates";
 
-export type ShippingRow = { governorate: string; price: number };
+export type ShippingRow = { governorate: string; price: number; is_free?: boolean | null };
 
 /** A rate as a usable number: finite and never negative. Anything else counts as zero. */
 export function rateValue(value: unknown): number {
@@ -26,7 +26,9 @@ export function rateMap(rows: ShippingRow[] | null | undefined): Record<string, 
   for (const row of rows ?? []) {
     if (!row || typeof row.governorate !== "string") continue;
     const price = rateValue(row.price);
-    if (price <= 0) continue;
+    // Zero is kept only when the merchant ticked «مجاني»: the number alone cannot tell free delivery from
+    // a governorate she never priced, and reading the second as the first gave away the shipping.
+    if (price <= 0 && row.is_free !== true) continue;
     out[row.governorate] = price;
   }
   return out;
@@ -68,7 +70,7 @@ export async function liveRates(
     // A database without the function falls through to the table read below.
   }
   try {
-    const read = await reader.from("shipping_rates").select("governorate,price").eq("workspace_id", workspaceId);
+    const read = await reader.from("shipping_rates").select("governorate,price,is_free").eq("workspace_id", workspaceId);
     if (!read.error && Array.isArray(read.data) && read.data.length) return rateMap(read.data as ShippingRow[]);
   } catch {
     // A reader without the table or the permission falls through to the page's copy.

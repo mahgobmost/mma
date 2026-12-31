@@ -28,6 +28,9 @@ function Settings() {
   const [values, setValues] = useState<Record<string, string>>({});
   // One price per governorate, as typed. Empty means zero, which the storefront prints as free.
   const [ship, setShip] = useState<Record<string, string>>({});
+  // «مجاني» is its own answer, not a zero in the box: a stored zero that was never ticked here is a
+  // governorate the shop does not deliver to, and it loads as an empty box.
+  const [free, setFree] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,13 +51,23 @@ function Settings() {
     }
     setValues(map);
 
-    const { data: rates, error: rateErr } = await sb.from("shipping_rates").select("governorate,price").eq("workspace_id", activeId);
+    const { data: rates, error: rateErr } = await sb.from("shipping_rates").select("governorate,price,is_free").eq("workspace_id", activeId);
     if (rateErr) setError(humanError(rateErr));
     const shipMap: Record<string, string> = {};
+    const freeMap: Record<string, boolean> = {};
     for (const row of (rates ?? []) as ShippingRow[]) {
-      if (row?.governorate) shipMap[row.governorate] = String(rateValue(row.price));
+      if (!row?.governorate) continue;
+      if (row.is_free === true) {
+        freeMap[row.governorate] = true;
+        shipMap[row.governorate] = "";
+        continue;
+      }
+      const price = rateValue(row.price);
+      // A zero nobody ticked is «we do not deliver there», so the box stays empty.
+      shipMap[row.governorate] = price > 0 ? String(price) : "";
     }
     setShip(shipMap);
+    setFree(freeMap);
     setLoading(false);
   }, []);
 
@@ -85,11 +98,12 @@ function Settings() {
     }
     // An empty box is «مفيش سعر» for a governorate the shop does not ship to, and a typed zero is free
     // shipping. Storing both as 0 charged free delivery to every place the merchant left blank.
-    const cleared = GOVERNORATES.filter((governorate) => (ship[governorate] ?? "").trim() === "");
+    const cleared = GOVERNORATES.filter((governorate) => !free[governorate] && (ship[governorate] ?? "").trim() === "");
     const rows = GOVERNORATES.filter((governorate) => !cleared.includes(governorate)).map((governorate) => ({
       workspace_id: workspaceId,
       governorate,
-      price: rateValue(ship[governorate]),
+      price: free[governorate] ? 0 : rateValue(ship[governorate]),
+      is_free: free[governorate] === true,
       updated_at: new Date().toISOString(),
     }));
     if (rows.length) {
@@ -150,22 +164,34 @@ function Settings() {
 
             <Card
               title="الشحن لكل محافظة"
-              description="السعر اللي بيتحسب على الأوردر حسب محافظة العميل. صفر معناها شحن مجاني، وتظهر كده في اللاندنج. الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة."
+              description="السعر اللي بيتحسب على الأوردر حسب محافظة العميل. علّم «مجاني» لو بتشحن للمحافظة دي ببلاش. الأوردر بيحسب: سعر الباقة × الكمية + شحن المحافظة."
             >
               <div style={{ display: "grid", gap: "var(--space-4)" }}>
                 <Banner tone="info">
-                  الأسعار دي بتوصل للمتجر على طول بعد الحفظ — مفيش خطوة نشر مخفية. سيب الخانة فاضية يعني «مفيش سعر» لمحافظة مش بتتشحن.
+                  الأسعار دي بتوصل للمتجر على طول بعد الحفظ — مفيش خطوة نشر مخفية. سيب الخانة فاضية يعني «مش بنوصّل» للمحافظة دي، وعلّم «مجاني» لو بتشحن لها ببلاش.
                 </Banner>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-3)" }}>
                   {GOVERNORATES.map((governorate) => (
-                    <Input
-                      key={governorate}
-                      label={governorate}
-                      value={ship[governorate] ?? ""}
-                      placeholder="—"
-                      onChange={(next) => setShip({ ...ship, [governorate]: next })}
-                      inputMode="numeric"
-                    />
+                    <div key={governorate} style={{ display: "grid", gap: 6, alignContent: "start" }}>
+                      <Input
+                        label={governorate}
+                        value={free[governorate] ? "مجاني" : ship[governorate] ?? ""}
+                        placeholder="—"
+                        onChange={(next) => {
+                          if (free[governorate]) return;
+                          setShip({ ...ship, [governorate]: next });
+                        }}
+                        inputMode="numeric"
+                      />
+                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                        <input
+                          type="checkbox"
+                          checked={free[governorate] === true}
+                          onChange={(event) => setFree({ ...free, [governorate]: event.target.checked })}
+                        />
+                        شحن مجاني
+                      </label>
+                    </div>
                   ))}
                 </div>
               </div>
