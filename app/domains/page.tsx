@@ -7,7 +7,7 @@
 // shop proves itself, this screen only reports what the internet says.
 import { useCallback, useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -32,6 +32,9 @@ export default function DomainsPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  // Removing a domain is one row and no undo: the shop goes back to its workers.dev address the moment
+  // the row is gone. It asks first, and says so afterwards.
+  const [removing, setRemoving] = useState<Row | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
@@ -156,7 +159,7 @@ export default function DomainsPage() {
       setNote({ tone: "error", text: humanWriteError(write.error) });
       return;
     }
-    setNote({ tone: "success", text: `اتشال ${row.domain}.` });
+    setNote({ tone: "success", text: `الدومين ${row.domain} اتشال — تقدر تضيفه تاني في أي وقت.` });
     void load();
   };
 
@@ -206,7 +209,7 @@ export default function DomainsPage() {
                       ) : null}
                       <span style={{ marginInlineStart: "auto", display: "flex", gap: 6 }}>
                         <Button kind="tertiary" size="sm" loading={busy === row.id} onClick={() => void check(row)}>تحقق</Button>
-                        <Button kind="tertiary" size="sm" onClick={() => void remove(row)}>شيل</Button>
+                        <Button kind="tertiary" size="sm" onClick={() => setRemoving(row)}>شيل</Button>
                       </span>
                     </div>
                     <code style={{ fontSize: 12, color: "var(--text-secondary)", background: "var(--surface-sunken)", padding: "6px 8px", borderRadius: 8, direction: "ltr" }}>
@@ -219,6 +222,31 @@ export default function DomainsPage() {
           )}
         </div>
       ) : null}
+      <Modal
+        open={removing !== null}
+        title="شيل الدومين"
+        onClose={() => setRemoving(null)}
+        footer={
+          <>
+            <Button kind="secondary" onClick={() => setRemoving(null)}>رجوع</Button>
+            <Button
+              kind="destructive"
+              loading={removing !== null && busy === removing.id}
+              onClick={() => {
+                const row = removing;
+                setRemoving(null);
+                if (row) void remove(row);
+              }}
+            >
+              أيوه، شيله
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
+          {`«${removing?.domain ?? ""}» هيتشال من المتجر، واللينك هيرجع لعنوان المتجر الافتراضي. تقدر تضيفه تاني في أي وقت — بس هتحتاج تعمل سجل CNAME من جديد وتتحقق منه.`}
+        </p>
+      </Modal>
     </Shell>
   );
 }

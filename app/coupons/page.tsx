@@ -278,7 +278,7 @@ export default function CouponsPage() {
       </div>
           <Modal
         open={removing !== null}
-        title="حذف الكوبون"
+        title={removing && removing.uses_count > 0 ? "إيقاف الكوبون" : "حذف الكوبون"}
         onClose={() => setRemoving(null)}
         footer={
           <>
@@ -290,10 +290,12 @@ export default function CouponsPage() {
                 setRemoving(null);
                 if (!row) return;
                 // A coupon that was already used is not deleted: its redemptions point at it, and the
-                // report of what was discounted would lose the code it names. Switching it off is the
-                // honest action there.
+                // report of what was discounted would lose the code it names. The dialog says that, so
+                // the button does that — a red «امسحيه» under a sentence saying it will not be deleted
+                // was the screen arguing with itself.
                 if (row.uses_count > 0) {
-                  setNote(`«${row.code}» اتستخدم ${row.uses_count} مرة — مينفعش يتمسح. وقّفيه بدل الحذف.`);
+                  await toggle(row);
+                  setNote(`«${row.code}» اتوقف — مش هيقبل استخدام جديد، وسجل استخداماته القديمة فضل زي ما هو.`);
                   return;
                 }
                 const del = await supabase().from("coupons").delete().eq("id", row.id).select("id");
@@ -303,7 +305,7 @@ export default function CouponsPage() {
                 await load();
               }}
             >
-              أيوه، امسحيه
+              {removing && removing.uses_count > 0 ? "أيوه، وقّفيه" : "أيوه، امسحيه"}
             </Button>
           </>
         }
