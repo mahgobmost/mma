@@ -1,0 +1,131 @@
+// The service key must never become a way around RLS.
+//
+// `publicReader()` reads with the service key, and the service key does exactly what the request says.
+// So a route that takes a workspace from the request — a query string, a body field, a cookie — has to
+// prove the caller belongs to that workspace first (`lib/api/workspace-guard`). The studio routes do.
+// The storefront routes do not need to, because the workspace they read is the one a database row
+// names, never one the caller named.
+//
+// This test fails the build when a file starts using `publicReader()` without the guard and without
+// being listed below. Adding a file to the list is a decision with a written reason, and the list is
+// checked for stale entries, so it cannot quietly grow into a habit.
+
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+
+/** Files that may use `publicReader()` without the workspace guard, and why. */
+const PUBLIC_BY_DESIGN: Record<string, string> = {
+  "lib/landing/public-reader.ts": "the service-key client itself",
+  "lib/store/page.ts": "helper for the public storefront; the workspace comes from the page row it read",
+  "app/api/health/sitemap/route.ts": "health check: counts pages, returns no caller data",
+  "app/api/landing/order/route.ts": "public storefront order: workspace comes from the landing page row",
+  "app/api/store/order/route.ts": "public storefront order: slug -> landing page row -> workspace",
+  "app/api/store/cart-order/route.ts": "public storefront cart order: same rule as the order route",
+  "app/api/store/cart/route.ts": "public storefront cart: same rule",
+  "app/api/store/review/route.ts": "public storefront review: same rule",
+  "app/api/store/track/route.ts": "public order tracking: slug -> landing page row -> workspace",
+  "app/l/[id]/route.ts": "public landing page by id or slug; serves published HTML only",
+  "app/sitemap.ts": "public sitemap: published pages only",
+  "app/s/metadata.ts": "store page metadata; the slug decides the store",
+  "app/s/pixels.ts": "store pixel config; the slug decides the store",
+  "app/s/collections.ts": "store collections; the slug decides the store",
+  "app/s/[slug]/page.tsx": "store page; the slug decides the store",
+  "app/s/[slug]/cart/page.tsx": "store cart page; the slug decides the store",
+  "app/s/[slug]/checkout/page.tsx": "store checkout page; the slug decides the store",
+  "app/s/[slug]/collection/[name]/page.tsx": "store collection page; the slug decides the store",
+  "app/s/[slug]/orders/page.tsx": "store order lookup; the slug decides the store",
+  "app/s/[slug]/p/[id]/page.tsx": "store product page; the slug decides the store",
+  "app/s/[slug]/pages/[key]/page.tsx": "store content page; the slug decides the store",
+  "app/s/[slug]/search/page.tsx": "store search page; the slug decides the store",
+  "app/s/[slug]/thanks/[id]/page.tsx": "store thank-you page; the slug decides the store",
+};
+
+/** Files that may read the service key straight from the environment. */
+const SERVICE_KEY_READERS = new Set<string>([
+  "lib/landing/public-reader.ts",
+  "lib/exports/store.ts",
+]);
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    if (entry === "node_modules" || entry.startsWith(".")) continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      walk(full, out);
+      continue;
+    }
+    if (!/\.(ts|tsx)$/.test(entry)) continue;
+    if (/\.test\.(ts|tsx)$/.test(entry)) continue;
+    out.push(full);
+  }
+  return out;
+}
+
+function sources(): { rel: string; text: string }[] {
+  return ["app", "lib"]
+    .map((dir) => join(ROOT, dir))
+    .flatMap((dir) => {
+      try {
+        return walk(dir);
+      } catch {
+        return [];
+      }
+    })
+    .map((full) => ({ rel: full.slice(ROOT.length + 1).split("\\").join("/"), text: readFileSync(full, "utf8") }));
+}
+
+const USES_PUBLIC_READER = /\bpublicReader\s*\(/;
+const IMPORTS_GUARD = /from\s+["'][^"']*workspace-guard["']/;
+const CALLS_OWNS_WORKSPACE = /\bownsWorkspace\s*\(/;
+
+describe("the service key stays behind the workspace guard", () => {
+  const files = sources();
+
+  it("finds the app and the library at all", () => {
+    // A walk that finds nothing would pass every check below for the wrong reason.
+    expect(files.length).toBeGreaterThan(50);
+  });
+
+  it("every file using publicReader() either checks ownership or is listed as public", () => {
+    const offenders = files
+      .filter((file) => USES_PUBLIC_READER.test(file.text))
+      .filter((file) => !IMPORTS_GUARD.test(file.text))
+      .filter((file) => !(file.rel in PUBLIC_BY_DESIGN))
+      .map((file) => file.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("a file that imports the guard actually calls it", () => {
+    const imported = files.filter((file) => IMPORTS_GUARD.test(file.text) && USES_PUBLIC_READER.test(file.text));
+    expect(imported.length).toBeGreaterThan(0);
+    const notCalled = imported.filter((file) => !CALLS_OWNS_WORKSPACE.test(file.text)).map((file) => file.rel);
+    expect(notCalled).toEqual([]);
+  });
+
+  it("the public list has no stale entries", () => {
+    const byPath = new Map(files.map((file) => [file.rel, file.text]));
+    const stale = Object.keys(PUBLIC_BY_DESIGN).filter((rel) => {
+      const text = byPath.get(rel);
+      return !text || !USES_PUBLIC_READER.test(text);
+    });
+    expect(stale).toEqual([]);
+  });
+
+  it("the public list carries a reason for every entry", () => {
+    const empty = Object.entries(PUBLIC_BY_DESIGN)
+      .filter(([, reason]) => !reason.trim())
+      .map(([rel]) => rel);
+    expect(empty).toEqual([]);
+  });
+
+  it("only the named files read the service key from the environment", () => {
+    const readers = files
+      .filter((file) => /SUPABASE_SERVICE_KEY\s*\?\?/.test(file.text))
+      .map((file) => file.rel)
+      .filter((rel) => !SERVICE_KEY_READERS.has(rel));
+    expect(readers).toEqual([]);
+  });
+});
