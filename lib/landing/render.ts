@@ -27,8 +27,8 @@ export const SLOTS: Slot[] = [
   { key: "offer", section: "offer", label: "العرض", question: "إيه العرض اللي في الصفحة بالظبط؟", maxChars: 160, required: true },
   { key: "price", section: "offer", label: "السعر", question: "السعر كام؟", maxChars: 40, required: true },
   { key: "guarantee", section: "guarantee", label: "الضمان", question: "إيه الضمان أو سياسة الاسترجاع؟", maxChars: 160, required: true },
-  { key: "faq_1", section: "faq", label: "سؤال شائع 1", question: "إيه أكتر سؤال بيتسأل؟ وإجابته؟", maxChars: 200, required: false },
-  { key: "faq_2", section: "faq", label: "سؤال شائع 2", question: "إيه تاني أكتر سؤال؟", maxChars: 200, required: false },
+  { key: "faq_1", section: "faq", label: "سؤال شائع ١", question: "إيه أكتر سؤال بيتسأل؟ وإجابته؟", maxChars: 200, required: false },
+  { key: "faq_2", section: "faq", label: "سؤال شائع ٢", question: "إيه تاني أكتر سؤال؟", maxChars: 200, required: false },
   { key: "cta", section: "cta", label: "زر الشراء", question: "إيه الكلام اللي على الزرار؟", maxChars: 40, required: true },
 ];
 
@@ -159,7 +159,7 @@ export function renderLanding(slots: Record<string, string>, facts: LandingFacts
       `<h1>${escapeHtml(slots.headline ?? "")}</h1>`,
       slots.subhead ? `<p class="sub">${escapeHtml(slots.subhead)}</p>` : "",
       button(),
-      `<ul class="badges"><li>الدفع عند الاستلام</li><li>ضمان سنة</li><li>استرجاع 14 يوم</li></ul>`,
+      `<ul class="badges"><li>الدفع عند الاستلام</li><li>ضمان سنة</li><li>استرجاع ١٤ يوم</li></ul>`,
     ].join("")));
   }
 
@@ -187,7 +187,7 @@ export function renderLanding(slots: Record<string, string>, facts: LandingFacts
   }
   if (guarantee.length) parts.push(section("guarantee", `<p>${escapeHtml(slots.guarantee ?? "")}</p>${button()}`));
 
-  parts.push(`<footer class="foot">${ctaSlot.length ? button(true) : ""}<p class="small">${brand} · الدفع عند الاستلام · استرجاع خلال 14 يوم</p></footer>`);
+  parts.push(`<footer class="foot">${ctaSlot.length ? button(true) : ""}<p class="small">${brand} · الدفع عند الاستلام · استرجاع خلال ١٤ يوم</p></footer>`);
   parts.push("</body></html>");
 
   const questions = missing.filter((m) => m.required || m.key.startsWith("benefit") || m.key.startsWith("faq")).map((m) => `${m.label}: ${m.question}`);

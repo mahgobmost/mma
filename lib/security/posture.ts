@@ -26,7 +26,7 @@ export const CONTROLS: Control[] = [
     control: "عزل المستأجرين على مستوى الصفوف",
     where: "supabase/migrations/*.sql",
     status: "enforced",
-    note: "كل جدول من الـ56 بيفعّل RLS في نفس الميجريشن اللي بيعمله، وسياساته على عضوية الـworkspace أو صلاحية المنظمة. التست بيفشل لو جدول جديد نسي.",
+    note: "كل جدول من الـ٥٦ بيفعّل RLS في نفس الميجريشن اللي بيعمله، وسياساته على عضوية الـworkspace أو صلاحية المنظمة. التست بيفشل لو جدول جديد نسي.",
   },
   {
     key: "caller_token",
@@ -54,7 +54,7 @@ export const CONTROLS: Control[] = [
     control: "الـcron محمي بسر ومقارنة ثابتة الوقت",
     where: "lib/gateway/cron-auth.ts · app/api/jobs/tick · app/api/schedules/tick",
     status: "enforced",
-    note: "الـcron بيشتغل كل 5 دقايق ومبيعدّيش غير بالسر: مقارنة ثابتة الوقت، والمسار بيرفض لو CRON_ENABLED مش on أو CRON_SECRET ناقص. الطلب بيقرا بمفتاح الخدمة لأن الـtick بيشتغل على كل المساحات.",
+    note: "الـcron بيشتغل كل ٥ دقايق ومبيعدّيش غير بالسر: مقارنة ثابتة الوقت، والمسار بيرفض لو CRON_ENABLED مش on أو CRON_SECRET ناقص. الطلب بيقرا بمفتاح الخدمة لأن الـtick بيشتغل على كل المساحات.",
   },
   {
     key: "webhooks_hmac",

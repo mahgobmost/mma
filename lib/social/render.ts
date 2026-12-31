@@ -50,7 +50,7 @@ export type PostCheck = {
 
 const TAGS: Tag[] = ["FACT", "INFERENCE", "ASSUMPTION"];
 /** A number the owner did not give is an invented number, whatever it looks like. */
-const DIGITS = /[0-90-9]/;
+const DIGITS = /[0-9٠-٩]/;
 /** The owner's rule: the engagement rate never appears in any output. */
 const ENGAGEMENT = /(معد[ّ]?ل التفاعل|نسبة التفاعل|engagement rate)/i;
 
@@ -103,7 +103,7 @@ export function checkPosts(input: unknown, options: { bannedWords?: string[] } =
     if (!tag) reasons.push("untagged: البوست لازم يتعلّم FACT أو INFERENCE أو ASSUMPTION.");
     if (tag === "FACT" && !source) reasons.push("fact_without_source: FACT من غير مصدر = تخمين مكتوب بثقة.");
     if (tag === "ASSUMPTION" && !(Number.isFinite(confidence) && confidence >= 0 && confidence <= 100)) {
-      reasons.push("assumption_without_confidence: ASSUMPTION لازم معاه ثقة من 0 لـ100.");
+      reasons.push("assumption_without_confidence: ASSUMPTION لازم معاه ثقة من ٠ لـ١٠٠.");
     }
 
     const copy = joinText(hook, body, cta, hashtags);

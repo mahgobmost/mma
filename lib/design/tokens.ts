@@ -85,9 +85,9 @@ export type StateRule = { state: string; rule: string };
 /** Every control answers these. A control that shows nothing on one of them is a control nobody trusts. */
 export const STATES: StateRule[] = [
   { state: "hover", rule: "تغيير في السطح أو الحدود فقط — ممنوع تغيير المقاس، عشان الصف ميرقصش" },
-  { state: "focus", rule: "حلقة `var(--ring)` بسماكة 2px وبإزاحة 2px، وبتظهر بالكيبورد مش بالماوس" },
+  { state: "focus", rule: "حلقة `var(--ring)` بسماكة ٢px وبإزاحة ٢px، وبتظهر بالكيبورد مش بالماوس" },
   { state: "active", rule: "السطح يغمق درجة واحدة، من غير ظل جديد" },
-  { state: "disabled", rule: "شفافية 50٪ ومؤشر ممنوع، والنص بيفضل مقروء" },
+  { state: "disabled", rule: "شفافية ٥٠٪ ومؤشر ممنوع، والنص بيفضل مقروء" },
   { state: "loading", rule: "النص بيفضل مكانه والحركة جوه الزرار — ممنوع الزرار يختفي أو الصفحة تنط" },
   { state: "empty", rule: "بتقول إيه الناقص وإيه اللي يتعمل، مش «مفيش بيانات» وبس" },
   { state: "error", rule: "بتقول السبب بكود ورسالة، وبتفضل على الشاشة لحد ما تتحل — مش توست بيطير" },
@@ -102,8 +102,8 @@ export const RULES: string[] = [
   "الجدول بيتقفل على عرض الشاشة، والخلية الطويلة بتلتف بدل ما تخرج برّه.",
   "حالة الصفحة لازم تتغطى: تحميل · فاضي · خطأ · داتا. الأربعة، مش واحدة.",
   "الأيقونة لوحدها مش زر: لازم ليها نص أو `aria-label`.",
-  "التباين 4.5:1 على الأقل للنص العادي — `lib/design/contrast.test.ts` هو الحكم.",
-  "الحركة 120–260 مللي، وبتحترم `prefers-reduced-motion`.",
+  "التباين ٤.٥:١ على الأقل للنص العادي — `lib/design/contrast.test.ts` هو الحكم.",
+  "الحركة ١٢٠–٢٦٠ مللي، وبتحترم `prefers-reduced-motion`.",
   "ممنوع تدرّج أو صورة خلفية ورا نص. الخلفية لون دور.",
 ];
 

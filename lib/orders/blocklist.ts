@@ -38,7 +38,7 @@ export function isValidMobile(raw: string | null | undefined): boolean {
   return /^01[0-9]{9}$/.test(digits);
 }
 
-export const MOBILE_HINT = "اكتبي رقم موبايل صح (11 رقم يبدأ بـ01).";
+export const MOBILE_HINT = "اكتبي رقم موبايل صح (١١ رقم يبدأ بـ01).";
 
 export type CustomerFlags = { blocked: boolean; spam: boolean };
 

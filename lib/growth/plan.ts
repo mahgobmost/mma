@@ -47,7 +47,7 @@ export function planExperiment(input: PlanInput): Plan {
   const lift = (input.baselinePercent * (input.minimumLiftPercent / 100)) / 100;
 
   if (!Number.isFinite(input.baselinePercent) || input.baselinePercent <= 0 || input.baselinePercent >= 100) {
-    problems.push({ code: "bad_baseline", message: "المعدل الحالي لازم يكون بين 0 و100 (مش صفر ولا 100)" });
+    problems.push({ code: "bad_baseline", message: "المعدل الحالي لازم يكون بين ٠ و١٠٠ (مش صفر ولا ١٠٠)" });
   }
   if (!Number.isFinite(input.minimumLiftPercent) || input.minimumLiftPercent <= 0) {
     problems.push({ code: "bad_lift", message: "أقل فرق يستاهل القياس لازم يكون أكبر من صفر" });
@@ -71,7 +71,7 @@ export function planExperiment(input: PlanInput): Plan {
   if (usable && days !== null && days > 60) {
     problems.push({
       code: "too_long",
-      message: `الخطة محتاجة ${days} يوم — أطول من 60، فالأحسن تختبر فرق أكبر أو تجيب ترافيك أكتر`,
+      message: `الخطة محتاجة ${days} يوم — أطول من ٦٠، فالأحسن تختبر فرق أكبر أو تجيب ترافيك أكتر`,
     });
   }
 

@@ -294,7 +294,7 @@ export function platformGuidance(channel: string | undefined, overridesJson?: st
   const lines: string[] = [];
   const format = merged.formats?.[0];
   if (format) {
-    lines.push(`صيغة ${format.format}: الطول ${format.optimal_length} · أول 3 ثواني: ${format.first_3_seconds} · البنية: ${format.structure}`);
+    lines.push(`صيغة ${format.format}: الطول ${format.optimal_length} · أول ٣ ثواني: ${format.first_3_seconds} · البنية: ${format.structure}`);
   }
   const asText = (v: unknown): string => (Array.isArray(v) ? v.join(" · ") : typeof v === "string" ? v : "");
   const style = asText(merged.writing_style);

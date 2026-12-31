@@ -43,7 +43,7 @@ export function lineTotal(
     return { ok: false, code: "price_unknown", message: "المنتج ده مش ليه سعر مسجّل، فمش هينفع يتطلب." };
   }
   const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 0;
-  if (qty < 1 || qty > 99) return { ok: false, code: "bad_quantity", message: "الكمية لازم تكون بين 1 و99." };
+  if (qty < 1 || qty > 99) return { ok: false, code: "bad_quantity", message: "الكمية لازم تكون بين ١ و٩٩." };
   const key = governorate.trim();
   if (!key) return { ok: false, code: "missing_governorate", message: "اختاري المحافظة عشان الشحن يتحسب." };
   const shipping = rates[key];

@@ -195,7 +195,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
     <h1>${esc(copy.headline)}</h1>
     <p class="sub">${esc(copy.subhead)}</p>
     <div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span><span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>${off ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>
-    ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من 5 · ${facts.rating.count} تقييمات على المتجر</div>` : ""}
+    ${facts.rating ? `<div class="rating">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</div>` : ""}
     <a class="btn" href="#order">${cta(1)}</a>
     <p class="trustline">${esc(facts.trust.slice(0, 3).join(" · "))}</p>
   </div>
@@ -225,7 +225,7 @@ details.faq p{margin:8px 0 0;color:var(--muted);font-size:14px}
   ${facts.inBox.length ? `<p class="trustline"><strong>اللي في العلبة:</strong> ${esc(facts.inBox.join(" · "))}</p>` : ""}
 </section>
 
-${variants.proof === "quote" ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? copy.headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من 5 · ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>` : ""}
+${variants.proof === "quote" ? `<section><h2>أكتر حاجة بتتقال</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(copy.benefits[0] ?? copy.headline)}»</div>${facts.rating ? `<p class="trustline">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</p>` : ""}</section>` : ""}
 ${facts.rating && variants.proof === "rating" ? `<section>
   <h2>تقييمات المتجر</h2>
   <div class="card reviews">
@@ -319,7 +319,7 @@ ${variants.cta === "sticky" ? `<div class="sticky" id="sticky">` : `<div class="
         form.innerHTML = '<div style="text-align:center;padding:10px 0">'
           + '<h2 style="margin:0 0 6px">وصلنا طلبك ✅</h2>'
           + '<p style="margin:0 0 4px">رقم الطلب: <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p>'
-          + '<p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال 2-4 أيام، والدفع عند الاستلام.</p>'
+          + '<p class="trustline">هنكلمك على ' + data.phone + ' لتأكيد العنوان. بعد التأكيد بيوصلك خلال ٢-٤ أيام، والدفع عند الاستلام.</p>'
           + '</div>';
         sticky.classList.remove("show");
       } else {

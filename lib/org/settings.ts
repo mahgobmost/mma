@@ -43,7 +43,7 @@ export function settingsProblems(input: Partial<OrgSettings>): Problem[] {
   const budget = input.monthly_token_budget;
   if (budget !== undefined && budget !== null) {
     if (!Number.isFinite(budget) || budget < 0) problems.push({ code: "bad_budget", message: "الميزانية لازم رقم صفر أو أكبر" });
-    if (budget > 0 && budget < 10_000) problems.push({ code: "tiny_budget", message: "ميزانية أقل من 10 آلاف توكِن مش هتشغّل مرحلة" });
+    if (budget > 0 && budget < 10_000) problems.push({ code: "tiny_budget", message: "ميزانية أقل من ١٠ آلاف توكِن مش هتشغّل مرحلة" });
   }
   if (input.tokens_used !== undefined && input.tokens_used !== null && (!Number.isFinite(input.tokens_used) || input.tokens_used < 0)) {
     problems.push({ code: "bad_usage", message: "الاستهلاك لازم رقم صفر أو أكبر" });
