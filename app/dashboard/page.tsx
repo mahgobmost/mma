@@ -61,6 +61,9 @@ type Order = {
 
 const DASH = "—";
 
+/** How many orders this board reads. Hitting the ceiling is printed in the header, not hidden. */
+const ORDERS_MAX = 500;
+
 // Cleanup switches: the screen hides these, the code and the copy stay.
 const SHOW_EMPTY_NOTE = false;
 
@@ -127,7 +130,7 @@ export default function DashboardPage() {
           .eq("workspace_id", workspace.id)
           .gte("created_at", since)
           .order("created_at", { ascending: false })
-          .limit(500);
+          .limit(ORDERS_MAX);
         if (!alive) return;
         if (readError) setError(humanError(readError));
         else {
@@ -287,7 +290,11 @@ export default function DashboardPage() {
       <PageHeader
         eyebrow="الفترة"
         title="نظرة عامة"
-        description="أرقام المتجر في الفترة المختارة، من الأوردرات نفسها."
+        description={
+          (orders?.length ?? 0) >= ORDERS_MAX
+            ? `أرقام المتجر في الفترة المختارة، من أول ${ORDERS_MAX} أوردر — الفترة فيها أكتر، فقصّرها عشان الرقم يبقى كامل.`
+            : "أرقام المتجر في الفترة المختارة، من الأوردرات نفسها."
+        }
         actions={
           <>
             {[7, 30].map((option) => (

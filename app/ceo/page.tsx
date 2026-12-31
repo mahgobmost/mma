@@ -11,6 +11,9 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { buildCeoWidgets, lightSummary, type OrderRow, type StageRow, type Widget } from "@/lib/dashboard/ceo";
+
+/** How many orders the board reads. Hitting the ceiling is said out loud, not hidden. */
+const ORDERS_MAX = 1000;
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -34,6 +37,7 @@ function show(widget: Widget): string {
 function CeoPage() {
   const [projectId, setProjectId] = useState("");
   const [widgets, setWidgets] = useState<Widget[]>([]);
+  const [orderCount, setOrderCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -51,7 +55,7 @@ function CeoPage() {
       return;
     }
     const [orders, experiments, brain, runs, catalog] = await Promise.all([
-      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(1000),
+      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(ORDERS_MAX),
       sb.from("experiments").select("status").limit(200),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500) : Promise.resolve({ data: [], error: null }),
       id ? sb.from("runs").select("id").eq("project_id", id).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: [], error: null }),
@@ -65,6 +69,7 @@ function CeoPage() {
       (runs as { error: { message: string } | null }).error ??
       (catalog as { error: { message: string } | null }).error;
     if (first) setError(humanError(first));
+    setOrderCount(((orders.data ?? []) as unknown[]).length);
     const runIds = ((runs as { data: { id: string }[] | null }).data ?? []).map((r) => r.id);
     const stages = runIds.length
       ? await sb.from("run_stages").select("status").in("run_id", runIds).limit(500)
@@ -107,7 +112,11 @@ function CeoPage() {
           // The same source as the tab: this screen was named «نظرة المدير» in its header and
           // «مؤشرات الإدارة» in the rail, and a second literal is how that happens.
           title={PAGE_LABELS["/ceo"] ?? ""}
-          description="أحد عشر مؤشرًا، وثلاث حالات، وطريق من كل مؤشر لسببه الجذري. المؤشر اللي الداتا مش بتجاوب عليه بيقول كده — مش صفر."
+          description={
+            orderCount >= ORDERS_MAX
+              ? `أحد عشر مؤشرًا، وثلاث حالات، وطريق من كل مؤشر لسببه الجذري — محسوبة على أحدث ${ORDERS_MAX} أوردر، والفترة فيها أكتر.`
+              : "أحد عشر مؤشرًا، وثلاث حالات، وطريق من كل مؤشر لسببه الجذري. المؤشر اللي الداتا مش بتجاوب عليه بيقول كده — مش صفر."
+          }
           actions={
             <>
               {loading ? null : <Badge tone="success">{`${toArabicDigits(String(summary.green))} تمام`}</Badge>}

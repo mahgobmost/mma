@@ -17,6 +17,9 @@ import { money as moneyOf } from "@/lib/money/format";
 
 type OrderRow = CodOrder & { id: string };
 
+/** How many orders this screen reads. Hitting it is printed, not hidden. */
+const ORDERS_MAX = 1000;
+
 function number(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
@@ -96,7 +99,7 @@ function CodPage() {
         .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
-        .limit(1000),
+        .limit(ORDERS_MAX),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
@@ -127,7 +130,9 @@ function CodPage() {
           eyebrow="التشغيل"
           title="الدفع عند الاستلام"
           description="الأوردر مشي إزاي، وتكلفة الباكدج المتسلّم، والمحافظة اللي بتاكل الفلوس. كل رقم من الصفوف أو من البراند برين، والرقم اللي الداتا مش بتدعمه بيتقال سببه — مش صفر."
-          actions={<Badge tone="neutral">آخر 90 يوم</Badge>}
+          actions={
+            <Badge tone="neutral">{orders.length >= ORDERS_MAX ? `آخر 90 يوم · أول ${ORDERS_MAX} أوردر` : "آخر 90 يوم"}</Badge>
+          }
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>

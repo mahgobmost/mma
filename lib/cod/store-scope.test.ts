@@ -35,3 +35,27 @@ describe("a report counts one shop's orders", () => {
     });
   }
 });
+
+/**
+ * A number computed on the first N rows is a floor, and a floor that does not say so reads as the
+ * whole answer. Every screen that reads orders in a window names its ceiling and prints it when the
+ * read hit it — no screen stops at 500 or 1,000 and says nothing.
+ */
+describe("a capped read says it is capped", () => {
+  const CAPPED = [
+    ["app/dashboard/page.tsx", "ORDERS_MAX"],
+    ["app/cod/page.tsx", "ORDERS_MAX"],
+    ["app/ceo/page.tsx", "ORDERS_MAX"],
+    ["app/bi/page.tsx", "ORDERS_MAX"],
+  ] as const;
+
+  for (const [path, constant] of CAPPED) {
+    it(`${path} names its ceiling and prints it`, () => {
+      const text = source(path);
+      expect(text).toContain(`const ${constant} =`);
+      expect(text).toContain(`.limit(${constant})`);
+      // The same constant has to reach the screen, not just the query.
+      expect(text).toMatch(new RegExp(`>= ${constant}`));
+    });
+  }
+});

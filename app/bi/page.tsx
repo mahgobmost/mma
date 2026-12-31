@@ -17,6 +17,8 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 /** How many order lines the product card reads in one go. Hitting the ceiling is reported, not hidden. */
 const LINES_MAX = 5000;
+/** The same for the orders themselves: a number computed on the first thousand says so. */
+const ORDERS_MAX = 1000;
 import { money } from "@/lib/money/format";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
@@ -111,7 +113,7 @@ function BiPage() {
         .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
-        .limit(1000),
+        .limit(ORDERS_MAX),
       id
         ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).in("section_key", ["products", "campaigns"]).limit(100)
         : Promise.resolve({ data: [], error: null }),
@@ -220,7 +222,11 @@ function BiPage() {
             <>
               <div className="kit-tiles">
                 <Tile label="مقاييس متقاسة" value={String(metrics.length - gaps.length)} hint={`من ${metrics.length} في الكتالوج`} tone={gaps.length === 0 ? "ok" : undefined} />
-                <Tile label="أوردرات في الفترة" value={String(orders.length)} hint="آخر 90 يوم" />
+                <Tile
+                  label="أوردرات في الفترة"
+                  value={String(orders.length)}
+                  hint={orders.length >= ORDERS_MAX ? `آخر 90 يوم · أول ${ORDERS_MAX} أوردر` : "آخر 90 يوم"}
+                />
                 {/* Only when the screen was opened on a project. Otherwise this tile said «مش مقروءة»
                     and «?id=<project>» — a query string shown to the merchant as if it were a result. */}
                 {projectId ? (
