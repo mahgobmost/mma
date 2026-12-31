@@ -20,8 +20,40 @@ export function isPolicyKey(value: string): value is PolicyKey {
 /** The store's own words for a policy, when it wrote any, and the standing text otherwise. */
 export function policyText(key: PolicyKey, written: Record<string, unknown> | null | undefined, brand: string, returnsDays?: number | null): string {
   const own = written?.[key];
-  if (typeof own === "string" && own.trim().length > 0) return own.trim();
+  if (typeof own === "string" && own.trim().length > 0) {
+    // A returns policy the merchant wrote (or one our own earlier template wrote into her row) can carry a
+    // number of its own. Two promises on one shop is worse than none: the setting wins, the hand-typed number
+    // is replaced by it, and with no setting the sentence that promises a window comes out.
+    return key === "returns" ? windowInOwnWords(own.trim(), returnsDays) : own.trim();
+  }
   return DEFAULT_POLICIES(brand, returnsDays)[key].body;
+}
+
+/** Every spelling of a day count in one policy line: `14 يوم`, `١٤ يوم`, `14 يوماً`. */
+const DAY_COUNT = /(\d+|[٠-٩]+)\s*يوم/g;
+
+/**
+ * One window, from the setting.
+ *
+ * The stored text may say «خلال ١٤ يوم» while the shop's setting says 30 — the customer reads two different
+ * promises on the same store. With a setting, every day count becomes that number, in Latin digits like every
+ * other number in the shop. Without one, the sentence that promised a window is removed rather than guessed at.
+ */
+export function windowInOwnWords(text: string, returnsDays?: number | null): string {
+  const days = typeof returnsDays === "number" && Number.isFinite(returnsDays) && returnsDays > 0 ? Math.round(returnsDays) : null;
+  const paragraphs = text.split(/\n{2,}/);
+  const kept = paragraphs
+    .map((paragraph) => {
+      if (!DAY_COUNT.test(paragraph)) {
+        DAY_COUNT.lastIndex = 0;
+        return paragraph;
+      }
+      DAY_COUNT.lastIndex = 0;
+      if (days === null) return "";
+      return paragraph.replace(DAY_COUNT, `${days} يوم`);
+    })
+    .filter((paragraph) => paragraph.trim().length > 0);
+  return kept.join("\n\n");
 }
 
 export function policyTitle(key: PolicyKey): string {

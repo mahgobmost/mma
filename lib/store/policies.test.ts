@@ -42,3 +42,24 @@ describe("store policies", () => {
     expect(isPolicyKey("refunds")).toBe(false);
   });
 });
+
+describe("وعد واحد للاسترجاع", () => {
+  const written = { returns: "بنقبل الاسترجاع خلال ١٤ يوم من الاستلام.\n\nلو وصلك تالف، كلّمنا." };
+
+  it("النص المكتوب بياخد مدة الإعداد، مش رقمه", () => {
+    // A shop whose setting says 30 and whose page says 14 is promising two different things.
+    expect(policyText("returns", written, "متجري", 30)).toContain("30 يوم");
+    expect(policyText("returns", written, "متجري", 30)).not.toMatch(/١٤/);
+  });
+
+  it("من غير مدة، الجملة اللي بتوعد بمدة بتتشال", () => {
+    const text = policyText("returns", written, "متجري", null);
+    expect(text).not.toMatch(/يوم/);
+    // What the merchant said that is not a window stays.
+    expect(text).toContain("لو وصلك تالف");
+  });
+
+  it("الرقم لاتيني زي باقي المتجر", () => {
+    expect(policyText("returns", { returns: "استرجاع خلال ١٤ يوم." }, "متجري", 14)).toBe("استرجاع خلال 14 يوم.");
+  });
+});
