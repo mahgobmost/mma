@@ -40,7 +40,7 @@ function Landing() {
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
-    if (!projectId) { setError("اللينك ناقص — لازم يكون فيه ?id=<المشروع>."); return; }
+    if (!projectId) { setError("اختاري المشروع الأول — الصفحة بتتبني لمنتج واحد."); return; }
     const { data, error: readError } = await supabase()
       .from("landing_pages")
       .select("id,campaign_promise,headline,subheadline,body,promise_match,violations,conflicts,created_at")
@@ -94,8 +94,9 @@ function Landing() {
             <Button onClick={build} disabled={busy} loading={busy}>
               {busy ? "بيبني…" : "ابني اللاندنج من الكامبين"}
             </Button>
-            <Link href={`/studio/?id=${projectId}`} style={quietLink}>
-              ابنِ الصفحة في الإديتور
+            {/* The editor lives on the pages screen now, and it opens on a page id — not on a project. */}
+            <Link href="/pages" style={quietLink}>
+              ابنِ الصفحة في المحرر
             </Link>
           </>
         }
@@ -121,12 +122,7 @@ function Landing() {
             <EmptyState
               art="generic"
               title="مفيش صفحة متخزنة للمشروع ده لسه"
-              description="البناء من الكامبين محتاج موديل متظبط. الإديتور بيبني الصفحة من حقائق تكتبها بنفسك، من غير موديل."
-              action={
-                <Link href={`/studio/?id=${projectId}`} style={quietLink}>
-                  افتح الإديتور
-                </Link>
-              }
+              description="الصفحة بتتبني من حقائق المنتج اللي كتبتيها في البراند برين. زرار «ابنِ الصفحة في المحرر» فوق بياخدك للمحرر."
             />
           </Card>
         ) : (
@@ -173,7 +169,7 @@ function Landing() {
                   style={{ width: "100%", height: 620, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "#fff" }}
                 />
               ) : (
-                <EmptyState art="generic" title="الصفحة مبنية من غير HTML" description="افتح الإديتور وابنيها من حقائق مكتوبة." />
+                <EmptyState art="generic" title="الصفحة مبنية من غير HTML" description="افتحي المحرر من «الصفحات» وابنيها من الحقائق." />
               )}
               {(row.body?.omitted ?? []).length > 0 ? (
                 <p style={{ marginTop: 10, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>

@@ -131,7 +131,7 @@ function AssetsPage() {
               <StatTile label="مخرجات مراحل" value={toArabicDigits(String(counts.outputs))} />
               <StatTile label="تشغيلات" value={toArabicDigits(String(counts.runs))} />
               <StatTile label="نسخ البراند برين" value={toArabicDigits(String(counts.brainVersions))} />
-              <StatTile label="نسخ برومتات الوكلاء" value={toArabicDigits(String(counts.agentVersions))} />
+
             </div>
           </Card>
 
