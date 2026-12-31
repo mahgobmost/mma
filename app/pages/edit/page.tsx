@@ -600,9 +600,8 @@ export default function StudioPage() {
   // Which field the merchant picked in a drawer. Kept in the session on purpose: the words on the page
   // are the source of truth, so a reload makes every filled field hers, which is the safe way round.
   // (`copyFrom` — which suggestion each field's words started as — was written on every pick and read
-  // nowhere: the drawer inserts at the caret through `insertCopy`, and the replace-an-untouched-pick
-  // rule lives in `applySuggestion`, which nothing in the app calls. The state is gone; the finding is
-  // in the report.)
+  // nowhere. The drawer inserts at the caret through `insertCopy`; there is no replace rule left to
+  // feed, so the state is gone.)
   const [copyField, setCopyField] = useState<Record<string, string>>({});
   // The words she saved for herself, per section, and the section the save block is pointing at.
   const [savedCopies, setSavedCopies] = useState<SectionCopy[]>([]);

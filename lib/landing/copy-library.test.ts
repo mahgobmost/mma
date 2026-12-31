@@ -9,8 +9,6 @@ import {
   COPY_LIBRARY_NOTICE,
   FILL_IN,
   SECTION_COPY_LIBRARY,
-  applyAnswerSuggestion,
-  applySuggestion,
   copyById,
   insertCopy,
   mergeCopies,
@@ -19,7 +17,6 @@ import {
   copiesForSection,
   sectionsWithCopy,
 } from "./copy-library";
-import type { CopyEdits } from "./copy-library";
 import { SECTION_META_KEYS } from "./section-meta";
 import { BLOCK_BY_KEY } from "./blocks";
 import { FIELDS } from "./schema";
@@ -173,71 +170,6 @@ describe("a copy is paste-ready or it is not a copy", () => {
     expect(copiesForSection("faq").length).toBe(SECTION_COPY_LIBRARY.faq.length);
     expect(copiesForSection("html")).toEqual([]);
     expect(copiesForSection("not-a-section")).toEqual([]);
-  });
-});
-
-describe("a suggestion never overwrites her own words", () => {
-  const first = SECTION_COPY_LIBRARY.hero[0]!;
-  const second = SECTION_COPY_LIBRARY.hero[1]!;
-  const empty: CopyEdits = { values: {}, from: {} };
-
-  it("fills an empty field and remembers which suggestion it was", () => {
-    const out = applySuggestion(empty, "t_headline", first);
-    expect(out.applied).toBe(true);
-    expect(out.edits.values.t_headline).toBe(first.text);
-    expect(out.edits.from.t_headline).toBe(first.id);
-    // The bag that came in is not mutated: the editor decides what to save.
-    expect(empty).toEqual({ values: {}, from: {} });
-  });
-
-  it("replaces a suggestion she has not touched yet", () => {
-    const picked = applySuggestion(empty, "t_headline", first).edits;
-    const swapped = applySuggestion(picked, "t_headline", second);
-    expect(swapped.applied).toBe(true);
-    expect(swapped.edits.values.t_headline).toBe(second.text);
-    expect(swapped.edits.from.t_headline).toBe(second.id);
-  });
-
-  it("refuses to replace words she has edited, and says why", () => {
-    const picked = applySuggestion(empty, "t_headline", first).edits;
-    const hers = { values: { ...picked.values, t_headline: "سيروم بيوحّد لون البشرة" }, from: picked.from };
-    const out = applySuggestion(hers, "t_headline", second);
-    expect(out.applied).toBe(false);
-    expect(out.reason).toBe("edited");
-    expect(out.edits.values.t_headline).toBe("سيروم بيوحّد لون البشرة");
-    expect(out.edits).toBe(hers);
-  });
-
-  it("treats a field that never came from a suggestion as hers", () => {
-    const typed: CopyEdits = { values: { t_headline: "كلامها هي" }, from: {} };
-    const out = applySuggestion(typed, "t_headline", first);
-    expect(out.applied).toBe(false);
-    expect(out.reason).toBe("edited");
-    expect(out.edits.values.t_headline).toBe("كلامها هي");
-  });
-
-  it("says so when the field already holds that exact suggestion", () => {
-    const picked = applySuggestion(empty, "t_headline", first).edits;
-    const again = applySuggestion(picked, "t_headline", first);
-    expect(again.applied).toBe(false);
-    expect(again.reason).toBe("already");
-  });
-
-  it("keeps the gap visible instead of filling it with a number", () => {
-    const withGap = ALL_SECTION_COPIES.find((entry) => entry.fillIn && entry.kind === "line")!;
-    const out = applySuggestion(empty, "x_policy_returns", withGap);
-    expect(out.edits.values.x_policy_returns).toContain(FILL_IN);
-    expect(out.edits.values.x_policy_returns).not.toMatch(/[0-9\u0660-\u0669]/);
-  });
-
-  it("applies a question and its answer as two fields, and refuses an answer for a copy that has none", () => {
-    const qa = SECTION_COPY_LIBRARY.faq.find((entry) => entry.kind === "faq")!;
-    const withQuestion = applySuggestion(empty, "t_faq1q", qa).edits;
-    const withAnswer = applyAnswerSuggestion(withQuestion, "t_faq1a", qa);
-    expect(withAnswer.applied).toBe(true);
-    expect(withAnswer.edits.values.t_faq1a).toBe(qa.answer);
-    expect(withAnswer.edits.from.t_faq1a).toBe(qa.id);
-    expect(applyAnswerSuggestion(empty, "t_faq1a", first).applied).toBe(false);
   });
 });
 

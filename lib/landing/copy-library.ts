@@ -261,75 +261,10 @@ export function sectionsWithCopy(): SectionKey[] {
   return (Object.keys(SECTION_COPY_LIBRARY) as SectionKey[]).filter((key) => SECTION_COPY_LIBRARY[key].length > 0);
 }
 
-/**
- * The words the merchant owns, and where each one came from.
- *
- * `values` is what the page prints; `from` remembers which suggestion a field's words started as, so
- * the editor can tell "she has not touched this yet" from "these are her words now". Both are plain
- * records: the editor stores them beside her settings, and nothing here reads a database.
- */
-export type CopyEdits = {
-  values: Record<string, string>;
-  from: Record<string, string>;
-};
-
-export type ApplyResult = {
-  /** The edits after the click. On a refusal this is the same object that came in, unchanged. */
-  edits: CopyEdits;
-  applied: boolean;
-  /** Why nothing changed: she has edited the field, or it already holds this suggestion. */
-  reason?: "edited" | "already";
-};
-
-/**
- * Put a suggested copy into a field — but never on top of words she has made her own.
- *
- * The rule, in order: an empty field takes the suggestion; a field still holding exactly the text of
- * the suggestion it came from takes the new one (she is browsing, not writing); a field she has
- * edited keeps her words and the call refuses with `reason: "edited"`; a field that never came from a
- * suggestion is treated the same way, because it is hers.
- *
- * Pure: no side effects, no storage, no automatic call anywhere. It runs when she clicks.
- */
-export function applySuggestion(edits: CopyEdits, fieldKey: string, suggestion: SectionCopy): ApplyResult {
-  const key = String(fieldKey ?? "").trim();
-  if (!key) return { edits, applied: false, reason: "edited" };
-  const current = (edits.values[key] ?? "").trim();
-  if (current === suggestion.text.trim()) return { edits, applied: false, reason: "already" };
-
-  const origin = edits.from[key];
-  const previous = origin ? copyById(origin) : undefined;
-  const untouched = current === "" || (previous !== undefined && current === previous.text.trim());
-  if (!untouched) return { edits, applied: false, reason: "edited" };
-
-  return {
-    edits: {
-      values: { ...edits.values, [key]: suggestion.text },
-      from: { ...edits.from, [key]: suggestion.id },
-    },
-    applied: true,
-  };
-}
-
-/** The same rule for a FAQ copy's answer, so a question and its answer are applied field by field. */
-export function applyAnswerSuggestion(edits: CopyEdits, fieldKey: string, suggestion: SectionCopy): ApplyResult {
-  if (suggestion.answer === undefined) return { edits, applied: false, reason: "edited" };
-  const key = String(fieldKey ?? "").trim();
-  if (!key) return { edits, applied: false, reason: "edited" };
-  const current = (edits.values[key] ?? "").trim();
-  if (current === suggestion.answer.trim()) return { edits, applied: false, reason: "already" };
-  const origin = edits.from[key];
-  const previous = origin ? copyById(origin) : undefined;
-  const untouched = current === "" || (previous !== undefined && current === (previous.answer ?? "").trim());
-  if (!untouched) return { edits, applied: false, reason: "edited" };
-  return {
-    edits: {
-      values: { ...edits.values, [key]: suggestion.answer },
-      from: { ...edits.from, [key]: suggestion.id },
-    },
-    applied: true,
-  };
-}
+// The two «apply a suggestion» functions and their `CopyEdits`/`ApplyResult` types lived here: they
+// replaced a field's words with a suggestion as long as she had not touched it. Nothing in the app ever
+// called them, and the copy engine they belonged to is out of the product — the drawer inserts at the
+// caret through `insertCopy` and nothing else. They are gone rather than kept as a rule nobody follows.
 
 /** Where the caret is in a field: the two ends of a selection, equal when nothing is selected. */
 export type Caret = { start: number; end: number };
