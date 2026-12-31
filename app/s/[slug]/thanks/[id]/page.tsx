@@ -149,7 +149,7 @@ export default async function ThanksPage({
           <Row theme={theme} label="الدفع" value={cancelled ? "—" : "عند الاستلام"} />
         </div>
 
-        {!cancelled ? <TrustBadges theme={theme} /> : null}
+        {!cancelled ? <TrustBadges theme={theme} returnsDays={store.body?.options?.returnsDays ?? null} /> : null}
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
           <Link

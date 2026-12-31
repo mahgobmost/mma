@@ -97,7 +97,7 @@ export default async function ProductPage({
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown; warranty?: string } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown; warranty?: string; returnsDays?: number } };
   } | null;
   if (!store) return notFound();
   // A product in a shop that is not published is not for sale yet, whatever its own `active` says.
@@ -213,7 +213,7 @@ export default async function ProductPage({
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} />
+      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
       {/* What the shopper is looking at, sent once per product page. */}
       <PixelEvent event="ViewContent" data={{ content_ids: [row.id], content_name: row.name, content_type: "product", value: price ?? 0, currency: currency || "EGP" }} />
       <StorePixels pixels={await storePixels(slug)} />
@@ -319,7 +319,7 @@ export default async function ProductPage({
                 ].filter(Boolean).join(" · ")}
               </p>
             ) : null}
-            <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} />
+            <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} returnsDays={store.body?.options?.returnsDays ?? null} />
 
             <div id="order" style={{ marginTop: 22 }}>
               {/* A product sold only in options has no price of its own, and the button was tied to that
@@ -483,7 +483,7 @@ export default async function ProductPage({
       />
 
       <div style={{ height: 72 }} />
-      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} />
+      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
     </div>
   );
 }

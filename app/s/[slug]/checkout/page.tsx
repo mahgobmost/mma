@@ -81,7 +81,7 @@ export default async function CheckoutPage({
 
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
       <PixelEvent event="InitiateCheckout" />
       <StorePixels pixels={await storePixels(slug)} />
       <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
@@ -100,10 +100,10 @@ export default async function CheckoutPage({
             </p>
           </div>
           <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
-          <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} />
+          <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} returnsDays={store.body?.options?.returnsDays ?? null} />
         </section>
       </main>
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
     </div>
   );
 }

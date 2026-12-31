@@ -48,8 +48,8 @@ export default async function PolicyPage({
   // The standing text takes the store's real name; when the store has none it is phrased without one
   // instead of printing «المتجر» as if that were the shop's name.
   const storeName = store.body.facts?.brandName?.trim() || "";
-  const body = policyText(key, store.body.policies, storeName);
-  const others = policyList(store.body.policies, storeName).filter((policy) => policy.key !== key);
+  const body = policyText(key, store.body.policies, storeName, store.body?.options?.returnsDays ?? null);
+  const others = policyList(store.body.policies, storeName, store.body?.options?.returnsDays ?? null).filter((policy) => policy.key !== key);
 
   return (
     <StoreFrame menu={store.menu}

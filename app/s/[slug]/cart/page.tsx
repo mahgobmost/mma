@@ -97,7 +97,7 @@ export default async function CartPage({
           </p>
         </div>
         <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
-        <TrustBadges theme={theme} />
+        <TrustBadges theme={theme} returnsDays={store.body?.options?.returnsDays ?? null} />
       </div>
     </StoreFrame>
   );

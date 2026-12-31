@@ -47,6 +47,22 @@ export function settingsPatch(input: Record<string, unknown>): SettingsPatch {
     options.pixels = { ...(meta ? { meta } : {}), ...(tiktok ? { tiktok } : {}) };
   }
 
+  // How long the shop accepts returns. It used to be «14 يوم» written into the announcement bar and the
+  // trust badges by the template, which is the shop promising something the merchant never said. A number
+  // here is the only way that promise appears; an empty box removes it.
+  const returnsDays = input.returnsDays;
+  if (returnsDays !== undefined) {
+    if (returnsDays === null || returnsDays === "") {
+      options.returnsDays = null;
+    } else {
+      const days = typeof returnsDays === "number" ? returnsDays : Number(String(returnsDays).trim());
+      if (!Number.isFinite(days) || !Number.isInteger(days) || days < 1 || days > 365) {
+        return { ok: false, field: "returnsDays", value: returnsDays, reason: "عدد أيام من 1 لـ365 — أو سيبها فاضية لو المتجر مش بيوعد بمدة" };
+      }
+      options.returnsDays = days;
+    }
+  }
+
   return { ok: true, options };
 }
 

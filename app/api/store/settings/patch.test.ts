@@ -45,3 +45,27 @@ describe("what the settings screen may write", () => {
     expect(Object.keys(patch.options)).toEqual(["currency"]);
   });
 });
+
+describe("مدة الاسترجاع إعداد", () => {
+  it("رقم صحيح بيتحفظ", () => {
+    const patch = settingsPatch({ returnsDays: 14 });
+    expect(patch.ok && patch.options.returnsDays).toBe(14);
+    const text = settingsPatch({ returnsDays: "14" });
+    expect(text.ok && text.options.returnsDays).toBe(14);
+  });
+
+  it("فاضي معناه مفيش وعد", () => {
+    for (const value of [null, ""]) {
+      const patch = settingsPatch({ returnsDays: value });
+      expect(patch.ok && patch.options.returnsDays).toBeNull();
+    }
+  });
+
+  it("رقم غلط بيترفض بالاسم", () => {
+    for (const value of [0, -3, 400, 2.5, "كذا"]) {
+      const patch = settingsPatch({ returnsDays: value });
+      expect(patch.ok).toBe(false);
+      if (!patch.ok) expect(patch.field).toBe("returnsDays");
+    }
+  });
+});

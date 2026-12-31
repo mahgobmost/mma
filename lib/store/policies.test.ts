@@ -13,11 +13,18 @@ describe("store policies", () => {
   });
 
   it("falls back to the standing text, which never invents a number", () => {
+    // The window is the merchant's setting now. With no setting the standing text promises no number at
+    // all: «14 يوم» was the template talking on her behalf, and a customer can hold her to it.
     const text = policyText("returns", null, "متجري");
-    // The standing text is Arabic now, so the number is written in Arabic-Indic digits.
-    expect(text).toContain("14 يوم");
+    expect(text).not.toMatch(/\d+ يوم/);
+    expect(text).toContain("بنرتّبها");
     // Nothing here may claim a courier, an address or a registration the merchant never gave.
     expect(text).not.toMatch(/شركة شحن معينة|سجل تجاري|رقم ضريبي/);
+  });
+
+  it("الرقم بيظهر بس لما التاجر يكتبه", () => {
+    expect(policyText("returns", null, "متجري", 14)).toContain("14 يوم");
+    expect(policyText("returns", null, "متجري", null)).not.toMatch(/\d+ يوم/);
   });
 
   it("names the store in the shipping page", () => {

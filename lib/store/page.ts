@@ -16,7 +16,7 @@ export type StoreBody = {
   theme?: string;
   themeOverrides?: Record<string, string | number>;
   facts?: { brandName?: string };
-  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact; menu?: unknown; /** The warranty the shop promises, in her own words; absent means none. */ warranty?: string };
+  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact; menu?: unknown; /** The warranty the shop promises, in her own words; absent means none. */ warranty?: string; /** Days the shop accepts returns in. Absent means it promises no window at all. */ returnsDays?: number };
   policies?: Record<string, unknown>;
   pages?: Record<string, unknown>;
   /** The merchant's own section order; see lib/store/page-sections. */

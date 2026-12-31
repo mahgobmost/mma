@@ -163,7 +163,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
           visitor on a screen reader started the page with no heading at all. */}
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} whatsapp={whatsapp} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
       <StorePixels pixels={await storePixels(slug)} />
       {/* A merchant with more than one thing to say gets banners; a shop that never wrote one keeps its
           single picture, so no page that already works changes shape. */}
@@ -292,7 +292,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ]}
       />
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
     </div>
   );
 }

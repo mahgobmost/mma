@@ -18,22 +18,22 @@ export function isPolicyKey(value: string): value is PolicyKey {
 }
 
 /** The store's own words for a policy, when it wrote any, and the standing text otherwise. */
-export function policyText(key: PolicyKey, written: Record<string, unknown> | null | undefined, brand: string): string {
+export function policyText(key: PolicyKey, written: Record<string, unknown> | null | undefined, brand: string, returnsDays?: number | null): string {
   const own = written?.[key];
   if (typeof own === "string" && own.trim().length > 0) return own.trim();
-  return DEFAULT_POLICIES(brand)[key].body;
+  return DEFAULT_POLICIES(brand, returnsDays)[key].body;
 }
 
 export function policyTitle(key: PolicyKey): string {
-  return DEFAULT_POLICIES("")[key].title;
+  return DEFAULT_POLICIES("", null)[key].title;
 }
 
 /** Every policy in the order the footer links them. */
-export function policyList(written: Record<string, unknown> | null | undefined, brand: string): Policy[] {
-  return POLICY_KEYS.map((key) => ({ key, title: policyTitle(key), body: policyText(key, written, brand) }));
+export function policyList(written: Record<string, unknown> | null | undefined, brand: string, returnsDays?: number | null): Policy[] {
+  return POLICY_KEYS.map((key) => ({ key, title: policyTitle(key), body: policyText(key, written, brand, returnsDays) }));
 }
 
-function DEFAULT_POLICIES(brand: string): Record<PolicyKey, Policy> {
+function DEFAULT_POLICIES(brand: string, returnsDays?: number | null): Record<PolicyKey, Policy> {
   // The brand name only goes in when the store actually has one. Printing a stand-in would put a word
   // nobody wrote into a policy the customer is asked to trust; without a name the sentence is simply
   // phrased without one.
@@ -45,7 +45,11 @@ function DEFAULT_POLICIES(brand: string): Record<PolicyKey, Policy> {
       key: "returns",
       title: "الاستبدال والاسترجاع",
       body: [
-        `بنقبل الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.`,
+        // The window is the merchant's setting. Without one the page does not promise a number at all: a
+        // policy that states a period she never agreed to is a period a customer can hold her to.
+        returnsDays && Number.isFinite(Number(returnsDays)) && Number(returnsDays) > 0
+          ? `بنقبل الاستبدال أو الاسترجاع خلال ${Math.round(Number(returnsDays))} يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.`
+          : `الاستبدال أو الاسترجاع بنتفق عليه معاك قبل ما تبعته — كلّمنا برقم الأوردر وإحنا بنرتّبها.`,
         `لو المنتج وصل تالف أو مش اللي طلبته، كلّمنا برقم الأوردر وإحنا بنتحمّل الاستبدال.`,
         `المبلغ بيرجع بعد ما نستلم المنتج ونراجعه، بنفس طريقة الدفع (أوردر الدفع عند الاستلام بيرجع كاش أو تحويل).`,
         `لو الشحن اتدفع على أوردر رجع لسبب من عندنا، بيرجع معاه.`,
