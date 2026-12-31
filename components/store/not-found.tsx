@@ -68,7 +68,7 @@ export function StoreNotFound({
         { href: storePath(slug, "track"), label: "تتبع طلبك" },
         ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
       ]
-    : [{ href: "/", label: "Home page" }];
+    : [{ href: "/", label: "الصفحة الرئيسية" }];
 
   const button: CSSProperties = {
     display: "inline-flex",

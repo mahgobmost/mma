@@ -134,7 +134,7 @@ function TeamPage() {
                       {roleLabel(member.role_key, roles.find((role) => role.key === member.role_key)?.label ?? null)}
                     </span>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end", whiteSpace: "nowrap" }}>
-                      من {toArabicDigits(new Date(member.created_at).toLocaleDateString("ar-EG"))}
+                      من {new Date(member.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
                     </span>
                   </div>
                 ))}

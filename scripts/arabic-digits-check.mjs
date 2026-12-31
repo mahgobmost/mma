@@ -58,8 +58,33 @@ for (const file of files) {
   });
 }
 
+// The other way an Arabic-Indic digit reaches the screen: nobody typed one, the runtime made one. A
+// `toLocaleString("ar-EG")` without `-u-nu-latn` prints ٤٥٠, and `toArabicIndicDigits` is the explicit
+// converter for the rare place that wants them. Both are found here, because a hand-typed digit was
+// never the whole problem — the storefront printed its prices in one shape and the landing in another
+// from the same locale default.
+const LOCALE = /toLocale(?:String|DateString|TimeString)\s*\(\s*[`"']ar(?:-EG)?[`"']/;
+const INDIC_CALL = /toArabicIndicDigits\s*\(/;
+const localeFindings = [];
+for (const file of files) {
+  if (isTest(file)) continue;
+  const lines = readFileSync(file, "utf8").split("\n");
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return;
+    if (LOCALE.test(line) && !line.includes("-u-nu-latn")) {
+      localeFindings.push({ file, line: index + 1, why: "toLocale بـ ar بلا -u-nu-latn", text: trimmed.slice(0, 120) });
+    }
+    if (INDIC_CALL.test(line)) {
+      localeFindings.push({ file, line: index + 1, why: "toArabicIndicDigits", text: trimmed.slice(0, 120) });
+    }
+  });
+}
+
 const strict = process.argv.includes("--strict");
 console.log(`arabic-digits-check: ${files.length} ملف اتفحص`);
+for (const f of localeFindings) console.log(`  ${f.file}:${f.line} — ${f.why}\n      ${f.text}`);
+if (localeFindings.length) findings.push(...localeFindings.map((f) => ({ file: f.file, line: f.line, text: f.text })));
 if (!findings.length) {
   console.log("نضيف — مفيش رقم عربي-هندي في أي نص بيوصل للشاشة.");
 } else {

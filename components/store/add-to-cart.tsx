@@ -89,7 +89,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
                 >
                   {variant.label}
                   {variant.price !== null ? ` — ${Math.round(variant.price)} ج` : ""}
-                  {out ? " · Sold out" : ""}
+                  {out ? " · خلص" : ""}
                 </button>
               );
             })}

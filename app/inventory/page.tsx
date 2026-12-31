@@ -5,6 +5,7 @@
 // كل صف سجل الحركات اللي وصلت الرقم للي هو عليه. المنتج اللي مالوش كمية متتبَّعة مكتوب عليه «غير متتبَّع»
 // مش «٠» — الاتنين مش نفس الحاجة.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { movementReason } from "../../lib/inventory/reasons";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
@@ -15,14 +16,6 @@ type ProductRow = { id: string; name: string; stock: number | null; low_stock_at
 type VariantRow = { id: string; product_id: string; label: string; stock: number | null };
 type MoveRow = { id: string; variant_id: string | null; delta: number; reason: string; created_at: string };
 
-const REASON_LABEL: Record<string, string> = {
-  order: "بيع",
-  restock: "توريد",
-  adjust: "جرد/تعديل",
-  return: "مرتجع",
-  cancel: "إلغاء أوردر",
-  oversold: "بيع زيادة عن المتاح",
-};
 
 export default function InventoryPage() {
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -228,7 +221,7 @@ export default function InventoryPage() {
                       <span style={{ fontVariantNumeric: "tabular-nums", minWidth: 48, color: move.delta < 0 ? "var(--danger-text, #b42318)" : "var(--text-primary)", fontWeight: 700 }}>
                         {move.delta > 0 ? `+${move.delta}` : move.delta}
                       </span>
-                      <span>{REASON_LABEL[move.reason] ?? move.reason}</span>
+                      <span>{movementReason(move.reason)}</span>
                       <span style={{ marginInlineStart: "auto", color: "var(--text-muted)" }}>{new Date(move.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                     </div>
                   ))}

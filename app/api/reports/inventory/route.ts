@@ -8,6 +8,7 @@
 // ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
 // بصفر.
 import { NextResponse } from "next/server";
+import { movementReason } from "../../../../lib/inventory/reasons";
 import { alertCoverage } from "../../../../lib/inventory/alerts";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -19,14 +20,6 @@ const MAX_PAGES = 40;
 const MOVE_PAGE = 1000;
 const MOVE_MAX_PAGES = 20;
 
-const REASON_LABEL: Record<string, string> = {
-  order: "بيع",
-  restock: "توريد",
-  adjust: "جرد/تعديل",
-  return: "مرتجع",
-  cancel: "إلغاء أوردر",
-  oversold: "بيع زيادة عن المتاح",
-};
 
 type Variant = { id: string; product_id: string; label: string; stock: number | null; cost: number | null };
 type Product = { id: string; name: string; stock: number | null; cost: number | null; low_stock_at: number | null; active: boolean };
@@ -173,7 +166,7 @@ export async function GET(request: Request) {
   const byProduct = new Map<string, ProductMove>();
   for (const move of moves) {
     const reasonKey = move.reason || "adjust";
-    const bucket = reasons.get(reasonKey) ?? { key: reasonKey, label: REASON_LABEL[reasonKey] ?? reasonKey, inQty: 0, outQty: 0, moves: 0 };
+    const bucket = reasons.get(reasonKey) ?? { key: reasonKey, label: movementReason(reasonKey), inQty: 0, outQty: 0, moves: 0 };
     if (move.delta >= 0) bucket.inQty += move.delta;
     else bucket.outQty += -move.delta;
     bucket.moves += 1;

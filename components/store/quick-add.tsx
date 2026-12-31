@@ -53,7 +53,7 @@ export function QuickAdd({ slug, productId, theme, hasVariants }: { slug: string
 
   return (
     <button type="button" onClick={add} className="st-quickadd" style={{ borderRadius: theme.button.radius, cursor: "pointer" }}>
-      {added ? "Added ✓" : "Add to cart"}
+      {added ? "اتضاف ✓" : "ضيفه للسلة"}
     </button>
   );
 }

@@ -171,7 +171,7 @@ export default async function ProductPage({
     .filter((url, index, all) => all.indexOf(url) === index)
     .slice(0, 5);
   const description = (row.description ?? "").trim();
-  const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "Shop";
+  const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
   const theme = applyOverrides(themeById(previewTheme ?? store.body?.theme), store.body?.themeOverrides);
   // The product page paints from the same resolved variables as the home page: a shopper who follows a
   // card into a product must not land in another palette.
@@ -260,7 +260,7 @@ export default async function ProductPage({
                   price while the chosen option costs more would be a number the customer then watches
                   change at the cart. */}
               <strong className="st-num" style={{ fontSize: 28, fontWeight: 800, color: theme.ink }}>
-                {price === null ? "Price not set" : variants.length ? `From ${egp(Math.min(...variants.map((variant) => variant.price ?? price)), currency)}` : egp(price, currency)}
+                {price === null ? "السعر على الصفحة" : variants.length ? `من ${egp(Math.min(...variants.map((variant) => variant.price ?? price)), currency)}` : egp(price, currency)}
               </strong>
               {wasPrice ? (
                 <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{egp(wasPrice, currency)}</span>
@@ -288,8 +288,8 @@ export default async function ProductPage({
             {rules.freeOver || rules.codFee ? (
               <p style={{ margin: "4px 0 0", fontSize: 13, color: theme.muted, lineHeight: 1.8 }}>
                 {[
-                  rules.freeOver ? `Free shipping over ${egp(rules.freeOver, currency)}` : null,
-                  rules.codFee ? `Cash handling fee ${egp(rules.codFee, currency)}` : null,
+                  rules.freeOver ? `شحن مجاني فوق ${egp(rules.freeOver, currency)}` : null,
+                  rules.codFee ? `رسوم التحصيل ${egp(rules.codFee, currency)}` : null,
                 ].filter(Boolean).join(" · ")}
               </p>
             ) : null}
@@ -346,21 +346,21 @@ export default async function ProductPage({
                     <p key={index} style={{ margin: 0, whiteSpace: "pre-line" }}>{block.trim()}</p>
                   ))
                 ) : (
-                  <p style={{ margin: 0 }}>The shop has not added a description for this product yet. Ask us before ordering if you need details.</p>
+                  <p style={{ margin: 0 }}>المتجر لسه مضافش وصف للمنتج ده. لو محتاج تفاصيل قبل ما تطلب، كلّمنا الأول.</p>
                 )}
               </StoreAccordion>
               <StoreAccordion theme={theme} title="الشحن والتوصيل">
                 <p style={{ margin: 0 }}>
                   {shipping !== null
                     ? shippingLine(shipping, currency) + ". The final price shows in the cart before you confirm."
-                    : "Shipping is set by governorate and shows in the cart before you confirm."}
+                    : "الشحن بيتحدد بالمحافظة، وبيبان في السلة قبل ما تأكد الأوردر."}
                 </p>
-                {rules.freeOver ? <p style={{ margin: 0 }}>{`Free shipping over ${egp(rules.freeOver, currency)}.`}</p> : null}
-                <p style={{ margin: 0 }}>We call the number you gave us before shipping, and agree the delivery time on that call.</p>
+                {rules.freeOver ? <p style={{ margin: 0 }}>{`شحن مجاني فوق ${egp(rules.freeOver, currency)}.`}</p> : null}
+                <p style={{ margin: 0 }}>بنكلّمك على الرقم اللي سيبته قبل الشحن، ونتفق على ميعاد التوصيل في المكالمة.</p>
               </StoreAccordion>
               <StoreAccordion theme={theme} title="الاسترجاع والاستبدال">
                 <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.</p>
-                <p style={{ margin: 0 }}>If it arrives damaged or is not what you ordered, the exchange is on us.</p>
+                <p style={{ margin: 0 }}>لو وصلك تالف أو مش اللي طلبته، الاستبدال علينا.</p>
                 <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>اقرأ السياسة كاملة</Link>
               </StoreAccordion>
             </div>
@@ -383,7 +383,7 @@ export default async function ProductPage({
 
         {related.length ? (
           <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
-            <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>More from {group}</h2>
+            <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>المزيد من {group}</h2>
             <p style={{ margin: "6px 0 0", fontSize: 12, color: theme.muted }}>More products from the same collection, from this shop&apos;s own catalogue.</p>
             <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
               {related.map((item) => {

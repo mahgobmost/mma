@@ -163,7 +163,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
             fontFamily: theme.font,
           }}
         >
-          {busy ? "Sending…" : "Send the review"}
+          {busy ? "بنبعت…" : "ابعت التقييم"}
         </button>
         <button
           type="button"

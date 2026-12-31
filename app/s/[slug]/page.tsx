@@ -70,14 +70,14 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const writtenHero = (store.body.options as { hero?: { headline?: unknown; eyebrow?: unknown; line?: unknown } } | undefined)?.hero;
   const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
   const heroWritten = { headline: text(writtenHero?.headline), eyebrow: text(writtenHero?.eyebrow), line: text(writtenHero?.line) };
-  const heroHeadline = heroWritten.headline ?? "Skin, considered.";
-  const heroEyebrow = heroWritten.eyebrow ?? "New season";
+  const heroHeadline = heroWritten.headline ?? brand;
+  const heroEyebrow = heroWritten.eyebrow ?? "أهلاً بيك";
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
   const free = allFree(shipping);
   // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
   // uses its own voice, and never a count of products or governorates.
-  const heroLine = heroWritten.line ?? "Clean formulas, made for Egyptian skin.";
+  const heroLine = heroWritten.line ?? "اتفرج على اللي في المتجر، واختار اللي يعجبك.";
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
@@ -102,7 +102,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         image: editorialImage,
         title: typeof writtenEditorial?.title === "string" && writtenEditorial.title.trim()
           ? writtenEditorial.title.trim()
-          : "Skin, considered.",
+          : brand,
         line: typeof writtenEditorial?.line === "string" && writtenEditorial.line.trim() ? writtenEditorial.line.trim() : null,
       }
     : null;
@@ -227,7 +227,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                     </div>
                     <div style={{ padding: "10px 0 0" }}>
                       <strong data-bidi="auto" className="st-tile-name st-display">{product.name}</strong>
-                      <span className="st-tile-price st-num">{shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}</span>
+                      <span className="st-tile-price st-num">{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? "EGP")}</span>
                     </div>
                   </Link>
                 </li>
