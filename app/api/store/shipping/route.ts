@@ -75,6 +75,35 @@ export async function POST(request: Request) {
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
+  // Who may change a shop's money settings: the owner. Checked before anything is written, because an
+  // editor's save used to write the page first and take the rates table's refusal afterwards — the page
+  // had already changed and the 502 came after the fact.
+  const workspaceId = row.workspace_id ?? null;
+  if (!workspaceId) return NextResponse.json({ ok: false, code: "no_workspace", message: "الصفحة دي مش مربوطة بمساحة عمل." }, { status: 409 });
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  const member = await sb
+    .from("memberships")
+    .select("role")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", who.data.user.id)
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (member.error) return NextResponse.json({ ok: false, code: "role_read_failed", message: humanWriteError(member.error, "مقدرناش نتأكد من صلاحيتك.") }, { status: 400 });
+  const role = (member.data as { role?: string } | null)?.role ?? "viewer";
+  if (role !== "owner") {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "owner_only",
+        message: `حفظ الشحن بيحتاج صلاحية المالك — الحساب ده «${role === "editor" ? "محرر" : role === "viewer" ? "قارئ" : "من غير دور"}». مفيش حاجة اتغيّرت.`,
+        changed: { page: false, rates: false, rules: false },
+      },
+      { status: 403 },
+    );
+  }
+
   const before = row.body ?? {};
   // «التوصيل في كام يوم» is the shop's own promise, written next to the rates because that is the screen
   // the merchant is on when she says it. Null means she has not said — the confirmation message then says
@@ -91,36 +120,10 @@ export async function POST(request: Request) {
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
   }
-  const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", pageId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanWriteError(write.error) }, { status: 400 });
-  const written = (write.data ?? []) as PageRow[];
-  if (!written.length) {
-    return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّل الصفحة دي — الحفظ اترفض." }, { status: 403 });
-  }
-
-  // Read it back from the database, not from what was sent: the check is on the stored row.
-  const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
-  // The read-back is the proof the write landed: a failed read reported «الحفظ ماثبتش» about a save
-  // that may well have worked.
-  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الحفظ — ${humanWriteError(verify.error)}` }, { status: 500 });
-  const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
-  const afterText = JSON.stringify(after ?? {});
-  const stored = ((after?.options ?? {}) as { shipping?: Record<string, number> }).shipping ?? {};
-  const missing = Object.entries(clean).filter(([governorate, value]) => stored[governorate] !== value);
-  // The body may legitimately shrink — changing 25 to 0 is one character shorter — so the floor is the
-  // stub a lost body leaves behind (42 bytes), not the length of what was there before. What must hold is
-  // that the page still has its slug and that every rate asked for is the rate stored.
-  if (!after?.slug || afterText.length <= 42 || missing.length) {
-    return NextResponse.json(
-      { ok: false, code: "verify_failed", message: `الحفظ مش مضمون: ${missing.length ? `سعر ${missing[0]?.[0]} ماتخزنش` : "الصفحة فقدت الـslug"}.` },
-      { status: 409 },
-    );
-  }
   // The table is the shop's shipping, and the page is now only the copy the storefront reads. Writing
   // both here is what closes the hole that made an order typed by hand ship free while the storefront
   // charged 50: the screen wrote the page, the manual order read the table, and the table was empty.
   // A failure to mirror is reported, not swallowed — a half-written rate is a wrong price at checkout.
-  const workspaceId = row.workspace_id ?? null;
   let mirrored = 0;
   if (workspaceId) {
     const rows = Object.entries(clean).map(([governorate, price]) => ({
@@ -195,7 +198,7 @@ export async function POST(request: Request) {
       settingsMirrored = false;
     } else if (up.error) {
       return NextResponse.json(
-        { ok: false, code: "rules_table_failed", message: `الأسعار اتحفظت بس قواعد الشحن (الشحن المجاني والتحصيل) ماتحفظتش على جدول الشحن: ${humanWriteError(up.error)}` },
+        { ok: false, code: "rules_table_failed", message: `الأسعار اتحفظت بس قواعد الشحن (الشحن المجاني والتحصيل) ماتحفظتش على جدول الشحن: ${humanWriteError(up.error)}`, changed: { page: false, rates: true, rules: false } },
         { status: 502 },
       );
     } else if (!((up.data ?? []) as unknown[]).length) {
@@ -226,6 +229,41 @@ export async function POST(request: Request) {
   // the prices landed — not that a row exists somewhere.
   const savedRates = Object.keys(clean).length;
   const rulesMirrored = mirrored === savedRates && (savedRates === 0 || mirrored > 0);
+  const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", pageId).select("id,body");
+  if (write.error) {
+    // The live tables are already right and the page copy is not: say so instead of a bare failure, so a
+    // retry is about the page and not about a save that never happened.
+    return NextResponse.json(
+      { ok: false, code: "write_failed", message: `الأسعار والقواعد اتحفظوا في جدول الشحن، ونسخة الصفحة ماتكتبتش: ${humanWriteError(write.error)}`, changed: { page: false, rates: true, rules: settingsMirrored } },
+      { status: 400 },
+    );
+  }
+  const written = (write.data ?? []) as PageRow[];
+  if (!written.length) {
+    return NextResponse.json(
+      { ok: false, code: "not_writable", message: "جدول الشحن اتحدّث ونسخة الصفحة اترفضت — الشحن بيتقرا من الجدول، بس الصفحة لسه على القديم.", changed: { page: false, rates: true, rules: settingsMirrored } },
+      { status: 403 },
+    );
+  }
+
+  // Read it back from the database, not from what was sent: the check is on the stored row.
+  const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  // The read-back is the proof the write landed: a failed read reported «الحفظ ماثبتش» about a save
+  // that may well have worked.
+  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الحفظ — ${humanWriteError(verify.error)}` }, { status: 500 });
+  const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
+  const afterText = JSON.stringify(after ?? {});
+  const stored = ((after?.options ?? {}) as { shipping?: Record<string, number> }).shipping ?? {};
+  const missing = Object.entries(clean).filter(([governorate, value]) => stored[governorate] !== value);
+  // The body may legitimately shrink — changing 25 to 0 is one character shorter — so the floor is the
+  // stub a lost body leaves behind (42 bytes), not the length of what was there before. What must hold is
+  // that the page still has its slug and that every rate asked for is the rate stored.
+  if (!after?.slug || afterText.length <= 42 || missing.length) {
+    return NextResponse.json(
+      { ok: false, code: "verify_failed", message: `الحفظ مش مضمون: ${missing.length ? `سعر ${missing[0]?.[0]} ماتخزنش` : "الصفحة فقدت الـslug"}.` },
+      { status: 409 },
+    );
+  }
   return NextResponse.json({
     ok: true,
     saved: savedRates,
