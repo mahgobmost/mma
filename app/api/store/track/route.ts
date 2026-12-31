@@ -27,7 +27,11 @@ export async function POST(request: Request) {
   const number = normalizeOrderNumber(String(body.number ?? ""));
   const phones = phoneCandidates(String(body.phone ?? ""));
   if (!slug) return fail(400, "missing_store", "مفيش متجر محدد.");
-  if (number.length < 4) return fail(400, "bad_number", "رقم الأوردر ناقص — خدي أول 8 حروف من اللينك.");
+  // The number she has is the shop's own: «1», «12». It used to be a uuid prefix of at least four
+  // characters, and this guard cut anything shorter before the lookup ran — the order number on her
+  // receipt was rejected by the page that asks for it, and the message told her to cut eight characters
+  // out of a link she had never seen. An empty box is the only thing left to refuse.
+  if (!number) return fail(400, "bad_number", "اكتب رقم الأوردر اللي في رسالة التأكيد، ومعاه رقم الموبايل اللي طلبت بيه.");
   if (!phones.length) return fail(400, "bad_phone", "اكتبي رقم الموبايل اللي طلبتي بيه.");
 
   const sb = publicReader();
