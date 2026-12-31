@@ -62,6 +62,8 @@ export default function DashboardPage() {
   // What is still missing before this store can take a real order — read once, from the rows.
   const [shop, setShop] = useState(EMPTY_STORE_PATH);
   const [shopStepsDone, setShopStepsDone] = useState(0);
+  // The name of each landing page that brought an order: «7bd798ff» is a row, not a page anyone made.
+  const [landingNames, setLandingNames] = useState<Record<string, string>>({});
   const known = useRef<string | null>(null);
 
   useEffect(() => {
@@ -106,7 +108,21 @@ export default function DashboardPage() {
           .limit(500);
         if (!alive) return;
         if (readError) setError(humanError(readError));
-        else setOrders((data ?? []) as Order[]);
+        else {
+          setOrders((data ?? []) as Order[]);
+          // Which pages these orders came from, by name — one extra read, only for the ids on screen.
+          const ids = [...new Set(((data ?? []) as Order[]).map((order) => order.landing_id).filter((id): id is string => Boolean(id)))];
+          if (ids.length) {
+            const pages = await client.from("landing_pages").select("id,headline,body").in("id", ids);
+            if (alive && !pages.error) {
+              const map: Record<string, string> = {};
+              for (const page of (pages.data ?? []) as Array<{ id: string; headline: string | null; body?: { slug?: string; facts?: { brandName?: string } } }>) {
+                map[page.id] = page.body?.facts?.brandName?.trim() || page.headline?.trim() || page.body?.slug?.trim() || "صفحة من غير اسم";
+              }
+              setLandingNames(map);
+            }
+          }
+        }
       } catch (caught) {
         if (alive) setError(humanError(caught));
       }
@@ -297,13 +313,13 @@ export default function DashboardPage() {
               <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note={stats ? `النهاردة: ${stats.today}` : "مفيش أوردرات في الفترة"} />
               <Stat label="الإيراد" value={stats ? `${stats.revenue.toLocaleString("en-US")} ج.م` : DASH} note={stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : undefined} />
               <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? `${Math.round(stats.revenue / stats.withTotal).toLocaleString("en-US")} ج.م` : DASH} />
-              <Stat label="اللاندنجات اللي جابت أوردرات" value={stats ? String(stats.byLanding.length) : DASH} />
+              <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />
             </div>
 
             <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وأوردراته وإيراده في الفترة.">
               <Table
                 columns={[
-                  { key: "landing", label: "اللاندنج", render: (row) => <span style={{ direction: "ltr", fontVariantNumeric: "tabular-nums", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{row.id.slice(0, 8)}</span> },
+                  { key: "landing", label: "اللاندنج", render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{landingNames[row.id] ?? "صفحة من غير اسم"}</span> },
                   { key: "count", label: "أوردرات", align: "end" },
                   { key: "revenue", label: "إيراد", align: "end", render: (row) => (row.revenue ? `${row.revenue.toLocaleString("en-US")} ج.م` : DASH) },
                 ]}
