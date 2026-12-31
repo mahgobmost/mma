@@ -251,7 +251,9 @@ export default async function ProductPage({
 
           <div>
             <Eyebrow theme={theme}>{brand}</Eyebrow>
-            <h1 className="st-display" style={{ fontSize: `clamp(26px, 5vw, ${theme.h2.size + 8}px)`, lineHeight: 1.35, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
+            // The product name can be English inside an Arabic page: `data-bidi="auto"` lets the line take its
+            // direction from its own first strong character instead of flipping the punctuation.
+            <h1 data-bidi="auto" className="st-display" style={{ fontSize: `clamp(26px, 5vw, ${theme.h2.size + 8}px)`, lineHeight: 1.35, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
             <p style={{ margin: "14px 0 0", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
               {/* A product sold in sizes does not have one price: the cheapest option is where its price
                   starts, and the picker below carries each option's own price. Showing the product's own
@@ -328,17 +330,17 @@ export default async function ProductPage({
             <StoreSellingPoints
               theme={theme}
               items={[
-                { icon: "cash", label: "Cash on delivery" },
-                { icon: "truck", label: shipping !== null ? "Nationwide shipping" : "Shipping set by governorate" },
+                { icon: "cash", label: "الدفع عند الاستلام" },
+                { icon: "truck", label: shipping !== null ? "توصيل لكل المحافظات" : "الشحن حسب المحافظة" },
                 { icon: "returns", label: "استرجاع خلال 14 يوم" },
-                { icon: contactReady ? "phone" : "shield", label: contactReady ? "WhatsApp support" : "No account needed" },
+                { icon: contactReady ? "phone" : "shield", label: contactReady ? "دعم على واتساب" : "من غير حساب" },
               ]}
             />
 
             {/* The answers under the button, stacked: the product's own words, then the two policies a
                 cash-on-delivery buyer checks before she commits money. */}
             <div style={{ marginTop: 26 }} data-product-accordions>
-              <StoreAccordion theme={theme} title="Product details" open>
+              <StoreAccordion theme={theme} title="تفاصيل المنتج" open>
                 {description ? (
                   description.split(/\n{2,}/).filter((block) => block.trim()).map((block, index) => (
                     <p key={index} style={{ margin: 0, whiteSpace: "pre-line" }}>{block.trim()}</p>
@@ -347,7 +349,7 @@ export default async function ProductPage({
                   <p style={{ margin: 0 }}>The shop has not added a description for this product yet. Ask us before ordering if you need details.</p>
                 )}
               </StoreAccordion>
-              <StoreAccordion theme={theme} title="Shipping & delivery">
+              <StoreAccordion theme={theme} title="الشحن والتوصيل">
                 <p style={{ margin: 0 }}>
                   {shipping !== null
                     ? shippingLine(shipping, currency) + ". The final price shows in the cart before you confirm."
@@ -356,7 +358,7 @@ export default async function ProductPage({
                 {rules.freeOver ? <p style={{ margin: 0 }}>{`Free shipping over ${egp(rules.freeOver, currency)}.`}</p> : null}
                 <p style={{ margin: 0 }}>We call the number you gave us before shipping, and agree the delivery time on that call.</p>
               </StoreAccordion>
-              <StoreAccordion theme={theme} title="Returns & exchanges">
+              <StoreAccordion theme={theme} title="الاسترجاع والاستبدال">
                 <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.</p>
                 <p style={{ margin: 0 }}>If it arrives damaged or is not what you ordered, the exchange is on us.</p>
                 <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>اقرأ السياسة كاملة</Link>

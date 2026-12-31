@@ -10,6 +10,22 @@ import { supabase } from "@/lib/supabase";
 import { Button, Card, Modal, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
+/**
+ * What a refused write actually means. The database guards the memberships table with two named
+ * refusals; shown raw they are noise, and shown as «مش مسموح» they send the owner looking for a
+ * permission they already have.
+ */
+function refusalText(message: string | null | undefined): string {
+  const text = message ?? "";
+  if (text.includes("last_owner_cannot_be_removed")) {
+    return "مش ينفع تنزّل آخر مالك في المساحة — ضيف مالك تاني الأول.";
+  }
+  if (text.includes("membership_identity_is_immutable")) {
+    return "الصف ده مش بيتغيّر بالطريقة دي — جرّب من شاشة الفريق.";
+  }
+  return "الداتابيز رفضت التعديل. تغيير الأدوار وإزالة الأعضاء للمالك بس.";
+}
+
 type Row = { user_id: string; email: string | null; role: string; joined_at: string | null };
 
 // The three roles the database has (`member_role`). «مدير/أوبريدر» were words no column ever held.
@@ -66,11 +82,11 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
       .select("user_id");
     setBusy(null);
     if (write.error) {
-      setError(humanWriteError(write.error));
+      setError(refusalText(write.error.message) || humanWriteError(write.error));
       return;
     }
     if ((write.data ?? []).length === 0) {
-      setError("الدور ماتغيّرش — مش مسموح لك تغيّر دور العضو ده. تغيير الأدوار للمالك بس.");
+      setError("الدور ماتغيّرش — الداتابيز رفضت التعديل. تغيير الأدوار للمالك بس.");
       return;
     }
     setNote(`دور ${row.email ?? "العضو"} بقى ${ROLES.find((item) => item.value === teamRole)?.label.split(" — ")[0] ?? teamRole}.`);
@@ -89,8 +105,7 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
       .select("user_id");
     setBusy(null);
     if (write.error) {
-      setRemoving(null);
-      setError(humanWriteError(write.error));
+      setError(refusalText(write.error.message) || humanWriteError(write.error));
       return;
     }
     if ((write.data ?? []).length === 0) {

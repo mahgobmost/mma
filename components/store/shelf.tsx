@@ -103,7 +103,7 @@ export function Shelf({
               fontFamily: theme.fontDisplay, fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", textDecoration: "none",
             }}
           >
-            {viewAllLabel ?? "View all"}
+            {viewAllLabel ?? "شوف الكل"}
           </Link>
         </div>
       ) : null}

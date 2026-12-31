@@ -56,6 +56,9 @@ export default function BuyForm({
   // sent — the button used to clear the form and say nothing.
   const phoneOk = isValidMobile(phone);
   const available = chosen?.stock ?? stock ?? null;
+  // A chosen option with nothing left is a dead end, said out loud: the button stops instead of
+  // sending an order the server will refuse.
+  const soldOutChosen = available !== null && available <= 0;
   const overStock = available !== null && quantity > available;
   const [coupon, setCoupon] = useState("");
   const [couponNote, setCouponNote] = useState<string | null>(null);
@@ -286,7 +289,13 @@ export default function BuyForm({
             min={1}
             max={available !== null ? Math.max(1, available) : 99}
             value={quantity}
-            onChange={(e) => setQuantity(Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
+            // The ceiling is what the chosen option actually has, not 99: the page used to promise a
+            // number the server then refused («العدد المتبقي 4 بس»). When the option changes, `available`
+            // changes with it, and the field is clamped to the new number instead of keeping a stale one.
+            onChange={(e) => {
+              const cap = available !== null ? Math.max(1, available) : 99;
+              setQuantity(Math.max(1, Math.min(cap, Number(e.target.value) || 1)));
+            }}
             style={{ ...input, width: 90 }}
             data-buy-qty
           />
@@ -322,8 +331,8 @@ export default function BuyForm({
           {note}
         </p>
       ) : null}
-      <button type="submit" disabled={busy || unitPrice === null || overStock || !phoneOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
-        {busy ? "بنسجّل…" : `أكّدي الأوردر — ${productName}`}
+      <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !phoneOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
+        {soldOutChosen ? "الخيار ده خلص — اختاري خيار تاني" : busy ? "بنسجّل…" : `أكّدي الأوردر — ${productName}`}
       </button>
     </form>
   );

@@ -69,6 +69,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         setPhoneAgain(draft.phoneAgain ?? "");
         setAddress(draft.address ?? "");
         setEmail(draft.email ?? "");
+        // The step comes back with the details: a shopper who had reached the governorate step was
+        // sent to the top of the form on every reload and had to walk through it again.
+        if (draft.step === "2" || draft.step === "3") setStep(Number(draft.step));
       }
     } catch {
       // A draft that cannot be read is simply no draft.
@@ -80,11 +83,11 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(`${key}:details`, JSON.stringify({ governorate, coupon, name, phone, phoneAgain, address, email }));
+      localStorage.setItem(`${key}:details`, JSON.stringify({ governorate, coupon, name, phone, phoneAgain, address, email, step: String(step) }));
     } catch {
       // Storage refused; the form still works for this visit.
     }
-  }, [key, ready, governorate, coupon, name, phone, phoneAgain, address, email]);
+  }, [key, ready, governorate, coupon, name, phone, phoneAgain, address, email, step]);
 
   // How many times the bag grew. Each one is an AddToCart the merchant paid to see, and a shop that
   // never sends it teaches the ad platform that nobody ever adds anything.

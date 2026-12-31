@@ -151,7 +151,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             wants to lead with, then the two rooms of the shop, then the whole shelf. Every title here
             is one a cash-on-delivery shop can stand behind — «Most wanted» is her choice, not a sales
             figure, and no count is printed anywhere. */}
-        <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `View all ${firstGroup}` : "View all"} />
+        <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
         <Shelf title="Most wanted" items={rows.slice(4, 8)} slug={slug} theme={theme} />
 
         {groupTiles.length ? (
@@ -200,7 +200,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                       )}
                     </div>
                     <div style={{ padding: "10px 0 0" }}>
-                      <strong className="st-tile-name st-display">{product.name}</strong>
+                      <strong data-bidi="auto" className="st-tile-name st-display">{product.name}</strong>
                       <span className="st-tile-price st-num">{shownPrice(product) === null ? "Price not set" : egp(shownPrice(product), product.currency ?? "EGP")}</span>
                     </div>
                   </Link>

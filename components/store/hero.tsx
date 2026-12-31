@@ -97,7 +97,9 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           }}
         >
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "موسم جديد"}</span>
-          <h1 style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
+          {/* An English headline inside an Arabic page must take its own direction, or the full stop
+              jumps to the front of the line. */}
+          <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
           {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
@@ -121,7 +123,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
               textDecoration: "none",
             }}
           >
-            Shop now
+            اشتري الآن
           </a>
         </div>
       </section>

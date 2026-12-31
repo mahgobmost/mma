@@ -22,7 +22,9 @@ export function egp(value: number | null | undefined, currency = "EGP"): string 
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   const raw = (currency ?? "").trim();
   const label = SYMBOLS[raw.toUpperCase()] ?? SYMBOLS[raw] ?? (raw || "EGP");
-  return `${Math.round(value).toLocaleString("en-US")} ${label}`;
+  // A no-break space, not a normal one: «349 ج.م» was wrapping into two lines on a 390px screen, the
+  // number on one and the currency on the next, which reads like two different figures.
+  return `${Math.round(value).toLocaleString("en-US")}\u00A0${label}`;
 }
 
 /** A product row's two prices: what the shop sells it for, and what it crossed out. */

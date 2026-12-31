@@ -67,18 +67,31 @@ function TeamPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The role is written to `memberships`, the one table the database lets an owner update
+  // (`mem_update`). `org_members.role_key` has no update policy at all, so the old write matched zero
+  // rows and the screen said «الدور اتغيّر» about nothing — a lie the reload then undid.
   const setRole = async (member: Member, roleKey: string) => {
-    if (!orgId || !canManage) {
-      setNote("تغيير الأدوار محتاج صلاحية إدارة المستخدمين.");
+    if (!workspaceId || !canManage) {
+      setNote("تغيير الأدوار محتاج صلاحية المالك على المساحة.");
       return;
     }
     const sb = supabase();
-    const write = await sb.from("org_members").update({ role_key: roleKey }).eq("organization_id", orgId).eq("user_id", member.user_id);
-    if (write.error) setError(humanWriteError(write.error));
-    else {
-      setNote("الدور اتغيّر.");
-      void load();
+    const write = await sb
+      .from("memberships")
+      .update({ role: roleKey })
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", member.user_id)
+      .select("user_id");
+    if (write.error) {
+      setError(humanWriteError(write.error));
+      return;
     }
+    if ((write.data ?? []).length === 0) {
+      setError("الدور ماتغيّرش — الداتابيز رفضت التعديل. تغيير الأدوار للمالك بس.");
+      return;
+    }
+    setNote("الدور اتغيّر.");
+    void load();
   };
 
   const matrix = useMemo(() => {

@@ -69,25 +69,25 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
   const free = allFree(input.shipping);
   const cheapest = cheapestRate(input.shipping);
   const faqs: Faq[] = [
-    { q: "How do I pay?", a: "Cash on delivery — you pay the courier the moment your order arrives." },
+    { q: "بدفع إزاي؟", a: "الدفع عند الاستلام — بتدفعي للمندوب أول ما الأوردر يوصلك." },
     {
-      q: "How much is shipping?",
+      q: "الشحن بكام؟",
       a: free
-        ? "Shipping is free to every governorate we serve."
+        ? "الشحن مجاني لكل المحافظات اللي بنوصّل لها."
         : places.length
-          ? `Shipping depends on the governorate${cheapest === null ? "" : `, from ${egp(cheapest)}`}, and the exact price appears in the cart before you confirm.`
-          : "Shipping rates are set on the shipping page; if they do not show in the cart, message the shop.",
+          ? `الشحن بيختلف حسب المحافظة${cheapest === null ? "" : `، ويبدأ من ${egp(cheapest)}`}، والسعر بالظبط بيظهر في السلة قبل ما تأكدي.`
+          : "أسعار الشحن بتتحدد من صفحة الشحن؛ لو مش ظاهرة في السلة، كلّمينا.",
     },
   ];
   if (places.length) {
     faqs.push({
-      q: "Where do you deliver?",
-      a: `We ship to ${places.length} governorates: ${places.slice(0, 8).map((row) => row.place).join(" · ")}${places.length > 8 ? " and more" : ""}.`,
+      q: "بتوصلوا فين؟",
+      a: `بنوصّل لـ${places.length} محافظة: ${places.slice(0, 8).map((row) => row.place).join(" · ")}${places.length > 8 ? " وغيرها" : ""}.`,
     });
   }
-  faqs.push({ q: "How do I place an order?", a: "Pick the product, add it to the cart, fill in your details and confirm — no account, no sign-up." });
+  faqs.push({ q: "بطلب إزاي؟", a: "اختاري المنتج، ضيفيه للسلة، اكتبي بياناتك وأكّدي — من غير حساب ومن غير تسجيل." });
   return faqs;
 }
 
 /** Nothing invented: there is no reviews table behind this store yet, so the section says that. */
-export const NO_REVIEWS_LINE = "No reviews yet — reviews appear here once the first customer receives an order and writes one.";
+export const NO_REVIEWS_LINE = "لسه مفيش تقييمات — التقييمات بتظهر هنا أول ما أول عميل يستلم أوردر ويكتب واحد.";

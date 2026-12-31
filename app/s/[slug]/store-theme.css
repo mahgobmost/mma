@@ -82,3 +82,24 @@
    في القاعدة اللي فيها grid-template-columns، بدّل الـ150px المثبّتة:
      قبل:  repeat(auto-fill, minmax(min(100%, 150px), 1fr))
      بعد:  repeat(auto-fill, minmax(min(100%, var(--st-grid-min, 150px)), 1fr))     */
+
+/* ── الشريط السفلي الثابت مابيغطّيش الفوتر ────────────────────────────────────
+   البار `position: fixed` وبيظهر على الموبايل بس (max-width: 640px). من غير مساحة تحته
+   كان بيقعد فوق سطر الحقوق ويقصّه. المساحة بتتحسب بنفس ارتفاع البار + منطقة الأمان. */
+@media (max-width: 640px) {
+  .st-page {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ── النص الإنجليزي جوه صفحة عربية ─────────────────────────────────────────
+   العنوان الإنجليزي جوه حاوية RTL كان بيقلب ترتيبه: «Skin,» في سطر و«.considered» في اللي بعده،
+   والنقطة تنتقل للأول. `plaintext` بيخلّي كل سطر ياخد اتجاهه من أول حرف قوي فيه. */
+.st-page [data-bidi="auto"] {
+  unicode-bidi: plaintext;
+}
+
+/* السعر مايتقسمش سطرين: الرقم والعملة حاجة واحدة. */
+.st-page [data-price] {
+  white-space: nowrap;
+}

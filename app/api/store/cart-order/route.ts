@@ -138,7 +138,13 @@ export async function POST(request: Request) {
     const variant = line.variantId ? variantsByProduct[product.id]?.find((item) => item.id === line.variantId) ?? null : null;
     const counted = variant ? variant.stock : product.stock;
     if (counted !== null && counted !== undefined && Number(counted) <= 0) {
-      return fail(409, "sold_out", `${product.name}${variant ? ` — ${variant.label}` : ""}: خلص من المخزن.`);
+      // The numbers, not just «خلص»: the page showed a count and the order was refused against another,
+      // so the sentence has to carry both or the next report is a hunt.
+      return fail(
+        409,
+        "sold_out",
+        `${product.name}${variant ? ` — ${variant.label}` : ""}: المتاح ${counted ?? 0} والمطلوب ${line.qty} — قلّلي الكمية أو شيليه من السلة.`,
+      );
     }
     if (counted !== null && counted !== undefined && counted < line.qty) {
       return fail(409, "sold_out", `${product.name}${variant ? ` — ${variant.label}` : ""}: العدد المتبقي ${counted} بس.`);
