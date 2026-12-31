@@ -16,6 +16,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Sele
 import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
+import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
@@ -385,6 +386,9 @@ function ProductsPage() {
         </p>
       </Modal>
 
+      {/* A dialog that throws while mounting used to look like a button that does nothing: the click
+          ran, the form crashed, and the screen stayed exactly as it was. */}
+      <SafeRender label="تعديل المنتج">
       <ProductForm
         open={formOpen}
         product={formTarget}
@@ -400,6 +404,7 @@ function ProductsPage() {
           void load();
         }}
       />
+      </SafeRender>
     </Shell>
   );
 }
