@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { RENDER_VERSION } from "../../../../lib/landing/render-version";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
       if (!stored.backup?.html) { skipped.push({ id: row.id, reason: "no_backup" }); continue; }
       const back = await sb
         .from("landing_pages")
-        .update({ body: { ...stored, html: stored.backup.html, options: stored.backup.options ?? stored.options, backup: null } })
+        .update({ body: { ...stored, html: stored.backup.html, options: stored.backup.options ?? stored.options, backup: null, render_version: RENDER_VERSION } })
         .eq("id", row.id);
       if (back.error) { skipped.push({ id: row.id, reason: `write_failed:${back.error.message}` }); continue; }
       updated.push(row.id);
@@ -150,7 +151,7 @@ export async function POST(request: Request) {
     // The page that was there is kept before it is replaced. Without it a republish is a one-way
     // door across thirty live links, and nobody agrees to that.
     const backup: Backup = stored.backup ?? { html: stored.html, options: stored.options ?? null, at: new Date().toISOString() };
-    const written = await sb.from("landing_pages").update({ body: { ...stored, html, facts, options, backup } }).eq("id", row.id);
+    const written = await sb.from("landing_pages").update({ body: { ...stored, html, facts, options, backup, render_version: RENDER_VERSION } }).eq("id", row.id);
     if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
     updated.push(row.id);
   }

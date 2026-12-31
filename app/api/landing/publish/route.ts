@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { RENDER_VERSION } from "../../../../lib/landing/render-version";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
@@ -186,7 +187,7 @@ export async function POST(request: Request) {
     const completed = await sb
       .from("landing_pages")
       .update({
-        body: { ...draftBody, html, slots, facts, options, slug },
+        body: { ...draftBody, html, slots, facts, options, slug, render_version: RENDER_VERSION },
         headline: (slots.headline || "").slice(0, 300),
         subheadline: (slots.subhead || "").slice(0, 400),
         campaign_promise: slots.headline,
@@ -227,7 +228,7 @@ export async function POST(request: Request) {
       campaign_promise: slots.headline,
       headline: (slots.headline || "").slice(0, 300),
       subheadline: (slots.subhead || "").slice(0, 400),
-      body: { ...(row.body ?? {}), html, slots, facts, options, slug, ...(backup ? { backup } : {}) },
+      body: { ...(row.body ?? {}), html, slots, facts, options, slug, render_version: RENDER_VERSION, ...(backup ? { backup } : {}) },
     })
     .eq("id", row.id)
     .select("id");

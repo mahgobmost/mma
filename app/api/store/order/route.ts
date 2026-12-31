@@ -16,8 +16,6 @@ import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/st
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import { liveRates } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
-import { orderThrottle } from "../../../../lib/orders/throttle";
-import { hasServiceKey } from "@/lib/landing/public-reader";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 export const dynamic = "force-dynamic";
@@ -190,15 +188,13 @@ export async function POST(request: Request) {
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
   const clientIp = header("cf-connecting-ip") || (header("x-forwarded-for").split(",")[0] ?? "").trim();
 
-  // Same shared limit as the landing form: six orders from one phone in an hour, ten from one
-  // connection. A cancelled order does not count.
-  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, ip: clientIp, canCount: hasServiceKey() });
-  if (!throttle.ok) return fail(429, "too_many_orders", throttle.message);
-  if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
-
-  const inserted = await sb
-    .from("landing_orders")
-    .insert({
+  // The count, the duplicate look and the write are one step inside the database (`order_place`): the
+  // route used to count here and then insert, so two requests in the same moment both read a count
+  // under the limit and both wrote, and a double click on the confirm button made two parcels for one
+  // customer. The phone and the connection travel inside the row, because the function counts what it
+  // is given — a row without an `ip` would count one bucket for the whole world.
+  const placed = await sb.rpc("order_place", {
+    p_row: {
       // The workspace is what every screen filters orders by. A row without it is invisible on the
       // orders page and in the dashboard — the order lands and nobody can see it, which is worse than
       // a refusal the customer can read.
@@ -216,14 +212,11 @@ export async function POST(request: Request) {
       // person packing the parcel reads the same sentence the customer chose.
       bundle: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${quantity}`,
       total,
-      // The discount as a number and the code as a value, not as words inside `bundle`. A report that
-      // reads a percentage out of a sentence is a report that breaks when the sentence changes — and it
-      // did: this line used to be the only place the discount existed.
+      // The discount as a number and the code as a value, not as words inside `bundle`.
       discount,
       coupon_code: coupon?.code ?? null,
       // The split the customer was quoted, recorded as charged: without it the order detail has no
-      // shipping row and prints the total as the unit price (a 450 product with 75 delivery read as
-      // one 525 line). Same three columns the cart order writes.
+      // shipping row and prints the total as the unit price. Same three columns the cart order writes.
       shipping: money.shipping,
       quantity: Math.floor(quantity),
       unit_price: Math.round(money.unit),
@@ -231,40 +224,46 @@ export async function POST(request: Request) {
       // Which option was bought, as its own column: the line above says it in words, and this lets a
       // report count a size without reading Arabic text.
       variant_id: chosen?.id ?? null,
-      // Where the order came from, on the row itself: the limit above reads it back on the next order.
+      // Where the order came from: the function reads it back when it counts the connection.
       ...(clientIp ? { ip: clientIp } : {}),
-    })
-    .select("id,order_no")
-    .maybeSingle();
-  // A database error is not a sentence for a customer: it is logged in the response code, and the
-  // screen says the order did not go through without leaking the schema.
-  if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
-  const savedRow = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
-  const id = savedRow?.id ?? null;
-  const orderNo = savedRow?.order_no ?? null;
-  // No row and no error is how a policy refusal arrives: the insert is refused, `maybeSingle` returns
-  // null, and everything after it — the lines, the alert, the coupon — is skipped in silence. The
-  // customer used to read «تم» for an order that does not exist.
-  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
-
-  // The line the order sold, as a row. A cart writes one row per line; this path wrote none, so the
-  // orders it took were the ones the reports counted as "no lines" and the stock trigger never fired
-  // for them. `product_id` and `variant_id` are the real ids here, so the piece is taken from the
-  // shelf by the same trigger the cart uses.
-  const lineWrite = await sb.from("landing_order_items").insert({
-    order_id: id,
-    workspace_id: store.workspace_id,
-    product_id: row.id,
-    variant_id: chosen?.id ?? null,
-    name: `${row.name}${chosen ? ` — ${chosen.label}` : ""}`,
-    qty: Math.floor(quantity),
-    unit_price: Math.round(money.unit),
+    },
+    // What it sold, written by the same function in the same transaction. This path used to write the
+    // line with a second call an anonymous visitor is not allowed to make, and that call came back with
+    // no row and no error — the order landed, the line did not.
+    p_lines: [
+      {
+        product_id: row.id,
+        variant_id: chosen?.id ?? null,
+        name: `${row.name}${chosen ? ` — ${chosen.label}` : ""}`,
+        qty: Math.floor(quantity),
+        unit_price: Math.round(money.unit),
+      },
+    ],
   });
-  // The order stands — the customer was already told it went through. What failed is the record of
-  // what was in it, and that is said out loud instead of being dropped.
-  if (lineWrite.error) {
-    console.error("store/order: order line not written, stock not taken:", lineWrite.error.message, { order: id });
+  const placeError = placed.error ? humanWriteError(placed.error) : "";
+  const answer = (placed.data ?? null) as
+    | { ok?: boolean; id?: string; order_no?: number | null; number?: number | null; code?: string; scope?: string; count?: number; duplicate?: boolean }
+    | null;
+  if (placeError || !answer || answer.ok !== true) {
+    const code = answer?.code ?? "";
+    console.error("store/order: order not placed", placeError || code, {
+      product: row.id,
+      scope: answer?.scope ?? null,
+      count: answer?.count ?? null,
+    });
+    if (code === "too_many_orders") {
+      return fail(429, "too_many_orders", "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّبي بعد شوية أو كلّمينا على واتساب.");
+    }
+    return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   }
+  const id = answer.id ?? null;
+  // The number the customer reads back. The function returns it (`0190`); the first eight characters of
+  // the id are the fallback a page that predates it used.
+  const orderNo = answer.order_no ?? answer.number ?? null;
+  // A repeated press is the same order: the answer names the order that exists, and nothing below may
+  // run twice for it — the coupon would spend a second use and the alert would ring twice.
+  const duplicate = answer.duplicate === true;
+  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
 
   // The count is taken by the trigger on this row (`order_stock_apply`), not here.
   //
@@ -290,7 +289,7 @@ export async function POST(request: Request) {
     }
   }
 
-  if (coupon && id) {
+  if (coupon && id && !duplicate) {
     // The redemption row is the record; the counter is a convenience the merchant reads. Both are
     // checked: an insert a policy refuses comes back with no error and no row, and a counter that
     // silently stays behind makes a `max_uses` limit look unlimited.
@@ -316,7 +315,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     orderId: id,
-    number: id ? id.slice(0, 8) : null,
+    number: orderNo ?? (id ? id.slice(0, 8) : null),
     unit: money.unit,
     shipping: money.shipping,
     fee: money.fee,

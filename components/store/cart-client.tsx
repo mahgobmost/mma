@@ -186,7 +186,13 @@ export default function CartClient({
   // shopper the truth and tells the merchant what is missing.
   const govs = GOVERNORATES;
 
+  // The button's `disabled` is a render away: two presses in the same frame both read `busy === false`
+  // and both send. This ref is set before the first `await`, so the second press is refused here — and
+  // it is released in `finally`, because a button stuck closed after a failure loses the order.
+  const placing = useRef(false);
   const post = async (preview: boolean) => {
+    if (placing.current) return;
+    placing.current = true;
     setBusy(true);
     setNote(null);
     try {
@@ -232,6 +238,7 @@ export default function CartClient({
     } catch {
       setNote("الاتصال قطع — جرّبي تاني.");
     } finally {
+      placing.current = false;
       setBusy(false);
     }
   };

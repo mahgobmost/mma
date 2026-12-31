@@ -2,7 +2,7 @@
 // The COD form on a product page: name, phone, governorate, address, quantity — and the total the
 // server computed. The button says what happened, including the reason when it did not.
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import { saveCart } from "../../../../../lib/store/cart-capture";
 import { MOBILE_HINT } from "../../../../../lib/orders/blocklist";
@@ -144,7 +144,11 @@ export default function BuyForm({
     }
   }
 
+  // A press already in flight is not a second order. `disabled` arrives with the next render, and two
+  // presses in the same frame both pass it; this ref is set before the first await.
+  const placing = useRef(false);
   async function submit() {
+    if (placing.current) return;
     if (needsVariant && !variantId) {
       setNote("اختاري المقاس أو اللون الأول.");
       return;
@@ -157,6 +161,7 @@ export default function BuyForm({
       setNote(`المتاح ${available} بس — قلّلي الكمية.`);
       return;
     }
+    placing.current = true;
     setBusy(true);
     setNote(null);
     try {
@@ -187,6 +192,7 @@ export default function BuyForm({
     } catch (error) {
       setNote(error instanceof Error ? humanError(error) : "الأوردر ماتسجّلش — جرّبي تاني.");
     } finally {
+      placing.current = false;
       setBusy(false);
     }
   }

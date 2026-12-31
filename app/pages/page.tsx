@@ -4,6 +4,7 @@
 // A published page carries its own finished HTML, so a page built before a fix keeps the old form
 // until it is rebuilt. This screen says which pages those are, and rebuilds them from what they
 // already store — the words stay, the machinery moves.
+import { isStaleRender } from "../../lib/landing/render-version";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
@@ -19,7 +20,7 @@ type Row = {
   project_id: string | null;
   headline: string | null;
   campaign_promise: string | null;
-  body: { html?: string; slug?: string; slots?: Record<string, string>; backup?: { at?: string } | null } | null;
+  body: { html?: string; slug?: string; slots?: Record<string, string>; backup?: { at?: string } | null; render_version?: string } | null;
   /** The page's own slug, from its column (0133). Absent until that migration is applied. */
   slug?: string | null;
   created_at: string;
@@ -75,7 +76,10 @@ function Pages() {
   const stale = useMemo(
     () => rows.filter((row) => {
       const html = row.body?.html ?? "";
-      return html !== "" && !html.includes(CURRENT_FORM);
+      // Two answers, because both are true of a page that predates the fix: the form marker is what
+      // the page's own HTML says, and the stamp is what build wrote it. A published page with neither
+      // is old, not current.
+      return html !== "" && (!html.includes(CURRENT_FORM) || isStaleRender(row.body));
     }),
     [rows],
   );

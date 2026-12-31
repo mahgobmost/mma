@@ -15,8 +15,6 @@ import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { liveRates } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
-import { orderThrottle } from "../../../../lib/orders/throttle";
-import { hasServiceKey } from "@/lib/landing/public-reader";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 export const dynamic = "force-dynamic";
@@ -237,51 +235,57 @@ export async function POST(request: Request) {
   // The email column arrives with its own migration. An order must never be lost because a column the
   // customer did not even have to fill is missing, so a write that fails on that column is retried
   // without it.
-  // Same shared limit: six orders from one phone in an hour, ten from one connection.
-  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, ip: clientIp, canCount: hasServiceKey() });
-  if (!throttle.ok) return fail(429, "too_many_orders", throttle.message);
-  if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
+  // The count, the duplicate look and the write are one step inside the database (`order_place`). The
+  // route used to count here and then insert, so a double click on «أكّدي الأوردر» made two parcels for
+  // one customer — the live check found exactly that. The phone and the connection travel inside the
+  // row, because the function counts what it is given.
+  // The bag, sorted by product before it is sent: the stock function locks one row per line, and two
+  // carts holding the same two products in a different order would lock them in opposite orders and
+  // wait on each other. One order for every cart means the second cart waits, never deadlocks.
+  const ordered = [...pricing.lines].sort((a, b) => String(a.productId).localeCompare(String(b.productId)));
+  const orderLines = ordered.map((line) => ({
+    product_id: line.productId ?? null,
+    variant_id: line.variantId ?? null,
+    name: line.name,
+    qty: line.qty,
+    unit_price: line.unit,
+  }));
 
-  let inserted = await sb.from("landing_orders").insert({ ...order, ...(email ? { email } : {}) }).select("id,order_no").maybeSingle();
-  if (inserted.error && email && /email/i.test(inserted.error.message ?? "")) {
-    inserted = await sb.from("landing_orders").insert(order).select("id,order_no").maybeSingle();
+  const place = async (row: Record<string, unknown>) =>
+    sb.rpc("order_place", { p_row: row, p_lines: orderLines });
+
+  // The email column arrives with its own migration. An order must never be lost because a column the
+  // customer did not even have to fill is missing, so a call that fails on that column is retried
+  // without it.
+  let placed = await place({ ...order, ...(email ? { email } : {}) });
+  if (placed.error && email && /email/i.test(placed.error.message ?? "")) {
+    placed = await place(order);
   }
-  if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
-  const saved = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
-  const id = saved?.id ?? null;
-  // A refused insert comes back as no row and no error. Without this the cart answered
-  // `{ ok: true, number: null }` and skipped the lines, the stock, the alert and the coupon — the
-  // shopper read «تم» and no order existed.
-  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
-
-  // One row per line. The order row names one product and a bag is not one product, so the stock
-  // trigger — which reads `product_id`, `variant_id` and `quantity` — never fired for a cart order: a
-  // real two-product order left both counts untouched and wrote no `sale` movement. The lines are
-  // written here and the same take-the-stock function runs from the item trigger, so a sale is a sale
-  // whichever path took it.
-  let itemsError: string | null = null;
-  if (id) {
-    // Sorted by product before writing: `stock_take` locks one stock row per line with `for update`, and
-    // two carts holding the same two products in a different order would lock them in opposite orders
-    // and wait on each other. One order for every cart means the second cart waits, never deadlocks.
-    const ordered = [...pricing.lines].sort((a, b) => String(a.productId).localeCompare(String(b.productId)));
-    const rows = ordered.map((line) => ({
-      order_id: id,
-      workspace_id: store.workspace_id,
-      product_id: line.productId ?? null,
-      variant_id: line.variantId ?? null,
-      name: line.name,
-      qty: line.qty,
-      unit_price: line.unit,
-    }));
-    const items = await sb.from("landing_order_items").insert(rows);
-    if (items.error) {
-      // The order stands: the customer has already been told it went through. What failed is the
-      // record of what was in it, and that is said out loud instead of being dropped.
-      itemsError = humanWriteError(items.error);
-      console.error("cart-order: order lines not written, stock not taken:", items.error.message, { order: id });
+  const placeError = placed.error ? humanWriteError(placed.error) : "";
+  const answer = (placed.data ?? null) as
+    | { ok?: boolean; id?: string; order_no?: number | null; number?: number | null; lines?: number; code?: string; scope?: string; count?: number; duplicate?: boolean }
+    | null;
+  if (placeError || !answer || answer.ok !== true) {
+    const code = answer?.code ?? "";
+    console.error("cart-order: order not placed", placeError || code, {
+      scope: answer?.scope ?? null,
+      count: answer?.count ?? null,
+    });
+    if (code === "too_many_orders") {
+      return fail(429, "too_many_orders", "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّبي بعد شوية أو كلّمينا على واتساب.");
     }
+    return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   }
+  const id = answer.id ?? null;
+  // The number the customer reads back, from the function (`0190`).
+  const orderNo = answer.order_no ?? answer.number ?? null;
+  // A repeated press is the same order: the answer names the order that exists, and nothing below may
+  // run twice for it — the coupon would spend a second use and the alert would ring twice.
+  const duplicate = answer.duplicate === true;
+  // The lines are written by the same call, in the same transaction. Zero lines back means the order
+  // says nothing about what it sold, which is the state this whole change exists to end.
+  const itemsError: string | null = (answer.lines ?? 0) > 0 ? null : "الأوردر اتسجل من غير سطور";
+  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
 
   // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
   // path that writes an order — this one, a manual order, an import — subtracts exactly once. This route
@@ -296,7 +300,7 @@ export async function POST(request: Request) {
     try {
       const brand = (store.body as unknown as { brand?: { name?: string } } | null)?.brand?.name?.trim();
       const composed = orderConfirmationEmail({
-        orderNo: saved?.order_no ?? null,
+        orderNo,
         name,
         bundle: cartSummary(pricing.lines),
         total,
@@ -322,7 +326,7 @@ export async function POST(request: Request) {
         p_ws: store.workspace_id,
         p_title: "أوردر جديد",
         p_body: "",
-        p_order_no: saved?.order_no ?? null,
+        p_order_no: orderNo,
         p_total: total,
       });
     } catch {
@@ -330,7 +334,7 @@ export async function POST(request: Request) {
     }
   }
 
-  if (coupon && id) {
+  if (coupon && id && !duplicate) {
     // Same as the single-product route: the redemption row is the record and the counter is a
     // convenience. Both are checked, because a refused insert answers with no error and no row, and a
     // counter that stays behind makes `max_uses` look unlimited.
@@ -349,7 +353,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     orderId: id,
-    number: id ? id.slice(0, 8) : null,
+    number: orderNo ?? (id ? id.slice(0, 8) : null),
     goods: pricing.goods,
     shipping,
     fee,
