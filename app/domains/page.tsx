@@ -1,3 +1,4 @@
+"use client";
 // A domain the shop owns, pointed at this app.
 //
 // The rail has carried «Domains» since the first version and it opened the settings screen, which says

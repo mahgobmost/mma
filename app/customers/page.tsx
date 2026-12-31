@@ -5,7 +5,7 @@
 // typed at checkout is not an account. Grouping the orders by phone gives the merchant what she
 // actually needs — who ordered, how many times, how much, and when last — without inventing a record
 // nobody agreed to keep.
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
@@ -89,7 +89,7 @@ const CSS = `
 }
 `;
 
-export default function CustomersPage() {
+function CustomersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -332,5 +332,13 @@ export default function CustomersPage() {
         ) : null}
       </div>
     </Shell>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div style={{ height: 200 }} />}>
+      <CustomersPage />
+    </Suspense>
   );
 }

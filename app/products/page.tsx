@@ -9,7 +9,7 @@
 // it, «نسخ» makes a hidden copy to edit, and a product she stops selling is switched off rather than
 // deleted — its page and its old orders still have to say what it was.
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
@@ -48,7 +48,7 @@ const asForm = (row: Row): FormProduct => ({
   lowStockAt: row.low_stock_at,
 });
 
-export default function ProductsPage() {
+function ProductsPage() {
   const router = useRouter();
   const params = useSearchParams();
   // The filter lives in the URL: a merchant who filtered to «بلا سعر» can send that link to whoever
@@ -346,5 +346,13 @@ export default function ProductsPage() {
         }}
       />
     </Shell>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div style={{ height: 200 }} />}>
+      <ProductsPage />
+    </Suspense>
   );
 }

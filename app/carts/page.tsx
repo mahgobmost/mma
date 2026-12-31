@@ -8,7 +8,7 @@
 //
 // The lines are ids and quantities, never prices. What the cart is worth is priced here from the
 // product rows, so a number on this screen is the shop's price and not the browser's.
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
@@ -46,7 +46,7 @@ function ago(iso: string): string {
   return `قبل ${toArabicDigits(String(days))} يوم`;
 }
 
-export default function CartsPage() {
+function CartsPage() {
   const router = useRouter();
   const params = useSearchParams();
   // The filter is in the URL, so «السلال اللي ليها رقم» is a link the merchant can keep or send.
@@ -254,5 +254,13 @@ export default function CartsPage() {
         </p>
       </div>
     </Shell>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div style={{ height: 200 }} />}>
+      <CartsPage />
+    </Suspense>
   );
 }
