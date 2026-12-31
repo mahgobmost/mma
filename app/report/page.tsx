@@ -85,12 +85,14 @@ function ReportView() {
       <Shell title="تقرير المشروع">
         <PageHeader
           eyebrow="النمو"
-          title="تقرير المشروع"
-          description="التقرير بيتطلع لمشروع واحد، وبيتفتح على عنوان ثابت ينفع يتبعت ويتطبع."
+          title="التقرير"
+          description="كل الأرقام في مكان واحد: تقرير المشروع، والمبيعات، والمخزون، والدفع عند الاستلام، والنظرة الحية."
           actions={
             <>
-              <Link href="/reports/sales" className="kit-btn">تقرير المبيعات</Link>
-              <Link href="/reports/inventory" className="kit-btn">تقرير المخزون</Link>
+              <Link href="/reports/sales" className="kit-btn">المبيعات</Link>
+              <Link href="/reports/inventory" className="kit-btn">المخزون</Link>
+              <Link href="/cod" className="kit-btn">الدفع عند الاستلام</Link>
+              <Link href="/bi" className="kit-btn">النظرة الحية</Link>
             </>
           }
         />

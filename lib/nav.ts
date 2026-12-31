@@ -37,7 +37,7 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
+  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
   "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
@@ -52,7 +52,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
+  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
   "/settings": ["/settings", "/team", "/security"],
 };
 
@@ -94,7 +94,6 @@ export const PAGE_LABELS: Record<string, string> = {
   "/cod": "الدفع عند الاستلام",
   "/bi": "التحليلات",
   "/kpi": "مؤشرات الأداء",
-  "/ceo": "نظرة المدير",
   "/experiments": "اختبار A/B",
   "/report": "تقرير المشروع",
 };
