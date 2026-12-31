@@ -72,9 +72,10 @@ function Steps({ steps, percent }: { steps: Step[]; percent: number }) {
 }
 
 function OnboardingPage() {
-  const [state, setState] = useState<{ projects: number; filled: number; plan: boolean; runs: number; outputs: number; projectId: string | null }>({
+  const [state, setState] = useState<{ projects: number; filled: number; totalFields: number; plan: boolean; runs: number; outputs: number; projectId: string | null }>({
     projects: 0,
     filled: 0,
+    totalFields: ALL_FIELDS.length,
     plan: false,
     runs: 0,
     outputs: 0,
@@ -113,13 +114,19 @@ function OnboardingPage() {
       return;
     }
     const projectId = (projects.data as { id: string } | null)?.id ?? null;
-    const [fields, plan, runs, outputs, count] = await Promise.all([
+    // The number of fields this product has is the number the brand page shows, and that page counts the
+    // database (`brand_brain_sections` + `brand_brain_field_defs`). The onboarding counted the code catalog
+    // instead — 71 — while the page counted 96, so the same screen said «0 من 71» and «96 حقل» at once.
+    const [fields, plan, runs, outputs, count, defs] = await Promise.all([
       projectId ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", projectId).limit(500) : Promise.resolve({ data: [], error: null }),
       projectId ? sb.from("project_plans").select("status").eq("project_id", projectId).eq("status", "approved").limit(1) : Promise.resolve({ data: [], error: null }),
       projectId ? sb.from("runs").select("id", { count: "exact", head: true }).eq("project_id", projectId) : Promise.resolve({ count: 0, error: null }),
       sb.from("stage_outputs").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
       sb.from("projects").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
+      // Last in the list, last in the destructuring: the same read `/project` makes for its own counter.
+      sb.from("brand_brain_field_defs").select("field_key", { count: "exact", head: true }),
     ]);
+    const totalFields = (defs as { count?: number | null } | null)?.count ?? ALL_FIELDS.length;
     const filled = ((fields as { data: { field_key: string; value: unknown }[] | null }).data ?? []).filter((row) => {
       const value = row.value;
       if (value === null || value === undefined) return false;
@@ -131,6 +138,7 @@ function OnboardingPage() {
     setState({
       projects: count.count ?? 0,
       filled,
+      totalFields,
       plan: ((plan as { data: unknown[] | null }).data ?? []).length > 0,
       runs: runs.count ?? 0,
       outputs: outputs.count ?? 0,
@@ -146,7 +154,7 @@ function OnboardingPage() {
     const q = state.projectId ? `?id=${state.projectId}` : "";
     return [
       { key: "project", title: "أنشئ مشروع", done: state.projects > 0, detail: state.projects > 0 ? `${state.projects} مشروع` : "مفيش مشروع لسه", href: "/projects" },
-      { key: "brain", title: "املأ البراند برين", done: state.filled >= 20, detail: `${state.filled} من ${ALL_FIELDS.length} حقل`, href: `/project${q}` },
+      { key: "brain", title: "املأ البراند برين", done: state.filled >= 20, detail: `${state.filled} من ${state.totalFields} حقل`, href: `/project${q}` },
       { key: "plan", title: "اعتمد خطة المشروع", done: state.plan, detail: state.plan ? "فيه خطة معتمدة" : "مفيش خطة معتمدة", href: `/plan/${q}` },
       // خطوة واحدة للمخرجات. كانت اتنين — «شغّل السلسلة» على /run (اللي مكانش موجود) و«راجع المخرجات»
       // على /outputs — وخطوتين لنفس الشاشة بيخلّوا التاجر يحس بشغل مش فاهمه. الباقي واحدة، وبتعدّ
