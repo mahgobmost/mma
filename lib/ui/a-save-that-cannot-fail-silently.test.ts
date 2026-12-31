@@ -29,7 +29,10 @@ describe("الحفظ مايفشلش في السكوت", () => {
 
   it("الفشل بيقول رسالة، مش بيرجع لصفر", () => {
     expect(read("app/shipping/page.tsx")).toContain("الحفظ فشل: ${humanError(caught");
-    expect(read("app/settings/page.tsx")).toContain("ماحصلش حفظ — جرّب تاني.");
+    // العنوان بقى بيقول «الحفظ ماحصلش» مرة واحدة، والجسم بيقول السبب — فالبادئة اللي كانت في الـfallback
+    // كانت بتتكرر على الشاشة. الـfallback بقى «جرّب تاني.» والسبب بيجي من `humanError`.
+    expect(read("app/settings/page.tsx")).toContain('title={errorPartial ? "الحفظ حصل جزئيًا" : "الحفظ ماحصلش"}');
+    expect(read("app/settings/page.tsx")).toContain('humanError(caught, "جرّب تاني.")');
     expect(read("app/products/product-form.tsx")).toContain("الحفظ مامشيش — جرّب تاني.");
     expect(read("app/inventory/page.tsx")).toContain("التعديل مامشيش — جرّب تاني.");
   });

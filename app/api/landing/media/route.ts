@@ -75,13 +75,20 @@ export async function POST(request: Request) {
   if (put.error) {
     // The bucket's own ceiling is the platform's; a file under our limit can still be over it.
     const overBucket = /size|too large|exceeded|maximum/i.test(put.error.message);
+    // الرفع بقى للمحرر+ بس في القاعدة. الـviewer بيوصله رفض سياسة، ورسالة «الرفع فشل: …» بنص القاعدة
+    // الإنجليزي مابتقولوش ليه ولا إيه اللي يعمله. الحالة دي ليها جملة واحدة تقول السبب والبديل.
+    const refused = /row-level security|permission denied|not authorized|42501/i.test(put.error.message);
     return NextResponse.json(
       {
         ok: false,
-        code: overBucket ? "too_large" : "upload_failed",
-        message: overBucket ? "الملف أكبر من الحد المسموح للتخزين — صغّره وارفع تاني" : `الرفع فشل: ${put.error.message}`,
+        code: refused ? "upload_forbidden" : overBucket ? "too_large" : "upload_failed",
+        message: refused
+          ? "مالكش صلاحية الرفع — المحرر أو المالك بس. اطلب من صاحب المساحة يرفعلك الصورة أو يديك صلاحية تعديل."
+          : overBucket
+            ? "الملف أكبر من الحد المسموح للتخزين — صغّره وارفع تاني"
+            : "الرفع مامشيش — جرّب تاني، ولو الملف كبير صغّره الأول.",
       },
-      { status: 400 },
+      { status: refused ? 403 : 400 },
     );
   }
 
