@@ -124,8 +124,10 @@ export default function ThemesPage() {
       setPage(store);
       setChosen(themeById(store.theme).id as ThemeId);
       const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
-      const body = (full.data as { body?: { themeOverrides?: Record<string, string | number> } } | null)?.body;
-      setOverrides(body?.themeOverrides ?? {});
+      const body = (full.data as { body?: { themeOverrides?: Record<string, string | number>; options?: { themeOverrides?: Record<string, string | number> } } } | null)?.body;
+      // Top level first, then the copy older publishes left under `options`: the editor opens on what the
+      // page actually carries, so pressing save cannot wipe a customisation the merchant made before.
+      setOverrides(body?.themeOverrides ?? body?.options?.themeOverrides ?? {});
       const items = await supabase()
         .from("store_products")
         .select("name,price,image_url").is("deleted_at", null)
@@ -191,8 +193,8 @@ export default function ThemesPage() {
     setChosen(themeById(store.theme).id as ThemeId);
     setNote(null);
     const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
-    const body = (full.data as { body?: { themeOverrides?: Record<string, string | number> } } | null)?.body;
-    setOverrides(body?.themeOverrides ?? {});
+    const body = (full.data as { body?: { themeOverrides?: Record<string, string | number>; options?: { themeOverrides?: Record<string, string | number> } } } | null)?.body;
+    setOverrides(body?.themeOverrides ?? body?.options?.themeOverrides ?? {});
   }
 
   async function use(id: ThemeId) {

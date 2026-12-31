@@ -12,6 +12,7 @@ import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options"
 import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../../../lib/landing/copy";
+import { ALL_THEMES } from "../../../../lib/store/themes";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { slugFor, slugRetry } from "../../../../lib/landing/slug";
 import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
@@ -95,12 +96,22 @@ export async function POST(request: Request) {
     ...(draftBody.theme && !storedOptions.theme ? { theme: draftBody.theme } : {}),
     ...(draftBody.themeOverrides && !storedOptions.themeOverrides ? { themeOverrides: draftBody.themeOverrides } : {}),
   };
-  // A theme the renderer does not know would fall through to nothing and leave the page unstyled.
-  // Only the three it ships are allowed; anything else is dropped, not passed on.
-  if ("theme" in supplied && !["a", "b", "c"].includes(String(supplied.theme))) delete supplied.theme;
-  if ("themeOverrides" in supplied && (typeof supplied.themeOverrides !== "object" || supplied.themeOverrides === null || Array.isArray(supplied.themeOverrides))) {
-    delete supplied.themeOverrides;
-  }
+  // The theme and its overrides belong on the top of `body`, where the storefront and the editor read
+  // them (`app/s/[slug]/page.tsx`, `app/store-pages/page.tsx`). They were written into `options`, and
+  // nothing reads a theme from there: every colour, size and weight the merchant changed in the editor
+  // was saved, published, and never reached the page.
+  const suppliedTheme = typeof supplied.theme === "string" ? supplied.theme.trim() : "";
+  const theme = suppliedTheme && Object.prototype.hasOwnProperty.call(ALL_THEMES, suppliedTheme) ? suppliedTheme : null;
+  const rawOverrides = supplied.themeOverrides;
+  const themeOverrides =
+    rawOverrides && typeof rawOverrides === "object" && !Array.isArray(rawOverrides)
+      ? (rawOverrides as Record<string, unknown>)
+      : null;
+  // A theme name nothing can render would leave the page unstyled, so it is dropped rather than passed
+  // on — but the list is the catalogue's, not three letters: the real names are `linen-clean` and
+  // `bloom-soft`, and a whitelist of three made-up letters threw away every theme a draft carried.
+  if ("theme" in supplied) delete supplied.theme;
+  if ("themeOverrides" in supplied) delete supplied.themeOverrides;
 
   // An analytics id is written into the published page between single quotes, inside a `<script>`. The
   // renderer refuses one that is not its provider's shape; refusing it here names the field the merchant
@@ -271,7 +282,7 @@ export async function POST(request: Request) {
     const completed = await sb
       .from("landing_pages")
       .update({
-        body: { ...draftBody, html, slots, facts, options, slug, render_version: RENDER_VERSION },
+        body: { ...draftBody, html, slots, facts, options, slug, render_version: RENDER_VERSION, ...(theme ? { theme } : {}), ...(themeOverrides ? { themeOverrides } : {}) },
         headline: (slots.headline || "").slice(0, 300),
         subheadline: (slots.subhead || "").slice(0, 400),
         campaign_promise: slots.headline,
@@ -318,7 +329,7 @@ export async function POST(request: Request) {
       campaign_promise: slots.headline,
       headline: (slots.headline || "").slice(0, 300),
       subheadline: (slots.subhead || "").slice(0, 400),
-      body: { ...(row.body ?? {}), html, slots, facts, options, slug, render_version: RENDER_VERSION, ...(backup ? { backup } : {}) },
+      body: { ...(row.body ?? {}), html, slots, facts, options, slug, render_version: RENDER_VERSION, ...(theme ? { theme } : {}), ...(themeOverrides ? { themeOverrides } : {}), ...(backup ? { backup } : {}) },
     })
     .eq("id", row.id)
     .select("id");

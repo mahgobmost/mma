@@ -61,7 +61,11 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // The published overrides, resolved into every variable the storefront paints with. Until this line
   // the store read the preset alone, so a colour or a size saved in the theme editor was stored and
   // never reached a page: the controls moved, the shop did not.
-  const resolved = resolveTheme(theme as unknown as Parameters<typeof resolveTheme>[0], store.body.themeOverrides ?? null);
+  // A page published before the theme was written to the top of `body` carries its overrides under
+  // `options`. Reading only the top level dropped them the day the write was fixed — and the pages that
+  // were edited before it (`sfha-akhtbar-al-403`, `qa-zit-alord`) would have lost their colours silently.
+  const storedOverrides = store.body.themeOverrides ?? (store.body.options as { themeOverrides?: unknown } | undefined)?.themeOverrides ?? null;
+  const resolved = resolveTheme(theme as unknown as Parameters<typeof resolveTheme>[0], storedOverrides as Parameters<typeof resolveTheme>[1]);
   const sb = publicReader();
   // The count is read when the shop has one. The column arrives with the inventory migration, and a
   // storefront that names a column the database does not have yet fails whole — which is exactly how the
