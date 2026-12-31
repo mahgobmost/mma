@@ -155,35 +155,13 @@ export async function POST(request: Request) {
   if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   const id = (inserted.data as { id?: string } | null)?.id ?? null;
 
-  // The count comes off after the order is written, and only if the count still covers it. The update
-  // carries its own guard (`stock >= qty`) so two shoppers buying the last piece at the same moment
-  // cannot both succeed: the second update matches no row, and its order is cancelled rather than left
-  // standing for something the shop does not have. Untracked variants (stock null) are not touched.
-  const tracked = pricing.lines.filter((line) => {
-    if (!line.variantId) return false;
-    const variant = (variantsByProduct[line.productId] ?? []).find((item) => item.id === line.variantId);
-    return variant ? variant.stock !== null : false;
-  });
-  if (tracked.length && id) {
-    const taken = await Promise.all(
-      tracked.map(async (line) => {
-        const variant = (variantsByProduct[line.productId] ?? []).find((item) => item.id === line.variantId);
-        const current = variant?.stock ?? 0;
-        const result = await sb
-          .from("store_variants")
-          .update({ stock: current - line.qty })
-          .eq("id", line.variantId as string)
-          .gte("stock", line.qty)
-          .select("id");
-        return { line, ok: !result.error && ((result.data ?? []) as unknown[]).length > 0, error: result.error?.message ?? null };
-      }),
-    );
-    const lost = taken.find((item) => !item.ok);
-    if (lost) {
-      await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
-      return fail(409, "sold_out", `${lost.line.name}: العدد خلص قبل ما الأوردر يتسجل — الأوردر اتلغى، جرّبي خيار تاني.`);
-    }
-  }
+  // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
+  // path that writes an order — this one, a manual order, an import — subtracts exactly once. This route
+  // used to subtract too; with the trigger in place that would have taken two pieces for every one sold,
+  // and an order that lost the race used to be cancelled after the shopper had already committed. An
+  // order that was accepted is never cancelled for stock: the count stops at zero and the movement is
+  // recorded as oversold, which is a number to fix, not a customer to turn away.
+
   if (coupon && id) {
     await sb.from("coupon_redemptions").insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount });
     await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
