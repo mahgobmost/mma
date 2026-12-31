@@ -120,7 +120,10 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
     .from("shipping_rates")
     .select("governorate", { count: "exact", head: true })
     .eq("workspace_id", workspaceId)
-    .or("price.not.is.null,is_free.eq.true")) as Counted;
+    // A price of zero is a row nobody priced: the seed writes 0 as often as null, and «not null» counted
+    // all twenty-seven of them. Only a price above zero, or «مجاني» said out loud, is a rate the checkout
+    // can charge.
+    .or("price.gt.0,is_free.is.true")) as Counted;
   const orders = (await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
   // The step before the store: a page is built inside a project, and a workspace with none gets the
   // button that makes one instead of the screen that refuses for lack of it.

@@ -9,9 +9,12 @@ import { storeSteps } from "./store-path";
 const source = readFileSync(join(process.cwd(), "lib/onboarding/store-path.ts"), "utf8");
 
 describe("the shipping step", () => {
-  it("counts the rows that state a price or say «مجاني»", () => {
-    expect(source).toContain('.or("price.not.is.null,is_free.eq.true")');
+  it("counts the rows that state a price above zero or say «مجاني»", () => {
+    // `not.is.null` was not enough: the seed writes 0 as often as null, so a merchant who had priced
+    // nothing still counted twenty-seven rates and the step said «خلص».
+    expect(source).toContain('.or("price.gt.0,is_free.is.true")');
     expect(source).toContain('.from("shipping_rates")');
+    expect(source).not.toContain('price.not.is.null');
   });
 
   it("is not done while nothing is priced, even with twenty-seven rows", () => {
