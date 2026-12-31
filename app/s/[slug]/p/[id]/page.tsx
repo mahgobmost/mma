@@ -9,7 +9,7 @@ import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
-import { storeMeta, storeDescription, withBrand } from "../../../metadata";
+import { storeMeta, storeDescription, storeShare, withBrand } from "../../../metadata";
 import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
 import { liveRates } from "../../../../../lib/orders/shipping";
 import { PixelEvent } from "../../../../../components/store/pixel-event";
@@ -31,9 +31,14 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
   const { slug, id } = await params;
   const meta = await storeMeta(slug);
-  const read = await publicReader().from("store_products").select("name").eq("id", id).eq("active", true).maybeSingle();
-  const name = ((read.data as { name?: string } | null)?.name ?? "").trim();
-  return { title: withBrand(name || null, meta.brand), description: storeDescription(meta, name || null) };
+  const read = await publicReader().from("store_products").select("name,image_url").eq("id", id).eq("active", true).maybeSingle();
+  const row = read.data as { name?: string; image_url?: string | null } | null;
+  const name = (row?.name ?? "").trim();
+  return {
+    title: withBrand(name || null, meta.brand),
+    description: storeDescription(meta, name || null),
+    ...storeShare(meta, `${slug}/p/${id}`, row?.image_url ?? null),
+  };
 }
 
 // What the customer is told about delivery. Zero everywhere is «شحن مجاني» — saying «يبدأ من 0 ج.م»

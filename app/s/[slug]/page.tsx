@@ -11,7 +11,7 @@ import { publicReader } from "../../../lib/landing/public-reader";
 import { storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
 import { collectionsFor } from "../collections";
-import { storeMeta, storeDescription, withBrand } from "../metadata";
+import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
 import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
 import { resolveTheme } from "../../../lib/theme/tokens";
@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const meta = await storeMeta(slug);
-  return { title: meta.brand, description: storeDescription(meta) };
+  return { title: meta.brand, description: storeDescription(meta), ...storeShare(meta, slug) };
 }
 
 type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; created_at?: string | null; collection?: string | null };

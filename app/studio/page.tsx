@@ -1415,10 +1415,13 @@ export default function StudioPage() {
     <div style={{ direction: "rtl", fontFamily: '"IBM Plex Sans Arabic", Tajawal, system-ui, sans-serif', fontSize: 16, color: "var(--text-primary)", background: "#F4F7F5", minHeight: "100vh" }}>
       {/* The screen had no heading at all: a reader on a screen reader landed in a toolbar with no name
           for what it edits. One h1, sized for the page and out of the toolbar's way. */}
-      <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>محرر الصفحة</h1>
+
       {/* The editor's own top bar: save, preview, theme settings, the page being edited, and the two
           widths. Everything under it keeps the behaviour it had — this is the shell, not a rewrite. */}
       <header style={{ height: narrow ? 64 : 72, display: "flex", alignItems: "center", gap: narrow ? 6 : 12, padding: narrow ? "0 12px" : "0 24px", background: "var(--accent-solid)", color: "#FFFFFF", overflowX: "hidden" }}>
+        <h1 style={{ margin: 0, fontSize: narrow ? 13 : 15, fontWeight: 700, color: "#FFFFFF", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}>
+          محرر الصفحة
+        </h1>
         <button type="button" onClick={() => save()} style={barButton("solid")}>
           حفظ
         </button>
