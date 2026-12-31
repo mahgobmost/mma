@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Banner, Button, Card, Field, Input, PageHeader } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
+import { countryCode } from "@/lib/clients/country";
 
 type Draft = { product: string; country: string; website: string; brand: string };
 
@@ -26,7 +27,13 @@ function NewProjectPage() {
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
     if (draft.product.trim().length < 2) next.product = "اكتب اسم المنتج";
-    if (draft.country.trim().length < 2) next.country = "اكتب البلد";
+    // The column keeps an ISO-2 code (the clients_country_check constraint), and this screen used to hand it «مصر»:
+    // the form passed its own check, the database refused the row, and the merchant read a sentence about
+    // a constraint. The name is what she types; the code is what is written; anything else is refused here,
+    // in Arabic, before a request leaves the page.
+    const country = countryCode(draft.country);
+    if (country === null) next.country = "اكتب البلد";
+    else if (country === "bad") next.country = "البلد مش معروف — اكتبيه بالعربي أو الإنجليزي، زي «مصر» أو «Egypt».";
     if (draft.website.trim() && !/^https?:\/\/.+\..+/.test(draft.website.trim())) next.website = "اللينك يبدأ بـ http أو https";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -34,6 +41,8 @@ function NewProjectPage() {
 
   async function save() {
     if (!check()) return;
+    const country = countryCode(draft.country);
+    if (typeof country !== "string") return;
     setBusy(true);
     setNote("");
     try {
@@ -54,16 +63,26 @@ function NewProjectPage() {
       }
       let clientId = (existing.data as { id?: string } | null)?.id ?? null;
       if (!clientId) {
-        const created = await sb
-          .from("clients")
-          .insert({ workspace_id: workspaceId, name: brandName, country: draft.country.trim() })
-          .select("id")
-          .maybeSingle();
-        if (created.error || !created.data) {
-          setNote(created.error ? humanError(created.error) : "مقدرناش ننشئ العميل.");
+        // Through the one door that knows what a country is: `/api/clients` turns «مصر» into EG and refuses
+        // anything else with a sentence, before the column's own constraint has to. Writing the row from
+        // here is what made the default value fail for every merchant whose country was typed in Arabic.
+        const session = await sb.auth.getSession();
+        const token = session.data.session?.access_token ?? "";
+        if (!token) {
+          setNote("الجلسة انتهت — سجّلي دخول تاني.");
           return;
         }
-        clientId = (created.data as { id: string }).id;
+        const reply = await fetch("/api/clients", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ name: brandName, country: draft.country.trim() }),
+        });
+        const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; client?: { id?: string } };
+        if (!reply.ok || answer.ok !== true || !answer.client?.id) {
+          setNote(answer.message ?? "العميل ماتعملش — جرّبي تاني.");
+          return;
+        }
+        clientId = answer.client.id;
       }
 
       const project = await sb
@@ -72,7 +91,7 @@ function NewProjectPage() {
           workspace_id: workspaceId,
           client_id: clientId,
           product_name: draft.product.trim(),
-          country: draft.country.trim(),
+          country,
           website: draft.website.trim() || null,
           created_by: (await sb.auth.getUser()).data.user?.id ?? null,
         })

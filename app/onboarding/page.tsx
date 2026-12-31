@@ -162,7 +162,9 @@ function OnboardingPage() {
         <PageHeader
           eyebrow="البداية"
           title="من مساحة فاضية لأول مخرج"
-          description="خمس خطوات من غير مشروع لأول مخرج. كل خطوة بتتحقق من صفوف حقيقية في القاعدة، مش من علامة اتأشرت."
+          // The number is the list, not a word someone typed: the title spelled the count out in words
+          // beside it said «1 من 9 خطوة». Both now come from the same two lists.
+          description={`${toArabicDigits(String(overall.total))} خطوات من غير مشروع لأول مخرج. كل خطوة بتتحقق من صفوف حقيقية في القاعدة، مش من علامة اتأشرت.`}
           actions={
             <>
               {loading ? null : (
@@ -187,7 +189,7 @@ function OnboardingPage() {
           ) : (
           <>
           {shopDone ? null : (
-          <Card title="جهّز متجرك" description="أربع خطوات لحد أول أوردر حقيقي: متجر، منتج، ثيم، أوردر تجريبي.">
+          <Card title="جهّز متجرك" description={`${toArabicDigits(String(shopSteps.length))} خطوات لحد أول أوردر حقيقي — المتجر، المنتج، الشحن، الثيم، والأوردر.`}>
             <Steps steps={shopSteps} percent={shopPercent} />
           </Card>
           )}
