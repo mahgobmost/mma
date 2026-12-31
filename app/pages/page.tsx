@@ -69,7 +69,16 @@ function Pages() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const stale = useMemo(() => rows.filter((row) => !(row.body?.html ?? "").includes(CURRENT_FORM)), [rows]);
+  // A draft has no html, so `"".includes(...)` is false and every draft counted as "old form". That
+  // is what made «أعد نشر ٣» send three drafts, get «مفيش صفحة اتنشرت» back, and change nothing: a
+  // republish can only rebuild a page that was published once.
+  const stale = useMemo(
+    () => rows.filter((row) => {
+      const html = row.body?.html ?? "";
+      return html !== "" && !html.includes(CURRENT_FORM);
+    }),
+    [rows],
+  );
 
   /**
    * إصلاح صفحة ضاع جسمها: بيتبني من الأعمدة اللي فضلت (العنوان، الوعد) ومن بيانات المنتج والشحن.
@@ -115,6 +124,36 @@ function Pages() {
       const skipped = body.skipped ?? [];
       setNote(`اترجّعت ${toArabicDigits(String(body.updated ?? 0))} صفحة للنسخة اللي قبل النشر.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت: ${skipped[0]!.reason}` : ""}`);
       await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * A draft has slots and facts but no html, so there is nothing to republish: the way to make its
+   * link work is to publish it. This is that button, and it says where the page landed.
+   */
+  async function publishDraft(id: string) {
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setError("لازم تسجل دخول الأول."); return; }
+      const res = await fetch("/api/landing/publish", {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sourceId: id }),
+      });
+      const body = (await res.json()) as { ok?: boolean; url?: string; message?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
+      if (!res.ok || !body.ok) {
+        const failed = (body.gates ?? []).filter((gate) => !gate.ok).map((gate) => gate.gate);
+        setError(body.message ?? (failed.length ? `الصفحة مش نافذة من البوابات: ${failed.join(" · ")}` : "النشر ماحصلش."));
+        return;
+      }
+      setNote(`الصفحة اتنشرت على ${body.url ?? ""}`.trim());
+      await load();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
@@ -194,9 +233,13 @@ function Pages() {
                     </strong>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                       {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn"))} ·{" "}
-                      <Link href={`/l/${row.id}`} target="_blank" style={{ color: "var(--accent-text)" }}>
-                        افتح الصفحة
-                      </Link>
+                      {row.body?.html ? (
+                        <Link href={`/l/${row.slug || row.body?.slug || row.id}`} target="_blank" style={{ color: "var(--accent-text)" }}>
+                          افتح الصفحة
+                        </Link>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)" }}>{"مسودة — لينكها بيطلع بعد النشر"}</span>
+                      )}
                     </span>
                   </div>
                 ),
@@ -227,6 +270,11 @@ function Pages() {
                       <Link href={`/pages/edit/?id=${row.id}`} style={{ textDecoration: "none" }}>
                         <Button kind="secondary" size="sm">{draft ? "افتحيها وكمّلي" : "عدّل"}</Button>
                       </Link>
+                      {draft ? (
+                        <Button size="sm" onClick={() => void publishDraft(row.id)} disabled={busy}>
+                          انشرها
+                        </Button>
+                      ) : null}
                       {!current && !draft ? (
                         <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
                           أعد نشرها

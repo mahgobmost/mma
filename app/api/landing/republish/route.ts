@@ -68,9 +68,12 @@ export async function POST(request: Request) {
   // Only the ids first. Pulling every page's stored HTML back in one answer is what put this route
   // over the Worker's CPU limit before it rendered a single page; the ids are cheap and the bodies
   // are read for the window alone.
+  // Only pages that were published at least once. A draft has slots and facts but no html, and a
+  // republish cannot rebuild what was never built — walking drafts made the button answer "ok" with
+  // zero pages changed, which is the same as doing nothing while looking like it worked.
   const pages = only.length
     ? await sb.from("landing_pages").select("id").in("id", only).limit(500)
-    : await sb.from("landing_pages").select("id").order("created_at", { ascending: true }).limit(500);
+    : await sb.from("landing_pages").select("id").not("body->>html", "is", null).order("created_at", { ascending: true }).limit(500);
   if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: pages.error.message, route: REPUBLISH_CODE }, { status: 400 });
 
   const allIds = ((pages.data ?? []) as Array<{ id: string }>).map((row) => row.id);
@@ -173,7 +176,15 @@ export async function POST(request: Request) {
   // «أعد نشر» اللي بيرجّع ok وصفر صفحة اتنشرت هو زرار بيكدب: الشاشة بتفضل «١ بفورم قديم» واللينك
   // لسه 404، والمستخدم مش عارف ليه. لو فيه صفحات في النافذة ومحصلش تحديث، الرد فشل بسبب مسمّى.
   if (rows.length > 0 && updated.length === 0) {
-    const reasons = [...new Set(skipped.map((item) => item.reason))].slice(0, 3);
+    const arabic: Record<string, string> = {
+      not_published: "مسودة ماتنشرتش بعد — إعادة النشر بتبني صفحة اتنشرت قبل كده، مش مسودة",
+      no_slots_or_facts: "الصفحة ناقصة الكلام أو بيانات المنتج",
+      no_backup: "مفيش نسخة قديمة ترجع لها",
+    };
+    const reasons = [...new Set(skipped.map((item) => {
+      const head = item.reason.split(":")[0] ?? item.reason;
+      return arabic[head] ?? item.reason;
+    }))].slice(0, 3);
     return NextResponse.json(
       {
         ok: false,

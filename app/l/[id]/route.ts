@@ -16,11 +16,24 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     ? await sb.from("landing_pages").select("id,body").eq("id", id).maybeSingle()
     : await sb.from("landing_pages").select("id,body").eq("body->>slug", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (read.error) return new Response(`read failed: ${read.error.message}`, { status: 500 });
-  const row = read.data as { id?: string; body?: { html?: string } } | null;
+  const row = read.data as { id?: string; body?: { html?: string; slots?: unknown; facts?: unknown } } | null;
   const body = row?.body;
   const pageId = row?.id ?? id;
   const html = body?.html;
-  if (!html) return new Response("not found", { status: 404 });
+  // Two different 404s, said differently. «not found» for a draft sent the owner looking for a
+  // broken link when the page simply was never published.
+  if (!row) {
+    return new Response(
+      `not found: مفيش صفحة بالمعرّف «${id}» — لو اللينك من شاشة الصفحات، اتأكد إن الصفحة اتنشرت.`,
+      { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
+    );
+  }
+  if (!html) {
+    return new Response(
+      `not published: الصفحة «${pageId}» موجودة بس لسه مسودة — مفيش HTML متخزن. انشرها من الاستوديو الأول.`,
+      { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
+    );
+  }
   // The id goes into the page twice: the assignment the page reads, and the quoted placeholder the
   // product generator leaves behind. Replacing the bare token would corrupt the identifier itself.
   let page = html;
