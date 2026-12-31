@@ -55,7 +55,10 @@ function reminderMessage(lines: Line[], total: number | null): string {
     .map((line) => `${priceOf.get(line.productId)?.name ?? "منتج"} × ${line.qty}`)
     .join(" · ");
   const body = parts ? `وحشتينا! سلة حضرتك لسه محفوظة عندنا: ${parts}.` : "وحشتينا! سلة حضرتك لسه محفوظة عندنا.";
-  const totalLine = total === null ? "" : ` الإجمالي ${moneyOf(total)}.`;
+  // The goods, not «الإجمالي»: this number is the lines' prices with no delivery in it, and a message
+  // that calls it the total promises the customer a price she will not be charged. What she pays is
+  // decided by the governorate at checkout, and the sentence says so.
+  const totalLine = total === null ? "" : ` البضاعة ${moneyOf(total)} والشحن بيتحسب حسب المحافظة.`;
   return `${body}${totalLine} تحبي نكمّل الأوردر؟`;
 }
 
@@ -246,7 +249,7 @@ function CartsPage() {
 
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
                   <span style={{ fontWeight: 700, fontSize: "var(--text-13)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
-                    {anyUnknown ? "الإجمالي مش مكتمل — فيه منتج بلا سعر" : moneyOf(total)}
+                    {anyUnknown ? "قيمة البضاعة مش مكتملة — فيه منتج بلا سعر" : moneyOf(total)}
                   </span>
                   {cart.phone && waNumber(cart.phone) ? (
                     <a
