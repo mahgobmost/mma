@@ -435,8 +435,32 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
   );
 }
 
-export function Banner({ tone = "info", title, children, onClose }: { tone?: Tone; title?: string; children: ReactNode; onClose?: () => void }) {
+/**
+ * A message with a life.
+ *
+ * A banner that never goes away is a banner the next one hides behind: «مش ينفع تنزّل آخر مالك» stayed on
+ * the team screen after the owner was made an admin, and «الباسورد الحالي غلط» stayed after the right one was
+ * typed. Every banner closes itself — sooner for a note, later for a refusal — and the close button is always
+ * there. One rule here instead of a timer on each of forty screens.
+ */
+export function Banner({ tone = "info", title, children, onClose, seconds }: { tone?: Tone; title?: string; children: ReactNode; onClose?: () => void; seconds?: number }) {
   const skin = toneSkin[tone];
+  const [gone, setGone] = useState(false);
+  // The message itself, not the element identity: a new sentence restarts the clock, a re-render does not.
+  const said = typeof children === "string" || typeof children === "number" ? String(children) : "";
+  const ttl = seconds ?? (tone === "error" ? 20 : 9);
+  useEffect(() => {
+    setGone(false);
+    const timer = setTimeout(() => {
+      setGone(true);
+      onClose?.();
+    }, ttl * 1000);
+    return () => clearTimeout(timer);
+    // `onClose` is deliberately not a dependency: most call sites pass a new arrow each render, and the
+    // timer would restart on every keystroke and never fire.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ttl, title, said]);
+  if (gone) return null;
   return (
     <div role="status" style={{ display: "flex", gap: 10, alignItems: "flex-start", background: skin.soft, border: `1px solid ${skin.line}`, borderRadius: t.rCard, padding: "12px 14px" }}>
       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: skin.dot, marginTop: 6, flexShrink: 0 }} />
@@ -444,13 +468,19 @@ export function Banner({ tone = "info", title, children, onClose }: { tone?: Ton
         {title ? <strong style={{ fontSize: "var(--text-sm)", color: "var(--badge-text)" }}>{title}</strong> : null}
         <span style={{ fontSize: "var(--text-13)", color: "var(--badge-text)", lineHeight: 1.65 }}>{children}</span>
       </div>
-      {onClose ? (
-        <button type="button" onClick={onClose} aria-label="إغلاق" style={{ background: "none", border: 0, cursor: "pointer", color: "var(--badge-text)", padding: 4, lineHeight: 0 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-      ) : null}
+      <button
+        type="button"
+        onClick={() => {
+          setGone(true);
+          onClose?.();
+        }}
+        aria-label="إغلاق"
+        style={{ background: "none", border: 0, cursor: "pointer", color: "var(--badge-text)", padding: 4, lineHeight: 0 }}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
     </div>
   );
 }
