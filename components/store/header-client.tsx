@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Icon } from "./icons";
 import { useEffect, useState } from "react";
 import { WHATSAPP_GLYPH, whatsappHref } from "./whatsapp";
+import { announcementLine } from "./promises";
 import type { StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
@@ -25,6 +26,7 @@ export default function StoreHeaderBar({
   collections = [],
   menu = [],
   whatsapp = null,
+  returnsDays = null,
 }: {
   slug: string;
   brand: string;
@@ -35,6 +37,8 @@ export default function StoreHeaderBar({
   menu?: Array<{ label: string; href: string }>;
   /** The merchant's own number, from the shop's contact settings. No number, no button. */
   whatsapp?: string | null;
+  /** The returns window the merchant set. Unset means the shop promises nothing about returns. */
+  returnsDays?: number | string | null;
 }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -306,7 +310,7 @@ export default function StoreHeaderBar({
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}
-      <div className="st-ann">الدفع عند الاستلام · الشحن حسب المحافظة · استرجاع خلال 14 يوم</div>
+      <div className="st-ann">{announcementLine(returnsDays)}</div>
       <header className={`st-header${stuck ? " is-stuck" : ""}`}>
         <div className="st-bar">
           <div className="st-side">

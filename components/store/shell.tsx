@@ -12,16 +12,17 @@ import { Icon, type IconName } from "./icons";
 import { storePath } from "../../lib/store/slice";
 import StoreHeaderBar from "./header-client";
 import { whatsappHref } from "./whatsapp";
+import { returnsPromise } from "./promises";
 
-export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[]; whatsapp?: string | null }) {
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null }) {
   // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
   // The menu arrives from the page that read the store, so the header holds no reader and no page can
   // end up with a different header from its neighbours.
   const menu = props.menu ?? [];
-  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} />;
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} />;
 }
 
-export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null }) {
+export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null }) {
   // The reference shop's footer: two columns of short link groups over a quiet bottom bar. The groups
   // are the shop's own pages — nothing is invented to fill a column, and a page the shop does not have
   // is not listed.
@@ -98,11 +99,14 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 }
 
 /** A trust line: the three promises a COD store leads with. */
-export function TrustBadges({ theme, warranty = null }: { theme: StoreTheme; warranty?: string | null }) {
+export function TrustBadges({ theme, warranty = null, returnsDays = null }: { theme: StoreTheme; warranty?: string | null; returnsDays?: number | string | null }) {
   // «شحن لكل المحافظات» was one of the three promises, and a new shop delivers to none of them: the badge
   // promised something the checkout refuses. The shipping line says what is true of every shop that sells
   // here — the price depends on where it is going.
-  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "الشحن حسب المحافظة"], ["returns", "استرجاع خلال 14 يوم"]];
+  // The returns chip is the merchant's window, not the template's: a shop that has not set one says
+  // nothing about returns rather than promising fourteen days nobody agreed to.
+  const returns = returnsPromise(returnsDays);
+  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "الشحن حسب المحافظة"], ...(returns ? [["returns", returns] as [IconName, string]] : [])];
   // A fourth promise, in the merchant's own words and only when she wrote one. «سنة على التصنيع» is a
   // number the shop has to own: a badge that invents it is a promise nobody made, and an empty badge
   // would be a shape with nothing in it.

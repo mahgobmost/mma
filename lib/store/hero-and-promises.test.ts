@@ -37,10 +37,14 @@ describe("وعود المتجر", () => {
     expect(badges("ضمان سنة على التصنيع")).toContain("ضمان سنة على التصنيع");
   });
 
+  // Two chips when the shop promises nothing extra: cash on delivery and how shipping is priced. The
+  // returns chip is the merchant's window now (returns-window-is-a-setting.test.ts), and the warranty chip
+  // is her words — neither is drawn from the template.
   it("ومابترسمش شارة فاضية لما مفيش نص", () => {
     for (const nothing of [null, undefined, "", "   "]) {
       const html = badges(nothing);
-      expect(html.match(/<li/g) ?? []).toHaveLength(3);
+      expect(html.match(/<li/g) ?? []).toHaveLength(2);
+      expect(html).not.toContain("استرجاع");
     }
   });
 
