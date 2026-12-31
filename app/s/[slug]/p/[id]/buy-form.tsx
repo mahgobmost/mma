@@ -232,12 +232,12 @@ export default function BuyForm({
             {checking ? "Checking…" : "Apply"}
           </button>
         </div>
-        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{discount > 0 ? "✓ " : "! "}{couponNote}</span> : null}
+        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
       </div>
       <button type="submit" disabled={busy || unitPrice === null} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {busy ? "Placing…" : `Place order — ${productName}`}
       </button>
-      {note ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{note.startsWith("✓") || note.startsWith("Order") ? "✓ " : "! "}{note}</span> : null}
+      {note ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{note.startsWith("✓") || note.startsWith("Order") ? "✓ " : ""}{note}</span> : null}
     </form>
   );
 }

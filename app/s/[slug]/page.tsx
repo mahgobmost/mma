@@ -134,12 +134,11 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         line={heroLine}
       />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
-        {products.error ? (
-          <p style={{ color: theme.ink, fontWeight: 700, marginTop: 24 }}>! Could not load the products — try refreshing the page.</p>
-        ) : null}
-        {!rows.length && !products.error ? (
-          /* The visitor is not the owner. The owner's own screens carry the instruction; a shopper gets
-             a neutral line. */
+        {/* The shopper never reads an error. A failed read and an empty shelf look the same from the
+            outside — the shop is not showing its products yet — and a shopper who sees
+            «Could not load the products» learns only that the site is broken. The retry above already
+            covers the one failure that is transient; anything left is a state, not a message. */}
+        {!rows.length ? (
           <p style={{ marginTop: 24, fontSize: 14, color: theme.muted }}>The shop is getting ready — products appear here shortly.</p>
         ) : null}
 

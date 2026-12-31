@@ -57,7 +57,10 @@ export async function POST(request: Request) {
   const rates = store.body?.options?.shipping ?? {};
   const rate = rates[governorate];
   if (rate === undefined || !Number.isFinite(rate)) {
-    return fail(422, "no_rate", `مفيش سعر شحن مسجّل لمحافظة «${governorate}» — تتضاف من إعدادات الشحن.`);
+    // The shopper is not the merchant: «تتضاف من إعدادات الشحن» is an instruction to somebody who has
+    // settings, and the person reading this has none. The shop simply does not reach that place yet, and
+    // says so in a sentence a customer can act on.
+    return fail(422, "no_rate", `We don\u2019t ship to ${governorate} yet \u2014 message us and we\u2019ll sort it.`);
   }
 
   const rows = await sb
