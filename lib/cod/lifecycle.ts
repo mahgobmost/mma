@@ -39,6 +39,34 @@ export type CodStatus = (typeof COD_STATUSES)[number];
  * edit to either would have made the same parcel «تم الإرجاع» on one screen and something else on
  * the next. Derived, not copied.
  */
+/**
+ * The states an order has reached once it is confirmed.
+ *
+ * The desk's vocabulary, in the order the parcel walks it: confirmed, being prepared, waiting for the
+ * courier, on its way, delivered, and every way a parcel comes back. A status is the order's current
+ * state, not its history, so the confirmation step counts everything that got past it — otherwise the
+ * funnel reads as if delivery happened without confirmation.
+ *
+ * This list used to be written twice: once here in the COD report and once in the CEO board with its
+ * own spellings, so the same week's confirmation rate was two numbers. It is one list now.
+ */
+export const CONFIRMED_STATES = [
+  "confirmed",
+  "preparing",
+  "awaiting_shipment",
+  "shipped",
+  "delivered",
+  "shipment_returned",
+  "return_requested",
+  "returning",
+  "returned",
+] as const satisfies readonly CodStatus[];
+
+/** How many orders got past the confirmation call, from a count per state. */
+export function pastConfirmationCount(counts: Partial<Record<CodStatus, number>>): number {
+  return CONFIRMED_STATES.reduce((total, state) => total + (counts[state] ?? 0), 0);
+}
+
 export const STATUS_LABELS = Object.fromEntries(
   COD_STATUSES.map((key) => [key, orderStateOf(key).label]),
 ) as Record<CodStatus, string>;

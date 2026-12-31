@@ -8,7 +8,7 @@
 // There is no default delivery rate, no assumed return cost and no "industry average": a number this
 // module cannot support is a number it refuses to print.
 
-import { COD_STATUSES, deliveryRate, normalizeStatus, type CodStatus } from "./lifecycle";
+import { COD_STATUSES, deliveryRate, normalizeStatus, pastConfirmationCount, type CodStatus } from "./lifecycle";
 import { collectedAmountOf, isCollectedStatus, netCollected, type RefundRow } from "./revenue";
 
 export type CodOrder = {
@@ -145,18 +145,9 @@ export function codReport(
     });
   }
 
-  // Everything that got past the confirmation call, in the vocabulary the desk uses now: preparing,
-  // waiting for the courier, on its way, delivered, and every way a parcel comes back.
-  const pastConfirmation =
-    counts.confirmed +
-    counts.preparing +
-    counts.awaiting_shipment +
-    counts.shipped +
-    counts.delivered +
-    counts.shipment_returned +
-    counts.return_requested +
-    counts.returning +
-    counts.returned;
+  // Everything that got past the confirmation call — the list is `CONFIRMED_STATES` in lifecycle.ts, so
+  // the CEO board and this report cannot answer the same question with two different counts.
+  const pastConfirmation = pastConfirmationCount(counts);
   const confirmation = placed > 0 ? pct(pastConfirmation, placed) : null;
 
   // A parcel that left the desk and ended either way. One that came back from shipping is an arrival

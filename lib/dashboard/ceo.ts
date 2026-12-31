@@ -8,7 +8,14 @@
 // as a measurement, and never an estimate presented as a fact. The one estimate on this screen (cash
 // forecast) is labelled as an estimate and names the two numbers it multiplies.
 
-import { DELIVERY_RATE_NOTE, deliveryRate as sharedDeliveryRate, normalizeStatus } from "@/lib/cod/lifecycle";
+import {
+  DELIVERY_RATE_NOTE,
+  deliveryRate as sharedDeliveryRate,
+  isCodStatus,
+  normalizeStatus,
+  pastConfirmationCount,
+  type CodStatus,
+} from "@/lib/cod/lifecycle";
 import { AVERAGE_LABELS, REVENUE_LABELS, REVENUE_NOTES, averageOrder, collectedRevenue, isLostStatus, placedRevenue } from "@/lib/cod/revenue";
 
 export type WidgetState = "green" | "yellow" | "red" | "unknown";
@@ -128,17 +135,24 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   const orderCount = placed.orders;
 
   // Funnel: how many orders are still new, confirmed past that, and delivered.
+  //
+  // The states are `lib/cod/lifecycle.ts`'s, not a list of spellings kept here. This board had its own
+  // three («delivered · تم التسليم · مسلّم»), so a parcel recorded as «تم التوصيل» was delivered on
+  // /cod and invisible here, and the same week had two confirmation rates. A row whose status this
+  // build does not know is counted apart instead of being dropped.
   const byStatus = new Map<string, number>();
   for (const order of input.orders) {
-    const key = order.status.trim().toLowerCase();
+    const key = normalizeStatus(order.status) ?? "unknown";
     byStatus.set(key, (byStatus.get(key) ?? 0) + 1);
   }
-  const deliveredCount = ["delivered", "تم التسليم", "مسلّم"].reduce((a, k) => a + (byStatus.get(k) ?? 0), 0);
-  // Statuses are the order's current state, not a history: an order that was delivered also passed
-  // confirmation. So the confirmation step counts everything that got past it, or the funnel reads
-  // as if delivery happened without confirmation.
-  const confirmedCount =
-    deliveredCount + ["confirmed", "مؤكد", "تم التأكيد", "shipped", "تم الشحن"].reduce((a, k) => a + (byStatus.get(k) ?? 0), 0);
+  const stateCounts: Partial<Record<CodStatus, number>> = {};
+  for (const [state, count] of byStatus) {
+    if (isCodStatus(state)) stateCounts[state] = count;
+  }
+  // A delivered order also passed confirmation: the confirmation step counts everything that got
+  // past it, from the same list the COD report uses.
+  const deliveredCount = stateCounts.delivered ?? 0;
+  const confirmedCount = pastConfirmationCount(stateCounts);
   const created = input.orders.length;
   // The delivery rate is the COD report's, not a second one computed here: it is delivered ÷ what left
   // the desk. Counting every order in the denominator made /ceo and /cod disagree on the same week.

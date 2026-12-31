@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_THRESHOLDS, buildCeoWidgets, isLost, light, lightSummary } from "./ceo";
 
@@ -260,5 +262,34 @@ describe("statuses", () => {
   it("treats a cancelled or returned order as lost money, in Arabic and English", () => {
     for (const status of ["canceled", "cancelled", "مرتجع", "returned", "مرفوض"]) expect(isLost(status)).toBe(true);
     for (const status of ["new", "confirmed", "delivered"]) expect(isLost(status)).toBe(false);
+  });
+});
+
+describe("the funnel counts the desk's states, not a list of spellings", () => {
+  const weakest = (rows: Array<{ status: string; total: number | null; created_at: string }>) =>
+    buildCeoWidgets({ orders: rows, variants: [], experiments: [], stages: [], brain: {} }).find((w) => w.key === "weakest_step");
+
+  const at = (status: string) => [
+    { status, total: 1200, created_at: "2026-12-25T10:00:00Z" },
+    { status: "new", total: 1200, created_at: "2026-12-25T11:00:00Z" },
+  ];
+
+  it("counts a delivery written in another spelling exactly like «delivered»", () => {
+    // «تم التوصيل» is delivered in `lib/cod/lifecycle.ts`. The board kept its own three spellings, so
+    // this parcel was delivered on /cod and invisible here.
+    expect(weakest(at("تم التوصيل"))).toEqual(weakest(at("delivered")));
+    expect(weakest(at("مسلّم"))).toEqual(weakest(at("delivered")));
+  });
+
+  it("counts an order in preparation as past confirmation, like the COD report does", () => {
+    expect(weakest(at("قيد التجهيز للشحن"))).toEqual(weakest(at("preparing")));
+  });
+
+  it("keeps its own list of status spellings out of the file", () => {
+    const text = readFileSync(join(process.cwd(), "lib/dashboard/ceo.ts"), "utf8");
+    expect(text).toMatch(/normalizeStatus/);
+    expect(text).toMatch(/pastConfirmationCount/);
+    expect(text).not.toMatch(/"تم التسليم"/);
+    expect(text).not.toMatch(/"تم الشحن"/);
   });
 });
