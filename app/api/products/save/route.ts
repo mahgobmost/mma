@@ -150,6 +150,21 @@ export async function POST(request: Request) {
   if (action === "archive") {
     const id = text(body.id, 64);
     if (!id) return fail(400, "مفيش منتج محدد.");
+    // Read before writing: a product that is already stopped does not need archiving, and an update that
+    // changes nothing still answers `{ archived: true }` with an untouched `updated_at` — an answer that
+    // reads like work was done. The merchant is told it was already stopped instead.
+    const before = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+    if (before.error) return fail(400, `مقدرناش نقرا المنتج — ${humanWriteError(before.error)}`);
+    const current = before.data as { active?: boolean } | null;
+    if (!current) return fail(404, "المنتج ده مش موجود في مساحتك.");
+    if (current.active === false) {
+      return NextResponse.json({
+        ok: true,
+        archived: true,
+        already: true,
+        message: "المنتج موقوف أصلًا — مش هيظهر في المتجر، ومحصلش أي تغيير دلوقتي.",
+      });
+    }
     const wrote = await sb.from("store_products").update({ active: false }).eq("id", id).eq("workspace_id", workspaceId).select("id");
     if (wrote.error) return fail(400, "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
     // An update a policy refuses comes back with no error and no row, so the row is read afterwards:

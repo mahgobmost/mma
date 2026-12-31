@@ -137,6 +137,14 @@ export default function DashboardPage() {
     if (!orders || orders.length === 0) return null;
     const revenue = orders.reduce((sum, order) => sum + (typeof order.total === "number" ? order.total : 0), 0);
     const withTotal = orders.filter((order) => typeof order.total === "number").length;
+    // Money is two facts, not one: what the orders were worth, and what actually came back. The card used
+    // to print one figure under «الإيراد» — every order added up, cancelled and unpaid included — while
+    // the COD screen said the collected money was a fraction of it. Same orders, two screens, two totals.
+    const collected = orders.reduce(
+      (sum, order) => (order.status === "delivered" && typeof order.total === "number" ? sum + order.total : sum),
+      0,
+    );
+    const collectedCount = orders.filter((order) => order.status === "delivered").length;
     const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
     // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to
     // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table
@@ -155,7 +163,7 @@ export default function DashboardPage() {
       row.revenue += total;
       byLanding.set(order.landing_id, row);
     }
-    return { count: orders.length, revenue, withTotal, today, noLanding, byLanding: [...byLanding.entries()] };
+    return { count: orders.length, revenue, withTotal, collected, collectedCount, today, noLanding, byLanding: [...byLanding.entries()] };
   }, [orders]);
 
   // A new COD order is money arriving: the board says so out loud instead of waiting for a refresh.
@@ -317,7 +325,16 @@ export default function DashboardPage() {
               {/* One number, one period. «النهاردة: 30» beside a count for the whole window read as a
                   second, unexplained total in the same card. */}
               <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note="من أول الشهر لحد دلوقتي" />
-              <Stat label="الإيراد" value={stats ? money(stats.revenue) : DASH} note={stats && stats.withTotal < stats.count ? `${stats.count - stats.withTotal} أوردر من غير إجمالي مسجّل` : undefined} />
+              <Stat
+                label="إجمالي المبيعات"
+                value={stats ? money(stats.revenue) : DASH}
+                note={stats ? `${stats.count} أوردر في الفترة — مش كلهم متحصّلين` : undefined}
+              />
+              <Stat
+                label="متحصّل فعلًا"
+                value={stats ? money(stats.collected) : DASH}
+                note={stats ? `${stats.collectedCount} أوردر متسلّم بس — نفس رقم شاشة التحصيل` : undefined}
+              />
               <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? money(stats.revenue / stats.withTotal) : DASH} />
               <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />
             </div>
