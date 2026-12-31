@@ -91,7 +91,7 @@ function EditOrder() {
         return;
       }
       const { supabase } = await import("@/lib/supabase");
-      const { error: writeError } = await supabase()
+      const { data: wroteRows, error: writeError } = await supabase()
         .from("landing_orders")
         .update({
           name: form.name.trim(),
@@ -101,9 +101,16 @@ function EditOrder() {
           bundle: form.bundle.trim() || null,
           notes: form.notes.trim() || null,
         })
-        .eq("id", order.id);
+        .eq("id", order.id)
+        // Read back: a refused update answers with no error and no row, and the screen said «اتحفظ» over
+        // a phone number that never changed — the courier then calls the number the customer just fixed.
+        .select("id");
       if (writeError) {
         setError(humanWriteError(writeError));
+        return;
+      }
+      if (!((wroteRows ?? []) as unknown[]).length) {
+        setError("التعديل ماتحفظش — مش من حقك تعدّل الأوردر ده.");
         return;
       }
 
