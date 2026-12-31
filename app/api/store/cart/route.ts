@@ -87,6 +87,12 @@ export async function POST(request: Request) {
     p_workspace: store.workspace_id,
     p_store: store.id,
   });
-  if (write.error) return fail(400, "cart_write_failed", write.error.message);
+  // The database's own sentence is English and about a function signature; the shopper gets a sentence she
+  // can act on, and the reason stays in the log. This is the route that answered
+  // «Could not find the function public.cart_update(...)» to a person browsing a shop.
+  if (write.error) {
+    console.error("store/cart: cart not written", write.error.message, write.error.details ?? "");
+    return fail(400, "cart_write_failed", "السلة ماتحفظتش دلوقتي — جرّبي تاني، ولو اتكرر كلّمينا.");
+  }
   return NextResponse.json({ ok: true, lines: lines.length, phone: Boolean(phone) });
 }
