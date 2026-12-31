@@ -12,11 +12,18 @@ const rollback = readFileSync(join(root, "supabase/rollbacks/0187_cart_update_sc
 const route = readFileSync(join(root, "app/api/store/cart/route.ts"), "utf8");
 
 describe("the cart write", () => {
-  it("takes the six arguments the route sends", () => {
-    for (const arg of ["p_token", "p_lines", "p_subtotal", "p_phone", "p_workspace", "p_store"]) {
+  it("takes the arguments the route sends", () => {
+    for (const arg of ["p_token", "p_lines", "p_phone", "p_workspace", "p_store"]) {
       expect(sql).toContain(arg);
       expect(route).toContain(arg);
     }
+  });
+
+  it("مابيبعتش p_subtotal — العمود اتشال في 0195", () => {
+    // The parameter stays in the signature so the call keeps its shape, but nothing sends it: a value the
+    // function ignores is the line the next person copies into a new route.
+    expect(route).not.toContain("p_subtotal");
+    expect(sql).toContain("p_subtotal numeric default null");
   });
 
   it("creates the row on the first write — a cart has never existed to update", () => {

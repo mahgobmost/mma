@@ -72,8 +72,8 @@ describe("حذف الحساب بيعمّي الهوية مش الفواتير", 
   });
 
   it("بيمسح اسم المساحة والمؤسسة", () => {
-    expect(sql).toContain("set name = 'مساحة مقفولة'");
-    expect(sql).toContain("set name = 'مؤسسة مقفولة'");
+    expect(sql).toContain("'workspace-closed-'");
+    expect(sql).toContain("'org-closed-'");
   });
 
   it("الصف وaccount_closure بيفضلوا", () => {
@@ -82,7 +82,9 @@ describe("حذف الحساب بيعمّي الهوية مش الفواتير", 
   });
 
   it("بيحظر صف الدخول وبيمسح الجلسات فورًا", () => {
-    expect(sql).toContain("banned_until = 'infinity'");
+    // 'infinity' makes GoTrue answer 500 instead of «account closed»: a date far out is what it accepts.
+    expect(sql).toContain("banned_until = '2999-01-01T00:00:00Z'");
+    expect(sql).not.toContain("'infinity'");
     expect(sql).toContain("delete from auth.sessions");
     expect(sql).toContain("delete from auth.refresh_tokens");
   });

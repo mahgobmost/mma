@@ -77,12 +77,12 @@ export async function POST(request: Request) {
   // shop's carts. `cart_update` is security definer and keyed by the token, so it writes exactly the row
   // the browser already owns and nothing else.
   //
-  // The subtotal is written as null on purpose: the browser's number is not money this shop has agreed
-  // to, and the screen prices the lines from the product rows when it shows them.
+  // The subtotal is not sent at all: the browser's number is not money this shop has agreed to, the column
+  // that used to hold it is gone (`0195`), and the function keeps the parameter only so this call does not
+  // change shape. Sending `null` into a parameter nobody reads is the kind of line the next person copies.
   const write = await sb.rpc("cart_update", {
     p_token: token,
     p_lines: lines,
-    p_subtotal: null,
     p_phone: phone ?? null,
     p_workspace: store.workspace_id,
     p_store: store.id,

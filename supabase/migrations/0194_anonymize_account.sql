@@ -11,7 +11,8 @@
 --   * The password hash is emptied, and so is the pending-change address. An empty hash compares against
 --     nothing.
 --   * `auth.identities` loses its rows for this user — each one carries the old address.
---   * The workspace and the organization are renamed to a closed placeholder. The rows stay: an invoice that
+--   * The workspace and the organization are renamed to `workspace-closed-<id>` / `org-closed-<id>` — the
+--     form the applied `0237` uses, and the one a fixed check can look for. The rows stay: an invoice that
 --     names a shop must keep naming the shop it was billed by, and the merchant's own name is not on them.
 --   * The row and `account_closure` stay. Orders, invoices, the customer's name, phone and address stay:
 --     they are accounting records, and the closing screen says so.
@@ -61,15 +62,15 @@ begin
   update public.memberships set deleted_at = now(), updated_at = now()
    where user_id = v_uid and deleted_at is null;
 
-  -- The names on the closed spaces. The rows stay (an invoice that names a shop must keep naming the shop it
+  -- The names on the closed spaces, in the form the applied migration uses. The rows stay (an invoice that names a shop must keep naming the shop it
   -- was billed by), but the person's own name and address stop being on them: a closed account that leaves
   -- «شركة محمد» on a public storefront has not closed anything.
   update public.workspaces
-     set name = 'مساحة مقفولة', updated_at = now()
+     set name = 'workspace-closed-' || left(id::text, 8), updated_at = now()
    where id = any(v_spaces);
 
   update public.organizations
-     set name = 'مؤسسة مقفولة', updated_at = now()
+     set name = 'org-closed-' || left(id::text, 8), updated_at = now()
    where id in (select w.organization_id from public.workspaces w where w.id = any(v_spaces) and w.organization_id is not null);
 
   -- The login goes now, not at the next expiry: a live refresh token keeps minting access tokens.
@@ -90,7 +91,7 @@ begin
          phone_change = '',
          raw_user_meta_data = '{}'::jsonb,
          deleted_at = now(),
-         banned_until = 'infinity',
+         banned_until = '2999-01-01T00:00:00Z',
          updated_at = now()
    where id = v_uid;
 
