@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useTeamRole } from "@/lib/auth/role";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -31,6 +32,9 @@ function Settings() {
   // «مجاني» is its own answer, not a zero in the box: a stored zero that was never ticked here is a
   // governorate the shop does not deliver to, and it loads as an empty box.
   const [free, setFree] = useState<Record<string, boolean>>({});
+  // The store's settings are the manager's: an «أوبريدر» moves orders, and the database refuses her write
+  // anyway. Showing her the save button only teaches her to press something that fails.
+  const { canManage } = useTeamRole(workspaceId);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,7 +132,7 @@ function Settings() {
         actions={
           <>
             {loading ? null : <Badge tone="neutral">{toArabicDigits(String(GOVERNORATES.length))} محافظة</Badge>}
-            <Button onClick={() => void save()} disabled={loading || !workspaceId}>
+            <Button onClick={() => void save()} disabled={loading || !workspaceId || !canManage} title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الإعدادات"}>
               حفظ الإعدادات
             </Button>
           </>
