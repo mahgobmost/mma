@@ -100,6 +100,8 @@ describe("البانر: المقاسات اللي الشاري بيشوفها", 
     // 8x44 bar on the call to action, so the ink moved into a pseudo-element.
     const dot = rule(hero, ".st-dot");
     expect(dot).toContain("background:transparent");
+    // And it is out of the app-wide 44px button rule by name, not by luck.
+    expect(hero).toContain("data-compact");
     expect(rule(hero, ".st-dot::before")).toContain("width:8px");
     expect(rule(hero, ".st-dot::before")).toContain("height:8px");
   });

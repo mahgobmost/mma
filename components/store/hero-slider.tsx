@@ -110,6 +110,9 @@ export function HeroSlider({ banners, theme, brand }: Props) {
               <button
                 type="button"
                 className="st-dot"
+                // Out of the app-wide 44px minimum-height rule: the dot is 8px of ink, and the room a
+                // finger needs comes from its ::after, not from a 44-pixel-tall button.
+                data-compact
                 aria-current={position === index}
                 aria-label={`بانر ${position + 1}`}
                 onClick={() => setIndex(position)}

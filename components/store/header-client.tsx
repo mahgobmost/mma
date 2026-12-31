@@ -83,7 +83,7 @@ export default function StoreHeaderBar({
   return (
     <>
       <style>{`
-:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.round(theme.h1.size * 0.62)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
+:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.round(theme.h1.size * 0.62)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body-size:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
 .st-ann{background:var(--st-accent);color:var(--st-accent-ink);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
@@ -271,9 +271,20 @@ export default function StoreHeaderBar({
    every class in the shop: the banner title, the section headings, the prices all rendered at this one
    16px while the stylesheet said 44 and 26 and 20. The whole page read as one flat size for that reason,
    not because the sizes were missing. */
+/* The size was written to --st-body, which already holds the font family above — the later line won, so
+   --st-body was the string "16px", font-family: var(--st-body) was invalid and the shop rendered in the
+   browser's default font, and this rule fell back to 16 on every screen. Two names, one meaning each. */
 .st-page :where(p, li) {
   font-size: var(--st-body-size, 16px);
   line-height: var(--st-body-line, 1.6);
+}
+
+/* A wide screen is read from further away than a phone: 17px is the floor for body text on a desktop, and
+   a theme that asks for more keeps it. */
+@media (min-width: 900px) {
+  .st-page :where(p, li) {
+    font-size: max(var(--st-body-size, 16px), 17px);
+  }
 }
 
 /* ── 4. الاستدارة والزرار ──────────────────────────────────────────────────── */
