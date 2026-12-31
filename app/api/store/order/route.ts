@@ -64,15 +64,25 @@ export async function POST(request: Request) {
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency")
+    .select("id,name,price,sale_price,displayed_price,currency,active,stock")
     .eq("id", productId)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
   if (product.error) return fail(400, "product_read_failed", product.error.message);
-  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null } | null;
+  const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; active: boolean; stock: number | null } | null;
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");
+  // A product the merchant switched off is not for sale, however the request arrived: the page hides it,
+  // and the API must refuse it too — otherwise a saved request keeps selling something the shop took off
+  // the shelf.
+  if (row.active === false) return fail(409, "not_for_sale", "المنتج ده مش متاح للبيع دلوقتي.");
 
   const rates = await liveRates(sb, store.workspace_id, store.body?.options?.shipping ?? null);
+  // A place the shop does not deliver to is a refusal, not a free delivery. An unset rate used to be
+  // charged as zero, so an order to a governorate nobody priced went through with free shipping.
+  const rateForPlace = rates[governorate];
+  if (rateForPlace === undefined || rateForPlace === null || !Number.isFinite(Number(rateForPlace))) {
+    return fail(422, "no_rate", `مش بنوصّل لـ${governorate} دلوقتي — كلّمينا ونجهّزلك الشحن.`);
+  }
 
   // The options this product is sold in. Only the live ones count: an option the shop stopped selling
   // is not a choice a customer can make, and it must not be the one that prices her order.
@@ -97,6 +107,12 @@ export async function POST(request: Request) {
   const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 0;
   if (chosen && chosen.stock !== null && chosen.stock < qty) {
     return fail(409, "sold_out", `${row.name} — ${chosen.label}: العدد المتبقي ${chosen.stock} بس.`);
+  }
+  // The same guard the options carry, on the product itself: a product counted without options must not
+  // be sold past its count either. Without this the order was written and the count was clamped to zero
+  // with an «oversold» movement — a sale the shop cannot deliver.
+  if (!chosen && row.stock !== null && row.stock < qty) {
+    return fail(409, "sold_out", `${row.name}: العدد المتبقي ${row.stock} بس.`);
   }
 
   const unitPrice = chosen && chosen.price !== null ? chosen.price : shownPrice(row);

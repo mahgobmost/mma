@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
   const rows = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price")
+    .select("id,name,price,sale_price,displayed_price,active,stock")
     .in("id", lines.map((line) => line.productId))
     .eq("workspace_id", store.workspace_id);
   if (rows.error) return fail(400, "product_read_failed", rows.error.message);
@@ -121,6 +121,21 @@ export async function POST(request: Request) {
   const shipping = freeShip ? 0 : pricing.shipping;
   const fee = rules.codFee ?? 0;
   const total = Math.max(0, pricing.goods + shipping - discount + fee);
+
+  // Nothing off the shelf is sold twice: a product the merchant switched off is refused, and a line is
+  // refused when its count no longer covers it. The database trigger clamps at zero and records an
+  // «oversold» movement, which is a number to fix later — not a customer to promise a parcel to.
+  const productRows = (rows.data ?? []) as Array<{ id: string; name: string; active: boolean; stock: number | null }>;
+  for (const line of pricing.lines) {
+    const product = productRows.find((item) => item.id === line.productId);
+    if (!product) return fail(422, "product_gone", "منتج في السلة مش موجود في المتجر.");
+    if (product.active === false) return fail(409, "not_for_sale", `${product.name} مش متاح للبيع دلوقتي.`);
+    const variant = line.variantId ? variantsByProduct[product.id]?.find((item) => item.id === line.variantId) ?? null : null;
+    const counted = variant ? variant.stock : product.stock;
+    if (counted !== null && counted !== undefined && counted < line.qty) {
+      return fail(409, "sold_out", `${product.name}${variant ? ` — ${variant.label}` : ""}: العدد المتبقي ${counted} بس.`);
+    }
+  }
 
   if (preview) {
     return NextResponse.json({
