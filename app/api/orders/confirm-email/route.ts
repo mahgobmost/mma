@@ -80,16 +80,25 @@ export async function POST(request: Request) {
 
   const sent = await sendEmail({ to, toName: order.name, subject: mail.subject, text: mail.text });
 
-  await sb.from("order_emails").insert({
-    workspace_id: order.workspace_id,
-    order_id: order.id,
-    to_email: to,
-    subject: mail.subject,
-    status: sent.ok ? "sent" : "failed",
-    provider: "brevo",
-    provider_id: sent.ok ? sent.messageId : null,
-    error: sent.ok ? null : sent.reason,
-  });
+  // The send log is read back, not assumed: an insert a policy refuses comes back with no error and no
+  // row, and the merchant would be told «اتبعت» for a message with no record behind it.
+  const logged = await sb
+    .from("order_emails")
+    .insert({
+      workspace_id: order.workspace_id,
+      order_id: order.id,
+      to_email: to,
+      subject: mail.subject,
+      status: sent.ok ? "sent" : "failed",
+      provider: "brevo",
+      provider_id: sent.ok ? sent.messageId : null,
+      error: sent.ok ? null : sent.reason,
+    })
+    .select("id");
+  const logWritten = !logged.error && ((logged.data ?? []) as unknown[]).length > 0;
+  if (!logWritten) {
+    console.error("confirm-email: send log not written", logged.error?.message ?? "no row returned", { order: order.id, sent: sent.ok });
+  }
 
   if (!sent.ok) {
     const message =
@@ -103,9 +112,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, reason: sent.reason, message }, { status: 400 });
   }
 
+  // Saving the address the merchant typed is a second write with its own permission, and it is checked
+  // too: a refused update answers with no rows, and the next send would go to the old address.
+  let savedEmail = true;
   if (typed && typed !== (order.email ?? "").trim()) {
-    await sb.from("landing_orders").update({ email: typed }).eq("id", order.id);
+    const saved = await sb.from("landing_orders").update({ email: typed }).eq("id", order.id).select("id");
+    savedEmail = !saved.error && ((saved.data ?? []) as unknown[]).length > 0;
+    if (!savedEmail) {
+      console.error("confirm-email: customer email not saved", saved.error?.message ?? "no row returned", { order: order.id });
+    }
   }
 
-  return NextResponse.json({ ok: true, to, messageId: sent.messageId });
+  return NextResponse.json({
+    ok: true,
+    to,
+    messageId: sent.messageId,
+    // Two things happened besides the send, and each is reported as it went. «تم» alone hides both.
+    logged: logWritten,
+    savedEmail,
+    ...(logWritten ? {} : { logNote: "الإيميل اتبعت، بس سجل الإرسال ماتكتبش." }),
+    ...(savedEmail ? {} : { emailNote: "الإيميل اتبعت، بس عنوان العميل ماتسجّلش على الأوردر." }),
+  });
 }
