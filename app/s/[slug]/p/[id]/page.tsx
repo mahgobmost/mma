@@ -207,11 +207,13 @@ export default async function ProductPage({
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
+  // The number the merchant published for her shop; no number, no button.
+  const whatsapp = store.body?.options?.contact?.whatsapp ?? null;
 
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
+      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} />
       {/* What the shopper is looking at, sent once per product page. */}
       <PixelEvent event="ViewContent" data={{ content_ids: [row.id], content_name: row.name, content_type: "product", value: price ?? 0, currency: currency || "EGP" }} />
       <StorePixels pixels={await storePixels(slug)} />
@@ -481,7 +483,7 @@ export default async function ProductPage({
       />
 
       <div style={{ height: 72 }} />
-      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} />
+      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} />
     </div>
   );
 }

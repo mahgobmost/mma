@@ -56,6 +56,8 @@ export default async function CheckoutPage({
   // for every governorate the merchant had already priced.
   const rates = await liveRates(publicReader(), store.workspace_id, store.body.options?.shipping ?? null);
   const { theme, brand } = store;
+  // The number the merchant published for her shop; no number, no button.
+  const whatsapp = store.body?.options?.contact?.whatsapp ?? null;
   const sb = publicReader();
 
   const products = await sb
@@ -79,7 +81,7 @@ export default async function CheckoutPage({
 
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} />
       <PixelEvent event="InitiateCheckout" />
       <StorePixels pixels={await storePixels(slug)} />
       <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
@@ -101,7 +103,7 @@ export default async function CheckoutPage({
           <TrustBadges theme={theme} />
         </section>
       </main>
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} />
     </div>
   );
 }

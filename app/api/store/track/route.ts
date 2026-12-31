@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   // receipt was rejected by the page that asks for it, and the message told her to cut eight characters
   // out of a link she had never seen. An empty box is the only thing left to refuse.
   if (!number) return fail(400, "bad_number", "اكتب رقم الأوردر اللي في رسالة التأكيد، ومعاه رقم الموبايل اللي طلبت بيه.");
-  if (!phones.length) return fail(400, "bad_phone", "اكتبي رقم الموبايل اللي طلبتي بيه.");
+  if (!phones.length) return fail(400, "bad_phone", "اكتب رقم الموبايل اللي طلبت بيه.");
 
   const sb = publicReader();
   const page = await sb
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         found: false,
-        message: "مفيش أوردر بالرقم والموبايل دول. راجعي رقم الأوردر من رسالة التأكيد، والموبايل اللي طلبتي بيه.",
+        message: "مفيش أوردر بالرقم والموبايل دول. راجع رقم الأوردر من رسالة التأكيد، والموبايل اللي طلبت بيه.",
       });
     }
     rows = (await sb
@@ -97,14 +97,14 @@ export async function POST(request: Request) {
       .lt("id", range.to)
       .order("created_at", { ascending: false })
       .limit(5)) as unknown as { data: unknown[] | null; error: { message?: string } | null };
-    if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
+    if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّب تاني بعد شوية.");
     found = matchOrder((rows.data ?? []) as TrackedOrder[], number);
   }
   if (!found) {
     return NextResponse.json({
       ok: true,
       found: false,
-      message: "مفيش أوردر بالرقم والموبايل دول. راجعي رقم الأوردر من رسالة التأكيد، والموبايل اللي طلبتي بيه.",
+      message: "مفيش أوردر بالرقم والموبايل دول. راجع رقم الأوردر من رسالة التأكيد، والموبايل اللي طلبت بيه.",
     });
   }
 
