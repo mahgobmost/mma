@@ -28,8 +28,13 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
   const { slug, id } = await params;
   const meta = await storeMeta(slug);
+  // The shop's own order number when the row has one, so the tab and the page say the same thing. A
+  // title reading «أوردر #9133fbd5» above a page reading «أوردر 183» is the same order told twice.
+  const read = await publicReader().from("landing_orders").select("order_no").eq("id", id).maybeSingle();
+  const orderNo = (read.data as { order_no?: number | null } | null)?.order_no ?? null;
+  const shown = orderNo === null ? id.slice(0, 8) : String(orderNo);
   // The order number, not the customer's name: a tab and a shared link must not carry a person's name.
-  return { title: withBrand(`أوردر #${id.slice(0, 8)}`, meta.brand), description: `${meta.brand} — ${"تم تسجيل أوردرك، والدفع عند الاستلام."}` };
+  return { title: withBrand(`أوردر #${shown}`, meta.brand), description: `${meta.brand} — ${"تم تسجيل أوردرك، والدفع عند الاستلام."}` };
 }
 
 type Order = {
