@@ -21,10 +21,14 @@ export default function CollectionsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  // The collection waiting for its second click. Removing a group is one POST and there is no undo,
-  // so the button asks first and says how many products lose their label.
+  // The collection waiting for its second click: removing a group is one POST, so the button asks
+  // first and says how many products lose their label.
   const [confirming, setConfirming] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  // A removal that can be taken back, kept on this screen only. The products' ids are already here,
+  // and each one can be re-labelled through the single-product route, so undo needs no new endpoint.
+  // Ten seconds, then it is gone — a toast that stays for ever is a second way to delete by accident.
+  const [undo, setUndo] = useState<{ name: string; ids: string[] } | null>(null);
 
   const load = useCallback(async () => {
     // A read that throws used to leave the screen saying «بنقرا المجموعات» for ever: the promise rejected,
@@ -87,6 +91,47 @@ export default function CollectionsPage() {
     }
   };
 
+  /** Put the label back on every product the removal touched. One request per row, on purpose: the
+   *  single-product route verifies its own write, and a partial restore shows as an error, not as a
+   *  silent half-restored group. */
+  const restore = async () => {
+    if (!undo) return;
+    const { name, ids } = undo;
+    setBusy(name);
+    setNote(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      let restored = 0;
+      for (const id of ids) {
+        const reply = await fetch("/api/products/collection", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ productId: id, collection: name }),
+        });
+        const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+        if (!reply.ok || !body.ok) {
+          setUndo(null);
+          setNote({ tone: "error", text: `رجّعنا ${toArabicDigits(String(restored))} من ${toArabicDigits(String(ids.length))} — ${body.message ?? "الباقي مااتحفظش."}` });
+          await load();
+          return;
+        }
+        restored += 1;
+      }
+      setUndo(null);
+      setNote({ tone: "success", text: `رجعت مجموعة «${name}» على ${toArabicDigits(String(restored))} منتج.` });
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // The window closes on its own, so a forgotten undo is not a button that outlives the mistake.
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
   return (
     <Shell title="المجموعات">
       <PageHeader
@@ -111,6 +156,16 @@ export default function CollectionsPage() {
 
         {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
         {note ? <Banner tone={note.tone} onClose={() => setNote(null)}>{note.text}</Banner> : null}
+        {undo ? (
+          <Banner tone="info" onClose={() => setUndo(null)}>
+            <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              {`اتشالت مجموعة «${undo.name}» — تقدر ترجّعها خلال ١٠ ثواني.`}
+              <Button kind="secondary" size="sm" loading={busy === undo.name} onClick={() => void restore()}>
+                رجّعها
+              </Button>
+            </span>
+          </Banner>
+        ) : null}
 
         {state === "loading" ? (
           <Card title="بنقرا المجموعات">
@@ -198,7 +253,10 @@ export default function CollectionsPage() {
                     loading={busy === group.name}
                     onClick={() => {
                       setConfirming(null);
-                      void call(group.name, { action: "clear", from: group.name }, (moved) => `المنتجات (${toArabicDigits(String(moved))}) خرجت من «${group.name}» — المجموعة اتشالت.`);
+                      const ids = group.items.map((item) => item.id);
+                      const name = group.name;
+                      setUndo({ name, ids });
+                      void call(name, { action: "clear", from: name }, (moved) => `المنتجات (${toArabicDigits(String(moved))}) خرجت من «${name}» — المجموعة اتشالت.`);
                     }}
                   >
                     أيوه، شيلها
