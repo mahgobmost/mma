@@ -55,14 +55,18 @@ export async function POST(request: Request) {
   // renderer's defaults — otherwise the live link wears a different design from the one she built.
   const draftBody = (row.body ?? {}) as Record<string, unknown>;
   const storedOptions = (draftBody.options ?? {}) as Record<string, unknown>;
-  const supplied: Record<string, unknown> =
-    body.options && Object.keys(body.options).length
-      ? (body.options as unknown as Record<string, unknown>)
-      : {
-          ...storedOptions,
-          ...(draftBody.theme && !storedOptions.theme ? { theme: draftBody.theme } : {}),
-          ...(draftBody.themeOverrides && !storedOptions.themeOverrides ? { themeOverrides: draftBody.themeOverrides } : {}),
-        };
+  // What the page stores is the options it already had, with what this request brought on top. A
+  // request that carries a part of the options used to replace them: a tab opened before a field
+  // existed, a stale copy in the browser, or a tool calling the API would publish a page without the
+  // merchant's pixel, her shipping rules or her contact details — and she would never know, because the
+  // page looks finished. A field she wants gone is cleared from the screen that owns it; publishing is
+  // not a way to empty the rest.
+  const supplied: Record<string, unknown> = {
+    ...storedOptions,
+    ...((body.options as unknown as Record<string, unknown> | undefined) ?? {}),
+    ...(draftBody.theme && !storedOptions.theme ? { theme: draftBody.theme } : {}),
+    ...(draftBody.themeOverrides && !storedOptions.themeOverrides ? { themeOverrides: draftBody.themeOverrides } : {}),
+  };
   // A theme the renderer does not know would fall through to nothing and leave the page unstyled.
   // Only the three it ships are allowed; anything else is dropped, not passed on.
   if ("theme" in supplied && !["a", "b", "c"].includes(String(supplied.theme))) delete supplied.theme;
