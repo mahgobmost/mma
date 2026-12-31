@@ -71,10 +71,21 @@ export async function POST(request: Request) {
   // Delivery comes from the page's own published table — the exact numbers the customer was shown —
   // never from the browser and never from a table this visitor has no right to read. The order route
   // runs unauthenticated, so `shipping_rates` is closed to it by its own policy; the page's copy is
-  // public, is what the form displayed, and is what the customer agreed to. A governorate the
-  // merchant never priced is charged zero — the order still lands — and the row keeps `null` so a
-  // report reads "not recorded" instead of a zero that looks like free shipping.
+  // public, is what the form displayed, and is what the customer agreed to.
+  //
+  // A governorate the merchant never priced is refused, the same way the store's own routes refuse it
+  // (`422 no_rate`). It used to be charged zero and the order landed: the customer was told delivery
+  // was free, the merchant lost the money, and no report could see it because zero reads as «مجاني».
   const rate = recordedRate(row?.body?.options?.shipping ?? null, governorate);
+  if (!rate.recorded || rate.price === null) {
+    return NextResponse.json(
+      { ok: false, code: "no_rate", message: `مش بنوصّل لـ${governorate} دلوقتي — كلّمينا ونجهّزلك الشحن.` },
+      { status: 422 },
+    );
+  }
+  // The rate as a number, held in its own const: the narrowing above does not follow the value into the
+  // callbacks below, and a `number | null` used in arithmetic is a compile error waiting to happen.
+  const shippingPrice = rate.price;
 
   const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
     .filter((value) => Number.isFinite(value) && value > 0);
@@ -87,7 +98,7 @@ export async function POST(request: Request) {
     // server still derives the number instead of copying the browser's.
     const legacyTotal = Number(body.total);
     if (Number.isFinite(legacyTotal)) {
-      const matches = listed.filter((price) => Math.round(price * quantity + rate.price) === Math.round(legacyTotal));
+      const matches = listed.filter((price) => Math.round(price * quantity + shippingPrice) === Math.round(legacyTotal));
       if (matches.length === 1) unit = matches[0];
     }
   }
@@ -98,7 +109,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const total = Math.round(unit * quantity + rate.price);
+  const total = Math.round(unit * quantity + shippingPrice);
 
   // What the visit itself tells us, so the order's detail page can say where it came from instead of
   // leaving four rows blank. The country and the address come from the edge the request landed on;
@@ -147,7 +158,7 @@ export async function POST(request: Request) {
     bundle,
     total,
     ...(notes ? { notes } : {}),
-    ...(rate.recorded ? { shipping: Math.round(rate.price) } : {}),
+    shipping: Math.round(shippingPrice),
     ...(country ? { ip_country: country } : {}),
     ...(clientIp ? { ip: clientIp } : {}),
     ...(referrerHost ? { session_source: referrerHost } : {}),
@@ -211,7 +222,7 @@ export async function POST(request: Request) {
     ok: true,
     orderId: orderId || null,
     total,
-    shipping: rate.recorded ? Math.round(rate.price) : null,
+    shipping: Math.round(shippingPrice),
     notified,
     pushed: pushedState,
     push_counts: pushedCounts,

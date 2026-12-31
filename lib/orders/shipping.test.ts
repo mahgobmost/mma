@@ -37,9 +37,12 @@ describe("shipping", () => {
   });
 
   it("tells a rate nobody set apart from a rate set to zero", () => {
+    // `null` means the merchant never set a rate and the order is refused; `0` means the merchant set it
+    // to free. The two used to be the same number, and that is how an unset rate was charged as free
+    // delivery: the customer was told delivery cost nothing and the shop lost the money.
     expect(recordedRate({ القاهرة: 40 }, "القاهرة")).toEqual({ price: 40, recorded: true });
     expect(recordedRate({ القاهرة: 0 }, "القاهرة")).toEqual({ price: 0, recorded: true });
-    expect(recordedRate({}, "أسوان")).toEqual({ price: 0, recorded: false });
-    expect(recordedRate(null, "أسوان")).toEqual({ price: 0, recorded: false });
+    expect(recordedRate({}, "أسوان")).toEqual({ price: null, recorded: false });
+    expect(recordedRate(null, "أسوان")).toEqual({ price: null, recorded: false });
   });
 });

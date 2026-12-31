@@ -10,7 +10,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Banner, Button, Card, Input, PageHeader, Select, Textarea } from "@/components/ui/kit";
 import { GOVERNORATES } from "@/lib/orders/governorates";
-import { orderTotal, rateMap, rateValue, type ShippingRow } from "@/lib/orders/shipping";
+import { orderTotal, rateMap, recordedRate, type ShippingRow } from "@/lib/orders/shipping";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
@@ -68,13 +68,25 @@ function NewOrderPage() {
     })();
   }, [ratesAttempt]);
 
-  // null means "not read", 0 means "the merchant set free shipping". Two different facts.
-  const shipping = ratesError ? null : draft.governorate ? rateValue(rates[draft.governorate]) : 0;
+  // Three different facts, and they used to be two numbers: `null` means the rate was not read (or the
+  // merchant never priced this governorate), `0` means she priced it as free delivery, and a number is
+  // the delivery she charges. An unset rate was read as zero, so a manual order to an unpriced
+  // governorate was recorded as «شحن مجاني» and the delivery money never appeared anywhere.
+  const rate = draft.governorate ? recordedRate(rates, draft.governorate) : null;
+  const shipping = ratesError ? null : rate ? rate.price : null;
+  const unrated = Boolean(draft.governorate) && !ratesError && rate !== null && !rate.recorded;
   const quantity = Number(draft.quantity);
-  const total = draft.unit.trim() === "" ? null : orderTotal(Number(draft.unit), quantity, shipping ?? 0);
+  // No shipping price, no total: a total without the delivery is a number the merchant would sign and
+  // the customer would be charged for twice.
+  const total = draft.unit.trim() === "" || shipping === null ? null : orderTotal(Number(draft.unit), quantity, shipping);
 
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
+    // A governorate with no rate is refused, the same way the shopfront refuses it (`422 no_rate`). The
+    // order would otherwise be recorded with delivery at zero — a number the merchant never chose.
+    if (draft.governorate && !ratesError && rate !== null && !rate.recorded) {
+      next.governorate = `مفيش سعر شحن لـ${draft.governorate} — ضيفيه من الإعدادات الأول أو اختاري محافظة مسعّرة`;
+    }
     if (draft.name.trim().length < 2) next.name = "اكتب اسم العميل";
     if (!isPhone(draft.phone)) next.phone = "رقم مصري 11 رقم يبدأ بـ010/011/012/015";
     if (!draft.governorate) next.governorate = "اختار المحافظة";
@@ -202,7 +214,15 @@ function NewOrderPage() {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "var(--text-secondary)" }}>
                 <span>الشحن{draft.governorate ? ` — ${draft.governorate}` : ""}</span>
                 <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>
-                  {!draft.governorate ? "اختار المحافظة" : shipping === null ? "مش مقروء — مش هيتسجل" : shipping === 0 ? "مجاني" : money(shipping)}
+                  {!draft.governorate
+                    ? "اختار المحافظة"
+                    : unrated
+                      ? "مفيش سعر للمحافظة دي"
+                      : shipping === null
+                        ? "مش مقروء — مش هيتسجل"
+                        : shipping === 0
+                          ? "مجاني"
+                          : money(shipping)}
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>

@@ -35,13 +35,20 @@ export function rateMap(rows: ShippingRow[] | null | undefined): Record<string, 
 }
 
 /**
- * The rate for one governorate, and whether the merchant ever set one. The customer is charged zero
- * either way — an order is not stopped over an unset delivery price — but the order row keeps `null`
- * for "not recorded", so a report never reads an unset rate as free shipping.
+ * The rate for one governorate, and whether the merchant ever set one.
+ *
+ * `price` is `null` when there is no rate, not `0`. A zero is a number the merchant chose — free
+ * delivery — and an unset rate is the absence of a number; the two were written as the same zero, so an
+ * order to a governorate nobody priced went through with free delivery and no report could see the
+ * missing money. Every path refuses an unset rate now (the shopfront with `422 no_rate`, the manual
+ * order form before it saves), and this function says which case it is instead of guessing.
  */
-export function recordedRate(rates: Record<string, number> | null | undefined, governorate: string): { price: number; recorded: boolean } {
+export function recordedRate(
+  rates: Record<string, number> | null | undefined,
+  governorate: string,
+): { price: number | null; recorded: boolean } {
   const raw = rates?.[governorate];
-  if (raw === undefined || raw === null) return { price: 0, recorded: false };
+  if (raw === undefined || raw === null) return { price: null, recorded: false };
   return { price: rateValue(raw), recorded: true };
 }
 
