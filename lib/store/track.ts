@@ -92,7 +92,7 @@ const LABELS: Record<string, string> = {
   new: "اتسجل — مستني تأكيد بالتليفون",
   pending: "مستني تأكيد",
   confirmed: "اتأكد — جاهز للشحن",
-  shipped: "اتشحن — في الطريق ليكي",
+  shipped: "اتشحن — في الطريق ليك",
   out_for_delivery: "مع المندوب",
   delivered: "اتسلّم",
   cancelled: "ملغي",
@@ -103,7 +103,7 @@ const LABELS: Record<string, string> = {
 
 export function orderStatusLabel(status: string | null | undefined): string {
   const key = (status ?? "").trim().toLowerCase();
-  return LABELS[key] ?? "قيد المتابعة — كلّمينا لو محتاجة تفاصيل";
+  return LABELS[key] ?? "قيد المتابعة — كلّمنا لو محتاج تفاصيل";
 }
 
 /** The merchant and her customers both type Arabic-Indic digits; a number read as empty is a lost order. */

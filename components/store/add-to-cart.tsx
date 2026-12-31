@@ -103,7 +103,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         disabled={variants.length > 0 && !chosen}
         style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: variants.length && !chosen ? "not-allowed" : "pointer", opacity: variants.length && !chosen ? 0.55 : 1 }}
       >
-        {variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفيه للسلة — ${egp(unit)}` : "ضيفيه للسلة"}
+        {variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit)}` : "ضيفه للسلة"}
       </button>
       {count > 0 ? (
         <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, fontSize: 14, textDecoration: "none" }} data-cart-link>

@@ -92,7 +92,7 @@ export async function POST(request: Request) {
   // «Could not find the function public.cart_update(...)» to a person browsing a shop.
   if (write.error) {
     console.error("store/cart: cart not written", write.error.message, write.error.details ?? "");
-    return fail(400, "cart_write_failed", "السلة ماتحفظتش دلوقتي — جرّبي تاني، ولو اتكرر كلّمينا.");
+    return fail(400, "cart_write_failed", "السلة ماتحفظتش دلوقتي — جرّب تاني، ولو اتكرر كلّمنا.");
   }
   return NextResponse.json({ ok: true, lines: lines.length, phone: Boolean(phone) });
 }

@@ -136,13 +136,13 @@ export default async function ThanksPage({
         </h1>
         <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>
           {cancelled
-            ? "الأوردر مسجّل عندنا كملغي، فمش هيتشحن ومش هيتحسب. لو ده مش مقصود كلّمينا على واتساب وهنراجعه."
+            ? "الأوردر مسجّل عندنا كملغي، فمش هيتشحن ومش هيتحسب. لو ده مش مقصود كلّمنا على واتساب وهنراجعه."
             : `رقم الأوردر ${number}. هنكلمك على ${order.phone} قبل الشحن — الدفع عند الاستلام.`}
         </p>
 
         <div style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, display: "grid", gap: 10, marginTop: 6 }}>
           <Row theme={theme} label="الأوردر" value={`#${number}`} />
-          <Row theme={theme} label="اللي طلبتيه" value={order.bundle ?? "—"} />
+          <Row theme={theme} label="اللي طلبته" value={order.bundle ?? "—"} />
           <Row theme={theme} label="المحافظة" value={order.governorate} />
           <Row theme={theme} label="العنوان" value={order.address} />
           <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : egp(order.total)} strong />

@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   // charged as zero, so an order to a governorate nobody priced went through with free shipping.
   const rateForPlace = rates[governorate];
   if (rateForPlace === undefined || rateForPlace === null || !Number.isFinite(Number(rateForPlace))) {
-    return fail(422, "no_rate", `مش بنوصّل لـ${governorate} دلوقتي — كلّمينا ونجهّزلك الشحن.`);
+    return fail(422, "no_rate", `مش بنوصّل لـ${governorate} دلوقتي — كلّمنا ونجهّزلك الشحن.`);
   }
 
   // The options this product is sold in. Only the live ones count: an option the shop stopped selling
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
   const chosen = variantId ? variants.find((variant) => variant.id === variantId) ?? null : null;
   // Two refusals, both of them the customer's answer to give: a product with options needs one picked,
   // and an id that is not one of this product's live options is not a choice at all.
-  if (variants.length && !variantId) return fail(422, "variant_required", "المنتج ده ليه خيارات — اختاري المقاس أو اللون الأول.");
+  if (variants.length && !variantId) return fail(422, "variant_required", "المنتج ده ليه خيارات — اختار المقاس أو اللون الأول.");
   if (variantId && !chosen) return fail(422, "variant_unknown", "الخيار اللي اخترتيه مش متاح على المنتج ده.");
   // A quantity the shop cannot sell is refused with the number the customer sent. This line used to
   // floor: 1.5 became one piece and 0 became a zero-quantity order, and neither side could tell which
@@ -288,7 +288,7 @@ export async function POST(request: Request) {
   // A repeated press is the same order: the answer names the order that exists, and nothing below may
   // run twice for it — the coupon would spend a second use and the alert would ring twice.
   const duplicate = answer?.duplicate === true;
-  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
+  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.");
 
   // The count is taken by the trigger on this row (`order_stock_apply`), not here.
   //

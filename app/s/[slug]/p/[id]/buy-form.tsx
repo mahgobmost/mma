@@ -246,7 +246,7 @@ export default function BuyForm({
       }}
       style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, background: theme.card, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
     >
-      <strong style={{ fontSize: 16, color: theme.ink }}>أطلبي بالدفع عند الاستلام</strong>
+      <strong style={{ fontSize: 16, color: theme.ink }}>اطلب بالدفع عند الاستلام</strong>
       <span style={{ fontSize: 13, color: theme.muted }}>
         {unitPrice === null
           ? "المنتج ده لسه من غير سعر، فمش هينفع يتطلب."

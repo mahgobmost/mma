@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   // refused in both cases.
   const phoneTyped = phone.length > 0;
   if (!isEgyptMobile(phone) && (!preview || phoneTyped)) {
-    return fail(422, "bad_phone", "اكتبي رقم موبايل صح (11 رقم يبدأ بـ01).");
+    return fail(422, "bad_phone", "اكتب رقم موبايل صح (11 رقم يبدأ بـ01).");
   }
   const couponInput = normalizeCode(String(body.coupon ?? ""));
   const lines = normalizeCart(body.items);
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     if (!name || !phone || !governorate || !address) return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
     if (!/^0?1[0-9]{9}$/.test(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط.");
   }
-  if (!governorate) return fail(400, "missing_governorate", "اختاري المحافظة عشان الشحن يتحسب.");
+  if (!governorate) return fail(400, "missing_governorate", "اختار المحافظة عشان الشحن يتحسب.");
 
   const sb = publicReader();
   const page = await sb
@@ -310,7 +310,7 @@ export async function POST(request: Request) {
   // customer did not even have to fill is missing, so a write that fails on that column is retried
   // without it.
   // The count, the duplicate look and the write are one step inside the database (`order_place`). The
-  // route used to count here and then insert, so a double click on «أكّدي الأوردر» made two parcels for
+  // route used to count here and then insert, so a double click on the confirm button made two parcels for
   // one customer — the live check found exactly that. The phone and the connection travel inside the
   // row, because the function counts what it is given.
   // The bag, sorted by product before it is sent: the stock function locks one row per line, and two
@@ -350,7 +350,7 @@ export async function POST(request: Request) {
   // The lines are written by the same call, in the same transaction. Zero lines back means the order
   // says nothing about what it sold, which is the state this whole change exists to end.
   const itemsError: string | null = (answer?.lines ?? 0) > 0 ? null : "الأوردر اتسجل من غير سطور";
-  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
+  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.");
 
   // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
   // path that writes an order — this one, a manual order, an import — subtracts exactly once. This route

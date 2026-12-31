@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug, key } = await params;
   const meta = await storeMeta(slug);
   // «عن المتجر» in the tab, not only the shop's name: a page called about is not the front page.
-  const title = key === "about" ? "عن المتجر" : key === "faq" ? "أسئلة شائعة" : key === "contact" ? "كلّمينا" : null;
+  const title = key === "about" ? "عن المتجر" : key === "faq" ? "أسئلة شائعة" : key === "contact" ? "كلّمنا" : null;
   return { title: title ? withBrand(title, meta.brand) : meta.brand, description: storeDescription(meta) };
 }
 

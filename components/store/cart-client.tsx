@@ -552,7 +552,7 @@ export default function CartClient({
       {rail}
       {leaveNote ? (
         <span data-cart-leave-note style={{ fontSize: 12.5, color: theme.accent, lineHeight: theme.body.line }}>
-          بياناتك محفوظة — رجعناك لخطوة السلة. اضغطي رجوع تاني لو عايزة تسيبي الشيك أوت.
+          بياناتك محفوظة — رجعناك لخطوة السلة. اضغط رجوع تاني لو عايز تسيب الشيك أوت.
         </span>
       ) : null}
       {/* The bag's own card. An empty bag is a state of step one, never a hidden card: a shopper who
