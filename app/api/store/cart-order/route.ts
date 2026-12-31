@@ -193,15 +193,18 @@ export async function POST(request: Request) {
       // Nothing to report to the shopper: her order is written, and the merchant can resend from the order.
     }
   }
-  // A new order is the one thing a shop owner must hear about without opening the dashboard. The write
-  // goes through a database function: the storefront is anonymous, and the notifications table only
-  // accepts a workspace editor, so an order could never write its own alert from here.
+  // A new order is the one thing a shop owner must hear about without opening the dashboard. Only the
+  // facts go over: the order, the name, the governorate and the total. The sentence is composed inside
+  // the database function, so nothing a customer types can become the wording of an alert in the
+  // merchant's feed.
   if (id) {
     try {
       await sb.rpc("notify_new_order", {
         p_ws: store.workspace_id,
-        p_title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
-        p_body: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code}` : ""} · موبايل ${phone}`,
+        p_order: id,
+        p_name: name,
+        p_governorate: governorate,
+        p_total: total,
       });
     } catch {
       // The order is written; a missing alert is a nuisance, not a lost sale.

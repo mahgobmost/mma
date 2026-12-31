@@ -202,14 +202,16 @@ export async function POST(request: Request) {
   // A redemption is written only after the order exists: a counter that moved without an order is a
   // number nobody can explain. The counter is then raised to match, so the merchant's list agrees
   // with the rows.
-  // The shop owner hears about the order without opening the dashboard. Written through the database
-  // function for the same reason as the cart route: the storefront has no editor rights.
+  // The shop owner hears about the order without opening the dashboard. Only facts are sent; the
+  // sentence is built inside the database function.
   if (id) {
     try {
       await sb.rpc("notify_new_order", {
         p_ws: store.workspace_id,
-        p_title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
-        p_body: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${Math.floor(quantity)} · موبايل ${phone}`,
+        p_order: id,
+        p_name: name,
+        p_governorate: governorate,
+        p_total: total,
       });
     } catch {
       // The order stands even if the alert does not.
