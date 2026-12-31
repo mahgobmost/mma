@@ -43,7 +43,10 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>
     if (calls.error) throw new Error(calls.error.message);
     const rows = (calls.data ?? []) as { prompt_tokens: number | null; completion_tokens: number | null }[];
     const total = rows.reduce((sum, row) => sum + (row.prompt_tokens ?? 0) + (row.completion_tokens ?? 0), 0);
-    const write = await sb.from("organization_settings").upsert(
+    // `0191` moved the counter out of `organization_settings`. Writing the old column would have kept
+    // succeeding and kept reporting success while the number the allowance is computed from never moved —
+    // a ceiling that can never be reached. This is the row `organization_quota_left` reads.
+    const write = await sb.from("organization_usage").upsert(
       { organization_id: job.organization_id, tokens_used: total, updated_at: new Date().toISOString() },
       { onConflict: "organization_id" },
     ).select("organization_id");

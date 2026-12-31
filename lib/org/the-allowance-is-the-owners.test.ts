@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { allowanceNotInstalled, quotaAsBudget } from "./settings";
+import { readAllowance } from "./quota";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -24,7 +25,7 @@ describe("حصة المنظمة للمالك", () => {
   it("الراوتس بتسأل الدالة، مش الأعمدة", () => {
     for (const path of ["app/api/landing/generate/route.ts", "app/api/playground/route.ts"]) {
       const source = read(path);
-      expect(source).toContain('rpc("organization_quota_left"');
+      expect(source).toContain("readAllowance(");
       expect(source).not.toContain('select("monthly_token_budget,tokens_used")');
     }
   });
@@ -59,14 +60,18 @@ describe("ميجريشن أول، كود بعده", () => {
     expect(allowanceNotInstalled(undefined)).toBe(false);
   });
 
-  it("التلات راوتس بتستحمل غياب الميجريشن قبل ما ترفض", () => {
+  it("التلات راوتس بتقرا الحصة من مكان واحد، والغياب مش خطأ 500", () => {
     for (const path of ["app/api/landing/generate/route.ts", "app/api/playground/route.ts", "app/api/benchmark/run/route.ts"]) {
       const source = read(path);
-      expect(source).toContain('rpc("organization_quota_left"');
-      expect(source).toContain("allowanceNotInstalled(");
-      // الغياب بيتحوّل لـ«مفيش سقف»، مش لخطأ 500.
-      expect(source).toContain("quotaAsBudget(");
+      expect(source).toContain("readAllowance(");
+      // مفيش راوت بيقرا الدالة لوحده ولا بيحوّل الرد بنفسه.
+      expect(source).not.toContain('rpc("organization_quota_left"');
+      expect(source).not.toContain("quotaAsBudget(");
     }
+    const quota = read("lib/org/quota.ts");
+    expect(quota).toContain('rpc("organization_quota_left"');
+    expect(quota).toContain("allowanceNotInstalled(");
+    expect(quota).toContain("quotaAsBudget(");
   });
 
   it("شاشة المنظمة بتقول «مش متاحة» بدل ما السطر يختفي", () => {
@@ -82,5 +87,68 @@ describe("ميجريشن أول، كود بعده", () => {
     expect(page).toContain("else if (!settingsSaved)");
     // الفحص مربوط بكتابة الإعدادات نفسها، مش بشرط الحصة.
     expect(page).toContain("if (write.error) setError(humanWriteError(write.error));\n    else if (!settingsSaved)");
+  });
+});
+
+describe("null في حاجة مالية = مش عارف، مش سماح", () => {
+  const reader = (left: { data: unknown; error: unknown }, org: { data: unknown; error: unknown }) => ({
+    rpc: async () => left,
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => org }) }) }),
+  });
+
+  it("مفيش ميزانية والعضوية متأكدة → مفيش سقف، والنداء بيمشي", async () => {
+    const allowance = await readAllowance(reader({ data: null, error: null }, { data: { id: "org-1" }, error: null }), "org-1");
+    expect(allowance).toEqual({ state: "known", budget: null });
+  });
+
+  it("مفيش سقف بس العضوية مش مقروءة → رفض", async () => {
+    const allowance = await readAllowance(reader({ data: null, error: null }, { data: null, error: null }), "org-1");
+    expect(allowance.state).toBe("refused");
+  });
+
+  it("قراية العضوية نفسها فشلت → رفض", async () => {
+    const allowance = await readAllowance(reader({ data: null, error: null }, { data: null, error: { code: "42501" } }), "org-1");
+    expect(allowance.state).toBe("refused");
+  });
+
+  it("الفاضل اللي رجع بيتحوّل لسقف من غير اختراع مصروف", async () => {
+    const allowance = await readAllowance(reader({ data: "250", error: null }, { data: null, error: null }), "org-1");
+    expect(allowance).toEqual({ state: "known", budget: { monthly_token_budget: 250, tokens_used: 0 } });
+  });
+
+  it("الدالة لسه مش موجودة → النداء بيمشي من غير سقف", async () => {
+    const allowance = await readAllowance(
+      reader({ data: null, error: { code: "PGRST202", message: "Could not find the function public.organization_quota_left" } }, { data: null, error: null }),
+      "org-1",
+    );
+    expect(allowance).toEqual({ state: "known", budget: null });
+  });
+
+  it("عطل حقيقي في القراية → رفض", async () => {
+    const allowance = await readAllowance(reader({ data: null, error: { code: "", message: "fetch failed" } }, { data: null, error: null }), "org-1");
+    expect(allowance.state).toBe("refused");
+  });
+
+  it("مساحة بره أي مؤسسة مالهاش سقف مؤسسة", async () => {
+    const allowance = await readAllowance(reader({ data: null, error: null }, { data: null, error: null }), "");
+    expect(allowance).toEqual({ state: "known", budget: null });
+  });
+});
+
+describe("العدّاد اللي السقف بيتحسب منه", () => {
+  it("العدّاد بيتكتب في الصف اللي الدالة بتقراه، مش في العمود القديم", () => {
+    // `organization_settings.tokens_used` فضل موجود بعد `0191`، فكتابة فيه بتنجح وبتقول «تم» والرقم اللي
+    // الحصة بتتحسب منه ما بيتحركش — سقف مستحيل يتوصل.
+    const tick = read("app/api/jobs/tick/route.ts");
+    expect(tick).toContain('from("organization_usage").upsert');
+    expect(tick).not.toContain('from("organization_settings").upsert');
+    const quota = read("lib/org/quota.ts");
+    expect(quota).toContain('rpc("organization_quota_left"');
+  });
+
+  it("مفيش كود بيقرا العمودين القديمين من إعدادات المنظمة", () => {
+    for (const path of ["app/api/jobs/tick/route.ts", "app/api/benchmark/run/route.ts", "app/org/page.tsx"]) {
+      expect(read(path)).not.toContain('select("monthly_token_budget,tokens_used")');
+    }
   });
 });

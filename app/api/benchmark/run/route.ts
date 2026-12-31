@@ -6,7 +6,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
-import { allowanceNotInstalled, quotaAsBudget } from "../../../../lib/org/settings";
+import { readAllowance } from "../../../../lib/org/quota";
 import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
 import { humanError, humanWriteError } from "../../../../lib/ui/error-text";
 
@@ -55,17 +55,15 @@ export async function POST(request: Request) {
     );
   }
   // The allowance from the one function that answers it (`0191`): the budget and the spend are the owner's
-  // numbers, and a benchmark run spends the same allowance a stage does. Not installed yet is «no ceiling».
-  const left = await sb.rpc("organization_quota_left", { p_org: benchCase.data.organization_id as string });
-  if (left.error && !allowanceNotInstalled(left.error)) {
-    return NextResponse.json(
-      { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
-      { status: 500 },
-    );
+  // numbers, and a benchmark run spends the same allowance a stage does. A `null` is confirmed against the
+  // membership before it is read as «no ceiling».
+  const allowance = await readAllowance(sb as never, String(benchCase.data.organization_id ?? ""));
+  if (allowance.state === "refused") {
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
   }
   const refusal = callRefusal({
     requestsToday: today.count ?? 0,
-    budget: quotaAsBudget(left.data),
+    budget: allowance.budget,
   });
   if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
 
