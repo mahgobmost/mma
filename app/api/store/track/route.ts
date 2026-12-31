@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     order_no: number | null;
     status: string;
     payment_status: string | null;
-    total: number | null;
+    total: number | string | null;
     created_at: string;
     bundle: string | null;
     governorate: string | null;
@@ -83,7 +83,9 @@ export async function POST(request: Request) {
       status: hit.status,
       statusLabel: orderStatusLabel(hit.status),
       createdAt: hit.created_at,
-      total: hit.total,
+      // `numeric` comes back as a number or as its decimal text; the page prints money either way, and a
+      // string would have been compared against `null` and printed raw.
+      total: hit.total === null || hit.total === undefined ? null : Number(hit.total),
       bundle: hit.bundle,
       governorate: hit.governorate,
     },

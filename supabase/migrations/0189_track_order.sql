@@ -22,7 +22,9 @@ returns table (
   order_no bigint,
   status text,
   payment_status text,
-  total integer,
+  -- `landing_orders.total` is `numeric(12,2)`, not an integer: the first version of this file declared
+  -- `integer` and the create failed on the live database (fixed there by `0219`). Money keeps its piastres.
+  total numeric,
   created_at timestamptz,
   bundle text,
   governorate text
