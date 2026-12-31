@@ -728,7 +728,7 @@ function OrderPage() {
                           placeholder="مثال: 250"
                           help={
                             order.cod_collected === null
-                              ? `مش متسجل — التقارير بتحسب إجمالي الأوردر (${amountCell(order.total)}) لغاية ما تكتبه. الحد الأعلى ${amountCell(order.total)}.`
+                              ? `مش متسجل — التقارير بتحسب إجمالي الأوردر (${amountCell(order.total)}) بدلًا منه، والصافي فوق محسوب على الأساس ده. اكتب الرقم الحقيقي لو المندوب سلّم أقل. الحد الأعلى ${amountCell(order.total)}.`
                               : `متسجل: ${amountCell(order.cod_collected)}. الحد الأعلى ${amountCell(order.total)}.`
                           }
                         />

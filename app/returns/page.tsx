@@ -164,7 +164,15 @@ export default function ReturnsPage() {
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
       if (!res.ok || body.ok === false) throw new Error(body.message || "الخطوة ماتنفذتش.");
-      setToast(next.status === "received" ? "اتسجل وصول المرتجع ورجعت الكميات للمخزون." : "اتسجلت الخطوة.");
+      // A money action says the money and the number. «اتسجلت الخطوة.» over a refund of 399 told the
+      // merchant that something happened, not that 399 left the shop.
+      setToast(
+        refund !== undefined
+          ? `اتسجل رد مبلغ ${egp(refund)} على المرتجع — الفلوس رجعت للعميل.`
+          : next.status === "received"
+            ? "اتسجل وصول المرتجع ورجعت الكميات للمخزون."
+            : `اتسجلت الخطوة: ${STATUS_LABEL[next.status] ?? next.status}.`,
+      );
       await load();
     } catch (caught) {
       setError(humanError(caught));

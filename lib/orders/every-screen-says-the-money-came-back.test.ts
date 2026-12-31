@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 const list = readFileSync(join(process.cwd(), "app/orders/page.tsx"), "utf8");
 const order = readFileSync(join(process.cwd(), "app/orders/[id]/page.tsx"), "utf8");
+const returns = readFileSync(join(process.cwd(), "app/returns/page.tsx"), "utf8");
 
 describe("الفلوس اللي رجعت بتتقال في كل شاشة", () => {
   it("صف الأوردر في القايمة بيعرض المردود", () => {
@@ -26,5 +27,17 @@ describe("الفلوس اللي رجعت بتتقال في كل شاشة", () =>
   it("حالة الدفع في التصدير بتتحسب بالصافي", () => {
     expect(list).toContain("مردود جزئيًا");
     expect(list).toContain("roundMoney(total - refunded)");
+  });
+});
+
+describe("الفلوس بتتقال بالرقم، مش بفعل مبهم", () => {
+  it("رد المبلغ بيكتب المبلغ في التوست", () => {
+    // «اتسجلت الخطوة.» فوق رد 399 بيقول إن حاجة حصلت، مش إن 399 خرجت من المتجر.
+    expect(returns).toContain("اتسجل رد مبلغ ${egp(refund)}");
+    expect(returns).not.toContain('"اتسجلت الخطوة."');
+  });
+
+  it("«مش متسجل» بيقول إن التقارير بتحسب الإجمالي، مش إن فيه فلوس ضايعة", () => {
+    expect(order).toContain("بدلًا منه، والصافي فوق محسوب على الأساس ده");
   });
 });
