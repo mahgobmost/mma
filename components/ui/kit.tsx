@@ -475,7 +475,7 @@ export function Table<Row extends { id: string }>({
   if (rows.length === 0) return <div style={{ border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, background: t.card }}>{empty}</div>;
   return (
     <div style={{ border: `1px solid ${t.lineHair}`, borderRadius: t.rCard, background: t.card, overflow: "hidden" }}>
-      <div style={{ overflowX: "auto" }}>
+      <div className="kit-scroll" style={{ overflowX: "auto" }}>
         <table className="kit-table" style={{ width: "100%", borderCollapse: "collapse", fontFamily: font, fontSize: "var(--text-13)" }}>
           <thead>
             <tr>

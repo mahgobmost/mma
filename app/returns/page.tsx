@@ -209,6 +209,7 @@ export default function ReturnsPage() {
         ) : (
           <Table<ReturnRow>
             columns={[
+              { key: "status", label: "الحالة", render: (row) => <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? "حالة غير معروفة"}</Badge> },
               {
                 key: "order",
                 label: "الأوردر",
@@ -249,7 +250,6 @@ export default function ReturnsPage() {
                 },
               },
               { key: "amount", label: "المبلغ", align: "end", render: (row) => (row.amount === null ? <span style={{ color: "var(--text-muted)" }}>مش متحدد</span> : egp(row.amount)) },
-              { key: "status", label: "الحالة", render: (row) => <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? "حالة غير معروفة"}</Badge> },
               { key: "when", label: "اتطلب في", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{stamp(row.requested_at)}</span> },
               {
                 key: "action",

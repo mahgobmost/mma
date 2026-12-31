@@ -1097,3 +1097,18 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
    390 viewport), which is where /run's 393 came from. `clip` stops the page scrolling sideways
    without turning the body into a scroll container; wide tables scroll inside their own wrapper. */
 html, body { overflow-x: clip; }
+
+/* A wide table on a phone: the row scrolls sideways, and until now nothing on screen said so — the
+   status column sat at x = -94 and the merchant had no reason to swipe. The shadows appear only when
+   there is something hidden, and disappear at the edge. */
+.kit-scroll {
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--surface-card, #fff) 30%, rgba(255, 255, 255, 0)) left center,
+    linear-gradient(to left, var(--surface-card, #fff) 30%, rgba(255, 255, 255, 0)) right center,
+    radial-gradient(farthest-side at 0 50%, rgba(16, 24, 40, 0.18), transparent) left center,
+    radial-gradient(farthest-side at 100% 50%, rgba(16, 24, 40, 0.18), transparent) right center;
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
