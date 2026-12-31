@@ -12,6 +12,7 @@ import { storeReport } from "@/lib/bi/store";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
+import { inputLabel } from "@/lib/ui/bi-labels";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_INTRO = false;
@@ -48,18 +49,6 @@ function money(value: number): string {
 }
 
 /** One store number, with the arithmetic written under it the same way the catalogue does. */
-/** What a metric reads, said in the merchant's words instead of `table.column`. */
-const INPUT_LABELS: Record<string, string> = {
-  "campaigns.campaigns.spend": "إنفاق الحملات",
-  landing_orders: "الأوردرات",
-  "landing_orders.status": "حالة الأوردر",
-  "landing_orders.total": "قيمة الأوردر",
-};
-
-function inputLabel(input: string): string {
-  return INPUT_LABELS[input] ?? input.replace(/_/g, " ");
-}
-
 function Line({ label, value, formula }: { label: string; value: string; formula: string }) {
   return (
     <div style={{ display: "grid", gap: 3, padding: "10px 12px", borderRadius: "var(--radius-field)", background: "var(--surface-sunken)", minWidth: 0 }}>
@@ -201,7 +190,7 @@ function BiPage() {
 
               <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
                 <div style={{ display: "grid", gap: 8 }}>
-                  <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع total للأوردرات اللي مش ملغية ولا مرتجعة" />
+                  <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع إجمالي الأوردر للأوردرات اللي مش ملغية ولا مرتجعة" />
                   <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل أوردر اتسجل في آخر ٩٠ يوم" />
                   <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
                   <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />

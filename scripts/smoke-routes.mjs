@@ -77,6 +77,7 @@ const CURATED = [
   ["GET", "/ab"],
   ["GET", "/plugins"],
   ["GET", "/api/version"],
+  ["GET", "/api/build"],
   ["POST", "/api/jobs/tick"],
   ["POST", "/api/schedules/tick"],
   ["POST", "/api/landing/preview"],
