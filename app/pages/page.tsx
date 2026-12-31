@@ -176,6 +176,11 @@ function Pages() {
                   const current = (row.body?.html ?? "").includes(CURRENT_FORM);
                   return (
                     <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                      {/* The editor opens on this page: the merchant edits the page she is looking at,
+                          not a screen she has to find the page in again. */}
+                      <Link href={`/pages/edit/?id=${row.id}`} style={{ textDecoration: "none" }}>
+                        <Button kind="secondary" size="sm">عدّل</Button>
+                      </Link>
                       {!current ? (
                         <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
                           أعد نشرها
