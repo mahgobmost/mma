@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
 
-type Member = { user_id: string; email: string; role: string; team_role: string | null; joined_at: string };
+type Member = { user_id: string; email: string; role: string; joined_at: string };
 type Invite = { id: string; email: string; role: string; status: string; token: string; expires_at: string };
 
 // The three roles the database actually has (`member_role`: owner · editor · viewer). The screen used to

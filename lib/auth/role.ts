@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-export type TeamRole = "manager" | "updater" | null;
+export type TeamRole = "owner" | "editor" | "viewer" | null;
 
 export function useTeamRole(workspaceId: string | null | undefined): { role: TeamRole; loading: boolean; canManage: boolean } {
   const [role, setRole] = useState<TeamRole>(null);
@@ -26,9 +26,9 @@ export function useTeamRole(workspaceId: string | null | undefined): { role: Tea
         if (alive) setLoading(false);
         return;
       }
-      const read = await sb.from("memberships").select("team_role").eq("workspace_id", workspaceId).eq("user_id", uid).maybeSingle();
+      const read = await sb.from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", uid).maybeSingle();
       if (!alive) return;
-      setRole(((read.data as { team_role?: string | null } | null)?.team_role as TeamRole) ?? "updater");
+      setRole(((read.data as { role?: string | null } | null)?.role as TeamRole) ?? "viewer");
       setLoading(false);
     })();
     return () => {
@@ -36,6 +36,6 @@ export function useTeamRole(workspaceId: string | null | undefined): { role: Tea
     };
   }, [workspaceId]);
   // A role that has not loaded yet is not permission: the buttons stay as they were, and the database
-  // is still the one that decides.
-  return { role, loading, canManage: role === null ? true : role === "manager" };
+  // is still the one that decides. Only the owner manages people and settings.
+  return { role, loading, canManage: role === null ? true : role === "owner" };
 }

@@ -10,11 +10,13 @@ import { supabase } from "@/lib/supabase";
 import { Button, Card, Modal, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
-type Row = { user_id: string; email: string | null; role: string; team_role: string | null; joined_at: string | null };
+type Row = { user_id: string; email: string | null; role: string; joined_at: string | null };
 
+// The three roles the database has (`member_role`). «مدير/أوبريدر» were words no column ever held.
 const ROLES = [
-  { value: "manager", label: "مدير — كل حاجة" },
-  { value: "updater", label: "أوبريدر — الأوردرات بس" },
+  { value: "owner", label: "مالك — كل حاجة" },
+  { value: "editor", label: "محرر — كتابة من غير إدارة" },
+  { value: "viewer", label: "مشاهد — قراءة بس" },
 ];
 
 export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
@@ -39,25 +41,25 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
     }
     const people = (list.data ?? []) as Row[];
     setRows(people);
-    setMine(people.find((row) => row.user_id === uid)?.team_role ?? null);
+    setMine(people.find((row) => row.user_id === uid)?.role ?? null);
   }, [workspaceId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const canManage = mine === "manager";
+  const canManage = mine === "owner";
 
   const changeRole = async (row: Row, teamRole: string) => {
     setBusy(row.user_id);
     setError(null);
-    const write = await supabase().from("memberships").update({ team_role: teamRole }).eq("workspace_id", workspaceId).eq("user_id", row.user_id);
+    const write = await supabase().from("memberships").update({ role: teamRole }).eq("workspace_id", workspaceId).eq("user_id", row.user_id);
     setBusy(null);
     if (write.error) {
       setError(humanWriteError(write.error));
       return;
     }
-    setNote(`دور ${row.email ?? "العضو"} بقى ${teamRole === "manager" ? "مدير" : "أوبريدر"}.`);
+    setNote(`دور ${row.email ?? "العضو"} بقى ${ROLES.find((item) => item.value === teamRole)?.label.split(" — ")[0] ?? teamRole}.`);
     void load();
   };
 
@@ -102,7 +104,7 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <Select
                   label=""
-                  value={row.team_role ?? "updater"}
+                  value={row.role ?? "viewer"}
                   options={ROLES}
                   onChange={(value) => {
                     if (!canManage) return;
