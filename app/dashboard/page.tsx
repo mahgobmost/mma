@@ -113,10 +113,18 @@ export default function DashboardPage() {
           if (alive) setError("محتاج تسجيل دخول");
           return;
         }
+        // The shop the person has selected, not every shop they can read: RLS decides what is
+        // readable, and a merchant with two stores was reading their two stores added together.
+        const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+        if (!workspace.id) {
+          if (alive) setError("مفيش مساحة عمل على الحساب ده.");
+          return;
+        }
         const since = new Date(Date.now() - days * 86400000).toISOString();
         const { data, error: readError } = await client
           .from("landing_orders")
           .select("id,landing_id,name,phone,governorate,bundle,status,created_at,total,cod_collected")
+          .eq("workspace_id", workspace.id)
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(500);
@@ -203,7 +211,11 @@ export default function DashboardPage() {
       void (async () => {
         try {
           const { supabase } = await import("@/lib/supabase");
-          const { data, error: pollError } = await supabase().from("landing_orders").select("id,name,governorate,phone,created_at").order("created_at", { ascending: false }).limit(1);
+          const client = supabase();
+          const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+          const { data, error: pollError } = workspace.id
+            ? await client.from("landing_orders").select("id,name,governorate,phone,created_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(1)
+            : { data: null, error: { message: "no_workspace" } };
           // The board keeps its last numbers, but it says so: numbers that stopped updating and look
           // current are the quiet version of a wrong number.
           setStaleSince(pollError ? new Date().toISOString() : null);

@@ -13,6 +13,7 @@ import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine"
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
 import { inputLabel } from "@/lib/ui/bi-labels";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 /** How many order lines the product card reads in one go. Hitting the ceiling is reported, not hidden. */
 const LINES_MAX = 5000;
@@ -95,11 +96,19 @@ function BiPage() {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
     setProjectId(id);
     const sb = supabase();
+    // One shop: the screen's numbers are the numbers of the store the person has selected.
+    const workspace = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!workspace.id) {
+      setError("مفيش مساحة عمل على الحساب ده.");
+      setLoading(false);
+      return;
+    }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [orderRows, brain, lineRows] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,phone,status,total,governorate,created_at,ship_attempts,bundle")
+        .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(1000),
@@ -111,6 +120,7 @@ function BiPage() {
       sb
         .from("landing_order_items")
         .select("order_id,product_id,name,qty,unit_price")
+        .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(LINES_MAX),

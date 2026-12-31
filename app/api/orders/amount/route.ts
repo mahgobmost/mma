@@ -100,7 +100,14 @@ export async function POST(request: Request) {
   const product = oldBundle.replace(/\s*[×x]\s*\d+\s*$/u, "").trim();
   const bundle = product ? `${product} × ${quantity}` : `${quantity} عبوة`;
 
-  const patch: Record<string, unknown> = { quantity, unit_price: unitPrice, total, bundle };
+  // The order's own lines are the record of what was sold. A cart order keeps its products in
+  // `landing_order_items`, and rewriting `bundle` to «product × quantity» would replace a two-product
+  // order's sentence with one product's — the other line's record gone, with nothing to restore it.
+  const lineRows = await sb.from("landing_order_items").select("id", { count: "exact", head: true }).eq("order_id", orderId);
+  const hasLines = !lineRows.error && (lineRows.count ?? 0) > 0;
+
+  const patch: Record<string, unknown> = { quantity, unit_price: unitPrice, total };
+  if (!hasLines) patch.bundle = bundle;
   const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,total,quantity,unit_price,bundle");
   if (write.error) return fail(400, "amount_write_failed", write.error.message);
   if (!write.data || write.data.length === 0) {
@@ -116,6 +123,7 @@ export async function POST(request: Request) {
   if (discount > 0) changes.push(`الخصم المسجّل ${egp(discount)} فضل مطروح`);
   if (fee > 0) changes.push(`رسوم التحصيل ${egp(fee)} فضلت محسوبة`);
   changes.push(`الإجمالي من ${current.total === null ? "مش مسجل" : egp(current.total)} إلى ${egp(total)}`);
+  if (hasLines) changes.push("بنود الأوردر زي ما هي — التعديل على الإجمالي والكمية بس");
 
   let tracking = true;
   let trackingError: string | null = null;
@@ -132,5 +140,15 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, orderId, total, quantity, unitPrice, bundle, note: changes.join(" · "), tracking, trackingError });
+  return NextResponse.json({
+    ok: true,
+    orderId,
+    total,
+    quantity,
+    unitPrice,
+    bundle: hasLines ? oldBundle : bundle,
+    note: changes.join(" · "),
+    tracking,
+    trackingError,
+  });
 }

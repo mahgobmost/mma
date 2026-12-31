@@ -12,6 +12,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, T
 import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Check = { key: string; label: string; left: number; right: number; ok: boolean; note: string };
 type StatusRow = { key: string; orders: number; total: number };
@@ -94,7 +95,10 @@ function ReconcileView() {
       setState("error");
       return;
     }
-    const response = await fetch(`/api/reports/reconciliation?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+    const { id: workspace } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    const response = await fetch(
+      `/api/reports/reconciliation?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ""}`,
+      {
       headers: { Authorization: `Bearer ${access}` },
     });
     const data = (await response.json()) as Report;

@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { codReport, weakestStep, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 import { REVENUE_LABELS } from "@/lib/cod/revenue";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -79,11 +80,20 @@ function CodPage() {
     setProjectId(id);
     setLoading(true);
     const sb = supabase();
+    // The shop the person has selected. RLS decides what is readable; this decides what is counted, and
+    // a merchant with two stores was reading their two stores added together.
+    const workspace = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!workspace.id) {
+      setError("مفيش مساحة عمل على الحساب ده.");
+      setLoading(false);
+      return;
+    }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [orderRows, brain] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,status,total,governorate,created_at,ship_attempts,cod_collected")
+        .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(1000),

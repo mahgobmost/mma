@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
+import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { collectedAmountOf, isCollectedStatus, isLostStatus } from "../../../../lib/cod/revenue";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +99,16 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
+  // One shop's orders, not every shop the person can see. RLS decides what is readable; the filter
+  // decides what is *counted*, and a merchant with two stores was reading their sum on a screen that
+  // never said it was a sum. The screen sends the workspace it has selected; without one, the answer
+  // is the oldest workspace and the reply says which it used.
+  const asked = (url.searchParams.get("workspace") ?? "").trim();
+  const workspace = asked
+    ? { id: asked, error: null as string | null, count: 1 }
+    : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  if (!workspace.id) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
+
   // The order now names the product it was for, which is what lets this report split by product. The
   // column may not be there yet on a database that has not run the latest migration: probe once and read
   // what exists, instead of failing the whole report on a missing column.
@@ -111,6 +122,7 @@ export async function GET(request: Request) {
     const read = await sb
       .from("landing_orders")
       .select(orderColumns)
+      .eq("workspace_id", workspace.id)
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })
@@ -213,6 +225,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    // Which shop these numbers are: a report that does not say is a report about an unknown store.
+    workspace: { id: workspace.id, source: asked ? "requested" : "default" },
     from: dayKey(from.toISOString()),
     to: dayKey(toRaw.toISOString()),
     scanned: rows.length,

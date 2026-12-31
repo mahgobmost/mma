@@ -14,6 +14,7 @@ import { arabicStamp, amountCell, orderStateOf, paymentStateOf } from "@/lib/ord
 import { toArabicDigits } from "@/lib/text/digits";
 import { normalizePhone } from "@/lib/orders/blocklist";
 import { collectedAmountOf, isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -51,9 +52,19 @@ export default function CustomerPage() {
       // The window is the newest 500 orders, and the page says so instead of pretending it is the
       // whole archive. The comparison is on the normalised number because the same customer types it
       // with and without the leading zero.
-      const read = await supabase()
+      // One shop's orders: the same phone number can belong to a customer of two stores, and this
+      // page is about one of them.
+      const client = supabase();
+      const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      if (!workspace.id) {
+        setError("مفيش مساحة عمل على الحساب ده.");
+        setState("error");
+        return;
+      }
+      const read = await client
         .from("landing_orders")
         .select("id,order_no,name,phone,governorate,address,bundle,total,status,payment_status,cod_collected,created_at")
+        .eq("workspace_id", workspace.id)
         .order("created_at", { ascending: false })
         .limit(500);
       if (read.error) {

@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState } from "../../../../lib/orders/parity";
 import { netOfRefunds, refundedSum, splitMoney } from "../../../../lib/cod/revenue";
+import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
@@ -94,12 +95,21 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
+  // One shop's orders. The screen sends the workspace it has selected; without one, the oldest is used
+  // and the reply says so — a reconciliation over two shops added together reconciles nothing.
+  const asked = (url.searchParams.get("workspace") ?? "").trim();
+  const workspace = asked
+    ? { id: asked, error: null as string | null, count: 1 }
+    : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  if (!workspace.id) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
+
   const orders: OrderRow[] = [];
   let capped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const read = await sb
       .from("landing_orders")
       .select("id,status,payment_status,total,shipping,cod_collected,created_at")
+      .eq("workspace_id", workspace.id)
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })
@@ -240,6 +250,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    workspace: { id: workspace.id, source: asked ? "requested" : "default" },
     from: dayKey(from),
     to: dayKey(toRaw),
     capped,

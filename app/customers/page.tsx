@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
 import { isLostStatus } from "@/lib/cod/revenue";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 
@@ -119,9 +120,19 @@ function CustomersPage() {
     void (async () => {
       // Five hundred is the newest window, not the whole archive: the screen says so under the count
       // instead of pretending a partial read is every customer the store ever had.
-      const read = await supabase()
+      const client = supabase();
+      const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      if (!workspace.id) {
+        setError("مفيش مساحة عمل على الحساب ده.");
+        setState("error");
+        return;
+      }
+      // One shop's customers: two stores' orders merged into one list made the same phone look like a
+      // customer of a store it never ordered from.
+      const read = await client
         .from("landing_orders")
         .select("id,name,phone,governorate,total,status,created_at")
+        .eq("workspace_id", workspace.id)
         .order("created_at", { ascending: false })
         .limit(500);
       if (read.error) {

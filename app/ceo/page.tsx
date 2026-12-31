@@ -11,6 +11,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { buildCeoWidgets, lightSummary, type OrderRow, type StageRow, type Widget } from "@/lib/dashboard/ceo";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
@@ -41,8 +42,16 @@ function CeoPage() {
     setProjectId(id);
     setLoading(true);
     const sb = supabase();
+    // One shop. The board used to add up every store the person can read and print the sum as one
+    // store's numbers — a figure nobody could reproduce from any single shop's rows.
+    const workspace = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!workspace.id) {
+      setError("مفيش مساحة عمل على الحساب ده.");
+      setLoading(false);
+      return;
+    }
     const [orders, experiments, brain, runs, catalog] = await Promise.all([
-      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").order("created_at", { ascending: false }).limit(1000),
+      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(1000),
       sb.from("experiments").select("status").limit(200),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500) : Promise.resolve({ data: [], error: null }),
       id ? sb.from("runs").select("id").eq("project_id", id).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: [], error: null }),

@@ -1,4 +1,6 @@
 // The order total is its parts, not the goods alone.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { orderAmount, orderFee, recordedFee } from "./amount";
 
@@ -57,5 +59,20 @@ describe("orderFee", () => {
 
   it("is unknown when the recorded total was not built from the recorded parts", () => {
     expect(orderFee({ total: 100, quantity: 1, unit_price: 1000, shipping: 50, discount: 0 })).toBeNull();
+  });
+});
+
+// The route that edits an amount used to rewrite the order's sentence from the single-product columns,
+// which for a cart order replaced a two-product line with one product's — the other line's record gone.
+describe("editing an amount leaves the order's own lines alone", () => {
+  const route = readFileSync(join(process.cwd(), "app/api/orders/amount/route.ts"), "utf8");
+
+  it("checks for line rows before rewriting the sentence", () => {
+    expect(route).toContain("landing_order_items");
+    expect(route).toMatch(/if \(!hasLines\) patch\.bundle/);
+  });
+
+  it("says in the trail that the lines were left as they were", () => {
+    expect(route).toContain("بنود الأوردر زي ما هي");
   });
 });
