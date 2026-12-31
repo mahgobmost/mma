@@ -148,7 +148,7 @@ function SchedulesPage() {
     setBusy(false);
     if (gone.error) setError(humanWriteError(gone.error));
     else if (!((gone.data ?? []) as unknown[]).length) {
-      setError("الجدول متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة وجرّب تاني.");
+      setError("الجدول متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. جرّب تاني، ولو فضل ظاهر قوللنا.");
     } else {
       setNote("الجدول اتشال — مش هيتنفّذ تاني.");
       void load();

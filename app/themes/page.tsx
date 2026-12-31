@@ -222,11 +222,17 @@ export default function ThemesPage() {
     setPage(store);
     setChosen(themeById(store.theme).id as ThemeId);
     setNote(null);
-    const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
-    const body = (full.data as { body?: { themeOverrides?: Record<string, string | number>; options?: { themeOverrides?: Record<string, string | number> } } } | null)?.body;
-    const stored = (body?.themeOverrides ?? body?.options?.themeOverrides ?? {}) as Record<string, string | number>;
-    setOverrides(stored);
-    setSavedOverrides(stored);
+    try {
+      const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
+      const body = (full.data as { body?: { themeOverrides?: Record<string, string | number>; options?: { themeOverrides?: Record<string, string | number> } } } | null)?.body;
+      const stored = (body?.themeOverrides ?? body?.options?.themeOverrides ?? {}) as Record<string, string | number>;
+      setOverrides(stored);
+      setSavedOverrides(stored);
+    } catch (thrown) {
+      // اختيار متجر تاني بيقرا تعديلاته. القراية اللي بترمي كانت بتسيب ألوان المتجر القديم على الشاشة
+      // وكأنها بتاعة المتجر الجديد.
+      setNote(`تعديلات المتجر ماجاتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    }
   }
 
   async function use(id: ThemeId) {
@@ -251,14 +257,15 @@ export default function ThemesPage() {
     const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
     if (current.error) {
       setSaving(null);
-      setNote(`قراية الصفحة فشلت: ${humanError(current.error)}`);
+      // الضغط كان «طبّق الثيم». القراية دي خطوة جوه الحفظ، والرسالة تقول اللي ماحصلش واللي المستخدم بيعمله.
+      setNote(`الثيم ماتطبقش — مقدرناش نقرا الصفحة قبل الكتابة، فمفيش حاجة اتغيرت: ${humanWriteError(current.error, "جرّب تاني.")}`);
       return;
     }
     const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), theme: id };
     const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id");
     if (write.error) {
       setSaving(null);
-      setNote(`الحفظ فشل: ${humanError(write.error)}`);
+      setNote(`الثيم ماتطبقش — ${humanWriteError(write.error, "جرّب تاني.")}`);
       return;
     }
     // Zero rows updated is a refusal, not a save: row-level security blocks a write by matching no row,
@@ -298,7 +305,7 @@ export default function ThemesPage() {
     const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), ...patch };
     const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id").maybeSingle();
     if (write.error) {
-      setNote(`الحفظ فشل: ${humanWriteError(write.error)}`);
+      setNote(`الحفظ مامشيش — ${humanWriteError(write.error, "جرّب تاني.")}`);
       return false;
     }
     setNote(message);
@@ -314,14 +321,15 @@ export default function ThemesPage() {
     if (!page) return;
     const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
     if (current.error) {
-      setNote(`قراية الصفحة فشلت: ${humanError(current.error)}`);
+      // نفس الحالة اللي في `saveOverrides`: الضغط كان حفظ، فالرسالة تقول إن الحفظ مامشيش وإن مفيش حاجة اتغيرت.
+      setNote(`حفظ البانرات مامشيش — مقدرناش نقرا الصفحة قبل الكتابة، فمفيش حاجة اتغيرت: ${humanWriteError(current.error, "جرّب تاني.")}`);
       return;
     }
     const body = ((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}) as Record<string, unknown>;
     const options = { ...((body.options as Record<string, unknown> | undefined) ?? {}), banners: bannersToSave(banners) };
     const write = await supabase().from("landing_pages").update({ body: { ...body, options } }).eq("id", page.id).select("id").maybeSingle();
     if (write.error) {
-      setNote(`حفظ البانرات فشل: ${humanError(write.error)}`);
+      setNote(`حفظ البانرات مامشيش — ${humanWriteError(write.error, "جرّب تاني.")}`);
       return;
     }
     setNote(bannersToSave(banners).length ? "البانرات اتحفظت — هتظهر في أعلى المتجر بعد النشر." : "البانرات اتشالت.");

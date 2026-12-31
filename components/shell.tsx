@@ -17,6 +17,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { AuthGuard } from "@/components/auth-guard";
 import { NAV_GROUPS, isStage, tabsFor } from "@/lib/nav";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 // The tabs of the stage the merchant is standing in. A tab is a link, not a pile: nothing of it —
 // no code, no data — is fetched until she opens it, which is what prefetch={false} buys us here.
@@ -147,13 +148,24 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
   const accountName = (email ? email.split("@")[0] : "") || "الحساب";
 
   async function signOut() {
-    await supabase().auth.signOut();
-    router.replace("/login/");
+    // الخروج كتابة على الجلسة زي أي كتابة: لو فشل لازم يقول. الشبكة المقطوعة كانت بتسيب المستخدم
+    // شايف نفسه داخل وباين إنه داس خروج، أو أسوأ: تطلع منه الصفحة وهو لسه داخل على السيرفر.
+    try {
+      const out = await supabase().auth.signOut();
+      if (out.error) {
+        setSignOutNote(`الخروج مامشيش — ${humanWriteError(out.error, "جرّب تاني.")}`);
+        return;
+      }
+      router.replace("/login/");
+    } catch (thrown) {
+      setSignOutNote(`الخروج مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    }
   }
 
   const [query, setQuery] = useState("");
   // Two numbers a merchant should never have to go looking for: approvals waiting on her, and work
   // that stopped. Read once on mount and on each navigation, not polled.
+  const [signOutNote, setSignOutNote] = useState<string | null>(null);
   const [counts, setCounts] = useState<{ approvals: number; failed: number }>({ approvals: 0, failed: 0 });
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   // The shelf the screen belongs to is the one that starts open; the rest stay folded, so the rail is
@@ -282,6 +294,9 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
             <span style={{ fontSize: 11.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{email || "—"}</span>
           </span>
         </div>
+        {signOutNote ? (
+          <p role="status" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.6, color: "var(--danger-text, #b42318)" }}>{signOutNote}</p>
+        ) : null}
         <button
           onClick={signOut}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 34, borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}

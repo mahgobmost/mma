@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 type State = "unknown" | "unsupported" | "off" | "on" | "denied";
 
@@ -79,6 +80,9 @@ export function PushToggle() {
       // A workspace past the push cap still subscribes; it just does not reach every browser, and the
       // server says which number it stopped at. Saying «شغالة» alone would be the silence the cap was.
       setNote(savedBody.warning ?? "الإشعارات شغالة على المتصفح ده.");
+    } catch (thrown) {
+      // إذن المتصفح ممكن يرفض، والشبكة ممكن تقطع قبل ما الاشتراك يتسجل — الاتنين كانوا بيسكتوا.
+      setNote(`الإشعارات ماتشغلتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -100,6 +104,8 @@ export function PushToggle() {
       await subscription.unsubscribe();
       setState("off");
       setNote("الإشعارات اتقفلت على المتصفح ده.");
+    } catch (thrown) {
+      setNote(`الإشعارات ماتقفلتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }

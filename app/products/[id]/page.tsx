@@ -125,7 +125,7 @@ function ProductPage() {
         return;
       }
       if (!((write.data ?? []) as unknown[]).length) {
-        setError("المنتج متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة وجرّب تاني.");
+        setError("المنتج متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. جرّب تاني.");
         return;
       }
       router.push("/products");

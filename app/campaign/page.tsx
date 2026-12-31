@@ -11,6 +11,7 @@ import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
 import { toArabicDigits } from "@/lib/text/digits";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 type Copy = {
   hook: string;
@@ -56,6 +57,7 @@ function CampaignView() {
     // No id is not an error: it is the rail opening the screen. The picker below is the way in.
     if (!projectId) return;
     setLoading(true);
+    try {
     const { data: session } = await supabase().auth.getSession();
     const token = session.session?.access_token;
     if (!token) {
@@ -71,8 +73,14 @@ function CampaignView() {
       return;
     }
     setData(json);
-    setLoading(false);
+    } catch (thrown) {
+      setError(`قراية الحملة مامشيتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setLoading(false);
+    }
   }, [projectId]);
+  // The read above had no `catch`: a cut network left `loading` true for good, so the screen span forever
+  // with no sentence. Now the failure says what happened and the spinner stops.
 
   useEffect(() => {
     void load();

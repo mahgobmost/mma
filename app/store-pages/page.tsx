@@ -16,7 +16,7 @@ import {
   type SectionKind,
   type StorePageSection,
 } from "@/lib/store/page-sections";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
 
 type Body = {
   slug?: string;
@@ -87,11 +87,18 @@ export default function StorePagesScreen() {
     if (!page) return;
     setBusy(true);
     setNote(null);
+    // الشبكة المقطوعة مش جلسة انتهت: `getSession` بترجع جلسة فاضية لما التجديد مايقدرش يشتغل، والكود
+    // القديم كان بيقول «الجلسة انتهت» — فيعمل المستخدم خروج ودخول ويدوّر على مشكلة في حسابه مالهاش وجود.
+    try {
     const session = await supabase().auth.getSession();
     const token = session.data.session?.access_token ?? "";
     if (!token) {
-      setNote("الجلسة انتهت — سجّل دخول تاني.");
-      setBusy(false);
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      setNote(
+        offline
+          ? "النت قطع وإحنا بنحفظ — جرّب تاني لما الشبكة ترجع. اللي كتبته لسه على الشاشة."
+          : "مفيش جلسة على المتصفح — سجّل دخول تاني، واللي كتبته لسه على الشاشة.",
+      );
       return;
     }
     const response = await fetch("/api/store/page-content", {
@@ -101,8 +108,7 @@ export default function StorePagesScreen() {
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[]; sections?: unknown };
     if (!response.ok || data.ok !== true) {
-      setNote(`الحفظ فشل: ${data.message ?? "الخادم رفض التعديل."}`);
-      setBusy(false);
+      setNote(`الحفظ مامشيش — ${humanWriteError(data.message ?? "الخادم رفض التعديل.", "جرّب تاني.")}`);
       return;
     }
     const savedPixels = { ...(metaPixel.trim() ? { meta: metaPixel.trim() } : {}), ...(tiktokPixel.trim() ? { tiktok: tiktokPixel.trim() } : {}) };
@@ -111,7 +117,12 @@ export default function StorePagesScreen() {
     setSections(readSections(data.sections));
     const written = (data.savedPolicies ?? []).length;
     setNote(`اتحفظ — الصفحات بتقرا الكلام ده على طول. (${(data.savedPages ?? []).length} صفحة · ${written} سياسة مكتوبة بيدك)`);
-    setBusy(false);
+    } catch (thrown) {
+      // الرابط بيرمي قبل ما الرد يرجع؛ من غير `catch` الزرار كان بيقفل حالة الانتظار ويسكت.
+      setNote(`الحفظ مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const slug = page?.body?.slug ?? "";
@@ -137,7 +148,7 @@ export default function StorePagesScreen() {
               {busy ? "بيحفظ…" : "احفظي الصفحات"}
             </Button>
             {!page ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>مفيش صفحة متجر تنحفظ عليها — اعملي المتجر الأول.</span> : null}
-            {note ? <Badge tone={note.startsWith("الحفظ فشل") ? "error" : "success"}>{note}</Badge> : null}
+            {note ? <Badge tone={noteTone(note) === "error" ? "error" : "success"}>{note}</Badge> : null}
             {slug ? (
               <a href={`/s/${slug}/pages/about`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-13)", fontWeight: 600, textDecoration: "none" }}>
                 شوفها على المتجر

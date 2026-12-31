@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit && node scripts/jsx-comment-check.mjs",
-    "check": "tsc --noEmit && node scripts/jsx-comment-check.mjs && node scripts/arabic-digits-check.mjs --strict && node scripts/english-check.mjs --strict && node scripts/rollback-guard.mjs && node scripts/silent-write-check.mjs && vitest run",
+    "check": "tsc --noEmit && node scripts/jsx-comment-check.mjs && node scripts/arabic-digits-check.mjs --strict && node scripts/english-check.mjs --strict && node scripts/rollback-guard.mjs && node scripts/silent-write-check.mjs && node scripts/no-silent-action-check.mjs && vitest run",
     "test": "vitest run",
     "build:worker": "opennextjs-cloudflare build",
     "preview:worker": "opennextjs-cloudflare preview",

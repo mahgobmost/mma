@@ -11,7 +11,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Table } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
 type ProductMove = { key: string; label: string; inQty: number; outQty: number };
@@ -118,13 +118,14 @@ function ReportView() {
 
   const download = async () => {
     setDownloading(true);
+    // نفس عيب تقرير المبيعات: الرابط بيرمي قبل الرد، والزر بيسكت.
+    try {
     const access = await token();
     const response = await fetch(`/api/reports/inventory?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&format=csv`, {
       headers: { Authorization: `Bearer ${access}` },
     });
     if (!response.ok) {
       setError("تنزيل الملف فشل — جرّبي تاني.");
-      setDownloading(false);
       return;
     }
     const blob = await response.blob();
@@ -133,7 +134,11 @@ function ReportView() {
     link.download = `inventory-${from}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
-    setDownloading(false);
+    } catch (thrown) {
+      setError(`تنزيل الملف مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const totals = report?.totals ?? null;

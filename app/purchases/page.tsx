@@ -152,7 +152,7 @@ export default function PurchasesPage() {
           .select("id,status");
         if (failure) throw new Error(humanWriteError(failure));
         if (!wrote || wrote.length === 0) {
-          throw new Error("الطلب مااتغيرش — يمكن مش من حقك تعدّله، أو اتشال من مكان تاني. حدّث الصفحة وجرّب تاني.");
+          throw new Error("الطلب مااتغيرش — يمكن مش من حقك تعدّله، أو اتشال من مكان تاني. جرّب تاني.");
         }
         setNote(action === "ordered" ? "الطلب بقى «في الطريق»." : "الطلب اتلغى.");
       }
@@ -182,7 +182,7 @@ export default function PurchasesPage() {
       // `select` says what the delete actually took. An empty answer is a delete that removed nothing,
       // and «اتشال» over a row that is still there is the screen lying about the database.
       if (!gone || gone.length === 0) {
-        throw new Error("أمر الشراء متمسحش — يمكن مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة.");
+        throw new Error("أمر الشراء متمسحش — يمكن مش من حقك تمسحه، أو اتشال قبل كده. جرّب تاني.");
       }
       setNote("أمر الشراء اتشال.");
       await load();

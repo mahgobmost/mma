@@ -354,7 +354,7 @@ function OrderPage() {
         return;
       }
       if (!wrote || wrote.length === 0) {
-        setNote("الملاحظة مااتحفظتش — يمكن مش من حقك تعدّل الأوردر ده. جرّب تحدّث الصفحة.");
+        setNote("الملاحظة مااتحفظتش — يمكن مش من حقك تعدّل الأوردر ده. جرّب تاني، واللي كتبته لسه في الخانة.");
         return;
       }
       setOrder({ ...order, notes: draft, notes_shared: share });

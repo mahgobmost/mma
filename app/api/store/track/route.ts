@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { normalizeOrderNumber, orderStatusLabel, phoneCandidates } from "../../../../lib/store/track";
-import { paymentStateOf } from "../../../../lib/orders/parity";
+import { customerMoneyLine, paymentStateOf } from "../../../../lib/orders/parity";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +67,9 @@ export async function POST(request: Request) {
     created_at: string;
     bundle: string | null;
     governorate: string | null;
+    // `0197` added it. A database that has not run the migration answers without the key, and the money
+    // line then falls back to the payment state instead of failing the whole read.
+    refunded?: number | string | null;
   }>)[0] ?? null;
   if (!hit) {
     return NextResponse.json({
@@ -76,13 +79,26 @@ export async function POST(request: Request) {
     });
   }
 
+  const refunded = hit.refunded === null || hit.refunded === undefined ? 0 : Number(hit.refunded);
+  const money = customerMoneyLine({
+    status: hit.status,
+    payment_status: hit.payment_status,
+    total: hit.total === null || hit.total === undefined ? null : Number(hit.total),
+    refunded: Number.isFinite(refunded) ? refunded : 0,
+  });
+
   return NextResponse.json({
     ok: true,
     found: true,
     order: {
       number: hit.order_no === null ? "" : String(hit.order_no),
       status: hit.status,
-      statusLabel: orderStatusLabel(hit.status),
+      // The line the customer reads first. It answers both of her questions in one sentence when there is
+      // money to talk about: «اتسلّم — وفلوسك اتردت لك: ٣٩٩ ج.م». A parcel that arrived and cash that came
+      // back are two different facts, and the old answer carried only the first.
+      statusLabel: money
+        ? `${orderStatusLabel(hit.status)} — و${money}`
+        : orderStatusLabel(hit.status),
       createdAt: hit.created_at,
       // `numeric` comes back as a number or as its decimal text; the page prints money either way, and a
       // string would have been compared against `null` and printed raw.
@@ -93,6 +109,9 @@ export async function POST(request: Request) {
       // and nothing else, so a customer whose cash had gone back read that her parcel arrived and heard
       // nothing about the refund.
       payment: paymentStateOf(hit.payment_status),
+      // Kept as its own field as well, so a screen that renders the money separately does not have to
+      // parse it back out of the label.
+      money,
     },
   });
 }

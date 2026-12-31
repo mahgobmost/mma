@@ -15,6 +15,8 @@
 // reference uses — the state's own hue at 10% for the fill, the solid hue for the text — because its
 // rows for those states did not exist to measure.
 
+import { roundMoney } from "../money/round";
+
 export type OrderState = {
   key: string;
   /** The reference's own label, character for character. */
@@ -326,6 +328,35 @@ export function durationLabel(seconds: number | null | undefined): string {
 
 /** A field the order never recorded is said out loud, never filled with a zero. */
 export const NOT_RECORDED = "مش متسجل";
+
+/**
+ * Where the customer's money stands, in one sentence for the tracking page.
+ *
+ * The tracking page answered the status only — «اتسلّم» — and a customer whose cash had already gone back
+ * read that her parcel arrived and heard nothing about the refund. The refund is a row in `store_returns`,
+ * not a value of `payment_status`, so this reads both: what came back first, then whether the cash was
+ * collected at all.
+ *
+ * One function, so the shop's screens and the customer's page cannot answer differently about the same
+ * order. An order with nothing to say about money returns an empty string, and the caller prints the
+ * status alone rather than a zero dressed as a fact.
+ */
+export function customerMoneyLine(input: {
+  status: string | null | undefined;
+  payment_status?: string | null;
+  total: number | null | undefined;
+  refunded?: number | null;
+}): string {
+  const refunded = input.refunded === null || input.refunded === undefined ? 0 : Number(input.refunded);
+  if (Number.isFinite(refunded) && refunded > 0) return `اترد لك ${formatAmount(roundMoney(refunded))}`;
+  const status = String(input.status ?? "").trim();
+  const paid = String(input.payment_status ?? "").trim();
+  // «متحصّل» is a fact about the cash, not about the parcel: the two are separate columns on the order for
+  // exactly that reason, and the customer is told both.
+  if (paid === "paid" || paid === "collected") return "مستلم — الفلوس اتحصّلت";
+  if (status === "delivered" || status === "returned") return "الفلوس لسه ماتحصّلتش";
+  return "";
+}
 
 /**
  * The door the order came through, in the sheet's own words.

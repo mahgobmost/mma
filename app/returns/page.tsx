@@ -14,7 +14,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea } from "@/components/ui/kit";
 import { egp } from "@/lib/store/money";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { linesFromOrder, soldLines, stripQuantity } from "@/lib/cod/return-caps";
 import { roundMoney } from "@/lib/money/round";
 
@@ -470,11 +470,18 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     if (!items.length) {
       // A cart order keeps its lines in `landing_order_items` and leaves the row's own product null.
       const { supabase } = await import("@/lib/supabase");
-      const read = await supabase()
-        .from("landing_order_items")
-        .select("order_id,product_id,variant_id,name,qty")
-        .eq("order_id", hit.id);
-      items = (read.error ? [] : (read.data ?? [])) as NonNullable<OrderHit["items"]>;
+      try {
+        const read = await supabase()
+          .from("landing_order_items")
+          .select("order_id,product_id,variant_id,name,qty")
+          .eq("order_id", hit.id);
+        items = (read.error ? [] : (read.data ?? [])) as NonNullable<OrderHit["items"]>;
+      } catch (thrown) {
+        // الضغط على أوردر بيفتح الفورم من سطوره. القراية اللي بترمي كانت بتسيب الشاشة على الأوردر
+        // القديم من غير كلمة، فالمستخدم بيبعت مرتجع على أوردر تاني.
+        setNote(`سطور الأوردر ماجاتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+        return;
+      }
     }
     const withItems: OrderHit = { ...hit, items };
     setPicked(withItems);

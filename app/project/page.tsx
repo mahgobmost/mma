@@ -336,16 +336,21 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
   }, [row, field.type]);
 
   async function loadHistory() {
-    const { data, error: readError } = await supabase()
-      .from("brand_brain_versions")
-      .select("version,tag,source,reason,created_at")
-      .eq("project_id", projectId)
-      .eq("section_key", sectionKey)
-      .eq("field_key", field.key)
-      .eq("item_key", "default")
-      .order("version", { ascending: false })
-      .limit(20);
-    setHistory(readError ? [] : ((data as typeof history) ?? []));
+    try {
+      const { data, error: readError } = await supabase()
+        .from("brand_brain_versions")
+        .select("version,tag,source,reason,created_at")
+        .eq("project_id", projectId)
+        .eq("section_key", sectionKey)
+        .eq("field_key", field.key)
+        .eq("item_key", "default")
+        .order("version", { ascending: false })
+        .limit(20);
+      setHistory(readError ? [] : ((data as typeof history) ?? []));
+    } catch {
+      // The history panel is opened by a press. A throw used to leave it open on «بيحمّل» for good.
+      setHistory([]);
+    }
   }
 
   const value = field.type === "list" ? items : text;

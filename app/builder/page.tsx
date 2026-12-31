@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Agent = { id: string; name: string; key: string; order_no: number; is_builtin: boolean };
 
@@ -45,6 +45,10 @@ function Builder() {
       if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return null; }
       await load();
       return body;
+    } catch (thrown) {
+      // `send` is behind every button on the screen; a silent throw was every one of them going quiet.
+      setError(`الإرسال مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+      return null;
     } finally {
       setBusy(false);
     }

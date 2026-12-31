@@ -176,7 +176,7 @@ export async function POST(request: Request) {
   // The check is on the stored row, not on what was sent.
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
   if (verify.error) {
-    return NextResponse.json({ ok: false, code: "verify_failed", message: "الحفظ اتبعت بس مقدرناش نتأكد منه — حدّثي الصفحة وشوفي." }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "verify_failed", message: "الحفظ اتبعت بس مقدرناش نتأكد منه — راجع الصفحة بعد لحظة، واللي كتبته محفوظ." }, { status: 400 });
   }
   const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
   if (!after?.slug) {

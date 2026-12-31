@@ -11,6 +11,7 @@ import { shapeFor } from "@/lib/social/shape";
 import { toArabicDigits } from "@/lib/text/digits";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, Input, PageHeader, Select, Textarea } from "@/components/ui/kit";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 type Channel = { key: string; label: string; maxChars: number; hashtags: number; linkAllowed: boolean };
 
@@ -80,12 +81,18 @@ export default function DistributionPage() {
       confidence: confidence ? Number(confidence) : undefined,
     }));
     const post = async (rows: typeof posts) => {
-      const res = await fetch("/api/social", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ posts: rows, brandName: brand, link, bannedWords: [] }),
-      });
-      return (await res.json()) as Result;
+      try {
+        const res = await fetch("/api/social", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ posts: rows, brandName: brand, link, bannedWords: [] }),
+        });
+        return (await res.json()) as Result;
+      } catch (thrown) {
+        // Nine channels come back from one call. A cut network made the screen show nothing at all, with
+        // no line saying the copy was never built.
+        return { ok: false, message: `التوليد مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}` } as Result;
+      }
     };
 
     setNeeds(shaped.flatMap((row) => row.needs));

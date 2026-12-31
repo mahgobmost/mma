@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem } from "@/lib/auth/validate";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export default function ForgotPage() {
   const [email, setEmail] = useState("");
@@ -22,11 +23,23 @@ export default function ForgotPage() {
     setProblem(found);
     if (found) return;
     setBusy(true);
-    // The link lands on our own reset page, in this deployment, whatever the sender's inbox does.
-    const redirectTo = `${window.location.origin}/reset-password/`;
-    await supabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
-    setBusy(false);
-    setSent(true);
+    setProblem(null);
+    try {
+      // The link lands on our own reset page, in this deployment, whatever the sender's inbox does.
+      const redirectTo = `${window.location.origin}/reset-password/`;
+      const sentMail = await supabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      // A refused send is not «اتبعت»: the screen used to say the mail was on its way whatever happened,
+      // and someone locked out of her account waited for a link that was never sent.
+      if (sentMail.error) {
+        setProblem(`الإيميل ماتبعتش — ${humanWriteError(sentMail.error, "جرّب تاني بعد شوية.")}`);
+        return;
+      }
+      setSent(true);
+    } catch (thrown) {
+      setProblem(`الإيميل ماتبعتش — ${humanWriteError(thrown, "جرّب تاني بعد شوية.")}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

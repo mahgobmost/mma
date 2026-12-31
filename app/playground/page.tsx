@@ -9,6 +9,7 @@ import { sentence } from "@/lib/ui/messages";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 type Run = { id: string; prompt_text: string; model: string; output_text: string | null; tokens_out: number | null; duration_ms: number | null; created_at: string };
 
@@ -60,6 +61,8 @@ function Playground() {
       // for whoever notices the list is still empty.
       setStoredNote(body.stored ? null : body.storedError ?? "النداء اشتغل بس ماتسجلش.");
       await load();
+    } catch (thrown) {
+      setError(`التشغيل مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }

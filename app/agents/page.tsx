@@ -155,7 +155,7 @@ function AgentsPage() {
     setBusy(false);
     if (write.error) setError(humanWriteError(write.error));
     else if (!((write.data ?? []) as unknown[]).length) {
-      setError("الوكيل متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة وجرّب تاني.");
+      setError("الوكيل متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. جرّب تاني.");
     } else {
       setNote(`اتشال «${agent.name}» من المكتبة — نسخه وسجل نداءاته زي ما هما.`);
       void load();

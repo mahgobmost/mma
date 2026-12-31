@@ -95,6 +95,9 @@ function Benchmarks() {
       const s = body.score!;
       setResult(`الدرجة ${toArabicDigits(String(s.score))}% · ${s.passed ? "عدّى" : "وقع"} · قبل كده: ${body.previous === null || body.previous === undefined ? "أول مرة" : `${toArabicDigits(String(body.previous))}%`} · ${s.checks.map((c) => `${c.ok ? "✓" : "✗"} ${c.expectation}`).join(" · ")}`);
       await load();
+    } catch (thrown) {
+      // الشبكة المقطوعة بترمي قبل ما الرد يرجع، ومن غير `catch` الزرار بيسكت: الدرجة ماجاتش ومفيش كلمة.
+      setError(`التشغيل مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(null);
     }
