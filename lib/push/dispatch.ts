@@ -31,7 +31,12 @@ export async function pushNote(workspaceId: string, note: Note): Promise<Dispatc
   if (!made.ok) return { sent: 0, dropped: 0, considered: 1, skipped: made.reason };
 
   const subs = await made.sb.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("workspace_id", workspaceId).limit(50);
-  if (subs.error) return { sent: 0, dropped: 0, considered: 1, skipped: subs.error.message };
+  if (subs.error) {
+    // The database's own sentence stays in the log. This result travels to the shopper's browser on the
+    // order route, and a visitor is not the person who can fix a policy on push_subscriptions.
+    console.error(`push/dispatch: subscription_read_failed: ${subs.error.message}`);
+    return { sent: 0, dropped: 0, considered: 1, skipped: "subscription_read_failed" };
+  }
   const subscriptions = (subs.data ?? []) as Array<PushSubscriptionRow & { id: string }>;
   if (!subscriptions.length) return { sent: 0, dropped: 0, considered: 1, skipped: "no_subscription" };
 
@@ -69,7 +74,11 @@ export async function dispatchPending(workspaceId: string, limit = 5): Promise<D
     .is("sent_at", null)
     .order("created_at", { ascending: true })
     .limit(limit);
-  if (notes.error) return { sent: 0, dropped: 0, considered: 0, skipped: notes.error.message };
+  if (notes.error) {
+    // Same rule as the subscriptions read: the reason is a code, and the database's own words are logged.
+    console.error(`push/dispatch: notes_read_failed: ${notes.error.message}`);
+    return { sent: 0, dropped: 0, considered: 0, skipped: "notes_read_failed" };
+  }
   const rows = (notes.data ?? []) as Array<{ id: string } & Note>;
   // Nothing waiting is a real answer, and it says so: `nothing_pending`, not an empty success.
   if (!rows.length) return { sent: 0, dropped: 0, considered: 0, skipped: "nothing_pending" };
