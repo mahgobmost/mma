@@ -82,6 +82,9 @@ export default function ProductForm({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A number the merchant typed that is not a number, said on its own field. «٣٤٩» و«1,200» إدخال عادي
+  // في مصر — parseMoney بيقبلهم — والباقي بيتقال على الخانة نفسها بدل بانر فوق الفورم.
+  const [fieldError, setFieldError] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement | null>(null);
   const galleryInput = useRef<HTMLInputElement | null>(null);
   const [uploadingGallery, setUploadingGallery] = useState(false);
@@ -150,8 +153,36 @@ export default function ProductForm({
   };
 
   const save = async () => {
-    setBusy(true);
     setError(null);
+    // Every numeric field goes through one parser before anything is sent: the Arabic-Indic digits and
+    // the thousands separator are how a merchant in Egypt writes 349 and 1200, not a mistake.
+    const problems: Record<string, string> = {};
+    const numbers: Record<string, number | null> = {};
+    const read = (key: string, label: string, raw: string) => {
+      if (!raw.trim()) {
+        numbers[key] = null;
+        return;
+      }
+      const value = parseMoney(raw);
+      if (value === null) {
+        problems[key] = `${label} مش رقم — اكتبه 349، والفواصل والفاصلة العربية بتتقبل.`;
+        return;
+      }
+      if (value < 0) {
+        problems[key] = `${label} مش ممكن يكون بالسالب.`;
+        return;
+      }
+      numbers[key] = value;
+    };
+    read("price", "السعر", price);
+    read("salePrice", "قبل الخصم", salePrice);
+    read("lowStockAt", "تنبيه المخزون", lowStockAt);
+    if (!hasOptions && tracked) read("stock", "الكمية", stock);
+    setFieldError(problems);
+    // A field with a bad number stops the save before the request: the sentence is on the field, and
+    // nothing is written from a form that still has a wrong number in it.
+    if (Object.keys(problems).length) return;
+    setBusy(true);
     try {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
       const reply = await fetch("/api/products/save", {
@@ -160,7 +191,7 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: hasOptions ? null : tracked && stock.trim() !== "" ? parseMoney(stock) : null },
+          product: { name, price: numbers.price ?? null, salePrice: numbers.salePrice ?? null, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt: numbers.lowStockAt ?? null, stock: hasOptions || !tracked ? null : numbers.stock ?? null },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean };
@@ -201,10 +232,10 @@ export default function ProductForm({
         </Field>
 
         <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "1fr 1fr" }}>
-          <Field label="السعر" help="سيبه فاضي لو لسه مش محدّد — المنتج بلا سعر مابيستقبلش أوردر.">
+          <Field label="السعر" help="سيبه فاضي لو لسه مش محدّد — المنتج بلا سعر مابيستقبلش أوردر." error={fieldError.price ?? null}>
             <Input label="السعر" value={price} onChange={setPrice} inputMode="numeric" placeholder="699" />
           </Field>
-          <Field label="قبل الخصم" help="لو فيه خصم، ده السعر اللي بيتشطب. فاضي = مفيش خصم.">
+          <Field label="قبل الخصم" help="لو فيه خصم، ده السعر اللي بيتشطب. فاضي = مفيش خصم." error={fieldError.salePrice ?? null}>
             <Input label="قبل الخصم" value={salePrice} onChange={setSalePrice} inputMode="numeric" placeholder="899" />
           </Field>
         </div>
@@ -287,7 +318,7 @@ export default function ProductForm({
 
         {/* The quantity the shop has counted. Without it a product is «غير متتبَّع» and the inventory
             screen can only say «حدد كمية من صفحة المنتج» — which had no field to point at. */}
-        <Field label="الكمية" help={hasOptions ? "المنتج ده بيتحرك من خياراته — عدّلي كمية كل خيار من جدول الخيارات تحت. رقم المنتج هنا مجموع للعرض بس." : "اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر."}>
+        <Field label="الكمية" error={fieldError.stock ?? null} help={hasOptions ? "المنتج ده بيتحرك من خياراته — عدّلي كمية كل خيار من جدول الخيارات تحت. رقم المنتج هنا مجموع للعرض بس." : "اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر."}>
           {hasOptions ? (
             <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
               الكمية بتتظبط من الخيارات — مش من هنا.
@@ -309,7 +340,7 @@ export default function ProductForm({
           </div>
           )}
         </Field>
-        <Field label="تنبيه المخزون" help="لما الكمية توصل للرقم ده، المنتج بيتعلّم «قرّب يخلص» في شاشة المخزون. سيبيه فاضي لو مش عايز تنبيه.">
+        <Field label="تنبيه المخزون" error={fieldError.lowStockAt ?? null} help="لما الكمية توصل للرقم ده، المنتج بيتعلّم «قرّب يخلص» في شاشة المخزون. سيبيه فاضي لو مش عايز تنبيه.">
           <Input label="تنبيه المخزون" value={lowStockAt} onChange={setLowStockAt} inputMode="numeric" placeholder="5" />
         </Field>
 

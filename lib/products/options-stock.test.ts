@@ -25,7 +25,8 @@ describe("منتج عنده خيارات", () => {
   });
 
   it("الفورم مايبعتش كمية لمنتج عنده خيارات", () => {
-    expect(form).toContain("stock: hasOptions ? null :");
+    // A product sold in options sends no count, tracked or not — the number lives on the options.
+    expect(form).toContain("stock: hasOptions || !tracked ? null :");
   });
 
   it("الراوت مايكتبش الكمية على منتج عنده خيارات، وبيقوال لما بيرميها", () => {
