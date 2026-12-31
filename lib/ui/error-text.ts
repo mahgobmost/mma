@@ -34,10 +34,79 @@ const RULES: Array<[RegExp, string]> = [
     "النت قطع وإحنا بنقرا البيانات — جرّب تحديث الصفحة.",
   ],
   [
+    // Last resort, and it names the column when the database did: the generic sentence is for a refusal
+    // that carries nothing at all, not for every constraint the app has.
     /null value in column|violates .{0,20}constraint|value too long|out of range|23502/i,
     "البيانات اللي دخلتها مش مقبولة — راجع الخانات وجرّب تاني.",
   ],
 ];
+
+// The database refuses a value and the screen says «راجع الخانات» — ten boxes, and the person has to
+// guess which one. The message already carries the column (`column "price"`), the constraint it broke
+// (`violates check constraint "products_price_check"`) and the length it exceeded; reading them is the
+// difference between a sentence someone can act on and a sentence that sends her hunting.
+const FIELD_LABELS: Record<string, string> = {
+  price: "السعر",
+  sale_price: "سعر التخفيض",
+  displayed_price: "السعر المعروض",
+  cost: "التكلفة",
+  name: "الاسم",
+  title: "العنوان",
+  description: "الوصف",
+  stock: "الكمية",
+  low_stock_at: "حد التنبيه",
+  quantity: "الكمية",
+  unit_price: "سعر الوحدة",
+  unit_cost: "تكلفة الوحدة",
+  shipping: "الشحن",
+  total: "الإجمالي",
+  discount: "الخصم",
+  amount: "المبلغ",
+  phone: "الموبايل",
+  email: "الإيميل",
+  governorate: "المحافظة",
+  address: "العنوان",
+  slug: "اللينك",
+  currency: "العملة",
+  code: "الكود",
+  label: "الاسم",
+};
+
+/** The Arabic name of a column, or the column itself when nobody wrote one for it yet. */
+function fieldLabel(column: string): string {
+  return FIELD_LABELS[column] ?? column;
+}
+
+/**
+ * The database's refusal, in a sentence that names the box and the reason. Returns null when the text
+ * carries neither, so the caller can fall back to its own wording rather than to a half-sentence.
+ */
+export function constraintSentence(raw: string): string | null {
+  const column = raw.match(/column "([a-z0-9_]+)"/i)?.[1] ?? null;
+  const constraint = raw.match(/violates check constraint "([a-z0-9_]+)"/i)?.[1] ?? null;
+  if (/null value in column/i.test(raw) && column) {
+    return `خانة «${fieldLabel(column)}» مطلوبة ومكانتش متمليّة.`;
+  }
+  const tooLong = raw.match(/value too long for type character varying\((\d+)\)/i);
+  if (tooLong) {
+    return `النص في${column ? ` «${fieldLabel(column)}»` : " خانة"} أطول من المسموح (${tooLong[1]} حرف) — قصّره وجرّب تاني.`;
+  }
+  if (/violates check constraint/i.test(raw) && column) {
+    // The constraint name is the closest thing to a reason the database gives: it names the box it is
+    // about (`products_price_check`), and the column beside it says which one the person must fix.
+    return `القيمة في «${fieldLabel(column)}» مرفوضة — لازم تكون في المدى المسموح${constraint ? ` (${constraint})` : ""}.`;
+  }
+  if (/violates check constraint/i.test(raw) && constraint) {
+    return `قيمة مرفوضة في أحد الحقول — القاعدة اللي اترفضت: ${constraint}.`;
+  }
+  if (/out of range/i.test(raw) && column) {
+    return `الرقم في «${fieldLabel(column)}» أكبر من المسموح.`;
+  }
+  if (/invalid input syntax/i.test(raw) && column) {
+    return `القيمة في «${fieldLabel(column)}» مش بالشكل المطلوب.`;
+  }
+  return null;
+}
 
 /** The raw text behind a failed call, whichever shape it arrived in. */
 function rawText(error: unknown): string {
@@ -60,6 +129,8 @@ export function humanError(error: unknown, fallback = "حصلت مشكلة وإ�
   if (typeof console !== "undefined") console.error("[read failed]", raw);
   const known = readableDbError(raw);
   if (known !== raw) return known;
+  const constraint = constraintSentence(raw);
+  if (constraint) return constraint;
   for (const [pattern, text] of RULES) if (pattern.test(raw)) return text;
   return fallback;
 }

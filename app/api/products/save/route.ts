@@ -104,8 +104,25 @@ function shape(row: StoredRow) {
 
 const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at,stock";
 
-function fail(status: number, message: string) {
-  return NextResponse.json({ ok: false, message }, { status });
+/**
+ * A refusal that says which box it is about, what arrived in it, and why it was refused — and carries the
+ * same three facts as fields so the screen can point at the box instead of asking her to find it. The
+ * generic sentence («راجع الخانات») is what a merchant with ten boxes and no hint gets today.
+ */
+function fail(status: number, message: string, field?: { name: string; value: unknown; reason: string }) {
+  return NextResponse.json(
+    field ? { ok: false, message, field: field.name, value: shown(field.value), reason: field.reason } : { ok: false, message },
+    { status },
+  );
+}
+
+/** The value that arrived, short enough to sit inside a sentence. */
+function shown(value: unknown): string {
+  if (value === undefined) return "مش مبعوتة";
+  const raw = typeof value === "string" ? value : (() => { try { return JSON.stringify(value); } catch { return String(value); } })();
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "فاضية";
+  return trimmed.length > 40 ? `${trimmed.slice(0, 40)}…` : trimmed;
 }
 
 export async function POST(request: Request) {
@@ -234,12 +251,16 @@ export async function POST(request: Request) {
   const name = text(input.name, NAME_MAX);
   // A new product needs a name. An update names one only if the screen sent it — and an update that sends
   // an empty name is refused rather than allowed to blank the row.
-  if (action === "create" && !name) return fail(400, "اسم المنتج مطلوب.");
-  if (action === "update" && sentField(input, "name") && !name) return fail(400, "اسم المنتج مطلوب.");
+  if (action === "create" && !name)
+    return fail(400, `اسم المنتج مطلوب — الخانة وصلت «${shown(input.name)}».`, { name: "name", value: input.name, reason: "مطلوب" });
+  if (action === "update" && sentField(input, "name") && !name)
+    return fail(400, `اسم المنتج مطلوب — الخانة وصلت «${shown(input.name)}».`, { name: "name", value: input.name, reason: "مطلوب" });
   const price = money(input.price);
-  if (price === "bad") return fail(400, "السعر لازم يكون رقم موجب، أو فاضي لو مش محدّد.");
+  if (price === "bad")
+    return fail(400, `السعر: «${shown(input.price)}» مش رقم موجب — اكتب رقم، أو سيبها فاضية لو السعر مش محدّد.`, { name: "price", value: input.price, reason: "لازم رقم موجب أو فاضي" });
   const salePrice = money(input.salePrice);
-  if (salePrice === "bad") return fail(400, "سعر التخفيض لازم يكون رقم موجب، أو فاضي.");
+  if (salePrice === "bad")
+    return fail(400, `سعر التخفيض: «${shown(input.salePrice)}» مش رقم موجب — اكتب رقم، أو سيبها فاضية.`, { name: "salePrice", value: input.salePrice, reason: "لازم رقم موجب أو فاضي" });
   const currency = text(input.currency, CURRENCY_MAX) || "ج.م";
   const imageUrl = text(input.imageUrl, URL_MAX);
   const collection = text(input.collection, COLLECTION_MAX);
@@ -257,7 +278,8 @@ export async function POST(request: Request) {
   const stockRaw = (body as { product?: { stock?: unknown } }).product?.stock;
   const stockCount = typeof stockRaw === "number" && Number.isFinite(stockRaw) && stockRaw >= 0 ? Math.round(stockRaw) : null;
   const lowStockAt = count(input.lowStockAt);
-  if (lowStockAt === "bad") return fail(400, "حد التنبيه لازم يكون عدد صحيح صفر أو أكتر، أو فاضي.");
+  if (lowStockAt === "bad")
+    return fail(400, `حد التنبيه: «${shown(input.lowStockAt)}» مش عدد صحيح صفر أو أكتر — سيبه فاضي لو مش عايز تنبيه.`, { name: "lowStockAt", value: input.lowStockAt, reason: "لازم عدد صحيح صفر أو أكتر، أو فاضي" });
   // The storefront prints `displayed_price` first, so it has to hold the number the shop actually sells
   // at — the same rule `shownPrice` applies when it charges. Writing the sale price unguarded put a
   // «sale» above the list price into the column the shop prints first: the customer read 800 for a
