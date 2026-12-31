@@ -73,3 +73,16 @@ export function collectedInput(
 export function assumedCollected(total: number | null): number | null {
   return total === null || !Number.isFinite(total) ? null : wholePounds(total);
 }
+
+/**
+ * What the payment flag says once the cash is written down.
+ *
+ * A delivered parcel whose cash the courier handed over is paid. The flag used to stay `unpaid` because
+ * only `cod_collected` was written, and every list and filter that reads the flag then told the merchant
+ * «في انتظار الدفع» about an order she had already been paid for. Zero collected is not a payment, and a
+ * state the caller asked for explicitly always wins over this rule.
+ */
+export function paymentAfterCollection(amount: number, requested: string | null | undefined): "paid" | null {
+  if (requested) return null;
+  return amount > 0 ? "paid" : null;
+}

@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeStatus, stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
-import { collectedInput } from "../../../../lib/cod/collection";
+import { collectedInput, paymentAfterCollection } from "../../../../lib/cod/collection";
 import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
@@ -92,7 +92,13 @@ export async function POST(request: Request) {
     if (typeof body.courier === "string" && body.courier.trim()) patch.courier = body.courier.trim();
   }
   if (requestedPayment) patch.payment_status = requestedPayment;
-  if (collected?.ok) patch.cod_collected = collected.amount;
+  if (collected?.ok) {
+    patch.cod_collected = collected.amount;
+    // The cash and the flag are one fact: writing the collected amount without moving `payment_status`
+    // left every list saying «في انتظار الدفع» about an order the courier had already settled.
+    const payment = paymentAfterCollection(collected.amount, requestedPayment);
+    if (payment) patch.payment_status = payment;
+  }
 
   // The status is part of the filter, so a row that moved between the read and the write is reported
   // as a conflict instead of being overwritten from a stale state.

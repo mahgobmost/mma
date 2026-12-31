@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assumedCollected, collectedInput } from "./collection";
+import { assumedCollected, collectedInput, paymentAfterCollection } from "./collection";
 
 const delivered = { total: 1000, status: "delivered" };
 
@@ -66,5 +66,20 @@ describe("what a delivered order is assumed to have collected", () => {
 
   it("is nothing when the order never recorded a total", () => {
     expect(assumedCollected(null)).toBeNull();
+  });
+});
+
+describe("the cash moves the payment flag with it", () => {
+  it("a collected amount marks the order paid", () => {
+    expect(paymentAfterCollection(315, null)).toBe("paid");
+    expect(paymentAfterCollection(0.5, undefined)).toBe("paid");
+  });
+
+  it("nothing collected is not a payment", () => {
+    expect(paymentAfterCollection(0, null)).toBeNull();
+  });
+
+  it("a state the caller asked for wins", () => {
+    expect(paymentAfterCollection(315, "refund_pending")).toBeNull();
   });
 });
