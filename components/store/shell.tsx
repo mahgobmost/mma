@@ -61,10 +61,15 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
               </ul>
             </div>
           ))}
+          {/* The shop's name, at the size of a name. It was an <h4> in a column of link headings, so the
+              last thing on every page read as one more list item. One wordmark, one line about the shop,
+              and the payment line lives once in the bar below. */}
           <div>
-            <h4 style={heading}>{brand}</h4>
-            <p style={{ margin: "14px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "30ch" }}>
-              الدفع عند الاستلام، شحن لكل المحافظات، واسترجاع خلال 14 يوم.
+            <strong style={{ display: "block", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
+              {brand}
+            </strong>
+            <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.7, color: theme.muted, maxWidth: "34ch" }}>
+              الدفع عند الاستلام، واسترجاع خلال 14 يوم. تفاصيل الشحن في صفحة السياسة.
             </p>
           </div>
         </div>
