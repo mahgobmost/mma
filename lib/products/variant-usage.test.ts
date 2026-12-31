@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { variantUsage } from "./variant-usage";
+import { partialSaveNote, variantUsage } from "./variant-usage";
 
 describe("حذف خيار مستعمل", () => {
   it("خيار محدش اشتراه: مفيش تأكيد", () => {
@@ -34,5 +34,19 @@ describe("حذف خيار مستعمل", () => {
   it("مفيش أرقام عربية-هندية في الجملة", () => {
     const usage = variantUsage([{ table: "orders", count: 1234 }]);
     expect(usage.lines[0]).toBe("1,234 أوردر");
+  });
+});
+
+describe("رسالة الحفظ اللي وقف في النص", () => {
+  it("بتقول إن اللي اتشال خلاص اتشال", () => {
+    const text = partialSaveNote("حفظ الخيارات فشل: صلاحية", 2);
+    expect(text).toContain("اتشالت خلاص");
+    expect(text).toContain("الشاشة اتحدّثت");
+  });
+
+  it("لو مفيش حذف مبتقولش حاجة عن الحذف", () => {
+    const text = partialSaveNote("حفظ الخيارات فشل: صلاحية", 0);
+    expect(text).not.toContain("اتشالت");
+    expect(text).toContain("الشاشة اتحدّثت");
   });
 });

@@ -26,3 +26,14 @@ export function variantUsage(usages: Usage[]): { used: boolean; lines: string[];
   if (movements) parts.push("وسجل المخزون بتاع الخيار ده هيتشال معاه — القطع اللي دخلت وخرجت مش هتبان تاني.");
   return { used: true, lines, sentence: parts.join(" ") };
 }
+
+/**
+ * The sentence after a save that stopped halfway. The deletes run before the edits, so a failure leaves
+ * the option list half-written: what was removed is gone, what was typed is not. The message names that
+ * — a screen that says «فشل» over a table that lost rows sends the merchant to retype what already
+ * happened.
+ */
+export function partialSaveNote(reason: string, removedCount: number): string {
+  const landed = removedCount > 0 ? " — الخيارات اللي شيلتيها اتشالت خلاص، والباقي ماتحفظش" : "";
+  return `${reason}${landed}. الشاشة اتحدّثت من الداتابيز.`;
+}

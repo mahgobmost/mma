@@ -14,7 +14,7 @@ import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
 import { parseMoney } from "@/lib/store/price";
-import { variantUsage, type Usage } from "@/lib/products/variant-usage";
+import { partialSaveNote, variantUsage, type Usage } from "@/lib/products/variant-usage";
 
 type Variant = {
   id: string;
@@ -132,10 +132,17 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     // Every write asks for the row back. A delete or update that matches nothing returns no error and no
     // row, so «اتحفظ» said over a write the database refused is the bug this replaces.
     const gone = await Promise.all(removed.map((row) => supabase().from("store_variants").delete().eq("id", row.id).select("id")));
+    // A save that fails halfway leaves the screen describing a table that no longer exists: the deletes
+    // already landed, the edits did not, and the rows she removed still sit there crossed out. So every
+    // failure below reloads first and then says what really happened.
+    const stopAndReload = async (message: string) => {
+      setNote(message);
+      await load();
+      setBusy(false);
+    };
     const goneError = gone.find((result) => result.error);
     if (goneError?.error) {
-      setNote(`مسح خيار فشل: ${humanError(goneError.error)}`);
-      setBusy(false);
+      await stopAndReload(`مسح خيار فشل: ${humanError(goneError.error)} — الشاشة اتحدّثت من الداتابيز.`);
       return;
     }
     const writes = named.map((row, index) => {
@@ -157,14 +164,12 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     const results = await Promise.all(writes);
     const failed = results.find((result) => result.error);
     if (failed?.error) {
-      setNote(`حفظ الخيارات فشل: ${humanError(failed.error)}`);
-      setBusy(false);
+      await stopAndReload(partialSaveNote(`حفظ الخيارات فشل: ${humanError(failed.error)}`, removed.length));
       return;
     }
     // No row back is a refusal, not a save: row-level security refuses by matching nothing.
     if (results.some((result) => !((result.data ?? []) as unknown[]).length)) {
-      setNote("حفظ الخيارات مامشيش — القاعدة مارجّعتش صف. إما مفيش صلاحية تعديل على المتجر، أو الخيار اتشال في نفس اللحظة. جرّبي تحديث الصفحة.");
-      setBusy(false);
+      await stopAndReload(partialSaveNote("حفظ الخيارات مامشيش — القاعدة مارجّعتش صف. إما مفيش صلاحية تعديل على المتجر، أو الخيار اتشال في نفس اللحظة", removed.length));
       return;
     }
     await load();
