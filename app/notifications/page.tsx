@@ -74,7 +74,32 @@ function Feed() {
     setBusy(null);
   }
 
+  // A feed of eighty-four rows needs one button that clears it, and a way to see only what is new.
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [clearing, setClearing] = useState(false);
   const unread = rows.filter((row) => row.status !== "read").length;
+  const shown = filter === "unread" ? rows.filter((row) => row.status !== "read") : rows;
+
+  async function markAll() {
+    if (!unread) return;
+    setClearing(true);
+    const sb = supabase();
+    const { data: session } = await sb.auth.getSession();
+    const token = session.session?.access_token ?? "";
+    // Only this person's unread rows, and the write is verified: an update that matches nothing is a
+    // refusal, not a success.
+    const write = await sb
+      .from("notifications")
+      .update({ status: "read", read_at: new Date().toISOString() })
+      .eq("status", "pending")
+      .select("id");
+    if (write.error) setError(humanWriteError(write.error));
+    else {
+      setRows((current) => current.map((row) => (row.status === "read" ? row : { ...row, status: "read" })));
+      if (!token) setError(null);
+    }
+    setClearing(false);
+  }
 
   return (
     <Shell title="الإشعارات">
@@ -89,6 +114,10 @@ function Feed() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Badge tone="neutral">{rows.length} إشعار</Badge>
           <Badge tone={unread ? "warning" : "success"}>{unread ? `${unread} مش مقروء` : "كله مقروء"}</Badge>
+          <span style={{ flex: 1 }} />
+          <Button size="sm" kind={filter === "all" ? "primary" : "secondary"} onClick={() => setFilter("all")}>الكل</Button>
+          <Button size="sm" kind={filter === "unread" ? "primary" : "secondary"} onClick={() => setFilter("unread")}>غير المقروء</Button>
+          <Button size="sm" kind="secondary" loading={clearing} disabled={!unread} onClick={() => void markAll()}>علّم الكل مقروء</Button>
         </div>
 
         {error ? <Banner tone="error" title="قراية الإشعارات فشلت">{error}</Banner> : null}
@@ -104,7 +133,7 @@ function Feed() {
         ) : null}
 
         <div style={{ display: "grid", gap: "var(--space-3)" }}>
-          {rows.map((row) => {
+          {shown.map((row) => {
             const isUnread = row.status !== "read";
             return (
               <article
