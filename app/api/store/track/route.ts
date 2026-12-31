@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { normalizeOrderNumber, orderStatusLabel, phoneCandidates } from "../../../../lib/store/track";
+import { paymentStateOf } from "../../../../lib/orders/parity";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +89,10 @@ export async function POST(request: Request) {
       total: hit.total === null || hit.total === undefined ? null : Number(hit.total),
       bundle: hit.bundle,
       governorate: hit.governorate,
+      // Where her money stands, said in the shop's own words. A refunded order used to answer «اتسلّم»
+      // and nothing else, so a customer whose cash had gone back read that her parcel arrived and heard
+      // nothing about the refund.
+      payment: paymentStateOf(hit.payment_status),
     },
   });
 }
