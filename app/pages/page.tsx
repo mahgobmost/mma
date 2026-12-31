@@ -14,6 +14,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { LandingTemplates } from "@/components/landing-templates";
 import { humanError } from "@/lib/ui/error-text";
+import { isStoreRow, rowActions, type PageRow } from "../../lib/store/pages-row-actions";
 
 type Row = {
   id: string;
@@ -30,16 +31,10 @@ type Row = {
 const CURRENT_FORM = "bundlePrice";
 
 /**
- * A row that is a store, not a landing page.
- *
- * The publish path writes `body.slots` for a landing page; a store built from the store template has `slug`,
- * `facts`, `theme` and `options` and no slots. The two are served by different routes — `/l/<slug>` serves the
- * stored HTML, `/s/<slug>` builds the shop from the row — so this screen has to tell them apart before it calls
- * one of them a draft.
+ * Which buttons a row gets is decided in `lib/store/pages-row-actions.ts`, not here: this screen drew
+ * «أعد نشرها» on a store row because a store has no stored HTML to be «current», and the republish route
+ * answered «مسودة ماتنشرتش بعد» about a shop that is serving customers.
  */
-function isStoreRow(row: { body?: { slug?: string; slots?: unknown } | null }): boolean {
-  return Boolean(row.body?.slug) && !row.body?.slots;
-}
 
 function Pages() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -79,6 +74,16 @@ function Pages() {
     // screen say «٠ صفحة» about an account that had one — the same page whose public link 404s.
     setRows((data ?? []) as Row[]);
   }, []);
+
+  /**
+   * The row's own answer, with the form check this screen owns: a page is current only when it carries the
+   * form marker AND the stamp of this build. The per-row badge used to read the marker alone, so a page
+   * published with an older template kept saying «الفورم الجديد» and offered no way to rebuild it.
+   */
+  const actionsFor = useCallback(
+    (row: Row) => rowActions(row as PageRow, { currentForm: (row.body?.html ?? "").includes(CURRENT_FORM) && !isStaleRender(row.body) }),
+    [],
+  );
 
   useEffect(() => { void load(); }, [load]);
 
@@ -190,10 +195,13 @@ function Pages() {
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ ids }),
       });
-      const body = (await res.json()) as { ok?: boolean; total?: number; updated?: number; skipped?: Array<{ id: string; reason: string }>; message?: string; code?: string };
+      const body = (await res.json()) as { ok?: boolean; total?: number; updated?: number; skipped?: Array<{ id: string; reason: string }>; skipped_text?: string[]; message?: string; code?: string };
       if (!res.ok || !body.ok) { setError(humanError(body.message, "إعادة النشر ماحصلتش.")); return; }
       const skipped = body.skipped ?? [];
-      setNote(`اتعاد نشر ${toArabicDigits(String(body.updated ?? 0))} صفحة من ${toArabicDigits(String(body.total ?? 0))}.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت: ${skipped.slice(0, 3).map((item) => item.reason).join(" · ")}` : ""}`);
+      // The route sends the sentence, not the code: `not_published` on a screen is a word in no language,
+      // and it was the only explanation a merchant got for a page that stayed as it was.
+      const why = (body.skipped_text ?? []).slice(0, 2).join(" · ");
+      setNote(`اتعاد نشر ${toArabicDigits(String(body.updated ?? 0))} صفحة من ${toArabicDigits(String(body.total ?? 0))}.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت${why ? `: ${why}` : ""}.` : ""}`);
       await load();
     } finally {
       setBusy(false);
@@ -254,14 +262,14 @@ function Pages() {
                     </strong>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                       {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn"))} ·{" "}
-                      {isStoreRow(row) ? (
+                      {actionsFor(row).storeHref ? (
                         // A store is built from its row on every request: it is live at its own address the
                         // moment it has a slug, and it is not a landing page waiting for html.
-                        <Link href={`/s/${row.body?.slug}`} target="_blank" style={{ color: "var(--accent-text)" }}>
-                          شغال على /s/{row.body?.slug}
+                        <Link href={actionsFor(row).storeHref as string} target="_blank" style={{ color: "var(--accent-text)" }}>
+                          شغال على {actionsFor(row).storeHref}
                         </Link>
-                      ) : row.body?.html ? (
-                        <Link href={`/l/${row.slug || row.body?.slug || row.id}`} target="_blank" style={{ color: "var(--accent-text)" }}>
+                      ) : actionsFor(row).pageHref ? (
+                        <Link href={actionsFor(row).pageHref as string} target="_blank" style={{ color: "var(--accent-text)" }}>
                           افتح الصفحة
                         </Link>
                       ) : (
@@ -276,13 +284,12 @@ function Pages() {
                 label: "الفورم",
                 width: 200,
                 render: (row) => {
-                  const html = row.body?.html ?? "";
-                  // A store is not a draft because it has no html: it has no html by design. Calling it
-                  // «مسودة — ماتنشرتش» sent the merchant to a publish button that refuses it for having no
-                  // slots, on a shop that is answering at its own address.
+                  // A store is not a draft because it has no html: it has no html by design, and its slug is
+                  // what makes it live. Calling it «مسودة — ماتنشرتش» sent the merchant to a publish button
+                  // that refuses it, on a shop that is answering at its own address.
                   if (isStoreRow(row)) return <Badge tone="success">متجر شغال</Badge>;
-                  if (!html) return <Badge tone="warning">مسودة — ماتنشرتش</Badge>;
-                  return html.includes(CURRENT_FORM) ? <Badge tone="success">الفورم الجديد</Badge> : <Badge tone="error">فورم قديم</Badge>;
+                  if (!row.body?.html) return <Badge tone="warning">مسودة — ماتنشرتش</Badge>;
+                  return actionsFor(row).republish ? <Badge tone="error">فورم قديم</Badge> : <Badge tone="success">الفورم الجديد</Badge>;
                 },
               },
               {
@@ -291,26 +298,25 @@ function Pages() {
                 align: "end",
                 width: 230,
                 render: (row) => {
-                  const html = row.body?.html ?? "";
-                  // A store row is never «draft»: publishing a store is not a button, it is the slug it
-                  // already has.
-                  const draft = !html && !isStoreRow(row);
-                  // The same rule the bulk button uses: a page is current only when it carries the form
-                  // marker AND the stamp of this build. The per-row button read the marker alone, so a
-                  // page published with an older template — the case «أعد نشر» exists for — kept saying
-                  // «الفورم الجديد» and offered no way to republish it.
-                  const current = html.includes(CURRENT_FORM) && !isStaleRender(row.body);
+                  // A store row is never «draft» and never republishable: publishing a store is not a
+                  // button, it is the slug it already has, and a republish rebuilds stored HTML it does
+                  // not keep. «أعد نشرها» here could only answer «مسودة ماتنشرتش بعد» — see
+                  // `lib/store/pages-row-actions.ts`.
+                  const acts = actionsFor(row);
                   return (
                     <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
                       {/* The editor opens on this page: the merchant edits the page she is looking at,
-                          not a screen she has to find the page in again. */}
-                      <Button kind="secondary" size="sm" href={`/pages/edit/?id=${row.id}`}>{draft ? "افتحيها وكمّلي" : "عدّل"}</Button>
-                      {draft ? (
+                          not a screen she has to find the page in again. A store is edited where its
+                          theme and its sections live. */}
+                      <Button kind="secondary" size="sm" href={acts.kind === "store" ? "/themes" : `/pages/edit/?id=${row.id}`}>
+                        {acts.kind === "store" ? "عدّل المتجر" : acts.publish ? "افتحيها وكمّلي" : "عدّل"}
+                      </Button>
+                      {acts.publish ? (
                         <Button size="sm" onClick={() => void publishDraft(row.id)} disabled={busy}>
                           انشرها
                         </Button>
                       ) : null}
-                      {!current && !draft ? (
+                      {acts.republish ? (
                         <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
                           أعد نشرها
                         </Button>

@@ -7,6 +7,7 @@
 // changed (the currency pixel, and the currency line that was flipping the numbers) with no way to push
 // it out. These tests fail the day the constant is bumped without a page to prove it.
 import { readFileSync } from "node:fs";
+import { rowActions } from "../store/pages-row-actions";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RENDER_VERSION, isStaleRender } from "./render-version";
@@ -57,9 +58,11 @@ describe("ختم بناء الصفحة", () => {
     // The bulk button counts `stale`, which asks `isStaleRender`.
     expect(source).toContain("isStaleRender(row.body)");
     expect(source).toContain("stale.length ? (");
-    // The per-row button reads `current`, and `current` has to be the same rule — otherwise a page with
-    // the old form marker keeps its «الفورم الجديد» badge and no way to republish it.
-    expect(source).toContain("const current = html.includes(CURRENT_FORM) && !isStaleRender(row.body);");
-    expect(source).toContain("{!current && !draft ? (");
+    // The per-row decision moved into `rowActions`, and it has to be handed the same rule the badge shows —
+    // otherwise a page with the old form marker keeps its «الفورم الجديد» badge and no way to republish it.
+    expect(source).toContain("rowActions(row as PageRow, { currentForm: (row.body?.html ?? \"\").includes(CURRENT_FORM) && !isStaleRender(row.body) })");
+    const page = { id: "p1", body: { html: "<div>bundlePrice</div>", slots: { headline: "سطر" } } };
+    expect(rowActions(page, { currentForm: false }).republish).toBe(true);
+    expect(rowActions(page, { currentForm: true }).republish).toBe(false);
   });
 });

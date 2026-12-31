@@ -5,6 +5,7 @@
 // pages point at the address that 404s, so a visitor arriving from an ad saw «الصفحة مش موجودة» on the first
 // click — and the onboarding step called the same shop done.
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { rowActions } from "./pages-row-actions";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hasStoreSlug, liveStore } from "./published";
@@ -105,9 +106,16 @@ describe("المتجر المسودة", () => {
 describe("المتجر مش لاندنج", () => {
   it("/pages مابيقولش عن متجر «مسودة» عشان مفيش html", () => {
     const pages = readFileSync(join(root, "app/pages/page.tsx"), "utf8");
-    expect(pages).toContain("function isStoreRow");
-    expect(pages).toContain("if (isStoreRow(row)) return <Badge tone=\"success\">متجر شغال</Badge>;");
-    expect(pages).toContain("const draft = !html && !isStoreRow(row);");
+    expect(pages).toContain("isStoreRow(row)");
+    expect(pages).toContain("متجر شغال");
+    // And it is not offered a republish either: a store has no stored HTML, so it can never be «current»,
+    // and the button that was drawn for that answered «مسودة ماتنشرتش بعد» about a shop that is live.
+    expect(rowActions({ id: "s1", body: { slug: "mahgobmost-voltstore" } }, { currentForm: false })).toMatchObject({
+      kind: "store",
+      live: true,
+      publish: false,
+      republish: false,
+    });
   });
 
   it("اللاندنج بيفضل بشرط html", () => {

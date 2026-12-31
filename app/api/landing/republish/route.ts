@@ -100,7 +100,14 @@ export async function POST(request: Request) {
 
   for (const row of rows) {
     const stored = row.body ?? {};
-    if (!stored.html) { skipped.push({ id: row.id, reason: "not_published" }); continue; }
+    if (!stored.html) {
+      // A store keeps no stored HTML by design: `/s/<slug>` builds it from this row on every request, and
+      // its slug is what makes it live. «مسودة ماتنشرتش بعد» was the answer for a shop that is serving
+      // customers — the merchant read it as «شغلي مش محفوظ». The two answers are different answers.
+      const slug = String((stored as { slug?: unknown }).slug ?? "").trim();
+      skipped.push({ id: row.id, reason: slug ? `store_is_live:/s/${slug}` : "not_published" });
+      continue;
+    }
 
     if (restoring) {
       if (!stored.backup?.html) { skipped.push({ id: row.id, reason: "no_backup" }); continue; }
@@ -203,18 +210,26 @@ export async function POST(request: Request) {
     });
   }
 
+  // Every skip says, in the merchant's words, what happened to that page. The codes below are for the log;
+  // the screen prints `skipped_text`, because a raw `not_published` on a screen is a sentence in no language.
+  const skipText = (item: Skipped): string => {
+    const [head, ...rest] = item.reason.split(":");
+    const tail = rest.join(":").trim();
+    if (head === "store_is_live") return `متجر شغال على ${tail} — مفيش صفحة مخزّنة تتعاد`;
+    if (head === "not_published") return "مسودة ماتنشرتش بعد — إعادة النشر بتبني صفحة اتنشرت قبل كده، مش مسودة";
+    if (head === "no_slots_or_facts") return "الصفحة ناقصة الكلام أو بيانات المنتج";
+    if (head === "no_backup") return "مفيش نسخة قديمة ترجع لها";
+    if (head === "write_refused") return "القاعدة رفضت التحديث — الصفحة زي ما هي";
+    if (head === "write_failed") return `الكتابة فشلت: ${tail}`;
+    if (head === "write_unverified") return `التحديث ماتأكدش: ${tail}`;
+    if (head === "gates_failed") return `بوابات النشر رفضت: ${tail}`;
+    return "الصفحة اتخطّت";
+  };
+
   // «أعد نشر» اللي بيرجّع ok وصفر صفحة اتنشرت هو زرار بيكدب: الشاشة بتفضل «١ بفورم قديم» واللينك
   // لسه 404، والمستخدم مش عارف ليه. لو فيه صفحات في النافذة ومحصلش تحديث، الرد فشل بسبب مسمّى.
   if (rows.length > 0 && updated.length === 0) {
-    const arabic: Record<string, string> = {
-      not_published: "مسودة ماتنشرتش بعد — إعادة النشر بتبني صفحة اتنشرت قبل كده، مش مسودة",
-      no_slots_or_facts: "الصفحة ناقصة الكلام أو بيانات المنتج",
-      no_backup: "مفيش نسخة قديمة ترجع لها",
-    };
-    const reasons = [...new Set(skipped.map((item) => {
-      const head = item.reason.split(":")[0] ?? item.reason;
-      return arabic[head] ?? item.reason;
-    }))].slice(0, 3);
+    const reasons = [...new Set(skipped.map(skipText))].slice(0, 3);
     return NextResponse.json(
       {
         ok: false,
@@ -224,6 +239,7 @@ export async function POST(request: Request) {
         total: rows.length,
         updated: 0,
         skipped,
+        skipped_text: skipped.map(skipText),
         message: `مفيش صفحة اتنشرت من ${rows.length}: ${reasons.join(" · ") || "الصفحات مش قابلة لإعادة النشر"}`,
       },
       { status: 409 },
@@ -243,5 +259,6 @@ export async function POST(request: Request) {
     updated: updated.length,
     updated_ids: updated,
     skipped,
+    skipped_text: skipped.map(skipText),
   });
 }
