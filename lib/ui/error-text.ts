@@ -140,6 +140,12 @@ export function humanError(error: unknown, fallback = "حصلت مشكلة وإ�
   if (!raw) return fallback;
   if (ARABIC.test(raw)) return raw; // already written for a person
   if (typeof console !== "undefined") console.error("[read failed]", raw);
+  // The browser's own words for «the request never reached the server». They are English, they are technical,
+  // and they reached a merchant's screen as «Failed to fetch». The raw text stays in the log above; the person
+  // gets a sentence about the network, which is what happened.
+  if (/failed to fetch|networkerror|network error|load failed|fetch failed|err_internet|timeout|aborted/i.test(raw)) {
+    return "النت قطع والطلب مامشى — اتأكد من الاتصال وجرّب تاني. اللي كتبته لسه على الشاشة.";
+  }
   const known = readableDbError(raw);
   if (known !== raw) return known;
   const constraint = constraintSentence(raw);
