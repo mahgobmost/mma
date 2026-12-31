@@ -17,8 +17,16 @@ describe("orders as a sheet", () => {
     const tsv = ordersToTsv([ORDER]);
     const lines = tsv.split("\n");
     expect(lines).toHaveLength(2);
-    expect(lines[0]!.split("\t")).toHaveLength(8);
+    expect(lines[0]!.split("\t")).toHaveLength(9);
     expect(lines[1]!.split("\t")[1]).toBe("منى عبد الله");
+  });
+
+  it("the channel is a word the merchant reads, not a code", () => {
+    // The sheet is read by a person, so `store` and `landing` go out as words — and an order that never
+    // recorded its channel says so instead of guessing one.
+    expect(sheetRow({ ...ORDER, channel: "store" })[8]).toBe("المتجر");
+    expect(sheetRow({ ...ORDER, channel: "landing" })[8]).toBe("صفحة هبوط");
+    expect(sheetRow({ ...ORDER, channel: null })[8]).toBe("مش متسجل");
   });
 
   it("keeps the phone as text with its leading zero", () => {

@@ -8,13 +8,14 @@
 // Every number on the row is the row's own. A field the order never recorded prints «مش متسجل» —
 // never a zero dressed as data. The paging, the tab filter and the search run in the database
 // (`orders_page`), so the total in the pager is the real total and not the length of what loaded.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
 import { badgesOf } from "@/lib/orders/blocklist";
+import { channelLabel } from "@/lib/orders/parity";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
 import { roundMoney } from "@/lib/money/round";
 import { sheetDate } from "@/lib/orders/sheet";
@@ -51,6 +52,8 @@ type OrderRow = {
   /** The store the order was placed from, copied onto the row at order time (migration 0098). */
   source?: string | null;
   spam_at?: string | null;
+  /** Which door the order came through — the sheet says it in words, so the file answers it too. */
+  channel?: string | null;
   blocked?: boolean | null;
   risk?: string | null;
 };
@@ -110,7 +113,13 @@ function OrdersDesk() {
   // False until the URL has been read into state: writing the URL before that would clear it.
   const [urlRead, setUrlRead] = useState(false);
 
+  // Every load carries a number, and only the newest one is allowed to write. The screen loads twice on
+  // open — once for the filters in the link and once before them were read — and when the older answer
+  // landed last the table showed the unfiltered list under a tab that said it was filtered.
+  const loadSeq = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = ++loadSeq.current;
     setLoading(true);
     try {
       const { supabase } = await import("@/lib/supabase");
@@ -131,6 +140,7 @@ function OrdersDesk() {
         setTotal(0);
         return;
       }
+      if (mine !== loadSeq.current) return;
       const body = (data ?? {}) as { total?: number; rows?: OrderRow[] };
       setError("");
       const pageRows = body.rows ?? [];
@@ -152,15 +162,19 @@ function OrdersDesk() {
         setRefundedByOrder(new Map());
       }
     } catch (caught) {
-      setError(humanError(caught));
+      if (mine === loadSeq.current) setError(humanError(caught));
     } finally {
-      setLoading(false);
+      if (mine === loadSeq.current) setLoading(false);
     }
   }, [tab, search, page, sort, filters]);
 
+  // The link is read before the first read of the list. Loading first and correcting after is two
+  // requests where one will do, and the older one can land last — the table then shows every order under
+  // a tab that says «تحت المراجعة».
   useEffect(() => {
+    if (!urlRead) return;
     void load();
-  }, [load]);
+  }, [load, urlRead]);
 
   // The desk's view is a link: «الأوردرات اللي اتعملت من 1 يناير ولسه متأكدة» is something a merchant
   // sends to whoever follows up. The URL is read once on open, then kept in step as the desk filters —
@@ -405,7 +419,7 @@ function OrdersDesk() {
     // «الدولة» was a column with no value in it: the shop sells to one country and the IP is not a fact
     // about the customer. An empty column reads as missing data, so it is gone and the two money columns
     // that were missing take its place.
-    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "التاريخ"];
+    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "القناة", "التاريخ"];
     const body = rows.map((row) => {
       const total = row.total === null || row.total === undefined ? null : Number(row.total);
       const refunded = refunds.get(row.id) ?? 0;
@@ -429,6 +443,7 @@ function OrdersDesk() {
         net ?? "",
         label,
         orderStateOf(row.status).label,
+        channelLabel(row.channel),
         sheetDate(row.created_at),
       ];
     });

@@ -8,7 +8,7 @@
 // Two things it must never do: turn a phone number into a number (Sheets eats the leading zero), and
 // let a customer's own text become a formula. A name that starts with `=` is a name, not a sum.
 
-import { orderStateOf } from "./parity";
+import { channelLabel, orderStateOf } from "./parity";
 
 export type SheetOrder = {
   created_at: string;
@@ -19,6 +19,8 @@ export type SheetOrder = {
   bundle: string | null;
   total: number | null;
   status: string | null;
+  /** Which door the order came through: «store» or «landing». Older rows never recorded it. */
+  channel?: string | null;
 };
 
 /** The columns, in the order the merchant reads them out. */
@@ -31,6 +33,9 @@ export const SHEET_HEADERS = [
   "الطلب",
   "الإجمالي",
   "الحالة",
+  // The merchant reads the sheet to know which orders came from the shop and which from a landing page;
+  // without this column the file answered every other question about an order and not that one.
+  "القناة",
 ] as const;
 
 /** A value that cannot be mistaken for a formula, and cannot carry a tab or a newline into the row. */
@@ -72,6 +77,7 @@ export function sheetRow(order: SheetOrder, timeZone = "Africa/Cairo"): string[]
     order.total === null || order.total === undefined ? "" : String(order.total),
     // The sheet is read by a person dialing from it: the state goes out in Arabic, not as `cancelled`.
     sheetCell(order.status ? orderStateOf(order.status).label : ""),
+    sheetCell(channelLabel(order.channel)),
   ];
 }
 

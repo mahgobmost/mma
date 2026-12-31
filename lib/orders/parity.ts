@@ -326,3 +326,18 @@ export function durationLabel(seconds: number | null | undefined): string {
 
 /** A field the order never recorded is said out loud, never filled with a zero. */
 export const NOT_RECORDED = "مش متسجل";
+
+/**
+ * The door the order came through, in the sheet's own words.
+ *
+ * `channel` is written by the two order routes: «store» from the storefront and its cart, «landing» from
+ * a landing page's own form. Older rows never recorded it, and a sheet that printed `store` to a merchant
+ * reading Arabic would be a code in the middle of her file — so the value becomes a word, and a row with
+ * no channel says so instead of guessing one.
+ */
+export function channelLabel(channel: string | null | undefined): string {
+  const value = String(channel ?? "").trim().toLowerCase();
+  if (value === "store") return "المتجر";
+  if (value === "landing") return "صفحة هبوط";
+  return NOT_RECORDED;
+}
