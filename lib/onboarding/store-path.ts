@@ -112,8 +112,15 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
     .limit(1)
     .maybeSingle()) as { data: { body?: { slug?: string; theme?: string } } | null; error: { message: string } | null };
   const products = (await sb.from("store_products").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("active", true).is("deleted_at", null)) as Counted;
-  // The rates the checkout charges from. A shop with no row here refuses every order with «مش بنوصّل».
-  const shipping = (await sb.from("shipping_rates").select("governorate", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
+  // The rates the checkout charges from — the ones with a price on them, not the rows. Every account is
+  // seeded with the twenty-seven governorates, so counting rows told a merchant who had priced nothing
+  // that her shipping was done: the step read «خلص» and the shop refused every order outside Cairo.
+  // A row counts when it states a price or says «مجاني» out loud; a zero nobody touched is neither.
+  const shipping = (await sb
+    .from("shipping_rates")
+    .select("governorate", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId)
+    .or("price.not.is.null,is_free.eq.true")) as Counted;
   const orders = (await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
   // The step before the store: a page is built inside a project, and a workspace with none gets the
   // button that makes one instead of the screen that refuses for lack of it.
