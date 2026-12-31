@@ -59,13 +59,11 @@ export default function CartClient({
   const [coupon, setCoupon] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  // The number is the one field an order cannot be fixed without: the courier calls it. Typing it once
-  // and shipping to whatever came out is how a shop collects parcels nobody claims.
-  const [phoneAgain, setPhoneAgain] = useState("");
   const [address, setAddress] = useState("");
-  // Optional, and never required to buy: a cash-on-delivery shopper who gives no email still gets her
-  // order. When she does give one, the confirmation goes there.
-  const [email, setEmail] = useState("");
+  // The field the last press of «راجع الأوردر» found empty, by name. The button is never disabled: a
+  // disabled button with no sentence under it is a dead end on the step where the shopper has already
+  // decided to buy.
+  const [missing, setMissing] = useState<string | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // A code that is wrong, expired or already used is refused by the server with the reason. It belongs
@@ -116,9 +114,7 @@ export default function CartClient({
         setCoupon(draft.coupon ?? "");
         setName(draft.name ?? "");
         setPhone(draft.phone ?? "");
-        setPhoneAgain(draft.phoneAgain ?? "");
         setAddress(draft.address ?? "");
-        setEmail(draft.email ?? "");
         // The step comes back with the details: a shopper who had reached the governorate step was
         // sent to the top of the form on every reload and had to walk through it again.
         if (draft.step === "2" || draft.step === "3") setStep(Number(draft.step));
@@ -133,11 +129,11 @@ export default function CartClient({
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(`${key}:details`, JSON.stringify({ governorate, coupon, name, phone, phoneAgain, address, email, step: String(step) }));
+      localStorage.setItem(`${key}:details`, JSON.stringify({ governorate, coupon, name, phone, address, step: String(step) }));
     } catch {
       // Storage refused; the form still works for this visit.
     }
-  }, [key, ready, governorate, coupon, name, phone, phoneAgain, address, email, step]);
+  }, [key, ready, governorate, coupon, name, phone, address, step]);
 
   const readPending = () => {
     try {
@@ -163,7 +159,7 @@ export default function CartClient({
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, items: bag, governorate, coupon, name, phone: normalizePhone(phoneValue), address, email, recover: true }),
+        body: JSON.stringify({ slug, items: bag, governorate, coupon, name, phone: normalizePhone(phoneValue), address, recover: true }),
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (response.ok && data.ok === true && data.found === true) {
@@ -361,7 +357,7 @@ export default function CartClient({
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone: normalizePhone(phone), address, email, preview }),
+        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone: normalizePhone(phone), address, preview }),
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
@@ -417,7 +413,6 @@ export default function CartClient({
   // One rule, shared with the order route: the number is normalized first, so «+20 100…» and «0020…»
   // are the same number instead of a disabled button with no explanation.
   const phoneOk = isEgyptMobile(normalizePhone(phone));
-  const phoneMatches = phoneOk && normalizePhone(phone) === normalizePhone(phoneAgain);
   const card = { background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, boxShadow: "none" } as const;
   const label = { fontSize: 12, fontWeight: 700, color: theme.muted, display: "block", marginBottom: 6 } as const;
   const input = { width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 15, fontFamily: theme.font, color: theme.ink, background: theme.paper, border: `1px solid ${theme.line}`, borderRadius: 8, minWidth: 0 } as const;
@@ -676,9 +671,21 @@ export default function CartClient({
       {priced.length > 0 && !recovered ? (
         <div style={{ ...card, display: step === 2 ? "block" : "none" }} data-cart-details>
           <div style={{ display: "grid", gap: 10 }}>
+            {/* Four fields, in the order a shopper answers them: who, where to call, where to deliver.
+                It was seven — a second phone box to retype, an email, and the discount code above the
+                name — on the step where the shopper has already decided to buy. */}
+            <div>
+              <label style={label} htmlFor="nm">الاسم</label>
+              <input id="nm" value={name} onChange={(event) => { setName(event.target.value); setMissing(null); }} style={missing === "الاسم" ? { ...input, borderColor: "#b42318" } : input} autoComplete="name" data-cart-name />
+            </div>
+            <div>
+              <label style={label} htmlFor="ph">الموبايل</label>
+              <input id="ph" value={phone} onChange={(event) => { setPhone(event.target.value); setMissing(null); }} style={missing === "الموبايل" || (phone && !phoneOk) ? { ...input, borderColor: "#b42318" } : input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" data-cart-phone />
+              {phone && !phoneOk ? <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span> : null}
+            </div>
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
-              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); }} style={input} data-cart-gov>
+              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); setMissing(null); }} style={missing === "المحافظة" ? { ...input, borderColor: "#b42318" } : input} data-cart-gov>
                 <option value="">اختار المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
@@ -688,47 +695,36 @@ export default function CartClient({
               </select>
             </div>
             <div>
-              <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
-              <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); setCouponNote(null); }} style={input} placeholder="EID10" data-cart-coupon />
-              {couponNote ? <span style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-coupon-note>{couponNote}</span> : null}
-            </div>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
-              <div>
-                <label style={label} htmlFor="nm">الاسم</label>
-                <input id="nm" value={name} onChange={(event) => setName(event.target.value)} style={input} autoComplete="name" />
-              </div>
-              <div>
-                <label style={label} htmlFor="ph">الموبايل</label>
-                <input id="ph" value={phone} onChange={(event) => setPhone(event.target.value)} style={input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
-              </div>
-            </div>
-            <div>
-              <label style={label} htmlFor="ph2">أكّد الموبايل</label>
-              <input id="ph2" value={phoneAgain} onChange={(event) => setPhoneAgain(event.target.value)} style={input} inputMode="tel" autoComplete="off" placeholder="اكتب نفس الرقم تاني" />
-              {phone && !phoneOk ? (
-                <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span>
-              ) : phone && phoneAgain && !phoneMatches ? (
-                <span style={{ fontSize: 12, color: "#b42318" }}>الرقمين مش زي بعض — الرقم الغلط معناه إننا مش هنوصلك.</span>
-              ) : null}
-            </div>
-            <div>
               <label style={label} htmlFor="ad">العنوان</label>
-              <input id="ad" value={address} onChange={(event) => setAddress(event.target.value)} style={input} autoComplete="street-address" />
+              <input id="ad" value={address} onChange={(event) => { setAddress(event.target.value); setMissing(null); }} style={missing === "العنوان" ? { ...input, borderColor: "#b42318" } : input} autoComplete="street-address" data-cart-address />
             </div>
             <div>
-              <label style={label} htmlFor="em">الإيميل (اختياري)</label>
-              <input id="em" value={email} onChange={(event) => setEmail(event.target.value)} style={input} inputMode="email" autoComplete="email" placeholder="name@example.com" dir="ltr" />
-              <span style={{ fontSize: 11, color: theme.muted }}>لو كتبتيه، بيتبعت عليه تأكيد الأوردر. مش مطلوب عشان تكمّل.</span>
+              <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
+              <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); setCouponNote(null); }} style={input} placeholder="كود الخصم" data-cart-coupon />
+              {couponNote ? <span style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-coupon-note>{couponNote}</span> : null}
             </div>
             <button
               type="button"
-              disabled={busy || !governorate || !name || !phoneMatches || !address}
-              onClick={() => post(true)}
-              style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phoneMatches || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phoneMatches || !address ? "not-allowed" : "pointer" }}
+              disabled={busy}
+              onClick={() => {
+                const empty = !name.trim() ? "الاسم" : !phone.trim() ? "الموبايل" : !phoneOk ? "الموبايل" : !governorate ? "المحافظة" : !address.trim() ? "العنوان" : null;
+                if (empty) {
+                  setMissing(empty);
+                  return;
+                }
+                setMissing(null);
+                void post(true);
+              }}
+              style={{ ...buttonStyle(theme), width: "100%", minHeight: 48, opacity: busy ? 0.55 : 1, cursor: busy ? "progress" : "pointer" }}
               data-cart-quote
             >
               {busy ? "بنحسب…" : "راجع الأوردر"}
             </button>
+            {missing ? (
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#b42318" }} data-cart-missing>
+                {missing === "الموبايل" && phone.trim() ? MOBILE_HINT : `اكتب ${missing === "المحافظة" ? "المحافظة" : missing}`}
+              </span>
+            ) : null}
             <button type="button" onClick={() => backTo(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للسلة</button>
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
