@@ -178,7 +178,7 @@ export function Field({
       </label>
       {children}
       {error ? (
-        <span style={{ fontSize: "var(--text-xs)", color: "var(--error)", display: "flex", gap: 5, alignItems: "center" }}>
+        <span id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" style={{ fontSize: "var(--text-xs)", color: "var(--error)", display: "flex", gap: 5, alignItems: "center" }}>
           <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: "var(--danger-graphic)" }} />
           {error}
         </span>
@@ -228,7 +228,19 @@ export function Input({
   const id = useId();
   return (
     <Field label={label} help={help} error={error} required={required} htmlFor={id}>
-      <input id={id} type={type} inputMode={inputMode} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} style={fieldSkin(Boolean(error))} />
+      <input
+        id={id}
+        type={type}
+        inputMode={inputMode}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        // A red frame alone tells a screen reader nothing, and a form that answers only with a colour is a
+        // form that answered nobody. The field says it is invalid, and the message is announced.
+        aria-invalid={error ? true : undefined}
+        aria-errormessage={error ? `${id}-error` : undefined}
+        style={fieldSkin(Boolean(error))}
+      />
     </Field>
   );
 }

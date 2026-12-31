@@ -90,7 +90,17 @@ export default function NewLandingPage() {
     if (draft.name.trim().length < 2) next.name = "اكتب اسم المنتج";
     if (numberFrom(draft.price) <= 0) next.price = "اكتب سعر أكبر من صفر";
     setErrors(next);
-    if (Object.keys(next).length) return;
+    // A refusal that only paints a border is a refusal nobody hears: the name field sat below the fold, so
+    // the merchant pressed the button, saw nothing, and pressed again. The screen says what is missing, takes
+    // her to the field, and puts the cursor in it.
+    const firstBad = next.name ? "name" : next.price ? "price" : null;
+    if (firstBad) {
+      setNote(next[firstBad] ?? null);
+      const field = document.querySelector<HTMLElement>(`[data-field="${firstBad}"] input`);
+      field?.scrollIntoView({ block: "center", behavior: "smooth" });
+      field?.focus({ preventScroll: true });
+      return;
+    }
 
     setBusy(true);
     setNote(null);
@@ -151,7 +161,9 @@ export default function NewLandingPage() {
           actions={<Button onClick={() => void create()} loading={busy} disabled={busy}>اعمل الصفحة</Button>}
         />
         <div style={{ display: "grid", gap: "var(--space-4)", maxWidth: 760, minWidth: 0 }}>
-          {note ? <Banner tone="error" title="الصفحة ماتعملتش">{note}</Banner> : null}
+          {/* No title: the same banner carries «اكتب اسم المنتج» (nothing was attempted yet) and a failed
+              request (something was). A heading saying «الصفحة ماتعملتش» over a missing field is a lie. */}
+          {note ? <Banner tone="error">{note}</Banner> : null}
 
           <Card title="الصور" description="أول صورة هي صورة الصفحة الرئيسية، والباقي جاليري. كل صورة بتتصغّر قبل الرفع.">
             <ImageDrop value={images} onChange={setImages} max={8} disabled={busy} />
@@ -164,9 +176,13 @@ export default function NewLandingPage() {
 
           <Card title="بيانات المنتج" description="الاسم والسعر بس اللي لازمين. الباقي بيخلّي الصفحة أدق، وأي خانة تسيبها فاضية الصفحة بتشتغل من غيرها.">
             <div style={{ display: "grid", gap: "var(--space-4)" }}>
-              <Input label="اسم المنتج" value={draft.name} onChange={(next) => set("name", next)} required error={errors.name ?? null} placeholder="ساعة T Ultra" />
+              <div data-field="name">
+                <Input label="اسم المنتج" value={draft.name} onChange={(next) => set("name", next)} required error={errors.name ?? null} placeholder="ساعة T Ultra" />
+              </div>
               <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-                <Input label="السعر" value={draft.price} onChange={(next) => set("price", next)} inputMode="numeric" required error={errors.price ?? null} placeholder="مثال: 699" />
+                <div data-field="price">
+                  <Input label="السعر" value={draft.price} onChange={(next) => set("price", next)} inputMode="numeric" required error={errors.price ?? null} placeholder="مثال: 699" />
+                </div>
                 <Input label="السعر قبل الخصم" value={draft.wasPrice} onChange={(next) => set("wasPrice", next)} inputMode="numeric" help="اختياري — بيتعرض مشطوب" placeholder="مثال: 1300" />
               </div>
               <Input label="لينك المنتج في متجرك" value={draft.storeUrl} onChange={(next) => set("storeUrl", next)} placeholder="https://store.example.com/product" help="اختياري — بيظهر كزرار في الصفحة" />
