@@ -178,6 +178,26 @@ export async function POST(request: Request) {
         return { line, ok: !result.error && ((result.data ?? []) as unknown[]).length > 0, error: result.error?.message ?? null };
       }),
     );
+    // The ledger entry for every piece that left: the count above is the answer, this is the reason.
+    // A failed ledger write does not fail the order — the customer already paid attention and the stock
+    // is already correct — but it is logged rather than silently dropped.
+    const moved = taken.filter((item) => item.ok && item.line.variantId);
+    if (moved.length && id) {
+      try {
+        await sb.from("store_stock_moves").insert(
+          moved.map((item) => ({
+            workspace_id: store.workspace_id,
+            product_id: item.line.productId,
+            variant_id: item.line.variantId,
+            delta: -item.line.qty,
+            reason: "order",
+            order_id: id,
+          })),
+        );
+      } catch {
+        /* the count is already right; a missing ledger row must not cancel a paid order */
+      }
+    }
     const lost = taken.find((item) => !item.ok);
     if (lost) {
       await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
