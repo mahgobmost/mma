@@ -1,0 +1,47 @@
+// The two settings a shop keeps, checked before they leave the server.
+//
+// A pixel with one wrong digit stops the shop's ads being measured and nothing on the screen says so, and
+// a currency the storefront cannot report makes every purchase teach the ad platform a number nobody
+// spent. Both are refused by name here, and both reach the database only in the shape it reads.
+import { describe, expect, it } from "vitest";
+import { settingsPatch } from "./patch";
+
+describe("what the settings screen may write", () => {
+  it("a good pixel and currency pass through", () => {
+    const patch = settingsPatch({ currency: "egp", pixels: { meta: "1234567890123456", tiktok: "ABCDEF12345678901234" } });
+    expect(patch.ok).toBe(true);
+    if (!patch.ok) return;
+    expect(patch.options.currency).toBe("EGP");
+    expect(patch.options.pixels).toEqual({ meta: "1234567890123456", tiktok: "ABCDEF12345678901234" });
+  });
+
+  it("a wrong pixel is named with the value that arrived", () => {
+    const patch = settingsPatch({ pixels: { meta: "12345" } });
+    expect(patch.ok).toBe(false);
+    if (patch.ok) return;
+    expect(patch.field).toBe("pixels.meta");
+    expect(patch.value).toBe("12345");
+    expect(patch.reason).toContain("15");
+  });
+
+  it("a currency that is not on the list is refused, not stored", () => {
+    const patch = settingsPatch({ currency: "دولار" });
+    expect(patch.ok).toBe(false);
+    if (patch.ok) return;
+    expect(patch.field).toBe("currency");
+  });
+
+  it("an empty box clears the pixel instead of keeping the old one", () => {
+    const patch = settingsPatch({ pixels: { meta: "", tiktok: "" } });
+    expect(patch.ok).toBe(true);
+    if (!patch.ok) return;
+    expect(patch.options.pixels).toEqual({});
+  });
+
+  it("a field the screen did not send is not written", () => {
+    const patch = settingsPatch({ currency: "SAR" });
+    expect(patch.ok).toBe(true);
+    if (!patch.ok) return;
+    expect(Object.keys(patch.options)).toEqual(["currency"]);
+  });
+});

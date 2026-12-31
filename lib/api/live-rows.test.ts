@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { liveRows, missingDeletedAt } from "@/lib/api/live-rows";
 
+type Rows = { data: Array<{ id: string }> | null; error: unknown };
+
 const MISSING = { message: "column store_products.deleted_at does not exist", code: "42703" };
 const OTHER = { message: "canceling statement due to statement timeout", code: "57014" };
 
@@ -22,7 +24,7 @@ describe("the soft-delete filter survives its own migration", () => {
 
   it("reads narrow when the column is there", async () => {
     let wideCalled = false;
-    const result = await liveRows(
+    const result = await liveRows<Rows>(
       async () => ({ data: [{ id: "a" }], error: null }),
       async () => {
         wideCalled = true;
@@ -34,12 +36,12 @@ describe("the soft-delete filter survives its own migration", () => {
   });
 
   it("falls back to the wide read only for the missing column", async () => {
-    const missing = await liveRows(
+    const missing = await liveRows<Rows>(
       async () => ({ data: null, error: MISSING }),
       async () => ({ data: [{ id: "a" }], error: null }),
     );
     expect(missing.data).toEqual([{ id: "a" }]);
-    const other = await liveRows(
+    const other = await liveRows<Rows>(
       async () => ({ data: null, error: OTHER }),
       async () => ({ data: [{ id: "a" }], error: null }),
     );
