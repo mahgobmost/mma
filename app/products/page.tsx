@@ -13,6 +13,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "../../components/ui/kit";
+import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { ProductUpsells } from "@/components/product-upsells";
@@ -78,6 +79,9 @@ function ProductsPage() {
   // The product waiting on a delete confirmation. A native confirm() is not a step a screen can show,
   // so the question is a dialog with the product's own name in it.
   const [deleting, setDeleting] = useState<Row | null>(null);
+  // «أوبريدر» moves orders; the catalogue is the manager's. The button is hidden rather than left to
+  // fail at the database.
+  const { canManage } = useTeamRole(rows[0]?.workspace_id ?? null);
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
   // Which product's linked products are open. Null is closed.
@@ -170,6 +174,8 @@ function ProductsPage() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
             <Button
               size="sm"
+              disabled={!canManage}
+              title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الكتالوج"}
               onClick={() => {
                 setFormTarget(null);
                 setFormOpen(true);
@@ -248,12 +254,13 @@ function ProductsPage() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
                   <Button
                     size="sm"
+                    disabled={!canManage}
                     onClick={() => {
                       setFormTarget(null);
                       setFormOpen(true);
                     }}
                   >
-                    منتج جديد
+                    {canManage ? "منتج جديد" : "الكتالوج للمدير بس"}
                   </Button>
                   <Link href="/brand/" prefetch={false} style={{ textDecoration: "none" }}>
                     <Button kind="secondary" size="sm">زامني المتجر</Button>
@@ -290,16 +297,18 @@ function ProductsPage() {
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                <Button
-                  kind="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setFormTarget(asForm(product));
-                    setFormOpen(true);
-                  }}
-                >
-                  تعديل المنتج
-                </Button>
+                {canManage ? (
+                  <Button
+                    kind="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setFormTarget(asForm(product));
+                      setFormOpen(true);
+                    }}
+                  >
+                    تعديل المنتج
+                  </Button>
+                ) : null}
                 <Button kind="secondary" size="sm" onClick={() => setUpsellTarget(product)}>
                   منتجات مرتبطة
                 </Button>
@@ -335,9 +344,11 @@ function ProductsPage() {
                 <Button kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
                 </Button>
-                <Button kind="destructive" size="sm" onClick={() => setDeleting(product)}>
-                  حذف
-                </Button>
+                {canManage ? (
+                  <Button kind="destructive" size="sm" onClick={() => setDeleting(product)}>
+                    حذف
+                  </Button>
+                ) : null}
               </div>
 
               {openId === product.id ? <VariantsEditor productId={product.id} workspaceId={product.workspace_id} productPrice={product.price} /> : null}
