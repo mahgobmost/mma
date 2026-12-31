@@ -226,7 +226,9 @@ export default function ShippingPage() {
               «26 مش بنوصّل» next to «26 بدون سعر» — two words for the same number on one line. The count
               says what the boxes mean: an empty governorate is not free shipping (the checkout refuses
               the order), a box with 0 is. */}
-          {state === "ready" && page && ratesRecorded ? (
+          {/* The counters describe the shop even when it has nothing: «0 متسعّر» is the number that matters
+              most on a new store, and hiding it behind a flag was how it stayed invisible. */}
+          {state === "ready" && page ? (
             <>
               <Badge tone={priced.length ? "info" : "warning"}>{toArabicDigits(String(priced.length))} متسعّر</Badge>
               <Badge tone={missing ? "warning" : "neutral"}>{toArabicDigits(String(missing))} مش بنوصّل</Badge>
@@ -264,10 +266,13 @@ export default function ShippingPage() {
           </Banner>
         ) : null}
 
-        {state === "ready" && page && !ratesRecorded ? (
-          <Banner tone="warning" title="مفيش أسعار شحن مسجّلة">
-            المتجر ده مفيهوش ولا سعر محفوظ، فكل أوردر لمحافظة هيترفض برسالة «مش بنوصّل». الفاضي هنا معناه «مفيش سعر»، مش
-            «مجاني»: اكتب 0 في المحافظة اللي بتوصّللها ببلاش، وسيب فاضي اللي مش بتوصّللها، وبعدها احفظ.
+        {/* A new shop opens with twenty-seven rows and no price, and this screen used to say so quietly in a
+            row of counters. The shop refuses every order in that state, so it is the first thing on the page,
+            in the colour of something that is broken. */}
+        {state === "ready" && page && priced.length === 0 ? (
+          <Banner tone="error" title="مفيش محافظة بسعر شحن">
+            عملاؤك مش هيقدروا يعملوا أوردر. حدّد سعر محافظة واحدة على الأقل. اكتب 0 في المحافظة اللي بتوصّللها ببلاش،
+            وسيب فاضي اللي مش بتوصّللها، وبعدها احفظ.
           </Banner>
         ) : null}
 

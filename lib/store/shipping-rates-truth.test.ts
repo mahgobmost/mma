@@ -20,10 +20,11 @@ describe("أسعار الشحن على الشاشة", () => {
     // المحافظة الفاضية هو نفس العيب اللي الشاشة دي بتحرسه.
     expect(page).toContain("} متسعّر<");
     expect(page).toContain("} مش بنوصّل<");
-    expect(page).toContain("ratesRecorded ? (");
-    expect(page).toContain("مفيش أسعار شحن مسجّلة");
+    // The empty shop is now said first and in red, and the counters render even at zero.
+    expect(page).toContain("priced.length === 0");
+    expect(page).toContain("مفيش محافظة بسعر شحن");
     // The sentence says what an empty box means, because that is the difference that costs money.
-    expect(page).toContain("الفاضي هنا معناه «مفيش سعر»، مش");
+    expect(page).toContain("سيب فاضي اللي مش بتوصّللها");
   });
 
   it("الحفظ بيروح على الجدول والمرآة الاتنين (الراوت)، مش على المرآة بس", () => {
