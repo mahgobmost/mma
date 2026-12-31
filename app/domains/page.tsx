@@ -1,0 +1,197 @@
+// A domain the shop owns, pointed at this app.
+//
+// The rail has carried «Domains» since the first version and it opened the settings screen, which says
+// nothing about a domain. This is the real screen: add a domain, read the exact CNAME record to create,
+// check it, and remove it. The check asks a public DNS resolver what the domain actually points at — the
+// shop proves itself, this screen only reports what the internet says.
+import { useCallback, useEffect, useState } from "react";
+import { Shell } from "../../components/shell";
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
+import { supabase } from "@/lib/supabase";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
+
+type Row = {
+  id: string;
+  domain: string;
+  target: string;
+  verify_token: string;
+  status: "pending" | "verified" | "failed";
+  last_checked_at: string | null;
+  store_id: string;
+};
+
+const STATUS: Record<Row["status"], { label: string; tone: "success" | "warning" | "neutral" }> = {
+  verified: { label: "متحقق", tone: "success" },
+  pending: { label: "بانتظار التحقق", tone: "warning" },
+  failed: { label: "فشل التحقق", tone: "neutral" },
+};
+
+export default function DomainsPage() {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [storeId, setStoreId] = useState<string | null>(null);
+  const [target, setTarget] = useState("mma.mahgobmost.workers.dev");
+
+  const load = useCallback(async () => {
+    const sb = supabase();
+    const store = await sb.from("landing_pages").select("id").not("body->>slug", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const id = (store.data as { id?: string } | null)?.id ?? null;
+    setStoreId(id);
+    const read = await sb.from("store_domains").select("id,domain,target,verify_token,status,last_checked_at,store_id").order("created_at", { ascending: false }).limit(50);
+    if (read.error) {
+      setError(humanError(read.error));
+      setState("error");
+      return;
+    }
+    const list = (read.data ?? []) as Row[];
+    setRows(list);
+    if (list[0]?.target) setTarget(list[0].target);
+    setState("ready");
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const add = async () => {
+    const domain = draft.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!domain || !domain.includes(".")) {
+      setNote({ tone: "error", text: "اكتب دومين صحيح، زي shop.example.com." });
+      return;
+    }
+    if (!storeId) {
+      setNote({ tone: "error", text: "مفيش متجر منشور تربط بيه الدومين." });
+      return;
+    }
+    setBusy("add");
+    const session = await supabase().auth.getSession();
+    const token = session.data.session?.access_token ?? "";
+    const ws = await supabase().from("landing_pages").select("workspace_id").eq("id", storeId).maybeSingle();
+    const workspaceId = (ws.data as { workspace_id?: string } | null)?.workspace_id ?? null;
+    if (!token || !workspaceId) {
+      setNote({ tone: "error", text: "الجلسة انتهت — سجّلي دخول تاني." });
+      setBusy(null);
+      return;
+    }
+    const write = await supabase()
+      .from("store_domains")
+      .insert({ workspace_id: workspaceId, store_id: storeId, domain, target, verify_token: Math.random().toString(36).slice(2, 12) });
+    setBusy(null);
+    if (write.error) {
+      setNote({ tone: "error", text: humanWriteError(write.error) });
+      return;
+    }
+    setNote({ tone: "success", text: `اتضاف ${domain}. اعمل سجل CNAME زي اللي تحت، وبعدها اضغطي «تحقق».` });
+    setDraft("");
+    void load();
+  };
+
+  const check = async (row: Row) => {
+    setBusy(row.id);
+    setNote(null);
+    try {
+      const response = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(row.domain)}&type=CNAME`, {
+        headers: { accept: "application/dns-json" },
+      });
+      const data = (await response.json()) as { Answer?: Array<{ data?: string }> };
+      const found = (data.Answer ?? []).map((answer) => (answer.data ?? "").replace(/\.$/, "").toLowerCase());
+      const ok = found.some((name) => name === row.target.toLowerCase());
+      const write = await supabase()
+        .from("store_domains")
+        .update({ status: ok ? "verified" : "failed", last_checked_at: new Date().toISOString() })
+        .eq("id", row.id);
+      if (write.error) {
+        setNote({ tone: "error", text: humanWriteError(write.error) });
+      } else {
+        setNote({
+          tone: ok ? "success" : "error",
+          text: ok
+            ? `${row.domain} بيشاور على ${row.target} — الدومين متحقق.`
+            : `${row.domain} لسه بيشاور على ${found.length ? found.join(" · ") : "حاجة تانية"} مش ${row.target}. الـDNS ممكن ياخد من دقايق لساعات.`,
+        });
+        void load();
+      }
+    } catch {
+      setNote({ tone: "error", text: "مقدرناش نسأل الـDNS دلوقتي — جرّبي تاني بعد شوية." });
+    }
+    setBusy(null);
+  };
+
+  const remove = async (row: Row) => {
+    setBusy(row.id);
+    const write = await supabase().from("store_domains").delete().eq("id", row.id);
+    setBusy(null);
+    if (write.error) {
+      setNote({ tone: "error", text: humanWriteError(write.error) });
+      return;
+    }
+    setNote({ tone: "success", text: `اتشال ${row.domain}.` });
+    void load();
+  };
+
+  return (
+    <Shell title="الدومين">
+      <PageHeader
+        eyebrow="المتجر الإلكتروني"
+        title="الدومين"
+        description="دومينك الخاص بيوجّه على متجرك. تضيفه هنا، تعمل سجل CNAME في Cloudflare، وبعدها تتحقق."
+      />
+      {state === "loading" ? <Skeleton height={200} /> : null}
+      {state === "error" ? (
+        <Card>
+          <EmptyState art="generic" title="مقدرناش نقرا الدومينات" description={error ?? undefined} />
+        </Card>
+      ) : null}
+      {state === "ready" ? (
+        <div style={{ display: "grid", gap: "var(--space-3)" }}>
+          {note ? (
+            <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p>
+          ) : null}
+
+          <Card title="أضيفي دومين" description="الدومين لازم يكون ملكك ومسجّل في Cloudflare أو عند مسجّل بتتعاملي معاه.">
+            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0,1fr) auto", alignItems: "end" }}>
+              <Input label="الدومين" value={draft} onChange={setDraft} placeholder="shop.example.com" help="من غير https:// ومن غير أي مسار." />
+              <Button onClick={() => void add()} loading={busy === "add"}>ضيفي</Button>
+            </div>
+            <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+              {`الخطوة في Cloudflare: Workers & Pages → اختاري الـworker → Settings → Domains & Routes → Add custom domain، واكتبي نفس الدومين. السجل المطلوب هنا: CNAME → ${target}`}
+            </p>
+          </Card>
+
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState art="generic" title="مفيش دومين مخصص لسه" description="المتجر شغال على لينك المتجر. أول ما تضيفي دومين وتتحقق منه، هيفتح من الدومين بتاعك." />
+            </Card>
+          ) : (
+            <Card title={`${rows.length} دومين`} description="«متحقق» معناه إن الـDNS بيشاور على السيرفر بتاعنا فعلًا.">
+              <div style={{ display: "grid", gap: 10 }}>
+                {rows.map((row) => (
+                  <div key={row.id} style={{ display: "grid", gap: 6, padding: "10px 0", borderTop: "1px solid var(--border-hair)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.domain}</strong>
+                      <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>
+                      {row.last_checked_at ? (
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>آخر فحص {new Date(row.last_checked_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
+                      ) : null}
+                      <span style={{ marginInlineStart: "auto", display: "flex", gap: 6 }}>
+                        <Button kind="tertiary" size="sm" loading={busy === row.id} onClick={() => void check(row)}>تحقق</Button>
+                        <Button kind="tertiary" size="sm" onClick={() => void remove(row)}>شيل</Button>
+                      </span>
+                    </div>
+                    <code style={{ fontSize: 12, color: "var(--text-secondary)", background: "var(--surface-sunken)", padding: "6px 8px", borderRadius: 8, direction: "ltr" }}>
+                      {`CNAME  ${row.domain}  →  ${row.target}`}
+                    </code>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      ) : null}
+    </Shell>
+  );
+}

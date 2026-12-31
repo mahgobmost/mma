@@ -194,7 +194,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/themes", label: "Themes" },
       { href: "/studio", label: "Preferences" },
-      { href: "/settings", label: "Domains" },
+      { href: "/domains", label: "Domains" },
     ],
   },
   {
@@ -213,7 +213,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/report", label: "Reports" },
       { href: "/bi", label: "Live view" },
-      { href: "/ceo", label: "Owner view" },
     ],
   },
   {
