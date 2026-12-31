@@ -47,3 +47,36 @@ export function mergeStoreOptions(body: Record<string, unknown> | null, next: St
   const options = { ...(current.options ?? {}), pixels: next.pixels, currency: next.currency };
   return { ...current, options };
 }
+
+/** A store this account can theme and configure: the newest published page of a shop. */
+export type StoreRow = { id: string; slug: string; body?: Record<string, unknown> | null };
+
+export type StorePick =
+  | { ok: true; row: StoreRow; auto: boolean }
+  | { ok: false; code: "no_store" | "choose_store"; message: string };
+
+/**
+ * Which store a settings field is being edited for.
+ *
+ * The screen used to take the newest published page and write the pixel on it. A workspace with three
+ * shops therefore had one pixel and two shops reporting nothing, and the screen never said it was writing
+ * to a single row. A pixel is per shop, not per workspace: two shops can advertise from two different ad
+ * accounts, and one pixel counting both measures neither. So the choice is explicit when there is a choice,
+ * automatic when there is only one shop, and never a guess.
+ */
+export function pickStore(stores: StoreRow[], chosenId: string | null): StorePick {
+  if (stores.length === 0) return { ok: false, code: "no_store", message: "مفيش متجر منشور على المساحة دي لسه." };
+  if (stores.length === 1) {
+    const only = stores[0] as StoreRow;
+    return { ok: true, row: only, auto: true };
+  }
+  const chosen = chosenId ? stores.find((row) => row.id === chosenId) ?? null : null;
+  if (!chosen) {
+    return {
+      ok: false,
+      code: "choose_store",
+      message: "اختاري المتجر اللي بتعدّلي إعداده الأول — البيكسل بيتحفظ على متجر واحد، وكل متجر ممكن يكون له حساب إعلانات مختلف.",
+    };
+  }
+  return { ok: true, row: chosen, auto: false };
+}

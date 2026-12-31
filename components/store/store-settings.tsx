@@ -11,12 +11,16 @@ import { supabase } from "@/lib/supabase";
 import { Card, Input, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
-import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, readStoreOptions } from "@/lib/store/store-options";
+import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
 
 /** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
 export type StoreSettingsHandle = { save: () => Promise<string | null>; ready: boolean };
 
 export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: string }>(function StoreSettings({ workspaceId }, ref) {
+  // The shops this account can configure, and which one is being edited. A pixel belongs to a shop, not to
+  // the workspace: three shops with one pixel are two shops nobody is measuring.
+  const [stores, setStores] = useState<StoreRow[]>([]);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const [pageId, setPageId] = useState<string | null>(null);
   const [body, setBody] = useState<Record<string, unknown> | null>(null);
   const [meta, setMeta] = useState("");
@@ -25,26 +29,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   const [state, setState] = useState<"loading" | "ready" | "none" | "error">("loading");
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
-  const load = useCallback(async () => {
-    if (!workspaceId) return;
-    const read = await supabase()
-      .from("landing_pages")
-      .select("id,body")
-      .eq("workspace_id", workspaceId)
-      .not("body->>slug", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (read.error) {
-      setNote({ tone: "error", text: humanError(read.error) });
-      setState("error");
-      return;
-    }
-    const row = read.data as { id: string; body?: Record<string, unknown> } | null;
-    if (!row) {
-      setState("none");
-      return;
-    }
+  /** Put one shop's values on the fields. The screen never shows one shop's numbers under another's name. */
+  const fill = useCallback((row: StoreRow) => {
     const options = readStoreOptions((row.body as { options?: unknown } | undefined)?.options);
     setPageId(row.id);
     setBody((row.body as Record<string, unknown>) ?? null);
@@ -52,7 +38,37 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     setTiktok(options.pixels.tiktok ?? "");
     setCurrency(options.currency);
     setState("ready");
-  }, [workspaceId]);
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!workspaceId) return;
+    // Every published shop in the workspace, not the newest one. `.limit(1)` here was the bug: the settings
+    // were written to one row while the other shops kept their own.
+    const read = await supabase()
+      .from("landing_pages")
+      .select("id,slug:body->>slug,body")
+      .eq("workspace_id", workspaceId)
+      .not("body->>slug", "is", null)
+      .order("created_at", { ascending: false });
+    if (read.error) {
+      setNote({ tone: "error", text: humanError(read.error) });
+      setState("error");
+      return;
+    }
+    const rows = ((read.data ?? []) as StoreRow[]).filter((row) => Boolean(row.slug));
+    setStores(rows);
+    const pick = pickStore(rows, chosenId);
+    if (!pick.ok) {
+      // Nothing published, or a choice that has to be made: the fields are not filled from a guess.
+      setPageId(null);
+      setBody(null);
+      setState(pick.code === "no_store" ? "none" : "ready");
+      return;
+    }
+    fill(pick.row);
+    // One shop chooses itself: no extra click for the shop that has only one.
+    setChosenId(pick.row.id);
+  }, [workspaceId, chosenId, fill]);
 
   useEffect(() => {
     void load();
@@ -63,6 +79,10 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     // settings screen must still save.
     if (state === "none") return null;
     if (state === "loading") return "إعدادات المتجر لسه بتتحمّل — جرّبي تاني بعد لحظة.";
+    // More than one shop and none chosen: refuse by name rather than write the pixel on whichever row came
+    // back first. A pixel on the wrong shop is a number the merchant cannot trust.
+    const pick = pickStore(stores, chosenId);
+    if (!pick.ok) return pick.message;
     if (!pageId) return "مفيش صفحة متجر منشورة أحفظ عليها — اعمل المتجر الأول.";
     // An empty box is «مفيش بيكسل» and is saved as empty. A box with the wrong shape is named, not
     // dropped: a pixel that silently disappears is a merchant who thinks her ads are being measured.
@@ -109,6 +129,31 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       ) : null}
       {state === "ready" || state === "error" ? (
         <div style={{ display: "grid", gap: 12 }}>
+          {stores.length > 1 ? (
+            <Select
+              label="المتجر اللي بتعدّلي إعداده"
+              value={chosenId ?? ""}
+              onChange={(value) => {
+                setChosenId(value || null);
+                const row = stores.find((item) => item.id === value) ?? null;
+                if (row) fill(row);
+                else {
+                  setPageId(null);
+                  setBody(null);
+                  setMeta("");
+                  setTiktok("");
+                  setCurrency(DEFAULT_CURRENCY);
+                }
+              }}
+              options={[{ value: "", label: "اختاري المتجر" }, ...stores.map((row) => ({ value: row.id, label: `/s/${row.slug}` }))]}
+              help="البيكسل بيتحفظ على المتجر المختار بس — كل متجر ممكن يكون له حساب إعلانات مختلف."
+            />
+          ) : null}
+          {stores.length > 1 && !chosenId ? (
+            <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+              عندك {String(stores.length)} متاجر منشورة. اختاري واحد من القايمة فوق، والقيم اللي تحت هتبقى قيمه — والحفظ بيروح عليه لوحده.
+            </p>
+          ) : null}
           <Input label="بيكسل ميتا" value={meta} onChange={setMeta} placeholder="123456789012345" help="الرقم اللي في إعدادات الإعلانات في ميتا — 15 أو 16 رقم." />
           <Input label="بيكسل تيك توك" value={tiktok} onChange={setTiktok} placeholder="CABCDEFGHIJKLMNOPQRS" help="الـID اللي في إعدادات الإعلانات في تيك توك — 20 حرف." />
           <Select label="عملة المتجر" value={currency} onChange={setCurrency} options={CURRENCIES.map((row) => ({ value: row.code, label: `${row.label} (${row.code})` }))} help="البيكسل بيبعت القيمة بالعملة دي." />
