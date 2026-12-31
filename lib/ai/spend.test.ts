@@ -109,6 +109,22 @@ describe("no file calls a model without a declared way in", () => {
     expect(provider.match(/assertSpendPermit\(permit\)/g)?.length).toBe(calls.length);
   });
 
+  it("counts the calls the pipeline actually made, not only the playground's", () => {
+    const counter = readFileSync(join(root, "lib/ai/requests-today.ts"), "utf8");
+    // `prompt_runs` alone was one row in the table's whole history: the ceiling could never be reached.
+    expect(counter).toContain("stage_calls");
+    expect(counter).toContain("prompt_runs");
+    // A failed read is a refusal, not an empty day.
+    expect(counter).toMatch(/error: (stages|prompts)\.error/);
+  });
+
+  it("issues one permit per model call, so a loop over providers cannot spend on one", () => {
+    const check = readFileSync(join(root, "app/api/ai/check/route.ts"), "utf8");
+    const loop = check.slice(check.indexOf("for (const [index, provider] of candidates.entries())"));
+    expect(loop).toContain("issueSpendPermit(");
+    expect(loop.indexOf("issueSpendPermit(")).toBeLessThan(loop.indexOf("provider.generate("));
+  });
+
   it("holds one answer to the ceiling a stage already needs, so no working call is cut", () => {
     expect(STAGE_MAX_TOKENS).toBeLessThanOrEqual(MAX_OUTPUT_TOKENS);
   });

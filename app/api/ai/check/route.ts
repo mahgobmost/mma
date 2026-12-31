@@ -107,10 +107,17 @@ export async function POST(request: Request) {
   }
 
   const checks: Check[] = [];
-  for (const provider of candidates) {
+  for (const [index, provider] of candidates.entries()) {
     const started = Date.now();
     try {
-      const out = await provider.generate({ system: "أجب بكلمة واحدة فقط.", prompt: "قول: تم" }, gate.permit);
+      // One permit per candidate. A single permit for the whole loop let one request make as many calls as
+      // there are providers — the counter moved by one while three calls were paid for.
+      const each = issueSpendPermit({ requestsToday: today.count + index, budget: allowance.budget });
+      if (!each.ok) {
+        checks.push({ provider: provider.key, model: modelName(provider.key, process.env), ok: false, error: each.refusal.message, ms: 0 });
+        continue;
+      }
+      const out = await provider.generate({ system: "أجب بكلمة واحدة فقط.", prompt: "قول: تم" }, each.permit);
       checks.push({
         provider: provider.key,
         model: modelName(provider.key, process.env),
