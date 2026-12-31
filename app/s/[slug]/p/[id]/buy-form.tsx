@@ -71,6 +71,10 @@ export default function BuyForm({
   // sending an order the server will refuse.
   const soldOutChosen = available !== null && available <= 0;
   const overStock = available !== null && quantity > available;
+  // A quantity is a whole number of pieces. The field used to clamp everything into range on the way
+  // in, so 1.5 stayed 1.5 (and the server refused it), 0 became 1, and a number above the stock was
+  // capped without a word — the shopper saw a number she did not type and the order carried another.
+  const quantityOk = Number.isInteger(quantity) && quantity >= 1;
   const [coupon, setCoupon] = useState("");
   const [couponNote, setCouponNote] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -315,13 +319,17 @@ export default function BuyForm({
             // The ceiling is what the chosen option actually has, not 99: the page used to promise a
             // number the server then refused («العدد المتبقي 4 بس»). When the option changes, `available`
             // changes with it, and the field is clamped to the new number instead of keeping a stale one.
-            onChange={(e) => {
-              const cap = available !== null ? Math.max(1, available) : 99;
-              setQuantity(Math.max(1, Math.min(cap, Number(e.target.value) || 1)));
-            }}
+            // What she typed is what the field holds: an empty box reads as one piece, and anything
+            // else is kept as typed so the sentence below can name it instead of correcting it silently.
+            onChange={(e) => setQuantity(e.target.value === "" ? 1 : Number(e.target.value))}
             style={{ ...input, width: 90 }}
             data-buy-qty
           />
+          {!quantityOk ? (
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-qty-note>
+              {`الكمية لازم تكون عدد صحيح 1 أو أكتر — إنت كاتب ${Number.isFinite(quantity) ? quantity : "قيمة مش رقم"}`}
+            </span>
+          ) : null}
           {overStock ? <span style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-stock-note>{`المتاح ${available} بس`}</span> : null}
         </div>,
       )}
@@ -354,7 +362,7 @@ export default function BuyForm({
           {note}
         </p>
       ) : null}
-      <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !phoneOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
+      <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !phoneOk || !quantityOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {soldOutChosen ? "الخيار ده خلص — اختاري خيار تاني" : busy ? "بنسجّل…" : `أكّدي الأوردر — ${productName}`}
       </button>
     </form>

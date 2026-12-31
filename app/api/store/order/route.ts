@@ -108,7 +108,17 @@ export async function POST(request: Request) {
   // and an id that is not one of this product's live options is not a choice at all.
   if (variants.length && !variantId) return fail(422, "variant_required", "المنتج ده ليه خيارات — اختاري المقاس أو اللون الأول.");
   if (variantId && !chosen) return fail(422, "variant_unknown", "الخيار اللي اخترتيه مش متاح على المنتج ده.");
-  const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 0;
+  // A quantity the shop cannot sell is refused with the number the customer sent. This line used to
+  // floor: 1.5 became one piece and 0 became a zero-quantity order, and neither side could tell which
+  // number was real. The sentence names the number so the next report is not a hunt.
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+    return fail(
+      422,
+      "quantity_out_of_range",
+      `الكمية لازم تكون عدد صحيح من 1 لـ99 — إنت بعتت ${Number.isFinite(quantity) ? quantity : "قيمة مش رقم"}.`,
+    );
+  }
+  const qty = quantity;
   if (chosen && chosen.stock !== null && chosen.stock < qty) {
     return fail(409, "sold_out", `${row.name} — ${chosen.label}: العدد المتبقي ${chosen.stock} بس.`);
   }

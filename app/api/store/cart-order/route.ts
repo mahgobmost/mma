@@ -83,6 +83,19 @@ export async function POST(request: Request) {
     return fail(422, "no_rate", `We don\u2019t ship to ${governorate} yet \u2014 message us and we\u2019ll sort it.`);
   }
 
+  // A line the shop cannot sell is refused with its own number. `priceCart` clamps — a zero line is
+  // dropped, 1.5 is rounded down, 500 is capped at 99 — so the shopper's bag silently became a
+  // different bag and the order said nothing about it. The refusal names the line.
+  for (const line of lines) {
+    if (!Number.isInteger(line.qty) || line.qty < 1 || line.qty > 99) {
+      return fail(
+        422,
+        "quantity_out_of_range",
+        `الكمية لازم تكون عدد صحيح من 1 لـ99 — السطر فيه ${Number.isFinite(line.qty) ? line.qty : "قيمة مش رقم"}.`,
+      );
+    }
+  }
+
   const rows = await sb
     .from("store_products")
     .select("id,name,price,sale_price,displayed_price,active,stock")
