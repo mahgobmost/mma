@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
   const rows = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,stock")
+    .select("id,name,price,sale_price,displayed_price")
     .in("id", lines.map((line) => line.productId))
     .eq("workspace_id", store.workspace_id);
   if (rows.error) return fail(400, "product_read_failed", rows.error.message);
@@ -164,53 +164,6 @@ export async function POST(request: Request) {
     const variant = (variantsByProduct[line.productId] ?? []).find((item) => item.id === line.variantId);
     return variant ? variant.stock !== null : false;
   });
-  // A product with no options carries its own count now. The same rule as a variant: the guard lives in
-  // the update, so the last piece cannot be sold twice, and an untracked product (stock null) is left
-  // exactly as it was.
-  const simpleTracked = pricing.lines.filter((line) => {
-    if (line.variantId) return false;
-    const row = ((rows.data ?? []) as Array<{ id: string; stock?: number | null }>).find((item) => item.id === line.productId);
-    return row ? row.stock !== null && row.stock !== undefined : false;
-  });
-  if (simpleTracked.length && id) {
-    const takenSimple = await Promise.all(
-      simpleTracked.map(async (line) => {
-        const row = ((rows.data ?? []) as Array<{ id: string; stock?: number | null }>).find((item) => item.id === line.productId);
-        const current = row?.stock ?? 0;
-        const result = await sb
-          .from("store_products")
-          .update({ stock: current - line.qty })
-          .eq("id", line.productId)
-          .eq("workspace_id", store.workspace_id)
-          .gte("stock", line.qty)
-          .select("id");
-        return { line, ok: !result.error && ((result.data ?? []) as unknown[]).length > 0 };
-      }),
-    );
-    const lostSimple = takenSimple.find((item) => !item.ok);
-    if (lostSimple) {
-      await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
-      return fail(409, "sold_out", `${lostSimple.line.name}: العدد خلص قبل ما الأوردر يتسجل — الأوردر اتلغى.`);
-    }
-    const movedSimple = takenSimple.filter((item) => item.ok);
-    if (movedSimple.length) {
-      try {
-        await sb.from("store_stock_moves").insert(
-          movedSimple.map((item) => ({
-            workspace_id: store.workspace_id,
-            product_id: item.line.productId,
-            variant_id: null,
-            delta: -item.line.qty,
-            reason: "order",
-            order_id: id,
-          })),
-        );
-      } catch {
-        /* the count is right; the ledger can catch up */
-      }
-    }
-  }
-
   if (tracked.length && id) {
     const taken = await Promise.all(
       tracked.map(async (line) => {
@@ -225,26 +178,6 @@ export async function POST(request: Request) {
         return { line, ok: !result.error && ((result.data ?? []) as unknown[]).length > 0, error: result.error?.message ?? null };
       }),
     );
-    // The ledger entry for every piece that left: the count above is the answer, this is the reason.
-    // A failed ledger write does not fail the order — the customer already paid attention and the stock
-    // is already correct — but it is logged rather than silently dropped.
-    const moved = taken.filter((item) => item.ok && item.line.variantId);
-    if (moved.length && id) {
-      try {
-        await sb.from("store_stock_moves").insert(
-          moved.map((item) => ({
-            workspace_id: store.workspace_id,
-            product_id: item.line.productId,
-            variant_id: item.line.variantId,
-            delta: -item.line.qty,
-            reason: "order",
-            order_id: id,
-          })),
-        );
-      } catch {
-        /* the count is already right; a missing ledger row must not cancel a paid order */
-      }
-    }
     const lost = taken.find((item) => !item.ok);
     if (lost) {
       await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
