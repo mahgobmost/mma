@@ -8,11 +8,14 @@ import { Shell } from "@/components/shell";
 import { Badge, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics";
-import { storeReport } from "@/lib/bi/store";
+import { storeReport, type StoreLine } from "@/lib/bi/store";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
 import { inputLabel } from "@/lib/ui/bi-labels";
+
+/** How many order lines the product card reads in one go. Hitting the ceiling is reported, not hidden. */
+const LINES_MAX = 5000;
 import { money } from "@/lib/money/format";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
@@ -80,6 +83,9 @@ function show(metric: Metric): string {
 function BiPage() {
   const [projectId, setProjectId] = useState("");
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  // The order lines: the only place that knows which product an order was for and at what price.
+  const [lines, setLines] = useState<StoreLine[]>([]);
+  const [linesCapped, setLinesCapped] = useState(false);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
   const [campaigns, setCampaigns] = useState<Record<string, unknown>[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +96,7 @@ function BiPage() {
     setProjectId(id);
     const sb = supabase();
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const [orderRows, brain] = await Promise.all([
+    const [orderRows, brain, lineRows] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,phone,status,total,governorate,created_at,ship_attempts,bundle")
@@ -100,10 +106,21 @@ function BiPage() {
       id
         ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).in("section_key", ["products", "campaigns"]).limit(100)
         : Promise.resolve({ data: [], error: null }),
+      // The lines behind the same window. A database without the table (or a read that fails) is not a
+      // page error: the product card then says «مش محسوب» instead of printing a number it cannot support.
+      sb
+        .from("landing_order_items")
+        .select("order_id,product_id,name,qty,unit_price")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(LINES_MAX),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
     setOrders((orderRows.data ?? []) as OrderRow[]);
+    const lineData = (lineRows.data ?? []) as StoreLine[];
+    setLines(lineData);
+    setLinesCapped(lineData.length >= LINES_MAX);
     const brainRows = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []);
     setProducts(rows(brainRows.find((row) => row.field_key === "products")?.value));
     setCampaigns(rows(brainRows.find((row) => row.field_key === "campaigns")?.value));
@@ -141,7 +158,23 @@ function BiPage() {
   // The shop's own numbers come from the same rows, so the screen is useful before a single campaign
   // row exists. Campaign numbers stay «مش مقاس» because the source really is missing — the shop's
   // numbers never are.
-  const shop = useMemo(() => storeReport(orders.map((order) => ({ phone: order.phone, status: order.status, total: order.total, created_at: order.created_at, bundle: order.bundle ?? null })), new Date()), [orders]);
+  const shop = useMemo(
+    () =>
+      storeReport(
+        orders.map((order) => ({
+          id: order.id,
+          phone: order.phone,
+          status: order.status,
+          total: order.total,
+          created_at: order.created_at,
+          bundle: order.bundle ?? null,
+        })),
+        new Date(),
+        lines,
+        linesCapped,
+      ),
+    [orders, lines, linesCapped],
+  );
 
   const groups = byArea(metrics);
   const gaps = unmeasured(metrics);
@@ -193,7 +226,13 @@ function BiPage() {
                   <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />
                   <Line label="آخر 7 أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر 7 أيام وإيرادها" />
                   <Line label="آخر 30 يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر 30 يوم وإيرادها" />
-                  <Line label="أفضل منتج" value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش مقاس — مفيش أوردر بمنتج"} formula="المنتج اللي جاب أكتر إيراد (مش أكتر عدد أوردرات)" />
+                  {/* The card used to read «المنتج اللي جاب أكتر إيراد» while adding whole order totals
+                      up by the first name in the order's sentence. It now says what it computes. */}
+                  <Line
+                    label="أفضل منتج"
+                    value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش محسوب — مفيش سطر بسعر"}
+                    formula={`كمية × سعر الوحدة من صفوف المنتج نفسه — من غير شحن ومن غير إجمالي الأوردر · ${shop.products.ordersWithLines} أوردر بصفوف${shop.products.ordersWithoutLines ? ` · ${shop.products.ordersWithoutLines} من غير صفوف مش محسوبين` : ""}${shop.products.linesWithoutPrice ? ` · ${shop.products.linesWithoutPrice} سطر من غير سعر` : ""}${shop.products.capped ? " · أول 5000 سطر" : ""}`}
+                  />
                 </div>
               </Card>
 

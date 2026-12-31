@@ -25,13 +25,16 @@ const READERS = [
   "app/customers/page.tsx",
   "app/customers/[phone]/page.tsx",
   "lib/cod/engine.ts",
+  // /bi used to keep the fifth copy of «ملغي» (cancelled + returned, no shipment_returned), which is
+  // why a parcel that came back from shipping was revenue on that screen and a loss on every other.
+  "lib/bi/store.ts",
 ];
 
 describe("every screen takes «اتحصّل» and «ملغي» from one place", () => {
   for (const path of READERS) {
     it(`${path} asks lib/cod/revenue`, () => {
       const text = source(path);
-      expect(text).toMatch(/from "@\/lib\/cod\/revenue"|from "\.\/(revenue|\.\.\/cod\/revenue)"|from "\.\.\/\.\.\/\.\.\/\.\.\/lib\/cod\/revenue"/);
+      expect(text).toMatch(/from "(?:@\/lib\/cod\/revenue|(?:\.\.?\/)+(?:lib\/)?(?:cod\/)?revenue)"/);
       expect(text).toMatch(/isLostStatus|isCollectedStatus|splitMoney|collectedRevenue|collectedAmountOf|moneyWhereOf/);
     });
 

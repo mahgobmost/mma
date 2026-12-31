@@ -5,17 +5,50 @@
 // answers only campaign questions reads as «مش مقاس» everywhere. These numbers come from landing_orders
 // alone: how many orders, how much money, what an average order is worth, who came back, and which
 // product carries the shop. A cancelled order is counted as an order and never as money.
-import { normalizeStatus } from "../cod/lifecycle";
+//
+// «أفضل منتج» is the one number here that needs a second table, and it used to fake it: the product's
+// revenue was read out of the order's own sentence (`bundle`), and the whole order total — shipping,
+// other products, the lot — was added to whichever product name came first. That number could not be
+// reproduced from the database, because it was not a product's revenue; it was «orders whose line
+// started with this name». It is now what it says: the product's own lines, quantity × the price it was
+// sold at, with no shipping and no order total anywhere in it.
+
+import { isLostStatus } from "../cod/revenue";
 
 export type StoreOrder = {
+  id: string;
   phone: string | null;
   status: string;
   total: number | null;
   created_at: string;
+  /** The order's own sentence. Kept on the row; no money is read out of it any more. */
   bundle?: string | null;
 };
 
+/** One line of an order: which product, how many, and the price it was sold at. */
+export type StoreLine = {
+  order_id: string;
+  product_id: string | null;
+  name: string | null;
+  qty: number;
+  unit_price: number | null;
+};
+
 export type StoreWindow = { orders: number; revenue: number };
+
+export type ProductRevenue = { key: string; name: string; orders: number; units: number; revenue: number };
+
+/** How much of the window the product card could see. A partial answer says so instead of looking whole. */
+export type ProductCoverage = {
+  /** Orders with at least one line row. */
+  ordersWithLines: number;
+  /** Orders with no line rows at all: nothing can be attributed to a product for them. */
+  ordersWithoutLines: number;
+  /** Lines whose unit price was never recorded: they carry no revenue and are named, not counted as zero. */
+  linesWithoutPrice: number;
+  /** True when the read hit its row ceiling, so the product figure is a floor rather than a total. */
+  capped: boolean;
+};
 
 export type StoreNumbers = {
   placed: number;
@@ -27,15 +60,12 @@ export type StoreNumbers = {
   repeatCustomers: number;
   last7: StoreWindow;
   last30: StoreWindow;
-  topProduct: { name: string; orders: number; revenue: number } | null;
+  /** The product whose own lines brought the most money. Null when no line carries a price. */
+  topProduct: ProductRevenue | null;
+  products: ProductCoverage;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
-
-function isCancelled(status: string): boolean {
-  const normal = normalizeStatus(status);
-  return normal === "cancelled" || normal === "returned";
-}
 
 function within(orders: StoreOrder[], now: Date, days: number): StoreOrder[] {
   const since = now.getTime() - days * DAY;
@@ -46,21 +76,75 @@ function within(orders: StoreOrder[], now: Date, days: number): StoreOrder[] {
 }
 
 function windowOf(orders: StoreOrder[]): StoreWindow {
-  const live = orders.filter((order) => !isCancelled(order.status));
+  const live = orders.filter((order) => !isLostStatus(order.status));
   return { orders: orders.length, revenue: live.reduce((sum, order) => sum + (order.total ?? 0), 0) };
 }
 
-/** An order's line reads «اسم المنتج × ٢ · كود EID10» — the product is the part before the ×. */
-export function productName(bundle: string | null | undefined): string {
-  // The quantity follows a ×, and a coupon rides after «· كود» — everything else is the product's own
-  // name, including the «·» a merchant uses inside it («بروتين واي — ٢ كجم · شوكولاتة»).
-  const line = (bundle ?? "").split("×")[0] ?? "";
-  return line.replace(/·\s*كود.*$/, "").trim();
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
-export function storeReport(orders: StoreOrder[], now: Date): StoreNumbers {
-  const cancelled = orders.filter((order) => isCancelled(order.status)).length;
-  const live = orders.filter((order) => !isCancelled(order.status));
+/**
+ * Every product's own revenue, from its own lines.
+ *
+ * A line belongs to the product it names, at the price it was sold at: an order of two products gives
+ * each one its line, and neither gets the shipping. A lost order's lines are left out for the same
+ * reason its money is: the parcel came back, nothing was sold.
+ */
+export function productRevenue(
+  orders: StoreOrder[],
+  lines: StoreLine[],
+  capped = false,
+): { ranked: ProductRevenue[]; coverage: ProductCoverage } {
+  const live = new Map(orders.filter((order) => !isLostStatus(order.status)).map((order) => [order.id, order]));
+  const groups = new Map<string, { name: string; orders: Set<string>; units: number; revenue: number }>();
+  const withLines = new Set<string>();
+  let linesWithoutPrice = 0;
+
+  for (const line of lines) {
+    // A line whose order is not in this window (or is lost) is not this window's sale.
+    if (!live.has(line.order_id)) continue;
+    withLines.add(line.order_id);
+    const price = typeof line.unit_price === "number" && Number.isFinite(line.unit_price) ? line.unit_price : null;
+    if (price === null) {
+      linesWithoutPrice += 1;
+      continue;
+    }
+    const qty = typeof line.qty === "number" && Number.isFinite(line.qty) ? line.qty : 0;
+    const name = (line.name ?? "").trim();
+    const key = line.product_id ?? `name:${name || "—"}`;
+    const current = groups.get(key) ?? { name: name || "منتج من غير اسم", orders: new Set<string>(), units: 0, revenue: 0 };
+    current.orders.add(line.order_id);
+    current.units += qty;
+    current.revenue += qty * price;
+    groups.set(key, current);
+  }
+
+  const ranked = [...groups.entries()]
+    .map(([key, group]) => ({
+      key,
+      name: group.name,
+      orders: group.orders.size,
+      units: group.units,
+      revenue: round2(group.revenue),
+    }))
+    .filter((product) => product.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
+
+  return {
+    ranked,
+    coverage: {
+      ordersWithLines: withLines.size,
+      ordersWithoutLines: Math.max(0, live.size - withLines.size),
+      linesWithoutPrice,
+      capped,
+    },
+  };
+}
+
+export function storeReport(orders: StoreOrder[], now: Date, lines: StoreLine[] = [], linesCapped = false): StoreNumbers {
+  const cancelled = orders.filter((order) => isLostStatus(order.status)).length;
+  const live = orders.filter((order) => !isLostStatus(order.status));
   const revenue = live.reduce((sum, order) => sum + (order.total ?? 0), 0);
   const priced = live.filter((order) => order.total !== null);
 
@@ -71,16 +155,7 @@ export function storeReport(orders: StoreOrder[], now: Date): StoreNumbers {
     perPhone.set(phone, (perPhone.get(phone) ?? 0) + 1);
   });
 
-  // A product is «best» by the money it brought, not by how often it was ordered: three cheap orders
-  // are not better than one that pays the rent.
-  const perProduct = new Map<string, { orders: number; revenue: number }>();
-  live.forEach((order) => {
-    const name = productName(order.bundle);
-    if (!name) return;
-    const current = perProduct.get(name) ?? { orders: 0, revenue: 0 };
-    perProduct.set(name, { orders: current.orders + 1, revenue: current.revenue + (order.total ?? 0) });
-  });
-  const top = [...perProduct.entries()].sort((a, b) => b[1].revenue - a[1].revenue)[0];
+  const products = productRevenue(orders, lines, linesCapped);
 
   return {
     placed: orders.length,
@@ -92,6 +167,8 @@ export function storeReport(orders: StoreOrder[], now: Date): StoreNumbers {
     repeatCustomers: [...perPhone.values()].filter((count) => count > 1).length,
     last7: windowOf(within(orders, now, 7)),
     last30: windowOf(within(orders, now, 30)),
-    topProduct: top ? { name: top[0], orders: top[1].orders, revenue: top[1].revenue } : null,
+    // No priced line is not «zero revenue»: it is «not measured», and the card says so.
+    topProduct: products.ranked[0] ?? null,
+    products: products.coverage,
   };
 }
