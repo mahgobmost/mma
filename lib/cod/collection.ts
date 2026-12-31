@@ -90,7 +90,15 @@ export function assumedCollected(total: number | null): number | null {
  * «في انتظار الدفع» about an order she had already been paid for. Zero collected is not a payment, and a
  * state the caller asked for explicitly always wins over this rule.
  */
-export function paymentAfterCollection(amount: number, requested: string | null | undefined): "paid" | null {
+export function paymentAfterCollection(
+  amount: number,
+  requested: string | null | undefined,
+  current?: string | null,
+): "paid" | null {
   if (requested) return null;
+  // The cash is not the state. Recording a collection on an order whose money already went back read as
+  // «تم الدفع» on every list and in the CSV, so the same order was collected and refunded in one report —
+  // money counted twice. A refunded order stays refunded whatever is written in `cod_collected`.
+  if ((current ?? "").trim() === "refunded") return null;
   return amount > 0 ? "paid" : null;
 }

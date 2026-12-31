@@ -48,9 +48,9 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id,total").eq("id", orderId).maybeSingle();
+  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id,total,payment_status").eq("id", orderId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanWriteError(read.error) }, { status: 400 });
-  const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null; total: number | null } | null;
+  const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null; total: number | null; payment_status: string | null } | null;
   if (!current) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
   }
@@ -96,7 +96,9 @@ export async function POST(request: Request) {
     patch.cod_collected = collected.amount;
     // The cash and the flag are one fact: writing the collected amount without moving `payment_status`
     // left every list saying «في انتظار الدفع» about an order the courier had already settled.
-    const payment = paymentAfterCollection(collected.amount, requestedPayment);
+    // The order's own state is passed in: a refund is a fact about the money, and writing the cash that
+    // came in before it must not overwrite it.
+    const payment = paymentAfterCollection(collected.amount, requestedPayment, current.payment_status);
     if (payment) patch.payment_status = payment;
   }
 

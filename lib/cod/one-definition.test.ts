@@ -148,3 +148,22 @@ describe("«الستوك بيتحرك منين» is written once", () => {
     expect(source("app/inventory/levels.ts")).toMatch(/export \* from "@\/lib\/inventory\/levels"/);
   });
 });
+
+describe("التحصيل مش حالة دفع", () => {
+  it("أوردر مردود بيفضل مردود لو اتسجل عليه تحصيل", async () => {
+    // 22:51:05: كتابة «المبلغ المحصّل» على أوردر مردود قلبت الحالة لـ«تم الدفع»، والليستة والـCSV
+    // رجعوا يعدّوا الفلوس محصّلة والعميل استلمها — مرتين في نفس التقرير.
+    const { paymentAfterCollection } = await import("./collection");
+    expect(paymentAfterCollection(399, null, "refunded")).toBeNull();
+    expect(paymentAfterCollection(399, null, "paid")).toBe("paid");
+    expect(paymentAfterCollection(0, null, "unpaid")).toBeNull();
+    // اللي بيطلب الحالة صراحةً بيفضل هو اللي بيحددها.
+    expect(paymentAfterCollection(399, "unpaid", "refunded")).toBeNull();
+  });
+
+  it("الراوت بيقرا الحالة الحالية قبل ما يكتب التحصيل", () => {
+    const route = readFileSync(join(process.cwd(), "app/api/orders/status/route.ts"), "utf8");
+    expect(route).toContain("paymentAfterCollection(collected.amount, requestedPayment, current.payment_status)");
+    expect(route).toContain("total,payment_status");
+  });
+});
