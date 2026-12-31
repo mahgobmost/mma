@@ -94,7 +94,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, action, blocked: true, phone, cancelledOrder: false, deletedOrder: false });
   }
 
-  const remove = await sb.from("blocked_phones").delete().eq("workspace_id", order.workspace_id).eq("phone", phone);
+  const remove = await sb
+    .from("blocked_phones")
+    .delete()
+    .eq("workspace_id", order.workspace_id)
+    .eq("phone", phone)
+    .select("phone");
   if (remove.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: remove.error.message }, { status: 400 });
+  if (!remove.data || remove.data.length === 0) {
+    // Nothing was deleted. Either the number was not blocked — which is the end state this answer
+    // promises — or the delete was refused. Read the row back so the answer is about the database.
+    const still = await sb.from("blocked_phones").select("phone").eq("workspace_id", order.workspace_id).eq("phone", phone).maybeSingle();
+    if (still.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: still.error.message }, { status: 400 });
+    if (still.data) {
+      return NextResponse.json({ ok: false, code: "unblock_refused", message: "الحظر لسه على الرقم — مش من حقك تشيله." }, { status: 403 });
+    }
+  }
   return NextResponse.json({ ok: true, action, blocked: false, phone, cancelledOrder: false, deletedOrder: false });
 }

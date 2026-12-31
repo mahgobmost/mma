@@ -298,12 +298,19 @@ function OrderPage() {
     setNote("");
     try {
       const { supabase } = await import("@/lib/supabase");
-      const { error: writeError } = await supabase()
+      // The row has to come back for «اتحفظت» to be true: an update that matched nothing answers with
+      // no error, and the note would sit on the screen over a database that never got it.
+      const { data: wrote, error: writeError } = await supabase()
         .from("landing_orders")
         .update({ notes: draft, notes_shared: share })
-        .eq("id", order.id);
+        .eq("id", order.id)
+        .select("id");
       if (writeError) {
         setNote(writeError.message);
+        return;
+      }
+      if (!wrote || wrote.length === 0) {
+        setNote("الملاحظة مااتحفظتش — يمكن مش من حقك تعدّل الأوردر ده. جرّب تحدّث الصفحة.");
         return;
       }
       setOrder({ ...order, notes: draft, notes_shared: share });

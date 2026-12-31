@@ -133,8 +133,17 @@ export default function PurchasesPage() {
         }
         setNote(`اتسجل وصول ${countOf(po)} قطعة، ورجعت للمخزون.`);
       } else {
-        const { error: failure } = await sb.from("purchase_orders").update({ status: action }).eq("id", po.id);
+        // A write that matched no row answers with no error and no data. Without this check the screen
+        // said «الطلب بقى في الطريق» over a row that never moved — the row is what has to come back.
+        const { data: wrote, error: failure } = await sb
+          .from("purchase_orders")
+          .update({ status: action })
+          .eq("id", po.id)
+          .select("id,status");
         if (failure) throw new Error(humanWriteError(failure));
+        if (!wrote || wrote.length === 0) {
+          throw new Error("الطلب مااتغيرش — يمكن مش من حقك تعدّله، أو اتشال من مكان تاني. حدّث الصفحة وجرّب تاني.");
+        }
         setNote(action === "ordered" ? "الطلب بقى «في الطريق»." : "الطلب اتلغى.");
       }
       await load();
@@ -158,8 +167,13 @@ export default function PurchasesPage() {
       if (po.status === "received") {
         throw new Error("الأمر ده اتستلم والمخزون اتحرك بسببه — مينفعش يتمسح. سيب أثر الاستلام.");
       }
-      const { error: failure } = await supabase().from("purchase_orders").delete().eq("id", po.id).select("id");
+      const { data: gone, error: failure } = await supabase().from("purchase_orders").delete().eq("id", po.id).select("id");
       if (failure) throw new Error(humanWriteError(failure));
+      // `select` says what the delete actually took. An empty answer is a delete that removed nothing,
+      // and «اتشال» over a row that is still there is the screen lying about the database.
+      if (!gone || gone.length === 0) {
+        throw new Error("أمر الشراء متمسحش — يمكن مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة.");
+      }
       setNote("أمر الشراء اتشال.");
       await load();
     } catch (caught) {
