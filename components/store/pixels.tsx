@@ -1,13 +1,18 @@
 // The merchant's own ad pixels, and nothing else.
 //
 // A pixel is a third-party script running on a page where a customer types a phone number, so the rule
-// here is narrow: two known providers, and an id that already passed the provider's own shape check on
+// here is narrow: four known providers, and an id that already passed the provider's own shape check on
 // the server. Nothing the merchant typed reaches this component raw, and nothing is injected twice.
+//
+// Google arrives two ways and both are here: a GA4 measurement id (`G-…`) loads gtag.js and configures it,
+// and a tag manager container (`GTM-…`) loads the container, which then loads whatever the merchant put
+// inside it. A shop with neither measures nothing — which the settings screen says out loud instead of
+// leaving her to wonder.
 import Script from "next/script";
 import type { Pixels } from "../../lib/store/pixels";
 
 export function StorePixels({ pixels }: { pixels: Pixels }) {
-  if (!pixels.meta && !pixels.tiktok) return null;
+  if (!pixels.meta && !pixels.tiktok && !pixels.gtag && !pixels.gtm) return null;
   return (
     <>
       {pixels.meta ? (
@@ -22,6 +27,30 @@ export function StorePixels({ pixels }: { pixels: Pixels }) {
         <Script id="tiktok-flush" strategy="afterInteractive">
           {`(function(){var t=window.ttq;var q=window.__mmaTtqQueue||[];window.__mmaTtqQueue=[];if(!t||!t.track)return;for(var i=0;i<q.length;i++){try{t.track(q[i][0],q[i][1])}catch(e){}}})();`}
         </Script>
+      ) : null}
+      {pixels.gtag ? (
+        <Script id="gtag-src" strategy="afterInteractive" src={`https://www.googletagmanager.com/gtag/js?id=${pixels.gtag}`} />
+      ) : null}
+      {pixels.gtag ? (
+        <Script id="gtag-init" strategy="afterInteractive">
+          {`window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${pixels.gtag}');`}
+        </Script>
+      ) : null}
+      {pixels.gtm ? (
+        <Script id="gtm-src" strategy="afterInteractive">
+          {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${pixels.gtm}');`}
+        </Script>
+      ) : null}
+      {pixels.gtm ? (
+        <noscript>
+          <iframe
+            src={`https://www.googletagmanager.com/ns.html?id=${pixels.gtm}`}
+            height="0"
+            width="0"
+            style={{ display: "none", visibility: "hidden" }}
+            title="حاوية جوجل تاج مانجر"
+          />
+        </noscript>
       ) : null}
     </>
   );

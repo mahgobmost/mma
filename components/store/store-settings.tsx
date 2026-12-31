@@ -10,7 +10,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } fro
 import { supabase } from "@/lib/supabase";
 import { Card, Input, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
+import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
 
 /** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
@@ -25,6 +25,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   const [body, setBody] = useState<Record<string, unknown> | null>(null);
   const [meta, setMeta] = useState("");
   const [tiktok, setTiktok] = useState("");
+  const [gtag, setGtag] = useState("");
+  const [gtm, setGtm] = useState("");
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [state, setState] = useState<"loading" | "ready" | "none" | "error">("loading");
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -36,6 +38,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     setBody((row.body as Record<string, unknown>) ?? null);
     setMeta(options.pixels.meta ?? "");
     setTiktok(options.pixels.tiktok ?? "");
+    setGtag(options.pixels.gtag ?? "");
+    setGtm(options.pixels.gtm ?? "");
     setCurrency(options.currency);
     setState("ready");
   }, []);
@@ -94,6 +98,14 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     if (tiktokValue && !isValidTikTokPixel(tiktokValue)) {
       return "بيكسل تيك توك 20 حرف/رقم إنجليزي كبير — زي اللي في إعدادات الإعلانات في تيك توك.";
     }
+    const gtagValue = gtag.trim().toUpperCase();
+    if (gtagValue && !isValidGtag(gtagValue)) {
+      return "معرّف جوجل بيبدأ بحرف G وشَرطة، وبعده 6 إلى 10 حروف أو أرقام. رقم الملكية اللي في جوجل أناليتكس مش هو ده.";
+    }
+    const gtmValue = gtm.trim().toUpperCase();
+    if (gtmValue && !isValidGtm(gtmValue)) {
+      return "حاوية تاج مانجر بتبدأ بحروف جي تي إم وشَرطة، وبعدها 5 إلى 8 حروف أو أرقام.";
+    }
     if (!isValidCurrency(currency)) return "اختاري عملة المتجر من القايمة.";
     try {
       // One write, through the server: the route merges the two values into the row the database already
@@ -108,7 +120,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           pageId,
-          pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}) },
+          pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) },
           currency,
         }),
       });
@@ -117,7 +129,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
         return answer.message ?? "إعدادات المتجر ماتحفظتش — جرّبي تاني.";
       }
       // What the database holds, not what was typed: the route reads the row back and answers with it.
-      const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}) }, currency }).options;
+      const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency }).options;
       setBody({ ...(body ?? {}), options: saved });
       return null;
     } catch (caught) {
@@ -167,6 +179,13 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           ) : null}
           <Input label="بيكسل ميتا" value={meta} onChange={setMeta} placeholder="123456789012345" help="الرقم اللي في إعدادات الإعلانات في ميتا — 15 أو 16 رقم." />
           <Input label="بيكسل تيك توك" value={tiktok} onChange={setTiktok} placeholder="CABCDEFGHIJKLMNOPQRS" help="الـID اللي في إعدادات الإعلانات في تيك توك — 20 حرف." />
+          <Input label="معرّف جوجل (GA4)" value={gtag} onChange={setGtag} placeholder="G-" help="معرّف القياس اللي في جوجل أناليتكس، في «تدفّقات البيانات» — بيبدأ بحرف G وشَرطة." />
+          <Input label="حاوية تاج مانجر" value={gtm} onChange={setGtm} placeholder="GTM-" help="معرّف الحاوية اللي في تاج مانجر — بيبدأ بحروف GTM وشَرطة." />
+          {!meta.trim() && !tiktok.trim() && !gtag.trim() && !gtm.trim() ? (
+            <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--danger-text, #b42318)" }}>
+              مفيش بيكسل متسجل على المتجر ده — الزيارات والأوردرات مش بتتحسب على ميتا ولا جوجل ولا تيك توك.
+            </p>
+          ) : null}
           <Select label="عملة المتجر" value={currency} onChange={setCurrency} options={CURRENCIES.map((row) => ({ value: row.code, label: `${row.label} (${row.code})` }))} help="البيكسل بيبعت القيمة بالعملة دي." />
           <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
             الحقول دي بتتحفظ مع زرار «حفظ الإعدادات» اللي فوق — مفيش زرار تاني للسطور دي.
