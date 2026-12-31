@@ -152,6 +152,9 @@ export async function POST(request: Request) {
       // a refusal the customer can read.
       workspace_id: store.workspace_id,
       landing_id: store.id,
+      // The product row the line was bought from. The stock trigger reads it when the line has no
+      // variant: without it a product sold without options never loses a piece.
+      product_id: row.id,
       name,
       phone,
       governorate,

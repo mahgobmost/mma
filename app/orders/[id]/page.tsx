@@ -30,6 +30,7 @@ import {
 import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type BlockAction, type CustomerFlags } from "@/lib/orders/blocklist";
 import { OrderConfirmEmail } from "@/components/order-confirm-email";
 import { OrderWhatsapp } from "@/components/order-whatsapp";
+import { OrderShipping } from "@/components/order-shipping";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, EmptyState, PageHeader } from "@/components/ui/kit";
@@ -491,6 +492,27 @@ function OrderPage() {
                   </section>
 
                   <OrderConfirmEmail orderId={order.id} email={(order as { email?: string | null }).email ?? null} />
+
+                  <OrderShipping
+                    orderId={order.id}
+                    phone={order.phone}
+                    orderNo={order.order_no}
+                    waybillNo={order.waybill_no}
+                    courier={order.courier}
+                    createdAt={order.created_at}
+                    onSaved={(saved) =>
+                      setOrder((current) =>
+                        current
+                          ? {
+                              ...current,
+                              waybill_no: saved.waybillNo ?? current.waybill_no,
+                              courier: saved.courier ?? current.courier,
+                              status: saved.status || current.status,
+                            }
+                          : current,
+                      )
+                    }
+                  />
 
                   <OrderWhatsapp
                     phone={order.phone}
