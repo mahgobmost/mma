@@ -25,7 +25,7 @@ import { ProductImage } from "../../../components/store/product-image";
 import { Shelf } from "../../../components/store/shelf";
 import { ReviewsCarousel } from "../../../components/store/reviews-carousel";
 import { QuickAdd } from "../../../components/store/quick-add";
-import { NO_REVIEWS_LINE, allFree, cheapestRate, shippingPlaces, storeFaqs, storeFeatures } from "../../../lib/store/sections";
+import { NO_REVIEWS_LINE, allFree, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -74,9 +74,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const heroEyebrow = heroWritten.eyebrow ?? "New season";
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
-  const places = shippingPlaces(shipping);
   const free = allFree(shipping);
-  const cheapest = cheapestRate(shipping);
   // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
   // uses its own voice, and never a count of products or governorates.
   const heroLine = heroWritten.line ?? "Clean formulas, made for Egyptian skin.";
@@ -87,13 +85,19 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const viewAllHref = firstGroup ? storePath(slug, `collection/${encodeURIComponent(firstGroup)}`) : storePath(slug);
 
   // The editorial block: one wide picture with one line on it. The merchant writes it in
-  // options.editorial {image, title, line}; without it, the shop's own second product photo carries it.
+  // options.editorial {image, title, line}; without an image, the shop's own second product photo
+  // carries it. It used to be built here and rendered nowhere, so a merchant who wrote a picture and
+  // a line saw neither. It renders only when she wrote one of the three: a shop that never wrote one
+  // keeps its plain shelf, and no banner is invented for it.
   const writtenEditorial = (store.body?.options as { editorial?: { image?: unknown; title?: unknown; line?: unknown } } | undefined)?.editorial;
+  const wroteEditorial = [writtenEditorial?.image, writtenEditorial?.title, writtenEditorial?.line].some(
+    (value) => typeof value === "string" && value.trim() !== "",
+  );
   const secondRow = rows[1] ?? null;
   const editorialImage = typeof writtenEditorial?.image === "string" && writtenEditorial.image.trim()
     ? writtenEditorial.image.trim()
     : secondRow?.image_url ?? null;
-  const editorial = editorialImage
+  const editorial = wroteEditorial && editorialImage
     ? {
         image: editorialImage,
         title: typeof writtenEditorial?.title === "string" && writtenEditorial.title.trim()
@@ -151,6 +155,28 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             wants to lead with, then the two rooms of the shop, then the whole shelf. Every title here
             is one a cash-on-delivery shop can stand behind — «الأكتر طلبًا» is her choice, not a sales
             figure, and no count is printed anywhere. */}
+        {/* The merchant's own wide picture, with her own line on it. Above the shelf because that is
+            where she put it in her page: the first thing a shopper reads after the banner. */}
+        {editorial ? (
+          <section style={{ padding: sectionPad(true) }}>
+            <div style={{ position: "relative", overflow: "hidden", borderRadius: 2 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={editorial.image}
+                alt={editorial.title}
+                loading="lazy"
+                decoding="async"
+                style={{ width: "100%", height: "clamp(240px, 34vw, 420px)", objectFit: "cover", objectPosition: "center", display: "block" }}
+              />
+              <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,.58), rgba(0,0,0,.14) 55%, rgba(0,0,0,0))" }} />
+              <div style={{ position: "absolute", insetInline: 24, bottom: 24, color: "#fff", display: "grid", gap: 6 }}>
+                <span style={{ fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 3vw, 30px)", fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{editorial.title}</span>
+                {editorial.line ? <span style={{ fontSize: 15, lineHeight: 1.6, maxWidth: "48ch" }}>{editorial.line}</span> : null}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
         <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
         <Shelf title="الأكتر طلبًا" items={rows.slice(4, 8)} slug={slug} theme={theme} />
 
