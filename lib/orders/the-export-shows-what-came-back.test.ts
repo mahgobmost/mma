@@ -23,9 +23,9 @@ describe("تصدير الأوردرات", () => {
     expect(fn).toContain('.in("order_id"');
   });
 
-  it("حالة الدفع بتحسب الصافي، مش العمود لوحده", () => {
-    expect(fn).toContain("مردود للعميل");
-    expect(fn).toContain("مردود جزئيًا");
+  it("حالة الدفع بتحسب الصافي، بدالة واحدة مش بنص مكتوب في الشاشة", () => {
+    // التسميات مكانها `paymentStateWithRefunds` — التصدير بيسألها بدل ما يكتب نسخة تانية من القاعدة.
+    expect(fn).toContain("paymentStateWithRefunds(");
     expect(fn).toContain("roundMoney(total - refunded)");
   });
 

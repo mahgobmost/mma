@@ -24,8 +24,9 @@ describe("الفلوس اللي رجعت بتتقال في كل شاشة", () =>
     expect(order).toContain("paymentStateWithRefunds");
   });
 
-  it("حالة الدفع في التصدير بتتحسب بالصافي", () => {
-    expect(list).toContain("مردود جزئيًا");
+  it("حالة الدفع في التصدير بتتحسب بالصافي، بنفس الدالة بتاعة صفحة الأوردر", () => {
+    expect(list).toContain("paymentStateWithRefunds(");
+    expect(order).toContain("paymentStateWithRefunds(");
     expect(list).toContain("roundMoney(total - refunded)");
   });
 });

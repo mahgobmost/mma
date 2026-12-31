@@ -12,8 +12,9 @@ describe("the payment line on an order", () => {
     expect(shown.label).not.toBe(paid.label);
   });
 
-  it("keeps «تم الدفع» for a partial refund — the shop did keep some of it", () => {
-    expect(paymentStateWithRefunds(paid, { refunds: 1, refunded: 100, net: 299 }).label).toBe(paid.label);
+  it("a partial refund says so, and stops claiming the whole payment", () => {
+    // The list already said «مردود جزئيًا» here while this function kept «تم الدفع»: one order, two answers.
+    expect(paymentStateWithRefunds(paid, { refunds: 1, refunded: 100, net: 299 }).label).toBe("مردود جزئيًا");
   });
 
   it("says nothing new when nothing was refunded", () => {

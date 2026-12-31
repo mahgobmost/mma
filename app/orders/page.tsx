@@ -26,6 +26,7 @@ import {
   amountCell,
   orderStateOf,
   paymentStateOf,
+  paymentStateWithRefunds,
   stampParts,
   type Risk,
 } from "@/lib/orders/parity";
@@ -392,8 +393,14 @@ function OrdersDesk() {
       const total = row.total === null || row.total === undefined ? null : Number(row.total);
       const refunded = refunds.get(row.id) ?? 0;
       const net = total === null ? null : roundMoney(total - refunded);
-      const paidLabel = paymentStateOf(row.payment_status).label;
-      const label = total !== null && total > 0 && refunded >= total ? "مردود للعميل" : refunded > 0 ? "مردود جزئيًا" : paidLabel;
+      // One calculation for the money line, the same one the order's own page uses: the export used to keep
+      // its own copy of the rule as string literals, so the file and the screen could disagree about the
+      // same order.
+      const label = paymentStateWithRefunds(paymentStateOf(row.payment_status), {
+        refunds: refunded > 0 ? 1 : 0,
+        refunded,
+        net,
+      }).label;
       return [
         row.order_no ?? "",
         row.name,

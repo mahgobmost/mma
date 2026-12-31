@@ -127,7 +127,15 @@ export function paymentStateWithRefunds(
   money: { refunds: number; refunded: number; net: number | null },
 ): PaymentState {
   if (money.refunds <= 0 || money.refunded <= 0) return base;
-  if (money.net === null || money.net > 0) return base;
+  // Nothing left is a full refund; something left is a partial one, and the shop kept the rest. The list
+  // and the export built their own labels for these two cases — «مردود للعميل» and «مردود جزئيًا» as string
+  // literals in a screen — so one order could read one way in the list and another on its own page.
+  // What was collected is unknown, so how much is left is unknown too: the state stays what the row says
+  // rather than becoming a claim about the difference.
+  if (money.net === null) return base;
+  if (money.net > 0) {
+    return { ...base, key: "refunded_partly", label: "مردود جزئيًا", tone: "#B45309" };
+  }
   return { ...base, key: "refunded_here", label: "مردود للعميل", tone: "#BD1F13" };
 }
 
