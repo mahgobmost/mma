@@ -104,9 +104,12 @@ export type ApiKey = {
 const KEY_PREFIX = "bma_";
 
 /** A key is 32 bytes of randomness in base62, prefixed so a leaked string is recognisable. */
-// `getRandomValues` fills an ArrayBuffer-backed view; the default parameter is typed to say exactly that
-// so a newer TypeScript does not refuse a plain Uint8Array at the call site.
-export function generateKey(random: (bytes: Uint8Array) => void = (bytes) => crypto.getRandomValues(bytes as Uint8Array<ArrayBuffer>)): string {
+// `getRandomValues` fills any typed-array view. Newer TypeScript spells that view as
+// `Uint8Array<ArrayBuffer>`, older versions spell it `Uint8Array` — this binds the function to the plain
+// shape once so the same source compiles against both.
+const fillRandom = crypto.getRandomValues.bind(crypto) as (bytes: Uint8Array) => Uint8Array;
+
+export function generateKey(random: (bytes: Uint8Array) => void = (bytes) => { fillRandom(bytes); }): string {
   const bytes = new Uint8Array(32);
   random(bytes);
   const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
