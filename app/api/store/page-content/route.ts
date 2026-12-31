@@ -11,6 +11,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { POLICY_KEYS } from "../../../../lib/store/policies";
 import { isValidMetaPixel, isValidTikTokPixel } from "../../../../lib/store/pixels";
 import { readSections } from "../../../../lib/store/page-sections";
+import { policyMismatch } from "../../../../lib/store/policy-diff";
 
 export const dynamic = "force-dynamic";
 
@@ -157,6 +158,9 @@ export async function POST(request: Request) {
 
   // The check is on the stored row, not on what was sent.
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  if (verify.error) {
+    return NextResponse.json({ ok: false, code: "verify_failed", message: "الحفظ اتبعت بس مقدرناش نتأكد منه — حدّثي الصفحة وشوفي." }, { status: 400 });
+  }
   const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
   if (!after?.slug) {
     return NextResponse.json({ ok: false, code: "slug_lost", message: "الصفحة فقدت الـslug بعد الكتابة — رجعي التعديل فورًا." }, { status: 409 });
@@ -179,6 +183,9 @@ export async function POST(request: Request) {
           ...["meta", "tiktok"].filter((key) => !nextPixels[key] && storedPixels[key] !== undefined).map((key) => [key, "لم يتشال"] as const),
         ]
       : []),
+    // Policies were read back and never compared: a write the database refused said «اتحفظ» while the
+    // page kept the old sentence.
+    ...policyMismatch(policies, storedPolicies, clearedPolicies).map((key) => [key, "السياسة ماتحفظتش"] as const),
   ];
   if (!sectionsMatch) mismatch.push(["sections", "الترتيب ماتحفظش"] as const);
   if (mismatch.length) {
