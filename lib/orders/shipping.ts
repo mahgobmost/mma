@@ -86,6 +86,52 @@ export async function liveRates(
   return published ?? {};
 }
 
+/**
+ * The shop's two delivery rules — «شحن مجاني فوق» and «رسوم الدفع عند الاستلام» — read the same way the
+ * rates are.
+ *
+ * The rates moved to `shipping_rates` and the storefront reads them live; the two rules stayed behind in
+ * the page body, where the settings screen writes them. With more than one store in a workspace the
+ * screen can only write one page, and every other store keeps reading its own copy — which, for a shop
+ * that never had rules, is no rules at all: free delivery and the cash fee silently vanish from the
+ * order. Nothing here invents a number: a live source is used when the database has one, and the page's
+ * own copy is the fallback for a database that does not (yet).
+ */
+export async function liveShippingRules(
+  reader: {
+    from: (table: string) => any;
+    rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  },
+  workspaceId: string,
+  published?: { freeOver?: number | null; codFee?: number | null } | null,
+): Promise<{ freeOver: number | null; codFee: number | null; source: "rpc" | "table" | "page" }> {
+  const clean = (raw: unknown): { freeOver: number | null; codFee: number | null } => {
+    const value = (raw ?? {}) as { free_over?: unknown; cod_fee?: unknown; freeOver?: unknown; codFee?: unknown };
+    const num = (input: unknown): number | null => {
+      const n = Number(input);
+      return input === null || input === undefined || input === "" || !Number.isFinite(n) || n <= 0 ? null : roundMoney(n);
+    };
+    return { freeOver: num(value.free_over ?? value.freeOver), codFee: num(value.cod_fee ?? value.codFee) };
+  };
+  try {
+    const viaRpc = await reader.rpc?.("store_shipping_rules", { p_ws: workspaceId });
+    if (viaRpc && !viaRpc.error && viaRpc.data) {
+      const row = Array.isArray(viaRpc.data) ? viaRpc.data[0] : viaRpc.data;
+      if (row) return { ...clean(row), source: "rpc" };
+    }
+  } catch {
+    // A database without the function falls through to the table read below.
+  }
+  try {
+    const read = await reader.from("store_shipping_rules").select("free_over,cod_fee").eq("workspace_id", workspaceId).maybeSingle();
+    if (!read.error && read.data) return { ...clean(read.data), source: "table" };
+  } catch {
+    // A reader without the table or the permission falls through to the page's copy.
+  }
+  const page = clean(published);
+  return { ...page, source: "page" };
+}
+
 /** The 27 governorates in page order with their rate, so the form and the settings screen agree. */
 export function shippingRows(rates?: Record<string, number> | null): Array<[string, number]> {
   // Only the governorates that carry a price: a zero written into a published page is read back as free

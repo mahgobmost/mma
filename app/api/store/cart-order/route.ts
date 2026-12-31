@@ -14,7 +14,7 @@ import { readStoreOptions } from "../../../../lib/store/store-options";
 import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
-import { liveRates } from "../../../../lib/orders/shipping";
+import { liveRates, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -134,7 +134,14 @@ export async function POST(request: Request) {
   // against the rate before the rule was applied. It used to be the other way round, so a free-shipping
   // code took the delivery off twice: 300 goods + 50 delivery with a free-shipping code and a 300
   // threshold came to 250 instead of 300, and the shop paid the 50.
-  const rules = shippingRules((store as { body?: { options?: { shippingRules?: unknown } } }).body?.options?.shippingRules);
+  // The rules read the same way the rates do: a live source when the database has one, the page's own
+  // copy when it does not. Reading only the page meant a second store in the workspace charged the rules
+  // of whichever page the settings screen happened to write — or none at all.
+  const rules = await liveShippingRules(
+    sb,
+    store.workspace_id,
+    (store as { body?: { options?: { shippingRules?: { freeOver?: number | null; codFee?: number | null } } } }).body?.options?.shippingRules ?? null,
+  );
   const freeShip = rules.freeOver !== null && rules.freeOver !== undefined && pricing.goods >= rules.freeOver;
   const shipping = freeShip ? 0 : pricing.shipping;
   const fee = rules.codFee ?? 0;

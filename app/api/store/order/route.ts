@@ -14,7 +14,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
-import { liveRates } from "../../../../lib/orders/shipping";
+import { liveRates, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -134,7 +134,8 @@ export async function POST(request: Request) {
   }
 
   const unitPrice = chosen && chosen.price !== null ? chosen.price : shownPrice(row);
-  const rules = shippingRules(store.body?.options?.shippingRules);
+  // Same read as the cart: live source first, the page's copy as the fallback.
+  const rules = await liveShippingRules(sb, store.workspace_id, store.body?.options?.shippingRules ?? null);
   const money = lineTotal(unitPrice, quantity, rates, governorate, rules);
   if (!money.ok) return fail(money.code === "no_rate" ? 422 : 400, money.code, money.message);
 
