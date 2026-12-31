@@ -12,9 +12,10 @@ import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
 import { GOVERNORATES } from "../../lib/orders/governorates";
+import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 
-type Product = { id: string; name: string; price: number | null; image_url: string | null; collection?: string | null };
+type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
 type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
@@ -199,7 +200,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
             {joined.map(({ line, row, variant }) => {
-              const unitPrice = variant?.price ?? row.price;
+              const unitPrice = variant?.price ?? shownPrice(row);
               const label = variant ? `${row.name} · ${variant.label}` : row.name;
               return (
                 <div key={line.productId} style={{ display: "grid", gridTemplateColumns: "56px 1fr auto", gap: 12, alignItems: "center", borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-line>
@@ -253,7 +254,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         {priced.length > 0 ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? item.row.price ?? 0) * item.line.qty, 0))} before shipping
+              Continue — {money(joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0))} before shipping
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>Shipping is calculated by governorate at the next step.</span>
           </div>

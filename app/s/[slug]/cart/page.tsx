@@ -32,7 +32,9 @@ export default async function CartPage({
 
   const products = await sb
     .from("store_products")
-    .select("id,name,price,image_url,collection")
+    // The sale price travels with the row: the cart draws the price the shopper was quoted on the product
+    // page, and reading only `price` there showed 1,300 for a product on sale at 699.
+    .select("id,name,price,sale_price,displayed_price,image_url,collection")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(100);
