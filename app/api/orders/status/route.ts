@@ -103,7 +103,14 @@ export async function POST(request: Request) {
       workspace_id: current.workspace_id,
       order_id: orderId,
       status: target,
-      note: typeof body.courier === "string" && body.courier.trim() ? `شركة الشحن: ${body.courier.trim()}` : null,
+      // What the merchant typed about this move, if anything. A cancellation records its reason here,
+      // so the trail says why the parcel stopped instead of only that it did.
+      note:
+        typeof body.note === "string" && body.note.trim()
+          ? body.note.trim().slice(0, 300)
+          : typeof body.courier === "string" && body.courier.trim()
+            ? `شركة الشحن: ${body.courier.trim()}`
+            : null,
     });
     if (event.error) {
       return NextResponse.json(

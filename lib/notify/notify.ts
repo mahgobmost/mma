@@ -42,7 +42,10 @@ export async function notify(sb: Inserter, input: NotifyInput): Promise<{ ok: bo
     channel: "in_app",
     event: input.event,
     title: input.title.slice(0, 200),
-    body: input.body ? input.body.slice(0, 2000) : null,
+    // 500, not 2000: the column is capped at 500 in the database (`0168`), and a sentence written to
+    // 2000 characters is a sentence that will be refused at the door. The title is capped at 200 for the
+    // same reason. One row in production is 646 characters; this stops the next one, it does not edit it.
+    body: input.body ? input.body.slice(0, 500) : null,
     status: "pending",
   });
   return error ? { ok: false, error: error.message } : { ok: true };

@@ -95,6 +95,10 @@ function OrderPage() {
   const [draft, setDraft] = useState("");
   const [share, setShare] = useState(false);
   const [menu, setMenu] = useState<"status" | "payment" | "more" | null>(null);
+  // Cancelling is money and stock moving backwards, so it asks first and records why. Every other move
+  // in the menu is one click; this one is not.
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
   const [risk, setRisk] = useState({ delivered: 0, returned: 0 });
   const [flags, setFlags] = useState<CustomerFlags>({ blocked: false, spam: false });
 
@@ -194,7 +198,7 @@ function OrderPage() {
     return data.session?.access_token ?? "";
   }
 
-  async function setStatus(next: string) {
+  async function setStatus(next: string, why?: string) {
     if (!order) return;
     setBusy(true);
     setMenu(null);
@@ -203,7 +207,7 @@ function OrderPage() {
       const res = await fetch("/api/orders/status", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
-        body: JSON.stringify({ orderId: order.id, status: next }),
+        body: JSON.stringify({ orderId: order.id, status: next, ...(why && why.trim() ? { note: why.trim() } : {}) }),
       });
       const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string };
       if (!json.ok) {
@@ -382,7 +386,19 @@ function OrderPage() {
                     {moves.map((key) => {
                       const next = orderStateOf(key);
                       return (
-                        <button key={key} type="button" onClick={() => void setStatus(key)}>
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            if (key === "cancelled") {
+                              setMenu(null);
+                              setCancelReason("");
+                              setCancelling(true);
+                              return;
+                            }
+                            void setStatus(key);
+                          }}
+                        >
                           <span className="eo-d-dot" style={{ background: next.tone }} /> {next.label}
                         </button>
                       );
@@ -683,6 +699,37 @@ function OrderPage() {
               </div>
             </>
         ) : null}
+        <Modal
+          open={cancelling}
+          title="إلغاء الأوردر"
+          onClose={() => setCancelling(false)}
+          footer={
+            <>
+              <Button kind="secondary" onClick={() => setCancelling(false)}>رجوع</Button>
+              <Button
+                kind="destructive"
+                loading={busy}
+                onClick={() => {
+                  setCancelling(false);
+                  void setStatus("cancelled", cancelReason);
+                }}
+              >
+                أيوه، الغيه
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: "grid", gap: 10, fontSize: 13, lineHeight: 1.9 }}>
+            <span>{`هيتلغي الأوردر ${order?.order_no ? `#${order.order_no}` : ""} ويرجع الستوك للمنتجات اللي فيه. الإلغاء نهائي — مفيش رجوع للحالة اللي قبلها.`}</span>
+            <Input
+              label="سبب الإلغاء (اختياري)"
+              placeholder="مثال: العميل مش موجود / العنوان غلط"
+              value={cancelReason}
+              onChange={(next) => setCancelReason(next)}
+              help="بيتسجل في تاريخ الأوردر، مش بيتبعت للعميل."
+            />
+          </div>
+        </Modal>
       </Shell>
     </AuthGuard>
   );
