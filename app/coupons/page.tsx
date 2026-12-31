@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, Field, PageHeader } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Field, Modal, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
 
