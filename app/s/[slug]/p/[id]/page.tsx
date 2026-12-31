@@ -31,7 +31,27 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
   const { slug, id } = await params;
   const meta = await storeMeta(slug);
-  const read = await publicReader().from("store_products").select("name,image_url").eq("id", id).eq("active", true).maybeSingle();
+  // The product is read through the page's own workspace, not by its id alone. A product id from another
+  // shop is not this shop's product, and the page body below already filters that way — the metadata did
+  // not, so any slug could print the name and the picture of a product from a workspace that was never
+  // published, in the tab title, the description and the share image.
+  const page = await publicReader()
+    .from("landing_pages")
+    .select("workspace_id")
+    .eq("body->>slug", slug)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const workspaceId = ((page.data as { workspace_id?: string } | null)?.workspace_id ?? "").trim();
+  const read = workspaceId
+    ? await publicReader()
+        .from("store_products")
+        .select("name,image_url")
+        .eq("id", id)
+        .eq("workspace_id", workspaceId)
+        .eq("active", true)
+        .maybeSingle()
+    : { data: null as { name?: string; image_url?: string | null } | null };
   const row = read.data as { name?: string; image_url?: string | null } | null;
   const name = (row?.name ?? "").trim();
   return {

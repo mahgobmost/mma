@@ -4,6 +4,7 @@
 // she bought. The page asks for the phone, reads only that shop's orders, and shows the same facts
 // the merchant sees — without the full address: a phone number is not a login, so the screen shows
 // enough to recognise an order and not enough to read someone's home address out of it.
+import { normalizePhone } from "../../../../lib/orders/phone";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,15 +44,21 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
   if (!store) return notFound();
   const { theme, brand } = store;
 
-  // The last nine digits are what identifies a phone across «01…» and «+20…» spellings, which is how
-  // the same customer can type her number two ways on two orders.
-  const tail = valid ? phone.slice(-9) : "";
-  const read = tail
+  // The same number written four ways is the same customer, so the four spellings are asked for as
+  // four exact values. This used to be `ilike '%last nine%'`, which matched any number that merely
+  // contained those nine digits: whoever knew a phone number could read that person's orders — the
+  // order number, the status, the total and the date. A phone number is not a login, and a search that
+  // answers «everyone with these digits» is worse than no search at all.
+  const normal = valid ? normalizePhone(phone) : "";
+  const spellings = normal
+    ? [normal, `+20${normal.slice(1)}`, `20${normal.slice(1)}`, normal.slice(-9)]
+    : [];
+  const read = spellings.length
     ? await publicReader()
         .from("landing_orders")
         .select("id,order_no,status,total,bundle,created_at,governorate")
         .eq("workspace_id", store.workspace_id)
-        .ilike("phone", `%${tail}%`)
+        .in("phone", spellings)
         .order("created_at", { ascending: false })
         .limit(20)
     : { data: [] as OrderRow[] };
