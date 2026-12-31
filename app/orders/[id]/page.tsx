@@ -46,6 +46,9 @@ type Order = {
   address: string;
   bundle: string | null;
   status: string;
+  /** The discount and the code as columns. They used to exist only inside the `bundle` sentence. */
+  discount: number | null;
+  coupon_code: string | null;
   payment_status: string | null;
   payment_method: string | null;
   email: string | null;
@@ -109,7 +112,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -338,10 +341,8 @@ function OrderPage() {
   // customer was charged. The row used to say «لا يوجد كوبون» beside a line that named the code — one
   // screen contradicting itself about money.
   const listTotal = unitPrice !== null ? Math.round(unitPrice * units) : null;
-  const discountValue = listTotal !== null && order && order.total !== null
-    ? Math.max(0, Math.round(listTotal + (order.shipping ?? 0) - order.total))
-    : 0;
-  const couponCode = (order?.bundle ?? "").match(/كود\s+([A-Za-z0-9_-]+)/)?.[1] ?? null;
+  const discountValue = order?.discount ?? 0;
+  const couponCode = (order?.coupon_code ?? "").trim() || null;
 
   return (
     <AuthGuard>

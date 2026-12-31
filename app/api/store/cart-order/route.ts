@@ -176,7 +176,11 @@ export async function POST(request: Request) {
       phone,
       governorate,
       address,
-      bundle: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
+      bundle: cartSummary(pricing.lines),
+      // The discount and the code as their own columns: `bundle` is a sentence for a human, and a
+      // report reading a number out of it was reading a sentence.
+      discount,
+      coupon_code: coupon?.code ?? null,
       total,
       // The split, recorded as it was charged. Without these three the order detail had no shipping to
       // print and fell back to showing the total as the unit price, so a 450 product with 75 delivery

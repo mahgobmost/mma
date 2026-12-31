@@ -185,8 +185,13 @@ export async function POST(request: Request) {
       // The code travels with the order's own line, so the merchant reading the order sees which code
       // paid part of it without opening a second screen. The chosen option is part of that line: the
       // person packing the parcel reads the same sentence the customer chose.
-      bundle: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${quantity}${coupon ? ` · كود ${coupon.code} (-${discount})` : ""}`,
+      bundle: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${quantity}`,
       total,
+      // The discount as a number and the code as a value, not as words inside `bundle`. A report that
+      // reads a percentage out of a sentence is a report that breaks when the sentence changes — and it
+      // did: this line used to be the only place the discount existed.
+      discount,
+      coupon_code: coupon?.code ?? null,
       // The split the customer was quoted, recorded as charged: without it the order detail has no
       // shipping row and prints the total as the unit price (a 450 product with 75 delivery read as
       // one 525 line). Same three columns the cart order writes.
