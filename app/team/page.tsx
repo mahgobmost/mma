@@ -3,6 +3,7 @@
 // A role change is refused by the database unless the caller holds users.manage — the screen says so
 // before the click instead of failing after it.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { WorkspaceMembers } from "@/components/workspace-members";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +16,8 @@ type Permission = { role_key: string; permission_key: string };
 
 function TeamPage() {
   const [orgId, setOrgId] = useState<string | null>(null);
+  // The store's own membership table, which is where an accepted invitation lands.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
@@ -24,6 +27,8 @@ function TeamPage() {
 
   const load = useCallback(async () => {
     const sb = supabase();
+    const member = await sb.from("memberships").select("workspace_id").is("deleted_at", null).limit(1).maybeSingle();
+    setWorkspaceId((member.data as { workspace_id?: string } | null)?.workspace_id ?? null);
     const org = await sb.from("organizations").select("id").order("created_at", { ascending: true }).limit(1).maybeSingle();
     const id = (org.data as { id: string } | null)?.id ?? null;
     setOrgId(id);
@@ -93,6 +98,7 @@ function TeamPage() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+          {workspaceId ? <WorkspaceMembers workspaceId={workspaceId} /> : null}
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
           {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 

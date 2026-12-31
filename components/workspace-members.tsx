@@ -1,0 +1,140 @@
+"use client";
+// The people who can open this store, read from the same place an accepted invitation writes to.
+//
+// The team screen used to read the organisation's members while invitations were accepted into the
+// workspace, so a person who joined from a link was invisible on the screen that invited her — one
+// member listed, two people working. This card reads `workspace_members`, the function the invite
+// screen already trusts, and it lets a manager change a role or take someone out.
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { Button, Card, Modal, Select } from "@/components/ui/kit";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
+
+type Row = { user_id: string; email: string | null; role: string; team_role: string | null; joined_at: string | null };
+
+const ROLES = [
+  { value: "manager", label: "مدير — كل حاجة" },
+  { value: "updater", label: "أوبريدر — الأوردرات بس" },
+];
+
+export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [me, setMe] = useState<string | null>(null);
+  const [mine, setMine] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Row | null>(null);
+
+  const load = useCallback(async () => {
+    if (!workspaceId) return;
+    const sb = supabase();
+    const who = await sb.auth.getUser();
+    const uid = who.data.user?.id ?? null;
+    setMe(uid);
+    const list = await sb.rpc("workspace_members", { p_workspace: workspaceId });
+    if (list.error) {
+      setError(humanError(list.error, "مقدرناش نقرا أعضاء المساحة."));
+      return;
+    }
+    const people = (list.data ?? []) as Row[];
+    setRows(people);
+    setMine(people.find((row) => row.user_id === uid)?.team_role ?? null);
+  }, [workspaceId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const canManage = mine === "manager";
+
+  const changeRole = async (row: Row, teamRole: string) => {
+    setBusy(row.user_id);
+    setError(null);
+    const write = await supabase().from("memberships").update({ team_role: teamRole }).eq("workspace_id", workspaceId).eq("user_id", row.user_id);
+    setBusy(null);
+    if (write.error) {
+      setError(humanWriteError(write.error));
+      return;
+    }
+    setNote(`دور ${row.email ?? "العضو"} بقى ${teamRole === "manager" ? "مدير" : "أوبريدر"}.`);
+    void load();
+  };
+
+  const remove = async (row: Row) => {
+    setBusy(row.user_id);
+    setError(null);
+    const write = await supabase().from("memberships").update({ deleted_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("user_id", row.user_id);
+    setBusy(null);
+    setRemoving(null);
+    if (write.error) {
+      setError(humanWriteError(write.error));
+      return;
+    }
+    setNote(`${row.email ?? "العضو"} اتشال من المساحة.`);
+    void load();
+  };
+
+  return (
+    <Card
+      title="أعضاء مساحة العمل"
+      description="الناس اللي بيدخلوا المتجر ده — من نفس الجدول اللي الدعوة بتتكتب فيه. المدير بيغيّر الدور ويشيل."
+    >
+      <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
+        {error ? <p role="alert" style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--destructive)" }}>{error}</p> : null}
+        {note ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{note}</p> : null}
+        {!canManage ? (
+          <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+            عرض بس — تغيير الأدوار محتاج دور «مدير» على المساحة.
+          </p>
+        ) : null}
+        {rows.length === 0 ? (
+          <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء غيرك.</p>
+        ) : (
+          rows.map((row) => (
+            <div
+              key={row.user_id}
+              style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}
+            >
+              <span dir="ltr" style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                {row.email ?? `${row.user_id.slice(0, 8)}…`}{row.user_id === me ? " (إنت)" : ""}
+              </span>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <Select
+                  label=""
+                  value={row.team_role ?? "updater"}
+                  options={ROLES}
+                  onChange={(value) => {
+                    if (!canManage) return;
+                    void changeRole(row, value);
+                  }}
+                />
+                {canManage && row.user_id !== me ? (
+                  <Button kind="destructive" size="sm" loading={busy === row.user_id} onClick={() => setRemoving(row)}>
+                    إزالة
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <Modal
+        open={removing !== null}
+        title="إزالة عضو"
+        onClose={() => setRemoving(null)}
+        footer={
+          <>
+            <Button kind="secondary" onClick={() => setRemoving(null)}>إلغاء</Button>
+            <Button kind="destructive" onClick={() => { if (removing) void remove(removing); }}>أيوه، شيله</Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
+          {`${removing?.email ?? "العضو"} مش هيقدر يفتح المتجر تاني. أوردراته وسجله بيفضلوا زي ما هم.`}
+        </p>
+      </Modal>
+    </Card>
+  );
+}
