@@ -9,6 +9,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { providerCandidates, type CloudflareAiBinding } from "../../../../lib/ai/provider";
+import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
+import { readAllowance } from "../../../../lib/org/quota";
+import { activeWorkspaceFor } from "../../../../lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +43,34 @@ export async function POST(request: Request) {
   if (me.error || !me.data.user) {
     return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
   }
+
+  // Every model call is accounted against the organization's month. A cheap diagnostic that skips the
+  // allowance turns into an expensive one the moment someone puts it in a loop.
+  const space = await activeWorkspaceFor(request, sb);
+  if (space.error) {
+    return NextResponse.json(
+      { ok: false, code: "workspace_read_failed", message: "مقدرناش نعرف مساحة العمل، فمش هنصرف نداء من غير حساب." },
+      { status: 500 },
+    );
+  }
+  const org = space.id
+    ? await sb.from("workspaces").select("organization_id").eq("id", space.id).maybeSingle()
+    : { data: null, error: null };
+  if (org.error) {
+    return NextResponse.json(
+      { ok: false, code: "workspace_read_failed", message: "مقدرناش نعرف مساحة العمل، فمش هنصرف نداء من غير حساب." },
+      { status: 500 },
+    );
+  }
+  const allowance = await readAllowance(
+    sb as never,
+    String((org.data as { organization_id?: string | null } | null)?.organization_id ?? ""),
+  );
+  if (allowance.state === "refused") {
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+  }
+  const refusal = callRefusal({ requestsToday: 0, budget: allowance.budget });
+  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: REFUSAL_STATUS });
 
   // The Workers AI binding is only reachable from the runtime, exactly as the run route reads it.
   let cfAi: CloudflareAiBinding | undefined;

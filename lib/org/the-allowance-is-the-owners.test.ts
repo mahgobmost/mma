@@ -61,7 +61,15 @@ describe("ميجريشن أول، كود بعده", () => {
   });
 
   it("التلات راوتس بتقرا الحصة من مكان واحد، والغياب مش خطأ 500", () => {
-    for (const path of ["app/api/landing/generate/route.ts", "app/api/playground/route.ts", "app/api/benchmark/run/route.ts"]) {
+    // The two diagnostics spend a model call too: a cheap call that skips the allowance becomes an
+    // expensive one the moment someone puts it in a loop.
+    for (const path of [
+      "app/api/landing/generate/route.ts",
+      "app/api/playground/route.ts",
+      "app/api/benchmark/run/route.ts",
+      "app/api/model/probe/route.ts",
+      "app/api/ai/check/route.ts",
+    ]) {
       const source = read(path);
       expect(source).toContain("readAllowance(");
       // مفيش راوت بيقرا الدالة لوحده ولا بيحوّل الرد بنفسه.
@@ -150,5 +158,16 @@ describe("العدّاد اللي السقف بيتحسب منه", () => {
     for (const path of ["app/api/jobs/tick/route.ts", "app/api/benchmark/run/route.ts", "app/org/page.tsx"]) {
       expect(read(path)).not.toContain('select("monthly_token_budget,tokens_used")');
     }
+  });
+});
+
+describe("الكود اللي بيصرف ومش موصول", () => {
+  it("executeStage مكتوب عليه إنه مش منادي من أي راوت، ومحدش يفتكره المسار الشغّال", () => {
+    const source = read("lib/runs/execute.ts");
+    const at = source.indexOf("export async function executeStage");
+    expect(at).toBeGreaterThan(0);
+    const above = source.slice(Math.max(0, at - 900), at);
+    expect(above).toContain("not called by any route today");
+    expect(above).toContain("readAllowance");
   });
 });

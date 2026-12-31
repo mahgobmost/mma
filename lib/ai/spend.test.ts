@@ -58,15 +58,17 @@ describe("no file calls a model without a declared way in", () => {
 
   /** Asks the gate before the call: the daily counter, and the organization's month where it is known. */
   const gated = [
+    "app/api/ai/check/route.ts",
     "app/api/benchmark/run/route.ts",
     "app/api/landing/generate/route.ts",
+    "app/api/model/probe/route.ts",
     "app/api/playground/route.ts",
     "lib/runs/execute.ts",
   ];
   /** Nothing is on this list now; it stays so the next exception has a named place to be declared. */
   const notYet: string[] = [];
-  /** One short call, to prove which provider answers. Not a workspace's work. */
-  const diagnostic = ["app/api/ai/check/route.ts", "app/api/model/probe/route.ts"];
+  /** The diagnostics moved into `gated`: a short call is still a call, and a loop makes it expensive. */
+  const diagnostic: string[] = [];
   /** Reached only from inside the gate: the judge runs after the stage, and the chain is the call. */
   const insideTheGate = ["lib/ai/provider.ts", "lib/runs/judge.ts"];
 

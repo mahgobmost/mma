@@ -873,6 +873,14 @@ export function rowRepairNote(parsed: unknown, errors: string[]): string {
   ].join("\n");
 }
 
+/**
+ * One stage, end to end — and **not called by any route today**.
+ *
+ * Nothing in `app/` or `lib/` imports this; only the tests do, with a stub provider. It is the biggest
+ * spender in the codebase, so a reader who finds it here must not assume the pipeline is running behind a
+ * route and therefore behind the organization's allowance. Whoever wires it up reads the month first, with
+ * `readAllowance` from `lib/org/quota`, exactly as `playground`, `landing/generate` and `benchmark/run` do.
+ */
 export async function executeStage(
   input: StageInput,
   deps: { provider: ModelProvider; judge: ModelProvider; limit: LimitState; judgeStages?: Set<string> },
