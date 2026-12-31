@@ -37,6 +37,9 @@ create policy landing_order_items_read on public.landing_order_items for select 
   ));
 
 grant select on public.landing_order_items to authenticated;
+-- No insert/update/delete grant and no write policy: the lines are written by the server route with the
+-- service key, which bypasses RLS. A browser that could write a line could take stock off a shelf by
+-- hand, so the table is read-only for people and writable only by the server.
 
 -- One place that takes stock off the shelf, whichever table asked. The oversold rule is the same one
 -- the single-product order already followed: the count stops at zero and the movement says `oversold`,
@@ -52,6 +55,11 @@ language plpgsql security definer set search_path = public
 as $$
 declare v_old integer; v_want integer; v_applied integer;
 begin
+  -- The stock ledger's own trigger records an `adjustment` for every write it sees. The two functions
+  -- that already move stock raise this flag before touching a count, so a sale is one movement and
+  -- not two. Without this line the same sale is written twice: `sale -1` and `adjustment -1`.
+  perform set_config('app.stock_ledger', 'on', true);
+
   v_want := -coalesce(p_qty, 1);
 
   if p_variant is not null then
@@ -96,10 +104,18 @@ begin
 end;
 $$;
 
+-- Who takes the stock, said once and in code: the order row takes it when it names a product (the
+-- existing `order_stock_apply`), the lines take it when it does not. A path that wrote both would be
+-- the only way to take it twice, and this guard makes that impossible rather than unlikely. The two
+-- older functions are NOT redefined here: the database's copies carry the ledger flag, and rewriting
+-- them from an older file would quietly drop it.
 create or replace function public.order_item_stock_apply()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 begin
+  if exists (select 1 from public.landing_orders o where o.id = new.order_id and o.product_id is not null) then
+    return new;
+  end if;
   perform public.stock_take(new.workspace_id, new.product_id, new.variant_id, new.qty, new.order_id);
   return new;
 end;
@@ -117,6 +133,9 @@ declare item record; v_taken integer;
 begin
   if new.status not in ('cancelled', 'returned') then return new; end if;
   if old.status in ('cancelled', 'returned') then return new; end if;
+  -- The order row's own reversal owns an order that names a product; the lines own the rest. Same rule
+  -- as the take, so cancelling cannot put the count back twice.
+  if new.product_id is not null then return new; end if;
 
   for item in select * from public.landing_order_items where order_id = new.id loop
     select coalesce(sum(delta), 0) into v_taken
