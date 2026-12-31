@@ -170,7 +170,7 @@ export default function CouponsPage() {
   async function toggle(row: Coupon) {
     const write = await supabase().from("coupons").update({ active: !row.active }).eq("id", row.id).select("id").maybeSingle();
     if (write.error) {
-      setNote(`التغيير فشل: ${write.error.message}`);
+      setNote(`التغيير فشل: ${humanError(write.error)}`);
       return;
     }
     setRows((list) => list.map((item) => (item.id === row.id ? { ...item, active: !item.active } : item)));
@@ -297,7 +297,7 @@ export default function CouponsPage() {
                   return;
                 }
                 const del = await supabase().from("coupons").delete().eq("id", row.id).select("id");
-                if (del.error) { setNote(`الحذف فشل: ${del.error.message}`); return; }
+                if (del.error) { setNote(`الحذف فشل: ${humanError(del.error)}`); return; }
                 if (!((del.data ?? []) as unknown[]).length) { setNote("الكوبون ماتمسحش — مفيش صلاحية أو الصف اتغيّر."); return; }
                 setNote(`«${row.code}» اتمسح.`);
                 await load();

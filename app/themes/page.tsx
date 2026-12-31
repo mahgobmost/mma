@@ -177,14 +177,14 @@ export default function ThemesPage() {
     const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
     if (current.error) {
       setSaving(null);
-      setNote(`قراية الصفحة فشلت: ${current.error.message}`);
+      setNote(`قراية الصفحة فشلت: ${humanError(current.error)}`);
       return;
     }
     const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), theme: id };
     const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id");
     if (write.error) {
       setSaving(null);
-      setNote(`الحفظ فشل: ${write.error.message}`);
+      setNote(`الحفظ فشل: ${humanError(write.error)}`);
       return;
     }
     // Zero rows updated is a refusal, not a save: row-level security blocks a write by matching no row,
@@ -198,7 +198,7 @@ export default function ThemesPage() {
     const stored = (check.data as { theme?: string | null } | null)?.theme ?? null;
     setSaving(null);
     if (check.error) {
-      setNote(`الحفظ فشل: ${check.error.message}`);
+      setNote(`الحفظ فشل: ${humanError(check.error)}`);
       return;
     }
     if (stored !== id) {
@@ -216,13 +216,13 @@ export default function ThemesPage() {
     if (!page) return false;
     const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
     if (current.error) {
-      setNote(`قراية الصفحة فشلت: ${current.error.message}`);
+      setNote(`قراية الصفحة فشلت: ${humanError(current.error)}`);
       return false;
     }
     const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), ...patch };
     const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id").maybeSingle();
     if (write.error) {
-      setNote(`الحفظ فشل: ${write.error.message}`);
+      setNote(`الحفظ فشل: ${humanError(write.error)}`);
       return false;
     }
     setNote(message);
