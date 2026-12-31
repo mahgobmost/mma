@@ -47,15 +47,18 @@ function ClientsPage() {
       setError(wsError ?? "مفيش مساحة عمل مرتبطة بحسابك.");
       return;
     }
+    // Read back: a refused insert answers with no rows and no error, and «العميل اتضاف» over a client that
+    // is not in the list is a customer the merchant will bill from a screen that forgets him.
     const write = await sb.from("clients").insert({
       workspace_id: workspaceId,
       name: draft.name.trim(),
       country: draft.country.trim() || null,
       currency: draft.currency.trim() || null,
       notes: draft.notes.trim() || null,
-    });
+    }).select("id");
     setBusy(false);
     if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) setError("العميل ماتضافش — مفيش صف رجع من القاعدة. يا إما مش من حقك تضيف عميل، يا إما البيانات مرفوضة.");
     else {
       setNote("العميل اتضاف.");
       setDraft({ name: "", country: "", currency: "EGP", notes: "" });
