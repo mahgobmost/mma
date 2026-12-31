@@ -108,9 +108,11 @@ export async function POST(request: Request) {
     score: score.score,
     passed: score.passed,
     output_text: text.slice(0, 20000),
-  });
-  if (recorded.error) {
-    console.error(`benchmark/run: benchmark_write_failed: ${recorded.error.message}`);
+  }).select("id");
+  // A policy that refuses the write answers with no rows and no error, so the error alone is not the
+  // test: no row back is the same failed measurement as an error.
+  if (recorded.error || !(recorded.data ?? []).length) {
+    console.error(`benchmark/run: benchmark_write_failed: ${recorded.error?.message ?? "no row"}`);
     // The score is still in the answer — the model call was paid for — but `ok` is false, because an
     // unrecorded measurement is not a result anyone can use.
     return NextResponse.json(

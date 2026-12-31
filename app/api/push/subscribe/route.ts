@@ -52,8 +52,14 @@ export async function POST(request: Request) {
   // One row per endpoint: a browser that subscribes twice (or changes keys) keeps one row.
   const written = await sb
     .from("push_subscriptions")
-    .upsert({ workspace_id: workspaceId, user_id: userId, endpoint, p256dh, auth }, { onConflict: "endpoint" });
+    .upsert({ workspace_id: workspaceId, user_id: userId, endpoint, p256dh, auth }, { onConflict: "endpoint" })
+    .select("id");
   if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+  // The browser has already asked the push service to send here. If no row was stored, the phone looks
+  // subscribed and never buzzes, so the answer says the subscription did not land.
+  if (!(written.data ?? []).length) {
+    return NextResponse.json({ ok: false, code: "store_refused", message: "الاشتراك ماتسجلش — الصلاحية منعت الكتابة، فالتنبيهات مش هتوصل." }, { status: 403 });
+  }
 
   // One alert reaches fifty browsers. A merchant adding the fifty-first is told here, at the moment she
   // adds it, instead of finding out later that one phone never buzzed.
@@ -75,7 +81,10 @@ export async function DELETE(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { endpoint?: string };
   const endpoint = String(body.endpoint ?? "").trim();
   if (!endpoint) return NextResponse.json({ ok: false, code: "missing_endpoint" }, { status: 400 });
-  const removed = await userClient(token).from("push_subscriptions").delete().eq("endpoint", endpoint);
+  const removed = await userClient(token).from("push_subscriptions").delete().eq("endpoint", endpoint).select("id");
   if (removed.error) return NextResponse.json({ ok: false, code: "delete_failed", message: removed.error.message }, { status: 400 });
+  // The browser is about to unsubscribe itself; if the row stayed, the next push goes to an endpoint
+  // that no longer answers, and the merchant keeps a subscription she turned off.
+  if (!(removed.data ?? []).length) return NextResponse.json({ ok: false, code: "delete_refused", message: "الاشتراك ماتشالش من السجل — جرّب تاني." }, { status: 409 });
   return NextResponse.json({ ok: true });
 }

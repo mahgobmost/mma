@@ -91,11 +91,11 @@ export async function POST(request: Request) {
     }
 
     const next = nextRunAfter(schedule, now);
-    const moved = await sb.from("schedules").update({ next_run_at: next, last_run_at: now.toISOString() }).eq("id", schedule.id);
-    if (moved.error) {
+    const moved = await sb.from("schedules").update({ next_run_at: next, last_run_at: now.toISOString() }).eq("id", schedule.id).select("id");
+    if (moved.error || !(moved.data ?? []).length) {
       // The job exists but the schedule did not move, so the next tick would queue the same work twice.
       // Named with the job id rather than left to look like a clean run.
-      console.error(`schedules/tick: schedule_advance_failed: ${moved.error.message}`);
+      console.error(`schedules/tick: schedule_advance_failed: ${moved.error?.message ?? "no row"}`);
       failed.push({
         schedule: schedule.id,
         code: "schedule_advance_failed",

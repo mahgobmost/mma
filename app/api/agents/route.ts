@@ -63,10 +63,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: "builtin_readonly", message: "الوكلاء المدمجين مش بيتحذفوا من هنا." }, { status: 400 });
     }
     const full = await sb.from("agent_definitions").select("id,key,name,order_no,is_builtin").eq("id", body.id).maybeSingle();
-    const del = await sb.from("agent_definitions").update({ deleted_at: new Date().toISOString() }).eq("id", body.id);
+    // A policy that hides the row answers with zero rows and no error: without `.select()` the route
+    // says «deleted» about a row that is still there.
+    const del = await sb.from("agent_definitions").update({ deleted_at: new Date().toISOString() }).eq("id", body.id).select("id");
     if (del.error) return NextResponse.json({ ok: false, code: "delete_failed", message: del.error.message }, { status: 400 });
-    // A deletion keeps the row's last state: after this there is nothing left to read.
-    await sb.from("audit_log").insert(deletionRow("agent_definition", body.id, full.data ?? null, workspaceId, null));
+    if (!(del.data ?? []).length) return NextResponse.json({ ok: false, code: "delete_refused", message: "الوكيل ماتحذفش — الصلاحية منعت الكتابة." }, { status: 403 });
+    // A deletion keeps the row's last state: after this there is nothing left to read. The audit row is
+    // the record of it, so a write that did not land is said out loud rather than assumed.
+    const audited = await sb.from("audit_log").insert(deletionRow("agent_definition", body.id, full.data ?? null, workspaceId, null)).select("id");
+    if (audited.error || !(audited.data ?? []).length) console.error(`agents: delete_audit_not_written: ${audited.error?.message ?? "no row"}`);
     return NextResponse.json({ ok: true, deleted: body.id });
   }
 
@@ -110,18 +115,24 @@ export async function POST(request: Request) {
     escalation: lines(body.escalation).length ? lines(body.escalation) : null,
     source_text: prompt,
     is_active: true,
-  });
+  }).select("id");
   if (version.error) {
-    await sb.from("agent_definitions").delete().eq("id", def.data.id);
+    await sb.from("agent_definitions").delete().eq("id", def.data.id).select("id");
     return NextResponse.json({ ok: false, code: "version_failed", message: version.error.message }, { status: 400 });
+  }
+  if (!(version.data ?? []).length) {
+    // No row came back: the definition exists with no prompt version, which is an agent that cannot run.
+    await sb.from("agent_definitions").delete().eq("id", def.data.id).select("id");
+    return NextResponse.json({ ok: false, code: "version_failed", message: "نسخة البرومت ماتكتبتش — الصلاحية منعت الكتابة، والوكيل ماتضافش." }, { status: 403 });
   }
 
   // The agent and its first prompt version are two events: the spec lists prompt and version, and a
   // prompt that appeared without a version row is exactly what was missing before.
-  await sb.from("audit_log").insert([
+  const audited = await sb.from("audit_log").insert([
     auditRow({ action: "agent.created", entity: "agent_definition", entityId: def.data.id, after: { key, name, orderNo }, workspaceId }),
     versionRow("prompt", def.data.id, 1, { chars: prompt.length, agent_key: key }, workspaceId, null),
-  ]);
+  ]).select("id");
+  if (audited.error || !(audited.data ?? []).length) console.error(`agents: create_audit_not_written: ${audited.error?.message ?? "no row"}`);
 
   return NextResponse.json({ ok: true, id: def.data.id, key, orderNo, promptChars: prompt.length });
 }

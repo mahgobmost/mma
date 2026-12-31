@@ -46,8 +46,11 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>
     const write = await sb.from("organization_settings").upsert(
       { organization_id: job.organization_id, tokens_used: total, updated_at: new Date().toISOString() },
       { onConflict: "organization_id" },
-    );
+    ).select("organization_id");
     if (write.error) throw new Error(write.error.message);
+    // A policy that refuses the write answers with no rows and no error: the month would stay at its old
+    // number while the job reported success.
+    if (!(write.data ?? []).length) throw new Error("usage_not_written: مفيش صف رجع من الكتابة");
     return `tokens_used=${total} من ${rows.length} نداء`;
   },
 
@@ -245,12 +248,23 @@ export async function POST(request: Request) {
   try {
     if (!handler) throw new Error(`no_handler:${row.kind}`);
     const result = await handler(row, sb);
-    await sb.from("jobs").update({ status: "done", finished_at: new Date().toISOString(), last_error: null }).eq("id", row.id);
+    // The job is only «done» if the row says so. Zero rows back means the policy refused the write, and
+    // the job would be picked up again as if it had never run.
+    const closed = await sb.from("jobs").update({ status: "done", finished_at: new Date().toISOString(), last_error: null }).eq("id", row.id).select("id");
+    if (closed.error || !(closed.data ?? []).length) {
+      console.error(`jobs/tick: done_not_written: ${closed.error?.message ?? "no row"} (${row.id})`);
+      return NextResponse.json({ ok: false, code: "job_close_failed", message: "الشغلانة اتنفذت بس حالتها ماتكتبتش — هتتاخد تاني." }, { status: 500 });
+    }
     return NextResponse.json({ ok: true, ran: row.id, kind: row.kind, result });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const next = afterFailure({ ...row, attempts: row.attempts }, new Date(), message);
-    await sb.from("jobs").update(next).eq("id", row.id);
+    const moved = await sb.from("jobs").update(next).eq("id", row.id).select("id");
+    if (moved.error || !(moved.data ?? []).length) {
+      // A failed job whose failure was not recorded is a job that looks untouched: it is retried as if
+      // this attempt had never happened, forever.
+      console.error(`jobs/tick: failure_not_written: ${moved.error?.message ?? "no row"} (${row.id})`);
+    }
     if (next.status === "failed") {
       await notify(sb as unknown as Parameters<typeof notify>[0], {
         workspaceId: row.workspace_id,

@@ -12,11 +12,13 @@ const source = readFileSync(join(process.cwd(), "app/api/benchmark/run/route.ts"
 describe("the benchmark keeps the run it paid for", () => {
   it("reads the insert's answer instead of firing and forgetting", () => {
     expect(source).toMatch(/const recorded = await sb\s*\.from\("benchmark_runs"\)\s*\.insert\(/);
-    expect(source).toContain("if (recorded.error)");
+    // `.select()` is what makes a policy-refused write visible: it answers with no rows and no error.
+    expect(source).toMatch(/\.insert\(\{[\s\S]*?\}\)\.select\("id"\)/);
+    expect(source).toContain("if (recorded.error || !(recorded.data ?? []).length) {");
   });
 
   it("does not answer ok when the row was not written", () => {
-    const guardAt = source.indexOf("if (recorded.error)");
+    const guardAt = source.indexOf("if (recorded.error || !(recorded.data ?? []).length) {");
     const successAt = source.indexOf('return NextResponse.json({ ok: true, score', guardAt);
     expect(guardAt).toBeGreaterThan(-1);
     expect(successAt).toBeGreaterThan(guardAt);

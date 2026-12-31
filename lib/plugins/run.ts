@@ -64,7 +64,7 @@ export async function runPlugin(sb: SupabaseClient, plugin: PluginRow): Promise<
   }
 
   const durationMs = Date.now() - started;
-  await sb.from("plugin_runs").insert({
+  const recorded = await sb.from("plugin_runs").insert({
     workspace_id: plugin.workspace_id,
     organization_id: plugin.organization_id,
     plugin_id: plugin.id,
@@ -72,7 +72,12 @@ export async function runPlugin(sb: SupabaseClient, plugin: PluginRow): Promise<
     duration_ms: durationMs,
     output: output === null ? null : (output as Record<string, unknown>),
     error_text: error,
-  });
+  }).select("id");
+  // The run happened whether or not the log took it; an unlogged run is invisible in the plugin's
+  // history, so it is said out loud rather than swallowed.
+  if (recorded.error || !(recorded.data ?? []).length) {
+    console.error(`plugins/run: run_not_recorded: ${recorded.error?.message ?? "no row"} (${plugin.id})`);
+  }
 
   return { ok, output, error, durationMs };
 }

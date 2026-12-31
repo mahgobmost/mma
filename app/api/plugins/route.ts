@@ -85,7 +85,10 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   if (!body.id || typeof body.enabled !== "boolean") return NextResponse.json({ ok: false, code: "missing_fields" }, { status: 400 });
-  const upd = await client(token).from("plugins").update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq("id", body.id);
+  const upd = await client(token).from("plugins").update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq("id", body.id).select("id");
   if (upd.error) return NextResponse.json({ ok: false, code: "update_failed", message: upd.error.message }, { status: 400 });
+  // Zero rows and no error is the policy refusing the write: the screen would show the new state on a
+  // plugin that never changed.
+  if (!(upd.data ?? []).length) return NextResponse.json({ ok: false, code: "update_refused", message: "الإضافة ماتغيّرتش — الصلاحية منعت الكتابة." }, { status: 403 });
   return NextResponse.json({ ok: true, id: body.id, enabled: body.enabled });
 }
