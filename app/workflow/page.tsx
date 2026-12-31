@@ -89,7 +89,9 @@ function WorkflowPage() {
     }
     const projectRow = project.data as { workspace_id: string; organization_id: string | null };
     if (status === "active") {
-      const cleared = await sb.from("workflows").update({ status: "archived" }).eq("project_id", projectId).eq("status", "active");
+      // Read back: a refused update answers with no rows and no error, and two active workflows on one project
+      // means the run reads a definition the person thinks she replaced.
+      const cleared = await sb.from("workflows").update({ status: "archived" }).eq("project_id", projectId).eq("status", "active").select("id");
       if (cleared.error) {
         setError(humanError(cleared.error));
         return;
