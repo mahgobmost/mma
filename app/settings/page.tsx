@@ -128,7 +128,7 @@ function Settings() {
       <PageHeader
         eyebrow="الحساب"
         title="الإعدادات"
-        description="اسم مساحة العمل، حدود الجودة والقرار، والشحن لكل محافظة — كلها بتتقرا من القاعدة وبتتحكم في التشغيل."
+        description="اسم مساحة العمل، الدومين، البكسل، حدود الجودة والقرار، والشحن لكل محافظة — كلها بتتقرا من القاعدة وبتتحكم في التشغيل."
         actions={
           <>
             {loading ? null : <Badge tone="neutral">{toArabicDigits(String(GOVERNORATES.length))} محافظة</Badge>}
@@ -147,6 +147,16 @@ function Settings() {
           <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بيتحمّل…</p>
         ) : (
           <>
+            {/* The domain is a store setting, and the settings screen said nothing about it: a merchant
+                looking for «أربط دوميني» ended up nowhere. The work itself lives on its own screen because
+                it needs the DNS record; this is the door to it. */}
+            <Card title="الدومين" description="المتجر بيفتح على لينك mma.mahgobmost.workers.dev/s/<اسم المتجر>. لو عايزة دومينك (shop.example.com)، اربطيه من شاشة الدومينات — وفيها السجل المطلوب من Cloudflare.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <Button kind="secondary" onClick={() => window.location.assign("/domains")}>افتحي شاشة الدومينات</Button>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>الربط بيتعمل مرة واحدة، والشهادة بتتظبط لوحدها.</span>
+              </div>
+            </Card>
+
             <Card title="مساحة العمل" description="الاسم اللي بيظهر في القايمة الجانبية وفي الفواتير.">
               <Input label="الاسم" value={workspaceName} onChange={setWorkspaceName} />
             </Card>

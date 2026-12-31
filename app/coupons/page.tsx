@@ -113,13 +113,36 @@ export default function CouponsPage() {
     }
     setBusy(true);
     setNote(null);
+    // Numbers are checked before they reach the database: «-5» used to be stored as a minimum of minus
+    // five, which made every order qualify and read as a rule nobody could explain.
+    const numeric = (raw: string): number | null => {
+      const text = raw.trim();
+      if (!text) return null;
+      const parsed = Number(text.replace(/[0-9]/g, (d) => String("0123456789".indexOf(d))));
+      return Number.isFinite(parsed) ? parsed : Number.NaN;
+    };
+    const minTotalValue = numeric(minTotal) ?? 0;
+    const maxUsesValue = numeric(maxUses);
+    const perCustomerValue = numeric(perCustomer);
+    if (!Number.isFinite(minTotalValue) || minTotalValue < 0) {
+      setNote("أقل مبلغ لازم يكون صفر أو أكتر، أو فاضي.");
+      return;
+    }
+    if (maxUsesValue !== null && (!Number.isFinite(maxUsesValue) || maxUsesValue < 1)) {
+      setNote("أقصى استخدامات لازم يكون رقم صحيح واحد أو أكتر، أو فاضي (بلا حد).");
+      return;
+    }
+    if (perCustomerValue !== null && (!Number.isFinite(perCustomerValue) || perCustomerValue < 1)) {
+      setNote("عدد المرات لكل عميل لازم يكون واحد أو أكتر، أو فاضي (بلا حد).");
+      return;
+    }
     const fields = {
       code: clean,
       kind,
       value: amount,
-      min_total: Number(minTotal || 0) || 0,
-      max_uses: maxUses.trim() ? Number(maxUses) : null,
-      per_customer: perCustomer.trim() ? Number(perCustomer) : null,
+      min_total: minTotalValue,
+      max_uses: maxUsesValue === null ? null : Math.round(maxUsesValue),
+      per_customer: perCustomerValue === null ? null : Math.round(perCustomerValue),
       // The end of the day she picked, so a code that says «ينتهي في ٣٠» still works on the 30th.
       ends_at: endsAt ? new Date(`${endsAt}T23:59:59`).toISOString() : null,
     };
