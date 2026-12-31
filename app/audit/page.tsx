@@ -113,7 +113,15 @@ function Audit() {
   // `range` is the read: one page of rows per request, and the count comes back with it, so nothing here
   // ever asks the database for ten thousand rows in one answer.
   const PAGE = 50;
+  // The page lives in the URL, so «هات لي الصفحة ٣» is a link someone can send. The screen used to keep it
+  // in state only, and `?page=2` opened page one without a word.
   const [page, setPage] = useState(0);
+  // Read once from the address bar. `useSearchParams` would need a Suspense boundary around the page just to
+  // know which page to open, and this screen has nothing to stream.
+  useEffect(() => {
+    const asked = Number(new URLSearchParams(window.location.search).get("page") ?? "1");
+    if (Number.isInteger(asked) && asked >= 1) setPage(asked - 1);
+  }, []);
   const [total, setTotal] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -134,6 +142,15 @@ function Audit() {
   useEffect(() => { load(); }, [load]);
   const pages = total === null ? null : Math.max(1, Math.ceil(total / PAGE));
 
+  // Every move writes the page into the address bar: page one has no `?page`, so the plain link stays clean.
+  const goToPage = (next: number) => {
+    const target = Math.max(0, pages === null ? next : Math.min(next, pages - 1));
+    setPage(target);
+    // The address bar carries the page so the link can be sent; `replaceState` keeps the back button on the
+    // screen the person came from instead of walking through every page they turned.
+    window.history.replaceState(null, "", target === 0 ? window.location.pathname : `?page=${target + 1}`);
+  };
+
   const opened = rows.find((row) => row.id === openId) ?? null;
   const tableRows: Array<Omit<AuditRow, "id"> & { id: string }> = rows.map((row) => ({ ...row, id: String(row.id) }));
 
@@ -151,14 +168,18 @@ function Audit() {
                 : `${toArabicDigits(String(total))} سطر · صفحة ${toArabicDigits(String(page + 1))} من ${toArabicDigits(String(pages ?? 1))}`}
             </Badge>
             <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
-            <Button kind="secondary" size="sm" disabled={loading || page === 0} onClick={() => setPage((at) => Math.max(0, at - 1))}>الأحدث</Button>
+            {/* «الأحدث/الأقدم» read as a sort order, not as a way to move — a live check read them as
+                ordering and never pressed them. These say what they do: turn the page. */}
+            <Button kind="secondary" size="sm" disabled={loading || page === 0} onClick={() => goToPage(page - 1)}>
+              الصفحة اللي فاتت
+            </Button>
             <Button
               kind="secondary"
               size="sm"
               disabled={loading || pages === null || page + 1 >= pages}
-              onClick={() => setPage((at) => (pages !== null && at + 1 < pages ? at + 1 : at))}
+              onClick={() => goToPage(page + 1)}
             >
-              الأقدم
+              الصفحة اللي جاية
             </Button>
           </>
         }

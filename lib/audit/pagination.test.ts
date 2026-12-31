@@ -21,11 +21,18 @@ describe("سجل التدقيق", () => {
     expect(source).not.toContain("سطر · آخر 100");
   });
 
-  it("فيه طريق للأقدم وللأحدث، ومقفولين على الأطراف", () => {
-    expect(source).toContain("الأقدم");
-    expect(source).toContain("الأحدث");
+  it("الزرارين بيتقروا كتنقل مش كترتيب، ومقفولين على الأطراف", () => {
+    // «الأحدث/الأقدم» were read as a sort order by a live check, which then never pressed them.
+    expect(source).toContain("الصفحة اللي جاية");
+    expect(source).toContain("الصفحة اللي فاتت");
+    expect(source).not.toContain(">الأحدث<");
     expect(source).toContain("page + 1 >= pages");
     expect(source).toContain("page === 0");
+  });
+
+  it("الصفحة بتتقرا من اللينك وبتتكتب فيه", () => {
+    expect(source).toContain('new URLSearchParams(window.location.search).get("page")');
+    expect(source).toContain("window.history.replaceState");
   });
 
   it("الصفحة جزء من قراية البيانات — مش عرض بس", () => {
