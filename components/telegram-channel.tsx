@@ -39,6 +39,20 @@ export function TelegramChannel({ workspaceId }: { workspaceId: string }) {
     try {
       // The box, at the moment of pressing — not a state copy that a late read may have emptied.
       const typed = (box.current?.value ?? chatId).trim();
+      // An empty row is not «telegram is set up», but anything asking «is there a row?» reads it that way.
+      // With no chat id and no token there is nothing to keep: an existing empty row is removed, and nothing
+      // new is written.
+      if (!typed && !row?.bot_token) {
+        if (row) {
+          const cleared = await supabase().from("telegram_bindings").delete().eq("workspace_id", workspaceId).select("workspace_id");
+          if (cleared.error) { setNote(humanError(cleared.error)); return; }
+        }
+        touched.current = false;
+        setRow(null);
+        setChatId("");
+        setNote("مفيش حاجة تتحفظ — القناة مالهاش chat id ولا توكن، فمفيش صف بتتسيب.");
+        return;
+      }
       // Read back: a refused upsert answers with no rows and no error, and the screen said the chat id was
       // saved while the notifications kept going nowhere.
       const write = await supabase()

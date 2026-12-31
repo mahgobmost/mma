@@ -31,3 +31,27 @@ describe("الـchat id اللي اتكتب هو اللي بيتحفظ", () => {
     expect(file).not.toContain('<p className="mt-2 text-xs text-muted">{note}</p>');
   });
 });
+
+describe("صف فاضي مش إعداد", () => {
+  it("مفيش chat id ولا توكن → مفيش صف، والصف الفاضي القديم بيتشال", () => {
+    expect(file).toContain("if (!typed && !row?.bot_token)");
+    expect(file).toContain('.from("telegram_bindings").delete()');
+    expect(file).toContain("فمفيش صف بتتسيب");
+  });
+
+  it("مفيش كود تاني في التطبيق بيقرا أو بيكتب الجدول ده، فمفيش حد بيفهم «فيه صف» على إنه متظبط", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (dir: string): string[] =>
+      readdirSync(join(process.cwd(), dir), { withFileTypes: true }).flatMap((entry) => {
+        if (entry.name === "node_modules" || entry.name.startsWith(".")) return [];
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) return walk(path);
+        return /\.(ts|tsx)$/.test(entry.name) && !entry.name.includes(".test.") ? [path] : [];
+      });
+    const users = [...walk("app"), ...walk("lib"), ...walk("components")].filter((path) =>
+      readFileSync(join(process.cwd(), path), "utf8").includes("telegram_bindings"),
+    );
+    expect(users).toEqual(["components/telegram-channel.tsx"]);
+  });
+});
