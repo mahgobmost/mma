@@ -114,6 +114,12 @@ for (const file of files) {
     // A sentence that is not between tags and not a printed prop is still a sentence: a toast, an error
     // note, the two sides of a ternary inside `{}`. Two English words in one literal, on a screen that
     // speaks Arabic, is copy wherever it sits.
+    // A template literal is where a whole sentence usually lives, and where the guard was blind.
+    for (const match of line.matchAll(/`([^`\\\n]{4,200})`/g)) {
+      const text = match[1];
+      if (!/\s/.test(text) || /\$\{/.test(text) && !/[A-Za-z]{3,}\s+[A-Za-z]{3,}/.test(text)) continue;
+      candidates.push({ text, kind: "template" });
+    }
     for (const match of line.matchAll(/(?<![\p{L}\p{N}_"\\])"([^"\\\n]{4,160})"/gu)) {
       const text = match[1];
       if (!/\s/.test(text)) continue;

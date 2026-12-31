@@ -7,7 +7,7 @@ import { isPageId } from "../../../lib/landing/slug";
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!isConfigured) return new Response("not configured", { status: 500 });
+  if (!isConfigured) return new Response("الصفحة مش متاحة دلوقتي — الإعداد ناقص على السيرفر.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } });
   const { id } = await context.params;
   const sb = publicReader();
   // Two ways in: the page id, exactly as before, and the readable slug the merchant shares. A slug
@@ -24,13 +24,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   // broken link when the page simply was never published.
   if (!row) {
     return new Response(
-      `not found: مفيش صفحة بالمعرّف «${id}» — لو اللينك من شاشة الصفحات، اتأكد إن الصفحة اتنشرت.`,
+      `مفيش صفحة بالمعرّف «${id}» — لو اللينك من شاشة الصفحات، اتأكد إن الصفحة اتنشرت.`,
       { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }
   if (!html) {
     return new Response(
-      `not published: الصفحة «${pageId}» موجودة بس لسه مسودة — مفيش HTML متخزن. انشرها من الاستوديو الأول.`,
+      `الصفحة «${pageId}» موجودة بس لسه مسودة — مفيش صفحة منشورة. انشرها من الاستوديو الأول.`,
       { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }
