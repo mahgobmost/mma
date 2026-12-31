@@ -176,9 +176,7 @@ export default function CollectionsPage() {
         description="المجموعات اللي بتظهر في المتجر وفي قايمة التنقّل، وعدد المنتجات في كل واحدة."
         actions={
           <div className="w-full sm:w-auto">
-            <Link href="/products" prefetch={false} style={{ textDecoration: "none", display: "block" }}>
-              <Button kind="secondary" size="sm" full>المنتجات</Button>
-            </Link>
+            <Button kind="secondary" size="sm" full href="/products" prefetch={false}>المنتجات</Button>
           </div>
         }
       />
@@ -219,7 +217,7 @@ export default function CollectionsPage() {
               art="products"
               title="مفيش مجموعات لسه"
               description="المجموعة بتتكتب على المنتج من شاشة المنتجات — اكتبي «عروض» أو «العناية بالبشرة» في خانة المجموعة، وهتظهر هنا ومعاها صفحتها على المتجر."
-              action={<Link href="/products" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm">افتحي المنتجات</Button></Link>}
+              action={<Button size="sm" href="/products" prefetch={false}>افتحي المنتجات</Button>}
             />
           </Card>
         ) : null}

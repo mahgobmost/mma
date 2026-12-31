@@ -380,9 +380,7 @@ function ProductsPage() {
                 ) : null}
                 {/* A product with an address of its own: a link the merchant can send, and a page she can
                     come back to. It used to exist only as a drawer inside this list. */}
-                <Link href={`/products/${product.id}`} prefetch={false} style={{ textDecoration: "none" }}>
-                  <Button kind="tertiary" size="sm">صفحة المنتج</Button>
-                </Link>
+                <Button kind="tertiary" size="sm" href={`/products/${product.id}`} prefetch={false}>صفحة المنتج</Button>
                 <Button kind="secondary" size="sm" onClick={() => setUpsellTarget(product)}>
                   منتجات مرتبطة
                 </Button>

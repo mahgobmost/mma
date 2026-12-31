@@ -209,9 +209,7 @@ function Pages() {
         actions={
           <>
             {/* The way in for a merchant who has the photos and the price, and nothing else yet. */}
-            <Link href="/landing/new" style={{ textDecoration: "none" }}>
-              <Button>لاندنج جديدة</Button>
-            </Link>
+            <Button href="/landing/new">لاندنج جديدة</Button>
             <Badge tone="neutral">{toArabicDigits(String(rows.length))} صفحة</Badge>
             <Badge tone={stale.length ? "warning" : "success"}>
               {stale.length ? `${toArabicDigits(String(stale.length))} بفورم قديم` : "كله على الفورم الجديد"}
@@ -306,9 +304,7 @@ function Pages() {
                     <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
                       {/* The editor opens on this page: the merchant edits the page she is looking at,
                           not a screen she has to find the page in again. */}
-                      <Link href={`/pages/edit/?id=${row.id}`} style={{ textDecoration: "none" }}>
-                        <Button kind="secondary" size="sm">{draft ? "افتحيها وكمّلي" : "عدّل"}</Button>
-                      </Link>
+                      <Button kind="secondary" size="sm" href={`/pages/edit/?id=${row.id}`}>{draft ? "افتحيها وكمّلي" : "عدّل"}</Button>
                       {draft ? (
                         <Button size="sm" onClick={() => void publishDraft(row.id)} disabled={busy}>
                           انشرها

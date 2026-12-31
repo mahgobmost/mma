@@ -5,7 +5,8 @@
 // Rules the components keep so pages do not have to: a label above every field, help text under it, an
 // error that replaces the help, a table that says what is missing instead of rendering nothing, and a
 // button that shows it is working instead of accepting a second click.
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 
 /* ---------------------------------------------------------------- tokens */
@@ -50,6 +51,8 @@ export function Button({
   type = "button",
   onClick,
   title,
+  href,
+  prefetch,
 }: {
   children: ReactNode;
   kind?: ButtonKind;
@@ -60,6 +63,9 @@ export function Button({
   type?: "button" | "submit";
   onClick?: () => void;
   title?: string;
+  /** A button that goes somewhere. It renders as a link, never a button inside a link. */
+  href?: string;
+  prefetch?: boolean;
 }) {
   const off = disabled || loading;
   const skin: Record<ButtonKind, CSSProperties> = {
@@ -68,45 +74,44 @@ export function Button({
     tertiary: { background: "transparent", color: t.accentText, border: "1px solid transparent" },
     destructive: { background: "var(--error)", color: "#ffffff", border: "1px solid var(--error)" },
   };
-  return (
-    <button
-      className="kit-btn"
-      type={type}
-      onClick={off ? undefined : onClick}
-      disabled={off}
-      title={title}
-      aria-busy={loading || undefined}
-      style={{
-        ...skin[kind],
-        // A disabled button that keeps its accent colour reads as a working button: the merchant presses
-        // it, nothing happens, and the only explanation was a tooltip a phone never shows. Off is grey.
-        ...(off ? { background: t.sunken, color: t.muted, border: `1px solid ${t.line}` } : {}),
-        fontFamily: font,
-        fontSize: size === "sm" ? "var(--text-13)" : "var(--text-sm)",
-        fontWeight: "var(--weight-strong)" as unknown as number,
-        borderRadius: t.rField,
-        padding: size === "sm" ? "6px 12px" : "10px 18px",
-        minHeight: size === "sm" ? 32 : 40,
-        width: full ? "100%" : undefined,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        cursor: off ? "not-allowed" : "pointer",
-        opacity: 1,
-        transition: "background 150ms ease, opacity 150ms ease, border-color 150ms ease",
-      }}
-      onMouseEnter={(event) => {
-        if (off) return;
-        if (kind === "primary") event.currentTarget.style.background = t.accentHover;
-        if (kind === "secondary") event.currentTarget.style.background = t.sunken;
-      }}
-      onMouseLeave={(event) => {
-        if (off) return;
-        if (kind === "primary") event.currentTarget.style.background = t.accent;
-        if (kind === "secondary") event.currentTarget.style.background = t.card;
-      }}
-    >
+  // A link is not a button and a button inside a link is not either: `<a><button>` nests interactive
+  // content, which breaks focus order and leaves keyboard and screen-reader users with two stops for one
+  // action. The skin is the same either way; only the element changes.
+  const skinStyle: CSSProperties = {
+    ...skin[kind],
+    // A disabled button that keeps its accent colour reads as a working button: the merchant presses it,
+    // nothing happens, and the only explanation was a tooltip a phone never shows. Off is grey.
+    ...(off ? { background: t.sunken, color: t.muted, border: `1px solid ${t.line}` } : {}),
+    fontFamily: font,
+    fontSize: size === "sm" ? "var(--text-13)" : "var(--text-sm)",
+    fontWeight: "var(--weight-strong)" as unknown as number,
+    borderRadius: t.rField,
+    padding: size === "sm" ? "6px 12px" : "10px 18px",
+    minHeight: size === "sm" ? 32 : 40,
+    width: full ? "100%" : undefined,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    cursor: off ? "not-allowed" : "pointer",
+    opacity: 1,
+    textDecoration: "none",
+    transition: "background 150ms ease, opacity 150ms ease, border-color 150ms ease",
+  };
+  const hover = {
+    onMouseEnter: (event: MouseEvent<HTMLElement>) => {
+      if (off) return;
+      if (kind === "primary") event.currentTarget.style.background = t.accentHover;
+      if (kind === "secondary") event.currentTarget.style.background = t.sunken;
+    },
+    onMouseLeave: (event: MouseEvent<HTMLElement>) => {
+      if (off) return;
+      if (kind === "primary") event.currentTarget.style.background = t.accent;
+      if (kind === "secondary") event.currentTarget.style.background = t.card;
+    },
+  };
+  const inner = (
+    <>
       {loading ? (
         <span
           aria-hidden="true"
@@ -114,6 +119,36 @@ export function Button({
         />
       ) : null}
       {children}
+    </>
+  );
+  // A closed button that goes somewhere stays closed: a link that still navigates while it looks off is
+  // the same lie as a button that looks on and does nothing.
+  if (href && off) {
+    return (
+      <span className="kit-btn" title={title} aria-disabled="true" style={skinStyle}>
+        {inner}
+      </span>
+    );
+  }
+  if (href) {
+    return (
+      <Link href={href} prefetch={prefetch} className="kit-btn" title={title} style={skinStyle} {...hover}>
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <button
+      className="kit-btn"
+      type={type}
+      onClick={onClick}
+      disabled={off}
+      title={title}
+      aria-busy={loading || undefined}
+      style={skinStyle}
+      {...hover}
+    >
+      {inner}
     </button>
   );
 }

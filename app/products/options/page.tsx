@@ -114,7 +114,7 @@ function OptionsView() {
         <PageHeader
           title="كل الخيارات"
           description="كل اختيارات المنتجات مجمّعة تحت منتجها: السعر والرصيد والتكلفة، وكل صف هو اختيار حقيقي في الكتالوج."
-          actions={<Link href="/products" prefetch={false} style={{ textDecoration: "none" }}><Button kind="secondary">المنتجات</Button></Link>}
+          actions={<Button kind="secondary" href="/products" prefetch={false}>المنتجات</Button>}
         />
 
         <Card title="الفلتر">
@@ -159,7 +159,7 @@ function OptionsView() {
               art="orders"
               title={query || only ? "مفيش حاجة بالفلتر ده" : "مفيش منتجات"}
               description={query || only ? "مفيش منتج أو اختيار مطابق. امسحي الفلتر تشوفي الكل." : "الكتالوج فاضي — ضيفي منتج الأول."}
-              action={<Link href="/products" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">المنتجات</Button></Link>}
+              action={<Button size="sm" kind="secondary" href="/products" prefetch={false}>المنتجات</Button>}
             />
           </Card>
         ) : null}

@@ -154,9 +154,7 @@ function ProductPage() {
           description="كل حاجة عن المنتج في صفحة واحدة، ولها لينك ينفع يتبعت."
           actions={
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link href="/products" prefetch={false} style={{ textDecoration: "none" }}>
-                <Button kind="secondary" size="sm">كل المنتجات</Button>
-              </Link>
+              <Button kind="secondary" size="sm" href="/products" prefetch={false}>كل المنتجات</Button>
               {row ? <Button size="sm" onClick={() => setFormOpen(true)}>تعديل المنتج</Button> : null}
             </div>
           }

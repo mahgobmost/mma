@@ -112,7 +112,7 @@ function CampaignView() {
                 art="generic"
                 title="اختاري المشروع من التقارير"
                 description="الحملة بتتقرا لمشروع واحد. المشروع المختار بيتحدد من شاشة التقارير، وكل الشاشات بتقرا منه."
-                action={<Link href="/report" style={{ textDecoration: "none" }}><Button size="sm">افتحي التقارير</Button></Link>}
+                action={<Button size="sm" href="/report">افتحي التقارير</Button>}
               />
             </Card>
           ) : null}

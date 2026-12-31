@@ -125,9 +125,7 @@ export function OrderShipping({
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <Button loading={busy} onClick={() => void save()}>حفظ البوليصة</Button>
-          <Link href={`/orders/${orderId}/label/`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
-            <Button kind="tertiary">بوليصة A6 للطبع</Button>
-          </Link>
+          <Button kind="tertiary" href={`/orders/${orderId}/label/`}>بوليصة A6 للطبع</Button>
           {tracking ? (
             <a href={tracking} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
               <Button kind="secondary">ابعت الرقم للعميل على واتساب</Button>

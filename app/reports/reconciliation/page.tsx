@@ -126,8 +126,8 @@ function ReconcileView() {
           description="فحص إن اللي الأوردرات بتقوله هو اللي الحسابات بتقوله: كل أوردر في صندوق واحد، وكل مرتجع له سجل، والفرق بيظهر بالرقم."
           actions={
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link href="/reports/sales/" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">المبيعات</Button></Link>
-              <Link href="/reports/inventory/" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">المخزون</Button></Link>
+              <Button size="sm" kind="secondary" href="/reports/sales/" prefetch={false}>المبيعات</Button>
+              <Button size="sm" kind="secondary" href="/reports/inventory/" prefetch={false}>المخزون</Button>
             </div>
           }
         />

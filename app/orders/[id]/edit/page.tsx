@@ -154,9 +154,7 @@ function EditOrder() {
           title="تعديل طلب"
           description="بيانات العميل زي ما اتكتبت، والرقمين اللي ورا الفلوس: الكمية وسعر الوحدة. الإجمالي مش بيتكتب هنا — بيتحسب من الاتنين، والتعديل بيتسجل في سجل الأوردر."
           actions={
-            <Link href={back} style={{ textDecoration: "none" }}>
-              <Button kind="secondary">رجوع للطلب</Button>
-            </Link>
+            <Button kind="secondary" href={back}>رجوع للطلب</Button>
           }
         />
 
@@ -202,9 +200,7 @@ function EditOrder() {
 
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <Button disabled={busy} onClick={() => void save()} loading={busy}>احفظ</Button>
-                  <Link href={back} style={{ textDecoration: "none" }}>
-                    <Button kind="tertiary">إلغاء</Button>
-                  </Link>
+                  <Button kind="tertiary" href={back}>إلغاء</Button>
                 </div>
               </div>
             </Card>

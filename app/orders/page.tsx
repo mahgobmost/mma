@@ -387,11 +387,9 @@ function OrdersDesk() {
             <Button kind="secondary" size="sm" disabled={rows.length === 0} onClick={exportCsv}>
               <ExportIcon /> تصدير
             </Button>
-            <Link href="/orders/new" prefetch={false} style={{ textDecoration: "none" }}>
-              <Button size="sm">
+            <Button size="sm" href="/orders/new" prefetch={false}>
                 <PlusIcon /> إنشاء طلب
               </Button>
-            </Link>
           </>
         }
       />
@@ -776,9 +774,7 @@ function OrdersDesk() {
                             شيلي البحث والفلتر
                           </Button>
                         ) : (
-                          <Link href="/orders/new" prefetch={false} style={{ textDecoration: "none" }}>
-                            <Button size="sm">إنشاء طلب</Button>
-                          </Link>
+                          <Button size="sm" href="/orders/new" prefetch={false}>إنشاء طلب</Button>
                         )
                       }
                     />

@@ -210,7 +210,7 @@ function CartsPage() {
                   ? "مفيش سلة مطابقة للفلتر. امسحي الفلتر تشوفي كل السلال."
                   : "السلة بتتسجل أول ما عميلة تضيف حاجة وتفتح السلة. لو لسه مفيش حاجة، يبقى محدش بدأ أوردر وسبه."
               }
-              action={<Link href="/orders" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">افتحي الأوردرات</Button></Link>}
+              action={<Button size="sm" kind="secondary" href="/orders" prefetch={false}>افتحي الأوردرات</Button>}
             />
           </Card>
         ) : null}
@@ -263,9 +263,7 @@ function CartsPage() {
                     </a>
                   ) : null}
                   {cart.phone ? (
-                    <Link href={`/orders/?q=${encodeURIComponent(cart.phone)}`} prefetch={false} style={{ textDecoration: "none" }}>
-                      <Button size="sm" kind="tertiary">أوردرات الرقم ده</Button>
-                    </Link>
+                    <Button size="sm" kind="tertiary" href={`/orders/?q=${encodeURIComponent(cart.phone)}`} prefetch={false}>أوردرات الرقم ده</Button>
                   ) : null}
                 </div>
               </li>

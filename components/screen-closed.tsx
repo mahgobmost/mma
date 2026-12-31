@@ -20,9 +20,7 @@ export function ScreenClosed({ title, reason, movedTo }: { title: string; reason
             description={reason}
             action={
               movedTo ? (
-                <Link href={movedTo.href} style={{ textDecoration: "none" }}>
-                  <Button>{movedTo.label}</Button>
-                </Link>
+                <Button href={movedTo.href}>{movedTo.label}</Button>
               ) : undefined
             }
           />
