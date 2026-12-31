@@ -38,7 +38,7 @@ describe("the way forward is on the first screen", () => {
     expect(source).toContain("data-cart-bar-next");
     expect(source).toContain("data-cart-bar-total");
     // The bar is shown while she is on the cart: a fixed bar on the payment step would cover the form.
-    expect(source).toMatch(/priced\.length > 0 && step === 1 \?/);
+    expect(source).toMatch(/priced\.length > 0 && step === 1 && !recovered \?/);
   });
 
   it("leaves room for the home indicator", () => {
@@ -59,5 +59,80 @@ describe("the way forward is on the first screen", () => {
     const uses = source.match(/goodsTotal/g) ?? [];
     expect(uses.length).toBeGreaterThanOrEqual(3); // the declaration, the bar, the button
     expect(source).not.toMatch(/كمّلي — \{money\(joined\.reduce/);
+  });
+});
+
+// The two ways a phone loses the order it just made.
+//
+// 1. The back button. On a phone it is the way out of a page, and the checkout ignored it: from
+//    «بياناتك» it went to the product page, past the cart the shopper wanted to change. Each step is an
+//    entry in the history now, and a back press walks the checkout backwards.
+// 2. The connection. The order was written and the answer never arrived, so the shopper came back to a
+//    cart she could not read: did she buy or not? The order row is asked, and a found order is said out
+//    loud with its number — and the same bag is not sold to her twice.
+const route = readFileSync(join(process.cwd(), "app/api/store/cart-order/route.ts"), "utf8");
+
+describe("the back button walks the checkout, it does not leave it", () => {
+  it("puts each step in the browser's history", () => {
+    expect(source).toContain("window.history.pushState");
+    expect(source).toContain("window.history.go(-distance)");
+    expect(source).toContain("stepRef");
+    // Every forward move goes through one function, so a new button cannot forget the history entry.
+    expect(source).toContain("const goTo = (next: number)");
+    expect(source).toMatch(/onClick=\{\(\) => goTo\(2\)\}/);
+  });
+
+  it("reads the history entry it pushed, and holds the shopper inside the checkout", () => {
+    expect(source).toContain('addEventListener("popstate"');
+    expect(source).toContain("cartStep");
+    expect(source).toContain("data-cart-leave-note");
+  });
+
+  it("asks before the tab closes on a filled form", () => {
+    expect(source).toContain('addEventListener("beforeunload"');
+    expect(source).toMatch(/if \(step < 2\) return;/);
+  });
+});
+
+describe("an order that was written but never confirmed", () => {
+  it("says the order number when the shopper comes back to the cart", () => {
+    expect(source).toContain("data-cart-recovered");
+    expect(source).toContain("وصلنا أوردرك");
+    expect(source).toContain("كلّمنا");
+    expect(source).toContain("data-cart-recovered-link");
+  });
+
+  it("does not let the same bag be ordered again", () => {
+    // The forward button, the details step, the fixed bar and the confirmation are all closed while a
+    // recovered order is on screen; the only ways on are the order itself and a clean bag.
+    expect(source).toMatch(/priced\.length > 0 && !recovered \?/);
+    expect(source).toMatch(/priced\.length > 0 && quote && !recovered \?/);
+    expect(source).toContain("data-cart-recovered-new");
+  });
+
+  it("asks the order row, not the phone's memory", () => {
+    expect(source).toContain("recover: true");
+    expect(source).toContain("const pendingKey = `${key}:pending`");
+    expect(source).toContain("lookForOrder");
+  });
+
+  it("the route answers a repeat of the same bag with the order it already has", () => {
+    expect(route).toContain("RECENT_ORDER_MS");
+    expect(route).toContain('.eq("bundle", fingerprint)');
+    expect(route).toContain('.eq("total", total)');
+    expect(route).toContain("recovered: true");
+    // The lookup sits above the insert: an order is returned, never written twice.
+    const dedupeAt = route.indexOf('.eq("bundle", fingerprint)');
+    const insertAt = route.indexOf('.from("landing_orders").insert');
+    expect(dedupeAt).toBeGreaterThan(-1);
+    expect(insertAt).toBeGreaterThan(dedupeAt);
+  });
+
+  it("a recover call only reads — it can never write an order", () => {
+    const recoverAt = route.indexOf("if (recover) {");
+    const insertAt = route.indexOf('.from("landing_orders").insert');
+    expect(recoverAt).toBeGreaterThan(-1);
+    expect(recoverAt).toBeLessThan(insertAt);
+    expect(route).toContain("found: Boolean(found)");
   });
 });

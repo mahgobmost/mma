@@ -20,6 +20,11 @@ import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 export const dynamic = "force-dynamic";
 
+// How long a repeat of the same bag counts as the same order. Long enough to cover a connection that
+// dropped and a customer who waited a minute before trying again; short enough that a second purchase of
+// the same thing on purpose — a replacement, a gift — is a new order.
+const RECENT_ORDER_MS = 15 * 60 * 1000;
+
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
@@ -162,6 +167,66 @@ export async function POST(request: Request) {
   // One total, from the numbers above and nothing else: the goods, the delivery as decided, the fee the
   // customer was shown, less the code. The same three numbers are written on the order row.
   const total = Math.max(0, Math.round((pricing.goods + shipping + fee - discount) * 100) / 100);
+
+  // The same bag, from the same number, minutes apart, is the same order.
+  //
+  // The worst moment in a shop is the one where the customer cannot tell whether she bought anything: the
+  // connection dies while the order is being written, the screen never hears back, and she either presses
+  // again or leaves and buys somewhere else. The order row is the record, so the answer is read from it:
+  // a bag with the same contents and the same total from the same number inside the window is that order,
+  // and it is handed back instead of being written a second time. `recover` asks the same question without
+  // the right to write, which is what the cart asks when the shopper comes back to it.
+  const fingerprint = cartSummary(pricing.lines);
+  const recover = body.recover === true;
+  if (recover || (!preview && phone)) {
+    const since = new Date(Date.now() - RECENT_ORDER_MS).toISOString();
+    const recent = await sb
+      .from("landing_orders")
+      .select("id,order_no,total,created_at")
+      .eq("workspace_id", store.workspace_id)
+      .eq("phone", phone)
+      .eq("bundle", fingerprint)
+      .eq("total", total)
+      .gte("created_at", since)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (recent.error) {
+      // Not fatal for an order: a read that failed means «we could not check», not «there is nothing».
+      // A recover call says so; a real order carries on and writes its row.
+      if (recover) return fail(400, "recover_read_failed", humanWriteError(recent.error));
+      console.error("cart-order: recent order not read:", recent.error.message, { phone });
+    }
+    const found = (recent.data as { id: string; order_no: number | null; total: number } | null) ?? null;
+    if (recover) {
+      return NextResponse.json({
+        ok: true,
+        found: Boolean(found),
+        orderId: found?.id ?? null,
+        number: found ? String(found.order_no ?? found.id.slice(0, 8)) : null,
+        total: found ? Number(found.total) : null,
+        total_now: total,
+      });
+    }
+    if (found) {
+      return NextResponse.json({
+        ok: true,
+        recovered: true,
+        orderId: found.id,
+        number: String(found.order_no ?? found.id.slice(0, 8)),
+        goods: pricing.goods,
+        shipping,
+        fee,
+        discount,
+        total: Number(found.total),
+        coupon: coupon?.code ?? null,
+        lines: pricing.lines.length,
+        items_written: true,
+        items_error: null,
+      });
+    }
+  }
 
   // Nothing off the shelf is sold twice: a product the merchant switched off is refused, and a line is
   // refused when its count no longer covers it. The database trigger clamps at zero and records an

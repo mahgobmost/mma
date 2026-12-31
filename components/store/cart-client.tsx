@@ -70,6 +70,30 @@ export default function CartClient({
   // buying, where does it go, and what will it cost. One long form asks all three at once and reads as
   // work; a step with one question reads as a checkout.
   const [step, setStep] = useState(1);
+  // The step is also a place in the browser's history. On a phone the back button is how a page is left,
+  // and a checkout that ignored it dropped the customer out of her own order: from «بياناتك» the back
+  // button went to the product page, not to the cart she wanted to change.
+  const stepRef = useRef(1);
+  // An order that was handed over and never confirmed — the connection died while it was being written,
+  // or she came back to the cart afterwards. The banner and the blocked button both read this.
+  const [recovered, setRecovered] = useState<{ orderId: string | null; number: string | null; total: number } | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const [leaveNote, setLeaveNote] = useState(false);
+  const pendingKey = `${key}:pending`;
+  // Forward is a new entry; back is the entry the browser already has, so both the button and the browser
+  // end up in the same place.
+  const goTo = (next: number) => {
+    if (next === stepRef.current) return;
+    stepRef.current = next;
+    setStep(next);
+    if (next > 1) window.history.pushState({ ...(window.history.state ?? {}), cartStep: next }, "");
+  };
+  const backTo = (next: number) => {
+    const distance = stepRef.current - next;
+    stepRef.current = next;
+    setStep(next);
+    if (distance > 0) window.history.go(-distance);
+  };
 
   useEffect(() => {
     try {
@@ -107,6 +131,103 @@ export default function CartClient({
       // Storage refused; the form still works for this visit.
     }
   }, [key, ready, governorate, coupon, name, phone, phoneAgain, address, email, step]);
+
+  const readPending = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(pendingKey) ?? "null") as { at?: number; phone?: string; items?: CartLine[] } | null;
+      if (!raw || typeof raw.at !== "number") return null;
+      return raw;
+    } catch {
+      return null;
+    }
+  };
+  const clearPending = () => {
+    try {
+      localStorage.removeItem(pendingKey);
+    } catch {
+      // Nothing to clear.
+    }
+  };
+  // «Is there an order for this bag?» — asked of the order row, not of the phone's memory. A found order
+  // is the answer the shopper needed: it exists, here is its number.
+  const lookForOrder = async (bag: CartLine[], phoneValue: string): Promise<boolean> => {
+    if (!bag.length) return false;
+    try {
+      const response = await fetch("/api/store/cart-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, items: bag, governorate, coupon, name, phone: normalizePhone(phoneValue), address, email, recover: true }),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (response.ok && data.ok === true && data.found === true) {
+        setRecovered({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: Number(data.total ?? 0) });
+        setUncertain(false);
+        setLeaveNote(false);
+        // The bag has already been bought: the steps that would buy it again are gone, so the screen goes
+        // back to the cart the banner sits on.
+        stepRef.current = 1;
+        setStep(1);
+        clearPending();
+        return true;
+      }
+    } catch {
+      // Still nothing known: the banner stays off and the marker stays on the phone.
+    }
+    return false;
+  };
+
+  // One entry per step, so the browser's own back button walks the checkout backwards.
+  useEffect(() => {
+    if (!ready) return;
+    const state = (window.history.state ?? {}) as Record<string, unknown>;
+    if (typeof state.cartStep !== "number") {
+      // The cart page's own entry becomes step one, and a restored step two gets an entry of its own —
+      // otherwise the first back press would leave the page from the middle of the order.
+      window.history.replaceState({ ...state, cartStep: 1 }, "");
+      if (stepRef.current > 1) window.history.pushState({ ...state, cartStep: stepRef.current }, "");
+    }
+    const onPop = (event: PopStateEvent) => {
+      const target = (event.state as { cartStep?: number } | null)?.cartStep;
+      if (typeof target === "number") {
+        stepRef.current = target;
+        setStep(target);
+        return;
+      }
+      // The browser tried to leave the checkout. A bag with a name, a number and an address in it does not
+      // go on one back press: the entry is put back and the shopper is told what happened.
+      if (stepRef.current > 1) {
+        window.history.pushState({ ...(event.state ?? {}), cartStep: stepRef.current }, "");
+        setLeaveNote(true);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [ready]);
+
+  // Closing the tab on «بياناتك» or «التأكيد» is the same loss as a back press, so the browser asks first.
+  useEffect(() => {
+    if (step < 2) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [step]);
+
+  // Back on the cart with an order that may have been written before the connection died: the row is
+  // asked, once, and a found order becomes the sentence the shopper came back for.
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (!ready || askedRef.current) return;
+    const pending = readPending();
+    if (!pending) return;
+    askedRef.current = true;
+    const bag = (pending.items ?? []).length ? (pending.items as CartLine[]) : lines;
+    void lookForOrder(bag, pending.phone ?? phone);
+    // Runs once per visit: the marker is what decides, not the state of the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   // How many times the bag grew. Each one is an AddToCart the merchant paid to see, and a shop that
   // never sends it teaches the ad platform that nobody ever adds anything.
@@ -221,6 +342,15 @@ export default function CartClient({
     setBusy(true);
     setNote(null);
     try {
+      // Written before the request leaves the phone: if the connection dies while the order is being
+      // written, this is the only thing that remembers it may exist. Cleared the moment it is confirmed.
+      if (!preview) {
+        try {
+          localStorage.setItem(pendingKey, JSON.stringify({ at: Date.now(), phone: normalizePhone(phone), items: priced }));
+        } catch {
+          // Storage refused; the confirmation still works for this visit.
+        }
+      }
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -238,7 +368,7 @@ export default function CartClient({
           setQuote(null);
           setCoupon("");
           setNote(`${message} — شيلنا الكود من الخانة، جرّبي «راجعي الأوردر» تاني.`);
-          setStep(2);
+          goTo(2);
         } else {
           setNote(message);
         }
@@ -246,10 +376,12 @@ export default function CartClient({
       }
       if (preview) {
         setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: Number(data.fee ?? 0), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
-        setStep(3);
+        goTo(3);
       } else {
         const orderId = (data.orderId as string | null) ?? null;
         setPlaced({ orderId, number: (data.number as string | null) ?? null, total: Number(data.total) });
+        clearPending();
+        setUncertain(false);
         save([]);
         try {
           localStorage.removeItem(`${key}:details`);
@@ -261,7 +393,14 @@ export default function CartClient({
         if (orderId) window.location.assign(storePath(slug, `thanks/${orderId}`));
       }
     } catch {
-      setNote("الاتصال قطع — جرّبي تاني.");
+      // The order may exist: the request reached the shop and the answer did not come back. The record is
+      // asked before the shopper is told anything, because «جرّبي تاني» on an order that went through is
+      // how a customer pays twice or leaves.
+      const found = await lookForOrder(priced, phone);
+      if (!found) {
+        setUncertain(true);
+        setNote("الاتصال قطع وإحنا بنسجّل، ومش عارفين الأوردر اتسجل ولا لأ. دوسي «أكّدي» تاني — لو كان اتسجل هنرجّعهولك ومش هيتكرر.");
+      }
     } finally {
       placing.current = false;
       setBusy(false);
@@ -328,7 +467,7 @@ export default function CartClient({
           <button
             key={title}
             type="button"
-            onClick={() => setStep(number)}
+            onClick={() => backTo(number)}
             style={{ ...look, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}
             aria-label={`ارجع لخطوة ${title}`}
             data-cart-step-back
@@ -346,6 +485,47 @@ export default function CartClient({
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
+      {/* The sentence the shopper came back for. Her order was written and the answer never arrived, so
+          the cart she is looking at is not a bag to buy again — it is the receipt for one she already
+          has. Both actions are here: the order itself, and a clean bag if she is done. */}
+      {recovered ? (
+        <div
+          data-cart-recovered
+          style={{ ...card, borderColor: theme.accent, borderWidth: 2, display: "grid", gap: 8, background: theme.paper }}
+        >
+          <strong style={{ fontSize: 16, color: theme.ink }} data-cart-recovered-title>
+            وصلنا أوردرك{recovered.number ? ` رقم ${recovered.number}` : ""}
+          </strong>
+          <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line }}>
+            {recovered.total > 0 ? `الإجمالي ${money(recovered.total)} · ` : ""}
+            لو مش شايفه في «طلباتي»، كلّمنا.
+          </span>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {recovered.orderId ? (
+              <a
+                href={storePath(slug, `thanks/${recovered.orderId}`)}
+                data-cart-recovered-link
+                style={{ ...buttonStyle(theme), textDecoration: "none", display: "inline-block" }}
+              >
+                شوفي تفاصيل الأوردر
+              </a>
+            ) : null}
+            <button
+              type="button"
+              data-cart-recovered-new
+              onClick={() => {
+                save([]);
+                setRecovered(null);
+                setQuote(null);
+                backTo(1);
+              }}
+              style={{ background: "none", border: `1px solid ${theme.line}`, borderRadius: 8, color: theme.ink, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "10px 14px", fontFamily: theme.font }}
+            >
+              ابدأي سلة جديدة
+            </button>
+          </div>
+        </div>
+      ) : null}
       {added > 0 ? (
         <PixelEvent
           key={added}
@@ -357,6 +537,11 @@ export default function CartClient({
         />
       ) : null}
       {rail}
+      {leaveNote ? (
+        <span data-cart-leave-note style={{ fontSize: 12.5, color: theme.accent, lineHeight: theme.body.line }}>
+          بياناتك محفوظة — رجعناك لخطوة السلة. اضغطي رجوع تاني لو عايزة تسيبي الشيك أوت.
+        </span>
+      ) : null}
       <div style={{ ...card, display: step === 1 ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
           <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
@@ -460,9 +645,9 @@ export default function CartClient({
             </div>
           </div>
         ) : null}
-        {priced.length > 0 ? (
+        {priced.length > 0 && !recovered ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
-            <button type="button" onClick={() => setStep(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
+            <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
               كمّلي — {money(goodsTotal)} قبل الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب حسب المحافظة في الخطوة الجاية.</span>
@@ -470,7 +655,7 @@ export default function CartClient({
         ) : null}
       </div>
 
-      {priced.length > 0 ? (
+      {priced.length > 0 && !recovered ? (
         <div style={{ ...card, display: step === 2 ? "block" : "none" }} data-cart-details>
           <div style={{ display: "grid", gap: 10 }}>
             <div>
@@ -526,7 +711,7 @@ export default function CartClient({
             >
               {busy ? "بنحسب…" : "راجعي الأوردر"}
             </button>
-            <button type="button" onClick={() => setStep(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للسلة</button>
+            <button type="button" onClick={() => backTo(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للسلة</button>
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
         </div>
@@ -536,7 +721,7 @@ export default function CartClient({
           «كمّلي» button sits under the shelf — a shopper who never scrolls never sees the way forward.
           This is the same fixed bar the product page uses, carrying the total and the step forward, and
           it leaves the iPhone's home indicator its room. */}
-      {priced.length > 0 && step === 1 ? (
+      {priced.length > 0 && step === 1 && !recovered ? (
         <>
           <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
           <div
@@ -555,7 +740,7 @@ export default function CartClient({
             </span>
             <button
               type="button"
-              onClick={() => setStep(2)}
+              onClick={() => goTo(2)}
               style={{ ...buttonStyle(theme), marginInlineStart: "auto", padding: "12px 20px", fontSize: 15, flexShrink: 0 }}
               data-cart-bar-next
             >
@@ -565,7 +750,7 @@ export default function CartClient({
         </>
       ) : null}
 
-      {priced.length > 0 && quote ? (
+      {priced.length > 0 && quote && !recovered ? (
         <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods)}</span></span>
@@ -582,9 +767,9 @@ export default function CartClient({
                   <span style={{ textAlign: "left" }}>{address}</span>
                 </span>
                 <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy ? 0.55 : 1 }} data-cart-place>
-                  {busy ? "بنسجّل…" : "أكّدي الأوردر — الدفع عند الاستلام"}
+                  {busy ? "بنسجّل…" : uncertain ? "جرّبي تاني — لو اتسجل هنرجّعه ومش هيتكرر" : "أكّدي الأوردر — الدفع عند الاستلام"}
                 </button>
-                <button type="button" onClick={() => setStep(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للبيانات</button>
+                <button type="button" onClick={() => backTo(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للبيانات</button>
                 {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
         </div>
