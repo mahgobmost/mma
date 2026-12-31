@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
-import { collectedAmountOf, isCollectedStatus, isLostStatus } from "../../../../lib/cod/revenue";
+import { averageOrder, collectedRevenue, isLostStatus, placedRevenue } from "../../../../lib/cod/revenue";
 
 export const dynamic = "force-dynamic";
 
@@ -171,11 +171,8 @@ export async function GET(request: Request) {
   const sources = new Map<string, Bucket>();
   const products = new Map<string, Bucket>();
 
-  let counted = 0;
-  let revenue = 0;
   let shipping = 0;
   let lost = 0;
-  let deliveredRevenue = 0;
 
   for (const row of rows) {
     const amount = row.total === null ? 0 : Number(row.total);
@@ -202,13 +199,17 @@ export async function GET(request: Request) {
       lost += 1;
       continue;
     }
-    counted += 1;
-    revenue += amount;
+    // Only the shipping part is summed here. The money itself — «الإيراد» and «اتحصّل» — comes from
+    // `lib/cod/revenue.ts` below, because the dashboard, the shop card and the COD screen print the
+    // same two words and used to print three different sums for the same orders.
     shipping += row.shipping === null ? 0 : Number(row.shipping);
-    // The recorded collection when there is one, the invoice when there is not: the same fallback
-    // the reconciliation screen and the COD report use.
-    if (isCollectedStatus(row.status)) deliveredRevenue += collectedAmountOf(row) ?? 0;
   }
+
+  // One definition, one answer: the live orders' value, what was actually collected, and the average
+  // over the orders that carry a value.
+  const placed = placedRevenue(rows);
+  const collected = collectedRevenue(rows);
+  const average = averageOrder(rows);
 
   // The names for the products those orders point at, so the screen says «سيرم فيتامين سي» and not an id.
   const productIds = [...products.keys()].filter(Boolean);
@@ -233,15 +234,15 @@ export async function GET(request: Request) {
     capped,
     totals: {
       orders: rows.length,
-      counted,
+      counted: placed.orders,
       lost,
       // A rate over nothing is not zero percent — it is nothing, and the screen says so.
       lostRate: rows.length ? lost / rows.length : null,
-      revenue,
+      revenue: placed.value ?? 0,
       // An average of no orders has no value either.
-      average: counted ? revenue / counted : null,
+      average: average.value,
       shipping,
-      deliveredRevenue,
+      deliveredRevenue: collected.value ?? 0,
     },
     days: dayList,
     governorates: byKey(governorates),

@@ -11,7 +11,7 @@
 // total is not a zero — it is left out of the denominator and counted, and the orders the rule
 // excluded are named with their value so the difference is visible instead of silent.
 
-import { isLostStatus } from "../cod/revenue";
+import { averageOrder, isLostStatus, placedRevenue } from "../cod/revenue";
 
 export type SalesOrder = {
   status: string;
@@ -42,8 +42,6 @@ function round(value: number): number {
 }
 
 export function salesTotals(orders: SalesOrder[]): SalesTotals {
-  let revenue = 0;
-  let priced = 0;
   let lostOrders = 0;
   let lostValue = 0;
   const byLanding = new Map<string, LandingSales>();
@@ -60,17 +58,19 @@ export function salesTotals(orders: SalesOrder[]): SalesTotals {
       lostOrders += 1;
       if (total !== null) lostValue += total;
     } else if (total !== null) {
-      revenue += total;
-      priced += 1;
       bucket.revenue += total;
     }
     if (order.landing_id) byLanding.set(order.landing_id, bucket);
   }
 
+  // The headline two — «المبيعات» and «متوسط الأوردر» — are `lib/cod/revenue.ts`'s answers, not this
+  // file's arithmetic: the dashboard, the sales report and the shop card must not be three sums.
+  const placed = placedRevenue(orders.map((order) => ({ status: order.status, total: order.total })));
+  const average = averageOrder(orders.map((order) => ({ status: order.status, total: order.total })));
   return {
-    revenue: round(revenue),
-    priced,
-    average: priced > 0 ? round(revenue / priced) : null,
+    revenue: placed.value ?? 0,
+    priced: average.priced,
+    average: average.value,
     lostOrders,
     lostValue: round(lostValue),
     count: orders.length,

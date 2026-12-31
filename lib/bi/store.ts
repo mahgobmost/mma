@@ -13,7 +13,7 @@
 // started with this name». It is now what it says: the product's own lines, quantity × the price it was
 // sold at, with no shipping and no order total anywhere in it.
 
-import { isLostStatus } from "../cod/revenue";
+import { averageOrder, isLostStatus, placedRevenue } from "../cod/revenue";
 
 export type StoreOrder = {
   id: string;
@@ -76,8 +76,9 @@ function within(orders: StoreOrder[], now: Date, days: number): StoreOrder[] {
 }
 
 function windowOf(orders: StoreOrder[]): StoreWindow {
-  const live = orders.filter((order) => !isLostStatus(order.status));
-  return { orders: orders.length, revenue: live.reduce((sum, order) => sum + (order.total ?? 0), 0) };
+  // The money in the window is `lib/cod/revenue.ts`'s answer, not a sum written here: the shop card,
+  // the dashboard and the sales report all print «الإيراد», and three sums are three answers.
+  return { orders: orders.length, revenue: placedRevenue(orders).value ?? 0 };
 }
 
 function round2(value: number): number {
@@ -145,7 +146,7 @@ export function productRevenue(
 export function storeReport(orders: StoreOrder[], now: Date, lines: StoreLine[] = [], linesCapped = false): StoreNumbers {
   const cancelled = orders.filter((order) => isLostStatus(order.status)).length;
   const live = orders.filter((order) => !isLostStatus(order.status));
-  const revenue = live.reduce((sum, order) => sum + (order.total ?? 0), 0);
+  const revenue = placedRevenue(orders).value ?? 0;
   const priced = live.filter((order) => order.total !== null);
 
   const perPhone = new Map<string, number>();
@@ -162,7 +163,9 @@ export function storeReport(orders: StoreOrder[], now: Date, lines: StoreLine[] 
     cancelled,
     live: live.length,
     revenue,
-    aov: priced.length ? Math.round((priced.reduce((sum, order) => sum + (order.total ?? 0), 0) / priced.length) * 100) / 100 : null,
+    // The same average the dashboard prints, from the same function: live orders, over the ones that
+    // carry a value, and `null` — not zero — when nothing carries one.
+    aov: averageOrder(orders).value,
     customers: perPhone.size,
     repeatCustomers: [...perPhone.values()].filter((count) => count > 1).length,
     last7: windowOf(within(orders, now, 7)),
