@@ -68,3 +68,18 @@ describe("the soft-delete filter survives its own migration", () => {
     }
   });
 });
+
+describe("the stock a page is capped by comes from a product that is still in the shop", () => {
+  it("the sync reads its stock match through the same filter", () => {
+    const source = readFileSync(join(process.cwd(), "app/api/products/sync/route.ts"), "utf8");
+    // Both matches — by the product's own URL, and by an exact name — leave a deleted product out.
+    expect((source.match(/is\("deleted_at", null\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(source).toContain("liveRows(");
+  });
+
+  it("a report may still name a deleted product, because an old order sold it", () => {
+    const sales = readFileSync(join(process.cwd(), "app/api/reports/sales/route.ts"), "utf8");
+    expect(sales).toContain('from("store_products").select("id,name")');
+    expect(sales).not.toContain("deleted_at");
+  });
+});

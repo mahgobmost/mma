@@ -98,21 +98,44 @@ export async function POST(request: Request) {
     // product is not tracked, and an untracked product keeps an open field instead of being locked.
     let stock: number | null = null;
     {
-      const byUrl = await sb
-        .from("store_products")
-        .select("stock,product_url")
-        .eq("workspace_id", row.workspace_id)
-        .eq("product_url", storeUrl)
-        .limit(1)
-        .maybeSingle();
+      const byUrl = await liveRows(
+        () =>
+          sb
+            .from("store_products")
+            .select("stock,product_url")
+            .eq("workspace_id", row.workspace_id)
+            .eq("product_url", storeUrl)
+            .is("deleted_at", null)
+            .limit(1)
+            .maybeSingle(),
+        () =>
+          sb
+            .from("store_products")
+            .select("stock,product_url")
+            .eq("workspace_id", row.workspace_id)
+            .eq("product_url", storeUrl)
+            .limit(1)
+            .maybeSingle(),
+      );
       let found = byUrl.data as { stock?: number | null } | null;
       if (!found && facts.name) {
-        const byName = await sb
-          .from("store_products")
-          .select("stock,name")
-          .eq("workspace_id", row.workspace_id)
-          .ilike("name", String(facts.name).trim())
-          .limit(2);
+        const byName = await liveRows(
+          () =>
+            sb
+              .from("store_products")
+              .select("stock,name")
+              .eq("workspace_id", row.workspace_id)
+              .ilike("name", String(facts.name).trim())
+              .is("deleted_at", null)
+              .limit(2),
+          () =>
+            sb
+              .from("store_products")
+              .select("stock,name")
+              .eq("workspace_id", row.workspace_id)
+              .ilike("name", String(facts.name).trim())
+              .limit(2),
+        );
         const rows = (byName.data ?? []) as Array<{ stock?: number | null }>;
         // Two products with the same name is not a match — it is a question this route must not answer.
         found = rows.length === 1 ? rows[0]! : null;
