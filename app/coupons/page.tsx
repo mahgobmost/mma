@@ -70,18 +70,25 @@ export default function CouponsPage() {
   const [removing, setRemoving] = useState<Coupon | null>(null);
 
   async function load() {
-    const read = await supabase()
-      .from("coupons")
-      .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,ends_at,active,note")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (read.error) {
-      setError(humanError(read.error));
+    // A read that throws (no session, a network cut) left the screen on «بنقرا…» for ever: the promise
+    // rejected, nothing set the state, and the merchant waited on a screen that had already given up.
+    try {
+      const read = await supabase()
+        .from("coupons")
+        .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,ends_at,active,note")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (read.error) {
+        setError(humanError(read.error));
+        setState("error");
+        return;
+      }
+      setRows((read.data ?? []) as Coupon[]);
+      setState("ready");
+    } catch (caught) {
+      setError(humanError(caught));
       setState("error");
-      return;
     }
-    setRows((read.data ?? []) as Coupon[]);
-    setState("ready");
   }
 
   useEffect(() => {

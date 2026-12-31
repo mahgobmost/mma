@@ -131,7 +131,7 @@ export default function DistributionPage() {
 
           <Card title="الرسالة" description="مين بيكلم مين، وعلى أنهي مرحلة.">
             <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-              <Input label="اسم البراند" value={brand} onChange={setBrand} placeholder="XT Stores" />
+              <Input label="اسم البراند" value={brand} onChange={setBrand} placeholder="اسم براند المشروع" />
               <Input label="رابط الطلب" value={link} onChange={setLink} placeholder="https://…" />
               <Select label="مرحلة الرحلة" value={journey} onChange={setJourney} options={journeys.map((item) => ({ value: item, label: item }))} />
             </div>
