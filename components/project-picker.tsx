@@ -45,9 +45,12 @@ export function ProjectPicker({
       setRows(list);
       // One project is not a choice. Asking a merchant to pick from a list of one is a click that
       // teaches her nothing, and the rail link never carried an id to begin with.
-      if (list.length === 1) {
-        writeActiveProject(list[0].id);
-        router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${list[0].id}`);
+      // `list[0]` is `T | undefined` under `noUncheckedIndexedAccess`: the length check is the guard,
+      // and the optional access makes that visible to the compiler instead of trusting the index.
+      const only = list.length === 1 ? list[0] : undefined;
+      if (only) {
+        writeActiveProject(only.id);
+        router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${only.id}`);
         return;
       }
       // Several projects, but one was chosen before: open that one instead of asking again on every

@@ -84,7 +84,8 @@ function ProjectPicker() {
       const list = (read.data ?? []) as PickerProject[];
       setRows(list);
       // One project is not a question. The brand brain opens on it instead of asking which one.
-      if (list.length === 1) router.replace(`/brand/?id=${list[0].id}`);
+      const only = list.length === 1 ? list[0] : undefined;
+      if (only) router.replace(`/brand/?id=${only.id}`);
     })();
   }, []);
 

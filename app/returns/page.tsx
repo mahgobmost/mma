@@ -289,6 +289,27 @@ export default function ReturnsPage() {
           />
         )}
 
+    <Modal
+      open={refunding !== null}
+      title="تسجيل رد المبلغ"
+      onClose={() => setRefunding(null)}
+      footer={
+        <>
+          <Button kind="secondary" onClick={() => setRefunding(null)}>إلغاء</Button>
+          <Button kind="destructive" onClick={() => { const row = refunding; setRefunding(null); if (row) void move(row); }}>
+            أيوه، اترد المبلغ
+          </Button>
+        </>
+      }
+    >
+      {refunding ? (
+        <div style={{ display: "grid", gap: 8, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
+          <span>{`هنسجّل إن مبلغ ${refunding.amount === null ? "المرتجع" : egp(refunding.amount)} اترد لصاحب الأوردر ${refunding.landing_orders?.order_no ?? ""}.`}</span>
+          <span style={{ color: "var(--text-muted)" }}>الخطوة دي مش بتحوّل فلوس بنفسها — هي بتسجّل إنك ردّيتها، فمتسجّلهاش غير بعد ما التحويل يتم فعلًا.</span>
+        </div>
+      ) : null}
+    </Modal>
+
         <NewReturn
           open={open}
           onClose={() => setOpen(false)}
@@ -395,27 +416,6 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
   // confirmation was added failed on it.
   return (
     <>
-    <Modal
-      open={refunding !== null}
-      title="تسجيل رد المبلغ"
-      onClose={() => setRefunding(null)}
-      footer={
-        <>
-          <Button kind="secondary" onClick={() => setRefunding(null)}>إلغاء</Button>
-          <Button kind="destructive" onClick={() => { const row = refunding; setRefunding(null); if (row) void move(row); }}>
-            أيوه، اترد المبلغ
-          </Button>
-        </>
-      }
-    >
-      {refunding ? (
-        <div style={{ display: "grid", gap: 8, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
-          <span>{`هنسجّل إن مبلغ ${refunding.amount === null ? "المرتجع" : egp(refunding.amount)} اترد لصاحب الأوردر ${refunding.landing_orders?.order_no ?? ""}.`}</span>
-          <span style={{ color: "var(--text-muted)" }}>الخطوة دي مش بتحوّل فلوس بنفسها — هي بتسجّل إنك ردّيتها، فمتسجّلهاش غير بعد ما التحويل يتم فعلًا.</span>
-        </div>
-      ) : null}
-    </Modal>
-
     <Modal
       open={open}
       title="مرتجع جديد"
