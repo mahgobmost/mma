@@ -302,7 +302,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
                 ? "الشحن المكرر مش مسجّل على أي أوردر — مش محسوب"
                 : `الشحن المكرر داخل في الحساب (${extraAttempts} محاولة زيادة)`
             }`,
-      href: "/brand",
+      href: "/projects",
       root_cause: "الربح بيتحسب من تكلفة المنتج + الشحن + المرتجع. الحقل الناقص في البراند برين هو السبب.",
     },
     {
@@ -322,7 +322,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       unit: "percent",
       state: light(brandHealth, t.brand_completeness),
       note: brainTotal === null ? "عدد حقول الكتالوج مش مقروء — النسبة مش مقاسة" : `${brainFilled} من ${brainTotal} حقل في الكتالوج متعبّي`,
-      href: "/brand",
+      href: "/projects",
       root_cause: "الحقل الفاضي بيمنع المرحلة اللي بتقراه. افتح البراند برين واملا الحقول الناقصة.",
     },
     {
@@ -332,7 +332,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       unit: "percent",
       state: light(researchDone, t.research_done),
       note: input.stages.length === 0 ? "مفيش تشغيل لسه" : `${stageDone} من ${input.stages.length} مرحلة خلصت أو اتعلّمت للمراجعة`,
-      href: "/run",
+      href: "/outputs",
       root_cause: "المرحلة اللي واقفة هي اللي بتمنع اللي بعدها. افتح التشغيل وشوف أول مرحلة مش خالصة.",
     },
     {
@@ -352,7 +352,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       unit: "text",
       state: hooks.length > 0 ? "green" : "unknown",
       note: hooks.length > 0 ? String(hooks[0]!.name ?? hooks[0]!.text ?? hooks[0]!.hook ?? "") : "مفيش هوك متسجل في البراند برين",
-      href: "/copy",
+      href: "/outputs",
       root_cause: "الهوك الرابح بيتكتب من مرحلة الكرييتيف. لو مفيش، المرحلة لسه ما انتجتش.",
     },
     {
@@ -362,7 +362,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
       unit: "text",
       state: offers.length > 0 ? "green" : "unknown",
       note: offers.length > 0 ? String(offers[0]!.name ?? offers[0]!.title ?? "") : "مفيش عرض متسجل",
-      href: "/brand",
+      href: "/projects",
       root_cause: "العرض بيتصمم في مرحلة تصميم العرض. لو ناقص، الكوبي واللاند بيقروا عرض مش موجود.",
     },
     {

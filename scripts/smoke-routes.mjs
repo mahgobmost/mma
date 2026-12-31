@@ -34,7 +34,6 @@ const APP_DIR = new URL("../app", import.meta.url).pathname;
 
 /** Routes that need a method other than GET, and the ones the app only answers with a body. */
 const METHODS = new Map([
-  ["/api/run", "POST"],
   ["/api/jobs/tick", "POST"],
   ["/api/schedules/tick", "POST"],
   ["/api/landing/preview", "POST"],
@@ -42,14 +41,11 @@ const METHODS = new Map([
   ["/api/landing/order", "POST"],
   ["/api/orders/status", "POST"],
   ["/api/analyze", "POST"],
-  ["/api/copy", "POST"],
   ["/api/competitors", "POST"],
   ["/api/brand/autofill", "POST"],
-  ["/api/brain/generate", "POST"],
   ["/api/search/probe", "POST"],
   ["/api/model/probe", "POST"],
   ["/api/playground", "POST"],
-  ["/api/layers", "POST"],
   ["/api/report", "GET"],
 ]);
 
@@ -82,7 +78,6 @@ const CURATED = [
   ["GET", "/ab"],
   ["GET", "/plugins"],
   ["GET", "/api/version"],
-  ["POST", "/api/run"],
   ["POST", "/api/jobs/tick"],
   ["POST", "/api/schedules/tick"],
   ["POST", "/api/landing/preview"],

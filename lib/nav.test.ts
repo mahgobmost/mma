@@ -39,7 +39,7 @@ describe("the rail and the tabs are one map", () => {
   it("keeps the internal tools off the tab row but keeps their links", () => {
     // The tools a merchant does not work in open by their link; they are not tabs.
     const tabs = new Set(Object.values(STAGE_TABS).flat());
-    for (const internal of ["/queue", "/peers", "/project"]) {
+    for (const internal of ["/peers", "/project"]) {
       expect(tabs.has(internal), `${internal} came back onto the tab row`).toBe(false);
       const owner = Object.entries(STAGE_PAGES).find(([, pages]) => pages.includes(internal))?.[0];
       expect(owner, `${internal} lost its stage`).toBeTruthy();

@@ -87,7 +87,7 @@ export const CONTROLS: Control[] = [
   {
     key: "budget_ceiling",
     control: "سقف صرف بيمنع قبل ما الموديل يتنده",
-    where: "lib/org/settings.ts · app/api/run/route.ts",
+    where: "lib/org/settings.ts",
     status: "partial",
     note: "بيشتغل لما `ORG_BUDGET=on`. مقفول افتراضيًا، فالسقف في الإعداد الافتراضي تقرير مش حاجز.",
   },

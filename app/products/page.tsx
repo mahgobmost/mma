@@ -264,9 +264,6 @@ function ProductsPage() {
                   >
                     {canManage ? "منتج جديد" : "الكتالوج للمدير بس"}
                   </Button>
-                  <Link href="/brand/" prefetch={false} style={{ textDecoration: "none" }}>
-                    <Button kind="secondary" size="sm">زامني المتجر</Button>
-                  </Link>
                 </div>
               }
             />

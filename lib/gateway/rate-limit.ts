@@ -45,7 +45,6 @@ export function take(state: BucketState | undefined, config: BucketConfig, now: 
 
 /** The limits the app runs with. A run stage costs a model call, so it gets the tightest window. */
 export const ROUTE_LIMITS: Record<string, BucketConfig> = {
-  "POST /api/run": { limit: 30, windowMs: 60_000 },
   "POST /api/plan": { limit: 20, windowMs: 60_000 },
   "POST /api/landing/order": { limit: 10, windowMs: 60_000 },
   "default": { limit: 120, windowMs: 60_000 },

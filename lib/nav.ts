@@ -15,7 +15,6 @@ export const STAGES: Stage[] = [
   { href: "/pages", label: "الصفحات واللاندنج", hint: "كل صفحات الموقع" },
   { href: "/shipping", label: "الشحن والمحافظات", hint: "أسعار التوصيل لكل محافظة" },
   { href: "/coupons", label: "الكوبونات", hint: "أكواد الخصم واستخدامها" },
-  { href: "/brand", label: "البراند برين", hint: "الحقائق اللي كل حاجة بتتبني عليها" },
   { href: "/bi", label: "أرقام المتجر", hint: "الأرقام والتعلّم" },
   { href: "/settings", label: "الإعدادات", hint: "الدومين والبكسل والدفع" },
 ];
@@ -32,18 +31,16 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
   "/products": ["/products", "/products/options", "/collections", "/inventory", "/purchases", "/reviews"],
   "/pages": ["/pages", "/pages/edit", "/landing", "/store-pages", "/blog"],
-  // The editor is a page under /pages now, and the themes screen is its own place: neither one is a
-  // door to the brand brain's run, outputs or copy screens.
+  // The editor is a page under /pages now, and the themes screen is its own place.
   "/themes": ["/themes"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
-  "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
   "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
 // A tab is a screen the merchant works in. Everything a stage owns but is not in this list is an
-// internal tool: it still opens by its link, it just is not a tab (/queue, /peers, /project).
+// internal tool: it still opens by its link, it just is not a tab (/peers, /project).
 export const STAGE_TABS: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/plan", "/decisions"],
   "/orders": ["/orders", "/cod", "/customers"],
@@ -52,7 +49,6 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/themes": ["/themes"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
-  "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
   "/settings": ["/settings", "/team", "/security"],
 };
@@ -67,14 +63,8 @@ export const PAGE_LABELS: Record<string, string> = {
   "/onboarding": "البداية",
   "/plan": "خطة المشروع",
   "/decisions": "القرارات",
-  "/brand": "البراند برين",
-  "/ask": "توليد البرين",
-  "/graph": "خريطة البرين",
   "/company": "ذاكرة الشركة",
   "/assets": "أصول المشروع",
-  "/run": "التشغيل",
-  "/runs": "الرنات",
-  "/copy": "الكوبيز",
   "/distribution": "التوزيع",
   "/campaign": "الحملة",
   "/outputs": "المخرجات",
@@ -184,17 +174,13 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    // The brand brain and what is built on it: the project, its facts, the agents that write from them,
-    // and the decisions taken on top. Four screens that only make sense next to each other, so they are
-    // one group rather than four rows under Settings.
-    title: "البراند برين",
+    // The project, its roster and the decisions taken on it. The brand brain and the copies used to sit
+    // here too; they are gone from the product, and a group title that names them would promise screens
+    // that no longer open.
+    title: "المشروع",
     items: [
       { href: "/projects", label: "المشاريع" },
-      { href: "/brand", label: "براند المنتج" },
       { href: "/agents", label: "الوكلاء" },
-      { href: "/run", label: "التشغيلة الحالية" },
-      { href: "/layers", label: "الطبقات الستة" },
-      { href: "/runs", label: "كل التشغيلات" },
       { href: "/decisions", label: "القرارات" },
     ],
   },

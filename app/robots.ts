@@ -14,10 +14,10 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/api/",
           "/dashboard", "/orders", "/products", "/customers", "/carts", "/returns", "/coupons",
-          "/shipping", "/settings", "/themes", "/studio", "/run", "/runs", "/approvals", "/agents",
+          "/shipping", "/settings", "/themes", "/studio", "/approvals", "/agents",
           "/report", "/reports/", "/inventory", "/purchases", "/notifications", "/domains", "/plugins",
-          "/brand", "/project", "/playground", "/copy", "/distribution", "/outputs", "/plan", "/campaign",
-          "/ask", "/onboarding", "/login",
+          "/project", "/playground", "/distribution", "/outputs", "/plan", "/campaign",
+          "/onboarding", "/login",
         ],
       },
     ],

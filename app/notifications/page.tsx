@@ -39,13 +39,13 @@ const EVENT_LABEL: Record<string, string> = {
  */
 const EVENT_HREF: Record<string, string> = {
   approval_needed: "/approvals",
-  qa_failed: "/runs",
-  run_failed: "/runs",
-  run_finished: "/runs",
-  research_complete: "/runs",
+  qa_failed: "/outputs",
+  run_failed: "/outputs",
+  run_finished: "/outputs",
+  research_complete: "/outputs",
   budget_warning: "/org",
   performance_drop: "/kpi",
-  optimization_ready: "/queue",
+  optimization_ready: "/outputs",
 };
 
 function when(value: string): string {

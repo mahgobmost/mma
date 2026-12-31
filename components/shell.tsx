@@ -59,7 +59,6 @@ const ICONS: Record<string, React.ReactNode> = {
   "/studio": <><path d="M12 3.6 20.4 8 12 12.4 3.6 8z" /><path d="M3.6 12.4 12 16.8l8.4-4.4M3.6 16.4 12 20.8l8.4-4.4" /></>,
   "/shipping": <><path d="M2.8 6.6h10.4v9.2H2.8z" /><path d="M13.2 10.2h4l3 3v2.6h-7z" /><circle cx="6.6" cy="18.2" r="1.6" /><circle cx="17" cy="18.2" r="1.6" /></>,
   "/coupons": <><path d="M4 6.6h16v3.2a2.2 2.2 0 0 0 0 4.4v3.2H4v-3.2a2.2 2.2 0 0 0 0-4.4z" /><path d="M12.6 9.4v5.2" /></>,
-  "/brand": <><path d="M12 3.4a5.6 5.6 0 0 0-5.6 5.6c0 2 .9 3 1.6 4.2.5.8.8 1.6.8 2.6h6.4c0-1 .3-1.8.8-2.6.7-1.2 1.6-2.2 1.6-4.2A5.6 5.6 0 0 0 12 3.4Z" /><path d="M9.8 19.4h4.4" /></>,
   "/bi": <><path d="M4 19.4h16" /><path d="M7 19.4v-5.2M12 19.4V8.2M17 19.4v-8" /></>,
   "/settings": <><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2M12 18.4v2.2M4.9 7.8l1.9 1.1M17.2 15.1l1.9 1.1M4.9 16.2l1.9-1.1M17.2 8.9l1.9-1.1" /></>,
   "/team": <><circle cx="9.2" cy="8.6" r="3" /><path d="M3.6 19.4c0-3 2.5-5.2 5.6-5.2s5.6 2.2 5.6 5.2" /><path d="M16 5.8a3 3 0 0 1 0 5.6M17.6 14.6c1.8.7 2.8 2.3 2.8 4.8" /></>,
@@ -259,7 +258,7 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                       item={item}
                       active={isStage(pathname, item.href) || pathname.startsWith(`${item.href}/`) || pathname === item.href}
                       onClick={onNavigate}
-                      count={item.href === "/approvals" ? counts.approvals : item.href === "/queue" ? counts.failed : undefined}
+                      count={item.href === "/approvals" ? counts.approvals : undefined}
                     />
                   ))
                 : null}

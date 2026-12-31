@@ -146,7 +146,7 @@ function Approvals() {
                   art="generic"
                   title="مفيش حاجة مستنية موافقة"
                   description="أي ترقية وسم أو نشر أو صرف هيظهر هنا قبل ما يتنفذ، وتقرر فيه وقتها."
-                  action={<Button kind="secondary" onClick={() => router.push("/runs")}>شوف الرنات</Button>}
+                  action={<Button kind="secondary" onClick={() => router.push("/outputs")}>شوف المخرجات</Button>}
                 />
               }
               columns={[
