@@ -17,6 +17,9 @@ describe("حذف جدول من المجدول", () => {
   it("القاعدة بتسمح للمحرر يمسح", () => {
     expect(deletePolicy.length).toBe(1);
     expect(deletePolicy[0]).toMatch(/for delete using \(is_workspace_editor\(workspace_id\)\)/);
+    // Idempotent: the policy exists on databases configured before this file, and applying it there must
+    // not fail with «policy already exists».
+    expect(deletePolicy[0]).toContain("drop policy if exists schedules_delete on public.schedules");
     expect(deletePolicy[0]).toContain("grant delete on public.schedules to authenticated");
   });
 
