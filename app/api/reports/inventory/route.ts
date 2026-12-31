@@ -8,6 +8,7 @@
 // ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
 // بصفر.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { stockValue } from "@/lib/reports/missing-not-zero";
 import { roundMoney } from "@/lib/money/round";
 import { stockLevels } from "@/lib/inventory/levels";
@@ -79,15 +80,55 @@ export async function GET(request: Request) {
 
   const products: Product[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("store_products")
-      .select("id,name,stock,cost,low_stock_at,active")
-      .order("name")
-      .range(page * PAGE, page * PAGE + PAGE - 1);
+    // A deleted product is not part of the catalogue the report values. Its stock is still on the shelf,
+    // though, so it is counted on its own below rather than dropped in silence.
+    const read = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("id,name,stock,cost,low_stock_at,active")
+          .is("deleted_at", null)
+          .order("name")
+          .range(page * PAGE, page * PAGE + PAGE - 1),
+      () =>
+        sb
+          .from("store_products")
+          .select("id,name,stock,cost,low_stock_at,active")
+          .order("name")
+          .range(page * PAGE, page * PAGE + PAGE - 1),
+    );
     if (read.error) return fail(400, "products_read_failed", read.error.message);
     const batch = (read.data ?? []) as Product[];
     products.push(...batch);
     if (batch.length < PAGE) break;
+  }
+
+  // What left the catalogue but is still counted on the shelf. A number the merchant cannot see is a
+  // number she cannot act on: deleted products with stock are counted, with how many pieces they hold.
+  // Windowed like every other read here — a free Worker dies on one answer that carries the whole shelf.
+  const deletedWithStock = { products: 0, pieces: 0, capped: false };
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const gone = await liveRows(
+      () =>
+        sb
+          .from("store_products")
+          .select("id,stock")
+          .not("deleted_at", "is", null)
+          .order("name")
+          .range(page * PAGE, page * PAGE + PAGE - 1),
+      // No column yet means no deleted product to count — not a failed report.
+      () => sb.from("store_products").select("id,stock").limit(0),
+    );
+    if (gone.error) break;
+    const batch = (gone.data ?? []) as Array<{ stock: number | null }>;
+    for (const row of batch) {
+      const count = typeof row.stock === "number" && row.stock > 0 ? row.stock : 0;
+      if (!count) continue;
+      deletedWithStock.products += 1;
+      deletedWithStock.pieces += count;
+    }
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) deletedWithStock.capped = true;
   }
 
   const variants: Variant[] = [];
@@ -267,6 +308,10 @@ export async function GET(request: Request) {
       // and how many it cannot fire for at all.
       watched: coverage.watched,
       noThreshold: coverage.noThreshold,
+      // Products deleted from the catalogue that still hold stock: not valued here, and not hidden either.
+      deletedWithStock: deletedWithStock.products,
+      deletedPieces: deletedWithStock.pieces,
+      deletedCapped: deletedWithStock.capped,
       moves: moves.length,
     },
     reasons: [...reasons.values()].sort((a, b) => b.moves - a.moves),
