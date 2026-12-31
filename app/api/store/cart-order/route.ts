@@ -190,6 +190,31 @@ export async function POST(request: Request) {
   const saved = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
   const id = saved?.id ?? null;
 
+  // One row per line. The order row names one product and a bag is not one product, so the stock
+  // trigger — which reads `product_id`, `variant_id` and `quantity` — never fired for a cart order: a
+  // real two-product order left both counts untouched and wrote no `sale` movement. The lines are
+  // written here and the same take-the-stock function runs from the item trigger, so a sale is a sale
+  // whichever path took it.
+  let itemsError: string | null = null;
+  if (id) {
+    const rows = pricing.lines.map((line) => ({
+      order_id: id,
+      workspace_id: store.workspace_id,
+      product_id: line.productId ?? null,
+      variant_id: line.variantId ?? null,
+      name: line.name,
+      qty: line.qty,
+      unit_price: line.unit,
+    }));
+    const items = await sb.from("landing_order_items").insert(rows);
+    if (items.error) {
+      // The order stands: the customer has already been told it went through. What failed is the
+      // record of what was in it, and that is said out loud instead of being dropped.
+      itemsError = items.error.message;
+      console.error("cart-order: order lines not written, stock not taken:", items.error.message, { order: id });
+    }
+  }
+
   // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
   // path that writes an order — this one, a manual order, an import — subtracts exactly once. This route
   // used to subtract too; with the trigger in place that would have taken two pieces for every one sold,
@@ -252,5 +277,8 @@ export async function POST(request: Request) {
     total,
     coupon: coupon?.code ?? null,
     lines: pricing.lines.length,
+    // False means the bag was saved as text only and no stock moved: a fact the caller can check.
+    items_written: itemsError === null,
+    items_error: itemsError,
   });
 }
