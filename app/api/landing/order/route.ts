@@ -11,6 +11,7 @@ import { recordedRate } from "../../../../lib/orders/shipping";
 import { pushNote } from "../../../../lib/push/dispatch";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { couponCheck, normalizeCode, type CouponRow } from "@/lib/store/coupons";
+import { couponPattern } from "@/lib/coupons/code";
 import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
 
@@ -159,7 +160,7 @@ export async function POST(request: Request) {
       .from("coupons")
       .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
       .eq("workspace_id", workspaceId)
-      .ilike("code", couponInput)
+      .ilike("code", couponPattern(couponInput))
       .maybeSingle();
     if (found.error) {
       return NextResponse.json(

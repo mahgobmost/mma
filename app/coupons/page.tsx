@@ -11,6 +11,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Field, Modal, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
+import { couponCode } from "@/lib/coupons/code";
 
 type Kind = "percent" | "fixed" | "free_shipping";
 
@@ -100,17 +101,14 @@ export default function CouponsPage() {
   }, []);
 
   async function save() {
-    const clean = code.trim().toUpperCase();
-    if (!clean) {
-      setNote("اكتبي الكود الأول.");
+    // A code is something a customer types on a phone: Latin capitals, digits, a dash and an underscore.
+    // `couponCode` is that rule, tested on its own — it trims, upper-cases, and names what it refuses.
+    const checked = couponCode(code);
+    if (!checked.ok) {
+      setNote(checked.message);
       return;
     }
-    // A code is something a customer types on a phone: Latin capitals, digits and the dash. Emoji and
-    // Arabic saved fine and were impossible to type — a coupon nobody can enter is not a coupon.
-    if (!/^[A-Z0-9-]+$/.test(clean)) {
-      setNote("الكود بحروف إنجليزي كبيرة وأرقام وشرطة بس (زي SAVE10 أو EID-20) — من غير مسافات ولا عربي ولا إيموجي.");
-      return;
-    }
+    const clean = checked.code;
     if (!workspaceId) {
       setNote("مفيش مساحة عمل على الحساب ده — الكوبون محتاج متجر.");
       return;
