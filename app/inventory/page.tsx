@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { movementReason } from "../../lib/inventory/reasons";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { stockLevels } from "./levels";
@@ -211,7 +211,9 @@ export default function InventoryPage() {
               </p>
             ) : null}
             {note ? (
-              <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p>
+              // A red 13px line at the top of the page is not a message: no background, no frame, nothing a
+              // screen reader announces, and a screen away from the button that caused it.
+              <Banner tone={note.tone === "error" ? "error" : "success"} onClose={() => setNote(null)}>{note.text}</Banner>
             ) : null}
             <Card
               title={`${trackedCount} منتج متتبَّع · ${pieces.toLocaleString("en-US")} قطعة · ${lowCount} تحت الحد`}

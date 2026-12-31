@@ -348,7 +348,8 @@ function OrderPage() {
         .eq("id", order.id)
         .select("id");
       if (writeError) {
-        setNote(writeError.message);
+        // The database's own words are English and about a policy; the sentence says what did not happen.
+        setNote(`الملاحظة ماحصلتش: ${humanWriteError(writeError)}`);
         return;
       }
       if (!wrote || wrote.length === 0) {
@@ -357,6 +358,9 @@ function OrderPage() {
       }
       setOrder({ ...order, notes: draft, notes_shared: share });
       setNote("اتحفظت الملاحظة");
+    } catch (caught) {
+      // A dead connection threw out of this block and the screen said nothing at all.
+      setNote(`الملاحظة ماحصلتش: ${humanWriteError(caught)}`);
     } finally {
       setBusy(false);
     }
