@@ -70,7 +70,9 @@ function Company() {
     setBusy(true); setError(null); setNotice(null);
     const sb = supabase();
     const { data: session } = await sb.auth.getSession();
-    const { error: writeError } = await sb.from("playbooks").insert({
+    // Read back: a refused insert answers with no rows and no error, and «كل المراحل الجاية هتقراه» over a
+    // playbook that was never written is every stage running on a rule nobody set.
+    const { data: written, error: writeError } = await sb.from("playbooks").insert({
       workspace_id: await workspaceId(sb),
       organization_id: await organizationId(sb),
       kind: pb.kind,
@@ -79,8 +81,9 @@ function Company() {
       source: "المالك",
       status: "active",
       created_by: session.session?.user.id ?? null,
-    });
+    }).select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!((written ?? []) as unknown[]).length) setError("البلايبوك ماتحفظش — مفيش صف رجع من القاعدة. يا إما مش من حقك تكتب بلايبوك، يا إما البيانات مرفوضة.");
     else { setNotice("اتحفظ البلايبوك — كل المراحل الجاية هتقراه."); setPb({ ...pb, title: "", body: "" }); await load(); }
     setBusy(false);
   }
@@ -91,7 +94,7 @@ function Company() {
     const sb = supabase();
     const { data: session } = await sb.auth.getSession();
     const target = goal.target.trim() ? Number(goal.target) : null;
-    const { error: writeError } = await sb.from("ceo_memory").insert({
+    const { data: written, error: writeError } = await sb.from("ceo_memory").insert({
       workspace_id: await workspaceId(sb),
       organization_id: await organizationId(sb),
       kind: goal.kind,
@@ -100,8 +103,9 @@ function Company() {
       target: Number.isFinite(target as number) ? target : null,
       source: "المالك",
       created_by: session.session?.user.id ?? null,
-    });
+    }).select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!((written ?? []) as unknown[]).length) setError("الهدف ماتحفظش — مفيش صف رجع من القاعدة. يا إما مش من حقك تكتب هدف، يا إما البيانات مرفوضة.");
     else { setNotice("اتحفظ الهدف — كل مرحلة بتقراه وبتقول لو تعارضت معاه."); setGoal({ ...goal, statement: "", metric: "", target: "" }); await load(); }
     setBusy(false);
   }
