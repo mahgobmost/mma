@@ -147,14 +147,23 @@ export async function POST(request: Request) {
 
   // A run that is not stored is a run nobody can compare against. If the write fails, the text is
   // still returned — losing the answer over a bookkeeping row would be the worse trade.
+  // Every call is recorded, whether or not it was made against a project. The screen promises it in
+  // those words — «كل نداء بيتسجل» — and the table's `project_id` is nullable, so a run outside a project
+  // is still a run. Storing only project runs is why the list stayed at zero while the calls worked.
   let stored: string | null = null;
-  if (body.projectId && projectChecked) {
+  let storedError: string | null = null;
+  if (!organizationId) {
+    // `organization_id` is NOT NULL: a row without it is refused, and a refused insert answers with no
+    // row and no error. Said out loud rather than pretended.
+    storedError = "النداء ماتسجلش: مفيش مؤسسة مربوطة بالمساحة.";
+    console.error("playground: run not stored, workspace has no organization", { workspaceId });
+  } else {
     const inserted = await sb
       .from("prompt_runs")
       .insert({
         workspace_id: workspaceId,
-        organization_id: organizationId || null,
-        project_id: body.projectId,
+        organization_id: organizationId,
+        project_id: body.projectId && projectChecked ? body.projectId : null,
         agent_key: body.agentKey?.trim() || null,
         prompt_text: prompt,
         model: provider.key,
@@ -166,7 +175,11 @@ export async function POST(request: Request) {
       .select("id")
       .maybeSingle();
     stored = inserted.data?.id ?? null;
+    if (inserted.error || !stored) {
+      storedError = inserted.error ? inserted.error.message : "الصف مارجعش — الكتابة اترفضت بصمت.";
+      console.error("playground: run not stored", storedError, { workspaceId, projectId: body.projectId ?? null });
+    }
   }
 
-  return NextResponse.json({ ok: true, text, model: provider.key, tokensIn, tokensOut, durationMs, stored });
+  return NextResponse.json({ ok: true, text, model: provider.key, tokensIn, tokensOut, durationMs, stored, storedError });
 }

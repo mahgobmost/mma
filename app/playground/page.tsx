@@ -38,8 +38,10 @@ function Playground() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const [storedNote, setStoredNote] = useState<string | null>(null);
+
   async function run() {
-    if (!prompt.trim()) return;
+    if (!prompt.trim()) { setError("اكتب البرومت الأول — مفيش حاجة تتبعت."); return; }
     setBusy(true); setError(null); setAnswer(null);
     try {
       const sb = supabase();
@@ -51,9 +53,12 @@ function Playground() {
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ prompt, projectId: projectId || undefined, agentKey: agentKey || undefined }),
       });
-      const body = (await res.json()) as { ok?: boolean; text?: string; message?: string; code?: string };
+      const body = (await res.json()) as { ok?: boolean; text?: string; message?: string; code?: string; stored?: string | null; storedError?: string | null };
       if (!res.ok || !body.ok) { setError(sentence(body.code, body.message)); return; }
       setAnswer(body.text ?? "");
+      // The screen says the run is recorded. When it is not, that is said here instead of being left
+      // for whoever notices the list is still empty.
+      setStoredNote(body.stored ? null : body.storedError ?? "النداء اشتغل بس ماتسجلش.");
       await load();
     } finally {
       setBusy(false);
@@ -83,7 +88,10 @@ function Playground() {
               <Textarea label="البرومت" value={prompt} onChange={setPrompt} rows={6} placeholder="اكتب البرومت هنا…" required />
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
                 <Input label="الوكيل" value={agentKey} onChange={setAgentKey} placeholder="سيبه فاضي" help="اختياري — كود الوكيل زي ما هو في مكتبة الوكلاء، لو عايز النداء يتحسب على وكيل معيّن." />
-                <Button onClick={() => void run()} loading={busy} disabled={!prompt.trim()} full>شغّل</Button>
+                <div style={{ display: "grid", gap: 4 }}>
+                  <Button onClick={() => void run()} loading={busy} disabled={!prompt.trim()} full>شغّل</Button>
+                  {!prompt.trim() ? <small style={{ fontSize: "var(--text-12)", color: "var(--text-secondary)" }} data-playground-empty>اكتب البرومت الأول — الزرار بيفضل مقفول لحد ما تكتب.</small> : null}
+                </div>
               </div>
             </div>
           </Card>
@@ -93,6 +101,7 @@ function Playground() {
               <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: "var(--text-13)", lineHeight: 1.9, color: "var(--text-primary)", background: "var(--surface-sunken)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-4)", maxHeight: 460, overflow: "auto" }}>
                 {answer}
               </pre>
+              {storedNote ? <p style={{ margin: "10px 0 0", fontSize: "var(--text-13)", color: "var(--danger, #b42318)" }} data-playground-stored>{storedNote}</p> : null}
             </Card>
           ) : null}
 
