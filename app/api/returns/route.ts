@@ -157,8 +157,33 @@ export async function POST(request: Request) {
       if (problem) return NextResponse.json({ ok: false, code: problem.code, message: problem.message }, { status: 400 });
     }
 
+    // The amount goes on the row *before* the status moves, and the reason is a database guard, not taste:
+    // `store_returns` refuses `-> refunded` while `amount` is null (`refund_amount_required`), so writing it
+    // afterwards — which is what this route did — meant the refund was rejected every time the return had
+    // been created without an amount. Measured: return created with 399 refunded fine, return created with
+    // null failed 400 twice, and the order stayed «تم الدفع» with the goods already back on the shelf.
+    let previousAmount: number | null = null;
+    if (next === "refunded" && refund !== null) {
+      const before = await sb.from("store_returns").select("amount").eq("id", id).maybeSingle();
+      if (before.error) {
+        return NextResponse.json({ ok: false, code: "return_read_failed", message: humanWriteError(before.error, "مقدرناش نقرا المرتجع — جرّب تاني.") }, { status: 400 });
+      }
+      previousAmount = (before.data as { amount: number | string | null } | null)?.amount == null ? null : Number((before.data as { amount: number | string }).amount);
+      // `.select()` is the difference between "the write was accepted" and "a row changed": a policy that
+      // refuses answers with no error and no rows.
+      const pre = await sb.from("store_returns").update({ amount: refund }).eq("id", id).select("id,amount");
+      if (pre.error || !pre.data || pre.data.length === 0) {
+        return NextResponse.json(
+          { ok: false, code: "amount_not_saved", message: "المبلغ ماتحفظش على المرتجع — مش من حقك تعدّله، أو المرتجع مش موجود." },
+          { status: 400 },
+        );
+      }
+    }
+
     const done = await sb.rpc("store_return_set_status", { p_return: id, p_status: next });
     if (done.error) {
+      // The amount is already on the row; put it back so a refused move leaves the return exactly as it was.
+      if (next === "refunded" && refund !== null) await sb.from("store_returns").update({ amount: previousAmount }).eq("id", id).select("id,amount");
       const message = done.error.message.includes("status_goes_forward_only")
         ? "المرتجع مينفعش يرجع لخطوة ورا."
         : done.error.message.includes("not_allowed")
@@ -169,19 +194,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: "return_status_failed", message }, { status: 400 });
     }
     if (next === "refunded" && refund !== null) {
-      // `.select()` is the difference between "the write was accepted" and "a row changed": without it
-      // a policy that refuses the update answers with no error and no rows, and this route used to
-      // reply `ok: true` while the amount stayed null on the row.
-      const wrote = await sb.from("store_returns").update({ amount: refund }).eq("id", id).select("id,amount");
-      if (wrote.error) {
+      // Read back rather than write again: the number is on the row, and «اتسجل» has to be the database's
+      // answer, not the route's intention.
+      const saved = await sb.from("store_returns").select("id,amount").eq("id", id).maybeSingle();
+      const stored = saved.error ? null : (saved.data as { amount: number | string | null } | null);
+      if (stored === null || stored.amount === null || Number(stored.amount) !== refund) {
         return NextResponse.json(
-          { ok: false, code: "amount_not_saved", message: `الحالة اتسجلت بس المبلغ ماتحفظش: ${humanWriteError(wrote.error)}` },
-          { status: 400 },
-        );
-      }
-      if (!wrote.data || wrote.data.length === 0) {
-        return NextResponse.json(
-          { ok: false, code: "amount_not_saved", message: "الحالة اتسجلت بس المبلغ ماتحفظش — مش من حقك تعدّل المرتجع ده." },
+          { ok: false, code: "amount_not_saved", message: "الحالة اتسجلت بس المبلغ مش على المرتجع — راجع المبلغ قبل ما تقول للعميل إنه اترد." },
           { status: 400 },
         );
       }
