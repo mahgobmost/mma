@@ -9,7 +9,11 @@
 // Sense, Craft — rebuilt from their arrangement and proportions, not their files. Each is a starting
 // point: every value below is a token, so the editor can move it afterwards.
 
-export type ThemeId = "prestige" | "impact" | "dawn" | "sense" | "craft" | "tadafuq";
+// The six the shop started with, plus the fifteen from the library. A plain string is allowed too: an
+// id from an older page is not an error, it is a page from before this list existed.
+import { NEW_THEMES, NEW_THEME_IDS } from "./themes-new";
+
+export type ThemeId = "prestige" | "dawn" | "sense" | "craft" | "tadafuq" | (string & {});
 
 export type StoreTheme = {
   id: string;
@@ -66,7 +70,7 @@ const CARD = "#fefbf8";
 const SOFT = "#fdf2f5";
 const DISPLAY = '"Bricolage Grotesque", "IBM Plex Sans Arabic", system-ui, sans-serif';
 
-export const THEMES: Record<ThemeId, StoreTheme> = {
+export const THEMES: Record<string, StoreTheme> = {
   prestige: {
     id: "prestige",
     name: "Prestige",
@@ -94,32 +98,6 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
     hero: "band",
     button: { radius: 2, weight: 700, transform: "uppercase" },
     grid: { ratio: "4 / 5", min: 280 },
-  },
-  impact: {
-    id: "impact",
-    name: "Impact",
-    note: "جسور وصريح: أسود وأبيض، عنوان ضخم، زرار أحمر.",
-    ink: "#2b2326",
-    muted: "#7b6d72",
-    line: "#f2dde3",
-    paper: PAPER,
-    card: CARD,
-    soft: SOFT,
-    accent: ACCENT,
-    accentInk: "#ffffff",
-    radius: 2,
-    gutter: 36,
-    maxWidth: 1920,
-    font: ARABIC,
-    fontDisplay: DISPLAY,
-    h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
-    h2: { size: 36, line: 1.15, weight: 700 },
-    label: { size: 10, weight: 700, letter: "1.4px", transform: "uppercase" },
-    body: { size: 14, line: 1.6 },
-    header: "band",
-    hero: "band",
-    button: { radius: 2, weight: 800, transform: "uppercase" },
-    grid: { ratio: "1 / 1", min: 260 },
   },
   dawn: {
     id: "dawn",
@@ -231,13 +209,18 @@ export const THEMES: Record<ThemeId, StoreTheme> = {
 };
 
 /** The order the picker shows them in: Prestige first, because it is the one the owner asked for. */
-export const THEME_ORDER: ThemeId[] = ["prestige", "tadafuq", "impact", "dawn", "sense", "craft"];
+export const ALL_THEMES: Record<string, StoreTheme> = { ...THEMES, ...NEW_THEMES };
+
+/** The look a page falls back to when it never chose one, or chose one this build does not carry. */
+export const DEFAULT_THEME: StoreTheme = THEMES.prestige as StoreTheme;
+
+export const THEME_ORDER: ThemeId[] = ["prestige", "tadafuq", "dawn", "sense", "craft", ...NEW_THEME_IDS];
 
 /** A page's theme, or Prestige when the page never chose one. An unknown id is not an error: it is a
  *  page from before the choice existed, and it should still open. */
 export function themeById(id: string | null | undefined): StoreTheme {
   const key = (id ?? "") as ThemeId;
-  return THEMES[key] ?? THEMES.prestige;
+  return ALL_THEMES[key] ?? DEFAULT_THEME;
 }
 
 /**
@@ -323,7 +306,7 @@ export function overrideValue(theme: StoreTheme, key: string): string | number {
 /** The list the picker draws: enough to preview a card without shipping the whole token set. */
 export function themeSummaries(): Array<Pick<StoreTheme, "id" | "name" | "note" | "accent" | "paper" | "ink" | "muted" | "line" | "radius" | "card">> {
   return THEME_ORDER.map((id) => {
-    const theme = THEMES[id];
+    const theme = ALL_THEMES[id] ?? DEFAULT_THEME;
     return { id: theme.id, name: theme.name, note: theme.note, accent: theme.accent, paper: theme.paper, ink: theme.ink, muted: theme.muted, line: theme.line, radius: theme.radius, card: theme.card };
   });
 }

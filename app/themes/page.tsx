@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
-import { OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
+import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
 import { humanError } from "@/lib/ui/error-text";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
 // types, and the renderer must never reach the browser bundle.
@@ -183,7 +183,7 @@ export default function ThemesPage() {
     }
     setPage({ ...page, theme: id });
     setChosen(id);
-    setNote(`الثيم بقى ${THEMES[id].name} على صفحة المتجر. افتحيها وشوفيها.`);
+    setNote(`الثيم بقى ${((ALL_THEMES[id] ?? DEFAULT_THEME) ?? DEFAULT_THEME).name} على صفحة المتجر. افتحيها وشوفيها.`);
   }
 
   /** Writing one key of the page's body, always from a fresh read so nothing else is overwritten. */
@@ -241,7 +241,7 @@ export default function ThemesPage() {
     }
     setChosen(nextTheme);
     setOverrides(nextOverrides);
-    const ok = await writeBody({ theme: nextTheme, themeOverrides: nextOverrides }, `اتطبّق ثيم ${THEMES[nextTheme].name} بتخصيصه.`);
+    const ok = await writeBody({ theme: nextTheme, themeOverrides: nextOverrides }, `اتطبّق ثيم ${((ALL_THEMES[nextTheme] ?? DEFAULT_THEME) ?? DEFAULT_THEME).name} بتخصيصه.`);
     if (ok) setPage((current) => (current ? { ...current, theme: nextTheme } : current));
   }
 
@@ -271,7 +271,7 @@ export default function ThemesPage() {
                 </select>
               </label>
             ) : null}
-            {state === "ready" ? <Badge tone="success">{`الحالي: ${THEMES[chosen].name}`}</Badge> : null}
+            {state === "ready" ? <Badge tone="success">{`الحالي: ${(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}`}</Badge> : null}
             {slug ? <Button kind="secondary" size="sm" onClick={() => window.open(`/s/${slug}`, "_blank")}>افتحي المتجر ↗</Button> : null}
           </div>
         }
@@ -304,7 +304,7 @@ export default function ThemesPage() {
         {state === "ready" ? (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
             {THEME_ORDER.map((id) => {
-              const theme = THEMES[id];
+              const theme = (ALL_THEMES[id] ?? DEFAULT_THEME) ?? DEFAULT_THEME;
               const active = id === chosen;
               return (
                 <li
@@ -355,12 +355,12 @@ export default function ThemesPage() {
         {state === "ready" ? (
           <section style={{ background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 15 }}>تخصيص {THEMES[chosen].name}</strong>
+              <strong style={{ fontSize: 15 }}>تخصيص {(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}</strong>
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))", gap: 10 }}>
               {OVERRIDE_FIELDS.map((field) => {
-                const value = overrides[field.key] ?? overrideValue(THEMES[chosen], field.key);
+                const value = overrides[field.key] ?? overrideValue((ALL_THEMES[chosen] ?? DEFAULT_THEME), field.key);
                 return (
                   <label key={field.key} style={{ display: "grid", gap: 6, fontSize: 13, minWidth: 0 }}>
                     {field.label}

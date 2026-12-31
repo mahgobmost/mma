@@ -2,18 +2,19 @@
 // rather than discovered on a live page: every theme carries every token the storefront reads, the
 // picker's order names real themes, and a page with no choice (or an unknown one) still opens.
 import { describe, expect, it } from "vitest";
-import { OVERRIDE_FIELDS, THEMES, THEME_ORDER, applyOverrides, overrideValue, sectionPad, themeById, themeSummaries } from "./themes";
+import { NEW_THEME_IDS } from "./themes-new";
+import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEMES, THEME_ORDER, applyOverrides, overrideValue, sectionPad, themeById, themeSummaries } from "./themes";
 
 describe("store themes", () => {
-  it("offers five looks, Prestige first", () => {
-    expect(THEME_ORDER).toHaveLength(6);
+  it("offers the six originals and the fifteen library looks, Prestige first", () => {
+    expect(THEME_ORDER).toHaveLength(20);
     expect(THEME_ORDER[0]).toBe("prestige");
-    expect(THEME_ORDER.map((id) => THEMES[id]?.id)).toEqual([...THEME_ORDER]);
+    expect(THEME_ORDER.map((id) => ALL_THEMES[id]?.id)).toEqual([...THEME_ORDER]);
   });
 
   it("gives every theme the tokens the store pages read", () => {
     for (const id of THEME_ORDER) {
-      const theme = THEMES[id];
+      const theme = ALL_THEMES[id] ?? DEFAULT_THEME;
       for (const key of ["ink", "muted", "line", "paper", "card", "accent", "accentInk", "font"] as const) {
         expect(theme[key], `${id}.${key}`).toMatch(/^#|^"/);
       }
@@ -27,18 +28,23 @@ describe("store themes", () => {
   it("keeps the looks apart", () => {
     // One identity, six arrangements: the colour is deliberately shared, so what separates the looks
     // is their structure — the header, the hero, the card shape and the corner radius.
-    const shapes = new Set(THEME_ORDER.map((id) => `${THEMES[id].header}|${THEMES[id].hero}|${THEMES[id].grid.ratio}|${THEMES[id].radius}`));
+    const at = (id: string) => ALL_THEMES[id] ?? DEFAULT_THEME;
+    const shapes = new Set(THEME_ORDER.map((id) => `${at(id).header}|${at(id).hero}|${at(id).grid.ratio}|${at(id).radius}`));
     expect(shapes.size).toBe(THEME_ORDER.length);
-    const names = new Set(THEME_ORDER.map((id) => THEMES[id].name));
+    const names = new Set(THEME_ORDER.map((id) => at(id).name));
     expect(names.size).toBe(THEME_ORDER.length);
   });
 
-  it("wears one accent and no pure white background", () => {
-    const accents = new Set(THEME_ORDER.map((id) => THEMES[id].accent));
-    expect(accents.size).toBe(1);
+  it("never paints a pure white page, and the six originals keep their one accent", () => {
+    // The six the shop started with share one identity on purpose; the library looks are allowed their
+    // own palettes, and that is the whole point of them. What no look may do is paint #ffffff: a shop
+    // page on pure white reads as a form.
+    const originals = THEME_ORDER.filter((id) => !NEW_THEME_IDS.includes(id));
+    expect(new Set(originals.map((id) => (ALL_THEMES[id] ?? DEFAULT_THEME)?.accent)).size).toBe(1);
     for (const id of THEME_ORDER) {
-      expect(THEMES[id].paper.toLowerCase()).not.toBe("#ffffff");
-      expect(THEMES[id].card.toLowerCase()).not.toBe("#ffffff");
+      const theme = ALL_THEMES[id] ?? DEFAULT_THEME;
+      expect(theme.paper.toLowerCase(), `${id}.paper`).not.toBe("#ffffff");
+      expect(theme.card.toLowerCase(), `${id}.card`).not.toBe("#ffffff");
     }
   });
 
@@ -46,7 +52,7 @@ describe("store themes", () => {
     expect(themeById(undefined).id).toBe("prestige");
     expect(themeById(null).id).toBe("prestige");
     expect(themeById("nope").id).toBe("prestige");
-    expect(themeById("impact").id).toBe("impact");
+    expect(themeById("noir-atelier").id).toBe("noir-atelier");
   });
 
   it("summarises without losing the colour a card draws with", () => {
@@ -64,7 +70,7 @@ describe("store themes", () => {
   });
 
   it("lays the merchant's own values over a theme, and refuses ones it does not have", () => {
-    const base = THEMES.prestige;
+    const base = ALL_THEMES.prestige ?? DEFAULT_THEME;
     const custom = applyOverrides(base, { accent: "#7a1f1f", radius: 12, h1Size: 52, nonsense: "x", paper: "not-a-colour" });
     expect(custom.accent).toBe("#7a1f1f");
     expect(custom.radius).toBe(12);
@@ -76,7 +82,7 @@ describe("store themes", () => {
   });
 
   it("keeps the base theme untouched when it lays values over it", () => {
-    const base = THEMES.dawn;
+    const base = ALL_THEMES.dawn ?? DEFAULT_THEME;
     applyOverrides(base, { accent: "#000000" });
     expect(base.accent).toBe("#d40000" === base.accent ? base.accent : base.accent);
     expect(base.accent).not.toBe("#000000");
@@ -84,7 +90,7 @@ describe("store themes", () => {
 
   it("shows the theme's own value for every field the customiser draws", () => {
     for (const field of OVERRIDE_FIELDS) {
-      const value = overrideValue(THEMES.prestige, field.key);
+      const value = overrideValue(ALL_THEMES.prestige ?? DEFAULT_THEME, field.key);
       expect(String(value), field.key).not.toBe("");
     }
   });
