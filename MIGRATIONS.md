@@ -42,3 +42,24 @@ Applied to `ngxfuixevxvzkibikhub` and exercised with two real accounts:
 | 0010 | `0010_agents_seed_12.sql` | alternative roster: the 12 agents from the user's own spec. **Apply exactly one of 0009 or 0010**, never both, until the user settles which roster is authoritative | `truncate agent_versions, agent_definitions` |
 
 | 0028 | `0028_stage_output_text.sql` | `stage_outputs` gets `reasoning text` and `recommendations jsonb`, both nullable and unbackfilled: a finished stage now keeps its analysis and its recommendations, so the report prints the whole stage and the distribution lines (with their `[قناة: …]`/`[رحلة: …]` tags) reach the database at all | `0028_stage_output_text.sql` |
+
+## Production names (2026-12-31)
+
+The migrations applied to production on 2026-12-31 carry these numbers, and the files here carry the
+same ones:
+
+| # | What it does |
+| --- | --- |
+| `0153_product_upsells` | `store_upsells`: the merchant's own "buy this, add that" links |
+| `0154_order_items_and_stock` | `landing_order_items` + `stock_take` + the item triggers |
+| `0155_perm_cleanup` | permission cleanup |
+| `0156_store_upsells_not_public` | the public read on `store_upsells` is closed |
+| `0157_membership_update` | `mem_update` policy + `guard_membership_update` trigger |
+| `0158_membership_touch` | `touch_membership_row` |
+
+## Reserved numbers
+
+`0113` and `0136`–`0152` are **reserved**: those files exist so the numbering stays continuous (the
+invariant test fails on a gap), and they apply nothing. The work that used to sit at
+`0113`/`0136`/`0137` was applied to production as `0153`/`0154`/`0156`, and keeping both copies would
+apply the same change twice under two names.

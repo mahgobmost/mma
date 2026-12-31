@@ -33,8 +33,12 @@ describe("the rate limit", () => {
     expect(decision.state.resetAt).toBeGreaterThan(0);
   });
 
-  it("gives the run route the tightest window and unknown routes the default", () => {
-    expect(limitFor("POST /api/run").limit).toBeLessThan(limitFor("GET /api/kpi").limit);
+  it("gives the routes that cost money the tightest window and unknown routes the default", () => {
+    // The run route was removed with the chain, so the test named a bucket nobody has any more. The
+    // rule it was checking still holds: the two routes that spend a model call or place an order are
+    // tighter than anything else, and a route with no entry gets the default.
+    expect(limitFor("POST /api/plan").limit).toBeLessThan(limitFor("GET /api/kpi").limit);
+    expect(limitFor("POST /api/landing/order").limit).toBeLessThan(limitFor("GET /api/kpi").limit);
     expect(limitFor("GET /api/kpi")).toEqual(ROUTE_LIMITS.default);
   });
 

@@ -103,6 +103,11 @@ const WITHOUT: Record<string, "rating"> = {
 const ALLOWED: Record<string, string> = {
   activity: "بريست: بيكتب إعدادات تانية، مابيعدّلش الصفحة بنفسه",
   orderPreset: "بيختار ترتيب ويكتبه في order — اللي بيحرّك الصفحة هو order",
+  // The sold-out line prints only when the product has nothing left, which is a fact about the
+  // product (`facts.stock`), not a setting. The probe renders a product with 7 in stock, so the
+  // control cannot move anything — and printing it anyway would put «مش متاح دلوقتي» on a page that
+  // sells.
+  t_sold_out: "بيظهر بس لما المنتج يخلص — الحالة دي جاية من المخزون مش من إعداد",
 };
 
 /** A control's value, plus the context a probe needs: the picker's catalogue is not the field's value. */

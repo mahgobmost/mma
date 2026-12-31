@@ -60,7 +60,6 @@ const CURATED = [
   ["GET", "/dashboard"],
   ["GET", "/ceo"],
   ["GET", "/plan"],
-  ["GET", "/queue"],
   ["GET", "/obs"],
   ["GET", "/flags"],
   ["GET", "/agents"],
@@ -87,7 +86,7 @@ const CURATED = [
 ];
 
 /** The order the curated routes come in first, so a baseline recorded earlier keeps its keys. */
-const FIRST = ["/", "/studio", "/dashboard", "/ceo", "/plan", "/queue", "/obs", "/flags", "/agents"];
+const FIRST = ["/", "/studio", "/dashboard", "/ceo", "/plan", "/obs", "/flags", "/agents"];
 
 function walk(dir, found = []) {
   for (const entry of readdirSync(dir)) {
