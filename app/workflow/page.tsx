@@ -185,6 +185,18 @@ function WorkflowPage() {
         {loading ? (
           <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>بيتحمّل سير العمل…</div>
         ) : null}
+        {/* An empty canvas with nothing written on it reads like a screen that failed to load. The line
+            says what the space is for and what to do first, instead of leaving a blank rectangle. */}
+        {!loading && workflow.nodes.length === 0 ? (
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}>
+            <div style={{ display: "grid", gap: 6, maxWidth: 420 }}>
+              <strong style={{ fontSize: "var(--text-14)", color: "var(--text-primary)" }}>سير العمل فاضي</strong>
+              <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                ضيف أول عقدة من القايمة اللي فوق — كل عقدة وكيل أو خطوة، والترتيب بيتحكم فيه بالوصلات بينهم.
+              </span>
+            </div>
+          </div>
+        ) : null}
         <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
           {workflow.edges.map((edge, i) => {
             const from = workflow.nodes.find((n) => n.id === edge.from);

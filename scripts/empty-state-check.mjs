@@ -22,7 +22,7 @@ for (const root of roots) walk(root);
 // A screen that renders a collection: a table, or a `.map(` over rows.
 const RENDERS_ROWS = /<Table|\.map\(\(/;
 // Anything that reads as an empty state, in the app's own words.
-const EMPTY = /EmptyState|مفيش|لا يوجد|فاضية|فاضى|مفيش حاجة|لسه مفيش/;
+const EMPTY = /EmptyState|مفيش|لا يوجد|مش موجود|فاضية|فاضى|فاضي|لسه مفيش/;
 
 // A screen, not a building block: it reads its own rows. A card, an icon set or a header renders
 // nothing a merchant could find empty, and listing those buries the real ones.

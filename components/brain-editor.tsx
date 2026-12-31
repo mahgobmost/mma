@@ -307,6 +307,13 @@ export function BrainEditor({ projectId }: { projectId: string }) {
     return (
       <div key={field.key} className="brain-field brain-field-wide" style={{ display: "grid", gap: 6 }}>
         <strong className="text-xs">{field.label}</strong>
+        {/* Nothing saved yet: the table below is one blank row, which on its own looks like a table
+            that failed to load. The line says the table is empty and what fills it. */}
+        {(rows[field.key] ?? []).length === 0 ? (
+          <span className="text-xs text-muted" style={{ lineHeight: 1.8 }}>
+            لسه مفيش صفوف محفوظة هنا — اكتب أول صف في الجدول تحت واحفظ.
+          </span>
+        ) : null}
         {/* One header for the table. A header repeated over every row is six tables pretending to
             be one, and the merchant reads the labels instead of the values. */}
         <div className="brain-row brain-row-head text-xs text-muted">
