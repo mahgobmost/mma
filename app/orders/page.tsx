@@ -13,6 +13,7 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Button, EmptyState, PageHeader } from "@/components/ui/kit";
+import { Confirm } from "@/components/ui/confirm";
 import { badgesOf } from "@/lib/orders/blocklist";
 import { formatDayInput, parseDayInput } from "@/lib/orders/dayInput";
 import { sheetDate } from "@/lib/orders/sheet";
@@ -99,6 +100,7 @@ function OrdersDesk() {
   const [badDays, setBadDays] = useState<{ message: string; field: "" | "from" | "to" | "both" }>({ message: "", field: "" });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   // False until the URL has been read into state: writing the URL before that would clear it.
   const [urlRead, setUrlRead] = useState(false);
@@ -306,8 +308,13 @@ function OrdersDesk() {
    */
   async function archiveSelected() {
     if (picked.size === 0) return;
-    const confirmed = window.confirm(`هيتأرشف ${picked.size} أوردر: هيختفوا من القوايل والشغل اليومي، وتاريخهم بيفضل محفوظ. تأكد؟`);
-    if (!confirmed) return;
+    // Asked for in the app's own dialog: a browser popup is unstyled, and some phone browsers suppress it
+    // so the press does nothing at all.
+    setConfirmArchive(true);
+  }
+
+  async function archiveNow() {
+    if (picked.size === 0) return;
     setBusy(true);
     try {
       const { supabase } = await import("@/lib/supabase");
@@ -892,6 +899,22 @@ function OrdersDesk() {
           </div>
         ))}
       </div>
+
+      {/* Asked for in the app's own dialog: a browser popup is unstyled, and some phone browsers
+          suppress it — the press then did nothing at all. */}
+      <Confirm
+        open={confirmArchive}
+        title="أرشفة الأوردرات"
+        body={`هيتأرشف ${picked.size.toLocaleString("en-US")} أوردر: هيختفوا من القوايل والشغل اليومي، وتاريخهم بيفضل محفوظ.`}
+        confirmLabel="أيوه، أرشف"
+        tone="primary"
+        busy={busy}
+        onCancel={() => setConfirmArchive(false)}
+        onConfirm={() => {
+          setConfirmArchive(false);
+          void archiveNow();
+        }}
+      />
     </div>
   );
 }

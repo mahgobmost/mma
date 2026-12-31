@@ -34,7 +34,8 @@ describe("مسح منتج", () => {
   it("الزرار في صفحة المنتج بس، وبيسأل قبل المسح", () => {
     expect(page).toContain("امسح المنتج");
     expect(page).toContain("هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة");
-    expect(page).toContain("window.confirm");
+    expect(page).toContain("<Confirm");
+    expect(page).not.toContain("window.confirm(");
     // The list does not offer it: deleting is not a quick action beside a card.
     expect(list).not.toContain("امسح المنتج");
   });

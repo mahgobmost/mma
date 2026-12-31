@@ -11,6 +11,7 @@ import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select, Skeleton, 
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { tickSummary } from "@/lib/jobs/tick-summary";
+import { Confirm } from "@/components/ui/confirm";
 
 type Row = {
   id: string;
@@ -63,6 +64,8 @@ function SchedulesPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The row waiting for a confirmation, asked for in the app's own dialog.
+  const [pending, setPending] = useState<Row | null>(null);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<{ kind: string; cadence: Cadence }>({ kind: KINDS[0]!, cadence: "weekly" });
 
@@ -268,10 +271,7 @@ function SchedulesPage() {
                         kind="tertiary"
                         size="sm"
                         loading={busy}
-                        onClick={() => {
-                          if (!window.confirm("الجدول ده هيتشال خالص من القايمة — مش هيتنفّذ تاني. تأكد؟")) return;
-                          void remove(row);
-                        }}
+                        onClick={() => setPending(row)}
                       >
                         امسح
                       </Button>
@@ -289,6 +289,18 @@ function SchedulesPage() {
             </p>
           </Card>
         </div>
+        <Confirm
+          open={pending !== null}
+          title="مسح الجدول"
+          body="الجدول ده هيتشال خالص من القايمة — مش هيتنفّذ تاني. الشغل اللي اتعمل قبله بيفضل زي ما هو."
+          busy={busy}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const target = pending;
+            setPending(null);
+            if (target) void remove(target);
+          }}
+        />
       </Shell>
     </AuthGuard>
   );

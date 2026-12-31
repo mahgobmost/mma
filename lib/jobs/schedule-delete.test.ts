@@ -34,6 +34,9 @@ describe("حذف جدول من المجدول", () => {
 
   it("الزرار في القايمة وبيسأل قبل المسح", () => {
     expect(page).toContain("امسح");
-    expect(page).toContain("window.confirm");
+    // The confirmation is the app's own dialog: a browser popup is unstyled and can be suppressed.
+    expect(page).toContain("<Confirm");
+    expect(page).toContain("setPending(row)");
+    expect(page).not.toContain("window.confirm(");
   });
 });

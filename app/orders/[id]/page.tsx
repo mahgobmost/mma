@@ -36,6 +36,7 @@ import { OrderShipping } from "@/components/order-shipping";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
+import { Confirm } from "@/components/ui/confirm";
 import { humanError } from "@/lib/ui/error-text";
 import { orderFee, orderParts } from "@/lib/orders/amount";
 
@@ -86,6 +87,9 @@ function OrderPage() {
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
   const [order, setOrder] = useState<Order | null>(null);
+  // Archiving asks in the app's own dialog: a browser popup is unstyled, and some phone browsers
+  // suppress it — the press then did nothing at all.
+  const [confirmArchive, setConfirmArchive] = useState(false);
   // «التوصيل في كام يوم» من صفحة المتجر — الرقم اللي التاجر كتبه، ومفيش مدة مخترعة.
   const [deliveryDays, setDeliveryDays] = useState<string | null>(null);
   // The shop's own currency, read from the same page as the delivery promise: the WhatsApp message
@@ -426,6 +430,21 @@ function OrderPage() {
       })
     : null;
 
+  async function archiveOrder() {
+    if (!order) return;
+    const { supabase } = await import("@/lib/supabase");
+    // A refused write answers with no rows and no error: «اتأرشف» over an order that stayed in the list is
+    // a merchant who thinks it is gone and keeps working it.
+    const { data: archived, error: archiveError } = await supabase()
+      .from("landing_orders")
+      .update({ archived_at: new Date().toISOString() })
+      .eq("id", order.id)
+      .select("id");
+    if (archiveError) setNote(`الأرشفة فشلت: ${humanError(archiveError)}`);
+    else if (!((archived ?? []) as unknown[]).length) setNote("الأوردر ماتأرشفش — مفيش صف رجع من القاعدة. يا إما مش من حقك تأرشفه، يا إما اتأرشف قبل كده.");
+    else window.location.href = "/orders/";
+  }
+
   return (
     <AuthGuard>
       <Shell title="أوردر">
@@ -570,20 +589,7 @@ function OrderPage() {
                 <button
                   type="button"
                   className="is-danger"
-                  onClick={async () => {
-                    if (!window.confirm("هيتأرشف الأوردر: هيختفي من القوايل والشغل اليومي، وتاريخه بيفضل محفوظ. تأكد؟")) return;
-                    const { supabase } = await import("@/lib/supabase");
-                    // A refused write answers with no rows and no error: «اتأرشف» over an order that stayed
-                    // in the list is a merchant who thinks it is gone and keeps working it.
-                    const { data: archived, error: archiveError } = await supabase()
-                      .from("landing_orders")
-                      .update({ archived_at: new Date().toISOString() })
-                      .eq("id", order.id)
-                      .select("id");
-                    if (archiveError) setNote(`الأرشفة فشلت: ${humanError(archiveError)}`);
-                    else if (!((archived ?? []) as unknown[]).length) setNote("الأوردر ماتأرشفش — مفيش صف رجع من القاعدة. يا إما مش من حقك تأرشفه، يا إما اتأرشف قبل كده.");
-                    else window.location.href = "/orders/";
-                  }}
+                  onClick={() => setConfirmArchive(true)}
                 >
                   أرشفة
                 </button>
@@ -918,6 +924,18 @@ function OrderPage() {
             />
           </div>
         </Modal>
+        <Confirm
+          open={confirmArchive}
+          title="أرشفة الأوردر"
+          body="هيتأرشف الأوردر: هيختفي من القوايل والشغل اليومي، وتاريخه بيفضل محفوظ."
+          confirmLabel="أيوه، أرشف"
+          tone="primary"
+          onCancel={() => setConfirmArchive(false)}
+          onConfirm={() => {
+            setConfirmArchive(false);
+            void archiveOrder();
+          }}
+        />
       </Shell>
     </AuthGuard>
   );

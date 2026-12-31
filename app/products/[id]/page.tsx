@@ -13,6 +13,7 @@ import { Badge, Banner, Button, Card, PageHeader, Skeleton } from "@/components/
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { Confirm } from "@/components/ui/confirm";
 import ProductForm, { type FormProduct, type SavedProduct } from "../product-form";
 
 type Row = {
@@ -62,6 +63,7 @@ function ProductPage() {
   // What a save had to say that is not an error: a count the route dropped because the options own it.
   const [note, setNote] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [removeNote, setRemoveNote] = useState<string | null>(null);
   const router = useRouter();
 
@@ -243,16 +245,25 @@ function ProductPage() {
                     kind="tertiary"
                     size="sm"
                     loading={removing}
-                    onClick={() => {
-                      if (!window.confirm(`«${row.name}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة. تأكد؟`)) return;
-                      void remove();
-                    }}
+                    onClick={() => setConfirming(true)}
                   >
                     امسح المنتج
                   </Button>
                 </div>
               </div>
             </Card>
+
+            <Confirm
+              open={confirming}
+              title="مسح المنتج"
+              body={`«${row.name}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة.`}
+              busy={removing}
+              onCancel={() => setConfirming(false)}
+              onConfirm={() => {
+                setConfirming(false);
+                void remove();
+              }}
+            />
 
             <ProductForm
               open={formOpen}

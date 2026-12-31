@@ -9,6 +9,7 @@ import { AGENT_CATEGORIES, CATEGORY_TITLES, byCategory, canEdit, canShare, clone
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { statsByVersion, type CallRow, type VersionStats } from "@/lib/agents/version-stats";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { Confirm } from "@/components/ui/confirm";
 
 type Row = AgentLike & { id: string };
 
@@ -20,6 +21,8 @@ function AgentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The agent waiting for a confirmation.
+  const [pending, setPending] = useState<AgentLike | null>(null);
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -273,12 +276,13 @@ function AgentsPage() {
                           disabled={busy}
                           title={canEdit(row as unknown as AgentLike) ? undefined : "وكيل مدمج — اعمل نسخة وامسح النسخة"}
                           onClick={() => {
-                            if (!canEdit(row as unknown as AgentLike)) {
-                              void remove(row as unknown as AgentLike);
+                            const target = row as unknown as AgentLike;
+                            // A builtin is refused by name, with no dialog: there is nothing to confirm.
+                            if (!canEdit(target)) {
+                              void remove(target);
                               return;
                             }
-                            if (!window.confirm(`«${row.name}» هيتشال من المكتبة. نسخه وسجل نداءاته بيفضلوا في القاعدة. تأكد؟`)) return;
-                            void remove(row as unknown as AgentLike);
+                            setPending(target);
                           }}
                         >
                           امسح
@@ -291,6 +295,18 @@ function AgentsPage() {
             </Card>
           ))}
         </div>
+        <Confirm
+          open={pending !== null}
+          title="مسح الوكيل"
+          body={`«${pending?.name ?? ""}» هيتشال من المكتبة. نسخه وسجل نداءاته بيفضلوا في القاعدة.`}
+          busy={busy}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const target = pending;
+            setPending(null);
+            if (target) void remove(target);
+          }}
+        />
       </Shell>
     </AuthGuard>
   );

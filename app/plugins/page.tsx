@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { WIRED_KINDS, pluginProblems, pluginSummary, runnable, type PluginRow } from "@/lib/plugins/registry";
 import { isServerWide, pluginReasonText } from "@/lib/plugins/reasons";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
+import { Confirm } from "@/components/ui/confirm";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -29,6 +30,9 @@ function Plugins() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // The plugin waiting for a confirmation. A delete is asked for in the app's own dialog, not in a browser
+  // popup that some phones suppress — a suppressed dialog made the button look dead.
+  const [pending, setPending] = useState<Plugin | null>(null);
   // «0 بلاگن · 0 مفتوح» قبل ما القايمة توصل = حكم على شاشة لسه بتفتح.
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ key: "", name: "", kind: "source", description: "" });
@@ -67,7 +71,7 @@ function Plugins() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function call(method: "POST" | "PATCH", payload: Record<string, unknown>) {
+  async function call(method: "POST" | "PATCH" | "DELETE", payload: Record<string, unknown>) {
     setBusy(String(payload.id ?? "new")); setError(null); setNote(null);
     try {
       const { data } = await supabase().auth.getSession();
@@ -90,6 +94,15 @@ function Plugins() {
     if (body.ok) setNote(`${plugin.name}: نجح في ${toArabicDigits(String(body.durationMs ?? 0))} مللي.`);
     // The row keeps the code; the sentence on the screen is Arabic.
     else setNote(`${plugin.name}: فشل — ${pluginReasonText(body.error)}`);
+  }
+
+  /**
+   * Removing a plugin from the list. The route marks it (`deleted_at`) and closes it, so the run history
+   * stays readable — a plugin that disappears with its calls is a merchant who cannot tell what it did.
+   */
+  async function remove(plugin: Plugin) {
+    const body = await call("DELETE", { id: plugin.id });
+    if (body?.ok) setNote(`«${plugin.name}» اتشالت من القايمة — سجل تشغيلاتها محفوظ.`);
   }
 
   const open = plugins.filter((plugin) => plugin.enabled).length;
@@ -241,6 +254,9 @@ function Plugins() {
                         <Button kind="secondary" size="sm" disabled={busy !== null} onClick={() => void call("PATCH", { id: plugin.id, enabled: !plugin.enabled })}>
                           {plugin.enabled ? "اقفله" : "افتحه"}
                         </Button>
+                        <Button kind="tertiary" size="sm" disabled={busy !== null} onClick={() => setPending(plugin as Plugin)}>
+                          امسح
+                        </Button>
                         <Button
                           size="sm"
                           disabled={busy !== null || !allowed.ok || blockedByServer}
@@ -276,6 +292,18 @@ function Plugins() {
             )}
           </Card>
         </div>
+        <Confirm
+          open={pending !== null}
+          title="مسح الإضافة"
+          body={`«${pending?.name ?? ""}» هتتشال من القايمة، وسجل تشغيلاتها هيفضل محفوظ.`}
+          busy={busy !== null}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const target = pending;
+            setPending(null);
+            if (target) void remove(target);
+          }}
+        />
       </Shell>
     </AuthGuard>
   );

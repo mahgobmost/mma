@@ -11,6 +11,7 @@ import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, 
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { Confirm } from "@/components/ui/confirm";
 import { poTotal, poTotalLabel } from "./total";
 
 type PoItem = { id: string; product_id: string; variant_id: string | null; quantity: number; unit_cost: number | null };
@@ -71,6 +72,8 @@ export default function PurchasesPage() {
   const [tab, setTab] = useState("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // The purchase order waiting for a confirmation.
+  const [pending, setPending] = useState<Po | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -259,10 +262,7 @@ export default function PurchasesPage() {
                         kind="tertiary"
                         size="sm"
                         loading={busy === po.id}
-                        onClick={() => {
-                          if (!window.confirm("هيتشال أمر الشراء ده من القايمة نهائيًا. تأكد؟")) return;
-                          void remove(po);
-                        }}
+                        onClick={() => setPending(po)}
                       >
                         امسح
                       </Button>
@@ -294,6 +294,18 @@ export default function PurchasesPage() {
             setOpen(false);
             setNote("أمر الشراء اتسجل.");
             void load();
+          }}
+        />
+        <Confirm
+          open={pending !== null}
+          title="مسح أمر الشراء"
+          body={`«${pending?.supplier ?? ""}» هيتشال من القايمة نهائيًا. أمر اتستلم مابيتشالش — سجله في المخزون بيفضل.`}
+          busy={busy !== null}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const target = pending;
+            setPending(null);
+            if (target) void remove(target);
           }}
         />
       </Shell>

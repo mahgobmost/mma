@@ -33,6 +33,9 @@ describe("حذف وكيل من المكتبة", () => {
 
   it("الزرار في القايمة وبيسأل قبل المسح", () => {
     expect(page).toContain("امسح");
-    expect(page).toContain("window.confirm");
+    // Asked for in the app's own dialog, not in a browser popup some phones suppress.
+    expect(page).toContain("<Confirm");
+    expect(page).toContain("setPending(target)");
+    expect(page).not.toContain("window.confirm(");
   });
 });
