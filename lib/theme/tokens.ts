@@ -376,12 +376,14 @@ export function resolveSections(overrides?: Overrides | null): Record<string, Se
   for (const [k, val] of Object.entries(overrides)) {
     if (!k.startsWith("section.")) continue;
     const [, id, field] = k.split(".");
-    if (!out[id]) continue;
-    if (field === "hidden") out[id].hidden = String(val) === "true";
-    else if (field === "scheme" && typeof val === "string") out[id].scheme = val;
+    if (!id || !field) continue;
+    const slot = out[id];
+    if (!slot) continue;
+    if (field === "hidden") slot.hidden = String(val) === "true";
+    else if (field === "scheme" && typeof val === "string") slot.scheme = val;
     else if (field === "order" || field === "paddingTop" || field === "paddingBottom") {
       const n = Number(val);
-      if (Number.isFinite(n)) (out[id] as any)[field] = Math.round(n);
+      if (Number.isFinite(n)) (slot as any)[field] = Math.round(n);
     }
   }
   return out;

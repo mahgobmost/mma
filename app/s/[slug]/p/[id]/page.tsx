@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
   const { slug, id } = await params;
   const meta = await storeMeta(slug);
-  const read = await publicReader().from("store_products").select("name").eq("id", id).maybeSingle();
+  const read = await publicReader().from("store_products").select("name").eq("id", id).eq("active", true).maybeSingle();
   const name = ((read.data as { name?: string } | null)?.name ?? "").trim();
   return { title: withBrand(name || null, meta.brand), description: storeDescription(meta, name || null) };
 }
@@ -78,6 +78,10 @@ export default async function ProductPage({
     .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
+    // A product the merchant switched off is not for sale: its page answers not-found rather than
+    // standing with a working ADD TO CART. The row stays in the database, so her old orders still say
+    // what was bought.
+    .eq("active", true)
     .maybeSingle();
   const row = product.data as {
     id: string;
