@@ -27,22 +27,22 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
   const shop = menu.length
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
-        { href: storePath(slug), label: "Home" },
+        { href: storePath(slug), label: "الرئيسية" },
         { href: storePath(slug, "track"), label: "تتبّعي أوردرك" },
-        { href: storePath(slug, "orders"), label: "My orders" },
+        { href: storePath(slug, "orders"), label: "أوردراتي" },
       ];
   const help = [
-    { href: storePath(slug, "pages/faq"), label: "FAQ" },
+    { href: storePath(slug, "pages/faq"), label: "أسئلة شائعة" },
     ...POLICY_KEYS.map((key) => ({ href: storePath(slug, `policies/${key}`), label: policyTitle(key) })),
   ];
   const about = [
-    { href: storePath(slug, "pages/about"), label: "About us" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
+    { href: storePath(slug, "pages/about"), label: "عن المتجر" },
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمينا" }] : []),
   ];
   const groups = [
-    { title: "Shop", links: shop },
-    { title: "Help", links: help },
-    { title: "About", links: about },
+    { title: "المتجر", links: shop },
+    { title: "مساعدة", links: help },
+    { title: "عن المتجر", links: about },
   ];
   const heading = { display: "block", fontSize: 13, lineHeight: 1.2, letterSpacing: "0.12em", textTransform: "uppercase" as const, fontWeight: 600, color: theme.ink, margin: 0 };
   return (

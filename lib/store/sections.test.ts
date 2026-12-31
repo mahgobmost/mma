@@ -25,7 +25,7 @@ describe("what the page is allowed to promise", () => {
     expect(titles).toContain("Free shipping");
     const paidTitles = storeFeatures({ slug: "s", productCount: 3, shipping: paid, offer: null }).map((f) => f.title);
     expect(paidTitles).not.toContain("Free shipping");
-    expect(paidTitles).toContain("Nationwide shipping");
+    expect(paidTitles).toContain("توصيل لكل المحافظات");
   });
 
   it("states the real cheapest rate and the real product count", () => {

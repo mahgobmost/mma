@@ -216,10 +216,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <StoreMarquee
         theme={theme}
         items={[
-          "Cash on delivery",
-          free ? "Free shipping" : "Nationwide shipping",
-          "14-day returns",
-          "No account needed",
+          "الدفع عند الاستلام",
+          free ? "شحن مجاني" : "توصيل لكل المحافظات",
+          "استرجاع خلال ١٤ يوم",
+          "من غير حساب",
         ]}
       />
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />

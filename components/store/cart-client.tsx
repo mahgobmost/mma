@@ -8,7 +8,7 @@
 import { PixelEvent } from "./pixel-event";
 import { trackPixel } from "../../lib/store/track";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
@@ -106,6 +106,17 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
     // The shop hears about the bag as it changes, so a shopper who leaves is a cart it can see.
     saveCart(slug, next, phone);
   };
+
+  // InitiateCheckout: this page is the checkout — the form and the button are here, so opening it with
+  // something in the bag is the moment the ad platform is told a purchase started. It was missing
+  // entirely: the only page that sent it was /checkout, which this flow never opens.
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current) return;
+    if (!ready || lines.length === 0) return;
+    startedRef.current = true;
+    trackPixel("InitiateCheckout", { currency: "EGP", num_items: lines.reduce((sum, line) => sum + line.qty, 0) });
+  }, [ready, lines]);
 
   // The phone is the half the merchant needs: typed at the data step, sent once it is a real number.
   useEffect(() => {

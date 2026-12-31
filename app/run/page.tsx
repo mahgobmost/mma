@@ -204,7 +204,10 @@ function Runs() {
         await load();
         return;
       }
-      const body = await runOnce(done === 0 && stages.every((s) => s.status === "pending") ? "start" : "next");
+      // `start` creates a run. Asking for it a second time is how one press of «شغّل السلسلة» after
+      // «ابدأ تشغيل» made two runs: the stages were still all pending, so the chain asked to start
+      // again. A run that already exists is continued, never started twice.
+      const body = await runOnce(done === 0 && !run && stages.every((s) => s.status === "pending") ? "start" : "next");
       if (body.ok && typeof body.done === "boolean" && body.done) {
         setChain({ running: false, done: stages.length, total: stages.length, note: "السلسلة خلصت كل مراحلها." });
         await load();
@@ -216,6 +219,21 @@ function Runs() {
         await load();
         return;
       }
+      // A stage that parks on `needs_user` is waiting for a person. The chain used to keep calling
+      // `next`, get refusals, and end with a generic note — the reader saw it stop with no reason.
+      if (body.status === "needs_user") {
+        const parked = stages.find((stage) => stage.status === "needs_user");
+        setChain({
+          running: false,
+          done,
+          total: stages.length,
+          note: `المرحلة ${toArabicDigits(String(parked?.stage_no ?? done + 1))} مستنية معلومة منك — اكتبها في الخانة اللي فوق وبعدها اضغط «كمّل السلسلة».`,
+        });
+        setResult(body as never);
+        await load();
+        return;
+      }
+
       done += 1;
       setChain({ running: true, done, total: stages.length, note: null });
       setResult(body as never);

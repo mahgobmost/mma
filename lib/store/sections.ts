@@ -46,20 +46,20 @@ export function storeFeatures(input: StoreSectionInput): Feature[] {
   const free = allFree(input.shipping);
   const cheapest = cheapestRate(input.shipping);
   const features: Feature[] = [
-    { title: "Cash on delivery", body: "You pay the courier when the order reaches you, not before." },
+    { title: "الدفع عند الاستلام", body: "بتدفع للمندوب لما الأوردر يوصلك، مش قبلها." },
   ];
   if (free) {
-    features.push({ title: "Free shipping", body: `Shipping is free to every governorate we serve (${places.length}).` });
+    features.push({ title: "شحن مجاني", body: `الشحن مجاني لكل المحافظات اللي بنوصّل لها (${places.length}).` });
   } else if (places.length) {
     features.push({
-      title: "Nationwide shipping",
-      body: cheapest === null ? `We ship to ${places.length} governorates.` : `We ship to ${places.length} governorates, from ${egp(cheapest)}.`,
+      title: "توصيل لكل المحافظات",
+      body: cheapest === null ? `بنوصّل لـ${places.length} محافظة.` : `بنوصّل لـ${places.length} محافظة، من ${egp(cheapest)}.`,
     });
   }
   if (input.productCount > 0) {
-    features.push({ title: `${input.productCount} products in stock`, body: "The shop only lists what it actually holds." });
+    features.push({ title: `${input.productCount} منتج متاح`, body: "المتجر بيعرض اللي عنده فعلًا بس." });
   }
-  features.push({ title: "No account needed", body: "Name, phone, address — that is the whole order, sent the moment you confirm." });
+  features.push({ title: "من غير حساب", body: "اسم وموبايل وعنوان — ده كل الأوردر، وبيتبعت لحظة ما تأكد." });
   return features;
 }
 

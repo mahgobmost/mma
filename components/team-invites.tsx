@@ -84,7 +84,18 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
 
   async function revoke(id: string) {
     setBusy(true);
-    const { error: revokeError } = await supabase().from("workspace_invites").update({ status: "revoked" }).eq("id", id);
+    // A delete that matched no row is not a delete. The write is asked for its rows back, and an empty
+    // answer is reported as a failure — the button used to say 200 over nothing changed.
+    const { data: revokedRows, error: revokeError } = await supabase()
+      .from("workspace_invites")
+      .update({ status: "revoked" })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id");
+    if (!revokeError && (revokedRows ?? []).length === 0) {
+      setError("الدعوة ماتلغتش — يمكن تكون اتلغت قبل كده أو مش من حقك تلغيها.");
+      return;
+    }
     if (revokeError) setError(revokeError.message);
     else await load();
     setBusy(false);

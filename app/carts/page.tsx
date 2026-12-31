@@ -94,7 +94,9 @@ function CartsPage() {
         setState("error");
         return;
       }
-      const rows = (read.data ?? []) as Cart[];
+      // A cart with no lines is not a cart: it is a row a browser left behind before it put anything in
+      // it. Two of four rows in the list being empty is a list that cannot be worked from.
+      const rows = ((read.data ?? []) as Cart[]).filter((cart) => (cart.lines ?? []).length > 0);
       setCarts(rows);
       setState("ready");
 

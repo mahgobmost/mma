@@ -14,6 +14,7 @@ type Row = { user_id: string; email: string | null; role: string; joined_at: str
 
 // The three roles the database has (`member_role`). «مدير/أوبريدر» were words no column ever held.
 const ROLES = [
+  { value: "", label: "بدون دور محدد" },
   { value: "owner", label: "مالك — كل حاجة" },
   { value: "editor", label: "محرر — كتابة من غير إدارة" },
   { value: "viewer", label: "مشاهد — قراءة بس" },
@@ -104,7 +105,10 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <Select
                   label=""
-                  value={row.role ?? "viewer"}
+                  // A member whose role did not come back must not display as «مالك — كل حاجة»: the
+                  // select showed its first option, which is the owner. An empty value shows «بدون دور»
+                  // and the manager picks one — the screen never invents the highest permission.
+                  value={row.role ?? ""}
                   options={ROLES}
                   onChange={(value) => {
                     if (!canManage) return;

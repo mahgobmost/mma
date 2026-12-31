@@ -18,9 +18,9 @@ export function isStorePageKey(value: string): value is StorePageKey {
 }
 
 export function storePageTitle(key: StorePageKey): string {
-  if (key === "about") return "About us";
-  if (key === "faq") return "FAQ";
-  return "Contact us";
+  if (key === "about") return "عن المتجر";
+  if (key === "faq") return "أسئلة شائعة";
+  return "كلّمينا";
 }
 
 export type StoreContact = { phone?: string; whatsapp?: string };
@@ -94,19 +94,19 @@ export function storePageText(key: StorePageKey, pages: Record<string, unknown> 
 export function storePageFaqs(ctx: StorePageContext): Faq[] {
   const faqs = storeFaqs({ slug: "", productCount: ctx.productCount, shipping: ctx.shipping, offer: null });
   faqs.push({
-    q: "Can I return or exchange something?",
-    a: "Yes — within 14 days of delivery, as long as the product is unused and its packaging is intact. If it arrives damaged, the exchange is on us.",
+    q: "أقدر أرجّع أو أستبدل؟",
+    a: "أيوه — خلال ١٤ يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة. ولو وصل تالف، الاستبدال علينا.",
   });
   faqs.push({
-    q: "When will my order arrive?",
-    a: "We do not promise a delivery time before you confirm: we call the number you gave us and agree the time with you.",
+    q: "الأوردر هيوصل إمتى؟",
+    a: "مابنوعدش بميعاد قبل ما نأكد معاك: بنكلّمك على الرقم اللي كتبته ونتفق على الميعاد.",
   });
   const phone = ctx.contact?.phone?.trim();
   const whatsapp = ctx.contact?.whatsapp?.trim();
   if (phone || whatsapp) {
     faqs.push({
-      q: "How do I reach you?",
-      a: [phone ? `Phone: ${phone}` : null, whatsapp ? `WhatsApp: ${whatsapp}` : null].filter(Boolean).join(" · ") + ". We answer during working hours.",
+      q: "أوصل ليكم إزاي؟",
+      a: [phone ? `تليفون: ${phone}` : null, whatsapp ? `واتساب: ${whatsapp}` : null].filter(Boolean).join(" · ") + ". بنرد في مواعيد الشغل.",
     });
   }
   return faqs;
