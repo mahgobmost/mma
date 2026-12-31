@@ -14,6 +14,9 @@ import { humanError } from "@/lib/ui/error-text";
 
 type Row = { id: string; name: string; collection: string | null; active: boolean; price: number | null };
 
+// How long a removal can be taken back. Long enough to read the bar and reach for the button.
+const UNDO_SECONDS = 30;
+
 export default function CollectionsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -27,8 +30,9 @@ export default function CollectionsPage() {
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   // A removal that can be taken back, kept on this screen only. The products' ids are already here,
   // and each one can be re-labelled through the single-product route, so undo needs no new endpoint.
-  // Ten seconds, then it is gone — a toast that stays for ever is a second way to delete by accident.
+  // Thirty seconds, counted down on the bar — long enough to read it and reach for the button.
   const [undo, setUndo] = useState<{ name: string; ids: string[] } | null>(null);
+  const [undoLeft, setUndoLeft] = useState(0);
 
   const load = useCallback(async () => {
     // A read that throws used to leave the screen saying «بنقرا المجموعات» for ever: the promise rejected,
@@ -91,17 +95,23 @@ export default function CollectionsPage() {
     }
   };
 
-  /** Put the label back on every product the removal touched. One request per row, on purpose: the
-   *  single-product route verifies its own write, and a partial restore shows as an error, not as a
-   *  silent half-restored group. */
-  const restore = async () => {
-    if (!undo) return;
-    const { name, ids } = undo;
+  /** Put the label back on every product the removal touched, and then ask the database whether it
+   *  actually took. The screen is not the witness: a restore that reports success on zero writes is
+   *  worse than no undo at all, because the merchant stops looking. */
+  const restore = async (target: { name: string; ids: string[] }) => {
+    const { name, ids } = target;
     setBusy(name);
     setNote(null);
     try {
+      if (!ids.length) {
+        setUndo(null);
+        setNote({ tone: "error", text: `مفيش منتجات معروفة في «${name}» — مقدرناش نرجّع المجموعة. جرّبي من صفحة المنتجات.` });
+        await load();
+        return;
+      }
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
-      let restored = 0;
+      let attempted = 0;
+      let refused = "";
       for (const id of ids) {
         const reply = await fetch("/api/products/collection", {
           method: "POST",
@@ -109,27 +119,49 @@ export default function CollectionsPage() {
           body: JSON.stringify({ productId: id, collection: name }),
         });
         const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+        attempted += 1;
         if (!reply.ok || !body.ok) {
-          setUndo(null);
-          setNote({ tone: "error", text: `رجّعنا ${toArabicDigits(String(restored))} من ${toArabicDigits(String(ids.length))} — ${body.message ?? "الباقي مااتحفظش."}` });
-          await load();
-          return;
+          refused = body.message ?? "السيرفر رفض الكتابة.";
+          break;
         }
-        restored += 1;
       }
+      // The write is only believed after a read: `store_products` is the record, this screen is a copy.
+      const check = await supabase().from("store_products").select("id,collection").in("id", ids);
+      const rowsBack = check.error ? null : ((check.data ?? []) as { id: string; collection: string | null }[]);
+      const back = rowsBack ? rowsBack.filter((row) => (row.collection ?? "").trim() === name).length : null;
       setUndo(null);
-      setNote({ tone: "success", text: `رجعت مجموعة «${name}» على ${toArabicDigits(String(restored))} منتج.` });
+      if (back === null) {
+        setNote({ tone: "error", text: `بعتنّا ${toArabicDigits(String(attempted))} طلب، ومقدرناش نتأكد من الداتابيز${refused ? ` — ${refused}` : ""}. راجعي قايمة المنتجات قبل ما تعتمدي على الرجوع.` });
+      } else if (back === ids.length) {
+        setNote({ tone: "success", text: `رجعت مجموعة «${name}» على ${toArabicDigits(String(back))} منتج — متأكدين من الداتابيز.` });
+      } else {
+        setNote({ tone: "error", text: `رجعت على ${toArabicDigits(String(back))} من ${toArabicDigits(String(ids.length))} منتج${refused ? ` — ${refused}` : ""}. الباقي لسه من غير مجموعة.` });
+      }
       await load();
     } finally {
       setBusy(null);
     }
   };
 
-  // The window closes on its own, so a forgotten undo is not a button that outlives the mistake.
+  // The window is 30 seconds and it is shown: a button that vanishes mid-reach is a second trap. When
+  // it runs out the screen says so, instead of leaving the merchant thinking the button still works.
   useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 10_000);
-    return () => clearTimeout(timer);
+    if (!undo) {
+      setUndoLeft(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setUndoLeft(UNDO_SECONDS);
+    const tick = setInterval(() => {
+      const left = UNDO_SECONDS - Math.floor((Date.now() - startedAt) / 1000);
+      setUndoLeft(Math.max(0, left));
+      if (left <= 0) {
+        clearInterval(tick);
+        setUndo(null);
+        setNote({ tone: "error", text: `الوقت خلص — مجموعة «${undo.name}» اتشالت خلاص.` });
+      }
+    }, 500);
+    return () => clearInterval(tick);
   }, [undo]);
 
   return (
@@ -159,8 +191,8 @@ export default function CollectionsPage() {
         {undo ? (
           <Banner tone="info" onClose={() => setUndo(null)}>
             <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              {`اتشالت مجموعة «${undo.name}» — تقدر ترجّعها خلال ١٠ ثواني.`}
-              <Button kind="secondary" size="sm" loading={busy === undo.name} onClick={() => void restore()}>
+              {`اتشالت مجموعة «${undo.name}» — تقدر ترجّعها خلال ${toArabicDigits(String(undoLeft))} ثانية.`}
+              <Button kind="secondary" size="sm" loading={busy === undo.name} disabled={undoLeft <= 0} onClick={() => void restore({ name: undo.name, ids: undo.ids })}>
                 رجّعها
               </Button>
             </span>
