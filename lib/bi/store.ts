@@ -14,6 +14,7 @@
 // sold at, with no shipping and no order total anywhere in it.
 
 import { averageOrder, isLostStatus, placedRevenue } from "../cod/revenue";
+import { roundMoney } from "../money/round";
 
 export type StoreOrder = {
   id: string;
@@ -95,7 +96,7 @@ function windowOf(orders: StoreOrder[]): StoreWindow {
 }
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 /**

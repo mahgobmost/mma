@@ -16,6 +16,7 @@ import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, 
 import { egp } from "@/lib/store/money";
 import { humanError } from "@/lib/ui/error-text";
 import { linesFromOrder, soldLines } from "@/lib/cod/return-caps";
+import { roundMoney } from "@/lib/money/round";
 
 type Item = { id: string; title: string; quantity: number; restock: boolean };
 type ReturnRow = {
@@ -342,7 +343,7 @@ export default function ReturnsPage() {
               }
               setRefundProblem(null);
               setRefunding(null);
-              void move(row, Math.round(amount * 100) / 100);
+              void move(row, roundMoney(amount));
             }}
           >
             أيوه، اترد المبلغ

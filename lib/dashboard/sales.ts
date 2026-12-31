@@ -12,6 +12,7 @@
 // excluded are named with their value so the difference is visible instead of silent.
 
 import { averageOrder, isLostStatus, placedRevenue } from "../cod/revenue";
+import { roundMoney } from "../money/round";
 
 export type SalesOrder = {
   status: string;
@@ -38,7 +39,7 @@ export type SalesTotals = {
 };
 
 function round(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 export function salesTotals(orders: SalesOrder[]): SalesTotals {

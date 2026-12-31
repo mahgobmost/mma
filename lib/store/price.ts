@@ -1,6 +1,8 @@
 // The store page is the only source for a product's money facts. This reads what the page states —
 // the price, the struck-through price and the rating — and nothing else. A page that cannot be read
 // returns nulls, so the caller marks the product stale instead of keeping an old number.
+
+import { roundMoney } from "../money/round";
 export type StoreFacts = {
   name?: string;
   price?: number;
@@ -21,7 +23,7 @@ export type StoreFacts = {
  * word. Returns null for anything that is not an amount, and never a guess.
  */
 export function parseMoney(raw: unknown): number | null {
-  if (typeof raw === "number") return Number.isFinite(raw) ? Math.round(raw * 100) / 100 : null;
+  if (typeof raw === "number") return Number.isFinite(raw) ? roundMoney(raw) : null;
   if (typeof raw !== "string") return null;
   // Arabic-Indic and Persian digits, and the Arabic thousands/decimal marks.
   const latin = raw
@@ -49,7 +51,7 @@ export function parseMoney(raw: unknown): number | null {
     text = /\.\d{3}$/.test(text) && text.indexOf(".") === text.length - 4 ? text.replace(/\./g, "") : text;
   }
   const value = Number(text);
-  return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;
+  return Number.isFinite(value) ? roundMoney(value) : null;
 }
 
 function textOf(html: string): string {

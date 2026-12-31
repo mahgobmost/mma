@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { amountProblem, quantityProblem, refundRoom, soldLines, type RefundRoom } from "../../../lib/cod/return-caps";
+import { roundMoney } from "@/lib/money/round";
 
 export const dynamic = "force-dynamic";
 
@@ -140,7 +141,7 @@ export async function POST(request: Request) {
     // A refund is a number that left the shop. The status used to move to `refunded` with `amount` null,
     // which left six rows claiming money went back with no money named. The amount is required here, and
     // it is written after the status moves — never as a zero standing in for "not decided".
-    const refund = typeof body.amount === "number" && Number.isFinite(body.amount) ? Math.round(body.amount * 100) / 100 : null;
+    const refund = typeof body.amount === "number" && Number.isFinite(body.amount) ? roundMoney(body.amount) : null;
     if (next === "refunded" && (refund === null || refund <= 0)) {
       return NextResponse.json({ ok: false, code: "amount_required", message: "اكتب المبلغ اللي اترد فعلًا — صفر مش رد مبلغ." }, { status: 400 });
     }
@@ -248,7 +249,7 @@ export async function POST(request: Request) {
   // number that is there is checked against the money the order actually took.
   let amount: number | null = null;
   if (body.amount !== null && body.amount !== undefined) {
-    const asked = typeof body.amount === "number" && Number.isFinite(body.amount) ? Math.round(body.amount * 100) / 100 : Number.NaN;
+    const asked = typeof body.amount === "number" && Number.isFinite(body.amount) ? roundMoney(body.amount) : Number.NaN;
     const problem = amountProblem(asked, room);
     if (problem) return NextResponse.json({ ok: false, code: problem.code, message: problem.message }, { status: 400 });
     amount = asked;

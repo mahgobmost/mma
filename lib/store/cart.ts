@@ -5,6 +5,8 @@
 // no prices, no names, no totals — and the server prices it from its own rows when the order is
 // placed. A cart that carried a price would be a form a customer could edit into a discount.
 
+
+import { roundMoney } from "../money/round";
 export type CartLine = { productId: string; qty: number; variantId?: string };
 
 export type PricedLine = { productId: string; variantId: string | null; name: string; qty: number; unit: number; line: number };
@@ -78,8 +80,8 @@ export function priceCart(
     // Two decimals, the way money is formatted, and the rounding happens once — on the line total.
     // Rounding the unit first moved 299.50 to 300 and multiplied the difference by the quantity, so a
     // cart of three was 1.50 over the price the page showed.
-    const unit = Math.round(unitPrice * 100) / 100;
-    const lineTotal = Math.round(unit * line.qty * 100) / 100;
+    const unit = roundMoney(unitPrice);
+    const lineTotal = roundMoney(unit * line.qty);
     priced.push({ productId: line.productId, variantId: line.variantId ?? null, name: label, qty: line.qty, unit, line: lineTotal });
   }
   if (!priced.length) return { ok: false, message: "السلة فاضية." };

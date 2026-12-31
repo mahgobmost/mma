@@ -15,6 +15,7 @@
 // contribution, and says plainly that this is not a price recommendation until the owner supplies
 // their own estimate of how demand moves with price.
 
+import { roundMoney } from "../money/round";
 export type LadderInput = {
   /** The price on the shelf today. The ladder is built around it. */
   price: number | null;
@@ -49,7 +50,7 @@ export type Ladder = {
 };
 
 function round(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 export function priceLadder(input: LadderInput): Ladder {

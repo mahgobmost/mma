@@ -6,7 +6,9 @@
 //
 // The fee has no column of its own — it lives inside the recorded total — so it is solved for from the
 // numbers the row carries. A row that does not add up yields no fee; nothing is invented.
-const round = (value: number) => Math.round(value * 100) / 100;
+
+import { roundMoney } from "../money/round";
+const round = (value: number) => roundMoney(value);
 
 /**
  * The cash fee that was charged, read back out of the recorded total.

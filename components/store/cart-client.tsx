@@ -19,6 +19,7 @@ import { MOBILE_HINT } from "../../lib/orders/blocklist";
 import { isEgyptMobile, normalizePhone } from "../../lib/orders/phone";
 import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
+import { roundMoney } from "../../lib/money/round";
 
 type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
@@ -323,7 +324,7 @@ export default function CartClient({
     startedRef.current = true;
     trackPixel("InitiateCheckout", {
       currency: "EGP",
-      value: Math.round(cartValue * 100) / 100,
+      value: roundMoney(cartValue),
       num_items: count,
     });
   }, [ready, priced.length, cartValue, count]);

@@ -10,9 +10,10 @@
 // without a database and the message can name the number that is actually available.
 
 import { isCollectedStatus } from "./revenue";
+import { roundMoney } from "../money/round";
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 /** What one order sold, line by line. Empty for an order that never recorded its lines. */

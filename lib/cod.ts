@@ -1,4 +1,6 @@
 // COD unit economics. Pure, tested, no invented inputs: missing inputs produce MISSING.
+
+import { roundMoney } from "./money/round";
 export type CodInput = {
   price: number | null;
   productCost: number | null;
@@ -13,7 +15,7 @@ export type CodResult =
   | { status: "INVALID"; errors: string[] }
   | { status: "OK"; cpa: number; contribution: number };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => roundMoney(n);
 
 export function codCpa(input: CodInput): CodResult {
   const missing: string[] = [];

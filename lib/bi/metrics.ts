@@ -12,6 +12,7 @@ import { normalizeStatus } from "../cod/lifecycle";
 
 import { DELIVERY_RATE_NOTE } from "../cod/lifecycle";
 import { REVENUE_LABELS } from "../cod/revenue";
+import { roundMoney } from "../money/round";
 
 export type MetricArea = "acquisition" | "funnel" | "economics" | "retention";
 export type MetricUnit = "money" | "percent" | "count" | "ratio";
@@ -243,7 +244,7 @@ function pct(part: number, whole: number): number | null {
 
 function money(value: number | null): number | null {
   if (value === null || !Number.isFinite(value)) return null;
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 function ratio(part: number | null, whole: number | null): number | null {

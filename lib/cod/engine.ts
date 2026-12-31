@@ -10,6 +10,7 @@
 
 import { COD_STATUSES, deliveryRate, normalizeStatus, pastConfirmationCount, type CodStatus } from "./lifecycle";
 import { collectedAmountOf, isCollectedStatus, netCollected, type RefundRow } from "./revenue";
+import { roundMoney } from "../money/round";
 
 export type CodOrder = {
   status: string;
@@ -95,7 +96,7 @@ function pct(part: number, whole: number): number | null {
 
 function money(value: number | null): number | null {
   if (value === null || !Number.isFinite(value)) return null;
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 function sum(values: number[]): number | null {

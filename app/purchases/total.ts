@@ -5,6 +5,8 @@
 // better than it is. The priced part is still printed; the lines it could not include are counted
 // beside it.
 
+
+import { roundMoney } from "@/lib/money/round";
 export type PricedLine = { quantity: number; unit_cost: number | null };
 
 /**
@@ -28,7 +30,7 @@ export function poTotal(lines: PricedLine[]): { total: number; missing: number; 
     }
     total += quantity * cost;
   }
-  return { total: Math.round(total * 100) / 100, missing, invalid };
+  return { total: roundMoney(total), missing, invalid };
 }
 
 /** The same arithmetic said as one line: the money, and the lines it does not cover. */

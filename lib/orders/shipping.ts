@@ -2,6 +2,7 @@
 // own (settings → الشحن), one row per governorate; a governorate with no rate is zero, which the page
 // prints as free shipping. Nothing here invents a price.
 import { GOVERNORATES } from "./governorates";
+import { roundMoney } from "../money/round";
 
 export type ShippingRow = { governorate: string; price: number; is_free?: boolean | null };
 
@@ -9,7 +10,7 @@ export type ShippingRow = { governorate: string; price: number; is_free?: boolea
 export function rateValue(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round(n * 100) / 100;
+  return roundMoney(n);
 }
 
 /**
@@ -105,5 +106,5 @@ export function orderTotal(bundlePrice: number, quantity: number, shipping: numb
   const price = rateValue(bundlePrice);
   const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 1;
   const total = price * qty + rateValue(shipping);
-  return Math.round(total * 100) / 100;
+  return roundMoney(total);
 }
