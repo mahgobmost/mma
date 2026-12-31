@@ -113,7 +113,7 @@ function NewProjectPage() {
                 label="اسم المنتج"
                 value={draft.product}
                 onChange={(next) => setDraft({ ...draft, product: next })}
-                placeholder="ساعة T Ultra"
+                placeholder="اسم المنتج"
                 error={errors.product ?? null}
                 required
               />
