@@ -28,10 +28,14 @@ export function TelegramChannel({ workspaceId }: { workspaceId: string }) {
   async function save() {
     setBusy(true); setNote(null);
     try {
+      // Read back: a refused upsert answers with no rows and no error, and the screen said the chat id was
+      // saved while the notifications kept going nowhere.
       const write = await supabase()
         .from("telegram_bindings")
-        .upsert({ workspace_id: workspaceId, chat_id: chatId.trim() || null, enabled: false, updated_at: new Date().toISOString() }, { onConflict: "workspace_id" });
+        .upsert({ workspace_id: workspaceId, chat_id: chatId.trim() || null, enabled: false, updated_at: new Date().toISOString() }, { onConflict: "workspace_id" })
+        .select("workspace_id");
       if (write.error) { setNote(humanError(write.error)); return; }
+      if (!((write.data ?? []) as unknown[]).length) { setNote("الـchat id ماتحفظش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل القناة، يا إما القيمة مرفوضة."); return; }
       setNote("الـchat id اتحفظ. القناة لسه مقفولة لحد ما التوكن يتحط.");
       await load();
     } finally {
