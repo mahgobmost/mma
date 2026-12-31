@@ -34,7 +34,9 @@ function Settings() {
   const [free, setFree] = useState<Record<string, boolean>>({});
   // The store's settings are the manager's: an «أوبريدر» moves orders, and the database refuses her write
   // anyway. Showing her the save button only teaches her to press something that fails.
-  const { canManage } = useTeamRole(workspaceId);
+  // The settings row is guarded by `is_workspace_editor()` in the database — owner and editor both
+  // save it. `canManage` is owner-only and belongs to the team screen.
+  const { canEdit: canManage } = useTeamRole(workspaceId);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

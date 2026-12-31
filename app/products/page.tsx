@@ -84,7 +84,9 @@ function ProductsPage() {
   const [deleting, setDeleting] = useState<Row | null>(null);
   // «أوبريدر» moves orders; the catalogue is the manager's. The button is hidden rather than left to
   // fail at the database.
-  const { canManage } = useTeamRole(rows[0]?.workspace_id ?? null);
+  // The catalogue is guarded by `is_workspace_editor()` in the database: owner and editor both write
+  // products. `canManage` (owner only) is for people and settings, not for this screen.
+  const { canEdit: canManage } = useTeamRole(rows[0]?.workspace_id ?? null);
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
   // Which product's linked products are open. Null is closed.

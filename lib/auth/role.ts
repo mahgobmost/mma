@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 
 export type TeamRole = "owner" | "editor" | "viewer" | null;
 
-export function useTeamRole(workspaceId: string | null | undefined): { role: TeamRole; loading: boolean; canManage: boolean } {
+export function useTeamRole(workspaceId: string | null | undefined): { role: TeamRole; loading: boolean; canManage: boolean; canEdit: boolean } {
   const [role, setRole] = useState<TeamRole>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -43,6 +43,11 @@ export function useTeamRole(workspaceId: string | null | undefined): { role: Tea
   }, [workspaceId]);
   // A role that has not loaded yet is not permission. This used to read `role === null ? true`, which
   // made «لسه بيتحمّل» and «مفيش مستخدم» and «القراءة فشلت» all mean «تقدر تدير» — the one answer a
-  // screen must never guess. Only the owner manages people and settings.
-  return { role, loading, canManage: role === "owner" };
+  // screen must never guess.
+  //
+  // Two answers, because the database has two: `is_workspace_owner()` guards the team and the
+  // settings, and `is_workspace_editor()` — owner OR editor — guards the catalogue. Collapsing them
+  // into one owner-only flag took the «تعديل المنتج» button away from every editor, which is a
+  // permission the database grants and the screen was hiding.
+  return { role, loading, canManage: role === "owner", canEdit: role === "owner" || role === "editor" };
 }
