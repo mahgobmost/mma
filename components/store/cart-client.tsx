@@ -25,7 +25,22 @@ type Placed = { orderId: string | null; number: string | null; total: number };
 
 const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج.م`;
 
-export default function CartClient({ slug, theme, products, rates, variantsByProduct = {} }: { slug: string; theme: StoreTheme; products: Product[]; rates: Record<string, number>; variantsByProduct?: Record<string, Variant[]> }) {
+export default function CartClient({
+  slug,
+  theme,
+  products,
+  rates,
+  variantsByProduct = {},
+  loadFailed = false,
+}: {
+  slug: string;
+  theme: StoreTheme;
+  products: Product[];
+  rates: Record<string, number>;
+  variantsByProduct?: Record<string, Variant[]>;
+  /** The catalogue could not be read. The bag is not empty — nobody knows what is in it. */
+  loadFailed?: boolean;
+}) {
   const key = `mma-cart:${slug}`;
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
@@ -290,7 +305,19 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
           <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
           <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{`${count} ${count === 1 ? "قطعة" : "قطع"}`}</span>
         </div>
-        {!ready ? null : priced.length === 0 ? (
+        {loadFailed ? (
+          // A failed read used to fall through to «السلة فاضية»: the shopper with three things in her bag
+          // was told she had nothing, and the shop lost the sale without a single error on the page.
+          <div
+            data-cart-load-failed
+            style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "44px 12px 52px" }}
+          >
+            <strong style={{ fontSize: 18, color: theme.ink, fontWeight: 700 }}>مقدرناش نعرض السلة دلوقتي</strong>
+            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 280 }}>
+              حاجتك في السلة زي ما هي — المشكلة في قراية المنتجات مش فيها. جرّب تحديث الصفحة بعد شوية.
+            </span>
+          </div>
+        ) : !ready ? null : priced.length === 0 ? (
           <div
             data-cart-empty
             style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 10, padding: "44px 12px 52px" }}

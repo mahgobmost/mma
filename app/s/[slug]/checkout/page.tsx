@@ -93,7 +93,7 @@ export default async function CheckoutPage({
               </Link>
             </p>
           </div>
-          <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} />
+          <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
           <TrustBadges theme={theme} />
         </section>
       </main>

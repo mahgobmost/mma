@@ -210,7 +210,10 @@ export default function InventoryPage() {
               </div>
             </Card>
 
-            <Card title="آخر الحركات" description="آخر 60 حركة على المخزون: كل واحدة بسببها.">
+            <Card
+              title="آخر الحركات"
+              description="آخر 60 حركة على المخزون: كل واحدة بسببها. أوردرات صفحة اللاندنج مش بتخصم من مخزون المتجر — الصفحة مش مربوطة بمنتج في الكتالوج، فالبيع اللي جاي منها مش بيظهر هنا."
+            >
               {moves.length === 0 ? (
                 <EmptyState art="generic" title="مفيش حركات لسه" description="أول بيع أو تعديل هيسجّل حركة هنا." />
               ) : (
