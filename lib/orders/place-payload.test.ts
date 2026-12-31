@@ -30,3 +30,22 @@ describe("every order route sends the row the function requires", () => {
     });
   }
 });
+
+// The lines are the other half of the contract. A store order knows which product it sold and the
+// function refuses a line without one (`order_place_missing`); a landing order has no product to name
+// and sends it as null on purpose, so the line records what was sold without moving a shelf count.
+describe("every order route sends the lines the function requires", () => {
+  it("the store paths name the product on the line", () => {
+    for (const route of ["app/api/store/order/route.ts", "app/api/store/cart-order/route.ts"]) {
+      const source = readFileSync(route, "utf8");
+      expect(source, `${route} sends p_lines`).toContain("p_lines");
+      expect(source, `${route} names the product on the line`).toMatch(/product_id:\s*(row\.id|line\.productId)/);
+    }
+  });
+
+  it("the landing path says the product is unknown instead of inventing one", () => {
+    const source = readFileSync("app/api/landing/order/route.ts", "utf8");
+    expect(source).toContain("p_lines");
+    expect(source, "the landing line carries no product id").toMatch(/product_id:\s*null/);
+  });
+});

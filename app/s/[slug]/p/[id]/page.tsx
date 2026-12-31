@@ -99,6 +99,8 @@ export default async function ProductPage({
     body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown } };
   } | null;
   if (!store) return notFound();
+  // A product in a shop that is not published is not for sale yet, whatever its own `active` says.
+  if (String((store.body as { html?: string } | undefined)?.html ?? "").trim() === "") return notFound();
 
   const product = await sb
     .from("store_products")

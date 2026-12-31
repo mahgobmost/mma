@@ -47,7 +47,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // The home page keeps its own composition (the hero runs edge to edge above the products), so it
   // takes the read and the tokens without the shared frame.
   const store = await storePage(slug, preview);
-  if (!store) return notFound();
+  // A shop that was never published is not a shop yet: no catalogue, no prices, no page in Google.
+  // The merchant sees it in the studio while she prepares it; a visitor gets the shop's own 404.
+  if (!store || !store.published) return notFound();
   const { brand, theme } = store;
   // The published overrides, resolved into every variable the storefront paints with. Until this line
   // the store read the preset alone, so a colour or a size saved in the theme editor was stored and

@@ -35,6 +35,12 @@ export type StorePageData = {
   menu: StoreMenuLink[];
   /** A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none. */
   hasContact: boolean;
+  /**
+   * Whether the merchant has published this shop. A store is built while it is being prepared, and a
+   * store that is still being prepared is not a shop: it has no prices the merchant has agreed to and
+   * nothing she has decided to show. The public pages and the sitemap answer 404 for it.
+   */
+  published: boolean;
 };
 
 export async function storePage(slug: string, previewTheme?: string | null): Promise<StorePageData | null> {
@@ -54,6 +60,9 @@ export async function storePage(slug: string, previewTheme?: string | null): Pro
   const theme = applyOverrides(themeById(previewTheme ?? body.theme), body.themeOverrides);
   const brand = body.facts?.brandName?.trim() || "المتجر";
   const hasContact = Boolean(body.options?.contact?.phone?.trim() || body.options?.contact?.whatsapp?.trim());
-  return { id: row.id, workspace_id: row.workspace_id, headline: row.headline ?? null, body, brand, theme, hasContact, menu: readMenu(body.options?.menu) };
+  // Published is the finished HTML the publish path wrote. A row with slots and facts but no html is a
+  // draft: it is being prepared, and preparing is not the same as selling.
+  const published = String((body as { html?: string }).html ?? "").trim() !== "";
+  return { id: row.id, workspace_id: row.workspace_id, headline: row.headline ?? null, body, brand, theme, hasContact, published, menu: readMenu(body.options?.menu) };
 }
 

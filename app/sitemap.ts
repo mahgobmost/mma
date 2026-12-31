@@ -49,7 +49,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   for (const [slug, row] of bySlug) {
-    // The shop is built from the brief when it is opened, so it answers for any address that exists.
+    // A shop that was never published is not a page to index: it is a shop being prepared, and listing
+    // it teaches Google to crawl a merchant's unfinished work on the platform's domain.
+    if (pageHtml(row) === "") continue;
     entries.push({ url: `${base}/s/${slug}`, lastModified: row.created_at ?? undefined, changeFrequency: "daily", priority: 0.9 });
     // The published landing page has its own finished HTML at /l/<slug>. A row without html is a
     // draft, and a draft link answers 404 — it stays out until it is published.
