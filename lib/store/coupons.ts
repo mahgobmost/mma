@@ -57,8 +57,18 @@ export function couponCheck(
   if (coupon.per_customer !== null && order.usedByPhone >= coupon.per_customer) {
     return { ok: false, message: "الكود ده استخدمتيه قبل كده." };
   }
-  if (Math.round(order.goods) < Math.round(coupon.min_total)) {
-    return { ok: false, message: `الكود ده بيتفعّل على أوردر من ${Math.round(coupon.min_total)} جنيه.` };
+  // The minimum is on the goods, not on what the customer pays: shipping is not the shop's merchandise,
+  // and the percentage below is computed from the goods for the same reason. The message used to say
+  // «أوردر من ٥٠٠ جنيه» while comparing ٤٦٥ — so a customer whose cart read ٥٤٥ (٤٦٥ بضاعة + ٨٠ شحن) was
+  // refused a code whose own sentence named a number she could see. It now says which number it is
+  // comparing, what hers is, and how much is missing, so the answer is one she can act on.
+  const goods = Math.round(order.goods);
+  const minimum = Math.round(coupon.min_total);
+  if (goods < minimum) {
+    return {
+      ok: false,
+      message: `الكود ده بيتفعّل لما البضاعة توصل ${minimum} جنيه — البضاعة في السلة ${goods} جنيه، ناقص ${minimum - goods} جنيه. الشحن مش محسوب في الحد.`,
+    };
   }
   const discount = rawDiscount(coupon, order.goods, order.shipping);
   if (discount <= 0) return { ok: false, message: "الكود ده مش بيخصم حاجة على الأوردر ده." };
