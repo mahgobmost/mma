@@ -2,7 +2,7 @@
 // The dashboard reads the orders that actually landed. A number that does not exist yet shows a dash,
 // never a zero dressed up as data.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { STATUSES, money } from "@/lib/orders/status";
+import { STATUSES } from "@/lib/orders/status";
 import { AuthGuard } from "@/components/auth-guard";
 import Link from "next/link";
 import { Shell } from "@/components/shell";
