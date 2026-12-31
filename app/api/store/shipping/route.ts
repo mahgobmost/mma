@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 type Body = { pageId?: string; rates?: Record<string, number>; rules?: { freeOver?: number | null; codFee?: number | null } };
 
-type PageRow = { id: string; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
+type PageRow = { id: string; workspace_id?: string | null; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "Supabase مش متظبط." }, { status: 500 });
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   // The write runs under the caller's own token: the database's membership policy decides whether they
   // may, and this route carries no service key and widens nobody's rights.
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-  const read = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  const read = await sb.from("landing_pages").select("id,body,workspace_id").eq("id", pageId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
@@ -83,5 +83,30 @@ export async function POST(request: Request) {
       { status: 409 },
     );
   }
-  return NextResponse.json({ ok: true, saved: Object.keys(clean).length, slug: after.slug, bodyLength: afterText.length });
+  // The table is the shop's shipping, and the page is now only the copy the storefront reads. Writing
+  // both here is what closes the hole that made an order typed by hand ship free while the storefront
+  // charged 50: the screen wrote the page, the manual order read the table, and the table was empty.
+  // A failure to mirror is reported, not swallowed — a half-written rate is a wrong price at checkout.
+  const workspaceId = row.workspace_id ?? null;
+  let mirrored = 0;
+  if (workspaceId) {
+    const rows = Object.entries(clean).map(([governorate, price]) => ({
+      workspace_id: workspaceId,
+      governorate,
+      price,
+      updated_at: new Date().toISOString(),
+    }));
+    if (rows.length) {
+      const up = await sb.from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
+      if (up.error) {
+        return NextResponse.json(
+          { ok: false, code: "rates_table_failed", message: `الأسعار اتحفظت على الصفحة بس مش على جدول الشحن: ${up.error.message}` },
+          { status: 502 },
+        );
+      }
+      mirrored = rows.length;
+    }
+  }
+
+  return NextResponse.json({ ok: true, saved: Object.keys(clean).length, mirrored, slug: after.slug, bodyLength: afterText.length });
 }
