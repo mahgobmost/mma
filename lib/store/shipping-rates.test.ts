@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rateFromRow } from "./shipping-rates";
+import { flatShippingLine, rateFromRow } from "./shipping-rates";
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
@@ -36,6 +36,18 @@ describe("سعر الشحن: الصفر مش معناه مجاني", () => {
     expect(rateFromRow({ price: 65, is_free: false })).toBe(65);
     expect(rateFromRow({ price: "65" })).toBe(65);
     expect(rateFromRow({ price: 64.6 })).toBe(65);
+  });
+
+  it("السلة بتقول سعر الشحن الحقيقي، مش «بيتحسب بعدين»", () => {
+    const format = (amount: number) => `${amount} ج.م`;
+    // One price everywhere: say the price, not a range that sounds like a surprise.
+    expect(flatShippingLine({ "القاهرة": 65, "الجيزة": 65 }, format)).toBe("الشحن 65 ج.م لكل المحافظات، وبيتضاف في الخطوة الجاية.");
+    // Different prices: a range, and it says so.
+    expect(flatShippingLine({ "القاهرة": 65, "أسوان": 90 }, format)).toBe("الشحن من 65 ج.م لـ90 ج.م حسب المحافظة، وبيتضاف في الخطوة الجاية.");
+    // Free everywhere is said as free, not as «0 ج.م».
+    expect(flatShippingLine({ "القاهرة": 0, "أسوان": 0 }, format)).toBe("الشحن مجاني لكل المحافظات، وبيتضاف في الخطوة الجاية.");
+    // No table at all: nothing to promise.
+    expect(flatShippingLine({}, format)).toBeNull();
   });
 
   it("شاشة الشحن بتقرا is_free من الجدول، مش بتستنتجه من السعر", () => {

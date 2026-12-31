@@ -42,7 +42,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
   const groups = [
     { title: "المتجر", links: shop },
     { title: "مساعدة", links: help },
-    { title: "عن المتجر", links: about },
+    { title: "تعرّفي علينا", links: about },
   ];
   const heading = { display: "block", fontSize: 13, lineHeight: 1.2, letterSpacing: "0.12em", textTransform: "uppercase" as const, fontWeight: 600, color: theme.ink, margin: 0 };
   return (

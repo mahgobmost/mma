@@ -21,6 +21,7 @@ import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 import { roundMoney } from "../../lib/money/round";
 import { egp } from "../../lib/store/money";
+import { flatShippingLine } from "../../lib/store/shipping-rates";
 
 type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
@@ -662,7 +663,7 @@ export default function CartClient({
             <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
               كمّلي — {money(goodsTotal, currency)} قبل الشحن
             </button>
-            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب حسب المحافظة في الخطوة الجاية.</span>
+            <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>{flatShippingLine(rates, (amount) => money(amount, currency)) ?? "الشحن بيتحدد في الخطوة الجاية."}</span>
           </div>
         ) : null}
       </div>
