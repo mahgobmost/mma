@@ -146,9 +146,14 @@ export default function DomainsPage() {
       const write = await supabase()
         .from("store_domains")
         .update({ status: ok ? "verified" : "failed", last_checked_at: new Date().toISOString() })
-        .eq("id", row.id);
+        .eq("id", row.id)
+        .select("id");
       if (write.error) {
         setNote({ tone: "error", text: humanWriteError(write.error) });
+      } else if (!((write.data ?? []) as unknown[]).length) {
+        // The check ran and the answer was not written: the row says «لسه» while the screen says
+        // «متحقق», and the next visit reads the old status and asks the same question again.
+        setNote({ tone: "error", text: "الفحص خلص بس حالته ماتكتبتش على الدومين — مفيش صف رجع من القاعدة. جرّبي «تحقق» تاني." });
       } else {
         setNote({
           tone: ok ? "success" : "error",
@@ -164,10 +169,17 @@ export default function DomainsPage() {
 
   const remove = async (row: Row) => {
     setBusy(row.id);
-    const write = await supabase().from("store_domains").delete().eq("id", row.id);
+    // A delete that matched no row is not a delete. Row-level security refuses by matching nothing and
+    // answering no error, so «اتشال» over an unchanged row is a lie the shop keeps until the domain
+    // shows up again on the next load.
+    const write = await supabase().from("store_domains").delete().eq("id", row.id).select("id");
     setBusy(null);
     if (write.error) {
       setNote({ tone: "error", text: humanWriteError(write.error) });
+      return;
+    }
+    if (!((write.data ?? []) as unknown[]).length) {
+      setNote({ tone: "error", text: `الدومين ${row.domain} ماتشالش — مفيش صف رجع من القاعدة. يا إما مش من حقك تحذفه، يا إما اتشال قبل كده.` });
       return;
     }
     setNote({ tone: "success", text: `الدومين ${row.domain} اتشال — تقدر تضيفه تاني في أي وقت.` });
