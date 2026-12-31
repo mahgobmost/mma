@@ -64,11 +64,22 @@ function Approvals() {
   async function decide(id: string, status: "approved" | "rejected") {
     setError(null); setNotice(null);
     const row = rows.find((r) => r.id === id);
-    const { error } = await supabase()
+    const write = await supabase()
       .from("approvals")
       .update({ status, decided_at: new Date().toISOString() })
-      .eq("id", id);
-    if (error) { setError(humanError(error)); return; }
+      .eq("id", id)
+      .select("id,status");
+    if (write.error) { setError(humanError(write.error)); return; }
+    // Zero rows changed is a refusal, not a save: row-level security blocks a write by matching no row,
+    // and a PostgREST update that matches nothing is still a success. Reading it back is the only way to
+    // know the decision actually landed — a button that says nothing and changes nothing is worse than
+    // an error.
+    const changed = (write.data ?? []) as Array<{ id?: string; status?: string }>;
+    if (!changed.length || changed[0]?.status !== status) {
+      setError("القرار ماتسجّلش — إما مفيش صلاحية تعديل على الطلب ده، أو الطلب اتغيّر من تاب تاني. حدّثي وحدّثي القرار.");
+      void load();
+      return;
+    }
     // A run paused at the gate stays paused until somebody decides, so the decision is
     // what moves it: approved lets the chain go on, rejected sends the gated stage back
     // for a retry. Either way the run is never left stopped with no way forward.
