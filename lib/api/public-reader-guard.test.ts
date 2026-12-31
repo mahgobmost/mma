@@ -64,6 +64,26 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * Source with comments removed, so a sentence about `publicReader()` is not a use of it.
+ *
+ * The test matched a comment once: `lib/orders/throttle.ts` explains in prose why it does *not* call
+ * `publicReader()`, and the explanation failed the build. A comment is not a call site, and a test that
+ * reads comments as code teaches people to stop writing the explanation.
+ */
+function codeOnly(text: string): string {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, "") // block and JSDoc comments
+    .split("\n")
+    .map((line) => {
+      const t = line.trimStart();
+      // A line that starts with `//` is a comment. Anything else keeps its `//` so a URL in a
+      // string literal cannot swallow a real call that follows it on the same line.
+      return t.startsWith("//") ? "" : line;
+    })
+    .join("\n");
+}
+
 function sources(): { rel: string; text: string }[] {
   return ["app", "lib"]
     .map((dir) => join(ROOT, dir))
@@ -74,7 +94,10 @@ function sources(): { rel: string; text: string }[] {
         return [];
       }
     })
-    .map((full) => ({ rel: full.slice(ROOT.length + 1).split("\\").join("/"), text: readFileSync(full, "utf8") }));
+    .map((full) => ({
+      rel: full.slice(ROOT.length + 1).split("\\").join("/"),
+      text: codeOnly(readFileSync(full, "utf8")),
+    }));
 }
 
 const USES_PUBLIC_READER = /\bpublicReader\s*\(/;
