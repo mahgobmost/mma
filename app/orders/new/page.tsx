@@ -115,7 +115,15 @@ function NewOrderPage() {
         ...(draft.notes.trim() ? { notes: draft.notes.trim().slice(0, 500) } : {}),
       });
       if (error) {
-        setNote(error.message);
+        // A refusal from the database is written for a developer. What a merchant needs to know is
+        // whether it is her role or a broken field.
+        setNote(
+          /row-level security|permission denied/i.test(error.message)
+            ? "الدور بتاعك مش بيسمح بتسجيل أوردر من اللوحة — الأوردر اليدوي للمدير."
+            : error.message.includes("landing_orders")
+              ? "الأوردر ماتسجّلش — فيه خانة ناقصة أو مش مقبولة. راجعي البيانات وجرّبي تاني."
+              : `الأوردر ماتسجّلش: ${error.message}`,
+        );
         return;
       }
       router.push("/orders");
