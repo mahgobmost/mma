@@ -14,6 +14,7 @@ import { couponCheck, normalizeCode, type CouponRow } from "@/lib/store/coupons"
 import { couponPattern } from "@/lib/coupons/code";
 import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { placeFailure, type PlaceAnswer } from "../../../../lib/orders/place";
 
 export const dynamic = "force-dynamic";
 
@@ -248,6 +249,10 @@ export async function POST(request: Request) {
       ...(clientIp ? { ip: clientIp } : {}),
       ...(referrerHost ? { session_source: referrerHost } : {}),
       first_seen_at: new Date().toISOString(),
+      // Sent, not left to the table's default: the function refuses a row without it, and a default
+      // that changes under the production path is an outage nobody edited a line for.
+      status: "new",
+      payment_status: "unpaid",
     },
     // What it sold, in the same transaction. The page carries no product id to attribute, so
     // `product_id` is null and no stock moves for a product nobody pointed at: the line names what was
@@ -262,39 +267,23 @@ export async function POST(request: Request) {
       },
     ],
   });
-  const placeError = placed.error ? humanWriteError(placed.error) : "";
-  const answer = (placed.data ?? null) as
-    | { ok?: boolean; id?: string; code?: string; scope?: string; count?: number; duplicate?: boolean }
-    | null;
-  if (placeError || !answer || answer.ok !== true) {
-    const code = answer?.code ?? "";
-    // Same rule as the rest of the form (audit 15): the reason goes to the log, the visitor gets a
-    // sentence. A limit says it is a limit — «حصل خطأ» would hide a number the customer can act on.
-    const message =
-      code === "too_many_orders"
-        ? "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّب بعد شوية أو كلّمنا على واتساب."
-        : "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.";
-    console.error("landing/order: order not placed", placeError || code, {
-      landingId,
-      orderId,
-      scope: answer?.scope ?? null,
-      count: answer?.count ?? null,
-    });
-    return NextResponse.json(
-      { ok: false, code: code || "store_failed", message },
-      { status: code === "too_many_orders" ? 429 : 400 },
-    );
+  const failure = placeFailure(placed);
+  if (failure) {
+    console.error("landing/order: order not placed", failure.log, { landingId, orderId });
+    return NextResponse.json({ ok: false, code: failure.code, message: failure.message }, { status: failure.status });
   }
+  const answer = (placed.data ?? null) as PlaceAnswer | null;
+
   // A repeated press comes back with the first order's id, and the answer names that order either way:
   // the thank-you page and the tracking link point at the parcel that exists.
-  const savedId = answer.id ?? orderId;
+  const savedId = answer?.id ?? orderId;
 
   // A redemption is written only after the order exists, and checked: a refused insert comes back with
   // no error and no row, and a code whose counter never moves looks unlimited.
   // A repeated press is the same order: it must not spend the code a second time. The redemption and
   // the counter are written once, for the order that exists — otherwise one customer's double click
   // burns two uses of a coupon that may only have one.
-  if (coupon && !answer.duplicate) {
+  if (coupon && !answer?.duplicate) {
     const redeemed = await sb
       .from("coupon_redemptions")
       .insert({ coupon_id: coupon.id, workspace_id: workspaceId, order_id: savedId, phone: phone || null, amount: discount })

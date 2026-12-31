@@ -29,7 +29,7 @@ describe("the single-product orders are placed by order_place", () => {
   });
 
   it("names the order the database wrote, not the one the browser sent", () => {
-    expect(source).toMatch(/answer\.id/);
+    expect(source).toMatch(/answer\??\.id/);
   });
   }
 });

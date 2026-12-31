@@ -36,7 +36,13 @@ describe("every order route counts its orders", () => {
     // header and never puts it on the row counts one bucket for the whole world.
     expect(source, "the row is handed to the function").toMatch(/p_row:/);
     expect(source, "the connection travels inside the row").toContain("ip: clientIp");
-    expect(source, "a limit answers with 429").toMatch(/429/);
+    // The limit's answer moved into the shared failure reader (`lib/orders/place`): the route has to
+    // hand its reply to it, and the 429 is the reader's. Both halves are checked, because a route that
+    // skips the reader answers every refusal with the same sentence — which is how a database fault
+    // looked like a customer mistake for an hour.
+    expect(source, "the route reads its failure through the shared reader").toContain("placeFailure(");
+    const reader = readFileSync(join(root, "lib/orders/place.ts"), "utf8");
+    expect(reader, "a limit answers with 429").toMatch(/429/);
   });
   }
 });

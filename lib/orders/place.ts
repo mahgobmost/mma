@@ -1,0 +1,70 @@
+// What came back from `order_place`, in one place.
+//
+// The routes used to turn every failure into one sentence — «الأوردر ماتسجّلش، جرّب تاني» — which is
+// how a database that refused every write stayed invisible for an hour: the customer was told to try
+// again, the log said nothing useful, and the reason (`permission denied`, a function signature that
+// changed, a missing column) never reached anyone. A failure has a class, the class goes to the log in
+// full, and the customer gets a sentence that is true about that class.
+export type PlaceAnswer = {
+  ok?: boolean;
+  id?: string;
+  order_no?: number | null;
+  number?: number | null;
+  lines?: number;
+  code?: string;
+  scope?: string;
+  count?: number;
+  duplicate?: boolean;
+};
+
+export type PlaceReply = { data: unknown; error: { message?: string; details?: string | null; hint?: string | null; code?: string } | null };
+
+export type PlaceFailure = {
+  /** The code the caller should answer with: the database's own when it gave one. */
+  code: string;
+  status: number;
+  /** What the customer reads. One sentence, and never «جرّب تاني» over a database fault. */
+  message: string;
+  /** Everything worth keeping in the log, in one line. */
+  log: string;
+};
+
+const RETRY = "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.";
+const SYSTEM = "السيستم مش قادر يسجّل الأوردر دلوقتي — كلّمنا على واتساب ونسجّله لك.";
+
+/** The failure a reply deserves, or null when the order was placed. */
+export function placeFailure(reply: PlaceReply): PlaceFailure | null {
+  const answer = (reply.data ?? null) as PlaceAnswer | null;
+  const error = reply.error;
+  if (!error && answer && answer.ok === true) return null;
+
+  const code = (answer?.code ?? "").trim();
+  const dbCode = (error?.code ?? "").trim();
+  const log = [
+    `code=${code || "(none)"}`,
+    `db=${dbCode || "(none)"}`,
+    `message=${error?.message ?? "(none)"}`,
+    `details=${error?.details ?? "(none)"}`,
+    `hint=${error?.hint ?? "(none)"}`,
+    `scope=${answer?.scope ?? "(none)"}`,
+    `count=${answer?.count ?? "(none)"}`,
+  ].join(" · ");
+
+  if (code === "too_many_orders") {
+    return {
+      code,
+      status: 429,
+      message: "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّب بعد شوية أو كلّمنا على واتساب.",
+      log,
+    };
+  }
+  // A fault on our side, not a mistake the customer can fix by pressing again. «جرّب تاني» here is a
+  // lie that keeps the shopper pressing while the shop loses the sale.
+  return { code: code || dbCode || "order_write_failed", status: 500, message: SYSTEM, log };
+}
+
+/** The order number a customer reads back, from whichever field the function answered with. */
+export function placedNumber(answer: PlaceAnswer | null, id: string | null): number | null {
+  const number = answer?.order_no ?? answer?.number ?? null;
+  return typeof number === "number" ? number : null;
+}

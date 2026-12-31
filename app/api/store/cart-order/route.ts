@@ -15,6 +15,7 @@ import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { liveRates } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
 export const dynamic = "force-dynamic";
@@ -229,6 +230,9 @@ export async function POST(request: Request) {
       quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
       unit_price: pricing.lines.length === 1 ? Math.round(pricing.lines[0]?.unit ?? 0) : null,
       status: "new",
+      // Sent, not left to the table's default: the function refuses a row without it, and a default
+      // that changes under the production path is an outage nobody edited a line for.
+      payment_status: "unpaid",
       // The connection the cart came from, recorded on the row: the network limit below reads it back.
       ...(clientIp ? { ip: clientIp } : {}),
     };
@@ -261,30 +265,21 @@ export async function POST(request: Request) {
   if (placed.error && email && /email/i.test(placed.error.message ?? "")) {
     placed = await place(order);
   }
-  const placeError = placed.error ? humanWriteError(placed.error) : "";
-  const answer = (placed.data ?? null) as
-    | { ok?: boolean; id?: string; order_no?: number | null; number?: number | null; lines?: number; code?: string; scope?: string; count?: number; duplicate?: boolean }
-    | null;
-  if (placeError || !answer || answer.ok !== true) {
-    const code = answer?.code ?? "";
-    console.error("cart-order: order not placed", placeError || code, {
-      scope: answer?.scope ?? null,
-      count: answer?.count ?? null,
-    });
-    if (code === "too_many_orders") {
-      return fail(429, "too_many_orders", "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّبي بعد شوية أو كلّمينا على واتساب.");
-    }
-    return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
+  const failure = placeFailure(placed);
+  if (failure) {
+    console.error("cart-order: order not placed", failure.log);
+    return fail(failure.status, failure.code, failure.message);
   }
-  const id = answer.id ?? null;
+  const answer = (placed.data ?? null) as PlaceAnswer | null;
+  const id = answer?.id ?? null;
   // The number the customer reads back, from the function (`0190`).
-  const orderNo = answer.order_no ?? answer.number ?? null;
+  const orderNo = placedNumber(answer, id);
   // A repeated press is the same order: the answer names the order that exists, and nothing below may
   // run twice for it — the coupon would spend a second use and the alert would ring twice.
-  const duplicate = answer.duplicate === true;
+  const duplicate = answer?.duplicate === true;
   // The lines are written by the same call, in the same transaction. Zero lines back means the order
   // says nothing about what it sold, which is the state this whole change exists to end.
-  const itemsError: string | null = (answer.lines ?? 0) > 0 ? null : "الأوردر اتسجل من غير سطور";
+  const itemsError: string | null = (answer?.lines ?? 0) > 0 ? null : "الأوردر اتسجل من غير سطور";
   if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
 
   // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
