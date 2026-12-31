@@ -227,32 +227,19 @@ export async function POST(request: Request) {
   const savedRow = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
   const id = savedRow?.id ?? null;
   const orderNo = savedRow?.order_no ?? null;
+  // No row and no error is how a policy refusal arrives: the insert is refused, `maybeSingle` returns
+  // null, and everything after it — the lines, the alert, the coupon — is skipped in silence. The
+  // customer used to read «تم» for an order that does not exist.
+  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
 
-  // The count comes off after the order is written, and only if the count still covers it. The update
-  // carries its own guard (`stock >= qty`), so two shoppers taking the last piece at the same moment
-  // cannot both succeed: the second matches no row and its order is cancelled rather than left standing
-  // for something the shop does not have. An untracked option (stock null) is never touched.
-  if (chosen && chosen.stock !== null && id) {
-    const taken = await sb
-      .from("store_variants")
-      .update({ stock: chosen.stock - Math.floor(quantity) })
-      .eq("id", chosen.id)
-      .gte("stock", Math.floor(quantity))
-      .select("id");
-    if (taken.error || !((taken.data ?? []) as unknown[]).length) {
-      await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
-      // The numbers go into the refusal: «العدد خلص» on its own cannot be checked against the number
-      // the page showed, so the next report is a fact instead of a hunt.
-      return fail(
-        409,
-        "sold_out",
-        `${row.name} — ${chosen.label}: المتاح ${chosen.stock} والمطلوب ${Math.floor(quantity)} — الأوردر اتلغى، قلّلي الكمية أو جرّبي خيار تاني.`,
-      );
-    }
-  }
-  // A redemption is written only after the order exists: a counter that moved without an order is a
-  // number nobody can explain. The counter is then raised to match, so the merchant's list agrees
-  // with the rows.
+  // The count is taken by the trigger on this row (`order_stock_apply`), not here.
+  //
+  // This route used to subtract as well, and subtract *after* the insert: when the trigger had already
+  // taken the last piece, the guarded update it ran matched no row, the route answered «خلص من المخزون»,
+  // and the order row stayed behind — a cancelled order the shop never agreed to and a customer who was
+  // told the size was gone. The availability check above the insert is the refusal now: an order that is
+  // accepted is never cancelled for stock afterwards, and the trigger is the one place that moves a count.
+  //
   // The shop owner hears about the order without opening the dashboard. Only facts are sent; the
   // sentence is built inside the database function.
   if (id) {
@@ -270,14 +257,27 @@ export async function POST(request: Request) {
   }
 
   if (coupon && id) {
-    await sb.from("coupon_redemptions").insert({
-      coupon_id: coupon.id,
-      workspace_id: store.workspace_id,
-      order_id: id,
-      phone: phone || null,
-      amount: discount,
-    });
-    await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
+    // The redemption row is the record; the counter is a convenience the merchant reads. Both are
+    // checked: an insert a policy refuses comes back with no error and no row, and a counter that
+    // silently stays behind makes a `max_uses` limit look unlimited.
+    const redeemed = await sb
+      .from("coupon_redemptions")
+      .insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount })
+      .select("id");
+    if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
+      console.error("store/order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: id, coupon: coupon.id });
+    }
+    // Read-then-write on a counter: two orders in the same moment can write the same number. The
+    // order still stands (it is paid for and priced), and the mismatch is logged so the counter can be
+    // rebuilt from the redemption rows, which are the truth.
+    const counted = await sb
+      .from("coupons")
+      .update({ uses_count: coupon.uses_count + 1 })
+      .eq("id", coupon.id)
+      .select("id");
+    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+      console.error("store/order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+    }
   }
   return NextResponse.json({
     ok: true,

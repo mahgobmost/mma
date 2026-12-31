@@ -215,6 +215,10 @@ export async function POST(request: Request) {
   if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
   const saved = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
   const id = saved?.id ?? null;
+  // A refused insert comes back as no row and no error. Without this the cart answered
+  // `{ ok: true, number: null }` and skipped the lines, the stock, the alert and the coupon — the
+  // shopper read «تم» and no order existed.
+  if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
 
   // One row per line. The order row names one product and a bag is not one product, so the stock
   // trigger — which reads `product_id`, `variant_id` and `quantity` — never fired for a cart order: a
@@ -293,8 +297,20 @@ export async function POST(request: Request) {
   }
 
   if (coupon && id) {
-    await sb.from("coupon_redemptions").insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount });
-    await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id);
+    // Same as the single-product route: the redemption row is the record and the counter is a
+    // convenience. Both are checked, because a refused insert answers with no error and no row, and a
+    // counter that stays behind makes `max_uses` look unlimited.
+    const redeemed = await sb
+      .from("coupon_redemptions")
+      .insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount })
+      .select("id");
+    if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
+      console.error("cart-order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: id, coupon: coupon.id });
+    }
+    const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
+    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+      console.error("cart-order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+    }
   }
   return NextResponse.json({
     ok: true,

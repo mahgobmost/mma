@@ -1520,7 +1520,13 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
       var json = await res.json();
       if (json.ok) {
         try {
-          var value = currentBundle(), currency = "EGP";
+          // The pixel reports the number the order was recorded with, not a second sum done in the
+          // browser: currentBundle() is the bundle's own price, so an order of three with delivery was
+          // sent to Meta as one bundle. A media buyer reads ROAS off this number — a wrong one teaches
+          // the algorithm to look for the wrong customer. (No backticks in this file: it is all one
+          // template literal, and a backtick in a comment closes it.)
+          var value = Number(json.total), currency = "EGP";
+          if (!isFinite(value)) value = 0;
           if (window.fbq) { fbq('track', 'Lead'); fbq('track', 'Purchase', { value: value, currency: currency }); }
           if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
           if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }

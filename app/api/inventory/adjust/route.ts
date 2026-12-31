@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -50,25 +51,51 @@ export async function POST(request: Request) {
     const variantRead = await sb.from("store_variants").select("id,stock").eq("id", variantId).eq("product_id", productId).maybeSingle();
     const variant = variantRead.data as { id: string; stock: number | null } | null;
     if (!variant) return NextResponse.json({ ok: false, code: "variant_not_found" }, { status: 404 });
-    const next = (variant.stock ?? 0) + delta;
+    const current = variant.stock ?? 0;
+    const next = current + delta;
     if (next < 0) return NextResponse.json({ ok: false, code: "below_zero", message: "العدد مش ممكن يبقى أقل من صفر." }, { status: 409 });
-    const write = await sb.from("store_variants").update({ stock: next }).eq("id", variantId).select("id");
-    if (write.error || !(write.data ?? []).length) return NextResponse.json({ ok: false, code: "write_failed", message: write.error?.message ?? "التعديل اترفض." }, { status: 403 });
+    // The write carries the count it was decided from: `stock = <what I read>` means a second adjustment
+    // that landed in between matches no row and is told to retry, instead of one of the two silently
+    // winning. Writing `<read> + delta` unguarded lost an adjustment every time two people counted at
+    // once.
+    // A count nobody started is `null`, not zero: `= 0` matches nothing on a null row, so the guard has
+    // to be the same shape as the value it was decided from.
+    const write =
+      variant.stock === null
+        ? await sb.from("store_variants").update({ stock: next }).eq("id", variantId).is("stock", null).select("id")
+        : await sb.from("store_variants").update({ stock: next }).eq("id", variantId).eq("stock", current).select("id");
+    if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanWriteError(write.error) }, { status: 403 });
+    if (!(write.data ?? []).length) return NextResponse.json({ ok: false, code: "stock_changed", message: "العدد اتغيّر في نفس اللحظة — حدّثي الصفحة وجرّبي تاني." }, { status: 409 });
   } else {
-    const next = (product.stock ?? 0) + delta;
+    const current = product.stock ?? 0;
+    const next = current + delta;
     if (next < 0) return NextResponse.json({ ok: false, code: "below_zero", message: "العدد مش ممكن يبقى أقل من صفر." }, { status: 409 });
-    const write = await sb.from("store_products").update({ stock: next }).eq("id", productId).select("id");
-    if (write.error || !(write.data ?? []).length) return NextResponse.json({ ok: false, code: "write_failed", message: write.error?.message ?? "التعديل اترفض." }, { status: 403 });
+    const write =
+      product.stock === null
+        ? await sb.from("store_products").update({ stock: next }).eq("id", productId).is("stock", null).select("id")
+        : await sb.from("store_products").update({ stock: next }).eq("id", productId).eq("stock", current).select("id");
+    if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanWriteError(write.error) }, { status: 403 });
+    if (!(write.data ?? []).length) return NextResponse.json({ ok: false, code: "stock_changed", message: "العدد اتغيّر في نفس اللحظة — حدّثي الصفحة وجرّبي تاني." }, { status: 409 });
   }
 
-  const move = await sb.from("stock_movements").insert({
-    workspace_id: product.workspace_id,
-    variant_id: variantId,
-    delta,
-    reason,
-  });
-  // The count is already right; a missing ledger row is reported, not hidden.
-  if (move.error) return NextResponse.json({ ok: true, warning: "stock_changed_ledger_failed", message: move.error.message });
+  // The ledger row: `insert` on `stock_movements` is revoked from `authenticated` (0103), so this write
+  // is refused with no error and no row — the count moves and the ledger says nothing. It is kept here
+  // because the movement belongs next to the count, and it is checked so the caller is told when it did
+  // not land; writing it through a `security definer` function is the fix, and it needs a migration.
+  const move = await sb
+    .from("stock_movements")
+    .insert({ workspace_id: product.workspace_id, variant_id: variantId, delta, reason })
+    .select("id");
+  if (move.error || !((move.data ?? []) as unknown[]).length) {
+    console.error("inventory/adjust: count changed, movement not written", move.error?.message ?? "no row returned", { productId, variantId, delta });
+    return NextResponse.json({
+      ok: true,
+      delta,
+      reason,
+      warning: "ledger_failed",
+      message: "العدد اتغيّر، بس الحركة ماتسجلتش في الدفتر — التقارير مش هتشوف التعديل ده.",
+    });
+  }
 
   return NextResponse.json({ ok: true, delta, reason });
 }

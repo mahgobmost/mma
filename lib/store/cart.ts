@@ -75,11 +75,15 @@ export function priceCart(
     } else if (row.variants && row.variants.some((item) => item.active)) {
       return { ok: false, message: `«${row.name}» ليه خيارات — اختاري واحد منهم.` };
     }
-    const unit = Math.round(unitPrice);
-    priced.push({ productId: line.productId, variantId: line.variantId ?? null, name: label, qty: line.qty, unit, line: unit * line.qty });
+    // Two decimals, the way money is formatted, and the rounding happens once — on the line total.
+    // Rounding the unit first moved 299.50 to 300 and multiplied the difference by the quantity, so a
+    // cart of three was 1.50 over the price the page showed.
+    const unit = Math.round(unitPrice * 100) / 100;
+    const lineTotal = Math.round(unit * line.qty * 100) / 100;
+    priced.push({ productId: line.productId, variantId: line.variantId ?? null, name: label, qty: line.qty, unit, line: lineTotal });
   }
   if (!priced.length) return { ok: false, message: "السلة فاضية." };
-  const goods = priced.reduce((sum, line) => sum + line.line, 0);
+  const goods = Math.round(priced.reduce((sum, line) => sum + line.line, 0) * 100) / 100;
   return {
     ok: true,
     pricing: { lines: priced, goods, shipping: Math.max(0, Math.round(shipping)), discount: 0, total: goods + Math.max(0, Math.round(shipping)) },
