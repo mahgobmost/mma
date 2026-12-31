@@ -98,7 +98,10 @@ export async function POST(request: Request) {
   if (previous.error) return NextResponse.json({ ok: false, code: "benchmark_read_failed", message: previous.error.message }, { status: 500 });
   const previousScore = previous.data ? Number(previous.data.score) : null;
 
-  await sb.from("benchmark_runs").insert({
+  // The row is the measurement. A benchmark whose result is not stored cannot be compared with the next
+  // run, which is the only reason to run it: the write used to be fired and forgotten, so a run that
+  // never landed answered «ok» and the screen showed a score the history did not have.
+  const recorded = await sb.from("benchmark_runs").insert({
     workspace_id: benchCase.data.workspace_id as string,
     organization_id: benchCase.data.organization_id as string,
     case_id: body.caseId,
@@ -106,6 +109,21 @@ export async function POST(request: Request) {
     passed: score.passed,
     output_text: text.slice(0, 20000),
   });
+  if (recorded.error) {
+    console.error(`benchmark/run: benchmark_write_failed: ${recorded.error.message}`);
+    // The score is still in the answer — the model call was paid for — but `ok` is false, because an
+    // unrecorded measurement is not a result anyone can use.
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "benchmark_write_failed",
+        message: "الدرجة اتحسبت بس ماتسجلتش في السجل، فالتشغيل ده مش هيتقارن باللي بعده. جرّب تاني.",
+        score,
+        previous: previousScore,
+      },
+      { status: 500 },
+    );
+  }
 
   return NextResponse.json({ ok: true, score, previous: previousScore, text: text.slice(0, 4000), model: provider.key });
 }
