@@ -38,43 +38,45 @@ function DEFAULT_POLICIES(brand: string): Record<PolicyKey, Policy> {
   // nobody wrote into a policy the customer is asked to trust; without a name the sentence is simply
   // phrased without one.
   const name = brand.trim();
+  // Arabic, because the shop the customer is reading is Arabic. A policy in a language the reader did
+  // not choose is a page she cannot agree to.
   return {
     returns: {
       key: "returns",
-      title: "Returns & exchanges",
+      title: "الاستبدال والاسترجاع",
       body: [
-        `We accept an exchange or a return within 14 days of delivery, as long as the product is unused and its packaging is intact.`,
-        `If the product arrives damaged or is not what you ordered, message us with the order number and we cover the exchange.`,
-        `A refund is issued once we receive and check the product, by the same payment route (a cash-on-delivery order is refunded in cash or by transfer).`,
-        `Shipping paid on an order returned for a reason on our side comes back with it.`,
+        `بنقبل الاستبدال أو الاسترجاع خلال ١٤ يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.`,
+        `لو المنتج وصل تالف أو مش اللي طلبتيه، كلّمينا برقم الأوردر وإحنا بنتحمّل الاستبدال.`,
+        `المبلغ بيرجع بعد ما نستلم المنتج ونراجعه، بنفس طريقة الدفع (أوردر الدفع عند الاستلام بيرجع كاش أو تحويل).`,
+        `لو الشحن اتدفع على أوردر رجع لسبب من عندنا، بيرجع معاه.`,
       ].join("\n\n"),
     },
     shipping: {
       key: "shipping",
-      title: "Shipping & delivery",
+      title: "الشحن والتوصيل",
       body: [
-        name ? `${name} ships across Egypt, and everything is cash on delivery.` : `We ship across Egypt, and everything is cash on delivery.`,
-        `The shipping price depends on the governorate and is shown before you confirm the order, never after.`,
-        `We call the number you gave us before shipping to confirm. If the number does not answer more than once, the order waits until we reach you.`,
-        `We do not announce a guaranteed delivery time before you confirm: the time is agreed on that call.`,
+        name ? `${name} بتشحن لكل محافظات مصر، والدفع عند الاستلام في كل الأوردرات.` : `بنشحن لكل محافظات مصر، والدفع عند الاستلام في كل الأوردرات.`,
+        `سعر الشحن بيتحدد حسب المحافظة وبيظهر قبل ما تأكدي الأوردر، مش بعده.`,
+        `بنكلّم الرقم اللي سبتيه قبل الشحن للتأكيد. لو الرقم مردّش أكتر من مرة، الأوردر بيستنى لحد ما نوصلّك.`,
+        `مش بنوعد بميعاد توصيل مضمون قبل التأكيد: الميعاد بيتفق عليه في المكالمة.`,
       ].join("\n\n"),
     },
     privacy: {
       key: "privacy",
-      title: "Privacy policy",
+      title: "سياسة الخصوصية",
       body: [
-        `We collect your name, phone and address so we can deliver the order and call you about it, and we use them for the shop only.`,
-        `We never sell your data and never share it with anyone except the courier delivering your order.`,
-        `If you want your data deleted, message the shop and we delete it once no order is open.`,
+        `بنجمع الاسم والموبايل والعنوان عشان نوصّل الأوردر ونكلّمك عليه، وبنسخدمهم في المتجر بس.`,
+        `مش بنبيع بياناتك ولا بنشاركها مع حد غير شركة الشحن اللي بتوصّل الأوردر.`,
+        `لو عايزة بياناتك تتمسح، كلّمينا وبنمسحها بعد ما يخلص أي أوردر مفتوح.`,
       ].join("\n\n"),
     },
     terms: {
       key: "terms",
-      title: "Terms & conditions",
+      title: "الشروط والأحكام",
       body: [
-        `An order is confirmed after the confirmation call. If we cannot reach you on the number or address you gave, the order is cancelled.`,
-        `The prices on the page are the final prices at the time of the order, and any discount is shown before you confirm.`,
-        `Cash on delivery: you pay the courier on delivery. There is no online payment on this shop.`,
+        `الأوردر بيتأكد بعد مكالمة التأكيد. لو مقدرناش نوصلّك على الرقم أو العنوان اللي سبتيه، الأوردر بيتلغي.`,
+        `الأسعار اللي على الصفحة هي الأسعار النهائية وقت الأوردر، وأي خصم بيظهر قبل التأكيد.`,
+        `الدفع عند الاستلام: بتدفعي للمندوب وقت التسليم. مفيش دفع أونلاين في المتجر ده.`,
       ].join("\n\n"),
     },
   };

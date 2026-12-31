@@ -3,6 +3,8 @@
 // The words are the merchant's when they wrote them, and the store's own facts when they did not; see
 // lib/store/pages. Nothing on this page is invented, and the contact details are only ever the ones the
 // merchant typed into the dashboard.
+import type { Metadata } from "next";
+import { storeMeta, storeDescription } from "../../../../metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
@@ -16,6 +18,14 @@ import { StoreFaqList, StoreFrame, StorePageTitle, StoreParagraphs } from "../..
 import { StoreNotFound } from "../../../../../components/store/not-found";
 
 export const dynamic = "force-dynamic";
+
+// The tab is the shop's name, not the product's: a shopper with six tabs open sees which shop each one
+// belongs to. Every page under /s/<slug> answers with the same brand.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; key: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const meta = await storeMeta(slug);
+  return { title: meta.brand, description: storeDescription(meta) };
+}
 
 export default async function StoreOwnPage({
   params,

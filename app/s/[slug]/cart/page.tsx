@@ -1,5 +1,7 @@
 // The cart page: the same frame as the rest of the store, so it reads as the shop's own checkout and
 // not as a form bolted onto it.
+import type { Metadata } from "next";
+import { storeMeta, storeDescription } from "../../../metadata";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -18,6 +20,14 @@ export const dynamic = "force-dynamic";
 
 type ProductRow = { id: string; name: string; price: number | null; image_url: string | null; collection: string | null };
 type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
+
+// The tab is the shop's name, not the product's: a shopper with six tabs open sees which shop each one
+// belongs to. Every page under /s/<slug> answers with the same brand.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const meta = await storeMeta(slug);
+  return { title: meta.brand, description: storeDescription(meta) };
+}
 
 export default async function CartPage({
   params,

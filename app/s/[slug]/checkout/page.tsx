@@ -3,6 +3,8 @@
 // There is one checkout in this store, not two. `/cart` and `/checkout` render the same component with
 // the same data, so a shopper who arrives from an ad at `/checkout` and one who tapped the bag land in
 // the same three steps — and a change to the form cannot reach one and miss the other.
+import type { Metadata } from "next";
+import { storeMeta, storeDescription } from "../../../metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -20,6 +22,14 @@ export const dynamic = "force-dynamic";
 
 type ProductRow = { id: string; name: string; price: number | null; image_url: string | null };
 type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
+
+// The tab is the shop's name, not the product's: a shopper with six tabs open sees which shop each one
+// belongs to. Every page under /s/<slug> answers with the same brand.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const meta = await storeMeta(slug);
+  return { title: meta.brand, description: storeDescription(meta) };
+}
 
 export default async function CheckoutPage({
   params,
