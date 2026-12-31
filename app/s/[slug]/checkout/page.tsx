@@ -21,7 +21,11 @@ import { PixelEvent } from "../../../../components/store/pixel-event";
 
 export const dynamic = "force-dynamic";
 
-type ProductRow = { id: string; name: string; price: number | null; image_url: string | null };
+// The three prices the shop stores, because the checkout has to show the one the server charges:
+// `shownPrice` reads `displayed_price` first and falls back to `sale_price`, then the list price. The
+// page used to read `price` alone, so a discounted product was shown at its list price here and charged
+// at its sale price on the server — the customer saw one number and paid another.
+type ProductRow = { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; image_url: string | null };
 type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
 
 // The tab is the shop's name, not the product's: a shopper with six tabs open sees which shop each one
@@ -52,7 +56,7 @@ export default async function CheckoutPage({
 
   const products = await sb
     .from("store_products")
-    .select("id,name,price,image_url")
+    .select("id,name,price,sale_price,displayed_price,image_url")
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(100);

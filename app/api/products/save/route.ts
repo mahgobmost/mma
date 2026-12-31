@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { shownPrice } from "@/lib/store/money";
 
 export const dynamic = "force-dynamic";
 
@@ -239,9 +240,11 @@ export async function POST(request: Request) {
   const stockCount = typeof stockRaw === "number" && Number.isFinite(stockRaw) && stockRaw >= 0 ? Math.round(stockRaw) : null;
   const lowStockAt = count(input.lowStockAt);
   if (lowStockAt === "bad") return fail(400, "حد التنبيه لازم يكون عدد صحيح صفر أو أكتر، أو فاضي.");
-  // The storefront prints `displayed_price` first, so it is the sale price when there is one and the
-  // list price otherwise. Nothing is computed beyond that: the two numbers are the merchant's own.
-  const displayed = salePrice !== null ? salePrice : price;
+  // The storefront prints `displayed_price` first, so it has to hold the number the shop actually sells
+  // at — the same rule `shownPrice` applies when it charges. Writing the sale price unguarded put a
+  // «sale» above the list price into the column the shop prints first: the customer read 800 for a
+  // product listed at 700. A sale that is not cheaper is not a sale, so the list price wins.
+  const displayed = shownPrice({ price, sale_price: salePrice, displayed_price: null });
 
   if (action === "create") {
     const inserted = await sb
