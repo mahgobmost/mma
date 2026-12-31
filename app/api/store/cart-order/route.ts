@@ -4,6 +4,7 @@
 // The cart travels as ids and quantities only — see lib/store/cart — so a shopper cannot edit a price
 // into the form, and a product that went off sale between the cart and the order is refused by name.
 import { NextResponse } from "next/server";
+import { roundMoney } from "@/lib/money/round";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/cart";
@@ -174,7 +175,7 @@ export async function POST(request: Request) {
   }
   // One total, from the numbers above and nothing else: the goods, the delivery as decided, the fee the
   // customer was shown, less the code. The same three numbers are written on the order row.
-  const total = Math.max(0, Math.round((pricing.goods + shipping + fee - discount) * 100) / 100);
+  const total = Math.max(0, roundMoney(pricing.goods + shipping + fee - discount));
 
   // «Is there already an order for this bag?» — the question the cart asks when the shopper comes back.
   //

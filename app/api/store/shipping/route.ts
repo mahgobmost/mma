@@ -8,6 +8,7 @@
 // every failure — no membership, no rows matched, a body that lost its slug, a body shorter than the
 // one it replaced — comes back as a visible error instead of a screen that says «اتحفظ».
 import { NextResponse } from "next/server";
+import { roundMoney } from "@/lib/money/round";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
@@ -37,7 +38,9 @@ export async function POST(request: Request) {
   const bad = Object.entries(rates).find(([, value]) => !Number.isFinite(value) || Number(value) < 0);
   if (bad) return NextResponse.json({ ok: false, code: "bad_rate", message: `سعر «${bad[0]}» مش رقم صحيح.` }, { status: 400 });
   Object.entries(rates).forEach(([governorate, value]) => {
-    clean[governorate] = Math.round(Number(value));
+    // To the piastre, like every other money field: `shipping_rates.price` is numeric(10,2), and rounding
+    // here turned a typed 49.50 into 50 — the merchant's own rate, changed by the screen that saved it.
+    clean[governorate] = roundMoney(Number(value));
   });
 
   // The two rules are numbers or they are nothing: an empty box means «no threshold», not zero.
@@ -45,7 +48,7 @@ export async function POST(request: Request) {
   const rule = (input: unknown): number | null => {
     if (input === null || input === undefined || input === "") return null;
     const parsed = Number(input);
-    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+    return Number.isFinite(parsed) && parsed > 0 ? roundMoney(parsed) : null;
   };
   const cleanRules = { freeOver: rule(rules.freeOver), codFee: rule(rules.codFee) };
 

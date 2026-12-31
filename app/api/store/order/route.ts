@@ -9,6 +9,7 @@
 // option's own count is taken down, and an order that names no option on a product that has options is
 // refused — a parcel packed without the size the customer chose is the shop's mistake to prevent.
 import { NextResponse } from "next/server";
+import { roundMoney } from "@/lib/money/round";
 import { shownPrice } from "../../../../lib/store/money";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -223,7 +224,7 @@ export async function POST(request: Request) {
       // The courier's cash fee, as its own column: charged inside the total, recorded beside it.
       fee: money.fee,
       quantity: Math.floor(quantity),
-      unit_price: Math.round(money.unit),
+      unit_price: roundMoney(money.unit),
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.
@@ -243,7 +244,7 @@ export async function POST(request: Request) {
         variant_id: chosen?.id ?? null,
         name: `${row.name}${chosen ? ` — ${chosen.label}` : ""}`,
         qty: Math.floor(quantity),
-        unit_price: Math.round(money.unit),
+        unit_price: roundMoney(money.unit),
       },
     ],
   });

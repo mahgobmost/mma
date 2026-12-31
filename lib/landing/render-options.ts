@@ -3,6 +3,7 @@
 // shape, the policy shape and the palette are all chosen by the caller. Nothing factual is invented
 // here — the words come from the copy engine, the numbers from the product's own facts.
 import type { ProductFacts, LandingCopy } from "./product";
+import { roundMoney } from "../money/round";
 import { sanitizeHtml } from "./html";
 import { shippingRows } from "../orders/shipping";
 import { discountPercent } from "./product";
@@ -430,7 +431,9 @@ export function renderLanding(
     ? `<section class="compareblock"><h2>${esc(T("compare.title"))}</h2>
   <table class="cmp"><thead><tr><th>${esc(T("compare.package"))}</th><th>${esc(T("compare.unit_head"))}</th></tr></thead><tbody>${compareFinal
     .map((row) => {
-      const unit = Math.round(row.price / row.qty);
+      // The unit price in the comparison table, to the piastre: rounding it to the pound printed a
+      // number the customer could not reproduce from the package price beside it.
+      const unit = roundMoney(row.price / row.qty);
       const saved = Math.max(0, Math.round(((facts.price * row.qty - row.price) / (facts.price * row.qty)) * 100));
       const cell = o.compareColumn === "discount" ? (row.qty === 1 || !saved ? T("compare.none") : `${saved}%`) : `${money(unit, facts.currency)}`;
       return `<tr${row.qty === 1 ? ' class="one"' : ""}><td>${esc(row.label)}</td><td>${esc(cell)}</td></tr>`;

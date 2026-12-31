@@ -10,6 +10,8 @@
 //   * a discount never exceeds the order. A 500-pound code on a 300-pound order takes 300, and a
 //     percentage is computed from the goods, never from the goods plus shipping.
 
+import { roundMoney } from "../money/round";
+
 export type CouponKind = "percent" | "fixed" | "free_shipping";
 
 export type CouponRow = {
@@ -62,8 +64,11 @@ export function couponCheck(
   // «أوردر من ٥٠٠ جنيه» while comparing ٤٦٥ — so a customer whose cart read ٥٤٥ (٤٦٥ بضاعة + ٨٠ شحن) was
   // refused a code whose own sentence named a number she could see. It now says which number it is
   // comparing, what hers is, and how much is missing, so the answer is one she can act on.
-  const goods = Math.round(order.goods);
-  const minimum = Math.round(coupon.min_total);
+  // To the piastre, both sides: a basket of 299.50 against a 300 minimum was refused after both were
+  // rounded up to 300 — the comparison was made between two numbers neither the merchant nor the
+  // customer had.
+  const goods = roundMoney(order.goods);
+  const minimum = roundMoney(coupon.min_total);
   if (goods < minimum) {
     return {
       ok: false,
