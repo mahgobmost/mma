@@ -142,7 +142,7 @@ function Company() {
                   <Select label="النوع" value={goal.kind} onChange={(next) => setGoal({ ...goal, kind: next })} options={GOAL_KINDS.map(([value, label]) => ({ value, label }))} />
                   <Input label="الهدف" value={goal.statement} onChange={(next) => setGoal({ ...goal, statement: next })} placeholder="نضاعف الطلبات الشهر الجاي" />
                   <Input label="المؤشر" value={goal.metric} onChange={(next) => setGoal({ ...goal, metric: next })} placeholder="الطلبات" />
-                  <Input label="الرقم" value={goal.target} onChange={(next) => setGoal({ ...goal, target: next })} placeholder="500" />
+                  <Input label="الرقم" value={goal.target} onChange={(next) => setGoal({ ...goal, target: next })} placeholder="مثال: 500" />
                 </div>
                 <div style={{ marginTop: "var(--space-3)" }}>
                   <Button onClick={() => void addGoal()} loading={busy}>ضيف هدف</Button>

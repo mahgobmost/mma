@@ -535,6 +535,17 @@ table, .stat-value, .tabular { font-variant-numeric: tabular-nums; }
   transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .field-input::placeholder { color: var(--muted-foreground); }
+
+/* The kit's inputs carry their look inline and have no class, so the rule above never reached them and a
+   placeholder was painted in the same colour as a value. «500» in an empty shipping box read as a saved
+   number: the merchant pressed «احفظ» twice over a field she had never filled. An example is fainter than
+   a value, everywhere, and the placeholder says «مثال» where a number could be mistaken for one. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.65;
+  font-weight: 500;
+}
 .field-input:focus { border-color: var(--ring); }
 
 select.field-input { padding-inline-end: 28px; }

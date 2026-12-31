@@ -280,18 +280,18 @@ export default function ShippingPage() {
         <Card title="قاعدتين على كل الأوردرات">
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <Field label="شحن مجاني فوق مبلغ" help="بالجنيه، على مجموع المنتجات قبل الشحن. فاضي = مفيش شحن مجاني.">
-              <Input label="شحن مجاني فوق مبلغ" value={freeOver} onChange={setFreeOver} inputMode="numeric" placeholder="500" />
+              <Input label="شحن مجاني فوق مبلغ" value={freeOver} onChange={setFreeOver} inputMode="numeric" placeholder="مثال: 500" />
               <Input
                 label="التوصيل في كام يوم"
                 value={deliveryDays}
                 onChange={setDeliveryDays}
                 inputMode="numeric"
-                placeholder="3"
+                placeholder="مثال: 3"
                 help="الرقم ده بيظهر في رسالة تأكيد الأوردر. سيبيه فاضي لو مش عايز تحدد مدة."
               />
             </Field>
             <Field label="رسوم الدفع عند الاستلام" help="تظهر كسطر منفصل في السلة وفي الأوردر. فاضي = مفيش رسوم.">
-              <Input label="رسوم الدفع عند الاستلام" value={codFee} onChange={setCodFee} inputMode="numeric" placeholder="10" />
+              <Input label="رسوم الدفع عند الاستلام" value={codFee} onChange={setCodFee} inputMode="numeric" placeholder="مثال: 10" />
             </Field>
           </div>
         </Card>

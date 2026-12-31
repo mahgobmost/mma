@@ -376,15 +376,15 @@ function SegmentForm({
           </div>
         ) : null}
         <Input label="اسم الشريحة" value={name} onChange={setName} placeholder="أحسن العملاء" />
-        <Input label="أقل عدد أوردرات (اختياري)" value={minOrders} onChange={setMinOrders} inputMode="numeric" placeholder="2" />
-        <Input label="أقل مبلغ مصروف (اختياري)" value={minSpend} onChange={setMinSpend} inputMode="numeric" placeholder="5000" />
+        <Input label="أقل عدد أوردرات (اختياري)" value={minOrders} onChange={setMinOrders} inputMode="numeric" placeholder="مثال: 2" />
+        <Input label="أقل مبلغ مصروف (اختياري)" value={minSpend} onChange={setMinSpend} inputMode="numeric" placeholder="مثال: 5000" />
         <Select
           label="المحافظة (اختياري)"
           value={governorate}
           onChange={setGovernorate}
           options={[{ value: "", label: "كل المحافظات" }, ...GOVERNORATES.map((item) => ({ value: item, label: item }))]}
         />
-        <Input label="آخر أوردر خلال كام يوم (اختياري)" value={lastDays} onChange={setLastDays} inputMode="numeric" placeholder="30" />
+        <Input label="آخر أوردر خلال كام يوم (اختياري)" value={lastDays} onChange={setLastDays} inputMode="numeric" placeholder="مثال: 30" />
         <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
           الفلتر الفاضي مش صفر — معناه «مش شرط». شريحة من غير أي فلتر معناها كل العملاء.
         </p>

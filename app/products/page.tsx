@@ -304,7 +304,7 @@ function ProductsPage() {
                 { value: "archived", label: "المؤرشف" },
               ]}
             />
-            <Input label="أقل سعر" value={min} onChange={(next) => setParam("min", next)} placeholder="0" inputMode="numeric" />
+            <Input label="أقل سعر" value={min} onChange={(next) => setParam("min", next)} placeholder="مثال: 0" inputMode="numeric" />
             <Input label="أعلى سعر" value={max} onChange={(next) => setParam("max", next)} placeholder="بلا حد" inputMode="numeric" />
             <Select
               label="المجموعة"

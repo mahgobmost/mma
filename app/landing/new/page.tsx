@@ -166,8 +166,8 @@ export default function NewLandingPage() {
             <div style={{ display: "grid", gap: "var(--space-4)" }}>
               <Input label="اسم المنتج" value={draft.name} onChange={(next) => set("name", next)} required error={errors.name ?? null} placeholder="ساعة T Ultra" />
               <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-                <Input label="السعر" value={draft.price} onChange={(next) => set("price", next)} inputMode="numeric" required error={errors.price ?? null} placeholder="699" />
-                <Input label="السعر قبل الخصم" value={draft.wasPrice} onChange={(next) => set("wasPrice", next)} inputMode="numeric" help="اختياري — بيتعرض مشطوب" placeholder="1300" />
+                <Input label="السعر" value={draft.price} onChange={(next) => set("price", next)} inputMode="numeric" required error={errors.price ?? null} placeholder="مثال: 699" />
+                <Input label="السعر قبل الخصم" value={draft.wasPrice} onChange={(next) => set("wasPrice", next)} inputMode="numeric" help="اختياري — بيتعرض مشطوب" placeholder="مثال: 1300" />
               </div>
               <Input label="لينك المنتج في متجرك" value={draft.storeUrl} onChange={(next) => set("storeUrl", next)} placeholder="https://store.example.com/product" help="اختياري — بيظهر كزرار في الصفحة" />
               <Input label="العنوان" value={draft.headline} onChange={(next) => set("headline", next)} placeholder="لو سيبته فاضي، اسم المنتج هو العنوان" />

@@ -234,10 +234,10 @@ function PlanPage() {
                 description="الإيراد والتكلفة والربح من أرقامك انت. اللي مابتكتبهوش بيفضل فاضي — مفيش رقم بيتخمن من شاشة تانية."
               >
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", minWidth: 0 }}>
-                  <Input label="سعر البيع للوحدة (ج.م)" value={goal.price ?? ""} onChange={(next) => setGoal((current) => ({ ...current, price: next }))} placeholder="450" />
-                  <Input label="تكلفة الوحدة (ج.م)" value={goal.unit_cost ?? ""} onChange={(next) => setGoal((current) => ({ ...current, unit_cost: next }))} placeholder="180" />
-                  <Input label="عدد الأوردرات المتوقع" value={goal.expected_orders ?? ""} onChange={(next) => setGoal((current) => ({ ...current, expected_orders: next }))} placeholder="300" />
-                  <Input label="ميزانية الإعلان (ج.م)" value={goal.ad_budget ?? ""} onChange={(next) => setGoal((current) => ({ ...current, ad_budget: next }))} placeholder="15000" />
+                  <Input label="سعر البيع للوحدة (ج.م)" value={goal.price ?? ""} onChange={(next) => setGoal((current) => ({ ...current, price: next }))} placeholder="مثال: 450" />
+                  <Input label="تكلفة الوحدة (ج.م)" value={goal.unit_cost ?? ""} onChange={(next) => setGoal((current) => ({ ...current, unit_cost: next }))} placeholder="مثال: 180" />
+                  <Input label="عدد الأوردرات المتوقع" value={goal.expected_orders ?? ""} onChange={(next) => setGoal((current) => ({ ...current, expected_orders: next }))} placeholder="مثال: 300" />
+                  <Input label="ميزانية الإعلان (ج.م)" value={goal.ad_budget ?? ""} onChange={(next) => setGoal((current) => ({ ...current, ad_budget: next }))} placeholder="مثال: 15000" />
                 </div>
                 <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", minWidth: 0 }}>
                   {[

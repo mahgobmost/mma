@@ -487,7 +487,7 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
                     <Input label="الكمية" value={line.quantity} onChange={(value) => setLines((current) => current.map((row, at) => (at === index ? { ...row, quantity: value } : row)))} inputMode="numeric" />
                   </div>
                   <div style={{ flex: "1 1 120px", minWidth: 0 }}>
-                    <Input label="سعر القطعة" value={line.unitCost} onChange={(value) => setLines((current) => current.map((row, at) => (at === index ? { ...row, unitCost: value } : row)))} inputMode="numeric" placeholder="120" />
+                    <Input label="سعر القطعة" value={line.unitCost} onChange={(value) => setLines((current) => current.map((row, at) => (at === index ? { ...row, unitCost: value } : row)))} inputMode="numeric" placeholder="مثال: 120" />
                   </div>
                   <Button kind="tertiary" size="sm" onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
                 </div>

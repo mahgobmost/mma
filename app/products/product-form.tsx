@@ -260,10 +260,10 @@ export default function ProductForm({
 
         <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "1fr 1fr" }}>
           <Field label="السعر" help="سيبه فاضي لو لسه مش محدّد — المنتج بلا سعر مابيستقبلش أوردر." error={fieldError.price ?? null}>
-            <Input label="السعر" value={price} onChange={setPrice} inputMode="numeric" placeholder="699" />
+            <Input label="السعر" value={price} onChange={setPrice} inputMode="numeric" placeholder="مثال: 699" />
           </Field>
           <Field label="قبل الخصم" help="لو فيه خصم، ده السعر اللي بيتشطب. فاضي = مفيش خصم." error={fieldError.salePrice ?? null}>
-            <Input label="قبل الخصم" value={salePrice} onChange={setSalePrice} inputMode="numeric" placeholder="899" />
+            <Input label="قبل الخصم" value={salePrice} onChange={setSalePrice} inputMode="numeric" placeholder="مثال: 899" />
           </Field>
         </div>
 
@@ -368,7 +368,7 @@ export default function ProductForm({
           )}
         </Field>
         <Field label="تنبيه المخزون" error={fieldError.lowStockAt ?? null} help="لما الكمية توصل للرقم ده، المنتج بيتعلّم «قرّب يخلص» في شاشة المخزون. سيبيه فاضي لو مش عايز تنبيه.">
-          <Input label="تنبيه المخزون" value={lowStockAt} onChange={setLowStockAt} inputMode="numeric" placeholder="5" />
+          <Input label="تنبيه المخزون" value={lowStockAt} onChange={setLowStockAt} inputMode="numeric" placeholder="مثال: 5" />
         </Field>
 
         <Field label="ظاهر في المتجر؟" help="«موقوف» بيخفيه من المتجر ومن القوايم، وبيخلي صفحته تقول إنه مش متاح.">

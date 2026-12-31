@@ -123,7 +123,7 @@ function Benchmarks() {
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "start" }}>
               <Select label="النوع" value={draft.kind} onChange={(next) => setDraft({ ...draft, kind: next })} options={KINDS.map(([value, label]) => ({ value, label }))} />
               <Input label="اسم الحالة" value={draft.name} onChange={(next) => setDraft({ ...draft, name: next })} placeholder="مثال: كوبي عنوان المنتج" required />
-              <Input label="لازم يحتوي على" value={draft.contains} onChange={(next) => setDraft({ ...draft, contains: next })} placeholder="699" help="سيبه فاضي لو مش لازم." />
+              <Input label="لازم يحتوي على" value={draft.contains} onChange={(next) => setDraft({ ...draft, contains: next })} placeholder="مثال: 699" help="سيبه فاضي لو مش لازم." />
             </div>
 
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: "var(--space-3)" }}>
