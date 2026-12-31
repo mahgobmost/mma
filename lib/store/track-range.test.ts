@@ -23,14 +23,12 @@ describe("the range a number covers", () => {
     expect(uuidPrefixRange("")).toBeNull();
   });
 
-  it("the route asks the database for that range, not for her recent history", () => {
+  it("the route asks the database for the order itself, not for her recent history", () => {
     const source = require("node:fs").readFileSync(require("node:path").join(process.cwd(), "app/api/store/track/route.ts"), "utf8");
-    expect(source).toContain("uuidPrefixRange(number)");
-    // The bound is the range's own, and the read only runs when there is a range: `range?.from ?? ""` sent
-    // an empty string to a uuid column, which Postgres refuses — a miss became a 500 for every short number.
-    expect(source).toContain('.gte("id", range.from)');
-    expect(source).toContain('if (!range) {');
-    expect(source).toContain('.lt("id", range.to)');
+    // One function, one row, three facts. It replaced two reads that RLS answered with `[]`, and with them
+    // the uuid-prefix fallback that sent an empty string to a uuid column and turned a miss into a 500.
+    expect(source).toContain('sb.rpc("track_order"');
     expect(source).not.toContain(".limit(20)");
+    expect(source).not.toContain('uuidPrefixRange(number)');
   });
 });

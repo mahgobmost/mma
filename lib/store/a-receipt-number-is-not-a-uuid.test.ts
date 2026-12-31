@@ -18,11 +18,12 @@ describe("tracking by the number on the receipt", () => {
     expect(uuidPrefixRange("a1b2")).not.toBeNull();
   });
 
-  it("does not run the id read without a prefix", () => {
-    // The crash was an empty bound, not a missing order.
-    expect(route).toContain("if (!range) {");
+  it("does not send an empty bound to a uuid column", () => {
+    // The crash was an empty bound, not a missing order — and the read that carried it is gone: the
+    // function matches the receipt's own number, so there is no uuid prefix to fall back to.
     expect(route).not.toContain('range?.from ?? ""');
     expect(route).not.toContain('range?.to ?? "z"');
+    expect(route).toContain('sb.rpc("track_order"');
   });
 
   it("answers «مفيش أوردر» instead of a 500 when there is nothing to search by", () => {

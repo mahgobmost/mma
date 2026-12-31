@@ -11,23 +11,24 @@ import { describe, expect, it } from "vitest";
 const route = readFileSync(join(process.cwd(), "app/api/store/track/route.ts"), "utf8");
 
 describe("looking an order up", () => {
-  it("asks for the order's own number, with the phone, before anything else", () => {
-    expect(route).toContain('.eq("order_no", number)');
-    expect(route).toContain('.in("phone", phones)');
-    const byNumber = route.indexOf('.eq("order_no", number)');
-    const byPrefix = route.indexOf("uuidPrefixRange(number)");
-    expect(byNumber).toBeGreaterThan(-1);
-    expect(byPrefix).toBeGreaterThan(byNumber);
+  it("asks one function for the order, with the shop, the number and the phone", () => {
+    // RLS answered `[]` to the anonymous key, so a read of the table looked correct and found nothing: the
+    // page told every customer «مفيش أوردر». The question is asked of `track_order` now, and the function
+    // decides what comes back.
+    expect(route).toContain('sb.rpc("track_order"');
+    expect(route).toContain("p_slug: slug");
+    // What she typed, not a normalised copy of it: normalising first threw the id away and left its digits,
+    // so a pasted order id could never match. Both shapes reach the function as typed.
+    expect(route).toContain("p_number: typed");
+    expect(route).toContain("p_phone:");
+    // The table itself is not read by this route any more.
+    expect(route).not.toContain('.from("landing_orders")');
   });
 
-  it("falls back to the id prefix, and only then", () => {
-    expect(route).toContain("if (byNumber.error || !found) {");
-    // The fallback asks for the range only when the number is a uuid prefix at all; a receipt number is
-    // not, and `id >= ''` is not a uuid, so the read is skipped instead of crashing.
-    expect(route).toContain('.gte("id", range.from)');
-    expect(route).toContain('if (!range) {');
-    // A failed read of the new column is not «مفيش أوردر»: it is the other lookup's turn.
-    expect(route).not.toContain('if (byNumber.error) return fail(500');
+  it("says «مفيش أوردر» only when the function answered with nothing", () => {
+    expect(route).toContain("if (!hit) {");
+    // A failure of the call is not «مفيش أوردر»: it is a fault on our side, and it says so.
+    expect(route).toContain('return fail(500, "orders_read_failed"');
   });
 
   it("still refuses to answer with an order that is not this phone's", () => {

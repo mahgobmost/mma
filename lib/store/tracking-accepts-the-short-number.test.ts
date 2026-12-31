@@ -22,8 +22,20 @@ describe("التتبّع بياخد الرقم القصير", () => {
     expect(route).toContain("رقم الأوردر اللي في رسالة التأكيد");
   });
 
-  it("البحث نفسه لسه بـorder_no، والبادئة احتياطي", () => {
-    expect(route).toContain('.eq("order_no", number)');
-    expect(route).toContain("uuidPrefixRange");
+  it("البحث بقى دالة واحدة بتطابق الرقم والموبايل والـslug", () => {
+    // The read of the table answered `[]` under RLS: the page said «مفيش أوردر» about an order that exists.
+    expect(route).toContain('sb.rpc("track_order"');
+    expect(route).not.toContain('.from("landing_orders")');
+  });
+
+  it("الرقم القصير والآي دي بيعدّوا على نفس النداء — مفيش مسارين", () => {
+    // Measured on the live page: the id answered «مش قادرين نقرا الأوردرات» and the short number answered
+    // «مفيش أوردر», for the same shop. Two roads, two wrong answers. The function reads both shapes, so the
+    // route calls it once and there is nothing left to branch on.
+    expect(route.match(/sb\.rpc\("track_order"/g) ?? []).toHaveLength(1);
+    expect(route).not.toContain("uuidPrefixRange");
+    expect(route).not.toContain("matchOrder");
+    // The number goes to the function as typed: `2` or `ebf66cb3-…`.
+    expect(route).toContain("p_number: typed");
   });
 });
