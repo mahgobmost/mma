@@ -143,7 +143,16 @@ export default function StorePagesScreen() {
 
         {state === "loading" ? <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بنقرا…</p> : null}
         {state === "error" ? <Banner tone="error" title="قراية الصفحة فشلت">{error}</Banner> : null}
-        {state === "ready" && !page ? <Banner tone="error" title="مفيش صفحة متجر منشورة بعد">انشري المتجر الأول.</Banner> : null}
+        {/* The sentence was right and led nowhere: the merchant was told to publish a shop with no
+            button that makes one. The shop is created on the themes screen, so the way out sits here. */}
+        {state === "ready" && !page ? (
+          <Banner tone="error" title="مفيش صفحة متجر منشورة بعد">
+            <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+              <span>المتجر بيتعمل من شاشة «الثيمات» بزرار «اعملي متجرك» — وبعدها الصفحات دي بتفتح عليه.</span>
+              <Button size="sm" onClick={() => window.location.assign("/themes")}>اعملي المتجر</Button>
+            </div>
+          </Banner>
+        ) : null}
 
         {page ? (
           <>
