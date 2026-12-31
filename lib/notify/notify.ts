@@ -56,17 +56,23 @@ export function eventForStage(status: string, stageNo: number, agentKey: string)
   return null;
 }
 
-export function titleFor(event: NotifyEvent, stageNo: number, agentKey: string): string {
+/**
+ * The line a person reads in the feed. It names the run — «المرحلة ٧» on its own appears in every run of
+ * every project, so thirty-six notices with the same words told a merchant nothing about which one was
+ * waiting. `runLabel` is the project's name and the run's short number when the caller has them.
+ */
+export function titleFor(event: NotifyEvent, stageNo: number, agentKey: string, runLabel?: string | null): string {
+  const where = runLabel?.trim() ? ` · ${runLabel.trim()}` : "";
   switch (event) {
     case "qa_failed":
-      return `المرحلة ${stageNo} (${agentKey}) اترفضت — محتاجة مراجعة`;
+      return `المرحلة ${stageNo} (${agentKey}) اترفضت — محتاجة مراجعة${where}`;
     case "approval_needed":
-      return `المرحلة ${stageNo} (${agentKey}) مستنية اعتمادك`;
+      return `المرحلة ${stageNo} (${agentKey}) مستنية اعتمادك${where}`;
     case "run_finished":
-      return "التشغيل خلص";
+      return `التشغيل خلص${where}`;
     case "run_failed":
-      return "التشغيل وقف";
+      return `التشغيل وقف${where}`;
     default:
-      return `حدث في التشغيل: ${event}`;
+      return `حدث في التشغيل: ${event}${where}`;
   }
 }

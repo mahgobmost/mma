@@ -889,7 +889,14 @@ export async function POST(request: Request) {
       projectId,
       userId: null,
       event: notifyEvent,
-      title: titleFor(notifyEvent, pending.stage_no, pending.agent_key),
+      // The project's own name and the run's short number: «المرحلة ٧» alone is the same line in every
+      // run of every project, and a feed of identical lines is a feed nobody reads.
+      title: titleFor(
+        notifyEvent,
+        pending.stage_no,
+        pending.agent_key,
+        `${proj.product_name ?? "مشروع"} · رن ${String(runRow.data.id).slice(0, 6)}`,
+      ),
       body: "reason" in write ? write.reason : null,
     });
   }
