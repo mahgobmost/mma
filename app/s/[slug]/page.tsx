@@ -21,6 +21,7 @@ import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/she
 import { StoreHero } from "../../../components/store/hero";
 import { HeroSlider } from "../../../components/store/hero-slider";
 import { readBanners } from "../../../lib/store/banners";
+import { withAlpha } from "../../../lib/store/themes";
 import { StoreSections } from "../../../components/store/sections";
 import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
@@ -211,7 +212,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                     <img src={tile.image} alt={tile.name} loading="lazy" decoding="async" style={{ width: "100%", height: "clamp(220px, 30vw, 340px)", objectFit: "cover", objectPosition: "center", display: "block" }} />
                     {/* A light wash, not a wall: the picture stays readable and the label keeps its
                         contrast from the bottom edge alone. */}
-                    <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(194,24,91,.28), rgba(194,24,91,.04) 55%, rgba(194,24,91,0))" }} />
+                    <span style={{ position: "absolute", inset: 0, background: `linear-gradient(to top, ${withAlpha(theme.accent, 0.28)}, ${withAlpha(theme.accent, 0.04)} 55%, ${withAlpha(theme.accent, 0)})` }} />
                     <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, display: "grid", gap: 4 }}>
                       <span style={{ fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
                       <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", opacity: 0.85 }}>{tile.count} {tile.count === 1 ? "product" : "products"}</span>

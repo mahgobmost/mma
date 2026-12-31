@@ -298,6 +298,26 @@ export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | nul
   return next;
 }
 
+/**
+ * A colour at a fraction of its strength, for the scrims a picture needs under text.
+ *
+ * The storefront painted its tile scrims with a literal `rgba(194,24,91,…)` — the preset crimson — so a
+ * merchant could change her accent to any colour and those gradients stayed pink. A colour that belongs to
+ * the brand comes from the theme; a colour that belongs to the design is black. Neither is a literal.
+ */
+export function withAlpha(hex: string, alpha: number): string {
+  const value = String(hex ?? "").trim();
+  const short = /^#([0-9a-fA-F]{3})$/.exec(value);
+  const long = /^#([0-9a-fA-F]{6})$/.exec(value);
+  const six = long?.[1] ?? (short?.[1] ? short[1].split("").map((d) => d + d).join("") : null);
+  const digits = six ?? null;
+  if (!digits) return `rgba(0,0,0,${Math.max(0, Math.min(1, alpha))})`;
+  const r = parseInt(digits.slice(0, 2), 16);
+  const g = parseInt(digits.slice(2, 4), 16);
+  const b = parseInt(digits.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha))})`;
+}
+
 /** The keys the customiser edits, in the order it shows them, with what each one is in Arabic. */
 export const OVERRIDE_FIELDS: Array<{ key: string; label: string; kind: "colour" | "number" | "text"; hint?: string }> = [
   { key: "accent", label: "لون البراند", kind: "colour" },

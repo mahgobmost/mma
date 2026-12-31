@@ -6,7 +6,9 @@
 // page had resolved. The merchant changed her brand colour, the screen said «اتحفظ», and the shop kept
 // `rgb(194,24,91)`.
 import { describe, expect, it } from "vitest";
-import { applyOverrides, themeById } from "./themes";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyOverrides, themeById, withAlpha } from "./themes";
 
 const base = themeById("prestige");
 
@@ -28,5 +30,23 @@ describe("a colour the editor saves", () => {
 
   it("ignores a value that is not a colour", () => {
     expect(applyOverrides(base, { "color.button.primary.bg": "red" }).accent).toBe(base.accent);
+  });
+});
+
+describe("a scrim is the shop's colour, not a literal", () => {
+  it("takes the accent at the strength it is asked for", () => {
+    expect(withAlpha("#1E4034", 0.28)).toBe("rgba(30,64,52,0.28)");
+    expect(withAlpha("#abc", 0)).toBe("rgba(170,187,204,0)");
+  });
+
+  it("falls back to black rather than inventing a colour", () => {
+    expect(withAlpha("not a colour", 0.5)).toBe("rgba(0,0,0,0.5)");
+    expect(withAlpha("", 2)).toBe("rgba(0,0,0,1)");
+  });
+
+  it("is what the storefront paints its tile scrim with", () => {
+    const page = readFileSync(join(process.cwd(), "app/s/[slug]/page.tsx"), "utf8");
+    expect(page).toContain("withAlpha(theme.accent, 0.28)");
+    expect(page).not.toContain("rgba(194,24,91");
   });
 });
