@@ -93,29 +93,39 @@ export default function SegmentsPage() {
     setError(null);
     const sb = supabase();
     if (draft.id) {
-      const { error: failure } = await sb
+      // Read back: a refused update answers with no rows and no error, and a segment that kept its old rules
+      // is a list of customers the merchant thinks she picked.
+      const { data: written, error: failure } = await sb
         .from("customer_segments")
         .update({ name: draft.name, min_orders: draft.min_orders, min_spend: draft.min_spend, governorate: draft.governorate, last_order_days: draft.last_order_days, updated_at: new Date().toISOString() })
-        .eq("id", draft.id);
+        .eq("id", draft.id)
+        .select("id");
       if (failure) throw new Error(humanWriteError(failure));
+      if (!((written ?? []) as unknown[]).length) throw new Error("الشريحة ماتعدّلتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل الشريحة دي.");
       setNote("الشريحة اتعدّلت.");
     } else {
       const { data: member, error: memberError } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
       const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
       if (memberError || !workspaceId) throw new Error("مفيش مساحة عمل على الحساب ده.");
-      const { error: failure } = await sb
+      const { data: written, error: failure } = await sb
         .from("customer_segments")
-        .insert({ workspace_id: workspaceId, name: draft.name, min_orders: draft.min_orders, min_spend: draft.min_spend, governorate: draft.governorate, last_order_days: draft.last_order_days });
+        .insert({ workspace_id: workspaceId, name: draft.name, min_orders: draft.min_orders, min_spend: draft.min_spend, governorate: draft.governorate, last_order_days: draft.last_order_days })
+        .select("id");
       if (failure) throw new Error(humanWriteError(failure));
+      if (!((written ?? []) as unknown[]).length) throw new Error("الشريحة ماتحفظتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تضيف شريحة، يا إما البيانات مرفوضة.");
       setNote("الشريحة اتحفظت.");
     }
     await load();
   }
 
   async function remove(segment: Segment) {
-    const { error: failure } = await supabase().from("customer_segments").delete().eq("id", segment.id);
+    const { data: removed, error: failure } = await supabase().from("customer_segments").delete().eq("id", segment.id).select("id");
     if (failure) {
       setError(humanError(failure));
+      return;
+    }
+    if (!((removed ?? []) as unknown[]).length) {
+      setError("الشريحة ماتشالتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تحذفها، يا إما اتشالت قبل كده.");
       return;
     }
     setNote("الشريحة اتشالت.");
