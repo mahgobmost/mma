@@ -13,6 +13,7 @@ import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { saveCart } from "../../lib/store/cart-capture";
 import { storePath } from "../../lib/store/slice";
 import { GOVERNORATES } from "../../lib/orders/governorates";
+import { normalizePhone } from "../../lib/orders/blocklist";
 import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 
@@ -31,6 +32,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   const [coupon, setCoupon] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // The number is the one field an order cannot be fixed without: the courier calls it. Typing it once
+  // and shipping to whatever came out is how a shop collects parcels nobody claims.
+  const [phoneAgain, setPhoneAgain] = useState("");
   const [address, setAddress] = useState("");
   // Optional, and never required to buy: a cash-on-delivery shopper who gives no email still gets her
   // order. When she does give one, the confirmation goes there.
@@ -316,6 +320,13 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               </div>
             </div>
             <div>
+              <label style={label} htmlFor="ph2">أكّدي الموبايل</label>
+              <input id="ph2" value={phoneAgain} onChange={(event) => setPhoneAgain(event.target.value)} style={input} inputMode="tel" autoComplete="off" placeholder="اكتبي نفس الرقم تاني" />
+              {phone && phoneAgain && normalizePhone(phone) !== normalizePhone(phoneAgain) ? (
+                <span style={{ fontSize: 12, color: "#b42318" }}>الرقمين مش زي بعض — الرقم الغلط معناه إننا مش هنوصلك.</span>
+              ) : null}
+            </div>
+            <div>
               <label style={label} htmlFor="ad">العنوان</label>
               <input id="ad" value={address} onChange={(event) => setAddress(event.target.value)} style={input} autoComplete="street-address" />
             </div>
@@ -326,9 +337,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
             </div>
             <button
               type="button"
-              disabled={busy || !governorate || !name || !phone || !address}
+              disabled={busy || !governorate || !name || !phone || !address || normalizePhone(phone) !== normalizePhone(phoneAgain)}
               onClick={() => post(true)}
-              style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phone || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phone || !address ? "not-allowed" : "pointer" }}
+              style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phone || !address || normalizePhone(phone) !== normalizePhone(phoneAgain) ? 0.55 : 1, cursor: busy || !governorate || !name || !phone || !address || normalizePhone(phone) !== normalizePhone(phoneAgain) ? "not-allowed" : "pointer" }}
               data-cart-quote
             >
               {busy ? "بنحسب…" : "راجعي الأوردر"}
