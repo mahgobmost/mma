@@ -329,6 +329,15 @@ function OrderPage() {
   const units = order?.quantity && order.quantity >= 1 ? Math.floor(order.quantity) : 1;
   const unitPrice = order?.unit_price ?? null;
   const itemCount = order ? units : 0;
+  // The discount the order actually carries. It is not a column: the coupon is written into the line
+  // ("· كود SAVE10 (-50)") and the money is the difference between what the pieces add up to and what the
+  // customer was charged. The row used to say «لا يوجد كوبون» beside a line that named the code — one
+  // screen contradicting itself about money.
+  const listTotal = unitPrice !== null ? Math.round(unitPrice * units) : null;
+  const discountValue = listTotal !== null && order && order.total !== null
+    ? Math.max(0, Math.round(listTotal + (order.shipping ?? 0) - order.total))
+    : 0;
+  const couponCode = (order?.bundle ?? "").match(/كود\s+([A-Za-z0-9_-]+)/)?.[1] ?? null;
 
   return (
     <AuthGuard>
@@ -480,7 +489,7 @@ function OrderPage() {
                       <div className="eo-d-row">
                         <span className="eo-d-k">المجموع الفرعي</span>
                         <span className="eo-d-m">{itemCount} المنتجات</span>
-                        <span className="eo-d-v">{amountCell(subtotal)}</span>
+                        <span className="eo-d-v">{amountCell(listTotal ?? subtotal)}</span>
                       </div>
                       <div className="eo-d-row">
                         <span className="eo-d-k">رسوم التوصيل</span>
@@ -489,8 +498,8 @@ function OrderPage() {
                       </div>
                       <div className="eo-d-row">
                         <span className="eo-d-k">الخصم</span>
-                        <span className="eo-d-m">لا يوجد كوبون</span>
-                        <span className="eo-d-v">لا يوجد خصم</span>
+                        <span className="eo-d-m">{couponCode ? `كود ${couponCode}` : "بدون كوبون"}</span>
+                        <span className="eo-d-v">{discountValue > 0 ? `-${amountCell(discountValue)}` : "مفيش خصم"}</span>
                       </div>
                       <div className="eo-d-row eo-d-total">
                         <span className="eo-d-k">الاجمالي</span>
