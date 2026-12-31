@@ -4,6 +4,13 @@ import { publicReader } from "../../lib/landing/public-reader";
 import { cleanPixels, type Pixels } from "../../lib/store/pixels";
 import { isValidCurrency, readStoreOptions, type StoreOptions } from "../../lib/store/store-options";
 
+/**
+ * The pixels a storefront reports to, read at request time from the store's own page.
+ *
+ * This is the one pixel path that does not need a republish: `/s/[slug]` reads the row on every request
+ * and injects the ids into the page it builds. A landing page is different — its HTML is stored at
+ * publish time, so the pixel inside it moves only when the page is republished. Two paths, two rules.
+ */
 export async function storePixels(slug: string): Promise<Pixels> {
   const page = await publicReader()
     .from("landing_pages")

@@ -93,6 +93,9 @@ export async function POST(request: Request) {
   const ratesByWorkspace = new Map<string, Record<string, number>>();
   const skipped: Skipped[] = [];
   const updated: string[] = [];
+  // What a republish is for, and what it is not: a landing page's HTML is stored at publish time, so the
+  // pixel ids, the currency and the copy inside it move only here. A store page (`/s/[slug]`) reads its
+  // pixels on every request and needs no republish. Two paths, two rules — do not fix one by the other.
   const previews: Preview[] = [];
 
   for (const row of rows) {
