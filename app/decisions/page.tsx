@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Banner, Card, Input, PageHeader, Skeleton } from "@/components/ui/kit";
+import { Banner, Card, Input, PageHeader, Select, Skeleton } from "@/components/ui/kit";
 import { StatTile } from "@/components/stat-tile";
 import { supabase } from "@/lib/supabase";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
@@ -18,6 +18,7 @@ import { decide, decisionLine, type Option } from "@/lib/decisions/engine";
 import { humanError } from "@/lib/ui/error-text";
 import { readActiveProject } from "@/lib/projects/active";
 import { moneyOr } from "@/lib/money/format";
+import { productLabel, productNumbers } from "@/lib/decisions/product-numbers";
 
 type DraftOption = { key: string; label: string; cost: string; value: string; probability: string; source: string };
 
@@ -43,6 +44,10 @@ function money(value: number | null): string {
 function DecisionsPage() {
   const [orders, setOrders] = useState<CodOrder[]>([]);
   const [numbers, setNumbers] = useState<CodUnitNumbers>({ price: null, cost: null, shipping: null, return_cost: null });
+  // The brand brain's products, each with its own numbers. The ladder is a question about one product,
+  // and it used to be answered with the average of all of them.
+  const [catalog, setCatalog] = useState<Record<string, unknown>[]>([]);
+  const [picked, setPicked] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -78,6 +83,7 @@ function DecisionsPage() {
       return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
     };
     setNumbers({ price: avg("price"), cost: avg("cost"), shipping: avg("shipping"), return_cost: avg("return_cost") });
+    setCatalog(rows);
     setLoading(false);
   }, []);
 
@@ -86,18 +92,25 @@ function DecisionsPage() {
   }, [load]);
 
   const cod = useMemo(() => codReport({ orders, numbers }), [orders, numbers]);
+  // One product's own numbers. With no product row in the brand brain there is nothing to pick, so the
+  // screen falls back to the shop's averages and says which of the two it used.
+  const unit = useMemo(() => {
+    const row = catalog[picked];
+    if (!row) return { numbers, from: "average" as const, label: "متوسط البراند برين" };
+    return { numbers: productNumbers(row), from: "product" as const, label: productLabel(row, picked) };
+  }, [catalog, picked, numbers]);
   const ladder = useMemo(
     () =>
       priceLadder({
-        price: numbers.price,
-        cost: numbers.cost,
-        shipping: numbers.shipping,
-        returnCost: numbers.return_cost,
+        price: unit.numbers.price,
+        cost: unit.numbers.cost,
+        shipping: unit.numbers.shipping,
+        returnCost: unit.numbers.return_cost,
         deliveryRate: cod.rates.delivery,
         steps: 2,
         stepPercent: 0.05,
       }),
-    [numbers, cod.rates.delivery],
+    [unit, cod.rates.delivery],
   );
 
   const plan = useMemo(() => {
@@ -149,7 +162,18 @@ function DecisionsPage() {
           </div>
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
-            <Card title="سلّم السعر" description="المساهمة لكل أوردر مسجّل = (السعر − التكلفة − الشحن) × نسبة التسليم. الأرقام من البراند برين ومن الأوردرات.">
+            <Card title="سلّم السعر" description={`المساهمة لكل أوردر مسجّل = (السعر − التكلفة − الشحن) × نسبة التسليم. الأرقام من ${unit.from === "product" ? `أرقام «${unit.label}»` : "متوسط البراند برين (مفيش منتج محدد)"} ومن الأوردرات.`}>
+              {catalog.length > 1 ? (
+                <div style={{ marginBottom: 12, maxWidth: 320 }}>
+                  <Select
+                    label="المنتج"
+                    value={String(picked)}
+                    onChange={(next) => setPicked(Number(next))}
+                    options={catalog.map((row, index) => ({ value: String(index), label: productLabel(row, index) }))}
+                    help="السلّم بيتحسب من أرقام المنتج ده، مش من متوسط المتجر."
+                  />
+                </div>
+              ) : null}
               {ladder.points.length === 0 ? (
                 <p className="text-sm" style={{ color: "var(--muted-foreground)" }}>
                   {ladder.missing.map((gap) => `${gap.what}: ${gap.reason}`).join(" · ") || "مفيش سعر في البراند برين لسه — افتح الشاشة من مشروع، واملأ سعر المنتج في البرين."}
