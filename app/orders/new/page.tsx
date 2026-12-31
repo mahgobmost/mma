@@ -173,7 +173,7 @@ function NewOrderPage() {
 
           <Card title="الطلب" description="المنتج والكمية وسعر الوحدة — من هنا يطلع الإجمالي.">
             <div style={{ display: "grid", gap: "var(--space-4)" }}>
-              <Input label="المنتج" value={draft.product} onChange={(next) => setDraft({ ...draft, product: next })} placeholder="مثال: T Ultra" />
+              <Input label="المنتج" value={draft.product} onChange={(next) => setDraft({ ...draft, product: next })} placeholder="اسم المنتج" />
               <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
                 <Input label="الكمية" value={draft.quantity} onChange={(next) => setDraft({ ...draft, quantity: next })} inputMode="numeric" error={errors.quantity} />
                 <Input

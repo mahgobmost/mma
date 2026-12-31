@@ -197,7 +197,7 @@ function Outputs() {
                   style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
                 />
               </Field>
-              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="T Ultra" help="اختياري." />
+              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="اسم المنتج" help="اختياري." />
               <Field label="السلات" help="كل سلة فاضية بترجع سؤالها بدل ما تتكتب من دماغها.">
                 <textarea dir="ltr" value={slotsText} onChange={(event) => setSlotsText(event.target.value)} style={jsonSkin} spellCheck={false} />
               </Field>
@@ -243,7 +243,7 @@ function Outputs() {
                   dir="ltr"
                   value={link}
                   onChange={(event) => setLink(event.target.value)}
-                  placeholder="https://xtstores.online/order"
+                  placeholder="رابط صفحة الطلب"
                   style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
                 />
               </Field>
