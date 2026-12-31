@@ -1,0 +1,104 @@
+"use client";
+// The shop's opening screen, when the merchant has more than one thing to say.
+//
+// Two or three banners, changed every seven seconds, with dots underneath. The movement is CSS —
+// a transform on one track — and there is no carousel library: the page a shopper lands on first is
+// the one that can least afford another 40KB of JavaScript.
+//
+// A shopper who asked their system for less motion gets no motion: the banners change only when a dot
+// is pressed. That is a preference, not a fallback, so it is read before the first paint.
+import { useEffect, useRef, useState } from "react";
+import type { StoreTheme } from "../../lib/store/themes";
+import type { Banner } from "../../lib/store/banners";
+
+export const SLIDE_MS = 7000;
+
+type Props = { banners: Banner[]; theme: StoreTheme; brand: string };
+
+export function HeroSlider({ banners, theme, brand }: Props) {
+  const [index, setIndex] = useState(0);
+  const [still, setStill] = useState(false);
+  const count = banners.length;
+  const track = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setStill(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setStill(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (still || count < 2) return;
+    const timer = setInterval(() => setIndex((current) => (current + 1) % count), SLIDE_MS);
+    return () => clearInterval(timer);
+  }, [still, count]);
+
+  if (!count) return null;
+
+  return (
+    <section
+      aria-roledescription="carousel"
+      aria-label={`${brand} — العروض`}
+      style={{ position: "relative", width: "100%", overflow: "hidden", background: theme.paper, borderBottom: `1px solid ${theme.line}` }}
+    >
+      <style>{`
+.st-slider-track{display:flex;width:${count * 100}%;transition:transform 700ms cubic-bezier(.22,.61,.36,1);will-change:transform}
+.st-slide{position:relative;flex:0 0 ${100 / count}%;min-height:clamp(260px,42vw,520px)}
+.st-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.st-slide-scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.18))}
+.st-slide-body{position:absolute;inset:auto 0 0 0;padding:clamp(16px,3vw,40px);display:grid;gap:10px;max-width:${theme.maxWidth}px;margin:0 auto;color:#fff}
+.st-slide-title{font-size:clamp(20px,3.4vw,44px);line-height:1.15;font-weight:${theme.h1.weight};letter-spacing:${theme.h1.letter};margin:0;text-shadow:0 2px 18px rgba(0,0,0,.45)}
+.st-slide-line{font-size:clamp(13px,1.4vw,17px);line-height:1.6;margin:0;text-shadow:0 1px 10px rgba(0,0,0,.4)}
+.st-slide-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:${theme.button.radius}px;background:${theme.accent};color:${theme.accentInk};font-weight:${theme.button.weight};text-decoration:none;width:max-content}
+.st-dots{position:absolute;inset:auto 0 14px 0;display:flex;gap:8px;justify-content:center;margin:0;padding:0;list-style:none}
+.st-dot{width:10px;height:10px;border-radius:999px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.35);padding:0;cursor:pointer}
+.st-dot[aria-current="true"]{background:#fff;width:26px}
+@media(max-width:640px){.st-slide{min-height:clamp(220px,64vw,380px)}.st-slide-body{padding:16px}}
+@media(prefers-reduced-motion:reduce){.st-slider-track{transition:none}}
+      `}</style>
+      <div ref={track} className="st-slider-track" style={{ transform: `translateX(${index * (100 / count)}%)` }}>
+        {banners.map((banner, position) => (
+          <div
+            key={`${banner.image}-${position}`}
+            className="st-slide"
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${position + 1} من ${count}`}
+            aria-hidden={position === index ? undefined : true}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={banner.image} alt={banner.title || brand} loading={position === 0 ? "eager" : "lazy"} />
+            <span className="st-slide-scrim" aria-hidden="true" />
+            <div className="st-slide-body">
+              {banner.title ? <p className="st-slide-title">{banner.title}</p> : null}
+              {banner.line ? <p className="st-slide-line">{banner.line}</p> : null}
+              {banner.cta && banner.href ? (
+                <a className="st-slide-cta" href={banner.href} tabIndex={position === index ? undefined : -1}>
+                  {banner.cta}
+                </a>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+      {count > 1 ? (
+        <ul className="st-dots">
+          {banners.map((banner, position) => (
+            <li key={`dot-${banner.image}-${position}`}>
+              <button
+                type="button"
+                className="st-dot"
+                aria-current={position === index}
+                aria-label={`بانر ${position + 1}`}
+                onClick={() => setIndex(position)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}

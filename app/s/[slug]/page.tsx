@@ -19,6 +19,8 @@ import { resolveTheme } from "../../../lib/theme/tokens";
 import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
+import { HeroSlider } from "../../../components/store/hero-slider";
+import { readBanners } from "../../../lib/store/banners";
 import { StoreSections } from "../../../components/store/sections";
 import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
@@ -127,6 +129,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     })
     .filter((tile): tile is { name: string; image: string; count: number } => tile !== null);
 
+  // The banners the merchant filled in on the themes screen. Empty means the single-picture hero.
+  const banners = readBanners(store.body?.options);
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
   const faqs = storeFaqs(sectionInput);
@@ -141,17 +145,23 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} />
       <StorePixels pixels={await storePixels(slug)} />
-      <StoreHero
-        brand={brand}
-        // The banner speaks in the shop's voice, not the dashboard's: a brand sentence, one line under
-        // it, and nothing counted. A product count and a shipping rate belong on the product page, not
-        // in the first thing a shopper reads.
-        headline={heroHeadline}
-        eyebrow={heroEyebrow}
-        theme={theme}
-        products={rows}
-        line={heroLine}
-      />
+      {/* A merchant with more than one thing to say gets banners; a shop that never wrote one keeps its
+          single picture, so no page that already works changes shape. */}
+      {banners.length ? (
+        <HeroSlider banners={banners} theme={theme} brand={brand} />
+      ) : (
+        <StoreHero
+          brand={brand}
+          // The banner speaks in the shop's voice, not the dashboard's: a brand sentence, one line under
+          // it, and nothing counted. A product count and a shipping rate belong on the product page, not
+          // in the first thing a shopper reads.
+          headline={heroHeadline}
+          eyebrow={heroEyebrow}
+          theme={theme}
+          products={rows}
+          line={heroLine}
+        />
+      )}
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The shopper never reads an error. A failed read and an empty shelf look the same from the
             outside — the shop is not showing its products yet — and a shopper who sees
