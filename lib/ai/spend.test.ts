@@ -57,9 +57,14 @@ describe("no file calls a model without a declared way in", () => {
     .sort();
 
   /** Asks the gate before the call: the daily counter, and the organization's month where it is known. */
-  const gated = ["app/api/benchmark/run/route.ts", "app/api/playground/route.ts", "lib/runs/execute.ts"];
-  /** The landing generator keeps its own daily counter and does not ask the organization's ceiling yet. */
-  const notYet = ["app/api/landing/generate/route.ts"];
+  const gated = [
+    "app/api/benchmark/run/route.ts",
+    "app/api/landing/generate/route.ts",
+    "app/api/playground/route.ts",
+    "lib/runs/execute.ts",
+  ];
+  /** Nothing is on this list now; it stays so the next exception has a named place to be declared. */
+  const notYet: string[] = [];
   /** One short call, to prove which provider answers. Not a workspace's work. */
   const diagnostic = ["app/api/ai/check/route.ts", "app/api/model/probe/route.ts"];
   /** Reached only from inside the gate: the judge runs after the stage, and the chain is the call. */

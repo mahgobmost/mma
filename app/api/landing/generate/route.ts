@@ -16,6 +16,7 @@ import { buildLandingPrompt, checkCampaignAgreement, parseSlots, type Campaign }
 import { renderLanding, visibleSlotLabels } from "../../../../lib/landing/render";
 import { assemblePage, briefCacheKey, buildBriefPrompt, mergeAnswer, parseBriefAnswer, validateBrief, type Brief } from "../../../../lib/landing/brief";
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../../lib/ai/limits";
+import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 
 export const dynamic = "force-dynamic";
 
@@ -291,7 +292,9 @@ async function generateFromBrief(
   }
 
   // The allowance is read before the model is asked, so a merchant who is out of quota gets a
-  // sentence instead of a 429 from a provider he never chose.
+  // sentence instead of a 429 from a provider he never chose. Two ceilings: the day's count for this
+  // workspace, and the organization's month. The generator is the biggest spender in the product, so
+  // it is the last place that may skip the budget — it used to be the only one that did.
   const dayStart = new Date();
   dayStart.setUTCHours(0, 0, 0, 0);
   const used = await sb
@@ -299,19 +302,44 @@ async function generateFromBrief(
     .select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId)
     .gte("created_at", dayStart.toISOString());
+  if (used.error) {
+    return NextResponse.json(
+      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
+      { status: 500 },
+    );
+  }
+  const space = await sb.from("workspaces").select("organization_id").eq("id", workspaceId).maybeSingle();
+  const organizationId = String((space.data as { organization_id?: string | null } | null)?.organization_id ?? "");
+  const settings = organizationId
+    ? await sb.from("organization_settings").select("monthly_token_budget,tokens_used").eq("organization_id", organizationId).maybeSingle()
+    : null;
+  if (space.error || settings?.error) {
+    return NextResponse.json(
+      { ok: false, code: "budget_read_failed", message: "مقدرناش نقرا سقف ميزانية المنظمة، فمش هنصرف نداء من غيره." },
+      { status: 500 },
+    );
+  }
+  // The response still reports the same counter it always reported: the day's number and its limit.
   const state = dailyLimitState(used.count ?? 0, DAILY_REQUEST_LIMIT);
-  if (state.exhausted) {
+  const refusal = callRefusal({
+    requestsToday: state.used,
+    budget: (settings?.data as { monthly_token_budget: number | null; tokens_used: number | null } | null) ?? null,
+  });
+  // The day's answer stays exactly what the generator already answered — same code, same status —
+  // and the budget's answer is the one every other route gives.
+  if (refusal?.code === "daily_limit_reached") {
     return NextResponse.json(
       {
         ok: false,
         code: "quota_exhausted",
-        used: state.used,
-        limit: state.limit,
-        message: `الحصة اليومية للمولّد خلصت (${state.used}/${state.limit}). ${QUOTA_MESSAGE}`,
+        used: refusal.used,
+        limit: refusal.limit,
+        message: `الحصة اليومية للمولّد خلصت (${refusal.used}/${refusal.limit}). ${QUOTA_MESSAGE}`,
       },
       { status: 409 },
     );
   }
+  if (refusal) return NextResponse.json({ ok: false, code: refusal.code, message: refusal.message }, { status: REFUSAL_STATUS });
 
   const assembly = assemblePage(brief);
 
