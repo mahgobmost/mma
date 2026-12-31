@@ -362,19 +362,33 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
       if (created.error || !created.data) throw new Error(humanWriteError(created.error ?? { message: "" }));
 
       const id = (created.data as { id: string }).id;
-      const items = await sb.from("purchase_order_items").insert(
-        clean.map((line) => ({
-          purchase_order_id: id,
-          product_id: line.productId,
-          variant_id: line.variantId || null,
-          quantity: Math.max(1, Math.floor(Number(line.quantity))),
-          unit_cost: Number(line.unitCost),
-        })),
-      );
-      if (items.error) {
-        // An order with no lines is a document that says nothing arrived. It is removed rather than kept.
-        await sb.from("purchase_orders").delete().eq("id", id);
-        throw new Error(humanWriteError(items.error));
+      const items = await sb
+        .from("purchase_order_items")
+        .insert(
+          clean.map((line) => ({
+            purchase_order_id: id,
+            product_id: line.productId,
+            variant_id: line.variantId || null,
+            quantity: Math.max(1, Math.floor(Number(line.quantity))),
+            unit_cost: Number(line.unitCost),
+          })),
+        )
+        // Read back: a refused insert answers with no error and no row, and the document would stand
+        // with nothing in it — a purchase order that says the stock arrived and cannot say what.
+        .select("id");
+      const wroteItems = ((items.data ?? []) as unknown[]).length;
+      if (items.error || wroteItems !== clean.length) {
+        // An order with no lines is a document that says nothing arrived. It is removed rather than kept,
+        // and the removal is read back too: a row left behind is worse than a refusal.
+        const removed = await sb.from("purchase_orders").delete().eq("id", id).select("id");
+        if (removed.error || !((removed.data ?? []) as unknown[]).length) {
+          console.error("purchases: order row left behind after its lines failed", { id, wroteItems, wanted: clean.length });
+        }
+        throw new Error(
+          items.error
+            ? humanWriteError(items.error)
+            : `الطلب ماتسجلش: ${wroteItems} من ${clean.length} سطر وصلوا.`,
+        );
       }
       onCreated();
     } catch (caught) {
