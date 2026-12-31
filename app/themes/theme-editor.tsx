@@ -1,0 +1,210 @@
+"use client";
+// app/themes/ThemeEditor.tsx  —  v2, schema-driven
+//
+// Renders EVERY field in theme-schema.json (318 today) instead of a hand-picked
+// subset. Nothing here knows the names of the fields: it walks the schema, groups
+// by `group`, and renders by `type`. A field added to the schema tomorrow shows up
+// without touching this file.
+//
+// Every value is free input: a hex you type, a number you type, a font you type.
+// The input does not cap you. What you type is stored as-is in the draft, and the
+// resolver in lib/theme/tokens.ts is what keeps the store safe: an invalid hex is
+// ignored, a wild number is clamped at render. The field shows a warning so you
+// know before publishing.
+//
+//   <ThemeEditor
+//     presets={presets} order={ORDER} schema={THEME_SCHEMA.layers.schema}
+//     value={{ theme: draftTheme, overrides }} onChange={setDraft}
+//     onSave={saveDraft} onPublish={publish} onUndo={undo}
+//     saving={saving} error={error} previewUrl={`/s/${slug}?preview=1`} />
+
+import { useMemo, useState } from "react";
+import { resolveTheme, contrast, type Theme, type Overrides } from "../../lib/theme/tokens";
+
+type Field = {
+  name: string; _key: string; type: "color" | "number" | "select" | "string" | "boolean";
+  description: string; default?: string | number | boolean;
+  group?: string; options?: { label: string; value: string | number }[];
+  min?: number; max?: number;
+};
+type Props = {
+  presets: Record<string, Theme>;
+  order: string[];
+  schema: Field[];
+  value: { theme: string; overrides: Overrides };
+  onChange: (next: { theme: string; overrides: Overrides }) => void;
+  onSave: () => void | Promise<void>;
+  onPublish: () => void | Promise<void>;
+  onUndo: () => void | Promise<void>;
+  saving?: boolean;
+  error?: string | null;
+  previewUrl?: string;
+};
+
+const HEX = /^#[0-9a-fA-F]{3,8}$/;
+
+export default function ThemeEditor(p: Props) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const base = p.presets[p.value.theme] ?? p.presets[p.order[0]];
+  const resolved = useMemo(() => resolveTheme(base, p.value.overrides), [base, p.value.overrides]);
+
+  const set = (key: string, v: string | number | boolean | undefined) => {
+    const next: Overrides = { ...p.value.overrides };
+    if (v === undefined || v === "" || v === null) delete next[key];
+    else next[key] = typeof v === "boolean" ? String(v) : (v as string | number);
+    p.onChange({ theme: p.value.theme, overrides: next });
+  };
+
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const map = new Map<string, Field[]>();
+    for (const f of p.schema) {
+      if (q && !(`${f.description} ${f.name} ${f._key} ${f.group ?? ""}`.toLowerCase().includes(q))) continue;
+      const g = f.group ?? "عام";
+      if (!map.has(g)) map.set(g, []);
+      map.get(g)!.push(f);
+    }
+    return Array.from(map.entries());
+  }, [p.schema, query]);
+
+  const dirty = Object.keys(p.value.overrides).length;
+
+  const valueOf = (f: Field) => {
+    const v = p.value.overrides[f._key];
+    return v === undefined ? f.default : v;
+  };
+
+  const invalid = (f: Field, v: string | number | boolean | undefined) => {
+    if (v === undefined || v === "") return null;
+    if (f.type === "color") return HEX.test(String(v)) ? null : "مش لون hex صالح — القيمة دي هتتجاهل";
+    if (f.type === "number") {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "مش رقم — هيتجاهل";
+      if (f.min !== undefined && n < f.min) return `أقل من ${f.min} — هيتم ضبطه عند العرض`;
+      if (f.max !== undefined && n > f.max) return `أكبر من ${f.max} — هيتم ضبطه عند العرض`;
+    }
+    return null;
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%", padding: "7px 9px", borderRadius: 7, fontSize: 12,
+    border: "1px solid var(--border-default)", background: "var(--surface-card)",
+    color: "var(--text-primary)", fontFamily: "inherit",
+  };
+
+  const control = (f: Field) => {
+    const v = valueOf(f);
+    const warn = invalid(f, v);
+    const row = (node: React.ReactNode) => (
+      <div style={{ display: "grid", gap: 4 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{f.description}</span>
+          {p.value.overrides[f._key] !== undefined ? (
+            <button type="button" onClick={() => set(f._key, undefined)} title="رجّع للافتراضي"
+              style={{ border: 0, background: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 12 }}>×</button>
+          ) : null}
+        </div>
+        {node}
+        {warn ? <span style={{ fontSize: 10, color: "#b42318" }}>{warn}</span> : null}
+      </div>
+    );
+
+    if (f.type === "color") {
+      return row(
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="color" value={HEX.test(String(v)) ? String(v) : "#000000"} onChange={(e) => set(f._key, e.target.value)}
+            style={{ width: 30, height: 28, padding: 0, border: "1px solid var(--border-default)", borderRadius: 6, background: "transparent" }} />
+          <input value={String(v ?? "")} onChange={(e) => set(f._key, e.target.value)} placeholder="#rrggbb" style={{ ...inputStyle, fontFamily: "monospace" }} />
+          <span title={`التباين مع خلفية الصفحة: ${contrast(String(v), resolved.theme.paper)}:1`}
+            style={{ fontSize: 10, whiteSpace: "nowrap", color: contrast(String(v), resolved.theme.paper) < 4.5 ? "#b42318" : "var(--text-muted)" }}>
+            {contrast(String(v), resolved.theme.paper)}:1
+          </span>
+        </div>
+      );
+    }
+    if (f.type === "number") {
+      return row(
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="number" value={String(v ?? "")} onChange={(e) => set(f._key, e.target.value)} style={inputStyle} />
+          {f.min !== undefined && f.max !== undefined ? (
+            <input type="range" min={f.min} max={f.max} value={Number(v) || f.min}
+              onChange={(e) => set(f._key, e.target.value)} style={{ width: 90 }} />
+          ) : null}
+        </div>
+      );
+    }
+    if (f.type === "boolean") {
+      return row(
+        <input type="checkbox" checked={String(v) === "true"} onChange={(e) => set(f._key, e.target.checked)} />
+      );
+    }
+    if (f.type === "select") {
+      const id = `dl-${f.name}`;
+      return row(
+        <>
+          <input list={id} value={String(v ?? "")} onChange={(e) => set(f._key, e.target.value)} style={inputStyle} />
+          <datalist id={id}>{(f.options ?? []).map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}</datalist>
+        </>
+      );
+    }
+    return row(<input value={String(v ?? "")} onChange={(e) => set(f._key, e.target.value)} style={inputStyle} />);
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 12, direction: "rtl" }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <select value={p.value.theme} onChange={(e) => p.onChange({ theme: e.target.value, overrides: {} })}
+          style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)" }}>
+          {p.order.map((id) => <option key={id} value={id}>{p.presets[id]?.name ?? id}</option>)}
+        </select>
+        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{dirty ? `${dirty} تعديل` : "مفيش تعديلات"}</span>
+        <span style={{ flex: 1 }} />
+        <button type="button" onClick={() => void p.onUndo()} disabled={p.saving} style={btn}>↶ تراجع</button>
+        <button type="button" onClick={() => void p.onSave()} disabled={p.saving} style={btn}>حفظ المسودة</button>
+        <button type="button" onClick={() => void p.onPublish()} disabled={p.saving}
+          style={{ ...btn, border: 0, background: "var(--accent-primary, #00674d)", color: "#fff", fontWeight: 700 }}>نشر</button>
+        {p.previewUrl ? <a href={p.previewUrl} target="_blank" rel="noopener" style={{ ...btn, textDecoration: "none" }}>معاينة ↗</a> : null}
+      </div>
+
+      {p.error ? <div role="alert" style={{ background: "#fdecea", color: "#b42318", padding: "10px 12px", borderRadius: 8, fontSize: 13 }}>{p.error}</div> : null}
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="دوّر في أي حقل — لون، خط، قسم، رقم"
+          style={{ ...inputStyle, padding: "9px 11px" }} />
+        <button type="button" onClick={() => setOpen(Object.fromEntries(groups.map(([g]) => [g, true])))}
+          style={btn}>افتح الكل</button>
+        <button type="button" onClick={() => setOpen({})} style={btn}>اقفل الكل</button>
+      </div>
+
+      <p style={{ margin: 0, fontSize: 11, color: "var(--text-muted)" }}>
+        {p.schema.length} حقل في {groups.length} مجموعة. القيمة اللي تكتبها بتتحفظ زي ما هي؛
+        واللي مش صالح بيتجاهل أو بيتظبط وقت العرض — التحذير بيظهر تحت الحقل قبل النشر.
+      </p>
+
+      {groups.map(([group, fields]) => {
+        const isOpen = open[group] ?? (query.length > 0);
+        return (
+          <section key={group} style={{ border: "1px solid var(--border-hair)", borderRadius: 10, background: "var(--surface-card)" }}>
+            <button type="button" onClick={() => setOpen({ ...open, [group]: !isOpen })}
+              style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
+                       padding: "11px 14px", background: "none", border: 0, cursor: "pointer", font: "inherit", color: "var(--text-primary)" }}>
+              <strong style={{ fontSize: 13 }}>{group}</strong>
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{fields.length} حقل {isOpen ? "▲" : "▼"}</span>
+            </button>
+            {isOpen ? (
+              <div style={{ padding: "2px 14px 14px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>
+                {fields.map((f) => <div key={f._key}>{control(f)}</div>)}
+              </div>
+            ) : null}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+const btn: React.CSSProperties = {
+  padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border-default)",
+  background: "var(--surface-card)", color: "var(--text-primary)", cursor: "pointer", font: "inherit", fontSize: 12,
+};

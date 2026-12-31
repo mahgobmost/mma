@@ -55,7 +55,7 @@ linear-gradient(to left,rgba(58,22,36,.5) 0%,rgba(58,22,36,.14) 48%,rgba(58,22,3
 .st-hero-inner{position:relative;z-index:1;height:100%;max-width:var(--st-max,1180px);margin:0 auto;padding:0 var(--st-gutter,20px);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding-bottom:clamp(28px,5vw,60px);color:#fff}
 .st-hero-media.is-band .st-hero-inner{justify-content:center;padding-bottom:0}
 .st-hero-eyebrow{font-size:11px;letter-spacing:2.6px;text-transform:uppercase;font-weight:700;opacity:.9}
-.st-hero-title{margin:0;font-weight:800;line-height:1.06;letter-spacing:-.8px;font-size:clamp(34px,6vw,64px);max-width:15ch;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.st-hero-title{margin:0;font-weight:800;line-height:1.06;letter-spacing:-.8px;font-size:clamp(24px,5vw,var(--st-h1,64px));max-width:15ch;text-shadow:0 2px 24px rgba(0,0,0,.35)}
 .st-hero-line{margin:0;font-size:clamp(14px,1.6vw,17px);line-height:1.7;max-width:44ch;opacity:.95;text-shadow:0 1px 12px rgba(0,0,0,.45)}
 .st-hero-cta{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 30px;border-radius:var(--st-radius,2px);background:var(--st-accent,#b25c74);color:var(--st-accent-ink,#fff);font-weight:700;font-size:14px;letter-spacing:.6px;text-transform:uppercase;text-decoration:none;border:1px solid rgba(255,255,255,.35);transition:background .2s ease,transform .2s ease}
 .st-hero-cta:hover{background:color-mix(in srgb,var(--st-accent,#b25c74) 78%,#000);transform:translateY(-1px)}

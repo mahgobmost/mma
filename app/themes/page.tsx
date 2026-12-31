@@ -10,6 +10,8 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overrideValue, themeById, type StoreTheme, type ThemeId } from "../../lib/store/themes";
+import ThemeEditor from "./theme-editor";
+import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
 import { humanError } from "@/lib/ui/error-text";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
 // types, and the renderer must never reach the browser bundle.
@@ -33,6 +35,9 @@ export default function ThemesPage() {
   // What the merchant changed on top of the theme. Flat keys, the same shape a file carries, so the
   // export and the form cannot drift apart.
   const [overrides, setOverrides] = useState<Record<string, string | number>>({});
+  // The look that was live before the last switch. Applying a theme repaints a whole shop, so the
+  // screen keeps a way back instead of asking the merchant to remember what it was.
+  const [lastPublished, setLastPublished] = useState<ThemeId | null>(null);
   const [importText, setImportText] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Every store this account can theme. The screen used to take the newest page with a slug, which on
@@ -146,6 +151,10 @@ export default function ThemesPage() {
       setNote("مفيش صفحة متجر على الحساب ده — الثيم بيتلبس على صفحة المتجر، وبتتعمل من البراند برين الأول.");
       return;
     }
+    // Applying a theme is a publish: it repaints every page of a live shop. One question first, and
+    // the previous look is kept for the way back.
+    const nextName = (ALL_THEMES[id] ?? DEFAULT_THEME).name;
+    if (typeof window !== "undefined" && !window.confirm(`تطبيق ثيم «${nextName}» على المتجر المنشور؟ كل صفحة هتتغيّر.`)) return;
     setSaving(id);
     setNote(null);
     // The whole body is read at the moment of saving, not carried from the list: a page edited in
@@ -181,6 +190,7 @@ export default function ThemesPage() {
       setNote(`الثيم مااتحفظش — الصفحة رجّعت «${stored ?? "مفيش"}» بدل «${id}». جرّبي تاني.`);
       return;
     }
+    setLastPublished(((page.theme ?? null) as ThemeId | null) ?? null);
     setPage({ ...page, theme: id });
     setChosen(id);
     setNote(`الثيم بقى ${((ALL_THEMES[id] ?? DEFAULT_THEME) ?? DEFAULT_THEME).name} على صفحة المتجر. افتحيها وشوفيها.`);
@@ -358,39 +368,31 @@ export default function ThemesPage() {
               <strong style={{ fontSize: 15 }}>تخصيص {(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}</strong>
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))", gap: 10 }}>
-              {OVERRIDE_FIELDS.map((field) => {
-                const value = overrides[field.key] ?? overrideValue((ALL_THEMES[chosen] ?? DEFAULT_THEME), field.key);
-                return (
-                  <label key={field.key} style={{ display: "grid", gap: 6, fontSize: 13, minWidth: 0 }}>
-                    {field.label}
-                    {field.kind === "text" ? (
-                      // A font stack is longer than a one-line field: showing its tail made a correct
-                      // value look like a broken one. The field wraps instead.
-                      <textarea
-                        value={String(value)}
-                        onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
-                        rows={2}
-                        dir="ltr"
-                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 12px", fontSize: 13, background: "var(--surface-card)", resize: "vertical" }}
-                      />
-                    ) : (
-                      <input
-                        type={field.kind === "colour" ? "color" : "number"}
-                        value={String(value)}
-                        onChange={(event) => setOverrides((current) => ({ ...current, [field.key]: event.target.value }))}
-                        style={{ minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: field.kind === "colour" ? 4 : "10px 12px", fontSize: 14, height: field.kind === "colour" ? 42 : undefined, background: "var(--surface-card)" }}
-                      />
-                    )}
-                    {field.hint ? <span style={{ fontSize: 11, color: "#9ca3af" }}>{field.hint}</span> : null}
-                  </label>
-                );
-              })}
-            </div>
+            {/* The editor walks the schema, so every colour, type level and layout value the theme
+                can hold is drawn here — the eleven keys this screen used to show were a sample, and a
+                control the merchant cannot see is a value the shop can never change. */}
+            <ThemeEditor
+              presets={ALL_THEMES as unknown as Record<string, import("../../lib/theme/tokens").Theme>}
+              order={THEME_ORDER}
+              schema={THEME_SCHEMA.layers.schema as unknown as Parameters<typeof ThemeEditor>[0]["schema"]}
+              value={{ theme: chosen, overrides }}
+              onChange={(next) => { setChosen(next.theme as ThemeId); setOverrides(next.overrides); }}
+              onSave={saveOverrides}
+              onPublish={saveOverrides}
+              onUndo={() => setOverrides({})}
+              saving={saving !== null}
+              error={null}
+              previewUrl={page?.slug ? `/s/${page.slug}?theme=${chosen}` : undefined}
+            />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" onClick={() => void saveOverrides()} style={{ background: "var(--accent-text)", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 احفظي التخصيص
               </button>
+              {lastPublished ? (
+                <button type="button" onClick={() => void use(lastPublished)} style={{ background: "var(--surface-card)", color: "#b42318", border: "1px solid #f3c6c0", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                  رجّعي {(ALL_THEMES[lastPublished] ?? DEFAULT_THEME).name} — تراجع عن آخر ثيم
+                </button>
+              ) : null}
               <button type="button" onClick={exportTheme} style={{ background: "var(--surface-card)", color: "#111", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 صدّري الثيم كملف
               </button>

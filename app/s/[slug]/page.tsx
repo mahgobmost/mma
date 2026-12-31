@@ -14,6 +14,7 @@ import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
 import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
+import { resolveTheme } from "../../../lib/theme/tokens";
 import { storePage } from "../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
@@ -48,6 +49,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const store = await storePage(slug, preview);
   if (!store) return notFound();
   const { brand, theme } = store;
+  // The published overrides, resolved into every variable the storefront paints with. Until this line
+  // the store read the preset alone, so a colour or a size saved in the theme editor was stored and
+  // never reached a page: the controls moved, the shop did not.
+  const resolved = resolveTheme(theme as unknown as Parameters<typeof resolveTheme>[0], store.body.themeOverrides ?? null);
   const sb = publicReader();
   // The count is read when the shop has one. The column arrives with the inventory migration, and a
   // storefront that names a column the database does not have yet fails whole — which is exactly how the
@@ -116,7 +121,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const contactReady = store.hasContact;
 
   return (
-    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="ltr" lang="en" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
           visitor on a screen reader started the page with no heading at all. */}
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>

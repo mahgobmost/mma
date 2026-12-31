@@ -13,6 +13,7 @@ import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
 import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
+import { resolveTheme } from "../../../../../lib/theme/tokens";
 import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
 import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductImage } from "../../../../../components/store/product-image";
@@ -158,6 +159,9 @@ export default async function ProductPage({
   const description = (row.description ?? "").trim();
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "Shop";
   const theme = applyOverrides(themeById(previewTheme ?? store.body?.theme), store.body?.themeOverrides);
+  // The product page paints from the same resolved variables as the home page: a shopper who follows a
+  // card into a product must not land in another palette.
+  const resolved = resolveTheme(theme as unknown as Parameters<typeof resolveTheme>[0], store.body?.themeOverrides ?? null);
   const shipping = shippingFrom(rates);
   // The two rules the merchant sets once: when delivery becomes free, and what the courier's cash
   // costs. They belong here, because a shopper decides on this page and not at the last step.
@@ -167,7 +171,7 @@ export default async function ProductPage({
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
 
   return (
-    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="ltr" lang="en" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
       <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} />
       <StorePixels pixels={await storePixels(slug)} />

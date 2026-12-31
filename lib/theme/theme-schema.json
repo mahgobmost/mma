@@ -1,0 +1,4775 @@
+{
+  "_source": "نفس الـ٨٢ لون والـ١٩ مستوى، بالشكل اللي توثيق إيزي أوردر بيوصفه: name · type · description · default · group · options · min/max",
+  "_note": "theme_data مسطّح — كل name مفتاح واحد. group للعرض بس (أكورديون) ومش بيتخزن.",
+  "version": 1,
+  "layers": {
+    "themeSettings": {
+      "_note": "الطبقة اللي إيزي أوردر بيسميها Theme settings — الهيدر والفوتر وشريط الإعلان والبالِتة. مش في خريطتي القديمة، ومسجّلة هنا كاملة.",
+      "header": {
+        "logo": {
+          "type": "image",
+          "default": "",
+          "description": "لوجو المتجر"
+        },
+        "links": {
+          "type": "category_multi_select",
+          "description": "لينكات التنقل (فئات بالترتيب)"
+        },
+        "show_search": {
+          "type": "boolean",
+          "default": true,
+          "description": "أيقونة البحث"
+        },
+        "show_cart": {
+          "type": "boolean",
+          "default": true,
+          "description": "أيقونة السلة"
+        }
+      },
+      "announcement": {
+        "type": {
+          "type": "select",
+          "default": "marquee",
+          "options": [
+            {
+              "label": "سطر واحد",
+              "value": "simple"
+            },
+            {
+              "label": "سلايدر",
+              "value": "slider"
+            },
+            {
+              "label": "شريط متحرك",
+              "value": "marquee"
+            }
+          ],
+          "description": "نوع شريط الإعلان — simple / slider / marquee"
+        },
+        "text": {
+          "type": "string",
+          "multiple": true,
+          "default": [
+            "توصيل مجاني",
+            "الدفع عند الاستلام"
+          ],
+          "description": "رسايل الشريط (أكتر من واحدة للسلايدر والماركي)"
+        },
+        "speed": {
+          "type": "number",
+          "default": 34,
+          "min": 10,
+          "max": 90,
+          "description": "سرعة الماركي (ثانية للفة)"
+        }
+      },
+      "footer": {
+        "note": {
+          "type": "string",
+          "default": "",
+          "description": "سطر صغير آخر الفوتر"
+        },
+        "columns": {
+          "type": "object_array",
+          "description": "أعمدة الفوتر",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string",
+              "description": "عنوان العمود"
+            },
+            {
+              "name": "links",
+              "type": "page_multi_select",
+              "description": "لينكات العمود"
+            }
+          ]
+        }
+      },
+      "palette": {
+        "accent": {
+          "type": "color",
+          "default": "#c2185b",
+          "description": "لون البراند — البالِتة الحية تغلب أي افتراضي"
+        }
+      }
+    },
+    "schema": [
+      {
+        "name": "color_page_bg",
+        "_key": "color.page.bg",
+        "type": "color",
+        "description": "خلفية الصفحة — الصفحة المنشورة",
+        "default": "#faf6f2",
+        "group": "الألوان — الصفحة",
+        "_css_var": "--st-page-bg",
+        "_selector": ".st-page background",
+        "_exists_today": true
+      },
+      {
+        "name": "color_page_fg",
+        "_key": "color.page.fg",
+        "type": "color",
+        "description": "نص الصفحة — النص الأساسي",
+        "default": "#2b2326",
+        "group": "الألوان — الصفحة",
+        "_css_var": "--st-page-fg",
+        "_selector": ".st-page color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_page_muted",
+        "_key": "color.page.muted",
+        "type": "color",
+        "description": "نص ثانوي — الوصف والعدّادات",
+        "default": "#7b6d72",
+        "group": "الألوان — الصفحة",
+        "_css_var": "--st-page-muted",
+        "_selector": "var(--st-muted)",
+        "_exists_today": true
+      },
+      {
+        "name": "color_page_border",
+        "_key": "color.page.border",
+        "type": "color",
+        "description": "الفواصل — حدود الكروت والفواصل",
+        "default": "#f2dde3",
+        "group": "الألوان — الصفحة",
+        "_css_var": "--st-page-border",
+        "_selector": "var(--st-line)",
+        "_exists_today": true
+      },
+      {
+        "name": "color_header_bg",
+        "_key": "color.header.bg",
+        "type": "color",
+        "description": "خلفية الهيدر — الشريط العلوي",
+        "default": "#fefbf8",
+        "group": "الألوان — الهيدر",
+        "_css_var": "--st-header-bg",
+        "_selector": ".st-header background",
+        "_exists_today": true
+      },
+      {
+        "name": "color_header_fg",
+        "_key": "color.header.fg",
+        "type": "color",
+        "description": "نص الهيدر — اسم المتجر واللينكات",
+        "default": "#2b2326",
+        "group": "الألوان — الهيدر",
+        "_css_var": "--st-header-fg",
+        "_selector": ".st-brand/.st-nav a color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_header_icon",
+        "_key": "color.header.icon",
+        "type": "color",
+        "description": "أيقونات الهيدر — السلة والبحث والقائمة",
+        "default": "#2b2326",
+        "group": "الألوان — الهيدر",
+        "_css_var": "--st-header-icon",
+        "_selector": ".st-icon color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_header_border",
+        "_key": "color.header.border",
+        "type": "color",
+        "description": "حد الهيدر عند التثبيت — الحد اللي بيظهر عند السكرول",
+        "default": "#f2dde3",
+        "group": "الألوان — الهيدر",
+        "_css_var": "--st-header-border",
+        "_selector": ".st-header.is-stuck border-bottom-color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_header_scrim",
+        "_key": "color.header.scrim",
+        "type": "color",
+        "description": "تعتيم قائمة الموبايل — الطبقة ورا القائمة",
+        "default": "#0b0f14",
+        "group": "الألوان — الهيدر",
+        "_css_var": "--st-header-scrim",
+        "_selector": ".st-scrim — مثبّت #0b0f1466",
+        "_exists_today": false
+      },
+      {
+        "name": "color_nav_fg",
+        "_key": "color.nav.fg",
+        "type": "color",
+        "description": "لينكات الناف بار — لينكات التنقل",
+        "default": "#2b2326",
+        "group": "الألوان — التنقل",
+        "_css_var": "--st-nav-fg",
+        "_selector": ".st-nav a color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_nav_hover",
+        "_key": "color.nav.hover",
+        "type": "color",
+        "description": "لينك عند المرور — hover",
+        "default": "#c2185b",
+        "group": "الألوان — التنقل",
+        "_css_var": "--st-nav-hover",
+        "_selector": ".st-nav a:hover color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_announce_bg",
+        "_key": "color.announce.bg",
+        "type": "color",
+        "description": "خلفية شريط الإعلان — الشريط العلوي",
+        "default": "#c2185b",
+        "group": "الألوان — شريط الإعلان",
+        "_css_var": "--st-announce-bg",
+        "_selector": ".st-ann / .st-marquee inline",
+        "_exists_today": true
+      },
+      {
+        "name": "color_announce_fg",
+        "_key": "color.announce.fg",
+        "type": "color",
+        "description": "نص شريط الإعلان — كلام الشريط",
+        "default": "#ffffff",
+        "group": "الألوان — شريط الإعلان",
+        "_css_var": "--st-announce-fg",
+        "_selector": ".st-ann color — مثبّت #fff",
+        "_exists_today": true
+      },
+      {
+        "name": "color_hero_bg",
+        "_key": "color.hero.bg",
+        "type": "color",
+        "description": "خلفية الهيرو — أول شاشة",
+        "default": "#faf6f2",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-bg",
+        "_selector": ".st-hero",
+        "_exists_today": true
+      },
+      {
+        "name": "color_hero_title",
+        "_key": "color.hero.title",
+        "type": "color",
+        "description": "عنوان الهيرو — العنوان الكبير",
+        "default": "#2b2326",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-title",
+        "_selector": ".st-hero-title",
+        "_exists_today": true
+      },
+      {
+        "name": "color_hero_body",
+        "_key": "color.hero.body",
+        "type": "color",
+        "description": "وصف الهيرو — السطر تحت العنوان",
+        "default": "#7b6d72",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-body",
+        "_selector": ".st-hero-line",
+        "_exists_today": true
+      },
+      {
+        "name": "color_hero_cta_bg",
+        "_key": "color.hero.cta.bg",
+        "type": "color",
+        "description": "زرار الهيرو — الزرار الرئيسي",
+        "default": "#c2185b",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-cta-bg",
+        "_selector": ".st-hero-cta background",
+        "_exists_today": true
+      },
+      {
+        "name": "color_hero_cta_fg",
+        "_key": "color.hero.cta.fg",
+        "type": "color",
+        "description": "نص زرار الهيرو — كلام الزرار",
+        "default": "#ffffff",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-cta-fg",
+        "_selector": ".st-hero-cta color",
+        "_exists_today": true
+      },
+      {
+        "name": "color_hero_cta_hover",
+        "_key": "color.hero.cta.hover",
+        "type": "color",
+        "description": "زرار الهيرو hover — خلفية hover",
+        "default": "#9c1350",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-cta-hover",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_hero_overlay",
+        "_key": "color.hero.overlay",
+        "type": "color",
+        "description": "تراكب الصورة — الطبقة تحت النص",
+        "default": "#2b2326",
+        "group": "الألوان — الهيرو",
+        "_css_var": "--st-hero-overlay",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_bg",
+        "_key": "color.card.bg",
+        "type": "color",
+        "description": "خلفية الكارت — كارت المنتج",
+        "default": "#fefbf8",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-bg",
+        "_selector": ".st-card/.st-tile",
+        "_exists_today": true
+      },
+      {
+        "name": "color_card_media",
+        "_key": "color.card.media",
+        "type": "color",
+        "description": "خلفية صورة المنتج — المستطيل ورا الصورة",
+        "default": "#fdf2f5",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-media",
+        "_selector": ".st-tile-media — var(--st-soft) مش موجودة",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_title",
+        "_key": "color.card.title",
+        "type": "color",
+        "description": "اسم المنتج — اسم المنتج في الكارت",
+        "default": "#151515",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-title",
+        "_selector": ".st-tile-name — مثبّت #151515",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_sub",
+        "_key": "color.card.sub",
+        "type": "color",
+        "description": "وصف الكارت — السطر الصغير",
+        "default": "#8a8a8a",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-sub",
+        "_selector": ".st-tile-sub — مثبّت",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_price",
+        "_key": "color.card.price",
+        "type": "color",
+        "description": "السعر — السعر الحالي",
+        "default": "#151515",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-price",
+        "_selector": ".st-tile-price/.st-price-now — مثبّت",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_priceWas",
+        "_key": "color.card.priceWas",
+        "type": "color",
+        "description": "السعر المشطوب — قبل الخصم",
+        "default": "#7b6d72",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-priceWas",
+        "_selector": ".st-price-was",
+        "_exists_today": true
+      },
+      {
+        "name": "color_card_border",
+        "_key": "color.card.border",
+        "type": "color",
+        "description": "حد الكارت — الإطار",
+        "default": "#f2dde3",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-border",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_hoverBorder",
+        "_key": "color.card.hoverBorder",
+        "type": "color",
+        "description": "حد الكارت hover — الإطار عند المرور",
+        "default": "#c2185b",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-hoverBorder",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_quickAdd_bg",
+        "_key": "color.card.quickAdd.bg",
+        "type": "color",
+        "description": "الإضافة السريعة — الزرار على الصورة",
+        "default": "#ffffff",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-quickAdd-bg",
+        "_selector": ".st-quickadd — مثبّت #fff",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_quickAdd_fg",
+        "_key": "color.card.quickAdd.fg",
+        "type": "color",
+        "description": "نص الإضافة السريعة — كلام الزرار",
+        "default": "#151515",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-quickAdd-fg",
+        "_selector": ".st-quickadd color — مثبّت #151515",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_quickAdd_hover",
+        "_key": "color.card.quickAdd.hover",
+        "type": "color",
+        "description": "الإضافة السريعة hover — خلفية hover",
+        "default": "#f2f2f2",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-quickAdd-hover",
+        "_selector": ".st-quickadd:hover — مثبّت",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_rating",
+        "_key": "color.card.rating",
+        "type": "color",
+        "description": "نجوم التقييم — النجمة والرقم",
+        "default": "#151515",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-rating",
+        "_selector": ".st-tile-rating-value — مثبّت",
+        "_exists_today": false
+      },
+      {
+        "name": "color_card_ratingMuted",
+        "_key": "color.card.ratingMuted",
+        "type": "color",
+        "description": "عدد التقييمات — الرقم الخافت",
+        "default": "#8a8a8a",
+        "group": "الألوان — كارت المنتج",
+        "_css_var": "--st-card-ratingMuted",
+        "_selector": ".st-tile-rating-count — مثبّت",
+        "_exists_today": false
+      },
+      {
+        "name": "color_badge_bg",
+        "_key": "color.badge.bg",
+        "type": "color",
+        "description": "شارة الخصم — خلفية الشارة",
+        "default": "#c2185b",
+        "group": "الألوان — الشارات",
+        "_css_var": "--st-badge-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_badge_fg",
+        "_key": "color.badge.fg",
+        "type": "color",
+        "description": "نص شارة الخصم — كلام الشارة",
+        "default": "#ffffff",
+        "group": "الألوان — الشارات",
+        "_css_var": "--st-badge-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_bg",
+        "_key": "color.product.bg",
+        "type": "color",
+        "description": "خلفية صفحة المنتج — PDP",
+        "default": "#faf6f2",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-bg",
+        "_selector": "/p/<id> — ٠ متغيّر ثيم",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_title",
+        "_key": "color.product.title",
+        "type": "color",
+        "description": "عنوان المنتج — اسم المنتج",
+        "default": "#2b2326",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-title",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_price",
+        "_key": "color.product.price",
+        "type": "color",
+        "description": "سعر المنتج — السعر",
+        "default": "#2b2326",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-price",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_body",
+        "_key": "color.product.body",
+        "type": "color",
+        "description": "وصف المنتج — الوصف",
+        "default": "#7b6d72",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-body",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_buy_bg",
+        "_key": "color.product.buy.bg",
+        "type": "color",
+        "description": "زرار الشراء — «اطلب دلوقتي»",
+        "default": "#c2185b",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-buy-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_buy_fg",
+        "_key": "color.product.buy.fg",
+        "type": "color",
+        "description": "نص زرار الشراء — كلام الزرار",
+        "default": "#ffffff",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-buy-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_buy_hover",
+        "_key": "color.product.buy.hover",
+        "type": "color",
+        "description": "زرار الشراء hover — خلفية hover",
+        "default": "#9c1350",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-buy-hover",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_opt_bg",
+        "_key": "color.product.opt.bg",
+        "type": "color",
+        "description": "خيار غير محدد — مقاس/لون",
+        "default": "#fefbf8",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-opt-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_opt_fg",
+        "_key": "color.product.opt.fg",
+        "type": "color",
+        "description": "نص الخيار — كلام الخيار",
+        "default": "#2b2326",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-opt-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_opt_border",
+        "_key": "color.product.opt.border",
+        "type": "color",
+        "description": "حد الخيار — الإطار",
+        "default": "#f2dde3",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-opt-border",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_opt_selBg",
+        "_key": "color.product.opt.selBg",
+        "type": "color",
+        "description": "خيار محدد — الخلفية المختارة",
+        "default": "#c2185b",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-opt-selBg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_product_opt_selFg",
+        "_key": "color.product.opt.selFg",
+        "type": "color",
+        "description": "نص الخيار المحدد — كلام المختار",
+        "default": "#ffffff",
+        "group": "الألوان — صفحة المنتج",
+        "_css_var": "--st-product-opt-selFg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_cart_bg",
+        "_key": "color.cart.bg",
+        "type": "color",
+        "description": "خلفية السلة — السلة",
+        "default": "#faf6f2",
+        "group": "الألوان — السلة",
+        "_css_var": "--st-cart-bg",
+        "_selector": "/cart",
+        "_exists_today": false
+      },
+      {
+        "name": "color_cart_row",
+        "_key": "color.cart.row",
+        "type": "color",
+        "description": "صف المنتج — خلفية الصف",
+        "default": "#fefbf8",
+        "group": "الألوان — السلة",
+        "_css_var": "--st-cart-row",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_cart_total",
+        "_key": "color.cart.total",
+        "type": "color",
+        "description": "الإجمالي — رقم الإجمالي",
+        "default": "#2b2326",
+        "group": "الألوان — السلة",
+        "_css_var": "--st-cart-total",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_cart_checkout_bg",
+        "_key": "color.cart.checkout.bg",
+        "type": "color",
+        "description": "زرار الإتمام — «أكمل الطلب»",
+        "default": "#c2185b",
+        "group": "الألوان — السلة",
+        "_css_var": "--st-cart-checkout-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_cart_checkout_fg",
+        "_key": "color.cart.checkout.fg",
+        "type": "color",
+        "description": "نص زرار الإتمام — كلام الزرار",
+        "default": "#ffffff",
+        "group": "الألوان — السلة",
+        "_css_var": "--st-cart-checkout-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_primary_bg",
+        "_key": "color.button.primary.bg",
+        "type": "color",
+        "description": "الزرار الأساسي — كل زرار أساسي",
+        "default": "#c2185b",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-primary-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_primary_fg",
+        "_key": "color.button.primary.fg",
+        "type": "color",
+        "description": "نص الزرار الأساسي — كلام الزرار",
+        "default": "#ffffff",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-primary-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_secondary_bg",
+        "_key": "color.button.secondary.bg",
+        "type": "color",
+        "description": "الزرار الثانوي — الزرار الثاني",
+        "default": "#fefbf8",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-secondary-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_secondary_fg",
+        "_key": "color.button.secondary.fg",
+        "type": "color",
+        "description": "نص الزرار الثانوي — كلام الزرار",
+        "default": "#2b2326",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-secondary-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_secondary_border",
+        "_key": "color.button.secondary.border",
+        "type": "color",
+        "description": "حد الزرار الثانوي — الإطار",
+        "default": "#f2dde3",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-secondary-border",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_disabled_bg",
+        "_key": "color.button.disabled.bg",
+        "type": "color",
+        "description": "الزرار المعطّل — مقفول",
+        "default": "#f2dde3",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-disabled-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_button_disabled_fg",
+        "_key": "color.button.disabled.fg",
+        "type": "color",
+        "description": "نص الزرار المعطّل — كلام المقفول",
+        "default": "#a8a29e",
+        "group": "الألوان — الأزرار",
+        "_css_var": "--st-button-disabled-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_field_bg",
+        "_key": "color.field.bg",
+        "type": "color",
+        "description": "خلفية الحقل — الإنبوت",
+        "default": "#fefbf8",
+        "group": "الألوان — الحقول",
+        "_css_var": "--st-field-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_field_fg",
+        "_key": "color.field.fg",
+        "type": "color",
+        "description": "نص الحقل — اللي بيتكتب",
+        "default": "#2b2326",
+        "group": "الألوان — الحقول",
+        "_css_var": "--st-field-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_field_border",
+        "_key": "color.field.border",
+        "type": "color",
+        "description": "حد الحقل — الإطار",
+        "default": "#f2dde3",
+        "group": "الألوان — الحقول",
+        "_css_var": "--st-field-border",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_field_focus",
+        "_key": "color.field.focus",
+        "type": "color",
+        "description": "حد الحقل عند التركيز — focus",
+        "default": "#c2185b",
+        "group": "الألوان — الحقول",
+        "_css_var": "--st-field-focus",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_field_error",
+        "_key": "color.field.error",
+        "type": "color",
+        "description": "حد الحقل الغلط — خطأ",
+        "default": "#b42318",
+        "group": "الألوان — الحقول",
+        "_css_var": "--st-field-error",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_field_placeholder",
+        "_key": "color.field.placeholder",
+        "type": "color",
+        "description": "النص الإرشادي — «الاسم»",
+        "default": "#7b6d72",
+        "group": "الألوان — الحقول",
+        "_css_var": "--st-field-placeholder",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_footer_bg",
+        "_key": "color.footer.bg",
+        "type": "color",
+        "description": "خلفية الفوتر — آخر الصفحة",
+        "default": "#fefbf8",
+        "group": "الألوان — الفوتر",
+        "_css_var": "--st-footer-bg",
+        "_selector": ".st-footer",
+        "_exists_today": true
+      },
+      {
+        "name": "color_footer_fg",
+        "_key": "color.footer.fg",
+        "type": "color",
+        "description": "نص الفوتر — الكلام واللينكات",
+        "default": "#2b2326",
+        "group": "الألوان — الفوتر",
+        "_css_var": "--st-footer-fg",
+        "_selector": ".st-footer-col a",
+        "_exists_today": true
+      },
+      {
+        "name": "color_footer_heading",
+        "_key": "color.footer.heading",
+        "type": "color",
+        "description": "عناوين الفوتر — «SHOP» و«HELP»",
+        "default": "#7b6d72",
+        "group": "الألوان — الفوتر",
+        "_css_var": "--st-footer-heading",
+        "_selector": ".st-footer-col h4",
+        "_exists_today": true
+      },
+      {
+        "name": "color_footer_linkHover",
+        "_key": "color.footer.linkHover",
+        "type": "color",
+        "description": "لينك الفوتر hover — hover",
+        "default": "#c2185b",
+        "group": "الألوان — الفوتر",
+        "_css_var": "--st-footer-linkHover",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_footer_border",
+        "_key": "color.footer.border",
+        "type": "color",
+        "description": "حد الفوتر — الخط الفاصل",
+        "default": "#f2dde3",
+        "group": "الألوان — الفوتر",
+        "_css_var": "--st-footer-border",
+        "_selector": ".st-footer border-top",
+        "_exists_today": true
+      },
+      {
+        "name": "color_alert_success_bg",
+        "_key": "color.alert.success.bg",
+        "type": "color",
+        "description": "خلفية النجاح — «تم الطلب»",
+        "default": "#e9f5f0",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-success-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_success_fg",
+        "_key": "color.alert.success.fg",
+        "type": "color",
+        "description": "نص النجاح — الكلام",
+        "default": "#1a7f4b",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-success-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_error_bg",
+        "_key": "color.alert.error.bg",
+        "type": "color",
+        "description": "خلفية الخطأ — خطأ",
+        "default": "#fdecea",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-error-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_error_fg",
+        "_key": "color.alert.error.fg",
+        "type": "color",
+        "description": "نص الخطأ — الكلام",
+        "default": "#b42318",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-error-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_warn_bg",
+        "_key": "color.alert.warn.bg",
+        "type": "color",
+        "description": "خلفية التحذير — تنبيه",
+        "default": "#fdf3e6",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-warn-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_warn_fg",
+        "_key": "color.alert.warn.fg",
+        "type": "color",
+        "description": "نص التحذير — الكلام",
+        "default": "#b25e09",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-warn-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_info_bg",
+        "_key": "color.alert.info.bg",
+        "type": "color",
+        "description": "خلفية المعلومة — معلومة",
+        "default": "#eef4fd",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-info-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_alert_info_fg",
+        "_key": "color.alert.info.fg",
+        "type": "color",
+        "description": "نص المعلومة — الكلام",
+        "default": "#175cd3",
+        "group": "الألوان — التنبيهات",
+        "_css_var": "--st-alert-info-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_state_empty_bg",
+        "_key": "color.state.empty.bg",
+        "type": "color",
+        "description": "الحالة الفاضية — «مفيش منتجات»",
+        "default": "#fdf2f5",
+        "group": "الألوان — الحالات",
+        "_css_var": "--st-state-empty-bg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_state_empty_fg",
+        "_key": "color.state.empty.fg",
+        "type": "color",
+        "description": "نص الحالة الفاضية — الكلام",
+        "default": "#7b6d72",
+        "group": "الألوان — الحالات",
+        "_css_var": "--st-state-empty-fg",
+        "_selector": "(جديد)",
+        "_exists_today": false
+      },
+      {
+        "name": "color_state_skeleton_bg",
+        "_key": "color.state.skeleton.bg",
+        "type": "color",
+        "description": "السكلتون — قبل التحميل",
+        "default": "#eeeeee",
+        "group": "الألوان — الحالات",
+        "_css_var": "--st-state-skeleton-bg",
+        "_selector": "السكلتون — مثبّت #eee",
+        "_exists_today": false
+      },
+      {
+        "name": "color_state_skeleton_shine",
+        "_key": "color.state.skeleton.shine",
+        "type": "color",
+        "description": "لمعة السكلتون — اللمعة",
+        "default": "#f5f5f5",
+        "group": "الألوان — الحالات",
+        "_css_var": "--st-state-skeleton-shine",
+        "_selector": "السكلتون — مثبّت",
+        "_exists_today": false
+      },
+      {
+        "name": "scheme_1_background",
+        "_key": "scheme.scheme-1.background",
+        "type": "color",
+        "description": "مجموعة الأساسي — خلفية",
+        "default": "#faf6f2",
+        "group": "مجموعات الألوان — الأساسي",
+        "_css_var": "--st-scheme-1-background"
+      },
+      {
+        "name": "scheme_1_text",
+        "_key": "scheme.scheme-1.text",
+        "type": "color",
+        "description": "مجموعة الأساسي — نص",
+        "default": "#2b2326",
+        "group": "مجموعات الألوان — الأساسي",
+        "_css_var": "--st-scheme-1-text"
+      },
+      {
+        "name": "scheme_1_buttonBg",
+        "_key": "scheme.scheme-1.buttonBg",
+        "type": "color",
+        "description": "مجموعة الأساسي — خلفية الزرار",
+        "default": "#c2185b",
+        "group": "مجموعات الألوان — الأساسي",
+        "_css_var": "--st-scheme-1-buttonBg"
+      },
+      {
+        "name": "scheme_1_buttonText",
+        "_key": "scheme.scheme-1.buttonText",
+        "type": "color",
+        "description": "مجموعة الأساسي — نص الزرار",
+        "default": "#ffffff",
+        "group": "مجموعات الألوان — الأساسي",
+        "_css_var": "--st-scheme-1-buttonText"
+      },
+      {
+        "name": "scheme_1_secondaryBg",
+        "_key": "scheme.scheme-1.secondaryBg",
+        "type": "color",
+        "description": "مجموعة الأساسي — خلفية ثانوية",
+        "default": "#fefbf8",
+        "group": "مجموعات الألوان — الأساسي",
+        "_css_var": "--st-scheme-1-secondaryBg"
+      },
+      {
+        "name": "scheme_1_secondaryText",
+        "_key": "scheme.scheme-1.secondaryText",
+        "type": "color",
+        "description": "مجموعة الأساسي — نص ثانوي",
+        "default": "#2b2326",
+        "group": "مجموعات الألوان — الأساسي",
+        "_css_var": "--st-scheme-1-secondaryText"
+      },
+      {
+        "name": "scheme_2_background",
+        "_key": "scheme.scheme-2.background",
+        "type": "color",
+        "description": "مجموعة معاكس — خلفية",
+        "default": "#2b2326",
+        "group": "مجموعات الألوان — معاكس",
+        "_css_var": "--st-scheme-2-background"
+      },
+      {
+        "name": "scheme_2_text",
+        "_key": "scheme.scheme-2.text",
+        "type": "color",
+        "description": "مجموعة معاكس — نص",
+        "default": "#faf6f2",
+        "group": "مجموعات الألوان — معاكس",
+        "_css_var": "--st-scheme-2-text"
+      },
+      {
+        "name": "scheme_2_buttonBg",
+        "_key": "scheme.scheme-2.buttonBg",
+        "type": "color",
+        "description": "مجموعة معاكس — خلفية الزرار",
+        "default": "#faf6f2",
+        "group": "مجموعات الألوان — معاكس",
+        "_css_var": "--st-scheme-2-buttonBg"
+      },
+      {
+        "name": "scheme_2_buttonText",
+        "_key": "scheme.scheme-2.buttonText",
+        "type": "color",
+        "description": "مجموعة معاكس — نص الزرار",
+        "default": "#2b2326",
+        "group": "مجموعات الألوان — معاكس",
+        "_css_var": "--st-scheme-2-buttonText"
+      },
+      {
+        "name": "scheme_2_secondaryBg",
+        "_key": "scheme.scheme-2.secondaryBg",
+        "type": "color",
+        "description": "مجموعة معاكس — خلفية ثانوية",
+        "default": "#3a3336",
+        "group": "مجموعات الألوان — معاكس",
+        "_css_var": "--st-scheme-2-secondaryBg"
+      },
+      {
+        "name": "scheme_2_secondaryText",
+        "_key": "scheme.scheme-2.secondaryText",
+        "type": "color",
+        "description": "مجموعة معاكس — نص ثانوي",
+        "default": "#faf6f2",
+        "group": "مجموعات الألوان — معاكس",
+        "_css_var": "--st-scheme-2-secondaryText"
+      },
+      {
+        "name": "scheme_3_background",
+        "_key": "scheme.scheme-3.background",
+        "type": "color",
+        "description": "مجموعة ناعم — خلفية",
+        "default": "#fdf2f5",
+        "group": "مجموعات الألوان — ناعم",
+        "_css_var": "--st-scheme-3-background"
+      },
+      {
+        "name": "scheme_3_text",
+        "_key": "scheme.scheme-3.text",
+        "type": "color",
+        "description": "مجموعة ناعم — نص",
+        "default": "#2b2326",
+        "group": "مجموعات الألوان — ناعم",
+        "_css_var": "--st-scheme-3-text"
+      },
+      {
+        "name": "scheme_3_buttonBg",
+        "_key": "scheme.scheme-3.buttonBg",
+        "type": "color",
+        "description": "مجموعة ناعم — خلفية الزرار",
+        "default": "#c2185b",
+        "group": "مجموعات الألوان — ناعم",
+        "_css_var": "--st-scheme-3-buttonBg"
+      },
+      {
+        "name": "scheme_3_buttonText",
+        "_key": "scheme.scheme-3.buttonText",
+        "type": "color",
+        "description": "مجموعة ناعم — نص الزرار",
+        "default": "#ffffff",
+        "group": "مجموعات الألوان — ناعم",
+        "_css_var": "--st-scheme-3-buttonText"
+      },
+      {
+        "name": "scheme_3_secondaryBg",
+        "_key": "scheme.scheme-3.secondaryBg",
+        "type": "color",
+        "description": "مجموعة ناعم — خلفية ثانوية",
+        "default": "#fefbf8",
+        "group": "مجموعات الألوان — ناعم",
+        "_css_var": "--st-scheme-3-secondaryBg"
+      },
+      {
+        "name": "scheme_3_secondaryText",
+        "_key": "scheme.scheme-3.secondaryText",
+        "type": "color",
+        "description": "مجموعة ناعم — نص ثانوي",
+        "default": "#2b2326",
+        "group": "مجموعات الألوان — ناعم",
+        "_css_var": "--st-scheme-3-secondaryText"
+      },
+      {
+        "name": "scheme_4_background",
+        "_key": "scheme.scheme-4.background",
+        "type": "color",
+        "description": "مجموعة أكسنت — خلفية",
+        "default": "#c2185b",
+        "group": "مجموعات الألوان — أكسنت",
+        "_css_var": "--st-scheme-4-background"
+      },
+      {
+        "name": "scheme_4_text",
+        "_key": "scheme.scheme-4.text",
+        "type": "color",
+        "description": "مجموعة أكسنت — نص",
+        "default": "#ffffff",
+        "group": "مجموعات الألوان — أكسنت",
+        "_css_var": "--st-scheme-4-text"
+      },
+      {
+        "name": "scheme_4_buttonBg",
+        "_key": "scheme.scheme-4.buttonBg",
+        "type": "color",
+        "description": "مجموعة أكسنت — خلفية الزرار",
+        "default": "#ffffff",
+        "group": "مجموعات الألوان — أكسنت",
+        "_css_var": "--st-scheme-4-buttonBg"
+      },
+      {
+        "name": "scheme_4_buttonText",
+        "_key": "scheme.scheme-4.buttonText",
+        "type": "color",
+        "description": "مجموعة أكسنت — نص الزرار",
+        "default": "#c2185b",
+        "group": "مجموعات الألوان — أكسنت",
+        "_css_var": "--st-scheme-4-buttonText"
+      },
+      {
+        "name": "scheme_4_secondaryBg",
+        "_key": "scheme.scheme-4.secondaryBg",
+        "type": "color",
+        "description": "مجموعة أكسنت — خلفية ثانوية",
+        "default": "#a8134d",
+        "group": "مجموعات الألوان — أكسنت",
+        "_css_var": "--st-scheme-4-secondaryBg"
+      },
+      {
+        "name": "scheme_4_secondaryText",
+        "_key": "scheme.scheme-4.secondaryText",
+        "type": "color",
+        "description": "مجموعة أكسنت — نص ثانوي",
+        "default": "#ffffff",
+        "group": "مجموعات الألوان — أكسنت",
+        "_css_var": "--st-scheme-4-secondaryText"
+      },
+      {
+        "name": "type_h1_family",
+        "_key": "type.h1.family",
+        "type": "select",
+        "description": "العنوان الرئيسي — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_size_desktop",
+        "_key": "type.h1.sizeDesktop",
+        "type": "number",
+        "description": "العنوان الرئيسي — الحجم على الديسكتوب (px)",
+        "default": 128,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_size_mobile",
+        "_key": "type.h1.sizeMobile",
+        "type": "number",
+        "description": "العنوان الرئيسي — الحجم على الموبايل (px)",
+        "default": 64,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_weight",
+        "_key": "type.h1.weight",
+        "type": "select",
+        "description": "العنوان الرئيسي — الوزن",
+        "default": 400,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_letter_spacing",
+        "_key": "type.h1.letterSpacing",
+        "type": "string",
+        "description": "العنوان الرئيسي — تباعد الحروف (px أو em)",
+        "default": "-0.04em",
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_line_height",
+        "_key": "type.h1.lineHeight",
+        "type": "number",
+        "description": "العنوان الرئيسي — ارتفاع السطر",
+        "default": 0.96,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_transform",
+        "_key": "type.h1.transform",
+        "type": "select",
+        "description": "العنوان الرئيسي — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h1_style",
+        "_key": "type.h1.style",
+        "type": "select",
+        "description": "العنوان الرئيسي — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — h1"
+      },
+      {
+        "name": "type_h2_family",
+        "_key": "type.h2.family",
+        "type": "select",
+        "description": "عنوان قسم — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_size_desktop",
+        "_key": "type.h2.sizeDesktop",
+        "type": "number",
+        "description": "عنوان قسم — الحجم على الديسكتوب (px)",
+        "default": 36,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_size_mobile",
+        "_key": "type.h2.sizeMobile",
+        "type": "number",
+        "description": "عنوان قسم — الحجم على الموبايل (px)",
+        "default": 30,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_weight",
+        "_key": "type.h2.weight",
+        "type": "select",
+        "description": "عنوان قسم — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_letter_spacing",
+        "_key": "type.h2.letterSpacing",
+        "type": "string",
+        "description": "عنوان قسم — تباعد الحروف (px أو em)",
+        "default": "-0.02em",
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_line_height",
+        "_key": "type.h2.lineHeight",
+        "type": "number",
+        "description": "عنوان قسم — ارتفاع السطر",
+        "default": 1.15,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_transform",
+        "_key": "type.h2.transform",
+        "type": "select",
+        "description": "عنوان قسم — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h2_style",
+        "_key": "type.h2.style",
+        "type": "select",
+        "description": "عنوان قسم — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — h2"
+      },
+      {
+        "name": "type_h3_family",
+        "_key": "type.h3.family",
+        "type": "select",
+        "description": "عنوان فرعي — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_size_desktop",
+        "_key": "type.h3.sizeDesktop",
+        "type": "number",
+        "description": "عنوان فرعي — الحجم على الديسكتوب (px)",
+        "default": 28,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_size_mobile",
+        "_key": "type.h3.sizeMobile",
+        "type": "number",
+        "description": "عنوان فرعي — الحجم على الموبايل (px)",
+        "default": 24,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_weight",
+        "_key": "type.h3.weight",
+        "type": "select",
+        "description": "عنوان فرعي — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_letter_spacing",
+        "_key": "type.h3.letterSpacing",
+        "type": "string",
+        "description": "عنوان فرعي — تباعد الحروف (px أو em)",
+        "default": "-0.01em",
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_line_height",
+        "_key": "type.h3.lineHeight",
+        "type": "number",
+        "description": "عنوان فرعي — ارتفاع السطر",
+        "default": 1.2,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_transform",
+        "_key": "type.h3.transform",
+        "type": "select",
+        "description": "عنوان فرعي — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h3_style",
+        "_key": "type.h3.style",
+        "type": "select",
+        "description": "عنوان فرعي — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — h3"
+      },
+      {
+        "name": "type_h4_family",
+        "_key": "type.h4.family",
+        "type": "select",
+        "description": "عنوان صغير — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_size_desktop",
+        "_key": "type.h4.sizeDesktop",
+        "type": "number",
+        "description": "عنوان صغير — الحجم على الديسكتوب (px)",
+        "default": 22,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_size_mobile",
+        "_key": "type.h4.sizeMobile",
+        "type": "number",
+        "description": "عنوان صغير — الحجم على الموبايل (px)",
+        "default": 21,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_weight",
+        "_key": "type.h4.weight",
+        "type": "select",
+        "description": "عنوان صغير — الوزن",
+        "default": 600,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_letter_spacing",
+        "_key": "type.h4.letterSpacing",
+        "type": "string",
+        "description": "عنوان صغير — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_line_height",
+        "_key": "type.h4.lineHeight",
+        "type": "number",
+        "description": "عنوان صغير — ارتفاع السطر",
+        "default": 1.28,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_transform",
+        "_key": "type.h4.transform",
+        "type": "select",
+        "description": "عنوان صغير — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h4_style",
+        "_key": "type.h4.style",
+        "type": "select",
+        "description": "عنوان صغير — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — h4"
+      },
+      {
+        "name": "type_h5_family",
+        "_key": "type.h5.family",
+        "type": "select",
+        "description": "عنوان أصغر — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_size_desktop",
+        "_key": "type.h5.sizeDesktop",
+        "type": "number",
+        "description": "عنوان أصغر — الحجم على الديسكتوب (px)",
+        "default": 18,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_size_mobile",
+        "_key": "type.h5.sizeMobile",
+        "type": "number",
+        "description": "عنوان أصغر — الحجم على الموبايل (px)",
+        "default": 17,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_weight",
+        "_key": "type.h5.weight",
+        "type": "select",
+        "description": "عنوان أصغر — الوزن",
+        "default": 600,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_letter_spacing",
+        "_key": "type.h5.letterSpacing",
+        "type": "string",
+        "description": "عنوان أصغر — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_line_height",
+        "_key": "type.h5.lineHeight",
+        "type": "number",
+        "description": "عنوان أصغر — ارتفاع السطر",
+        "default": 1.35,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_transform",
+        "_key": "type.h5.transform",
+        "type": "select",
+        "description": "عنوان أصغر — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h5_style",
+        "_key": "type.h5.style",
+        "type": "select",
+        "description": "عنوان أصغر — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — h5"
+      },
+      {
+        "name": "type_h6_family",
+        "_key": "type.h6.family",
+        "type": "select",
+        "description": "عنوان صغير جدًا — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_size_desktop",
+        "_key": "type.h6.sizeDesktop",
+        "type": "number",
+        "description": "عنوان صغير جدًا — الحجم على الديسكتوب (px)",
+        "default": 14,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_size_mobile",
+        "_key": "type.h6.sizeMobile",
+        "type": "number",
+        "description": "عنوان صغير جدًا — الحجم على الموبايل (px)",
+        "default": 14,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_weight",
+        "_key": "type.h6.weight",
+        "type": "select",
+        "description": "عنوان صغير جدًا — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_letter_spacing",
+        "_key": "type.h6.letterSpacing",
+        "type": "string",
+        "description": "عنوان صغير جدًا — تباعد الحروف (px أو em)",
+        "default": "0.06em",
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_line_height",
+        "_key": "type.h6.lineHeight",
+        "type": "number",
+        "description": "عنوان صغير جدًا — ارتفاع السطر",
+        "default": 1.4,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_transform",
+        "_key": "type.h6.transform",
+        "type": "select",
+        "description": "عنوان صغير جدًا — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_h6_style",
+        "_key": "type.h6.style",
+        "type": "select",
+        "description": "عنوان صغير جدًا — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — h6"
+      },
+      {
+        "name": "type_body_family",
+        "_key": "type.body.family",
+        "type": "select",
+        "description": "النص العادي — عائلة الخط",
+        "default": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_size_desktop",
+        "_key": "type.body.sizeDesktop",
+        "type": "number",
+        "description": "النص العادي — الحجم على الديسكتوب (px)",
+        "default": 14,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_size_mobile",
+        "_key": "type.body.sizeMobile",
+        "type": "number",
+        "description": "النص العادي — الحجم على الموبايل (px)",
+        "default": 14,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_weight",
+        "_key": "type.body.weight",
+        "type": "select",
+        "description": "النص العادي — الوزن",
+        "default": 400,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_letter_spacing",
+        "_key": "type.body.letterSpacing",
+        "type": "string",
+        "description": "النص العادي — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_line_height",
+        "_key": "type.body.lineHeight",
+        "type": "number",
+        "description": "النص العادي — ارتفاع السطر",
+        "default": 1.6,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_transform",
+        "_key": "type.body.transform",
+        "type": "select",
+        "description": "النص العادي — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_body_style",
+        "_key": "type.body.style",
+        "type": "select",
+        "description": "النص العادي — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — النص"
+      },
+      {
+        "name": "type_caption_family",
+        "_key": "type.caption.family",
+        "type": "select",
+        "description": "نص صغير/توضيحي — عائلة الخط",
+        "default": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_size_desktop",
+        "_key": "type.caption.sizeDesktop",
+        "type": "number",
+        "description": "نص صغير/توضيحي — الحجم على الديسكتوب (px)",
+        "default": 12,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_size_mobile",
+        "_key": "type.caption.sizeMobile",
+        "type": "number",
+        "description": "نص صغير/توضيحي — الحجم على الموبايل (px)",
+        "default": 12,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_weight",
+        "_key": "type.caption.weight",
+        "type": "select",
+        "description": "نص صغير/توضيحي — الوزن",
+        "default": 400,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_letter_spacing",
+        "_key": "type.caption.letterSpacing",
+        "type": "string",
+        "description": "نص صغير/توضيحي — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_line_height",
+        "_key": "type.caption.lineHeight",
+        "type": "number",
+        "description": "نص صغير/توضيحي — ارتفاع السطر",
+        "default": 1.5,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_transform",
+        "_key": "type.caption.transform",
+        "type": "select",
+        "description": "نص صغير/توضيحي — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_caption_style",
+        "_key": "type.caption.style",
+        "type": "select",
+        "description": "نص صغير/توضيحي — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — النص الصغير"
+      },
+      {
+        "name": "type_button_family",
+        "_key": "type.button.family",
+        "type": "select",
+        "description": "الزرار — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_size_desktop",
+        "_key": "type.button.sizeDesktop",
+        "type": "number",
+        "description": "الزرار — الحجم على الديسكتوب (px)",
+        "default": 15,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_size_mobile",
+        "_key": "type.button.sizeMobile",
+        "type": "number",
+        "description": "الزرار — الحجم على الموبايل (px)",
+        "default": 15,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_weight",
+        "_key": "type.button.weight",
+        "type": "select",
+        "description": "الزرار — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_letter_spacing",
+        "_key": "type.button.letterSpacing",
+        "type": "string",
+        "description": "الزرار — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_line_height",
+        "_key": "type.button.lineHeight",
+        "type": "number",
+        "description": "الزرار — ارتفاع السطر",
+        "default": 1.2,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_transform",
+        "_key": "type.button.transform",
+        "type": "select",
+        "description": "الزرار — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_button_style",
+        "_key": "type.button.style",
+        "type": "select",
+        "description": "الزرار — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — الأزرار"
+      },
+      {
+        "name": "type_label_family",
+        "_key": "type.label.family",
+        "type": "select",
+        "description": "الليبل — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_size_desktop",
+        "_key": "type.label.sizeDesktop",
+        "type": "number",
+        "description": "الليبل — الحجم على الديسكتوب (px)",
+        "default": 10,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_size_mobile",
+        "_key": "type.label.sizeMobile",
+        "type": "number",
+        "description": "الليبل — الحجم على الموبايل (px)",
+        "default": 10,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_weight",
+        "_key": "type.label.weight",
+        "type": "select",
+        "description": "الليبل — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_letter_spacing",
+        "_key": "type.label.letterSpacing",
+        "type": "string",
+        "description": "الليبل — تباعد الحروف (px أو em)",
+        "default": "1.4px",
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_line_height",
+        "_key": "type.label.lineHeight",
+        "type": "number",
+        "description": "الليبل — ارتفاع السطر",
+        "default": 1.2,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_transform",
+        "_key": "type.label.transform",
+        "type": "select",
+        "description": "الليبل — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_label_style",
+        "_key": "type.label.style",
+        "type": "select",
+        "description": "الليبل — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — الليبل"
+      },
+      {
+        "name": "type_price_family",
+        "_key": "type.price.family",
+        "type": "select",
+        "description": "السعر — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_size_desktop",
+        "_key": "type.price.sizeDesktop",
+        "type": "number",
+        "description": "السعر — الحجم على الديسكتوب (px)",
+        "default": 15,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_size_mobile",
+        "_key": "type.price.sizeMobile",
+        "type": "number",
+        "description": "السعر — الحجم على الموبايل (px)",
+        "default": 14,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_weight",
+        "_key": "type.price.weight",
+        "type": "select",
+        "description": "السعر — الوزن",
+        "default": 800,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_letter_spacing",
+        "_key": "type.price.letterSpacing",
+        "type": "string",
+        "description": "السعر — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_line_height",
+        "_key": "type.price.lineHeight",
+        "type": "number",
+        "description": "السعر — ارتفاع السطر",
+        "default": 1.2,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_transform",
+        "_key": "type.price.transform",
+        "type": "select",
+        "description": "السعر — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_price_style",
+        "_key": "type.price.style",
+        "type": "select",
+        "description": "السعر — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — السعر"
+      },
+      {
+        "name": "type_header_brand_family",
+        "_key": "type.header.brand.family",
+        "type": "select",
+        "description": "اسم المتجر — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_size_desktop",
+        "_key": "type.header.brand.sizeDesktop",
+        "type": "number",
+        "description": "اسم المتجر — الحجم على الديسكتوب (px)",
+        "default": 17,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_size_mobile",
+        "_key": "type.header.brand.sizeMobile",
+        "type": "number",
+        "description": "اسم المتجر — الحجم على الموبايل (px)",
+        "default": 15,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_weight",
+        "_key": "type.header.brand.weight",
+        "type": "select",
+        "description": "اسم المتجر — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_letter_spacing",
+        "_key": "type.header.brand.letterSpacing",
+        "type": "string",
+        "description": "اسم المتجر — تباعد الحروف (px أو em)",
+        "default": "0.12em",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_line_height",
+        "_key": "type.header.brand.lineHeight",
+        "type": "number",
+        "description": "اسم المتجر — ارتفاع السطر",
+        "default": 1.0,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_transform",
+        "_key": "type.header.brand.transform",
+        "type": "select",
+        "description": "اسم المتجر — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_brand_style",
+        "_key": "type.header.brand.style",
+        "type": "select",
+        "description": "اسم المتجر — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_family",
+        "_key": "type.header.nav.family",
+        "type": "select",
+        "description": "لينكات الهيدر — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_size_desktop",
+        "_key": "type.header.nav.sizeDesktop",
+        "type": "number",
+        "description": "لينكات الهيدر — الحجم على الديسكتوب (px)",
+        "default": 10,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_size_mobile",
+        "_key": "type.header.nav.sizeMobile",
+        "type": "number",
+        "description": "لينكات الهيدر — الحجم على الموبايل (px)",
+        "default": 10,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_weight",
+        "_key": "type.header.nav.weight",
+        "type": "select",
+        "description": "لينكات الهيدر — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_letter_spacing",
+        "_key": "type.header.nav.letterSpacing",
+        "type": "string",
+        "description": "لينكات الهيدر — تباعد الحروف (px أو em)",
+        "default": "0.08em",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_line_height",
+        "_key": "type.header.nav.lineHeight",
+        "type": "number",
+        "description": "لينكات الهيدر — ارتفاع السطر",
+        "default": 1.0,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_transform",
+        "_key": "type.header.nav.transform",
+        "type": "select",
+        "description": "لينكات الهيدر — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_header_nav_style",
+        "_key": "type.header.nav.style",
+        "type": "select",
+        "description": "لينكات الهيدر — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_family",
+        "_key": "type.badge.family",
+        "type": "select",
+        "description": "الشارة — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_size_desktop",
+        "_key": "type.badge.sizeDesktop",
+        "type": "number",
+        "description": "الشارة — الحجم على الديسكتوب (px)",
+        "default": 11,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_size_mobile",
+        "_key": "type.badge.sizeMobile",
+        "type": "number",
+        "description": "الشارة — الحجم على الموبايل (px)",
+        "default": 10,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_weight",
+        "_key": "type.badge.weight",
+        "type": "select",
+        "description": "الشارة — الوزن",
+        "default": 800,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_letter_spacing",
+        "_key": "type.badge.letterSpacing",
+        "type": "string",
+        "description": "الشارة — تباعد الحروف (px أو em)",
+        "default": "0.06em",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_line_height",
+        "_key": "type.badge.lineHeight",
+        "type": "number",
+        "description": "الشارة — ارتفاع السطر",
+        "default": 1.0,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_transform",
+        "_key": "type.badge.transform",
+        "type": "select",
+        "description": "الشارة — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_badge_style",
+        "_key": "type.badge.style",
+        "type": "select",
+        "description": "الشارة — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_family",
+        "_key": "type.footer.heading.family",
+        "type": "select",
+        "description": "عناوين الفوتر — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_size_desktop",
+        "_key": "type.footer.heading.sizeDesktop",
+        "type": "number",
+        "description": "عناوين الفوتر — الحجم على الديسكتوب (px)",
+        "default": 11,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_size_mobile",
+        "_key": "type.footer.heading.sizeMobile",
+        "type": "number",
+        "description": "عناوين الفوتر — الحجم على الموبايل (px)",
+        "default": 11,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_weight",
+        "_key": "type.footer.heading.weight",
+        "type": "select",
+        "description": "عناوين الفوتر — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_letter_spacing",
+        "_key": "type.footer.heading.letterSpacing",
+        "type": "string",
+        "description": "عناوين الفوتر — تباعد الحروف (px أو em)",
+        "default": "0.10em",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_line_height",
+        "_key": "type.footer.heading.lineHeight",
+        "type": "number",
+        "description": "عناوين الفوتر — ارتفاع السطر",
+        "default": 1.0,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_transform",
+        "_key": "type.footer.heading.transform",
+        "type": "select",
+        "description": "عناوين الفوتر — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_heading_style",
+        "_key": "type.footer.heading.style",
+        "type": "select",
+        "description": "عناوين الفوتر — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_family",
+        "_key": "type.footer.link.family",
+        "type": "select",
+        "description": "لينكات الفوتر — عائلة الخط",
+        "default": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_size_desktop",
+        "_key": "type.footer.link.sizeDesktop",
+        "type": "number",
+        "description": "لينكات الفوتر — الحجم على الديسكتوب (px)",
+        "default": 14,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_size_mobile",
+        "_key": "type.footer.link.sizeMobile",
+        "type": "number",
+        "description": "لينكات الفوتر — الحجم على الموبايل (px)",
+        "default": 13,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_weight",
+        "_key": "type.footer.link.weight",
+        "type": "select",
+        "description": "لينكات الفوتر — الوزن",
+        "default": 400,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_letter_spacing",
+        "_key": "type.footer.link.letterSpacing",
+        "type": "string",
+        "description": "لينكات الفوتر — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_line_height",
+        "_key": "type.footer.link.lineHeight",
+        "type": "number",
+        "description": "لينكات الفوتر — ارتفاع السطر",
+        "default": 1.6,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_transform",
+        "_key": "type.footer.link.transform",
+        "type": "select",
+        "description": "لينكات الفوتر — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_footer_link_style",
+        "_key": "type.footer.link.style",
+        "type": "select",
+        "description": "لينكات الفوتر — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_family",
+        "_key": "type.field.input.family",
+        "type": "select",
+        "description": "نص الحقل — عائلة الخط",
+        "default": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_size_desktop",
+        "_key": "type.field.input.sizeDesktop",
+        "type": "number",
+        "description": "نص الحقل — الحجم على الديسكتوب (px)",
+        "default": 16,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_size_mobile",
+        "_key": "type.field.input.sizeMobile",
+        "type": "number",
+        "description": "نص الحقل — الحجم على الموبايل (px)",
+        "default": 16,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_weight",
+        "_key": "type.field.input.weight",
+        "type": "select",
+        "description": "نص الحقل — الوزن",
+        "default": 400,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_letter_spacing",
+        "_key": "type.field.input.letterSpacing",
+        "type": "string",
+        "description": "نص الحقل — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_line_height",
+        "_key": "type.field.input.lineHeight",
+        "type": "number",
+        "description": "نص الحقل — ارتفاع السطر",
+        "default": 1.6,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_transform",
+        "_key": "type.field.input.transform",
+        "type": "select",
+        "description": "نص الحقل — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_field_input_style",
+        "_key": "type.field.input.style",
+        "type": "select",
+        "description": "نص الحقل — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_family",
+        "_key": "type.cart.total.family",
+        "type": "select",
+        "description": "إجمالي السلة — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_size_desktop",
+        "_key": "type.cart.total.sizeDesktop",
+        "type": "number",
+        "description": "إجمالي السلة — الحجم على الديسكتوب (px)",
+        "default": 17,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_size_mobile",
+        "_key": "type.cart.total.sizeMobile",
+        "type": "number",
+        "description": "إجمالي السلة — الحجم على الموبايل (px)",
+        "default": 15,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_weight",
+        "_key": "type.cart.total.weight",
+        "type": "select",
+        "description": "إجمالي السلة — الوزن",
+        "default": 800,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_letter_spacing",
+        "_key": "type.cart.total.letterSpacing",
+        "type": "string",
+        "description": "إجمالي السلة — تباعد الحروف (px أو em)",
+        "default": "0",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_line_height",
+        "_key": "type.cart.total.lineHeight",
+        "type": "number",
+        "description": "إجمالي السلة — ارتفاع السطر",
+        "default": 1.2,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_transform",
+        "_key": "type.cart.total.transform",
+        "type": "select",
+        "description": "إجمالي السلة — التحويل",
+        "default": "none",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_cart_total_style",
+        "_key": "type.cart.total.style",
+        "type": "select",
+        "description": "إجمالي السلة — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_family",
+        "_key": "type.announce.family",
+        "type": "select",
+        "description": "شريط الإعلان — عائلة الخط",
+        "default": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif",
+        "options": [
+          {
+            "label": "Bricolage Grotesque",
+            "value": "\"Bricolage Grotesque\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "IBM Plex Sans Arabic",
+            "value": "\"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Alexandria",
+            "value": "\"Alexandria\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Inter",
+            "value": "\"Inter\", \"IBM Plex Sans Arabic\", system-ui, -apple-system, sans-serif"
+          },
+          {
+            "label": "Playfair Display",
+            "value": "\"Playfair Display\", \"Alexandria\", serif"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_size_desktop",
+        "_key": "type.announce.sizeDesktop",
+        "type": "number",
+        "description": "شريط الإعلان — الحجم على الديسكتوب (px)",
+        "default": 10,
+        "min": 8,
+        "max": 160,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_size_mobile",
+        "_key": "type.announce.sizeMobile",
+        "type": "number",
+        "description": "شريط الإعلان — الحجم على الموبايل (px)",
+        "default": 10,
+        "min": 8,
+        "max": 96,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_weight",
+        "_key": "type.announce.weight",
+        "type": "select",
+        "description": "شريط الإعلان — الوزن",
+        "default": 700,
+        "options": [
+          {
+            "label": "300",
+            "value": 300
+          },
+          {
+            "label": "400",
+            "value": 400
+          },
+          {
+            "label": "500",
+            "value": 500
+          },
+          {
+            "label": "600",
+            "value": 600
+          },
+          {
+            "label": "700",
+            "value": 700
+          },
+          {
+            "label": "800",
+            "value": 800
+          },
+          {
+            "label": "900",
+            "value": 900
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_letter_spacing",
+        "_key": "type.announce.letterSpacing",
+        "type": "string",
+        "description": "شريط الإعلان — تباعد الحروف (px أو em)",
+        "default": "0.14em",
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_line_height",
+        "_key": "type.announce.lineHeight",
+        "type": "number",
+        "description": "شريط الإعلان — ارتفاع السطر",
+        "default": 1.5,
+        "min": 0.8,
+        "max": 3,
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_transform",
+        "_key": "type.announce.transform",
+        "type": "select",
+        "description": "شريط الإعلان — التحويل",
+        "default": "uppercase",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "none"
+          },
+          {
+            "label": "كبير",
+            "value": "uppercase"
+          },
+          {
+            "label": "صغير",
+            "value": "lowercase"
+          },
+          {
+            "label": "أول حرف كبير",
+            "value": "capitalize"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "type_announce_style",
+        "_key": "type.announce.style",
+        "type": "select",
+        "description": "شريط الإعلان — الميل",
+        "default": "normal",
+        "options": [
+          {
+            "label": "عادي",
+            "value": "normal"
+          },
+          {
+            "label": "مائل",
+            "value": "italic"
+          }
+        ],
+        "group": "الخطوط — عناصر الواجهة"
+      },
+      {
+        "name": "layout_page_width",
+        "_key": "layout.pageWidth",
+        "type": "number",
+        "description": "أقصى عرض للصفحة (px)",
+        "default": 1920,
+        "group": "التخطيط",
+        "min": 720,
+        "max": 1920
+      },
+      {
+        "name": "layout_gutter",
+        "_key": "layout.gutter",
+        "type": "number",
+        "description": "حشو الجانبين (px)",
+        "default": 36,
+        "group": "التخطيط",
+        "min": 0,
+        "max": 80
+      },
+      {
+        "name": "layout_section_padding_top",
+        "_key": "layout.sectionPaddingTop",
+        "type": "number",
+        "description": "حشو السكشن — فوق (px)",
+        "default": 72,
+        "group": "التخطيط",
+        "min": 0,
+        "max": 160
+      },
+      {
+        "name": "layout_section_padding_bottom",
+        "_key": "layout.sectionPaddingBottom",
+        "type": "number",
+        "description": "حشو السكشن — تحت (px)",
+        "default": 72,
+        "group": "التخطيط",
+        "min": 0,
+        "max": 160
+      },
+      {
+        "name": "layout_grid_gap",
+        "_key": "layout.gridGap",
+        "type": "number",
+        "description": "المسافة بين كروت المنتجات (px)",
+        "default": 12,
+        "group": "التخطيط",
+        "min": 0,
+        "max": 48
+      },
+      {
+        "name": "layout_columns_desktop",
+        "_key": "layout.columnsDesktop",
+        "type": "number",
+        "description": "عدد أعمدة المنتجات — ديسكتوب",
+        "default": 4,
+        "group": "التخطيط",
+        "min": 1,
+        "max": 6
+      },
+      {
+        "name": "layout_columns_mobile",
+        "_key": "layout.columnsMobile",
+        "type": "number",
+        "description": "عدد أعمدة المنتجات — موبايل",
+        "default": 1,
+        "group": "التخطيط",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "name": "layout_radius",
+        "_key": "layout.radius",
+        "type": "number",
+        "description": "استدارة الكروت (px)",
+        "default": 2,
+        "group": "التخطيط",
+        "min": 0,
+        "max": 60
+      },
+      {
+        "name": "layout_button_radius",
+        "_key": "layout.buttonRadius",
+        "type": "number",
+        "description": "استدارة الزرار (px)",
+        "default": 2,
+        "group": "التخطيط",
+        "min": 0,
+        "max": 999
+      },
+      {
+        "name": "layout_shadow",
+        "_key": "layout.shadow",
+        "type": "string",
+        "description": "ظل الكروت (CSS)",
+        "default": "0 1px 3px rgba(16,24,40,.06)",
+        "group": "التخطيط"
+      },
+      {
+        "name": "section_announce_scheme",
+        "_key": "section.announce.scheme",
+        "type": "select",
+        "description": "شريط الإعلان — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — شريط الإعلان"
+      },
+      {
+        "name": "section_announce_hidden",
+        "_key": "section.announce.hidden",
+        "type": "boolean",
+        "description": "شريط الإعلان — مخفي",
+        "default": false,
+        "group": "السكاشن — شريط الإعلان"
+      },
+      {
+        "name": "section_announce_order",
+        "_key": "section.announce.order",
+        "type": "number",
+        "description": "شريط الإعلان — الترتيب",
+        "default": 1,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — شريط الإعلان"
+      },
+      {
+        "name": "section_announce_padding_top",
+        "_key": "section.announce.paddingTop",
+        "type": "number",
+        "description": "شريط الإعلان — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — شريط الإعلان"
+      },
+      {
+        "name": "section_announce_padding_bottom",
+        "_key": "section.announce.paddingBottom",
+        "type": "number",
+        "description": "شريط الإعلان — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — شريط الإعلان"
+      },
+      {
+        "name": "section_header_scheme",
+        "_key": "section.header.scheme",
+        "type": "select",
+        "description": "الهيدر — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — الهيدر"
+      },
+      {
+        "name": "section_header_hidden",
+        "_key": "section.header.hidden",
+        "type": "boolean",
+        "description": "الهيدر — مخفي",
+        "default": false,
+        "group": "السكاشن — الهيدر"
+      },
+      {
+        "name": "section_header_order",
+        "_key": "section.header.order",
+        "type": "number",
+        "description": "الهيدر — الترتيب",
+        "default": 2,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — الهيدر"
+      },
+      {
+        "name": "section_header_padding_top",
+        "_key": "section.header.paddingTop",
+        "type": "number",
+        "description": "الهيدر — حشو فوق (px)",
+        "default": 0,
+        "group": "السكاشن — الهيدر"
+      },
+      {
+        "name": "section_header_padding_bottom",
+        "_key": "section.header.paddingBottom",
+        "type": "number",
+        "description": "الهيدر — حشو تحت (px)",
+        "default": 0,
+        "group": "السكاشن — الهيدر"
+      },
+      {
+        "name": "section_hero_scheme",
+        "_key": "section.hero.scheme",
+        "type": "select",
+        "description": "الهيرو — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — الهيرو"
+      },
+      {
+        "name": "section_hero_hidden",
+        "_key": "section.hero.hidden",
+        "type": "boolean",
+        "description": "الهيرو — مخفي",
+        "default": false,
+        "group": "السكاشن — الهيرو"
+      },
+      {
+        "name": "section_hero_order",
+        "_key": "section.hero.order",
+        "type": "number",
+        "description": "الهيرو — الترتيب",
+        "default": 3,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — الهيرو"
+      },
+      {
+        "name": "section_hero_padding_top",
+        "_key": "section.hero.paddingTop",
+        "type": "number",
+        "description": "الهيرو — حشو فوق (px)",
+        "default": 0,
+        "group": "السكاشن — الهيرو"
+      },
+      {
+        "name": "section_hero_padding_bottom",
+        "_key": "section.hero.paddingBottom",
+        "type": "number",
+        "description": "الهيرو — حشو تحت (px)",
+        "default": 0,
+        "group": "السكاشن — الهيرو"
+      },
+      {
+        "name": "section_products_scheme",
+        "_key": "section.products.scheme",
+        "type": "select",
+        "description": "شبكة المنتجات — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — شبكة المنتجات"
+      },
+      {
+        "name": "section_products_hidden",
+        "_key": "section.products.hidden",
+        "type": "boolean",
+        "description": "شبكة المنتجات — مخفي",
+        "default": false,
+        "group": "السكاشن — شبكة المنتجات"
+      },
+      {
+        "name": "section_products_order",
+        "_key": "section.products.order",
+        "type": "number",
+        "description": "شبكة المنتجات — الترتيب",
+        "default": 4,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — شبكة المنتجات"
+      },
+      {
+        "name": "section_products_padding_top",
+        "_key": "section.products.paddingTop",
+        "type": "number",
+        "description": "شبكة المنتجات — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — شبكة المنتجات"
+      },
+      {
+        "name": "section_products_padding_bottom",
+        "_key": "section.products.paddingBottom",
+        "type": "number",
+        "description": "شبكة المنتجات — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — شبكة المنتجات"
+      },
+      {
+        "name": "section_featured_scheme",
+        "_key": "section.featured.scheme",
+        "type": "select",
+        "description": "منتجات مميزة — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — منتجات مميزة"
+      },
+      {
+        "name": "section_featured_hidden",
+        "_key": "section.featured.hidden",
+        "type": "boolean",
+        "description": "منتجات مميزة — مخفي",
+        "default": true,
+        "group": "السكاشن — منتجات مميزة"
+      },
+      {
+        "name": "section_featured_order",
+        "_key": "section.featured.order",
+        "type": "number",
+        "description": "منتجات مميزة — الترتيب",
+        "default": 5,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — منتجات مميزة"
+      },
+      {
+        "name": "section_featured_padding_top",
+        "_key": "section.featured.paddingTop",
+        "type": "number",
+        "description": "منتجات مميزة — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — منتجات مميزة"
+      },
+      {
+        "name": "section_featured_padding_bottom",
+        "_key": "section.featured.paddingBottom",
+        "type": "number",
+        "description": "منتجات مميزة — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — منتجات مميزة"
+      },
+      {
+        "name": "section_categories_scheme",
+        "_key": "section.categories.scheme",
+        "type": "select",
+        "description": "الفئات — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — الفئات"
+      },
+      {
+        "name": "section_categories_hidden",
+        "_key": "section.categories.hidden",
+        "type": "boolean",
+        "description": "الفئات — مخفي",
+        "default": true,
+        "group": "السكاشن — الفئات"
+      },
+      {
+        "name": "section_categories_order",
+        "_key": "section.categories.order",
+        "type": "number",
+        "description": "الفئات — الترتيب",
+        "default": 6,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — الفئات"
+      },
+      {
+        "name": "section_categories_padding_top",
+        "_key": "section.categories.paddingTop",
+        "type": "number",
+        "description": "الفئات — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — الفئات"
+      },
+      {
+        "name": "section_categories_padding_bottom",
+        "_key": "section.categories.paddingBottom",
+        "type": "number",
+        "description": "الفئات — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — الفئات"
+      },
+      {
+        "name": "section_reviews_scheme",
+        "_key": "section.reviews.scheme",
+        "type": "select",
+        "description": "التقييمات — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — التقييمات"
+      },
+      {
+        "name": "section_reviews_hidden",
+        "_key": "section.reviews.hidden",
+        "type": "boolean",
+        "description": "التقييمات — مخفي",
+        "default": false,
+        "group": "السكاشن — التقييمات"
+      },
+      {
+        "name": "section_reviews_order",
+        "_key": "section.reviews.order",
+        "type": "number",
+        "description": "التقييمات — الترتيب",
+        "default": 7,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — التقييمات"
+      },
+      {
+        "name": "section_reviews_padding_top",
+        "_key": "section.reviews.paddingTop",
+        "type": "number",
+        "description": "التقييمات — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — التقييمات"
+      },
+      {
+        "name": "section_reviews_padding_bottom",
+        "_key": "section.reviews.paddingBottom",
+        "type": "number",
+        "description": "التقييمات — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — التقييمات"
+      },
+      {
+        "name": "section_trust_scheme",
+        "_key": "section.trust.scheme",
+        "type": "select",
+        "description": "شرايط الثقة — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — شرايط الثقة"
+      },
+      {
+        "name": "section_trust_hidden",
+        "_key": "section.trust.hidden",
+        "type": "boolean",
+        "description": "شرايط الثقة — مخفي",
+        "default": false,
+        "group": "السكاشن — شرايط الثقة"
+      },
+      {
+        "name": "section_trust_order",
+        "_key": "section.trust.order",
+        "type": "number",
+        "description": "شرايط الثقة — الترتيب",
+        "default": 8,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — شرايط الثقة"
+      },
+      {
+        "name": "section_trust_padding_top",
+        "_key": "section.trust.paddingTop",
+        "type": "number",
+        "description": "شرايط الثقة — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — شرايط الثقة"
+      },
+      {
+        "name": "section_trust_padding_bottom",
+        "_key": "section.trust.paddingBottom",
+        "type": "number",
+        "description": "شرايط الثقة — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — شرايط الثقة"
+      },
+      {
+        "name": "section_faq_scheme",
+        "_key": "section.faq.scheme",
+        "type": "select",
+        "description": "الأسئلة الشائعة — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — الأسئلة الشائعة"
+      },
+      {
+        "name": "section_faq_hidden",
+        "_key": "section.faq.hidden",
+        "type": "boolean",
+        "description": "الأسئلة الشائعة — مخفي",
+        "default": false,
+        "group": "السكاشن — الأسئلة الشائعة"
+      },
+      {
+        "name": "section_faq_order",
+        "_key": "section.faq.order",
+        "type": "number",
+        "description": "الأسئلة الشائعة — الترتيب",
+        "default": 9,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — الأسئلة الشائعة"
+      },
+      {
+        "name": "section_faq_padding_top",
+        "_key": "section.faq.paddingTop",
+        "type": "number",
+        "description": "الأسئلة الشائعة — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — الأسئلة الشائعة"
+      },
+      {
+        "name": "section_faq_padding_bottom",
+        "_key": "section.faq.paddingBottom",
+        "type": "number",
+        "description": "الأسئلة الشائعة — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — الأسئلة الشائعة"
+      },
+      {
+        "name": "section_footer_scheme",
+        "_key": "section.footer.scheme",
+        "type": "select",
+        "description": "الفوتر — مجموعة الألوان",
+        "default": "scheme-1",
+        "options": [
+          {
+            "label": "الأساسي",
+            "value": "scheme-1"
+          },
+          {
+            "label": "معاكس",
+            "value": "scheme-2"
+          },
+          {
+            "label": "ناعم",
+            "value": "scheme-3"
+          },
+          {
+            "label": "أكسنت",
+            "value": "scheme-4"
+          }
+        ],
+        "group": "السكاشن — الفوتر"
+      },
+      {
+        "name": "section_footer_hidden",
+        "_key": "section.footer.hidden",
+        "type": "boolean",
+        "description": "الفوتر — مخفي",
+        "default": false,
+        "group": "السكاشن — الفوتر"
+      },
+      {
+        "name": "section_footer_order",
+        "_key": "section.footer.order",
+        "type": "number",
+        "description": "الفوتر — الترتيب",
+        "default": 10,
+        "min": 1,
+        "max": 30,
+        "group": "السكاشن — الفوتر"
+      },
+      {
+        "name": "section_footer_padding_top",
+        "_key": "section.footer.paddingTop",
+        "type": "number",
+        "description": "الفوتر — حشو فوق (px)",
+        "default": 64,
+        "group": "السكاشن — الفوتر"
+      },
+      {
+        "name": "section_footer_padding_bottom",
+        "_key": "section.footer.paddingBottom",
+        "type": "number",
+        "description": "الفوتر — حشو تحت (px)",
+        "default": 64,
+        "group": "السكاشن — الفوتر"
+      }
+    ]
+  },
+  "counts": {
+    "fields": 318,
+    "color": 106,
+    "number": 96,
+    "select": 86,
+    "string": 20,
+    "boolean": 10,
+    "groups": 41
+  }
+}

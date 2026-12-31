@@ -188,6 +188,93 @@ export default function StoreHeaderBar({
 }
 @media(min-width:1100px){.st-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--st-grid-min,150px),200px)),1fr));gap:24px}}
 @media(prefers-reduced-motion:reduce){.st-card-media img{transition:none}}
+
+/* --- resolved theme variables: the rules above read literals, these carry the theme --- */
+/* app/s/[slug]/store-theme.css  (or append to the store's existing stylesheet)
+ *
+ * Replaces every colour that is written as a literal in the storefront today.
+ * After this file lands, changing --st-accent on :root must move the announcement
+ * bar, the quick-add pill and the product tile text — the three that stay frozen
+ * now.
+ *
+ * Nothing here adds a new selector: every rule below already exists in the store
+ * stylesheet, only its value changes.
+ */
+
+/* ── 1. شريط الإعلان ────────────────────────────────────────────────────────
+   كان: background:var(--st-accent); color:#fff
+   والأسوأ: القسم نفسه مرسوم inline بـ background:#c2185b;color:#ffffff
+   فالمتغيّر ماكانش بيوصل للشريط أصلًا. */
+.st-ann {
+  background: var(--st-accent);
+  color: var(--st-accent-ink);      /* كان #fff مثبّت */
+}
+
+/* نفس الحكاية للماركي: الـinline في JSX بيتشال (شوف STORE-PATCH.md #2) */
+.st-marquee {
+  background: var(--st-accent);
+  color: var(--st-accent-ink);
+  border-block: 1px solid color-mix(in srgb, var(--st-accent) 70%, #000);
+}
+
+/* ── 2. كارت المنتج في الشبكة (st-tile) ─────────────────────────────────────
+   ستة قواعد بنص #151515 مثبّت: أي ثيم داكن بيطلع كروت بنص أسود على خلفية داكنة. */
+.st-tile-name,
+.st-tile-price,
+.st-tile-rating-value { color: var(--st-ink); }        /* كان #151515 */
+
+.st-tile-sub,
+.st-tile-rating-count { color: var(--st-muted); }      /* كان rgba(21,21,21,.6) */
+
+/* --st-soft ماكانتش بتتصدّر في :root خالص، فكل var(--st-soft) كان بيرجع #fdf2f5 */
+.st-tile-media { background: var(--st-soft); }
+
+/* زرار الإضافة السريعة: أبيض بنص أسود مثبّت */
+.st-quickadd {
+  background: var(--st-accent);
+  color: var(--st-accent-ink);
+  border: 1px solid var(--st-accent);
+}
+.st-quickadd:hover { background: color-mix(in srgb, var(--st-accent) 82%, #000); }
+
+.st-tile-add .st-quickadd {
+  background: var(--st-accent);
+  color: var(--st-accent-ink);
+  border: 0;
+  border-radius: 999px;
+}
+.st-tile-add .st-quickadd:hover { background: color-mix(in srgb, var(--st-accent) 82%, #000); }
+
+/* ── 3. الخطوط: مقياس الثيم يوصل للصفحة ─────────────────────────────────────
+   العنوان كان مقفول على clamp(26px,7.4vw,40px) — أي h1Size في الثيم ماكانش بيوصل. */
+.st-hero-title {
+  font-size: clamp(24px, 5vw, var(--st-h1, 40px));
+  font-weight: var(--st-h1-weight, 800);
+  line-height: var(--st-h1-line, 1.1);
+  letter-spacing: var(--st-h1-letter, -0.02em);
+  color: var(--st-ink);
+}
+@media (max-width: 640px) {
+  .st-hero-title { font-size: var(--st-h1-mobile, 32px); }
+}
+
+.st-page p,
+.st-page li {
+  font-size: var(--st-body-size, 16px);
+  line-height: var(--st-body-line, 1.6);
+}
+
+/* ── 4. الاستدارة والزرار ──────────────────────────────────────────────────── */
+.st-hero-cta,
+.st-count { border-radius: var(--st-btn-radius, var(--st-radius)); }
+
+.st-hero-cta { font-weight: var(--st-btn-weight, 700); }
+
+/* ── 5. شبكة المنتجات ───────────────────────────────────────────────────────
+   في القاعدة اللي فيها grid-template-columns، بدّل الـ150px المثبّتة:
+     قبل:  repeat(auto-fill, minmax(min(100%, 150px), 1fr))
+     بعد:  repeat(auto-fill, minmax(min(100%, var(--st-grid-min, 150px)), 1fr))     */
+
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}
