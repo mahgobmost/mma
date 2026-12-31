@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -183,8 +184,10 @@ export async function POST(request: Request) {
     return Object.keys(clean).length ? clean : null;
   })();
 
-  // The id comes from here: asking the insert to return the row needs a select policy the member
-  // may not have, and the editor only needs the id to point at.
+  // The id comes from here, so the editor has something to point at the moment the row exists. The insert
+  // is still read back: a refused insert answers with no rows and no error, and an editor pointing at an
+  // id that was never written is a page that opens empty and saves nowhere. Members read `landing_pages`
+  // on every page screen in this app, and `landing/publish` already reads its own write back the same way.
   const id = crypto.randomUUID();
   const insert = await sb.from("landing_pages").insert({
     id,
@@ -199,10 +202,16 @@ export async function POST(request: Request) {
     conflicts: [],
     model: "editor",
     body: options ? { facts, slots, options } : { facts, slots },
-  });
+  }).select("id");
 
   if (insert.error) {
-    return NextResponse.json({ ok: false, code: "insert_failed", message: insert.error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, code: "insert_failed", message: humanWriteError(insert.error) }, { status: 500 });
+  }
+  if (!((insert.data ?? []) as unknown[]).length) {
+    return NextResponse.json(
+      { ok: false, code: "insert_refused", message: "الصفحة ماتعملتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعمل صفحة، يا إما البيانات مرفوضة." },
+      { status: 403 },
+    );
   }
   return NextResponse.json({ ok: true, id });
 }
