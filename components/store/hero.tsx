@@ -8,11 +8,17 @@
 import type { StoreTheme } from "../../lib/store/themes";
 import { sectionPad } from "../../lib/store/themes";
 import { Eyebrow, TrustBadges } from "./shell";
+import { egp } from "../../lib/store/money";
 
-export type HeroProduct = { id: string; name: string; image_url: string | null };
+export type HeroProduct = { id: string; name: string; image_url: string | null; currency?: string | null };
 
 type HeroProps = {
   brand: string;
+  /**
+   * The cheapest thing the shop sells, as a number the page read from its own catalogue. Not a sentence:
+   * a price written into the banner was true the day it was typed and a lie the day a price moved.
+   */
+  fromPrice?: number | null;
   headline: string | null;
   theme: StoreTheme;
   products: HeroProduct[];
@@ -33,8 +39,17 @@ function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; the
   );
 }
 
-export function StoreHero({ brand, headline, theme, products, line, eyebrow }: HeroProps) {
+export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null }: HeroProps) {
   const title = headline ?? brand;
+  // One formatter for the whole shop: the banner asks `money` for the price the way the cart and the
+  // product page do. No price, no line — never «من 0», never a number we made up.
+  const currency = products.find((product) => product.currency)?.currency ?? "EGP";
+  const from = typeof fromPrice === "number" && Number.isFinite(fromPrice) && fromPrice > 0 ? fromPrice : null;
+  const priceLine = from === null ? null : (
+    <span data-hero-from style={{ display: "inline-flex", alignItems: "baseline", gap: 6, marginTop: 10, fontFamily: theme.fontDisplay, fontSize: "clamp(15px, 1.6vw, 18px)", fontWeight: 700, letterSpacing: "-0.01em" }}>
+      من {egp(from, currency)}
+    </span>
+  );
   const withPhoto = products.filter((product) => Boolean(product.image_url));
   // A headline used to be the shop's own name — one word, and the type could be as large as the theme
   // says. A headline that is a sentence («إلكترونيات بتشتغل من أول مرة») set at the same size fills the
@@ -108,6 +123,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           {/* An English headline inside an Arabic page must take its own direction, or the full stop
               jumps to the front of the line. */}
           <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: titleWidth }}>{title}</h1>
+          {priceLine}
           {line ? <p data-bidi="auto" style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
@@ -154,6 +170,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
         <div className="st-hero-copy">
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.6px", color: theme.muted, textTransform: "uppercase" }}>{brand}</span>
           <h1 data-bidi="auto" className="st-hero-title" style={{ marginTop: 10 }}>{title}</h1>
+          {priceLine}
           <p data-bidi="auto" className="st-hero-line">{line}</p>
           <a href="#products" className="st-hero-cta">اتفرج على المنتجات</a>
         </div>
@@ -166,6 +183,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
       <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: "none" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
         <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: titleChars > 18 ? 620 : 420 }}>{title}</h1>
+          {priceLine}
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />
@@ -195,6 +213,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
             <div>
               <Eyebrow theme={theme}>{brand}</Eyebrow>
               <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size) }}>{title}</h1>
+          {priceLine}
               <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 520 }}>{line}</p>
               <div style={{ marginTop: 18 }}>
                 <TrustBadges theme={theme} />
@@ -219,6 +238,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
       <div style={container(theme)}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
         <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
+          {priceLine}
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />
