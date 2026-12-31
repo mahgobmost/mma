@@ -10,6 +10,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { checkDomain } from "@/lib/domains/check-domain";
 
 type Row = {
   id: string;
@@ -66,11 +67,14 @@ export default function DomainsPage() {
   }, [load]);
 
   const add = async () => {
-    const domain = draft.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-    if (!domain || !domain.includes(".")) {
-      setNote({ tone: "error", text: "اكتب دومين صحيح، زي shop.example.com." });
+    // A link is refused, not trimmed into a domain: storing a different string than the one she typed is
+    // the silent rewrite. `checkDomain` is that rule, tested on its own.
+    const check = checkDomain(draft);
+    if (!check.ok) {
+      setNote({ tone: "error", text: check.message });
       return;
     }
+    const domain = check.domain;
     if (!storeId) {
       setNote({ tone: "error", text: "مفيش متجر منشور تربط بيه الدومين." });
       return;
@@ -85,12 +89,19 @@ export default function DomainsPage() {
       setBusy(null);
       return;
     }
+    // `.select("id")` because a write that returns no row did not happen: row-level security refuses by
+    // matching nothing and answering no error.
     const write = await supabase()
       .from("store_domains")
-      .insert({ workspace_id: workspaceId, store_id: storeId, domain, target, verify_token: Math.random().toString(36).slice(2, 12) });
+      .insert({ workspace_id: workspaceId, store_id: storeId, domain, target, verify_token: Math.random().toString(36).slice(2, 12) })
+      .select("id");
     setBusy(null);
     if (write.error) {
       setNote({ tone: "error", text: humanWriteError(write.error) });
+      return;
+    }
+    if (!((write.data ?? []) as unknown[]).length) {
+      setNote({ tone: "error", text: "الدومين ماتضافش — مفيش صف رجع من القاعدة. إما مفيش صلاحية على المتجر ده، أو الدومين مرفوض." });
       return;
     }
     setNote({ tone: "success", text: `اتضاف ${domain}. اعمل سجل CNAME زي اللي تحت، وبعدها اضغطي «تحقق».` });
