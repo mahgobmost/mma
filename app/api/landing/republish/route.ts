@@ -100,11 +100,15 @@ export async function POST(request: Request) {
 
     if (restoring) {
       if (!stored.backup?.html) { skipped.push({ id: row.id, reason: "no_backup" }); continue; }
+      // Read back: a refused update answers with no rows and no error, and this loop counted the page as
+      // restored while it still carried the version it was being restored from.
       const back = await sb
         .from("landing_pages")
         .update({ body: { ...stored, html: stored.backup.html, options: stored.backup.options ?? stored.options, backup: null, render_version: RENDER_VERSION } })
-        .eq("id", row.id);
+        .eq("id", row.id)
+        .select("id");
       if (back.error) { skipped.push({ id: row.id, reason: `write_failed:${back.error.message}` }); continue; }
+      if (!((back.data ?? []) as unknown[]).length) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
       updated.push(row.id);
       continue;
     }
@@ -151,8 +155,15 @@ export async function POST(request: Request) {
     // The page that was there is kept before it is replaced. Without it a republish is a one-way
     // door across thirty live links, and nobody agrees to that.
     const backup: Backup = stored.backup ?? { html: stored.html, options: stored.options ?? null, at: new Date().toISOString() };
-    const written = await sb.from("landing_pages").update({ body: { ...stored, html, facts, options, backup, render_version: RENDER_VERSION } }).eq("id", row.id);
+    // The same read-back: a page counted as republished while it still serves the old HTML is exactly the
+    // failure this route exists to end.
+    const written = await sb
+      .from("landing_pages")
+      .update({ body: { ...stored, html, facts, options, backup, render_version: RENDER_VERSION } })
+      .eq("id", row.id)
+      .select("id");
     if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
+    if (!((written.data ?? []) as unknown[]).length) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
     updated.push(row.id);
   }
 
