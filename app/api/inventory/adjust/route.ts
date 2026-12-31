@@ -18,6 +18,7 @@
 // still cannot be used on a shop the caller does not edit.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { parseMoney } from "@/lib/store/price";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { adjustFailure, functionReason } from "./failure";
 import { adjustmentTarget } from "../../../inventory/levels";
@@ -47,7 +48,9 @@ export async function POST(request: Request) {
 
   const productId = String(body.productId ?? "").trim();
   const variantId = body.variantId ? String(body.variantId).trim() : null;
-  const delta = Math.round(Number(body.delta ?? 0));
+  // The difference as typed: Arabic-Indic digits and grouped numbers are amounts, not NaN.
+  const parsedDelta = parseMoney(body.delta ?? 0);
+  const delta = parsedDelta === null ? NaN : Math.round(parsedDelta);
   const reason = functionReason(String(body.reason ?? "adjust"));
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 400) : null;
 

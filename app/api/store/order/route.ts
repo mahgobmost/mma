@@ -9,6 +9,7 @@
 // option's own count is taken down, and an order that names no option on a product that has options is
 // refused — a parcel packed without the size the customer chose is the shop's mistake to prevent.
 import { NextResponse } from "next/server";
+import { parseMoney } from "@/lib/store/price";
 import { roundMoney } from "@/lib/money/round";
 import { shownPrice } from "../../../../lib/store/money";
 import { isConfigured } from "../../../../lib/config";
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   const phone = normalizePhone(body.phone);
   const governorate = String(body.governorate ?? "").trim();
   const address = String(body.address ?? "").trim();
-  const quantity = Number(body.quantity ?? 1);
+  const quantity = parseMoney(body.quantity ?? 1) ?? NaN;
   // A preview prices the order without placing it: the shopper types a code and sees the total before
   // she commits, and nothing is written. The customer's own fields are only required to place it.
   const preview = body.preview === true;

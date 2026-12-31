@@ -1,6 +1,8 @@
 // Creating a product's landing source from the editor: the merchant types the product's own facts,
 // the route stores them as a landing source row, and the editor then edits and publishes it.
 import { NextResponse } from "next/server";
+import { parseMoney } from "@/lib/store/price";
+import { roundMoney } from "@/lib/money/round";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
@@ -56,7 +58,7 @@ export async function POST(request: Request) {
   if (storeUrl && !/^https?:\/\/[^\s]+$/i.test(storeUrl)) {
     return NextResponse.json({ ok: false, code: "bad_store_url", message: "لينك المتجر لازم يبدأ بـhttp" }, { status: 400 });
   }
-  const price = Number(body.price ?? 0);
+  const price = parseMoney(body.price ?? 0) ?? 0;
   if (!name || !(price > 0)) return NextResponse.json({ ok: false, code: "missing_name_or_price" }, { status: 400 });
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -93,7 +95,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const wasPrice = Number(body.wasPrice ?? 0) || Math.round(price * 1.25);
+  // The struck-through price is money like any other: a quarter more, to the piastre.
+  const wasPrice = parseMoney(body.wasPrice ?? 0) || roundMoney(price * 1.25);
   const benefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean).slice(0, 6);
   const faqs = (body.faqs ?? []).filter((item) => item && item.q && item.a).slice(0, 6);
   const images = (body.images ?? []).map((src) => String(src).trim()).filter(Boolean);
@@ -124,8 +127,8 @@ export async function POST(request: Request) {
     ...(Object.keys(imageVariants).length ? { imageVariants } : {}),
     bundles: [
       { qty: 1, price, label: "عبوة واحدة" },
-      { qty: 2, price: Math.round(price * 1.9), label: "عبوتين" },
-      { qty: 3, price: Math.round(price * 2.7), label: "3 عبوات" },
+      { qty: 2, price: roundMoney(price * 1.9), label: "عبوتين" },
+      { qty: 3, price: roundMoney(price * 2.7), label: "3 عبوات" },
     ],
     trust: [
       body.cod === false ? "الدفع أونلاين" : "الدفع عند الاستلام",

@@ -7,6 +7,7 @@
 // the parcel's trail by name.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { parseMoney } from "@/lib/store/price";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
@@ -50,8 +51,9 @@ export async function POST(request: Request) {
 
   const orderId = String(body.orderId ?? "").trim();
   if (!orderId) return fail(400, "missing_order", "محتاج رقم الأوردر.");
-  const quantity = Number(body.quantity);
-  const unitPrice = Number(body.unitPrice);
+  // A count a person types: «٣» and «1,200» are numbers here, not NaN.
+  const quantity = parseMoney(body.quantity) ?? NaN;
+  const unitPrice = parseMoney(body.unitPrice) ?? NaN;
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
     return fail(400, "bad_quantity", "الكمية عدد صحيح من 1 لـ999.");
   }

@@ -5,6 +5,7 @@
 // page itself lists and the delivery rate the merchant set for that governorate. A number the server
 // cannot derive is refused with a reason — an order is never stored with an invented total.
 import { NextResponse } from "next/server";
+import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
   const orderId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postedId) ? postedId : crypto.randomUUID();
   // The customer's own note; optional, and kept only as text.
   const notes = String(body.notes ?? "").trim().slice(0, 500);
-  const quantityRaw = Number(body.quantity ?? 1);
+  const quantityRaw = parseMoney(body.quantity ?? 1) ?? NaN;
   // A quantity the shop cannot sell is refused, not quietly rewritten. The form used to turn 150 into 1
   // and store it: the customer was shown 104,930 on the page and the order said one piece, and neither
   // side could tell which number was real.
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
   }
   const quantity = quantityRaw;
   // What the page showed as the unit price. Not trusted: it has to be one of the page's own prices.
-  const postedUnit = Number(body.bundlePrice ?? (body.quantity == null ? body.total : NaN));
+  const postedUnit = parseMoney(body.bundlePrice ?? (body.quantity == null ? body.total : NaN)) ?? NaN;
 
   if (!name || !phone || !governorate || !address) {
     return NextResponse.json({ ok: false, code: "missing_fields", message: "الاسم والموبايل والمحافظة والعنوان مطلوبين." }, { status: 400 });
@@ -120,8 +121,8 @@ export async function POST(request: Request) {
   // with, and it is the only place the free-over rule and the fee are applied.
   const rateTable = { [governorate]: shippingPrice };
 
-  const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
-    .filter((value) => Number.isFinite(value) && value > 0);
+  const listed = [parseMoney(facts.price), ...(facts.bundles ?? []).map((item) => parseMoney(item?.price))]
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
   let unit: number | undefined;
   if (Number.isFinite(postedUnit)) {
     unit = listed.find((price) => Math.round(price) === Math.round(postedUnit));
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
     // A page published before the form sent its unit price: it sent the total it had computed. That
     // total is accepted only when exactly one of the page's own prices reproduces it here — the
     // server still derives the number instead of copying the browser's.
-    const legacyTotal = Number(body.total);
+    const legacyTotal = parseMoney(body.total) ?? NaN;
     if (Number.isFinite(legacyTotal)) {
       const matches = listed.filter((price) => {
         const priced = lineTotal(price, quantity, rateTable, governorate, rules);

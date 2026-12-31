@@ -7,6 +7,7 @@
 // The row is written with the service key, because a customer has no session and the table's own
 // policies let nobody insert. The browser never sends a price, a name or a status.
 import { NextResponse } from "next/server";
+import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { reviewName, reviewProblems } from "../../../../lib/store/reviews";
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   const productId = String(body.productId ?? "").trim();
   const orderNoRaw = String(body.orderNo ?? "").trim().replace(/^#/, "");
   const phone = String(body.phone ?? "").replace(/\s|-/g, "");
-  const ratingRaw = Number(body.rating ?? 0);
+  const ratingRaw = parseMoney(body.rating ?? 0) ?? 0;
   const rating = Number.isFinite(ratingRaw) ? Math.round(ratingRaw) : 0;
   const text = String(body.body ?? "").trim().slice(0, 1200);
 
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   const problems = reviewProblems({ rating, body: text, orderNo: orderNoRaw, phone });
   if (problems.length) return fail(400, "invalid_review", problems.join(" "));
 
-  const orderNo = Number(orderNoRaw);
+  const orderNo = parseMoney(orderNoRaw) ?? NaN;
   if (!Number.isFinite(orderNo) || orderNo <= 0) return fail(400, "bad_order_no", "رقم الأوردر لازم يكون رقم — زي اللي في رسالة التأكيد.");
 
   const sb = publicReader();
