@@ -52,3 +52,34 @@ export function readBanners(options: unknown): Banner[] {
 export function hasBanners(options: unknown): boolean {
   return readBanners(options).length > 0;
 }
+
+/**
+ * What the editor's form writes back.
+ *
+ * The form edits rows the merchant is still filling in, so an empty row is normal and is dropped, not
+ * stored as an empty banner. A row keeps its picture and its words; a button keeps its two halves or
+ * loses both. The result is what the shop will render, not a cleaned-up copy of what she typed.
+ */
+export function bannersToSave(rows: unknown): Array<Record<string, string>> {
+  if (!Array.isArray(rows)) return [];
+  const saved: Array<Record<string, string>> = [];
+  for (const row of rows) {
+    if (saved.length >= MAX_BANNERS) break;
+    const item = (row ?? {}) as { image?: unknown; title?: unknown; line?: unknown; cta?: unknown; href?: unknown };
+    const image = text(item.image);
+    if (!image) continue;
+    const entry: Record<string, string> = { image };
+    const title = text(item.title);
+    const line = text(item.line);
+    const cta = text(item.cta);
+    const href = text(item.href);
+    if (title) entry.title = title;
+    if (line) entry.line = line;
+    if (cta && href) {
+      entry.cta = cta;
+      entry.href = href;
+    }
+    saved.push(entry);
+  }
+  return saved;
+}

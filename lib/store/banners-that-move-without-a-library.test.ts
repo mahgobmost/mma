@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { MAX_BANNERS, hasBanners, readBanners } from "./banners";
+import { MAX_BANNERS, bannersToSave, hasBanners, readBanners } from "./banners";
 
 const slider = readFileSync(join(process.cwd(), "components/store/hero-slider.tsx"), "utf8");
 const page = readFileSync(join(process.cwd(), "app/s/[slug]/page.tsx"), "utf8");
@@ -56,5 +56,31 @@ describe("the slider itself", () => {
     expect(page).toContain("readBanners(store.body?.options)");
     expect(page).toContain("{banners.length ? (");
     expect(page).toContain("<HeroSlider banners={banners} theme={theme} brand={brand} />");
+  });
+});
+
+describe("what the editor saves", () => {
+  it("drops the empty row the form leaves behind, and keeps the rest as written", () => {
+    const saved = bannersToSave([
+      { image: "a.jpg", title: "عرض", line: "خصم", cta: "اطلب", href: "/cart" },
+      { image: "", title: "لسه بيكتب" },
+      { image: "b.jpg", cta: "اطلب" },
+    ]);
+    expect(saved).toEqual([
+      { image: "a.jpg", title: "عرض", line: "خصم", cta: "اطلب", href: "/cart" },
+      { image: "b.jpg" },
+    ]);
+  });
+
+  it("saves what the shop will render, so a reload shows the same thing", () => {
+    const saved = bannersToSave([{ image: " a.jpg ", title: " عنوان " }]);
+    expect(saved).toEqual([{ image: "a.jpg", title: "عنوان" }]);
+    expect(readBanners({ banners: saved })).toEqual([{ image: "a.jpg", title: "عنوان", line: null, cta: null, href: null }]);
+  });
+
+  it("stops at four and answers nothing for garbage", () => {
+    expect(bannersToSave(Array.from({ length: 7 }, (_, i) => ({ image: `p${i}.jpg` })))).toHaveLength(MAX_BANNERS);
+    expect(bannersToSave(null)).toEqual([]);
+    expect(bannersToSave("nope")).toEqual([]);
   });
 });
