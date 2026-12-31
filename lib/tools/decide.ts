@@ -81,15 +81,22 @@ export function decideToolCalls(output: Readable, grants: Grant[], env: Record<s
 
 /** The lines the run report carries. One per call, allowed or refused. */
 export function toolReportLines(decisions: ToolDecision[]): string[] {
+  // A field that was never recorded can arrive as the word "undefined", as null, or as an empty string,
+  // depending on whether it came from a live decision or from a row written by an older run. All three
+  // mean the same thing on the screen, and none of them belongs in a sentence a merchant reads.
+  const clean = (value: string | null | undefined): string => {
+    const text = (value ?? "").trim();
+    return text === "undefined" || text === "null" ? "" : text;
+  };
   return decisions.map((decision) => {
     const state = decision.accepted ? "اتنادت" : "مترفضة";
-    const why = decision.accepted ? "" : ` — ${decision.reason}`;
-    // A call whose tool or grant never got recorded says so in words. A line reading «أداة undefined»
-    // or «التفويض: undefined» is a report the merchant cannot act on.
-    const tool = decision.tool && decision.tool !== "undefined" ? decision.tool : "أداة غير معروفة";
-    const effect = decision.effect ?? "مش معروفة";
-    const grant = decision.grantFrom && decision.grantFrom !== "undefined" ? decision.grantFrom : "مش مسجّل";
-    return `أداة ${tool} (${effect}) ${state} · التفويض: ${grant}${why}`;
+    const tool = clean(decision.tool);
+    // «أداة أداة غير معروفة» is what a missing name printed once; the fallback is already a sentence.
+    const named = tool && tool !== "?" ? `أداة ${tool}` : "أداة غير معروفة";
+    const effect = clean(decision.effect) || "مش معروفة";
+    const grant = clean(decision.grantFrom) || "مش مسجّل";
+    const reason = decision.accepted ? "" : clean(decision.reason);
+    return `${named} (${effect}) ${state} · التفويض: ${grant}${reason ? ` — ${reason}` : ""}`;
   });
 }
 

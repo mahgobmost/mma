@@ -21,11 +21,13 @@ describe("shipping", () => {
     expect(rateMap(null)).toEqual({});
   });
 
-  it("lists every governorate, zero where the merchant set nothing", () => {
+  it("lists only the governorates the merchant priced", () => {
     const rows = shippingRows({ القاهرة: 40 });
-    expect(rows).toHaveLength(GOVERNORATES.length);
-    expect(rows[0]).toEqual(["القاهرة", 40]);
-    expect(rows[1]).toEqual([GOVERNORATES[1], 0]);
+    expect(rows).toEqual([["القاهرة", 40]]);
+  });
+
+  it("reads a stored zero as no price, not as free delivery", () => {
+    expect(rateMap([{ governorate: "القاهرة", price: 40 }, { governorate: "أسوان", price: 0 }])).toEqual({ القاهرة: 40 });
   });
 
   it("adds the bundle price times quantity to the governorate's shipping", () => {

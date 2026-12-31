@@ -390,7 +390,11 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     }
   }
 
+  // Two dialogs on one screen: the refund confirmation, and the return form. They are siblings, so the
+  // return needs the fragment — without it this file did not compile, and every build after the
+  // confirmation was added failed on it.
   return (
+    <>
     <Modal
       open={refunding !== null}
       title="تسجيل رد المبلغ"
@@ -537,5 +541,6 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
         </div>
       </div>
     </Modal>
+    </>
   );
 }

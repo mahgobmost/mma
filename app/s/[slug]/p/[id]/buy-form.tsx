@@ -19,6 +19,7 @@ export default function BuyForm({
   rates,
   shippingFrom,
   variants = [],
+  stock = null,
   theme,
 }: {
   slug: string;
@@ -32,6 +33,8 @@ export default function BuyForm({
   shippingFrom: number | null;
   /** The sizes, colours or packs this product is sold in. Empty for a product with one option. */
   variants?: BuyVariant[];
+  /** What the shop has counted for the product itself. Null means it does not count stock. */
+  stock?: number | null;
   /** The store's own look: the form is part of the page, not a widget dropped onto it. */
   theme: StoreTheme;
 }) {
@@ -47,6 +50,11 @@ export default function BuyForm({
   const chosen = variants.find((variant) => variant.id === variantId) ?? null;
   const unitPrice = chosen?.price ?? price;
   const needsVariant = variants.length > 0;
+  // What the shop has counted for the thing she is buying: the option's own count when she picked one,
+  // the product's otherwise. A quantity above it is refused here, with the number, before the form is
+  // sent — the button used to clear the form and say nothing.
+  const available = chosen?.stock ?? stock ?? null;
+  const overStock = available !== null && quantity > available;
   const [coupon, setCoupon] = useState("");
   const [couponNote, setCouponNote] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -72,12 +80,12 @@ export default function BuyForm({
         body: JSON.stringify({ slug, productId, quantity, governorate, coupon, variantId: variantId || null, preview: true }),
       });
       const out = (await res.json()) as { ok?: boolean; discount?: number; total?: number; coupon?: string | null; message?: string };
-      if (!res.ok || !out.ok) throw new Error(out.message || "That code is not valid");
+      if (!res.ok || !out.ok) throw new Error(out.message || "الكود ده مش مظبوط.");
       setDiscount(out.discount ?? 0);
-      setCouponNote(`Code ${out.coupon} applied — ${egp(out.discount, currency)} off · total ${egp(out.total, currency)}`);
+      setCouponNote(`الكود ${out.coupon} اتطبق — خصم ${egp(out.discount, currency)} · الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
       setDiscount(0);
-      setCouponNote(error instanceof Error ? error.message : "That code is not valid");
+      setCouponNote(error instanceof Error ? error.message : "الكود ده مش مظبوط.");
     } finally {
       setChecking(false);
     }
@@ -85,7 +93,11 @@ export default function BuyForm({
 
   async function submit() {
     if (needsVariant && !variantId) {
-      setNote("Choose the size or colour first.");
+      setNote("اختاري المقاس أو اللون الأول.");
+      return;
+    }
+    if (overStock) {
+      setNote(`المتاح ${available} بس — قلّلي الكمية.`);
       return;
     }
     setBusy(true);
@@ -97,14 +109,14 @@ export default function BuyForm({
         body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon, variantId: variantId || null }),
       });
       const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string };
-      if (!res.ok || !out.ok) throw new Error(out.message || "The order was not saved");
+      if (!res.ok || !out.ok) throw new Error(out.message || "الأوردر ماتسجّلش — جرّبي تاني.");
       setDone({ number: out.number ?? "", total: out.total ?? 0 });
       // The confirmation is its own page: the customer can come back to it, and the store's link is
       // on it. The inline box stays as the fallback when the order has no id to point at.
       if (out.orderId) router.push(`/s/${slug}/thanks/${out.orderId}`);
-      else setNote(`Order ${out.number} placed — total ${egp(out.total, currency)}`);
+      else setNote(`الأوردر ${out.number} اتسجل — الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
-      setNote(error instanceof Error ? error.message : "The order was not saved");
+      setNote(error instanceof Error ? error.message : "الأوردر ماتسجّلش — جرّبي تاني.");
     } finally {
       setBusy(false);
     }
@@ -113,11 +125,11 @@ export default function BuyForm({
   if (done) {
     return (
       <div style={{ border: `1px solid ${theme.line}`, background: theme.card, borderRadius: theme.radius, padding: 16 }}>
-        <strong style={{ display: "block", fontSize: 17, color: theme.ink }}>✓ We have your order</strong>
+        <strong style={{ display: "block", fontSize: 17, color: theme.ink }}>✓ وصلنا أوردرك</strong>
         <p style={{ margin: "8px 0 0", fontSize: 14, color: theme.ink }}>
-          Order <strong>{done.number}</strong> · total <strong>{egp(done.total, currency)}</strong> · cash on delivery.
+          أوردر <strong>{done.number}</strong> · الإجمالي <strong>{egp(done.total, currency)}</strong> · الدفع عند الاستلام.
         </p>
-        <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>We call the number you gave us before shipping.</p>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>هنكلّمك على الرقم اللي كتبتيه قبل الشحن.</p>
       </div>
     );
   }
@@ -204,29 +216,40 @@ export default function BuyForm({
       {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
       {field("الموبايل", <input value={phone} onChange={(e) => { setPhone(e.target.value); if (/^0?1[0-9]{9}$/.test(e.target.value.replace(/[\s-]/g, ""))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
       {field(
-        "Governorate",
+        "المحافظة",
         <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
-          <option value="">Choose your governorate</option>
+          <option value="">اختاري المحافظة</option>
           {governorates.map((gov) => (
             <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
-              {gov}{Number.isFinite(rates[gov]) ? "" : " — not delivered yet"}
+              {gov}{Number.isFinite(rates[gov]) ? "" : " — مش بنوصّل هناك"}
             </option>
           ))}
         </select>,
       )}
       {field("العنوان", <textarea value={address} onChange={(e) => setAddress(e.target.value)} required style={{ ...input, minHeight: 70, padding: 10 }} />)}
       {field(
-        "Quantity",
-        <input type="number" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ ...input, width: 90 }} />,
+        "الكمية",
+        <div style={{ display: "grid", gap: 4 }}>
+          <input
+            type="number"
+            min={1}
+            max={available !== null ? Math.max(1, available) : 99}
+            value={quantity}
+            onChange={(e) => setQuantity(Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
+            style={{ ...input, width: 90 }}
+            data-buy-qty
+          />
+          {overStock ? <span style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-stock-note>{`المتاح ${available} بس`}</span> : null}
+        </div>,
       )}
       <div style={{ display: "grid", gap: 6, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
           <input
             value={coupon}
             onChange={(e) => setCoupon(e.target.value)}
-            placeholder="Discount code (optional)"
+            placeholder="كود الخصم (اختياري)"
             style={{ ...input, flex: 1, minWidth: 0 }}
-            aria-label="Discount code"
+            aria-label="كود الخصم"
           />
           <button
             type="button"
@@ -234,15 +257,23 @@ export default function BuyForm({
             disabled={checking || unitPrice === null}
             style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: `1px solid ${theme.line}`, background: theme.card, color: theme.ink, font: "inherit", fontWeight: 700, fontSize: 14, cursor: checking ? "progress" : "pointer" }}
           >
-            {checking ? "Checking…" : "Apply"}
+            {checking ? "بنتأكد…" : "طبّقي"}
           </button>
         </div>
-        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
+        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount > 0 ? theme.ink : "#b42318" }} data-buy-coupon-note>{discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
       </div>
-      <button type="submit" disabled={busy || unitPrice === null} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
-        {busy ? "Placing…" : `Place order — ${productName}`}
+      {note ? (
+        <p
+          role="alert"
+          data-buy-note
+          style={{ margin: 0, padding: "10px 12px", borderRadius: 8, border: "1px solid #f0b4ae", background: "#fdf1f0", color: "#b42318", fontSize: 13.5, fontWeight: 700, lineHeight: 1.7 }}
+        >
+          {note}
+        </p>
+      ) : null}
+      <button type="submit" disabled={busy || unitPrice === null || overStock} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
+        {busy ? "بنسجّل…" : `أكّدي الأوردر — ${productName}`}
       </button>
-      {note ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>{note.startsWith("✓") || note.startsWith("Order") ? "✓ " : ""}{note}</span> : null}
     </form>
   );
 }

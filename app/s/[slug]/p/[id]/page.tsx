@@ -77,7 +77,7 @@ export default async function ProductPage({
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images")
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     // A product the merchant switched off is not for sale: its page answers not-found rather than
@@ -98,6 +98,8 @@ export default async function ProductPage({
     // normal case for a product that came from a page generator.
     description: string | null;
     images: unknown;
+    // What the shop has counted. Null means it does not count stock for this product.
+    stock: number | null;
   } | null;
   if (!row) return notFound();
 
@@ -305,6 +307,7 @@ export default async function ProductPage({
                 rates={rates}
                 shippingFrom={shipping}
                 variants={variants}
+                stock={row.stock}
                 theme={theme}
               />
             </div>

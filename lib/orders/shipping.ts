@@ -12,12 +12,22 @@ export function rateValue(value: unknown): number {
   return Math.round(n * 100) / 100;
 }
 
-/** Rows from the database, keyed by governorate. */
+/**
+ * Rows from the database, keyed by governorate.
+ *
+ * A zero row is dropped rather than kept as free shipping. The settings screen stores an empty box as a
+ * deleted row and a typed zero as free delivery, but shops saved before that distinction carry a zero
+ * for every governorate they never priced — and a shop that reads those as free delivery gives away the
+ * shipping on twenty governorates. A place with no price here has no key, so the shop says it does not
+ * deliver there and the order is refused, which the merchant can fix in settings in a moment.
+ */
 export function rateMap(rows: ShippingRow[] | null | undefined): Record<string, number> {
   const out: Record<string, number> = {};
   for (const row of rows ?? []) {
     if (!row || typeof row.governorate !== "string") continue;
-    out[row.governorate] = rateValue(row.price);
+    const price = rateValue(row.price);
+    if (price <= 0) continue;
+    out[row.governorate] = price;
   }
   return out;
 }
@@ -68,7 +78,9 @@ export async function liveRates(
 
 /** The 27 governorates in page order with their rate, so the form and the settings screen agree. */
 export function shippingRows(rates?: Record<string, number> | null): Array<[string, number]> {
-  return GOVERNORATES.map((g) => [g, rateValue(rates?.[g])] as [string, number]);
+  // Only the governorates that carry a price: a zero written into a published page is read back as free
+  // delivery by every screen that falls back to it.
+  return GOVERNORATES.filter((g) => rateValue(rates?.[g]) > 0).map((g) => [g, rateValue(rates?.[g])] as [string, number]);
 }
 
 /** What the customer pays: the bundle price times the quantity, plus the governorate's shipping. */

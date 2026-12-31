@@ -4,7 +4,7 @@
 // lib/store/pages. Nothing on this page is invented, and the contact details are only ever the ones the
 // merchant typed into the dashboard.
 import type { Metadata } from "next";
-import { storeMeta, storeDescription } from "../../../metadata";
+import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
@@ -22,9 +22,11 @@ export const dynamic = "force-dynamic";
 // The tab is the shop's name, not the product's: a shopper with six tabs open sees which shop each one
 // belongs to. Every page under /s/<slug> answers with the same brand.
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; key: string }> }): Promise<Metadata> {
-  const { slug } = await params;
+  const { slug, key } = await params;
   const meta = await storeMeta(slug);
-  return { title: meta.brand, description: storeDescription(meta) };
+  // «عن المتجر» in the tab, not only the shop's name: a page called about is not the front page.
+  const title = key === "about" ? "عن المتجر" : key === "faq" ? "أسئلة شائعة" : key === "contact" ? "كلّمينا" : null;
+  return { title: title ? withBrand(title, meta.brand) : meta.brand, description: storeDescription(meta) };
 }
 
 export default async function StoreOwnPage({

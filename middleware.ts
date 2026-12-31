@@ -8,9 +8,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guard } from "./lib/gateway/guard";
 
-export const config = { matcher: ["/api/:path*"] };
+export const config = { matcher: ["/api/:path*", "/s/:path*"] };
 
 export function middleware(request: NextRequest) {
+  // A store page that does not exist is a real 404, and Next answers a 404 through the not-found
+  // boundary — which receives no route params. The shop's slug rides along in a header so that page can
+  // still carry her name and her colours instead of a nameless grey apology.
+  const pathname = new URL(request.url).pathname;
+  if (pathname.startsWith("/s/")) {
+    const headers = new Headers(request.headers);
+    headers.set("x-store-slug", decodeURIComponent(pathname.split("/")[2] ?? ""));
+    return NextResponse.next({ request: { headers } });
+  }
+
   if ((process.env.GATEWAY_GUARD ?? "").trim().toLowerCase() !== "on") return NextResponse.next();
 
   const token = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();

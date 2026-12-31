@@ -87,6 +87,12 @@ function ReportView() {
           eyebrow="النمو"
           title="تقرير المشروع"
           description="التقرير بيتطلع لمشروع واحد، وبيتفتح على عنوان ثابت ينفع يتبعت ويتطبع."
+          actions={
+            <>
+              <Link href="/reports/sales" className="kit-btn">تقرير المبيعات</Link>
+              <Link href="/reports/inventory" className="kit-btn">تقرير المخزون</Link>
+            </>
+          }
         />
         <ProjectPicker basePath="/report" title="اختاري المشروع" description="التقرير بيتطلع لمشروع واحد. اختاري المشروع." />
       </Shell>

@@ -41,6 +41,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   const [email, setEmail] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // A code that is wrong, expired or already used is refused by the server with the reason. It belongs
+  // under the field that asked for it: the note at the bottom of the step is off-screen on a phone.
+  const [couponNote, setCouponNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
   // Three steps, because a cash-on-delivery buyer answers three different questions in turn: what am I
@@ -117,15 +120,26 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
-        setNote(String(data.message ?? "We could not price the order just now — please try again."));
+        const message = String(data.message ?? "مش عارفين نحسب الأوردر دلوقتي — جرّبي تاني.");
+        const code = String(data.code ?? "");
+        if (code.startsWith("coupon")) {
+          setCouponNote(message);
+          setQuote(null);
+        } else {
+          setNote(message);
+        }
         return;
       }
       if (preview) {
         setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: Number(data.fee ?? 0), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
         setStep(3);
       } else {
-        setPlaced({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: Number(data.total) });
+        const orderId = (data.orderId as string | null) ?? null;
+        setPlaced({ orderId, number: (data.number as string | null) ?? null, total: Number(data.total) });
         save([]);
+        // The thank-you page is where an order lives: it can be bookmarked, sent to the courier, and it
+        // is the screen the Purchase event belongs to. The inline box stays for an order with no id.
+        if (orderId) window.location.assign(storePath(slug, `thanks/${orderId}`));
       }
     } catch {
       setNote("الاتصال قطع — جرّبي تاني.");
@@ -141,6 +155,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   if (placed) {
     return (
       <div style={{ ...card, display: "grid", gap: 12, textAlign: "center", padding: 28 }} data-cart-placed>
+        <PixelEvent event="Purchase" data={{ value: placed.total, currency: "EGP", num_items: count, content_ids: priced.map((line) => line.productId) }} />
         <strong style={{ fontSize: 22, color: theme.ink }}>وصلنا أوردرك</strong>
         <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
           {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {money(placed.total)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
@@ -300,14 +315,15 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
                 <option value="">اختاري المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
-                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)) : "مش متاح دلوقتي"}
+                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)) : "مش بنوصّل هناك"}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
-              <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); }} style={input} placeholder="EID10" data-cart-coupon />
+              <input id="code" value={coupon} onChange={(event) => { setCoupon(event.target.value); setQuote(null); setCouponNote(null); }} style={input} placeholder="EID10" data-cart-coupon />
+              {couponNote ? <span style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-coupon-note>{couponNote}</span> : null}
             </div>
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
               <div>

@@ -3,7 +3,7 @@
 // The store's own theme and frame, the same as its other pages. The lookup itself lives in the form and
 // the route behind it; this page only knows the store's name and look.
 import type { Metadata } from "next";
-import { storeMeta, storeDescription } from "../../metadata";
+import { storeMeta, storeDescription, withBrand } from "../../metadata";
 import { notFound } from "next/navigation";
 import { collectionsFor } from "../../collections";
 import { FORM_PAGE_MAX } from "../../../../lib/store/widths";
@@ -19,7 +19,9 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const meta = await storeMeta(slug);
-  return { title: meta.brand, description: storeDescription(meta) };
+  // The tab says which page this is, not only which shop: six open tabs of the same name tell a
+  // shopper nothing about which one she wants.
+  return { title: withBrand("تتبع الأوردر", meta.brand), description: storeDescription(meta, "تتبّعي أوردرك برقم الأوردر والموبايل.") };
 }
 
 export default async function TrackPage({
