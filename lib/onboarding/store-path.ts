@@ -48,10 +48,12 @@ export function storeSteps(path: StorePath): StoreStep[] {
         ? "المتجر منشور وله لينك"
         : needsProject
           ? "لسه مفيش مشروع — المتجر بيتبني جوه مشروع، اعمله الأول"
-          : "لسه مفيش متجر منشور",
-      // The editor lives on the pages screen. A link that lands on a redirect makes the merchant wonder
-      // whether she pressed the wrong thing; this points at the screen itself.
-      href: needsProject ? "/projects/new" : "/pages",
+          : "لسه مفيش متجر منشور — اعمله من «الثيمات» بزرار «اعملي متجرك»",
+      // The button goes to the screen that does the work, not to the one that reads the result:
+      // a shop is created on the themes screen (`createStore` → POST /api/store/create), and `/pages`
+      // can only publish a page that exists. Sending the first step there was a call to action that
+      // answered «مفيش صفحة متجر منشورة بعد» to the person who had just pressed it.
+      href: needsProject ? "/projects/new" : path.store ? "/pages" : "/themes",
     },
     {
       key: "product",

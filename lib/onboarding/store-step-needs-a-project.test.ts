@@ -16,8 +16,17 @@ describe("الخطوة الأولى في دليل المتجر", () => {
     expect(store?.detail).toContain("مشروع");
   });
 
-  it("وفيه مشروع: بيودّي على محرر الصفحات زي الأول", () => {
+  it("وفيه مشروع ومفيش متجر: بيودّي على الشاشة اللي بتعمل متجر", () => {
+    // `createStore` بيتنادى من `/themes` (`POST /api/store/create`) وهو اللي بيعمل المتجر والصفحة.
+    // `/pages` مابتنشرش غير صفحة موجودة، فكانت بترد على اللي داس الزرار بـ«مفيش صفحة متجر منشورة بعد».
     const store = storeSteps(withProject).find((step) => step.key === "store");
+    expect(store?.href).toBe("/themes");
+    expect(store?.detail).toContain("الثيمات");
+  });
+
+  it("وفيه متجر: الخطوة خلصت، واللينك على الصفحات", () => {
+    const store = storeSteps({ ...withProject, store: true }).find((step) => step.key === "store");
+    expect(store?.done).toBe(true);
     expect(store?.href).toBe("/pages");
   });
 
@@ -29,6 +38,7 @@ describe("الخطوة الأولى في دليل المتجر", () => {
 
   it("اللي مش قارئ عدد المشاريع مايتعاملش كأنه صفر", () => {
     const unknown: StorePath = { store: false, products: 0, shipping: 0, theme: false, orders: 0 };
-    expect(storeSteps(unknown).find((step) => step.key === "store")?.href).toBe("/pages");
+    // مش `/projects/new`: العدد المجهول مش صفر، فالزرار بيمشي على مساره العادي.
+    expect(storeSteps(unknown).find((step) => step.key === "store")?.href).toBe("/themes");
   });
 });
