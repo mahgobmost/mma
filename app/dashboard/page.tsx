@@ -255,16 +255,38 @@ export default function DashboardPage() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  /**
+   * The row as the file reads it.
+   *
+   * Three things were wrong in the export and none of them were the merchant's fault: the status column held
+   * the code (`cancelled`) in a file whose every other column is Arabic, the source column held a raw UUID
+   * (`9ba97c9c-…`) — an internal id is not a name anyone made — and the file called itself «landing-orders»
+   * while the orders come from the store. The table on the screen already says all three correctly, so the
+   * file now says the same words.
+   */
+  const exportRow = (order: Order) => [
+    new Date(order.created_at).toISOString(),
+    order.name,
+    order.phone,
+    order.governorate,
+    order.bundle ?? "",
+    order.total ?? "",
+    STATUSES.find((item) => item.key === order.status)?.label ?? order.status,
+    order.landing_id ? (landingNames[order.id] ?? "صفحة من غير اسم") : "أوردر يدوي",
+  ];
+  const EXPORT_HEADER = ["التاريخ", "الاسم", "الموبايل", "المحافظة", "الباقة", "الإجمالي", "الحالة", "المصدر"];
+
   const exportCsv = () => {
     if (!orders?.length) return;
-    const header = ["التاريخ", "الاسم", "الموبايل", "المحافظة", "الباقة", "الإجمالي", "الحالة", "اللاندنج"];
-    const rows = orders.map((order) => [new Date(order.created_at).toISOString(), order.name, order.phone, order.governorate, order.bundle ?? "", order.total ?? "", order.status, order.landing_id ?? ""]);
+    const header = EXPORT_HEADER;
+    const rows = orders.map(exportRow);
     const csv = [header, ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `landing-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    // The orders come from the store; the file is named for what it holds.
+    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -274,8 +296,8 @@ export default function DashboardPage() {
   // and the note says which one happened.
   const exportSheet = async () => {
     if (!orders?.length) return;
-    const header = ["التاريخ", "الاسم", "الموبايل", "المحافظة", "الباقة", "الإجمالي", "الحالة", "اللاندنج"];
-    const rows = orders.map((order) => [new Date(order.created_at).toISOString(), order.name, order.phone, order.governorate, order.bundle ?? "", order.total ?? "", order.status, order.landing_id ?? ""]);
+    const header = EXPORT_HEADER;
+    const rows = orders.map(exportRow);
     const tsv = [header, ...rows].map((row) => row.map((cell) => String(cell).replace(/\t/g, " ")).join("\t")).join("\n");
     const tab = window.open("https://sheets.new", "_blank");
     try {
@@ -398,7 +420,7 @@ export default function DashboardPage() {
             <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وعدد أوردراته وإيراده في الفترة. العدد كل الأوردرات اللي جت منه، والإيراد من غير الملغي والمرتجع.">
               <Table
                 columns={[
-                  { key: "landing", label: "اللاندنج", render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{landingNames[row.id] ?? "صفحة من غير اسم"}</span> },
+                  { key: "landing", label: "المصدر", render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{landingNames[row.id] ?? "صفحة من غير اسم"}</span> },
                   { key: "count", label: "أوردرات", align: "end" },
                   { key: "revenue", label: "إيراد", align: "end", render: (row) => (row.revenue ? money(row.revenue) : DASH) },
                 ]}
