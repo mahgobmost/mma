@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { chosenWorkspace } from "@/lib/workspaces/active";
 
 export type FormProduct = {
   id: string;
@@ -147,7 +148,7 @@ export default function ProductForm({
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
       const reply = await fetch("/api/products/save", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(chosenWorkspace() ? { "x-workspace-id": chosenWorkspace() as string } : {}) },
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,

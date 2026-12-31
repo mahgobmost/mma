@@ -20,6 +20,7 @@ import { egp } from "../../lib/store/money";
 import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
+import { chosenWorkspace } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 
 type Row = {
@@ -132,7 +133,8 @@ function ProductsPage() {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
       const reply = await fetch("/api/products/save", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        // The shop the person picked, said out loud: the route refuses to guess between two shops.
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(chosenWorkspace() ? { "x-workspace-id": chosenWorkspace() as string } : {}) },
         body: JSON.stringify(payload),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
@@ -156,7 +158,7 @@ function ProductsPage() {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
       const reply = await fetch("/api/products/save", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(chosenWorkspace() ? { "x-workspace-id": chosenWorkspace() as string } : {}) },
         body: JSON.stringify({ action: "archive", id: product.id }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };

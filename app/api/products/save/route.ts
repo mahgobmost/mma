@@ -18,6 +18,7 @@ import { humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
 import { sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
+import { cookieWorkspace, resolveWorkspace } from "./workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "محتاج تسجيل دخول.");
 
-  let body: { action?: string; id?: string; product?: Record<string, unknown> };
+  let body: { action?: string; id?: string; product?: Record<string, unknown>; workspaceId?: string };
   try {
     const parsed: unknown = await request.json();
     // `null` parses. Reading `body.action` off it throws before this handler can answer, and the caller
@@ -140,16 +141,26 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  // The workspace is the session's, never the body's: a screen cannot post a product into a store
-  // that is not hers.
+  // Which shop this write lands in. Never «the first membership»: a person in two shops wrote into
+  // whichever row came back first, and a viewer passed the same check. The shop is named by the screen,
+  // then by the shop the person picked, then — only when there is exactly one — by their single editable
+  // shop. Anything else is refused with a question instead of answered with a guess.
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return fail(401, "محتاج تسجيل دخول.");
-  const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
-  // The workspace this product is written into comes from this read: a failed read must not become
-  // «مفيش مساحة عمل على الحساب ده» — that sentence sends the merchant to create a second shop.
-  if (member.error) return fail(500, `مقدرناش نتأكد من مساحة العمل — ${humanWriteError(member.error)}`);
-  const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
-  if (!workspaceId) return fail(400, "مفيش مساحة عمل على الحساب ده.");
+  const memberships = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
+  // A failed read must not become «مفيش مساحة عمل على الحساب ده» — that sentence sends the merchant to
+  // create a second shop.
+  if (memberships.error) return fail(500, `مقدرناش نتأكد من مساحة العمل — ${humanWriteError(memberships.error)}`);
+  const resolved = resolveWorkspace({
+    explicit: request.headers.get("x-workspace-id") ?? body.workspaceId ?? null,
+    cookie: cookieWorkspace(request.headers.get("cookie")),
+    memberships: ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+      workspaceId: String(row.workspace_id ?? ""),
+      role: String(row.role ?? ""),
+    })),
+  });
+  if (!resolved.ok) return fail(resolved.status, resolved.message);
+  const workspaceId = resolved.workspaceId;
 
   // A product is archived, never deleted. It has a page, and old orders have to keep saying what they
   // sold; a merchant who typed a name wrong wants it gone from the shop, not gone from the record. So
@@ -190,7 +201,7 @@ export async function POST(request: Request) {
   if (action === "duplicate") {
     const id = text(body.id, 64);
     if (!id) return fail(400, "مفيش منتج محدد.");
-    const read = await sb.from("store_products").select(SELECT).eq("id", id).maybeSingle();
+    const read = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
     if (read.error) return fail(400, humanWriteError(read.error));
     const source = read.data as StoredRow | null;
     if (!source) return fail(404, "المنتج مش موجود أو مش من حقك تقراه.");
@@ -300,9 +311,9 @@ export async function POST(request: Request) {
   // update
   const id = text(body.id, 64);
   if (!id) return fail(400, "مفيش منتج محدد.");
-  const read = await sb.from("store_products").select(SELECT).eq("id", id).maybeSingle();
+  const read = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
   if (read.error) return fail(400, humanWriteError(read.error));
-  if (!read.data) return fail(404, "المنتج مش موجود أو مش من حقك تعدله.");
+  if (!read.data) return fail(404, "المنتج مش موجود في المتجر اللي بتشتغلي عليه.");
 
   // Only the fields this payload carried are written. A screen that sends one field — the row's toggle
   // sends `active` and nothing else — moves that field and leaves the description, the gallery, the count
@@ -315,11 +326,11 @@ export async function POST(request: Request) {
     new Date().toISOString(),
   );
 
-  const wrote = await sb.from("store_products").update(patch).eq("id", id).select(SELECT);
+  const wrote = await sb.from("store_products").update(patch).eq("id", id).eq("workspace_id", workspaceId).select(SELECT);
   if (wrote.error) return fail(400, humanWriteError(wrote.error));
   if (!((wrote.data ?? []) as unknown[]).length) return fail(403, "مش من حقك تعدّل المنتج ده.");
 
-  const verify = await sb.from("store_products").select(SELECT).eq("id", id).maybeSingle();
+  const verify = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
   if (verify.error) return fail(400, humanWriteError(verify.error));
   const stored = verify.data as StoredRow | null;
   if (!stored) return fail(404, "المنتج اختفى بعد الحفظ.");
