@@ -1,0 +1,27 @@
+// A blank tab reads as «the shop was deleted».
+//
+// «افتحي المتجر ↗» was a `window.open` from a click handler, and it came up on about:blank: no address, no
+// error, nothing to click — the merchant cannot tell a broken button from a shop that is gone. A real link
+// cannot open blank, and when there is no published slug the control says why instead of opening nothing.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const source = readFileSync(join(process.cwd(), "app/themes/page.tsx"), "utf8");
+
+describe("افتحي المتجر", () => {
+  it("لينك حقيقي، مش window.open", () => {
+    expect(source).not.toContain("window.open(");
+    expect(source).toMatch(/<a href=\{`\/s\/\$\{slug\}`\} target="_blank" rel="noreferrer"/);
+  });
+
+  it("من غير لينك منشور: الزرار مقفول ومكتوب السبب", () => {
+    expect(source).toContain("data-open-store-disabled");
+    expect(source).toContain("المتجر مش منشور على لينك لسه");
+  });
+
+  it("السبب ظاهر في الصفحة، مش في tooltip بس", () => {
+    // A disabled button's `title` never shows on a phone.
+    expect(source).toMatch(/<Banner tone="warning" title="المتجر مش منشور على لينك لسه">/);
+  });
+});

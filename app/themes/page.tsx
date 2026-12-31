@@ -312,11 +312,30 @@ export default function ThemesPage() {
               </label>
             ) : null}
             {state === "ready" ? <Badge tone="success">{`الحالي: ${(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}`}</Badge> : null}
-            {slug ? <Button kind="secondary" size="sm" onClick={() => window.open(`/s/${slug}`, "_blank")}>افتحي المتجر ↗</Button> : null}
+            {/* A real link, not `window.open`: a window opened from a handler can come up on about:blank —
+                a blank tab reads as «the shop was deleted», and the merchant has nothing to click. With no
+                published slug the button is disabled and says why, instead of disappearing or opening
+                nothing. */}
+            {slug ? (
+              <a href={`/s/${slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }} data-open-store>
+                <Button kind="secondary" size="sm">افتحي المتجر ↗</Button>
+              </a>
+            ) : (
+              <Button kind="secondary" size="sm" disabled title="المتجر مش منشور على لينك لسه" data-open-store-disabled>
+                افتحي المتجر ↗
+              </Button>
+            )}
           </div>
         }
       />
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {/* The reason the button is off, said where it can be read: a disabled control with only a tooltip
+            is a control a phone never explains. */}
+        {!slug && state === "ready" ? (
+          <Banner tone="warning" title="المتجر مش منشور على لينك لسه">
+            الثيم بيتحفظ على المتجر زي ما هو، بس «افتحي المتجر» بيفتح بعد ما تنشري المتجر من «الصفحات» — ساعتها اللينك بيبقى شغال.
+          </Banner>
+        ) : null}
 
         {state === "error" ? <Banner tone="error" title="قراية الصفحة فشلت">{error ?? "مفيش رد من السيرفر."}</Banner> : null}
         {state === "empty" ? (
