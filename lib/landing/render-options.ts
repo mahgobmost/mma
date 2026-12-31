@@ -1554,11 +1554,17 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
           // sent to Meta as one bundle. A media buyer reads ROAS off this number — a wrong one teaches
           // the algorithm to look for the wrong customer. (No backticks in this file: it is all one
           // template literal, and a backtick in a comment closes it.)
-          var value = Number(json.total), currency = "EGP";
+          // The shop's own currency, the same word the page prints beside every price. This line used to
+          // type "EGP", which did two wrong things at once: a shop selling in riyals reported every
+          // purchase to Meta, TikTok and Google in pounds, and the variable the page formats money with
+          // was reassigned, so the totals printed after the order flipped to pounds too. A store that
+          // never chose a currency keeps the pound, which is the shopfront's own rule, and a pixel sent
+          // with an empty currency is an event the platforms throw away.
+          var value = Number(json.total), pixelCurrency = currency || "EGP";
           if (!isFinite(value)) value = 0;
-          if (window.fbq) { fbq('track', 'Lead'); fbq('track', 'Purchase', { value: value, currency: currency }); }
-          if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
-          if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }
+          if (window.fbq) { fbq('track', 'Lead'); fbq('track', 'Purchase', { value: value, currency: pixelCurrency }); }
+          if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: pixelCurrency }); }
+          if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: pixelCurrency }); }
         } catch (e) { /* a pixel that cannot fire never blocks the order */ }
         // The shop's own order number when the server answered with one, and the first characters of
         // the id only as the fallback: a customer reads this number to the merchant on the phone, and
