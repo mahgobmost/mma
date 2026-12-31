@@ -2,7 +2,7 @@
 // The COD form on a product page: name, phone, governorate, address, quantity — and the total the
 // server computed. The button says what happened, including the reason when it did not.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import { saveCart } from "../../../../../lib/store/cart-capture";
 import { isValidMobile, MOBILE_HINT } from "../../../../../lib/orders/blocklist";
@@ -64,6 +64,39 @@ export default function BuyForm({
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState<{ number: string; total: number } | null>(null);
+
+  // A shopper whose page reloads must not lose what she typed. The form writes itself to this browser
+  // as it is typed and reads it back on mount: a draft, not an order — nothing leaves the page until
+  // «أكّد الطلب». Before this, a refresh (or a phone dropping the tab) emptied the name, the phone, the
+  // governorate, the address and the coupon, and the shopper left.
+  const draftKey = `brandmind.buy.${slug}.${productId}`;
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Record<string, unknown> | null;
+      if (draft) {
+        if (typeof draft.name === "string") setName(draft.name);
+        if (typeof draft.phone === "string") setPhone(draft.phone);
+        if (typeof draft.governorate === "string") setGovernorate(draft.governorate);
+        if (typeof draft.address === "string") setAddress(draft.address);
+        if (typeof draft.coupon === "string") setCoupon(draft.coupon);
+        if (typeof draft.variantId === "string") setVariantId(draft.variantId);
+        if (typeof draft.quantity === "number" && draft.quantity >= 1) setQuantity(draft.quantity);
+      }
+    } catch {
+      // A draft that cannot be read is simply no draft.
+    }
+    setRestored(true);
+  }, [draftKey]);
+  useEffect(() => {
+    // Only after the draft has been read, or the first render would write empty strings over it.
+    if (!restored) return;
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ name, phone, governorate, address, coupon, variantId, quantity }));
+    } catch {
+      // Storage refused; the form still works for this visit.
+    }
+  }, [draftKey, restored, name, phone, governorate, address, coupon, variantId, quantity]);
 
   // A code is priced by the server, never here: the same rules that decide at submit decide here, so
   // a total the shopper sees is a total the order will actually charge.
