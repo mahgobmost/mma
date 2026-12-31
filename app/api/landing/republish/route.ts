@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { RENDER_VERSION } from "../../../../lib/landing/render-version";
+import { republishVerdict } from "../../../../lib/landing/republish-verify";
 import { renderLanding, type RenderOptions } from "../../../../lib/landing/render-options";
 import { ORDER_PRESETS, type SectionKey } from "../../../../lib/landing/options";
 import { applyActivity } from "../../../../lib/landing/activities";
@@ -106,9 +107,14 @@ export async function POST(request: Request) {
         .from("landing_pages")
         .update({ body: { ...stored, html: stored.backup.html, options: stored.backup.options ?? stored.options, backup: null, render_version: RENDER_VERSION } })
         .eq("id", row.id)
-        .select("id");
+        // The row as it stands after the write, so the page is counted against what is stored, not against
+        // the fact that the write was accepted.
+        .select("id,body");
       if (back.error) { skipped.push({ id: row.id, reason: `write_failed:${back.error.message}` }); continue; }
-      if (!((back.data ?? []) as unknown[]).length) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
+      const restoredRow = ((back.data ?? []) as Array<{ id: string; body?: { html?: unknown; render_version?: unknown } | null }>)[0];
+      if (!restoredRow) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
+      const restored = republishVerdict(restoredRow.body, stored.backup.html, RENDER_VERSION);
+      if (restored !== "ok") { skipped.push({ id: row.id, reason: `write_unverified:${restored}` }); continue; }
       updated.push(row.id);
       continue;
     }
@@ -161,9 +167,14 @@ export async function POST(request: Request) {
       .from("landing_pages")
       .update({ body: { ...stored, html, facts, options, backup, render_version: RENDER_VERSION } })
       .eq("id", row.id)
-      .select("id");
+      // The row as it stands after the write: the stored HTML and the version are compared with what this
+      // run built, because a row coming back proves the write was accepted, not that the page changed.
+      .select("id,body");
     if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
-    if (!((written.data ?? []) as unknown[]).length) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
+    const writtenRow = ((written.data ?? []) as Array<{ id: string; body?: { html?: unknown; render_version?: unknown } | null }>)[0];
+    if (!writtenRow) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
+    const verdict = republishVerdict(writtenRow.body, html, RENDER_VERSION);
+    if (verdict !== "ok") { skipped.push({ id: row.id, reason: `write_unverified:${verdict}` }); continue; }
     updated.push(row.id);
   }
 

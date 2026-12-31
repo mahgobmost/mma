@@ -11,8 +11,19 @@ const source = readFileSync(join(process.cwd(), "app/api/landing/republish/route
 
 describe("إعادة النشر", () => {
   it("الكتابة بتقرا اللي رجع، والصفحة اللي ماتكتبتش بتتحسب متخطّية", () => {
-    expect(source.match(/\.select\("id"\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(source.match(/\.select\("id,body"\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(source).toContain('reason: "write_refused"');
+  });
+
+  it("الصفحة ماتتحسبش متحدّثة غير لما الصف الراجع يطابق اللي بنيناه", () => {
+    // A row coming back proves the write was accepted, not that the page changed: the live check found a
+    // page counted as republished whose stored HTML and render_version were both still the old ones.
+    expect(source).toContain("republishVerdict(");
+    expect(source.match(/write_unverified:/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    const verdictAt = source.indexOf("const verdict = republishVerdict(");
+    const pushAt = source.indexOf("updated.push(row.id)", verdictAt);
+    expect(verdictAt).toBeGreaterThan(-1);
+    expect(pushAt).toBeGreaterThan(verdictAt);
   });
 
   it("الصفحة ماتتحسبش متحدّثة غير لما الصف يرجع", () => {
