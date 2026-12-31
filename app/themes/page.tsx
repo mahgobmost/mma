@@ -14,6 +14,7 @@ import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEME_ORDER, THEMES, overri
 import ThemeEditor from "./theme-editor";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
 import { humanError } from "@/lib/ui/error-text";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { storeCreatedMessage } from "./messages";
 import { toArabicDigits } from "@/lib/text/digits";
 // The library is read from the server: `lib/landing/templates.ts` imports the renderer's option
@@ -57,7 +58,13 @@ export default function ThemesPage() {
   const [creating, setCreating] = useState(false);
   // Creating a store writes `workspaces` and a page, and both are the owner's in the database
   // (`ws_update`). An editor's press came back 403 with nothing on the screen to read.
-  const { canManage, loading: roleLoading } = useTeamRole(page?.workspace_id ?? null);
+  //
+  // The role comes from the workspace the person has open — never from the page this screen is meant to
+  // create. It was `page?.workspace_id`, and a merchant with no store has no page: the role fell to
+  // «viewer», the button said «إنشاء متجر للمالك بس», and the one person allowed to make the shop was
+  // locked out of the screen that makes it. Permission derived from the thing it guards.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const { canManage, loading: roleLoading } = useTeamRole(workspaceId);
 
   useEffect(() => {
     // A message left by the reload that followed «اعملي متجرك».
@@ -74,6 +81,20 @@ export default function ThemesPage() {
 
   useEffect(() => {
     void (async () => {
+      // Which shop this screen is about, resolved the same way every other screen resolves it.
+      const { rows: workspaces, error: workspacesError } = await listWorkspaces(supabase() as unknown as Parameters<typeof listWorkspaces>[0]);
+      if (workspacesError) {
+        setError(workspacesError);
+        setState("error");
+        return;
+      }
+      const active = pickActive(workspaces, chosenWorkspace());
+      setWorkspaceId(active);
+      if (!active) {
+        setError("مفيش مساحة عمل على الحساب ده — اتعمل الحساب من غير مساحة؟");
+        setState("error");
+        return;
+      }
       // The store is the newest page that carries a slug: that is the page the public link opens.
       // The slug lives inside `body`, so the filter asks the database for it rather than reading a
       // window of recent pages — the store is often older than the pages built since, and a window
@@ -81,6 +102,7 @@ export default function ThemesPage() {
       const read = await supabase()
         .from("landing_pages")
         .select("id,headline,workspace_id,slug:body->>slug,theme:body->>theme,facts:body->facts")
+        .eq("workspace_id", active)
         .not("body->>slug", "is", null)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -114,6 +136,13 @@ export default function ThemesPage() {
   }, []);
 
   async function createStore() {
+    // The role is still being read: this is not «مش مالك», it is «لسه». A press here used to fall into
+    // the owner-only sentence — or into nothing at all while the button was disabled — and the merchant
+    // read a refusal for a permission nobody had checked yet.
+    if (roleLoading) {
+      setNote("بنتأكد من صلاحيتك على المساحة دي — جرّبي الزرار تاني بعد لحظة.");
+      return;
+    }
     if (!canManage) {
       setNote("إنشاء متجر للمالك بس — المحرر بيشتغل على المنتجات والصفحات والأوردرات.");
       return;

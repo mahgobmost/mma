@@ -19,7 +19,10 @@ describe("الحفظ للمالك", () => {
   });
 
   it("زرار «اعملي متجرك» للمالك بس", () => {
-    expect(themes).toContain("useTeamRole(page?.workspace_id ?? null)");
+    // الدور من المساحة المفتوحة، مش من الصفحة اللي الشاشة المفروض تعملها: تاجر جديد ماعندوش صفحة،
+    // فالدور كان بيقع لـviewer والزرار الوحيد اللي بيعمل متجر كان مقفول على اللي مسموح له يعمله.
+    expect(themes).toContain("useTeamRole(workspaceId)");
+    expect(themes).not.toContain("useTeamRole(page?.workspace_id");
     expect(themes).toContain("disabled={roleLoading || !canManage}");
     expect(themes).toContain("إنشاء متجر للمالك بس");
     const create = themes.slice(themes.indexOf("async function createStore()"));
