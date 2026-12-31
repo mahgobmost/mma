@@ -25,6 +25,7 @@ import {
   arabicStamp,
   orderedAtLine,
   paymentStateFor,
+  paymentStateWithRefunds,
   sessionStamp,
   stampParts,
   riskOf,
@@ -407,7 +408,11 @@ function OrderPage() {
   const netHere = netOfRefunds(collectedHere, refundsHere.value);
 
   const state = order ? orderStateOf(order.status) : null;
-  const pay = order ? paymentStateFor(order.payment_status, order.status, order.payment_method) : null;
+  const payBase = order ? paymentStateFor(order.payment_status, order.status, order.payment_method) : null;
+  // «تم الدفع» on an order whose money went back is the same lie the dashboard stopped telling: the money
+  // block below already reads «مردود للعميل −399 · الصافي 0», and the badge above it still said the shop was
+  // paid. When what was collected has been given back, the payment line says so.
+  const pay = payBase ? paymentStateWithRefunds(payBase, { refunds: refundsHere.count, refunded: refundsHere.value, net: netHere }) : null;
   const moves = order ? nextStatuses(order.status) : [];
   const riskNow = useMemo(() => riskOf(risk), [risk]);
   const actions = actionsFor(flags);

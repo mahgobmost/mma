@@ -113,6 +113,22 @@ export function paymentStateFor(
     : { key: "cod_pending", label: "الدفع عند الاستلام — لسه", tone: "#A57100", measured: true };
 }
 
+/**
+ * The payment line, with the money that went back in it.
+ *
+ * An order whose whole takings were refunded still carried «تم الدفع» above a money block that read
+ * «مردود للعميل −399 · الصافي 0»: the badge said the shop was paid, and the shop was not. A partial refund
+ * is different — the shop kept some of it — so the paid label stays and the block says how much came back.
+ */
+export function paymentStateWithRefunds(
+  base: PaymentState,
+  money: { refunds: number; refunded: number; net: number | null },
+): PaymentState {
+  if (money.refunds <= 0 || money.refunded <= 0) return base;
+  if (money.net === null || money.net > 0) return base;
+  return { ...base, key: "refunded_here", label: "مردود للعميل", tone: "#BD1F13" };
+}
+
 // --- tabs ----------------------------------------------------------------------------------------
 
 export type Tab = { id: string; label: string; kind: "all" | "status" | "payment" | "risk" };
