@@ -95,7 +95,9 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
       return;
     }
     const removed = drafts.filter((row) => row.removed && !row.isNew);
-    const gone = await Promise.all(removed.map((row) => supabase().from("store_variants").delete().eq("id", row.id)));
+    // Every write asks for the row back. A delete or update that matches nothing returns no error and no
+    // row, so «اتحفظ» said over a write the database refused is the bug this replaces.
+    const gone = await Promise.all(removed.map((row) => supabase().from("store_variants").delete().eq("id", row.id).select("id")));
     const goneError = gone.find((result) => result.error);
     if (goneError?.error) {
       setNote(`مسح خيار فشل: ${humanError(goneError.error)}`);
@@ -115,13 +117,19 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         image_url: row.image_url?.trim() ? row.image_url.trim() : null,
       };
       return row.isNew
-        ? supabase().from("store_variants").insert({ ...payload, product_id: productId, workspace_id: workspaceId })
-        : supabase().from("store_variants").update(payload).eq("id", row.id);
+        ? supabase().from("store_variants").insert({ ...payload, product_id: productId, workspace_id: workspaceId }).select("id")
+        : supabase().from("store_variants").update(payload).eq("id", row.id).select("id");
     });
     const results = await Promise.all(writes);
     const failed = results.find((result) => result.error);
     if (failed?.error) {
       setNote(`حفظ الخيارات فشل: ${humanError(failed.error)}`);
+      setBusy(false);
+      return;
+    }
+    // No row back is a refusal, not a save: row-level security refuses by matching nothing.
+    if (results.some((result) => !((result.data ?? []) as unknown[]).length)) {
+      setNote("حفظ الخيارات مامشيش — القاعدة مارجّعتش صف. إما مفيش صلاحية تعديل على المتجر، أو الخيار اتشال في نفس اللحظة. جرّبي تحديث الصفحة.");
       setBusy(false);
       return;
     }

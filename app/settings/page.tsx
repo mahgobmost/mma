@@ -12,6 +12,7 @@ import { TelegramChannel } from "@/components/telegram-channel";
 import { Badge, Banner, Button, Card, Input, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { parseMoney } from "@/lib/store/price";
 
 type SettingRow = { key: string; value: { value: number } };
 
@@ -26,6 +27,8 @@ const EDITABLE: Array<{ key: string; label: string; hint: string }> = [
 function Settings() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
+  // A save in flight: the button shows it and nothing else can press it twice.
+  const [saving, setSaving] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   // One price per governorate, as typed. Empty means zero, which the storefront prints as free.
   const [ship, setShip] = useState<Record<string, string>>({});
@@ -87,48 +90,98 @@ function Settings() {
 
   async function save() {
     if (!workspaceId) return;
-    setError(null); setNotice(null);
-    const { error: nameErr } = await supabase().from("workspaces").update({ name: workspaceName.trim() }).eq("id", workspaceId);
-    if (nameErr) { setError(humanError(nameErr)); return; }
-    for (const item of EDITABLE) {
-      const raw = values[item.key];
-      if (raw === undefined || raw === "") continue;
-      const num = Number(raw);
-      if (Number.isNaN(num)) { setError(`قيمة غير رقمية في «${item.label}».`); return; }
-      // A percentage over 100 is not a stricter gate, it is an impossible one: the judge scores out
-      // of 100, so 150 rejects every stage of every run and nothing says why. The field takes any
-      // text, so the range is checked here, before the value reaches the database.
-      if (item.label.includes("%") && (num < 0 || num > 100)) {
-        setError(`«${item.label}» لازم تكون بين 0 و100 — ${toArabicDigits(String(num))} مش قيمة صالحة.`);
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      // A name is written, not assumed: the row comes back or the save failed. `if (!error)` was the bug —
+      // row-level security refuses a write by matching no row and answering no error, so the screen said
+      // «اتحفظت» over an empty write.
+      const nameWrite = await supabase().from("workspaces").update({ name: workspaceName.trim() }).eq("id", workspaceId).select("id");
+      if (nameWrite.error) {
+        setError(humanError(nameWrite.error));
         return;
       }
-      if (num < 0) { setError(`«${item.label}» مش ممكن تكون بالسالب.`); return; }
-      const { error } = await supabase()
-        .from("settings")
-        .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num } }, { onConflict: "workspace_id,key" });
-      if (error) { setError(humanError(error)); return; }
-    }
-    // An empty box is «مفيش سعر» for a governorate the shop does not ship to, and a typed zero is free
-    // shipping. Storing both as 0 charged free delivery to every place the merchant left blank.
-    const cleared = GOVERNORATES.filter((governorate) => !free[governorate] && (ship[governorate] ?? "").trim() === "");
-    const rows = GOVERNORATES.filter((governorate) => !cleared.includes(governorate)).map((governorate) => ({
-      workspace_id: workspaceId,
-      governorate,
-      price: free[governorate] ? 0 : rateValue(ship[governorate]),
-      is_free: free[governorate] === true,
-      updated_at: new Date().toISOString(),
-    }));
-    if (rows.length) {
-      const { error: shipErr } = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
-      if (shipErr) { setError(humanWriteError(shipErr)); return; }
-    }
-    if (cleared.length) {
-      const { error: clearErr } = await supabase().from("shipping_rates").delete().eq("workspace_id", workspaceId).in("governorate", cleared);
-      if (clearErr) { setError(humanWriteError(clearErr)); return; }
-    }
+      if (!((nameWrite.data ?? []) as unknown[]).length) {
+        setError("اسم مساحة العمل ماتحفظش — إما مفيش صلاحية تعديل، أو المساحة مش موجودة. جرّبي تحديث الصفحة.");
+        return;
+      }
 
-    setNotice("اتحفظت الإعدادات.");
-    load();
+      for (const item of EDITABLE) {
+        const raw = (values[item.key] ?? "").trim();
+        // An empty box is not «leave it as it was»: the merchant opened the field, so an empty one is a
+        // mistake to name, not a silent skip that reports success.
+        if (raw === "") {
+          setError(`«${item.label}» فاضية — اكتبي رقم، أو سيبيه على القيمة اللي ظاهرة قبل ما تفتحيه.`);
+          return;
+        }
+        // «٩٩» is ninety-nine: the digits of the language are part of the input, and one guard reads them.
+        const num = parseMoney(raw);
+        if (num === null) {
+          setError(`قيمة غير رقمية في «${item.label}».`);
+          return;
+        }
+        // A percentage over 100 is not a stricter gate, it is an impossible one: the judge scores out
+        // of 100, so 150 rejects every stage of every run and nothing says why.
+        if (item.label.includes("%") && (num < 0 || num > 100)) {
+          setError(`«${item.label}» لازم تكون بين 0 و100 — ${num} مش قيمة صالحة.`);
+          return;
+        }
+        if (num < 0) {
+          setError(`«${item.label}» مش ممكن تكون بالسالب.`);
+          return;
+        }
+        const write = await supabase()
+          .from("settings")
+          .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num }, updated_at: new Date().toISOString() }, { onConflict: "workspace_id,key" })
+          .select("key");
+        if (write.error) {
+          setError(humanWriteError(write.error));
+          return;
+        }
+        if (!((write.data ?? []) as unknown[]).length) {
+          setError(`«${item.label}» ماتحفظتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية تعديل على المساحة دي، أو القيمة مرفوضة.`);
+          return;
+        }
+      }
+
+      // An empty box is «مفيش سعر» for a governorate the shop does not ship to, and a typed zero is free
+      // shipping. Storing both as 0 charged free delivery to every place the merchant left blank.
+      const cleared = GOVERNORATES.filter((governorate) => !free[governorate] && (ship[governorate] ?? "").trim() === "");
+      const rows = GOVERNORATES.filter((governorate) => !cleared.includes(governorate)).map((governorate) => ({
+        workspace_id: workspaceId,
+        governorate,
+        price: free[governorate] ? 0 : rateValue(ship[governorate]),
+        is_free: free[governorate] === true,
+        updated_at: new Date().toISOString(),
+      }));
+      if (rows.length) {
+        const shipWrite = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" }).select("governorate");
+        if (shipWrite.error) {
+          setError(humanWriteError(shipWrite.error));
+          return;
+        }
+        if (!((shipWrite.data ?? []) as unknown[]).length) {
+          setError("أسعار الشحن ماتحفظتش — مفيش صف رجع من القاعدة. جرّبي تحديث الصفحة.");
+          return;
+        }
+      }
+      if (cleared.length) {
+        const clearWrite = await supabase().from("shipping_rates").delete().eq("workspace_id", workspaceId).in("governorate", cleared).select("governorate");
+        if (clearWrite.error) {
+          setError(humanWriteError(clearWrite.error));
+          return;
+        }
+      }
+
+      // The sentence is said here, after every write came back with a row — not before the first one.
+      setNotice("اتحفظت الإعدادات.");
+      await load();
+    } finally {
+      // Whatever happened, the button comes back: a form that stays frozen after a refusal teaches the
+      // merchant to reload instead of reading the message.
+      setSaving(false);
+    }
   }
 
   return (
@@ -139,7 +192,7 @@ function Settings() {
         description="اسم مساحة العمل، الدومين، البكسل، وحدود الجودة والقرار — كلها بتتقرا من القاعدة وبتتحكم في التشغيل. أسعار الشحن ليها شاشتها."
         actions={
           <>
-            <Button onClick={() => void save()} disabled={loading || !workspaceId || !canManage} title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الإعدادات"}>
+            <Button onClick={() => void save()} loading={saving} disabled={loading || !workspaceId || !canManage} title={canManage ? undefined : "الدور بتاعك مش بيسمح بتعديل الإعدادات"}>
               حفظ الإعدادات
             </Button>
           </>
