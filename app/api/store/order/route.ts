@@ -219,6 +219,8 @@ export async function POST(request: Request) {
       // The split the customer was quoted, recorded as charged: without it the order detail has no
       // shipping row and prints the total as the unit price. Same three columns the cart order writes.
       shipping: money.shipping,
+      // The courier's cash fee, as its own column: charged inside the total, recorded beside it.
+      fee: money.fee,
       quantity: Math.floor(quantity),
       unit_price: Math.round(money.unit),
       status: "new",

@@ -15,7 +15,7 @@ const ROUTES = [
 ];
 
 /** What the function needs on every row. A field may be written as `key: value` or as shorthand (`key,`). */
-const REQUIRED = ["status", "payment_status", "workspace_id", "phone", "name", "governorate", "address"];
+const REQUIRED = ["status", "payment_status", "workspace_id", "phone", "name", "governorate", "address", "fee"];
 
 describe("every order route sends the row the function requires", () => {
   for (const route of ROUTES) {

@@ -242,6 +242,9 @@ export async function POST(request: Request) {
       quantity,
       unit_price: money.unit,
       shipping: money.shipping,
+      // The courier's cash fee, as its own column: it is charged inside the total, and a fee derived
+      // back out of a total is a guess the moment anything else in the total moves.
+      fee: money.fee,
       discount,
       ...(coupon ? { coupon_code: coupon.code } : {}),
       ...(notes ? { notes } : {}),
