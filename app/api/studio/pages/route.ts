@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "not_configured", pages: [] }, { status: 500 });
   const who = await callerOf(request);
   if (!who.ok) {
-    return NextResponse.json({ ok: false, code: "not_authenticated", pages: [] }, { status: 401 });
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", pages: [] }, { status: 401 });
   }
   const caller = who.caller;
   const sb = publicReader();

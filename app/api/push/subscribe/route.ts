@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   const body = (await request.json().catch(() => ({}))) as {
     workspaceId?: string;
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const sb = userClient(token);
   const who = await sb.auth.getUser(token);
   const userId = who.data.user?.id ?? null;
-  if (!userId) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!userId) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   // One row per endpoint: a browser that subscribes twice (or changes keys) keeps one row.
   const written = await sb
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as { endpoint?: string };
   const endpoint = String(body.endpoint ?? "").trim();
   if (!endpoint) return NextResponse.json({ ok: false, code: "missing_endpoint" }, { status: 400 });

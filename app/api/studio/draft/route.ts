@@ -82,7 +82,7 @@ export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
   if (!sourceId) return NextResponse.json({ ok: false, code: "missing_source" }, { status: 400 });
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

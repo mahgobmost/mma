@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   let body: { projectId?: string; urls?: string[] };
   try {

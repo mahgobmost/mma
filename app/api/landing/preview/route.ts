@@ -207,7 +207,11 @@ export async function GET(request: Request) {
         global: { headers: { Authorization: `Bearer ${auth}` } },
       })
     : null;
-  if (!session) return new Response("sign in to preview a draft", { status: 401 });
+  if (!session) {
+    // A person opening a draft link, not a script: the answer is a sentence in the language the page
+    // is written in, with the charset that makes it readable.
+    return new Response("سجّل دخول الأول عشان تشوف المسودة.", { status: 401, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
   const read = await session.from("landing_pages").select("workspace_id,body").eq("id", id).maybeSingle();
   if (read.error) return new Response(`preview read failed: ${read.error.message}`, { status: 500 });
   const page = read.data as { workspace_id?: string; body?: { html?: string; slots?: LandingCopy; facts?: ProductFacts } } | null;

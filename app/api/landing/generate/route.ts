@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   let body: { projectId?: string; ctaHref?: string; imageUrl?: string; mode?: string; brief?: Partial<Brief> };
   try {
@@ -268,7 +268,7 @@ async function generateFromBrief(
   };
 
   const who = await sb.auth.getUser();
-  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   const memberRows = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
   if (memberRows.error) {
     return NextResponse.json({ ok: false, code: "membership_read_failed", message: "مقدرناش نتأكد من عضويتك — جرّبي تاني." }, { status: 500 });

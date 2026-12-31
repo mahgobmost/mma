@@ -19,43 +19,32 @@ function routes(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * The one route that answers with plain text instead of JSON: a person opening a draft preview link.
+ * It has no `message` field to check, so what it says is checked instead.
+ */
+const TEXT_RESPONSE = "app/api/landing/preview/route.ts";
+
 /** Every route file that answers 401 without a `message` in the response it answers with. */
 const withoutMessage = routes("app/api")
+  .filter((file) => file !== TEXT_RESPONSE)
   .filter((file) => {
     const source = readFileSync(join(root, file), "utf8");
     return [...source.matchAll(/status:\s*401/g)].some((match) => !source.slice(Math.max(0, match.index - 400), match.index).includes("message:"));
   })
   .sort();
 
-/**
- * The routes that still answer a bare code. Fixing one is one line, and the day it is fixed it has to
- * leave this list — the test fails both ways, which is what keeps the list from becoming furniture.
- */
-const NOT_YET = [
-  "app/api/agents/route.ts",
-  "app/api/benchmark/run/route.ts",
-  "app/api/competitors/route.ts",
-  "app/api/jobs/retention/route.ts",
-  "app/api/landing/generate/route.ts",
-  "app/api/landing/media/route.ts",
-  "app/api/landing/preview/route.ts",
-  "app/api/landing/publish/route.ts",
-  "app/api/landing/republish/route.ts",
-  "app/api/landing/source/route.ts",
-  "app/api/landing/templates/route.ts",
-  "app/api/model/probe/route.ts",
-  "app/api/playground/route.ts",
-  "app/api/products/sync/route.ts",
-  "app/api/push/subscribe/route.ts",
-  "app/api/search/probe/route.ts",
-  "app/api/studio/draft/route.ts",
-  "app/api/studio/pages/route.ts",
-  "app/api/studio/products/route.ts",
-];
+
 
 describe("a 401 is a sentence, not a code", () => {
-  it("lists exactly the routes that still answer one without words", () => {
-    expect(withoutMessage).toEqual(NOT_YET);
+  it("leaves no route answering a bare code", () => {
+    expect(withoutMessage).toEqual([]);
+  });
+
+  it("answers the plain-text one in a sentence too", () => {
+    const source = readFileSync(join(root, TEXT_RESPONSE), "utf8");
+    expect(source).toContain("سجّل دخول");
+    expect(source).toContain("charset=utf-8");
   });
 
   it("answers the campaign and the plugins in words", () => {

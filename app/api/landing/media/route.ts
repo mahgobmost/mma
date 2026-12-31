@@ -20,13 +20,13 @@ const BUCKET = "landing-media";
 async function workspaceOf(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return { error: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) } as const;
+  if (!token) return { error: NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 }) } as const;
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const who = await sb.auth.getUser();
-  if (who.error || !who.data.user) return { error: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) } as const;
+  if (who.error || !who.data.user) return { error: NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 }) } as const;
   // The upload's shop: named by the screen, or the one the person picked, or their only editable shop.
   // It used to be the first membership row — the same «write into whichever shop came back first» that
   // the products route had, with a viewer passing the check.

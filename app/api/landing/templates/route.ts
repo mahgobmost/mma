@@ -24,7 +24,7 @@ function tokenFrom(request: Request): string {
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = tokenFrom(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
   const sb = await clientFor(token);
   const page = await sb.from("landing_pages").select("workspace_id,organization_id,project_id").eq("id", sourceId).maybeSingle();
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = tokenFrom(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   let body: { sourceId?: string; name?: string; activity?: string; options?: Partial<RenderOptions> };
   try {
     body = (await request.json()) as typeof body;

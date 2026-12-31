@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   if (!auth.toLowerCase().startsWith("bearer ")) {
-    return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   }
   let body: { prompt?: string; maxTokens?: number; only?: string };
   try {

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
   const auth = request.headers.get("authorization") ?? "";
   if (!authorized(auth, process.env.CRON_SECRET).ok) {
-    return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   }
   const key = serviceKey();
   if (!key.ok) return NextResponse.json({ ok: false, code: "service_key_missing", message: key.reason }, { status: 500 });
