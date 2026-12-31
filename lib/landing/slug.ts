@@ -67,9 +67,24 @@ const RESERVED = new Set([
   "brand", "copy", "builder", "assets", "settings", "team", "security",
 ]);
 
+/**
+ * The slug to try after a collision: the base itself, then the base with a short tail. A merchant who
+ * publishes a shop called «نور» should get `nour`, not `nour-9f3c`, and the tail is only there so a
+ * second shop with the same name can still publish.
+ */
+export function slugRetry(base: string, attempt: number, salt: string): string {
+  if (attempt <= 0) return base;
+  const tail = salt.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4) || String(attempt);
+  return `${base}-${tail}`;
+}
+
 export type SlugProblem = { ok: false; message: string } | { ok: true; slug: string };
 
-/** What a person typed, checked before it is stored: readable, unique in its workspace, not a route. */
+/** What a person typed, checked before it is stored: readable, not a route, and unique. */
+
+// The address is unique **everywhere**, not per shop: `/l/<slug>` carries no workspace, so two shops on
+// the same word send one shop's customers to the other's page. The check that decides «free» has to be
+// the same scope as the unique index, or the index refuses a write the check said was fine.
 export function checkSlug(input: string): SlugProblem {
   const slug = slugify(input);
   if (!slug) return { ok: false, message: "اللينك لازم يكون فيه حروف أو أرقام." };

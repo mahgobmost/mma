@@ -1,8 +1,8 @@
 // The readable address of a published page.
 //
 // The id link keeps working, and this is the one a merchant reads out loud. It is stored on the page
-// (`body.slug`), so it survives a redeploy, and it is unique inside the workspace: two pages on the
-// same address would send one merchant's customer to another merchant's page.
+// (`body.slug`), so it survives a redeploy, and it is unique **everywhere**: `/l/<slug>` carries no
+// workspace, so two pages on the same address send one merchant's customer to another merchant's page.
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -62,13 +62,14 @@ export async function POST(request: Request) {
   if (!read.data) return fail(404, "page_not_found", "الصفحة مش موجودة أو مش من حقك.");
   const row = read.data as { id: string; workspace_id: string; body?: Record<string, unknown>; headline?: string };
 
-  // One address, one page. A slug already used by another page in this workspace is refused with the
-  // page that holds it, instead of being silently stolen.
+  // One address, one page — everywhere. The unique index is global (`lower(btrim(slug))`), so a check
+  // scoped to this workspace says «free» about an address another shop already holds, and the write then
+  // fails on the index with nothing the merchant can act on.
   const clash = await sb
     .from("landing_pages")
     .select("id")
-    .eq("workspace_id", row.workspace_id)
-    .eq("body->>slug", checked.slug)
+    .ilike("body->>slug", checked.slug)
+    .neq("id", pageId)
     .limit(1)
     .maybeSingle();
   const holder = (clash.data as { id?: string } | null)?.id;
@@ -80,6 +81,11 @@ export async function POST(request: Request) {
     .eq("id", pageId)
     .select("id")
     .maybeSingle();
-  if (updated.error) return fail(400, "slug_write_failed", updated.error.message);
+  if (updated.error) {
+    // The index is the last word: if it refuses, the sentence is «مستخدم», not a database message.
+    if (/duplicate key|unique/i.test(updated.error.message)) return fail(409, "slug_taken", `اللينك «${checked.slug}» مستخدم بالفعل — اختاري غيره.`);
+    return fail(400, "slug_write_failed", updated.error.message);
+  }
+  if (!updated.data) return fail(403, "slug_not_saved", "اللينك ماتحفظش — مش من حقك تعدّل الصفحة دي.");
   return NextResponse.json({ ok: true, slug: checked.slug, url: `/l/${checked.slug}`, idUrl: `/l/${pageId}` });
 }

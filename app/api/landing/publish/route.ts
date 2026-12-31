@@ -10,7 +10,7 @@ import { applyActivity } from "../../../../lib/landing/activities";
 import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product";
 import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
-import { slugFor } from "../../../../lib/landing/slug";
+import { slugFor, slugRetry } from "../../../../lib/landing/slug";
 import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
 import { withStoreImages } from "../../../../lib/landing/facts-images";
 
@@ -146,16 +146,37 @@ export async function POST(request: Request) {
   // moves. A new address is generated only for a page that never had one.
   const existing = String(row.body?.slug ?? "").trim();
   const base = slugFor(String(facts.name || slots.headline || ""), sourceId);
-  const taken = existing
-    ? { data: null as unknown }
-    : await sb
-        .from("landing_pages")
-        .select("id,body")
-        .eq("workspace_id", row.workspace_id)
-        .eq("body->>slug", base)
-        .limit(1)
-        .maybeSingle();
-  const slug = existing || (taken.data ? `${base}-${Date.now().toString(36).slice(-4)}` : base);
+  // The address is unique everywhere, not per shop: `/l/<slug>` carries no workspace, and the unique
+  // index is global. A check scoped to this workspace said «free» about a word another shop already
+  // held, and the publish then failed on the index with nothing the merchant could act on.
+  const free = async (candidate: string): Promise<boolean> => {
+    const read = await sb
+      .from("landing_pages")
+      .select("id")
+      .ilike("body->>slug", candidate)
+      .neq("id", row.id)
+      .limit(1)
+      .maybeSingle();
+    return !read.data;
+  };
+  let slug = existing;
+  if (!existing) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidate = slugRetry(base, attempt, Date.now().toString(36));
+      if (await free(candidate)) {
+        slug = candidate;
+        break;
+      }
+    }
+    // Three taken candidates in a row is a shop whose name is already every other shop's name. Say it
+    // rather than publish a page on an address that belongs to someone else.
+    if (!slug) {
+      return NextResponse.json(
+        { ok: false, code: "slug_taken", message: "مقدرناش نلاقي لينك فاضي للصفحة دي — جرّب تاني بعد شوية، أو سمّي المنتج باسم تاني." },
+        { status: 409 },
+      );
+    }
+  }
 
   // A draft that was never published is completed in its own row. Inserting a copy left the draft
   // sitting in the pages screen as «مسودة» with a publish button, so every press made another row and
@@ -173,6 +194,18 @@ export async function POST(request: Request) {
       .eq("id", row.id);
     if (completed.error) {
       console.error("landing/publish: draft completion failed", completed.error.message, { page: row.id });
+      // The unique index is global and it has the last word. A clash here is a real address conflict,
+      // not a generic failure: the merchant has to pick another address, or wait and press again.
+      if (/duplicate key|unique/i.test(completed.error.message)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "slug_taken",
+            message: `اللينك «${slug}» بقى مستعمل من صفحة تانية — اضغطي «انشر» تاني وهنجيب لينك فاضي.`,
+          },
+          { status: 409 },
+        );
+      }
       return NextResponse.json(
         { ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — جرّب تاني، ولو فضلت المشكلة قوللنا." },
         { status: 400 },
@@ -201,6 +234,16 @@ export async function POST(request: Request) {
   if (republished.error) {
     // The database's sentence is for the log; the merchant gets a sentence she can act on.
     console.error("landing/publish: republish failed", republished.error.message, { page: row.id });
+    if (/duplicate key|unique/i.test(republished.error.message)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "slug_taken",
+          message: `اللينك «${slug}» مستعمل من صفحة تانية — اللينكات هنا عالمية. غيّري لينك الصفحة من إعداداتها، وبعدها انشري.`,
+        },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       { ok: false, code: "publish_failed", message: "الصفحة ماتنشرتش — جرّب تاني، ولو فضلت المشكلة قوللنا." },
       { status: 400 },
