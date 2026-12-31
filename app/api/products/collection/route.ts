@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { isObjectBody, NOT_AN_OBJECT } from "../body";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,10 @@ export async function POST(request: Request) {
 
   let body: { productId?: string; collection?: string };
   try {
-    body = (await request.json()) as { productId?: string; collection?: string };
+    const parsed: unknown = await request.json();
+    // `null` parses, and reading a field off it throws into a 500 with an empty body.
+    if (!isObjectBody(parsed)) return NextResponse.json({ ok: false, message: NOT_AN_OBJECT }, { status: 400 });
+    body = parsed as typeof body;
   } catch {
     return NextResponse.json({ ok: false, message: "الجسم مش JSON." }, { status: 400 });
   }

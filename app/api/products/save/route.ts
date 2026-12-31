@@ -17,6 +17,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
 import { sentField, updateProduct } from "./partial";
+import { isObjectBody, NOT_AN_OBJECT } from "../body";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +117,11 @@ export async function POST(request: Request) {
 
   let body: { action?: string; id?: string; product?: Record<string, unknown> };
   try {
-    body = (await request.json()) as typeof body;
+    const parsed: unknown = await request.json();
+    // `null` parses. Reading `body.action` off it throws before this handler can answer, and the caller
+    // gets a 500 with nothing in it — so a body that is not an object is refused here, by name.
+    if (!isObjectBody(parsed)) return fail(400, NOT_AN_OBJECT);
+    body = parsed as typeof body;
   } catch {
     return fail(400, "الجسم مش JSON.");
   }

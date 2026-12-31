@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { isObjectBody, NOT_AN_OBJECT } from "../body";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,10 @@ export async function POST(request: Request) {
 
   let body: { action?: string; from?: string; to?: string };
   try {
-    body = (await request.json()) as typeof body;
+    const parsed: unknown = await request.json();
+    // `null` parses, and reading a field off it throws into a 500 with an empty body.
+    if (!isObjectBody(parsed)) return fail(400, NOT_AN_OBJECT);
+    body = parsed as typeof body;
   } catch {
     return fail(400, "الجسم مش JSON.");
   }
