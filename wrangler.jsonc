@@ -37,6 +37,8 @@
   // Nothing drove the queue or the schedules: both were written to be ticked, and the only tick was
   // a button. Every five minutes the cron promotes what is due and takes jobs off the queue, so an
   // automation set for the morning actually happens in the morning.
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Two triggers, two jobs: every five minutes the queue and the schedules move; once a week the
+  // stored copies are re-checked against the guard as it is now.
+  "triggers": { "crons": ["*/5 * * * *", "0 3 * * SUN"] },
   "observability": { "enabled": true }
 }

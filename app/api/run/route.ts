@@ -110,6 +110,13 @@ export async function POST(request: Request) {
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
 
   const proj = project.data;
+  // The project a person is working on is remembered on the server too, not only in the browser
+  // cookie: the cron cannot read a cookie, and a scheduled job has to know which project to work on.
+  // A failed write here must not stop a run, so it is not awaited for its result.
+  void sb.from("organization_settings").upsert(
+    { organization_id: proj.organization_id, active_project_id: proj.id, updated_at: new Date().toISOString() },
+    { onConflict: "organization_id" },
+  );
   const agents = await sb.from("agent_definitions").select("id,key,name,order_no").is("deleted_at", null).order("order_no");
   if (agents.error) return fail(400, "agents_read_failed", agents.error.message);
   let roster = (agents.data ?? []) as Array<{ id: string; key: string; name: string; order_no: number }>;

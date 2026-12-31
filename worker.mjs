@@ -12,6 +12,9 @@ import app from "./.open-next/worker.js";
 /** Where the cron calls back into. A Worker fetching its own hostname is an ordinary subrequest. */
 const ORIGIN = "https://mma.mahgobmost.workers.dev";
 
+/** The weekly trigger, matching `triggers.crons` in wrangler.jsonc. */
+const WEEKLY_CRON = "0 3 * * SUN";
+
 /** Jobs one cron may take off the queue. One tick runs one job, and a job can call a model. */
 const TICKS = 6;
 
@@ -47,6 +50,18 @@ export default {
 
     const run = (async () => {
       const started = new Date().toISOString();
+
+      // The weekly jobs run on their own trigger, not every five minutes: re-checking every stored
+      // copy is real work against the model-free guard, and doing it 288 times a day would spend the
+      // Worker's budget on the same rows. `event.cron` is what the trigger fired, so the branch is on
+      // the schedule itself and not on a guess about the clock.
+      if (event.cron === WEEKLY_CRON) {
+        const audit = await post("/api/copy/audit", key);
+        const body = audit.body && typeof audit.body === "object" ? audit.body : {};
+        console.log(`[cron] ${started} weekly copy audit status=${audit.status} ok=${body.ok ?? "?"} checked=${body.checked ?? "?"} message=${body.message ?? ""}`);
+        return;
+      }
+
       const schedules = await post("/api/schedules/tick", key);
       const fired = schedules.body && typeof schedules.body === "object" ? schedules.body.fired?.length ?? 0 : 0;
 

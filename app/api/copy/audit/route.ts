@@ -8,6 +8,8 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { consistency, guardCopy } from "../../../../lib/copy/guard";
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
+import { authorized } from "../../../../lib/gateway/cron-auth";
+import { serviceKey } from "../../../../lib/exports/store";
 
 /** Says which code answered, so a stale deploy cannot pass for a fix. */
 const AUDIT_CODE = "audit-3";
@@ -17,8 +19,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+  const cron = authorized(auth, process.env.CRON_SECRET);
 
   let body: { projectId?: string; purge?: boolean; offset?: number; limit?: number };
   try {
@@ -26,13 +27,38 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
-  const projectId = String(body.projectId ?? "").trim();
-  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
 
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
+  let sb;
+  if (cron.ok) {
+    // The scheduled caller: it has no cookie and no session, so the project comes from the row the
+    // screens write (`organization_settings.active_project_id`). No project recorded means nothing to
+    // audit — said plainly, not answered with a false "ok".
+    const key = serviceKey();
+    if (!key.ok) return NextResponse.json({ ok: false, code: "service_key_missing", message: key.reason }, { status: 500 });
+    sb = createClient(SUPABASE_URL, key.key, { auth: { persistSession: false, autoRefreshToken: false } });
+  } else {
+    const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+    if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+    sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+  }
+
+  let projectId = String(body.projectId ?? "").trim();
+  if (!projectId && cron.ok) {
+    const active = await sb
+      .from("organization_settings")
+      .select("active_project_id")
+      .not("active_project_id", "is", null)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (active.error) return NextResponse.json({ ok: false, code: "active_project_read_failed", message: active.error.message, route: AUDIT_CODE }, { status: 400 });
+    projectId = String((active.data as { active_project_id?: string } | null)?.active_project_id ?? "");
+    if (!projectId) return NextResponse.json({ ok: false, code: "no_active_project", message: "مفيش مشروع مسجّل إنه النشط — التدقيق مالوش مشروع يشتغل عليه.", route: AUDIT_CODE }, { status: 409 });
+  }
+  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
 
   // Ids first: reading every stored copy back in one answer is what took this route over the
   // Worker's CPU limit before it checked a single row. The window's rows are read after the window
