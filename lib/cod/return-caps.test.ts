@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { amountProblem, linesFromOrder, quantityProblem, refundRoom, soldLines } from "./return-caps";
+import { amountProblem, linesFromOrder, quantityProblem, refundRoom, soldLines, stripQuantity } from "./return-caps";
 
 describe("how much money an order can still give back", () => {
   it("caps at the invoice when nobody recorded a collection", () => {
@@ -175,7 +175,14 @@ describe("picking an order gives the form something to return", () => {
 
   it("falls back to the order's own product column on an older order", () => {
     const lines = linesFromOrder({ productId: "p9", variantId: null, quantity: 3, bundle: "T Ultra × 3" });
-    expect(lines).toEqual([{ productId: "p9", variantId: "", title: "T Ultra × 3", quantity: 3, restock: true }]);
+    // The quantity lives in its own field; leaving it in the name printed «T Ultra × 3 × 3».
+    expect(lines).toEqual([{ productId: "p9", variantId: "", title: "T Ultra", quantity: 3, restock: true }]);
+  });
+
+  it("keeps a name that has no quantity on the end of it", () => {
+    expect(stripQuantity("بروتين واي — ٢ كجم · شوكولاتة")).toBe("بروتين واي — ٢ كجم · شوكولاتة");
+    expect(stripQuantity("Night Cream 50 ml × 1")).toBe("Night Cream 50 ml");
+    expect(stripQuantity(null)).toBe("");
   });
 
   it("gives nothing rather than a made-up line when the order names no product", () => {
@@ -233,5 +240,28 @@ describe("a full return, a partial one, and one that asks for more than came in"
     const shortPaid = refundRoom({ total: 1000, cod_collected: 900, status: "delivered" }, 0);
     expect(amountProblem(1000, shortPaid)?.code).toBe("over_refund");
     expect(amountProblem(900, shortPaid)).toBeNull();
+  });
+});
+
+// The form the live check could not use: a result that looked like a filled field, a quantity written
+// twice, and a submit button that went dead after a full return without saying why.
+describe("the return form says what it is doing", () => {
+  const form = readFileSync(join(process.cwd(), "app/returns/page.tsx"), "utf8");
+  const search = readFileSync(join(process.cwd(), "app/api/returns/orders/route.ts"), "utf8");
+
+  it("marks a search result as something to pick, and the picked one as picked", () => {
+    expect(form).toContain("اختار ←");
+    expect(form).toContain("متختار");
+  });
+
+  it("does not print the quantity twice", () => {
+    expect(form).toContain("linesFromOrder");
+    expect(stripQuantity("Night Cream 50 ml × 1")).toBe("Night Cream 50 ml");
+  });
+
+  it("says the order is fully back instead of going quietly dead", () => {
+    expect(form).toContain("fullyReturned");
+    expect(form).toMatch(/الأوردر ده اتر\S+ كله/);
+    expect(search).toContain("returned_qty");
   });
 });

@@ -15,7 +15,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea } from "@/components/ui/kit";
 import { egp } from "@/lib/store/money";
 import { humanError } from "@/lib/ui/error-text";
-import { linesFromOrder } from "@/lib/cod/return-caps";
+import { linesFromOrder, soldLines } from "@/lib/cod/return-caps";
 
 type Item = { id: string; title: string; quantity: number; restock: boolean };
 type ReturnRow = {
@@ -48,6 +48,9 @@ type OrderHit = {
   quantity: number | null;
   /** The order's own lines — what a cart order actually sold. */
   items?: Array<{ product_id: string | null; variant_id: string | null; name: string | null; qty: number }>;
+  /** Units already returned on this order, and money already refunded against it. */
+  returned_qty?: number;
+  refunded?: number;
 };
 type Product = { id: string; name: string; price: number | null; variants: Array<{ id: string; label: string; stock: number | null }> };
 
@@ -456,13 +459,23 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
   }
 
   // Why the submit button is not available. Every reason is a sentence on screen, never a dead button.
+  const soldUnits = picked
+    ? soldLines(
+        (picked.items ?? []).map((item) => ({ product_id: item.product_id, variant_id: item.variant_id, qty: item.qty })),
+        { product_id: picked.product_id, variant_id: picked.variant_id, quantity: picked.quantity },
+      ).reduce((sum, line) => sum + line.quantity, 0)
+    : 0;
+  const alreadyBack = picked?.returned_qty ?? 0;
+  const fullyReturned = Boolean(picked) && soldUnits > 0 && alreadyBack >= soldUnits;
   const blocked = !picked
     ? "اختار الأوردر الأول — المرتجع بيتسجل على أوردر."
-    : lines.length === 0
-      ? "زوّد صنف واحد على الأقل: اختار أوردر ليه صفوف، أو دوس «زوّد صنف» واكتب الاسم."
-      : lines.some((line) => !line.title.trim())
-        ? "فيه سطر من غير اسم صنف — اكتب اسم الصنف عشان المرتجع يتسجل."
-        : null;
+    : fullyReturned
+      ? `الأوردر ده اترجع كله (${alreadyBack} من ${soldUnits}) — مفيش حاجة تتبقى ترجع.`
+      : lines.length === 0
+        ? "زوّد صنف واحد على الأقل: اختار أوردر ليه صفوف، أو دوس «زوّد صنف» واكتب الاسم."
+        : lines.some((line) => !line.title.trim())
+          ? "فيه سطر من غير اسم صنف — اكتب اسم الصنف عشان المرتجع يتسجل."
+          : null;
 
   // Two dialogs on one screen: the refund confirmation, and the return form. They are siblings, so the
   // return needs the fragment — without it this file did not compile, and every build after the
@@ -495,6 +508,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
         {picked ? (
           <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "10px 12px" }}>
             <span>
+              <strong style={{ marginInlineEnd: 6 }}>✓ متختار</strong>
               {picked.order_no ? `أوردر #${picked.order_no}` : "أوردر قديم"} · {picked.name || "من غير اسم"} · {picked.phone || "من غير رقم"}
             </span>
             <Button kind="tertiary" size="sm" onClick={() => { setPicked(null); setHits([]); }}>غيّر الأوردر</Button>
@@ -525,9 +539,28 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                     }),
                   );
                 }}
-                style={{ textAlign: "start", background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "9px 12px", font: "inherit", cursor: "pointer" }}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  textAlign: "start",
+                  background: "var(--surface-card)",
+                  border: "1px dashed var(--border-strong, var(--border-hair))",
+                  borderRadius: "var(--radius-card)",
+                  padding: "9px 12px",
+                  font: "inherit",
+                  cursor: "pointer",
+                }}
               >
-                {hit.order_no ? `#${hit.order_no}` : "أوردر قديم"} · {hit.name || "من غير اسم"} · {hit.phone || "من غير رقم"} · {stamp(hit.created_at)}
+                <span>
+                  {hit.order_no ? `#${hit.order_no}` : "أوردر قديم"} · {hit.name || "من غير اسم"} · {hit.phone || "من غير رقم"} · {stamp(hit.created_at)}
+                </span>
+                {/* A result that looks like a filled field is a result the merchant cannot tell is a
+                    button. This is the mark that says «this is the one you pick». */}
+                <span style={{ flex: "0 0 auto", fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                  اختار ←
+                </span>
               </button>
             ))}
           </div>

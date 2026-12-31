@@ -169,12 +169,17 @@ export type PickedLine = { productId: string; variantId: string; title: string; 
  * The lines come from the order's own rows first, then from the single-product columns an older order
  * carries. An order with neither gives an empty list — the merchant then types the item by hand.
  */
+/** «Night Cream 50 ml × 1» is a name and a quantity; the form already has a quantity field. */
+export function stripQuantity(text: string | null | undefined): string {
+  return String(text ?? "").replace(/\s*[×x]\s*\d+\s*$/u, "").trim();
+}
+
 export function linesFromOrder(order: OrderPick): PickedLine[] {
   const bundle = (order.bundle ?? "").trim();
   const fromItems = (order.items ?? []).map((item) => ({
     productId: item.product_id ?? "",
     variantId: item.variant_id ?? "",
-    title: (item.name ?? "").trim() || bundle,
+    title: stripQuantity(item.name) || stripQuantity(bundle),
     quantity: Math.max(1, Math.floor(Number(item.qty) || 1)),
     restock: true,
   }));
@@ -184,7 +189,7 @@ export function linesFromOrder(order: OrderPick): PickedLine[] {
       {
         productId: order.productId,
         variantId: order.variantId ?? "",
-        title: bundle,
+        title: stripQuantity(bundle),
         quantity: Math.max(1, Math.floor(Number(order.quantity) || 1)),
         restock: true,
       },

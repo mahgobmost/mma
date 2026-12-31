@@ -58,5 +58,36 @@ export async function GET(request: Request) {
     byOrder.set(item.order_id, list);
   }
 
-  return NextResponse.json({ ok: true, orders: rows.map((row) => ({ ...row, items: byOrder.get(row.id) ?? [] })) });
+  // What each order already gave back. Without it the form offers to return a parcel that is already
+  // fully back, fills its lines from what was sold, and the submit button then fails for a reason
+  // nobody wrote on the screen.
+  const earlier = ids.length
+    ? await sb.from("store_returns").select("id,order_id,status,amount").in("order_id", ids)
+    : { data: [] as Array<{ id: string; order_id: string; status: string; amount: number | null }>, error: null };
+  const returnRows = (earlier.error ? [] : (earlier.data ?? [])) as Array<{ id: string; order_id: string; status: string; amount: number | null }>;
+  const returnIds = returnRows.map((row) => row.id);
+  const earlierItems = returnIds.length
+    ? await sb.from("store_return_items").select("return_id,quantity").in("return_id", returnIds)
+    : { data: [] as Array<{ return_id: string; quantity: number }>, error: null };
+  const returnedByReturn = new Map<string, number>();
+  for (const item of (earlierItems.error ? [] : (earlierItems.data ?? [])) as Array<{ return_id: string; quantity: number }>) {
+    returnedByReturn.set(item.return_id, (returnedByReturn.get(item.return_id) ?? 0) + item.quantity);
+  }
+  const returnedByOrder = new Map<string, { qty: number; refunded: number }>();
+  for (const row of returnRows) {
+    const current = returnedByOrder.get(row.order_id) ?? { qty: 0, refunded: 0 };
+    current.qty += returnedByReturn.get(row.id) ?? 0;
+    if (row.status === "refunded" && typeof row.amount === "number") current.refunded += row.amount;
+    returnedByOrder.set(row.order_id, current);
+  }
+
+  return NextResponse.json({
+    ok: true,
+    orders: rows.map((row) => ({
+      ...row,
+      items: byOrder.get(row.id) ?? [],
+      returned_qty: returnedByOrder.get(row.id)?.qty ?? 0,
+      refunded: returnedByOrder.get(row.id)?.refunded ?? 0,
+    })),
+  });
 }
