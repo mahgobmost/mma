@@ -90,6 +90,8 @@ function AgentsPage() {
       return;
     }
     const source = prompts[agent.id] ?? "";
+    // The version is the prompt: a copy with no version is an agent that cannot run, and a refused write
+    // answers with no rows and no error.
     const version = await sb.from("agent_versions").insert({
       workspace_id: ws.workspace_id,
       organization_id: ws.organization_id,
@@ -97,11 +99,16 @@ function AgentsPage() {
       version: 1,
       source_text: source,
       is_active: true,
-    });
+    }).select("id");
     setBusy(false);
-    if (version.error) {
-      await sb.from("agent_definitions").delete().eq("id", def.data.id);
-      setError(humanError(version.error));
+    if (version.error || !((version.data ?? []) as unknown[]).length) {
+      // The definition is removed with it, and that removal is checked too: a copy with no prompt must not
+      // stay in the list looking like an agent.
+      const rollback = await sb.from("agent_definitions").delete().eq("id", def.data.id).select("id");
+      if (!((rollback.data ?? []) as unknown[]).length) {
+        console.error(`agents: copy not removed: ${rollback.error?.message ?? "no row"} (${def.data.id})`);
+      }
+      setError(version.error ? humanError(version.error) : "نسخة البرومت ماتكتبتش — مفيش صف رجع من القاعدة، والنسخة اتشالت.");
       return;
     }
     setNote(`اتعملت نسخة: ${shape.name}`);
@@ -114,8 +121,9 @@ function AgentsPage() {
       return;
     }
     const sb = supabase();
-    const write = await sb.from("agent_definitions").update({ category }).eq("id", agent.id);
+    const write = await sb.from("agent_definitions").update({ category }).eq("id", agent.id).select("id");
     if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) setError("التصنيف ماتغيّرش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل الوكيل ده.");
     else void load();
   };
 
