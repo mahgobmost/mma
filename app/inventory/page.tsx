@@ -12,6 +12,8 @@ import { Badge, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "..
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { stockLevels } from "./levels";
+import { readAllRows } from "@/lib/inventory/read-all";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 
 type ProductRow = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
 type VariantRow = { id: string; product_id: string; label: string; stock: number | null };
@@ -32,23 +34,46 @@ export default function InventoryPage() {
   const [reason, setReason] = useState("adjust");
   const [busy, setBusy] = useState(false);
   const [onlyLow, setOnlyLow] = useState(false);
+  // The lists came back as a prefix, not as the table. With one option missing, its product looks like a
+  // product without options, and the box on the product's own number is the one that sells stock the shop
+  // does not have. The screen says so and closes the edit instead of guessing.
+  const [partial, setPartial] = useState(false);
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const [p, v, m] = await Promise.all([
-      sb.from("store_products").select("id,name,stock,low_stock_at,active").order("name").limit(300),
-      sb.from("store_variants").select("id,product_id,label,stock").order("position").limit(500),
-      sb.from("stock_movements").select("id,variant_id,delta,reason,created_at").order("created_at", { ascending: false }).limit(60),
-    ]);
-    const first = p.error ?? v.error ?? m.error;
-    if (first) {
-      setError(humanError(first));
+    // The shop being counted, from the cookie the person picked — never the first row RLS handed back. A
+    // person in two shops would otherwise count one shop's stock against the other shop's products.
+    const workspaces = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    if (workspaces.error) {
+      setError(humanError({ message: workspaces.error }));
       setState("error");
       return;
     }
-    setProducts((p.data ?? []) as ProductRow[]);
-    setVariants((v.data ?? []) as VariantRow[]);
+    const ws = pickActive(workspaces.rows, chosenWorkspace());
+    if (!ws) {
+      setError("مفيش متجر على حسابك لسه — اعمل متجر الأول، وبعدها الكميات بتتحسب هنا.");
+      setState("error");
+      return;
+    }
+    const [p, v, m] = await Promise.all([
+      readAllRows<ProductRow>((from, to) =>
+        sb.from("store_products").select("id,name,stock,low_stock_at,active").eq("workspace_id", ws).order("name").range(from, to),
+      ),
+      readAllRows<VariantRow>((from, to) =>
+        sb.from("store_variants").select("id,product_id,label,stock").eq("workspace_id", ws).order("position").range(from, to),
+      ),
+      sb.from("stock_movements").select("id,variant_id,delta,reason,created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(60),
+    ]);
+    const failed = p.error ?? v.error ?? m.error?.message;
+    if (failed) {
+      setError(humanError({ message: failed }));
+      setState("error");
+      return;
+    }
+    setProducts(p.rows);
+    setVariants(v.rows);
     setMoves((m.data ?? []) as MoveRow[]);
+    setPartial(!p.complete || !v.complete);
     setState("ready");
   }, []);
 
@@ -91,6 +116,10 @@ export default function InventoryPage() {
   const countedLevels = rows.reduce((sum, row) => sum + row.levels.filter((level) => level.stock !== null).length, 0);
 
   const adjust = async (productId: string, variantId: string | null, levelLabel: string) => {
+    if (partial) {
+      setNote({ tone: "error", text: "القايمة اللي على الشاشة ناقصة — مش هعدّل على رقم مش متأكد إنه هو اللي بيتباع. حدّثي الصفحة وجرّبي تاني." });
+      return;
+    }
     const value = Math.round(Number(delta));
     if (!Number.isFinite(value) || value === 0) {
       setNote({ tone: "error", text: "اكتب رقم مش صفر (مثال: ‎+5 أو ‎-3)." });
@@ -159,6 +188,11 @@ export default function InventoryPage() {
           </Card>
         ) : (
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
+            {partial ? (
+              <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--danger-text, #b42318)" }}>
+                القايمة ماجاتش كاملة — ممكن يكون فيه خيارات مش ظاهرة، والمنتج اللي ليه خيارات مش بيتعدّل من رقمه. حدّثي الصفحة، ولو فضلت ناقصة قوليلنا.
+              </p>
+            ) : null}
             {note ? (
               <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p>
             ) : null}
