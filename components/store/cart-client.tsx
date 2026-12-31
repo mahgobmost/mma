@@ -110,13 +110,6 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   // InitiateCheckout: this page is the checkout — the form and the button are here, so opening it with
   // something in the bag is the moment the ad platform is told a purchase started. It was missing
   // entirely: the only page that sent it was /checkout, which this flow never opens.
-  const startedRef = useRef(false);
-  useEffect(() => {
-    if (startedRef.current) return;
-    if (!ready || lines.length === 0) return;
-    startedRef.current = true;
-    trackPixel("InitiateCheckout", { currency: "EGP", num_items: lines.reduce((sum, line) => sum + line.qty, 0) });
-  }, [ready, lines]);
 
   // The phone is the half the merchant needs: typed at the data step, sent once it is a real number.
   useEffect(() => {
@@ -148,6 +141,21 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   });
   const priced = joined.map((item) => item.line);
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
+  // The value of the bag as the shop prices it: the variant's price when the shopper picked one, the
+  // product's price otherwise. Without it Meta records the start of a checkout with no amount, and the
+  // ad that started it is scored as a checkout worth nothing — no ROAS, no value-based bidding.
+  const cartValue = joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0);
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current) return;
+    if (!ready || priced.length === 0) return;
+    startedRef.current = true;
+    trackPixel("InitiateCheckout", {
+      currency: "EGP",
+      value: Math.round(cartValue * 100) / 100,
+      num_items: count,
+    });
+  }, [ready, priced.length, cartValue, count]);
   // Every governorate the shop delivers to, not only the ones carrying a price. A place that vanished
   // from the list read as «we don't deliver there»; a place that says its rate is not set yet tells the
   // shopper the truth and tells the merchant what is missing.
