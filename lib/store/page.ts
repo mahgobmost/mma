@@ -75,6 +75,26 @@ export async function storePage(slug: string, previewTheme?: string | null): Pro
 }
 
 
+/**
+ * The shop's returns window, for the header every store page shares.
+ *
+ * Nine pages each passed `returnsDays` by hand and six of them forgot, so the promise strip said «استرجاع
+ * خلال 14 يوم» on the home page and said nothing on the cart, the policy pages or the tracking form. The
+ * frame reads it itself now: one place, and a tenth page cannot forget what it never had to pass.
+ */
+export async function storeReturnsDays(slug: string): Promise<number | string | null> {
+  const sb = publicReader();
+  const page = await sb
+    .from("landing_pages")
+    .select("body")
+    .eq("body->>slug", slug)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const body = (page.data as { body?: StoreBody } | null)?.body;
+  return body?.options?.returnsDays ?? null;
+}
+
 /** The same answer as a boolean, for callers that only need «does this store serve?». */
 export async function storeIsLive(slug: string): Promise<boolean> {
   return liveStore(await storePage(slug)) !== null;

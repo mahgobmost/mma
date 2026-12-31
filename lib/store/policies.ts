@@ -41,6 +41,12 @@ const DAY_COUNT = /(\d+|[٠-٩]+)\s*يوم/g;
  */
 export function windowInOwnWords(text: string, returnsDays?: number | null): string {
   const days = typeof returnsDays === "number" && Number.isFinite(returnsDays) && returnsDays > 0 ? Math.round(returnsDays) : null;
+  // Her own words may say nothing about a window while her setting names one. The page then promised a
+  // return and printed no number, and the badge two lines above said «استرجاع خلال 14 يوم» — so the window
+  // is added as its own line, from the setting and nothing else.
+  if (days !== null && !new RegExp(DAY_COUNT.source).test(text)) {
+    return `${text}\n\nالاسترجاع خلال ${days} يوم من الاستلام.`;
+  }
   const paragraphs = text.split(/\n{2,}/);
   const kept = paragraphs
     .map((paragraph) => {

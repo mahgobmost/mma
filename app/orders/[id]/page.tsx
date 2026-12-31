@@ -108,6 +108,17 @@ function OrderPage() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  // A save that happens on another screen arrives as `?saved=1`. Saying it here is the only confirmation
+  // the merchant gets: the edit page navigated away before its own banner could be read.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("saved") !== "1") return;
+    setNote("اتحفظت التعديلات");
+    params.delete("saved");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, []);
   const [draft, setDraft] = useState("");
   // The cash the courier handed over. Empty until somebody writes it: an empty box is «not recorded»,
   // never a zero, and the reports fall back to the order's total until it is filled.

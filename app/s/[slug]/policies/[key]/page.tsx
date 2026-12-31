@@ -57,6 +57,7 @@ export default async function PolicyPage({
       brand={brand}
       theme={theme}
       hasContact={store.hasContact}
+      returnsDays={store.body?.options?.returnsDays ?? null}
       collections={await collectionsFor(store.workspace_id)}
       maxWidth={TEXT_PAGE_MAX}
     >

@@ -46,7 +46,9 @@ export const PAYMENT_STATES: PaymentState[] = [
   { key: "paid", label: "تم الدفع", tone: "#0ABB45", measured: false },
   { key: "payment_failed", label: "فشل الدفع", tone: "#667085", measured: true },
   { key: "refund_pending", label: "في انتظار الاسترداد", tone: "#B45309", measured: false },
-  { key: "refunded", label: "تم استرداد المبلغ", tone: "#0E9AF0", measured: false },
+  // One name for one fact. The derived label on the list and the order page says «مردود للعميل», and the
+  // tab and the dropdown said «تم استرداد المبلغ» — two names for the same state on the same screen.
+  { key: "refunded", label: "مردود للعميل", tone: "#BD1F13", measured: false },
 ];
 
 /** Spellings the rows already carry. `canceled` is the same state as `cancelled`. */

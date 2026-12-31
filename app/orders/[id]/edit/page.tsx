@@ -144,7 +144,9 @@ function EditOrder() {
       } else {
         setDone("اتحفظ التعديل");
       }
-      router.push(`/orders/${order.id}/`);
+      // The page navigates back, so a banner on this screen was never seen: the arrival carries the news
+      // instead, and the order page says it once.
+      router.push(`/orders/${order.id}/?saved=1`);
     } finally {
       setBusy(false);
     }

@@ -12,6 +12,7 @@ import type { StoreMenuLink } from "../../lib/store/menu";
 import { StoreFooter, StoreHeader } from "./shell";
 import { StorePixels } from "./pixels";
 import { storePixels } from "../../app/s/pixels";
+import { storeReturnsDays } from "../../lib/store/page";
 
 export async function StoreFrame({
   slug,
@@ -20,6 +21,7 @@ export async function StoreFrame({
   collections,
   menu = [],
   hasContact = false,
+  returnsDays,
   maxWidth,
   children,
 }: {
@@ -29,6 +31,8 @@ export async function StoreFrame({
   collections?: string[];
   menu?: StoreMenuLink[];
   hasContact?: boolean;
+  /** The shop's returns window, from her settings. The header says it; a frame without it stayed silent. */
+  returnsDays?: number | string | null;
   /** The content column: TEXT_PAGE_MAX for words, FORM_PAGE_MAX for a form, the theme's own for a grid. */
   maxWidth: number;
   children: ReactNode;
@@ -38,9 +42,9 @@ export async function StoreFrame({
       {/* The ad pixels belong to the shop, not to its home page: a shopper who lands on a collection,
           a policy or the tracking form was bought with the same money as one who lands on the front. */}
       <StorePixels pixels={await storePixels(slug)} />
-      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} />
+      <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} />
       <main style={{ flex: 1, width: "100%", maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>{children}</main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} />
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} />
     </div>
   );
 }
