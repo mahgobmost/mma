@@ -10,7 +10,7 @@ import { publicReader } from "../../lib/landing/public-reader";
 export type StoreMeta = { brand: string; headline: string | null };
 
 const FALLBACK_BRAND = "المتجر";
-const PROMISE = "الدفع عند الاستلام وشحن لكل المحافظات.";
+const PROMISE = "الدفع عند الاستلام، والشحن حسب المحافظة.";
 
 export async function storeMeta(slug: string): Promise<StoreMeta> {
   const page = await publicReader()

@@ -355,7 +355,7 @@ export default async function ProductPage({
               theme={theme}
               items={[
                 { icon: "cash", label: "الدفع عند الاستلام" },
-                { icon: "truck", label: shipping !== null ? "توصيل لكل المحافظات" : "الشحن حسب المحافظة" },
+                { icon: "truck", label: shipping !== null ? "الشحن حسب المحافظة" : "الشحن بيتحدد عند الأوردر" },
                 { icon: "returns", label: "استرجاع خلال 14 يوم" },
                 { icon: contactReady ? "phone" : "shield", label: contactReady ? "دعم على واتساب" : "من غير حساب" },
               ]}

@@ -17,6 +17,7 @@ import { storePath } from "../../../lib/store/slice";
 import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storePage } from "../../../lib/store/page";
+import { bestsellers, deliveredCounts, productCountLabel } from "../../../lib/store/bestsellers";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
 import { HeroSlider } from "../../../components/store/hero-slider";
@@ -82,6 +83,17 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const rows = ((products.data ?? []) as unknown as Array<ProductRow & { deleted_at?: string | null }>).filter(
     (row) => !row.deleted_at,
   );
+  // What actually sold, for the one shelf that claims it. Delivered orders only: an order placed and not
+  // delivered is not demand yet, and a cancelled one is the opposite of it.
+  const sold = await sb
+    .from("landing_orders")
+    .select("product_id,quantity")
+    .eq("landing_id", store.id)
+    .eq("status", "delivered")
+    .limit(500);
+  // A failed read is not a reason to claim a ranking: no orders known, no shelf.
+  const bestSellers = sold.error ? [] : bestsellers(rows, deliveredCounts((sold.data ?? []) as Array<{ product_id?: string | null; quantity?: number | null }>));
+
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
   const writtenHero = (store.body.options as { hero?: { headline?: unknown; eyebrow?: unknown; line?: unknown } } | undefined)?.hero;
@@ -203,7 +215,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ) : null}
 
         <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
-        <Shelf title="الأكتر طلبًا" items={rows.slice(4, 8)} slug={slug} theme={theme} />
+        {/* Only from delivered orders, and only when there are two of them to rank: the shelf used to be
+            `rows.slice(4, 8)` — the fourth to eighth product in whatever order the read came back in —
+            under a title that says people buy these most. */}
+        {bestSellers.length ? <Shelf title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} /> : null}
 
         {groupTiles.length ? (
           <section style={{ padding: sectionPad(true) }}>
@@ -219,7 +234,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                     <span style={{ position: "absolute", inset: 0, background: `linear-gradient(to top, ${withAlpha(theme.accent, 0.28)}, ${withAlpha(theme.accent, 0.04)} 55%, ${withAlpha(theme.accent, 0)})` }} />
                     <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, display: "grid", gap: 4 }}>
                       <span style={{ fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase", opacity: 0.85 }}>{tile.count} {tile.count === 1 ? "product" : "products"}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, opacity: 0.85 }}>{productCountLabel(tile.count)}</span>
                     </span>
                   </Link>
                 </li>
@@ -268,7 +283,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         theme={theme}
         items={[
           "الدفع عند الاستلام",
-          free ? "شحن مجاني" : "توصيل لكل المحافظات",
+          free ? "شحن مجاني" : "الشحن حسب المحافظة",
           "استرجاع خلال 14 يوم",
           "من غير حساب",
         ]}

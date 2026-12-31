@@ -136,7 +136,7 @@ export async function POST(request: Request) {
     trust: [
       body.cod === false ? "الدفع أونلاين" : "الدفع عند الاستلام",
       `استبدال خلال ${body.returnDays ?? 14} يوم`,
-      body.freeShipping ? "شحن مجاني" : "شحن لكل المحافظات",
+      body.freeShipping ? "شحن مجاني" : "الشحن حسب المحافظة",
     ],
     specs: (body.specs ?? []).filter((s) => s && s.label).map((s) => ({ label: String(s.label), value: String(s.value) })),
     inBox: [name],
