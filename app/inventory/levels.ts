@@ -1,59 +1,7 @@
-// Where a product's stock actually lives.
+// The rule lives in `lib/inventory/levels.ts`, because the inventory report needs the same one.
 //
-// The bug this exists for: a shop had two counters for the same thing. Selling took stock off the option
-// (`stock_movements.variant_id` = «أسود · M», 4 pieces), and the «عدّلي الكمية» button on the inventory
-// screen wrote the product's own `stock`. The merchant added ten and believed she had ten more; the shop
-// kept selling from the option that had four. That is stock sold that does not exist.
-//
-// So there is one level that moves, and it is the option's whenever the product has options. The product's
-// own number is then a display total — a sum of its options, never a second place to type.
-export type Variant = { id: string; label: string; stock: number | null };
-
-export type Level = { kind: "variant" | "product"; id: string | null; label: string; stock: number | null };
-
-export type Summary = {
-  /** Which counter a sale moves. */
-  movesFrom: "variants" | "product";
-  /** The number the screen prints, or null when the moving level is not counted at all. */
-  total: number | null;
-  /** Every level that moves is counted (a null anywhere means «not counted», not zero). */
-  tracked: boolean;
-  levels: Level[];
-};
-
-export function stockLevels(product: { id: string; stock: number | null }, variants: Variant[]): Summary {
-  if (!variants.length) {
-    return {
-      movesFrom: "product",
-      total: product.stock,
-      tracked: product.stock !== null,
-      levels: [{ kind: "product", id: null, label: "المنتج", stock: product.stock }],
-    };
-  }
-  const tracked = variants.every((variant) => variant.stock !== null);
-  return {
-    movesFrom: "variants",
-    // A sum with a hole in it is not a total: one uncounted option makes the whole number unknown.
-    total: tracked ? variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0) : null,
-    tracked,
-    levels: variants.map((variant) => ({ kind: "variant" as const, id: variant.id, label: variant.label, stock: variant.stock })),
-  };
-}
-
-/**
- * Whether a change is aimed at the counter that actually moves.
- *
- * A product with options cannot be adjusted at the product level: that number is a display total, and
- * writing it moved nothing the shop sells from. The screen no longer offers it; this is the same rule on
- * the server, because a screen is not a guard.
- */
-export function adjustmentTarget(variantCount: number, variantId: string | null): { ok: true } | { ok: false; code: string; message: string } {
-  if (variantCount > 0 && !variantId) {
-    return {
-      ok: false,
-      code: "variants_own_stock",
-      message: "المنتج ده بيتحرك من خياراته — عدّلي الخيار نفسه. رقم المنتج مجموع للعرض بس، والكتابة فيه مش بتغيّر اللي بيتباع.",
-    };
-  }
-  return { ok: true };
-}
+// It used to live here, and the report kept its own copy of the same two lines. They agreed the day
+// they were written and would have drifted the first time either changed — and every stock number in
+// the app is built on this rule, so a drift is a screen and a report disagreeing about how many
+// pieces are on the shelf. This file stays as the path the screen imports, so nothing else moved.
+export * from "@/lib/inventory/levels";

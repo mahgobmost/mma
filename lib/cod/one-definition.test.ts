@@ -104,3 +104,47 @@ describe("collected money is the same three numbers everywhere", () => {
     });
   }
 });
+
+// --- where stock lives ------------------------------------------------------------------------------
+//
+// The other definition that had two homes: which counter a sale moves. A product with options moves
+// its options' stock, and the product's own number is a display total. The screen had this in
+// `app/inventory/levels.ts` and the inventory report had its own copy of the same two lines. They
+// agreed the day they were written; the first change to either would have made a screen and a report
+// print two different shelf counts, and every stock number in the app is built on this rule.
+//
+// The rule now lives in `lib/inventory/levels.ts`. This guard fails if a second copy grows anywhere in
+// the stock paths: the fingerprint is the comparison that decides it.
+import { readdirSync, statSync } from "node:fs";
+
+function filesUnder(dir: string): string[] {
+  let out: string[] = [];
+  for (const entry of readdirSync(join(ROOT, dir))) {
+    const path = join(dir, entry);
+    const full = join(ROOT, path);
+    if (statSync(full).isDirectory()) out = out.concat(filesUnder(path));
+    else if (/\.(ts|tsx)$/.test(entry) && !/\.test\.(ts|tsx)$/.test(entry)) out.push(path);
+  }
+  return out;
+}
+
+describe("«الستوك بيتحرك منين» is written once", () => {
+  const STOCK_PATHS = ["app/api/reports", "app/reports", "app/inventory", "app/api/inventory"];
+  const FINGERPRINT = /\.every\(\s*\(?\s*(?:option|variant)\s*\)?\s*=>\s*(?:option|variant)\.stock\s*!==\s*null/;
+
+  it("only lib/inventory/levels.ts decides it", () => {
+    const offenders = STOCK_PATHS.flatMap(filesUnder).filter((path) => FINGERPRINT.test(source(path)));
+    expect(offenders).toEqual([]);
+    expect(source("lib/inventory/levels.ts")).toMatch(FINGERPRINT);
+  });
+
+  it("the report asks that file instead of computing it", () => {
+    const text = source("app/api/reports/inventory/route.ts");
+    expect(text).toMatch(/from "@\/lib\/inventory\/levels"/);
+    expect(text).toMatch(/stockLevels\(/);
+  });
+
+  it("the screen's own path still resolves to the same file", () => {
+    expect(source("app/inventory/levels.ts")).toMatch(/export \* from "@\/lib\/inventory\/levels"/);
+  });
+});

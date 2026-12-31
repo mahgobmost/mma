@@ -8,6 +8,7 @@
 // ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
 // بصفر.
 import { NextResponse } from "next/server";
+import { stockLevels } from "@/lib/inventory/levels";
 import { movementReason } from "../../../../lib/inventory/reasons";
 import { alertCoverage } from "../../../../lib/inventory/alerts";
 import { createClient } from "@supabase/supabase-js";
@@ -132,13 +133,13 @@ export async function GET(request: Request) {
     optionsOf.set(variant.product_id, list);
   }
 
-  // The stock the desk would count if it walked the shelf now: the options' sum when the product has
-  // options, the product's own number otherwise. Null means the shop does not track it at all.
+  // The stock the desk would count if it walked the shelf now. Where that number lives — the options
+  // when the product has options, the product's own counter otherwise — is decided in one place,
+  // `lib/inventory/levels.ts`, because the inventory screen prints the same rule.
   const shelf = new Map<string, { total: number | null; value: number | null; missingCost: boolean; threshold: number }>();
   for (const product of products) {
     const options = optionsOf.get(product.id) ?? [];
-    const tracked = options.length ? options.every((option) => option.stock !== null) : product.stock !== null;
-    const total = !tracked ? null : options.length ? options.reduce((sum, option) => sum + (option.stock ?? 0), 0) : product.stock ?? 0;
+    const total = stockLevels({ id: product.id, stock: product.stock }, options).total;
     let value: number | null = null;
     let missingCost = false;
     if (total !== null) {
