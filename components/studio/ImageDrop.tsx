@@ -123,12 +123,18 @@ export default function ImageDrop({
   value,
   onChange,
   max = 8,
+  count,
   disabled,
 }: {
   value: UploadedImage[];
   onChange: (next: UploadedImage[]) => void;
   /** How many photos this page keeps. The first one is the hero, the rest are the gallery. */
   max?: number;
+  /**
+   * How many photos the page already holds, when the list is drawn somewhere else. Without it the
+   * counter reads the batch on screen and says «0 من 12» over a page that already has five photos.
+   */
+  count?: number;
   disabled?: boolean;
 }) {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -143,7 +149,7 @@ export default function ImageDrop({
       // One batch at a time: a second drop while the first is uploading would read a stale list and
       // replace the photos that are still landing.
       if (!files.length || progress !== null) return;
-      const room = Math.max(0, max - value.length);
+      const room = Math.max(0, max - held);
       const list = files.slice(0, room);
       const refused: string[] = [];
       if (files.length > room) refused.push(`الصفحة بتاخد ${max} صور — اتاخد أول ${room} والباقي اتشال`);
@@ -200,7 +206,8 @@ export default function ImageDrop({
     if (added.length) onChange([...value, ...added]);
   }
 
-  const full = value.length >= max;
+  const held = count ?? value.length;
+  const full = held >= max;
 
   function remove(url: string) {
     onChange(value.filter((image) => image.url !== url));
@@ -275,7 +282,7 @@ export default function ImageDrop({
           </button>
         </div>
         <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 8 }}>
-          {`${value.length} من ${max} · كل صورة بتتصغّر لـ1600 وأقل من 200 كيلو قبل ما ترفع`}
+          {`${held} من ${max} · كل صورة بتتصغّر لـ1600 وأقل من 200 كيلو قبل ما ترفع`}
         </div>
         <input
           ref={picker}

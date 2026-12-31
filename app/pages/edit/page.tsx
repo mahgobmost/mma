@@ -2418,7 +2418,26 @@ export default function StudioPage() {
         </button>
         {result && (
           <div style={{ marginTop: 10, fontSize: 12, color: result.ok ? "var(--accent-text)" : "#a11" }}>
-            {result.ok ? <a href={result.url} target="_blank" rel="noopener" style={{ color: "var(--accent-text)", fontWeight: 800 }}>اتنشرت: {result.url}</a> : <>متنشرتش — {(result.failed ?? []).join(" · ")}</>}
+            {result.ok ? <a href={result.url} target="_blank" rel="noopener" style={{ color: "var(--accent-text)", fontWeight: 800 }}>اتنشرت: {result.url}</a> : (
+              <div style={{ display: "grid", gap: 6, justifyItems: "start" }}>
+                <span>{`متنشرتش — ${(result.failed ?? []).join(" · ")}`}</span>
+                {/* The gate refuses for a reason, and the reason names what is missing. The way out has
+                    to be where the sentence is, or the merchant is told to upload in a place that has no
+                    uploader. The gate keeps refusing; this only opens the panel that fixes it. */}
+                {(result.gates ?? []).find((gate) => gate.gate === "صور" && !gate.ok) ? (
+                  <>
+                    <span style={{ color: "var(--text-secondary)" }}>{(result.gates ?? []).find((gate) => gate.gate === "صور" && !gate.ok)?.note}</span>
+                    <button
+                      type="button"
+                      onClick={() => setOpenArea("images")}
+                      style={{ minHeight: 36, padding: "0 12px", borderRadius: 8, border: "none", background: "var(--accent-solid)", color: "#fff", font: "inherit", fontWeight: 800, fontSize: 12, cursor: "pointer" }}
+                    >
+                      ارفع صور
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            )}
             {result.ok && slugState ? (
               <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
                 <label style={{ fontSize: 11, fontWeight: 800, color: "var(--text-primary)" }}>اللينك المقروء</label>

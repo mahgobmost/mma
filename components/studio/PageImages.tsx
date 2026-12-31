@@ -225,7 +225,7 @@ export default function PageImages({ sourceId, productName, onSaved }: { sourceI
             <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: 0 }}>مفيش صور على الصفحة دي لسه — والنشر بيترفض من غير صورة واحدة.</p>
           )}
 
-          <ImageDrop value={[]} onChange={added} max={Math.max(0, 12 - photos.length)} />
+          <ImageDrop value={[]} onChange={added} count={photos.length} max={12} />
 
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button
