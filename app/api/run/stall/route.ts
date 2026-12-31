@@ -22,6 +22,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "no_service_key", message: "مفتاح الخدمة مش متظبط — التنضيف مابيتنفذش." }, { status: 501 });
   }
   const call = await publicReader().rpc("stall_stale_runs", { p_minutes: 30 });
+  // A run that stalled and stayed stalled is not «running»: it is finished, badly, and the reason is on
+  // the row. Without this the desk shows work in progress that nobody is doing.
+  const closed = await publicReader().rpc("fail_abandoned_runs", { p_minutes: 30 });
   if (call.error) return NextResponse.json({ ok: false, message: call.error.message }, { status: 500 });
-  return NextResponse.json({ ok: true, stalled: call.data ?? null });
+  return NextResponse.json({ ok: true, stalled: call.data ?? null, failed: closed.error ? null : closed.data ?? 0 });
 }
