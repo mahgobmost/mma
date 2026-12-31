@@ -219,7 +219,13 @@ export async function POST(request: Request) {
       .select("id");
     if (taken.error || !((taken.data ?? []) as unknown[]).length) {
       await sb.from("landing_orders").update({ status: "cancelled" }).eq("id", id);
-      return fail(409, "sold_out", `${row.name} — ${chosen.label}: العدد خلص قبل ما الأوردر يتسجل — الأوردر اتلغى، جرّبي خيار تاني.`);
+      // The numbers go into the refusal: «العدد خلص» on its own cannot be checked against the number
+      // the page showed, so the next report is a fact instead of a hunt.
+      return fail(
+        409,
+        "sold_out",
+        `${row.name} — ${chosen.label}: المتاح ${chosen.stock} والمطلوب ${Math.floor(quantity)} — الأوردر اتلغى، قلّلي الكمية أو جرّبي خيار تاني.`,
+      );
     }
   }
   // A redemption is written only after the order exists: a counter that moved without an order is a

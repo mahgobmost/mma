@@ -270,7 +270,13 @@ export default async function ProductPage({
               const left = counted.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
               if (left <= 0) return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.muted }}>خلص من المخزن</p>;
               if (left > 5) return null;
-              return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.ink }}>{`فاضل ${left} بس`}</p>;
+              // The sum is across options, and the order checks one option at a time: the line says
+              // so rather than reading as the stock of whichever option the shopper is about to pick.
+              return (
+                <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.ink }}>
+                  {counted.length > 1 ? `فاضل ${left} بس في كل الخيارات` : `فاضل ${left} بس`}
+                </p>
+              );
             })()}
             {shipping !== null ? (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>

@@ -11,16 +11,27 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const sb = publicReader();
-  let read = await sb.from("landing_pages").select("id,workspace_id,created_at,slug,body").order("created_at", { ascending: true }).limit(500);
-  let columnError: string | null = read.error?.message ?? null;
-  if (read.error) {
-    read = await sb.from("landing_pages").select("id,workspace_id,created_at,body").order("created_at", { ascending: true }).limit(500);
+  // Two shapes in a loop, not one variable assigned twice: the fallback read returns rows without
+  // `slug`, and a reassignment cannot widen a type the first read already fixed. The sitemap reads
+  // the same way, so a database without 0133 is answered, not crashed.
+  const COLUMNS = ["id,workspace_id,created_at,slug,body", "id,workspace_id,created_at,body"];
+  let rows: PageRow[] = [];
+  let columnError: string | null = null;
+  let readError: string | null = null;
+  for (const columns of COLUMNS) {
+    const read = await sb.from("landing_pages").select(columns).order("created_at", { ascending: true }).limit(500);
+    if (!read.error) {
+      rows = (read.data ?? []) as unknown as PageRow[];
+      readError = null;
+      break;
+    }
+    if (columns.includes("slug")) columnError = read.error.message;
+    readError = read.error.message;
   }
-  const rows = (read.data ?? []) as unknown as PageRow[];
   const withSlug = rows.filter((row) => pageSlug(row) !== "");
   const published = rows.filter((row) => pageHtml(row) !== "");
   return NextResponse.json({
-    ok: !read.error,
+    ok: readError === null,
     service_key: hasServiceKey(),
     rows: rows.length,
     with_slug: withSlug.length,
@@ -28,6 +39,6 @@ export async function GET() {
     workspaces: [...new Set(rows.map((row) => row.workspace_id))].length,
     slugs: withSlug.slice(0, 20).map((row) => ({ slug: pageSlug(row), published: pageHtml(row) !== "" })),
     column_error: columnError,
-    error: read.error?.message ?? null,
+    error: readError,
   });
 }
