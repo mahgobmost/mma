@@ -407,8 +407,15 @@ export async function POST(request: Request) {
   // A failed read is not "use the defaults". The threshold decides what ships and the round cap
   // decides how many model calls a stage may cost, so a silent 85/2 would be a decision taken on
   // numbers nobody set. A row that is simply absent is different: then the defaults are the answer.
-  const settings = await sb.from("settings").select("quality_threshold,max_rounds").eq("workspace_id", proj.workspace_id).maybeSingle();
-  if (settings.error) return fail(400, "settings_read_failed", settings.error.message);
+  // `settings` is a key/value table, not a row of columns: asking it for `quality_threshold` made the
+  // read fail and stopped every run at the first stage. The keys are `qa.pass_threshold` and
+  // `qa.max_rounds`, and each row carries its number inside `value`.
+  const qaRows = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).in("key", ["qa.pass_threshold", "qa.max_rounds"]);
+  if (qaRows.error) return fail(400, "settings_read_failed", qaRows.error.message);
+  const qaValue = (key: string): unknown => {
+    const row = ((qaRows.data ?? []) as Array<{ key?: string; value?: { value?: unknown } | null }>).find((item) => item.key === key);
+    return row?.value?.value;
+  };
   // The independent judge is a setting, not a default: it is one extra model call per stage, and a
   // merchant who has not asked for it should not pay for it.
   const judgeRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", JUDGE_SETTING_KEY).maybeSingle();
@@ -421,11 +428,11 @@ export async function POST(request: Request) {
   const providerRow = await sb.from("settings").select("key,value").eq("workspace_id", proj.workspace_id).eq("key", "ai.provider_first").maybeSingle();
   if (providerRow.error) return fail(400, "settings_read_failed", providerRow.error.message);
   const providerFirst = String(((providerRow.data as { value?: { value?: unknown } } | null)?.value ?? {}).value ?? "").trim() || undefined;
-  const threshold = Number((settings.data as { quality_threshold?: number } | null)?.quality_threshold ?? 85);
+  const threshold = Number(qaValue("qa.pass_threshold") ?? 85);
   // How many times one stage may be attempted. A rejected stage that keeps being retried is a
   // model call each time, and a loop that retries it burned a whole day's allowance on one
   // stage. The cap is what stops that: at most two attempts, then it waits for a human.
-  const maxRounds = Number((settings.data as { max_rounds?: number } | null)?.max_rounds ?? 2);
+  const maxRounds = Number(qaValue("qa.max_rounds") ?? 2);
 
   const stages = await sb
     .from("run_stages")
