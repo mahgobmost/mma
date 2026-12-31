@@ -199,8 +199,14 @@ export default function CartClient({
         const message = String(data.message ?? "مش عارفين نحسب الأوردر دلوقتي — جرّبي تاني.");
         const code = String(data.code ?? "");
         if (code.startsWith("coupon")) {
+          // The code is the one thing the shopper can fix, so it leaves the field and the reason stays on
+          // screen. It used to stay in the field with the quote dropped, and the confirm button looked
+          // dead: pressing it posted the same refused code and nothing changed on the page.
           setCouponNote(message);
           setQuote(null);
+          setCoupon("");
+          setNote(`${message} — شيلنا الكود من الخانة، جرّبي «راجعي الأوردر» تاني.`);
+          setStep(2);
         } else {
           setNote(message);
         }

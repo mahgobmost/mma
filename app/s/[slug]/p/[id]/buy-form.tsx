@@ -157,8 +157,20 @@ export default function BuyForm({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ slug, productId, name, phone, governorate, address, quantity, coupon, variantId: variantId || null }),
       });
-      const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string };
-      if (!res.ok || !out.ok) throw new Error(out.message || "الأوردر ماتسجّلش — جرّبي تاني.");
+      const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string; code?: string };
+      if (!res.ok || !out.ok) {
+        // A code the shop refuses is the one failure the shopper can fix, and it used to look like a dead
+        // button: the order was not written, nothing was said, and the same code stayed in the box to
+        // fail again. The code is taken out of the field and the reason is shown where the button is.
+        if (String(out.code ?? "").startsWith("coupon")) {
+          setDiscount(0);
+          setCoupon("");
+          setCouponNote(out.message ?? "الكود ده مش مظبوط.");
+          setNote(`${out.message ?? "الكود ده مش مظبوط."} — شيلنا الكود من الخانة، دوسي «أكّدي الأوردر» تاني.`);
+          return;
+        }
+        throw new Error(out.message || "الأوردر ماتسجّلش — جرّبي تاني.");
+      }
       setDone({ number: out.number ?? "", total: out.total ?? 0 });
       // The confirmation is its own page: the customer can come back to it, and the store's link is
       // on it. The inline box stays as the fallback when the order has no id to point at.
