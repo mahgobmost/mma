@@ -11,6 +11,8 @@ import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
+import { liveRates } from "../../../../../lib/orders/shipping";
+import { publicReader } from "../../../../../lib/landing/public-reader";
 import { readMenu } from "../../../../../lib/store/menu";
 import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/themes";
 import { resolveTheme } from "../../../../../lib/theme/tokens";
@@ -38,9 +40,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // for a store that charges nothing reads like a price that was forgotten. A real price keeps the
 // «يبدأ من» because it depends on the governorate.
 function shippingLine(shipping: number | null, currency: string): string {
-  if (shipping === null) return "Shipping is set by governorate";
-  if (shipping === 0) return "Free shipping";
-  return `Shipping from ${egp(shipping, currency)}`;
+  if (shipping === null) return "الشحن بيتحدد حسب المحافظة";
+  if (shipping === 0) return "شحن مجاني";
+  return `الشحن من ${egp(shipping, currency)}`;
 }
 
 type Facts = { name?: string; brandName?: string; price?: number; wasPrice?: number; images?: string[]; specs?: Array<{ label: string; value: string }>; inBox?: string[] };
@@ -140,7 +142,8 @@ export default async function ProductPage({
     : { data: [] as Array<Record<string, unknown>>, error: null };
   const related = ((relatedRead.data ?? []) as Array<{ id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null }>);
   const facts = store.body?.facts ?? {};
-  const rates = store.body?.options?.shipping ?? {};
+  // The delivery prices the shop charges today. The body only carries a copy taken at publish time.
+  const rates = await liveRates(publicReader(), store.workspace_id, store.body?.options?.shipping ?? null);
   const currency = row.currency ?? "EGP";
   // The shop's own numbers: it sells at the displayed price and crosses out the list price. Reading only
   // the list price put 1,300 on a product the shop sells for 699.
@@ -256,17 +259,15 @@ export default async function ProductPage({
               const counted = variants.filter((variant) => variant.stock !== null);
               if (!counted.length) return null;
               const left = counted.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
-              if (left <= 0) return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.muted }}>Sold out</p>;
+              if (left <= 0) return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.muted }}>خلص من المخزن</p>;
               if (left > 5) return null;
-              return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.ink }}>{`Only ${left} left`}</p>;
+              return <p style={{ margin: "6px 0 0", fontSize: 13, fontWeight: 700, color: theme.ink }}>{`فاضل ${left} بس`}</p>;
             })()}
             {shipping !== null ? (
               <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.muted }}>
-                {shippingLine(shipping, currency)} · Cash on delivery
+                {shippingLine(shipping, currency)} · الدفع عند الاستلام
               </p>
-            ) : (
-              <p style={{ margin: "6px 0 0", fontSize: 13, color: theme.ink, fontWeight: 700 }}>! No shipping rates are saved — the order will stop at the governorate step.</p>
-            )}
+            ) : null}
             {rules.freeOver || rules.codFee ? (
               <p style={{ margin: "4px 0 0", fontSize: 13, color: theme.muted, lineHeight: 1.8 }}>
                 {[

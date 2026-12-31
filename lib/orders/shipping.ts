@@ -40,10 +40,23 @@ export function recordedRate(rates: Record<string, number> | null | undefined, g
  * now, and the page's own copy is only the fallback for a read that fails.
  */
 export async function liveRates(
-  reader: { from: (table: string) => any },
+  reader: {
+    from: (table: string) => any;
+    rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  },
   workspaceId: string,
   published?: Record<string, number> | null,
 ): Promise<Record<string, number>> {
+  // The shop reads as a visitor, and the table is closed to visitors: the function answers for a
+  // workspace that has a published store, which is exactly the case the shopfront is in.
+  try {
+    const viaRpc = await reader.rpc?.("store_shipping_rates", { p_ws: workspaceId });
+    if (viaRpc && !viaRpc.error && Array.isArray(viaRpc.data) && viaRpc.data.length) {
+      return rateMap(viaRpc.data as ShippingRow[]);
+    }
+  } catch {
+    // A database without the function falls through to the table read below.
+  }
   try {
     const read = await reader.from("shipping_rates").select("governorate,price").eq("workspace_id", workspaceId);
     if (!read.error && Array.isArray(read.data) && read.data.length) return rateMap(read.data as ShippingRow[]);
