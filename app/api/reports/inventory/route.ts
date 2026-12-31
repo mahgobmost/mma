@@ -8,6 +8,8 @@
 // ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
 // بصفر.
 import { NextResponse } from "next/server";
+import { stockValue } from "@/lib/reports/missing-not-zero";
+import { roundMoney } from "@/lib/money/round";
 import { stockLevels } from "@/lib/inventory/levels";
 import { movementReason } from "../../../../lib/inventory/reasons";
 import { alertCoverage } from "../../../../lib/inventory/alerts";
@@ -204,10 +206,12 @@ export async function GET(request: Request) {
 
   const tracked = [...shelf.values()].filter((row) => row.total !== null);
   const pieces = tracked.reduce((sum, row) => sum + (row.total ?? 0), 0);
-  const value = tracked.some((row) => row.value !== null)
-    ? tracked.reduce((sum, row) => sum + (row.value ?? 0), 0)
-    : null;
+  // The value is summed over the rows that have a cost, and the report says how much of the shelf it had
+  // to leave out. A product with no cost counted as zero is a smaller total that reads as the catalogue.
+  const stock = stockValue(tracked);
+  const value = stock.value;
   const missingCost = tracked.filter((row) => row.missingCost).length;
+  const missingCostPieces = stock.missingPieces;
 
   if (url.searchParams.get("format") === "csv") {
     const header = ["المنتج", "الاختيار", "الكمية", "التكلفة", "قيمة المخزون", "حد التنبيه"];
@@ -253,6 +257,10 @@ export async function GET(request: Request) {
       pieces,
       value,
       missingCost,
+      // How much of the shelf the value covers, in pieces: the merchant can see whether the number is the
+      // catalogue or a part of it.
+      valuedProducts: stock.valued,
+      missingCostPieces,
       low: lowStock.length,
       out: outOfStock.length,
       // The two numbers that make an empty «قرب يخلص» list honest: how many products an alert watches,

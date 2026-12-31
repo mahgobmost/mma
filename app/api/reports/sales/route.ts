@@ -7,6 +7,7 @@
 // «المبيعات» هنا = إجمالي الأوردرات اللي لسه محسوبة: الأوردرات الملغية والمرتجعة مش مبيعات، وبتتحسب لوحدها
 // عشان الشاشة تقول نسبة الإلغاء. مفيش رقم بيتحسب مرتين ومفيش يوم فاضي بيتحسب صفر.
 import { NextResponse } from "next/server";
+import { shippingTotals } from "@/lib/reports/missing-not-zero";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
@@ -171,7 +172,9 @@ export async function GET(request: Request) {
   const sources = new Map<string, Bucket>();
   const products = new Map<string, Bucket>();
 
-  let shipping = 0;
+  // The delivery each order recorded. An order with none is counted as missing, never as zero: the sum
+  // below is the delivery that is known, and the answer carries how many orders it does not cover.
+  const shippingRows: Array<{ shipping: number | null }> = [];
   let lost = 0;
 
   for (const row of rows) {
@@ -202,11 +205,12 @@ export async function GET(request: Request) {
     // Only the shipping part is summed here. The money itself — «الإيراد» and «اتحصّل» — comes from
     // `lib/cod/revenue.ts` below, because the dashboard, the shop card and the COD screen print the
     // same two words and used to print three different sums for the same orders.
-    shipping += row.shipping === null ? 0 : Number(row.shipping);
+    shippingRows.push({ shipping: row.shipping });
   }
 
   // One definition, one answer: the live orders' value, what was actually collected, and the average
   // over the orders that carry a value.
+  const shipTotals = shippingTotals(shippingRows);
   const placed = placedRevenue(rows);
   const collected = collectedRevenue(rows);
   const average = averageOrder(rows);
@@ -241,7 +245,11 @@ export async function GET(request: Request) {
       revenue: placed.value ?? 0,
       // An average of no orders has no value either.
       average: average.value,
-      shipping,
+      shipping: shipTotals.total,
+      // How many orders the shipping figure covers, and how many it cannot: «مش مسجّل» is an answer,
+      // zero is a lie about money.
+      shippingOrders: shipTotals.orders,
+      shippingMissing: shipTotals.missing,
       deliveredRevenue: collected.value ?? 0,
     },
     days: dayList,
