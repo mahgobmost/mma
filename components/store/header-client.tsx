@@ -89,6 +89,13 @@ export default function StoreHeaderBar({
    prices take the display face with figures that line up in a column. Anything inside .st-page is
    covered, so a new section cannot arrive wearing the wrong voice. */
 .st-page{font-family:var(--st-body);letter-spacing:-0.03em}
+/* An English headline inside an Arabic page takes its own direction: without this the full stop
+   jumps to the front of the line. A price never breaks between the number and the currency. */
+.st-page [data-bidi="auto"]{unicode-bidi:plaintext}
+.st-page [data-price]{white-space:nowrap}
+/* The sticky buy bar is fixed and shows on phones only. Without room under it, it sat on the last
+   line of the footer and cut it: a measurement on a 390px screen found the line 8px underneath. */
+@media (max-width:640px){.st-page{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}}
 .st-page h1,.st-page h2,.st-page h3,.st-page h4,.st-page .st-display{font-family:var(--st-display);font-synthesis-weight:none}
 .st-page .st-num{font-family:var(--st-num);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
 .st-page p,.st-page li{text-wrap:pretty}

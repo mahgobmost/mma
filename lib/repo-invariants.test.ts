@@ -90,6 +90,29 @@ describe("the protected folders stay protected", () => {
     }
   });
 
+  it("a stylesheet in the app is imported by something", () => {
+    // `app/s/[slug]/store-theme.css` sat in the repo for hours while nothing imported it: every rule
+    // in it — the sticky bar's spacing, the price's nowrap, the bidi fix — was a promise the page
+    // never received, and the file looked like the fix. A stylesheet nobody imports is dead code that
+    // reads as live code, which is worse than no file at all.
+    // `walk` only returns source files, so the stylesheets are collected by their own pass.
+    const sheetsIn = (dir: string, found: string[] = []): string[] => {
+      for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          if (["node_modules", ".next", ".open-next", ".git"].includes(entry.name)) continue;
+          sheetsIn(path, found);
+        } else if (entry.name.endsWith(".css")) found.push(path);
+      }
+      return found;
+    };
+    const sheets = sheetsIn("app").concat(sheetsIn("components"));
+    const sources = walk("app").concat(walk("components"));
+    const text = sources.map((file) => readFileSync(join(root, file), "utf8")).join("\n");
+    const unimported = sheets.filter((file) => !text.includes(file.split("/").pop() as string) && !text.includes(`/${file}`));
+    expect(unimported).toEqual([]);
+  });
+
   it("nothing outside the studio folder imports studio code", () => {
     const offenders: string[] = [];
     for (const file of walk("app").concat(walk("lib"), walk("components"))) {
