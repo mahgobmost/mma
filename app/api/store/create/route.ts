@@ -85,7 +85,12 @@ export async function POST(request: Request) {
     const org = await sb.from("organizations").insert({ name: brand, owner_id: userId, created_by: userId }).select("id").maybeSingle();
     if (org.error || !org.data) return fail(400, "org_failed", org.error?.message ?? "مش قادر أعمل المؤسسة.");
     organizationId = (org.data as { id: string }).id;
-    await sb.from("workspaces").update({ organization_id: organizationId }).eq("id", workspaceId);
+    // The link is a write like any other: a row back or it did not happen. It used to be fired and
+    // forgotten, so a workspace could keep `organization_id = null` while the page was created under an
+    // organization nothing points at — the shop existed and the merchant's account did not know it.
+    const linked = await sb.from("workspaces").update({ organization_id: organizationId }).eq("id", workspaceId).select("id");
+    if (linked.error) return fail(400, "org_link_failed", "مقدرناش نربط المتجر بالمؤسسة — جرّب تاني.");
+    if (!((linked.data ?? []) as unknown[]).length) return fail(403, "org_link_refused", "مقدرناش نربط المتجر بالمؤسسة — مفيش صلاحية تعديل على المساحة دي.");
   }
 
   let clientId: string | null = null;
@@ -119,20 +124,23 @@ export async function POST(request: Request) {
     projectId = (made.data as { id: string }).id;
   }
 
-  // The slug is unique inside the workspace: a second shop becomes `<name>-2`, never a silent clash.
-  const taken = await sb.from("landing_pages").select("body").eq("workspace_id", workspaceId);
+  // The slug is unique **everywhere**, not per workspace: `/l/<slug>` carries no workspace and the unique
+  // index is global, so a workspace-scoped read hands out an address another shop already holds and the
+  // insert then fails on the index. A second shop with the same name becomes `<name>-2`, never a clash.
+  const taken = await sb.from("landing_pages").select("body").not("body->>slug", "is", null);
   // The address the shop is born with comes from this read. A read that failed would hand out a slug
   // that is already taken — two shops on one link, and the older one loses it.
   if (taken.error) return NextResponse.json({ ok: false, code: "slug_read_failed", message: taken.error.message }, { status: 500 });
   // The address lives inside the row's body (the column arrives with 0133), so it is read from there.
   const used = new Set(
     ((taken.data ?? []) as Array<{ body?: { slug?: string | null } | null }>)
-      .map((row) => String(row.body?.slug ?? "").trim())
+      .map((row) => String(row.body?.slug ?? "").trim().toLowerCase())
       .filter(Boolean),
   );
   const base = slugify(brand);
   let slug = base;
   for (let n = 2; used.has(slug) && n < 50; n += 1) slug = `${base}-${n}`;
+  if (used.has(slug)) return fail(409, "slug_taken", "الاسم ده مستعمل في لينكات كتير — جرّب اسم تاني للمتجر.");
 
   const body = {
     slug,
@@ -163,6 +171,7 @@ export async function POST(request: Request) {
   // Read it back: the slug is what every store URL is built from, and a page that stored without one
   // would open nothing.
   const verify = await sb.from("landing_pages").select("id,slug:body->>slug").eq("id", pageId).maybeSingle();
+  if (verify.error) return fail(400, "page_read_failed", "المتجر اتعمل بس مقدرناش نتأكد من اللينك — جرّبي تحديث الصفحة.");
   const stored = (verify.data as { slug?: string | null } | null)?.slug ?? null;
   if (stored !== slug) return fail(409, "slug_not_stored", "الصفحة اتعملت بس الـslug مااتحفظش — جرّبي تاني.");
 
