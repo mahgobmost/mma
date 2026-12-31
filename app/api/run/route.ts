@@ -138,13 +138,17 @@ export async function POST(request: Request) {
     );
 
     for (const row of rows) {
-      const key = `agent_${row.number - 2}`;
+      // The key is the registry number, not a number two less than it. Everything else in the code
+      // already reads the key that way — `CRITIC_AGENT = "agent_26"` is the critic, and every skill
+      // for `agent_10` is `strategy.positioning-*` — so seeding at `number - 2` created a roster that
+      // was offset by two and matched no skill, no gate and no critic.
+      const key = `agent_${row.number}`;
       const found = byKey.get(key);
       let definitionId: string;
       if (found) {
         const revived = await sb
           .from("agent_definitions")
-          .update({ name: row.title, order_no: row.number - 2, is_builtin: true, deleted_at: null })
+          .update({ name: row.title, order_no: row.number, is_builtin: true, deleted_at: null })
           .eq("id", found.id)
           .select("id")
           .single();
@@ -153,7 +157,7 @@ export async function POST(request: Request) {
       } else {
         const def = await sb
           .from("agent_definitions")
-          .insert({ workspace_id: proj.workspace_id, organization_id: proj.organization_id, key, name: row.title, order_no: row.number - 2, is_builtin: true })
+          .insert({ workspace_id: proj.workspace_id, organization_id: proj.organization_id, key, name: row.title, order_no: row.number, is_builtin: true })
           .select("id")
           .single();
         if (def.error) return fail(400, "agent_seed_failed", def.error.message);

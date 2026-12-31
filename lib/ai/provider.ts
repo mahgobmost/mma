@@ -4,6 +4,9 @@
 // `no_model_key`, because a fake answer that looks like real agent output is worse
 // than an error. Tests use an explicitly named `stub` provider and nothing else.
 
+/** A model call that has not answered in this long is not going to answer in time. */
+const MODEL_TIMEOUT_MS = 60_000;
+
 export type ModelRequest = {
   system: string;
   prompt: string;
@@ -92,6 +95,9 @@ class ClaudeProvider implements ModelProvider {
   async generate(req: ModelRequest): Promise<ModelResult> {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      // A provider that stops answering must fail the stage, not hold the request until the
+      // Worker is killed and the stage is left running forever.
+      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       headers: {
         "content-type": "application/json",
         "x-api-key": this.apiKey,
@@ -140,6 +146,9 @@ export class OpenAICompatProvider implements ModelProvider {
   async generate(req: ModelRequest): Promise<ModelResult> {
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
+      // A provider that stops answering must fail the stage, not hold the request until the
+      // Worker is killed and the stage is left running forever.
+      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify({
         model: this.model,

@@ -58,8 +58,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       const { error: insertError } = await supabase().from("workspace_invites").insert({
         workspace_id: workspaceId,
         email: email.trim().toLowerCase(),
-        // The one role column the database has. `team_role` is left to its default: writing a word the
-        // check constraint does not know is what refused «مدير» in the first place.
+        // The one role column the database has (`member_role`: owner · editor · viewer).
         role: teamRole,
         invited_by: session.session?.user.id ?? null,
       });
@@ -69,9 +68,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         // reason she can act on, and anything else is reported as it came with the label it belongs to.
         const message = duplicate
           ? "فيه دعوة مفتوحة لنفس الإيميل — استعملي اللينك اللي تحت أو الغيها الأول."
-          : insertError.message.includes("workspace_invites_team_role_check")
-            ? "الدور اللي اخترتيه مش مقبول على الحساب ده — جرّبي «أوبريدر»."
-            : /row-level security|permission denied/i.test(insertError.message)
+          : /row-level security|permission denied/i.test(insertError.message)
               ? "مش من حقك تدعي حد على مساحة العمل دي."
               : `الدعوة ماتعملتش: ${insertError.message}`;
         setError(message);
