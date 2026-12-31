@@ -81,7 +81,10 @@ function ProjectPicker() {
       }
       const read = await sb.from("projects").select("id,product_name,website").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: false });
       if (read.error) setError(humanError(read.error));
-      setRows((read.data ?? []) as PickerProject[]);
+      const list = (read.data ?? []) as PickerProject[];
+      setRows(list);
+      // One project is not a question. The brand brain opens on it instead of asking which one.
+      if (list.length === 1) router.replace(`/brand/?id=${list[0].id}`);
     })();
   }, []);
 

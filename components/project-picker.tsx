@@ -40,10 +40,16 @@ export function ProjectPicker({
       const read = await sb.from("projects").select("id,product_name,website").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: false });
       if (!alive) return;
       if (read.error) setError(read.error.message);
-      setRows((read.data ?? []) as ProjectRow[]);
+      const list = (read.data ?? []) as ProjectRow[];
+      setRows(list);
+      // One project is not a choice. Asking a merchant to pick from a list of one is a click that
+      // teaches her nothing, and the rail link never carried an id to begin with.
+      if (list.length === 1) {
+        router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${list[0].id}`);
+      }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [basePath, router]);
 
   return (
     <Card title={title} description={description}>

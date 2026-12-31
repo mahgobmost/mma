@@ -17,7 +17,7 @@ export const STAGES: Stage[] = [
   { href: "/shipping", label: "الشحن والمحافظات", hint: "أسعار التوصيل لكل محافظة" },
   { href: "/coupons", label: "الكوبونات", hint: "أكواد الخصم واستخدامها" },
   { href: "/brand", label: "البراند برين", hint: "الحقائق اللي كل حاجة بتتبني عليها" },
-  { href: "/bi", label: "التحليلات", hint: "الأرقام والتعلّم" },
+  { href: "/bi", label: "أرقام المتجر", hint: "الأرقام والتعلّم" },
   { href: "/settings", label: "الإعدادات", hint: "الدومين والبكسل والدفع" },
 ];
 
@@ -37,7 +37,7 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
   "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
@@ -52,7 +52,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
   "/settings": ["/settings", "/team", "/security"],
 };
 
@@ -94,10 +94,11 @@ export const PAGE_LABELS: Record<string, string> = {
   "/team": "الفريق والأدوار",
   "/security": "الأمان",
   "/cod": "الدفع عند الاستلام",
-  "/bi": "التحليلات",
+  "/bi": "أرقام المتجر",
   "/kpi": "مؤشرات الأداء",
   "/experiments": "اختبار A/B",
-  "/report": "تقرير المشروع",
+  "/report": "تقرير البراند",
+  "/ceo": "مؤشرات الإدارة",
 };
 
 export function stageOf(pathname: string): string | null {
@@ -216,7 +217,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Analytics",
     items: [
-      { href: "/report", label: "التقارير" },
+      { href: "/report", label: "تقرير البراند" },
       { href: "/bi", label: "النظرة الحية" },
       { href: "/audit", label: "سجل التغييرات" },
     ],
