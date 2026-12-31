@@ -182,12 +182,40 @@ export default function ThemeEditor(p: Props) {
         واللي مش صالح بيتجاهل أو بيتظبط وقت العرض — التحذير بيظهر تحت الحقل قبل النشر.
       </p>
 
+      <style>{`
+/* A customiser with forty groups needs a map, not a scroll bar: the list on the left says where
+   everything is and how much of it was changed. On a phone there is no room for two columns, so the
+   map goes away and the search field does the same job. */
+.te-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.te-side{display:none}
+@media(min-width:900px){
+  .te-layout{grid-template-columns:220px minmax(0,1fr);align-items:start}
+  .te-side{display:block;position:sticky;top:12px;max-height:72vh;overflow:auto;border:1px solid var(--border-hair);border-radius:10px;background:var(--surface-card);padding:8px}
+  .te-side button{display:flex;justify-content:space-between;gap:6px;width:100%;background:none;border:0;padding:6px 8px;border-radius:6px;font:inherit;font-size:12px;color:var(--text-primary);cursor:pointer;text-align:start}
+  .te-side button:hover{background:var(--surface-sunken)}
+}
+`}</style>
+      <div className="te-layout">
+        <aside className="te-side" aria-label="مجموعات الحقول">
+          {groups.map(([group, fields]) => {
+            const changed = fields.filter((f) => p.value.overrides[f._key] !== undefined).length;
+            return (
+              <button key={group} type="button" onClick={() => document.getElementById(`grp-${group}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                <span>{group}</span>
+                <span style={{ color: changed ? "var(--accent-primary, #00674d)" : "var(--text-muted)", fontWeight: changed ? 700 : 400 }}>
+                  {changed ? `${changed}/${fields.length}` : fields.length}
+                </span>
+              </button>
+            );
+          })}
+        </aside>
+        <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
       {groups.map(([group, fields]) => {
         // The first group opens by itself: a screen of forty collapsed rows reads as a page with no
         // controls, which is exactly how it was reported. A search still opens every match.
         const isOpen = open[group] ?? (query.length > 0 || groups[0]?.[0] === group);
         return (
-          <section key={group} style={{ border: "1px solid var(--border-hair)", borderRadius: 10, background: "var(--surface-card)" }}>
+          <section id={`grp-${group}`} key={group} style={{ border: "1px solid var(--border-hair)", borderRadius: 10, background: "var(--surface-card)" }}>
             <button type="button" onClick={() => setOpen({ ...open, [group]: !isOpen })}
               style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
                        padding: "11px 14px", background: "none", border: 0, cursor: "pointer", font: "inherit", color: "var(--text-primary)" }}>
@@ -202,6 +230,8 @@ export default function ThemeEditor(p: Props) {
           </section>
         );
       })}
+        </div>
+      </div>
     </div>
   );
 }
