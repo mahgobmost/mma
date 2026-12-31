@@ -131,7 +131,11 @@ for (const file of files) {
     }
     for (const candidate of candidates) {
       const text = candidate.text.trim();
-      if (text.length < 3 || looksLikeCode(text)) continue;
+      // An entity is not code. «from this shop&apos;s own catalogue» sat on a product page through a green
+      // guard because the `&` of `&apos;` reads as punctuation, and punctuation reads as code. The entity
+      // is replaced before that judgement, so a sentence that escapes HTML is still judged as a sentence.
+      const probe = text.replace(/&[a-zA-Z#0-9]+;/g, " ");
+      if (text.length < 3 || looksLikeCode(probe)) continue;
       if (LITERAL_ALLOWLIST.has(text)) continue;
       const words = englishWords(text);
       if (!words.length) continue;

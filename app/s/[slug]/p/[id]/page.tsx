@@ -408,7 +408,7 @@ export default async function ProductPage({
         {related.length ? (
           <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
             <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>المزيد من {group}</h2>
-            <p style={{ margin: "6px 0 0", fontSize: 12, color: theme.muted }}>More products from the same collection, from this shop&apos;s own catalogue.</p>
+            <p style={{ margin: "6px 0 0", fontSize: 12, color: theme.muted }}>قطع تانية من نفس المجموعة، من كتالوج المتجر.</p>
             <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
               {related.map((item) => {
                 const itemPrice = shownPrice(item);
@@ -436,9 +436,7 @@ export default async function ProductPage({
                 <strong style={{ color: theme.ink, fontSize: 15 }}>{`${reviewStats.average} من 5`}</strong>
                 {` · ${reviewStats.count} تقييم`}
               </span>
-            ) : (
-              <span style={{ fontSize: 13, color: theme.muted }}>لسه مفيش تقييمات</span>
-            )}
+            ) : null}
           </div>
 
           <p style={{ margin: "8px 0 0", fontSize: 12, color: theme.muted, lineHeight: 1.8 }}>
