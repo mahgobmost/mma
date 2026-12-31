@@ -636,21 +636,26 @@ export default function CartClient({
         {suggestions.length ? (
           <div style={{ marginTop: 16, borderTop: `1px solid ${theme.line}`, paddingTop: 12 }}>
             <strong style={{ fontSize: 13, color: theme.ink }}>ضيفي كمان</strong>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", marginTop: 8 }}>
+            {/* A thumbnail, not a poster. The picture was `width:100%` inside an `auto-fit` grid, so the
+                photo's own pixel width set the column's minimum and the card grew to the size of the file —
+                1236×1236 measured on the live cart, which pushed the whole page to 2386px. A fixed 96px
+                column and `minmax(0,1fr)` for the words: the card can no longer be sized by the image. */}
+            <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
               {suggestions.map((product) => (
                 <Link
                   key={product.id}
                   href={storePath(slug, `p/${product.id}`)}
-                  style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.paper, display: "grid" }}
+                  style={{ textDecoration: "none", color: theme.ink, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", background: theme.paper, display: "grid", gridTemplateColumns: "96px minmax(0, 1fr)", alignItems: "center", minWidth: 0 }}
+                  data-cart-suggestion
                 >
                   {product.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={product.image_url} alt="" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", display: "block" }} />
+                    <img src={product.image_url} alt="" width={96} height={96} style={{ width: 96, height: 96, objectFit: "cover", display: "block" }} />
                   ) : (
-                    <span style={{ width: "100%", aspectRatio: "1 / 1", background: theme.line, display: "block" }} />
+                    <span style={{ width: 96, height: 96, background: theme.line, display: "block" }} />
                   )}
-                  <span style={{ padding: "8px 10px", display: "grid", gap: 2 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }}>{product.name}</span>
+                  <span style={{ padding: "8px 10px", display: "grid", gap: 2, minWidth: 0 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{product.name}</span>
                     <span style={{ fontSize: 12, color: theme.muted }}>{product.price === null ? "" : money(product.price, currency)}</span>
                   </span>
                 </Link>
