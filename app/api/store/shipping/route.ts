@@ -13,7 +13,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 
 export const dynamic = "force-dynamic";
 
-type Body = { pageId?: string; rates?: Record<string, number>; rules?: { freeOver?: number | null; codFee?: number | null } };
+type Body = { pageId?: string; rates?: Record<string, number>; rules?: { freeOver?: number | null; codFee?: number | null }; deliveryDays?: number | string | null };
 
 type PageRow = { id: string; workspace_id?: string | null; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
 
@@ -57,7 +57,18 @@ export async function POST(request: Request) {
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
   const before = row.body ?? {};
-  const nextBody = { ...before, options: { ...(before.options ?? {}), shipping: clean, shippingRules: cleanRules } };
+  // «التوصيل في كام يوم» is the shop's own promise, written next to the rates because that is the screen
+  // the merchant is on when she says it. Null means she has not said — the confirmation message then says
+  // nothing about time instead of promising a number nobody chose.
+  const deliveryRaw = body.deliveryDays;
+  const deliveryDays =
+    deliveryRaw === null || deliveryRaw === undefined || (typeof deliveryRaw === "string" && !deliveryRaw.trim())
+      ? null
+      : Number(deliveryRaw);
+  if (deliveryDays !== null && (!Number.isFinite(deliveryDays) || deliveryDays < 0 || deliveryDays > 60)) {
+    return NextResponse.json({ ok: false, message: "مدة التوصيل لازم تكون عدد أيام من 0 لـ60، أو فاضية." }, { status: 400 });
+  }
+  const nextBody = { ...before, options: { ...(before.options ?? {}), shipping: clean, shippingRules: cleanRules, deliveryDays: deliveryDays === null ? null : Math.round(deliveryDays) } };
   if (!nextBody.slug) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
   }

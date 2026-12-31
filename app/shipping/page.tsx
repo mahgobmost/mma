@@ -23,7 +23,7 @@ const GOVERNORATES = [
   "الوادي الجديد", "مطروح",
 ];
 
-type Body = { slug?: string; options?: { shipping?: Record<string, number>; shippingRules?: { freeOver?: number | null; codFee?: number | null }; [key: string]: unknown }; [key: string]: unknown };
+type Body = { slug?: string; options?: { shipping?: Record<string, number>; shippingRules?: { freeOver?: number | null; codFee?: number | null }; deliveryDays?: number | null; [key: string]: unknown }; [key: string]: unknown };
 type Page = { id: string; headline: string | null; body?: Body };
 
 const FIELD: CSSProperties = { minWidth: 0, width: 74, boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "7px 8px", fontSize: 13, textAlign: "center", background: "var(--surface-sunken)", fontVariantNumeric: "tabular-nums" };
@@ -41,6 +41,8 @@ export default function ShippingPage() {
   const [page, setPage] = useState<Page | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [freeOver, setFreeOver] = useState("");
+  // «التوصيل في كام يوم» — وعد المتجر، وبيتكتب في رسالة تأكيد الأوردر زي ما هو.
+  const [deliveryDays, setDeliveryDays] = useState("");
   const [codFee, setCodFee] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +78,8 @@ export default function ShippingPage() {
       setFreeOver(storedRules.freeOver === null || storedRules.freeOver === undefined ? "" : String(storedRules.freeOver));
       setCodFee(storedRules.codFee === null || storedRules.codFee === undefined ? "" : String(storedRules.codFee));
       setDraft(Object.fromEntries(GOVERNORATES.map((gov) => [gov, shipping[gov] === undefined ? "" : String(shipping[gov])])));
+    const storedDays = chosen?.body?.options?.deliveryDays;
+    setDeliveryDays(storedDays === null || storedDays === undefined ? "" : String(storedDays));
       setState("ready");
     })();
   }, []);
@@ -121,7 +125,7 @@ export default function ShippingPage() {
     const response = await fetch("/api/store/shipping", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, rates: shipping, rules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null } }),
+      body: JSON.stringify({ pageId: page.id, rates: shipping, rules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null }, deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : null }),
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; saved?: number };
     if (!response.ok || data.ok !== true) {
@@ -129,7 +133,7 @@ export default function ShippingPage() {
       setBusy(false);
       return;
     }
-    setPage({ ...page, body: { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping, shippingRules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null } } } });
+    setPage({ ...page, body: { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping, shippingRules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null }, deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : null } } });
     setNote(`اتحفظ ${data.saved ?? Object.keys(shipping).length} محافظة — المتجر بيقرا الأسعار دي على طول.`);
     setBusy(false);
   };
@@ -154,6 +158,14 @@ export default function ShippingPage() {
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <Field label="شحن مجاني فوق مبلغ" help="بالجنيه، على مجموع المنتجات قبل الشحن. فاضي = مفيش شحن مجاني.">
               <Input label="شحن مجاني فوق مبلغ" value={freeOver} onChange={setFreeOver} inputMode="numeric" placeholder="500" />
+              <Input
+                label="التوصيل في كام يوم"
+                value={deliveryDays}
+                onChange={setDeliveryDays}
+                inputMode="numeric"
+                placeholder="3"
+                help="الرقم ده بيظهر في رسالة تأكيد الأوردر. سيبيه فاضي لو مش عايز تحدد مدة."
+              />
             </Field>
             <Field label="رسوم الدفع عند الاستلام" help="تظهر كسطر منفصل في السلة وفي الأوردر. فاضي = مفيش رسوم.">
               <Input label="رسوم الدفع عند الاستلام" value={codFee} onChange={setCodFee} inputMode="numeric" placeholder="10" />

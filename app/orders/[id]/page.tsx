@@ -29,6 +29,7 @@ import {
 } from "@/lib/orders/parity";
 import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type BlockAction, type CustomerFlags } from "@/lib/orders/blocklist";
 import { OrderConfirmEmail } from "@/components/order-confirm-email";
+import { OrderWhatsapp } from "@/components/order-whatsapp";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, EmptyState, PageHeader } from "@/components/ui/kit";
@@ -76,6 +77,8 @@ function OrderPage() {
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
   const [order, setOrder] = useState<Order | null>(null);
+  // «التوصيل في كام يوم» من صفحة المتجر — الرقم اللي التاجر كتبه، ومفيش مدة مخترعة.
+  const [deliveryDays, setDeliveryDays] = useState<string | null>(null);
   const [trail, setTrail] = useState<TrailEvent[]>([]);
   // A read that failed is not an empty history and not a clean customer. Each one is tracked so the
   // screen can say "not read" instead of a reassuring zero.
@@ -112,6 +115,20 @@ function OrderPage() {
     }
     const row = (data ?? null) as Order | null;
     setOrder(row);
+    // The shop's own delivery promise, read from the store page this order came from. A shop that never
+    // wrote one gives nothing here, and the confirmation message then says nothing about time rather
+    // than promising a number nobody chose.
+    if (row?.source) {
+      const { data: pageRow } = await client
+        .from("landing_pages")
+        .select("body")
+        .eq("workspace_id", row.workspace_id ?? "")
+        .eq("body->>slug", row.source)
+        .limit(1)
+        .maybeSingle();
+      const days = (pageRow?.body as { options?: { deliveryDays?: number | null } } | null)?.options?.deliveryDays;
+      setDeliveryDays(days === null || days === undefined ? null : String(days));
+    }
     setDraft(row?.notes ?? "");
     setShare(Boolean(row?.notes_shared));
     // Opening an order is what turns «جديد» into «تمت المشاهدة» on the desk. Recorded once, and only
@@ -474,6 +491,12 @@ function OrderPage() {
                   </section>
 
                   <OrderConfirmEmail orderId={order.id} email={(order as { email?: string | null }).email ?? null} />
+
+                  <OrderWhatsapp
+                    phone={order.phone}
+                    order={{ name: order.name, bundle: order.bundle, total: order.total, orderNo: order.order_no, governorate: order.governorate }}
+                    deliveryDays={deliveryDays}
+                  />
 
                   <section className="eo-d-card kit-card">
                     <header>

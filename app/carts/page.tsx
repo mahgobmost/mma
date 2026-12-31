@@ -16,7 +16,6 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Ske
 import { supabase } from "@/lib/supabase";
 import { shownPrice } from "@/lib/store/money";
 import { waNumber } from "@/lib/store/whatsapp";
-import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 
 type Line = { productId: string; variantId?: string | null; qty: number };
@@ -34,16 +33,29 @@ type Cart = {
 const priceOf = new Map<string, { name: string; price: number | null }>();
 const variantPrice = new Map<string, number | null>();
 
-/** «قبل 3 ساعات» من وقت آخر زيارة، بالأرقام العربية زي باقي الشاشات. */
+/** «قبل 3 ساعات» من وقت آخر زيارة. الأرقام لاتينية زي باقي الشاشات. */
 function ago(iso: string): string {
   const then = Date.parse(iso);
   if (!Number.isFinite(then)) return "وقت مش معروف";
   const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
-  if (minutes < 60) return `قبل ${toArabicDigits(String(minutes))} دقيقة`;
+  if (minutes < 60) return `قبل ${minutes} دقيقة`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `قبل ${toArabicDigits(String(hours))} ساعة`;
+  if (hours < 24) return `قبل ${hours} ساعة`;
   const days = Math.round(hours / 24);
-  return `قبل ${toArabicDigits(String(days))} يوم`;
+  return `قبل ${days} يوم`;
+}
+
+/**
+ * The reminder the merchant sends from her own WhatsApp. It names what the customer left behind and, when
+ * every line has a price, the total — facts off the cart, never a discount or a deadline nobody offered.
+ */
+function reminderMessage(lines: Line[], total: number | null): string {
+  const parts = lines
+    .map((line) => `${priceOf.get(line.productId)?.name ?? "منتج"} × ${line.qty}`)
+    .join(" · ");
+  const body = parts ? `وحشتينا! سلة حضرتك لسه محفوظة عندنا: ${parts}.` : "وحشتينا! سلة حضرتك لسه محفوظة عندنا.";
+  const money = total === null ? "" : ` الإجمالي ${total.toLocaleString("en-US")} ج.م.`;
+  return `${body}${money} تحبي نكمّل الأوردر؟`;
 }
 
 function CartsPage() {
@@ -127,7 +139,7 @@ function CartsPage() {
         actions={
           <div className="w-full sm:w-auto">
             <Button kind={only === "reachable" ? "primary" : "secondary"} size="sm" full onClick={() => setParam("only", only === "reachable" ? "" : "reachable")}>
-              {only === "reachable" ? "اعرضي كل السلال" : `اللي ليها رقم (${toArabicDigits(String(reachable))})`}
+              {only === "reachable" ? "اعرضي كل السلال" : `اللي ليها رقم (${reachable})`}
             </Button>
           </div>
         }
@@ -135,9 +147,9 @@ function CartsPage() {
 
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${toArabicDigits(String(carts.length))} سلة`}</Badge>
-          {state === "ready" ? <Badge tone={reachable ? "info" : "neutral"}>{toArabicDigits(String(reachable))} ليها رقم</Badge> : null}
-          {state === "ready" && recovered ? <Badge tone="success">{toArabicDigits(String(recovered))} رجعت أوردر</Badge> : null}
+          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${carts.length} سلة`}</Badge>
+          {state === "ready" ? <Badge tone={reachable ? "info" : "neutral"}>{reachable} ليها رقم</Badge> : null}
+          {state === "ready" && recovered ? <Badge tone="success">{recovered} رجعت أوردر</Badge> : null}
         </div>
 
         <Card title="فلتر" description="الفلتر محفوظ في اللينك — انسخي العنوان وابعته، أو ارجعي ليه بعد التحديث.">
@@ -225,23 +237,28 @@ function CartsPage() {
 
                 <div style={{ marginTop: 8, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>
                   {lines.length
-                    ? lines.map((line) => `${priceOf.get(line.productId)?.name ?? "منتج مش موجود"} × ${toArabicDigits(String(line.qty))}`).join(" · ")
+                    ? lines.map((line) => `${priceOf.get(line.productId)?.name ?? "منتج مش موجود"} × ${line.qty}`).join(" · ")
                     : "السلة فاضية"}
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
                   <span style={{ fontWeight: 700, fontSize: "var(--text-13)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
-                    {anyUnknown ? "الإجمالي مش مكتمل — فيه منتج بلا سعر" : `${toArabicDigits(String(Math.round(total)))} ج.م`}
+                    {anyUnknown ? "الإجمالي مش مكتمل — فيه منتج بلا سعر" : `${Math.round(total).toLocaleString("en-US")} ج.م`}
                   </span>
                   {cart.phone && waNumber(cart.phone) ? (
                     <a
-                      href={`https://wa.me/${waNumber(cart.phone)}?text=${encodeURIComponent("وحشتينا! سلة حضرتك لسه محفوظة عندنا — تحبي نكمّل الأوردر؟")}`}
+                      href={`https://wa.me/${waNumber(cart.phone)}?text=${encodeURIComponent(reminderMessage(lines, anyUnknown ? null : Math.round(total)))}`}
                       target="_blank"
                       rel="noreferrer"
                       style={{ textDecoration: "none" }}
                     >
                       <Button size="sm" kind="secondary">كلّميها على واتساب</Button>
                     </a>
+                  ) : null}
+                  {cart.phone ? (
+                    <Link href={`/orders/?q=${encodeURIComponent(cart.phone)}`} prefetch={false} style={{ textDecoration: "none" }}>
+                      <Button size="sm" kind="tertiary">أوردرات الرقم ده</Button>
+                    </Link>
                   ) : null}
                 </div>
               </li>
