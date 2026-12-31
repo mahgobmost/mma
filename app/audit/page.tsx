@@ -63,7 +63,7 @@ function Audit() {
         description="السجل للإضافة بس — مفيش تعديل ولا حذف عليه (trigger في القاعدة بيرفض الاتنين). كل سطر بيوري مين عمل إيه، والقيم قبل وبعد."
         actions={
           <>
-            <Badge tone="neutral">{toArabicDigits(String(rows.length))} سطر · آخر ١٠٠</Badge>
+            <Badge tone="neutral">{toArabicDigits(String(rows.length))} سطر · آخر 100</Badge>
             <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
           </>
         }
@@ -105,7 +105,7 @@ function Audit() {
               },
               { key: "entity", label: "الكيان", width: 160, render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{row.entity}</span> },
               { key: "entity_id", label: "المعرّف", width: 190, render: (row) => <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.entity_id ?? "—"}</span> },
-              { key: "at", label: "الوقت", align: "end", width: 190, render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.at).toLocaleString("ar-EG")}</span> },
+              { key: "at", label: "الوقت", align: "end", width: 190, render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.at).toLocaleString("ar-EG-u-nu-latn")}</span> },
             ]}
           />
         )}
@@ -114,7 +114,7 @@ function Audit() {
           opened ? (
             <Card
               title={`القيم قبل وبعد — ${ACTION_LABEL[opened.action] ?? opened.action}`}
-              description={`${opened.entity} · ${new Date(opened.at).toLocaleString("ar-EG")}`}
+              description={`${opened.entity} · ${new Date(opened.at).toLocaleString("ar-EG-u-nu-latn")}`}
               actions={<Button kind="tertiary" size="sm" onClick={() => setOpenId(null)}>إغلاق</Button>}
             >
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>

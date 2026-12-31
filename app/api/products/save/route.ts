@@ -43,7 +43,7 @@ function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-/** «٠٦٩٩» is the same amount as «0699» — a merchant on an Arabic keyboard types digits, not code. */
+/** «0699» is the same amount as «0699» — a merchant on an Arabic keyboard types digits, not code. */
 function latinDigits(value: string): string {
   return value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => {
     const code = digit.charCodeAt(0);

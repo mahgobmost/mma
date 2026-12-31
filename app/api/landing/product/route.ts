@@ -106,12 +106,12 @@ export async function POST(request: Request) {
     bundles: [
       { qty: 1, price, label: "قطعة واحدة" },
       { qty: 2, price: 1299, label: "قطعتين" },
-      { qty: 3, price: 1949, label: "٣ قطع" },
+      { qty: 3, price: 1949, label: "3 قطع" },
     ],
     trust: [
       pick("offers.bonuses") || "شحن مجاني لكل المحافظات",
       pick("market.payment_reality") || "الدفع عند الاستلام والمعاينة قبل الدفع",
-      "استبدال واسترجاع خلال ١٤ يوم",
+      "استبدال واسترجاع خلال 14 يوم",
       String(body.warranty ?? "ضمان سنة ضد عيوب الصناعة"),
     ].filter(Boolean),
     specs: (body.specs ?? []).filter((s) => s.label && s.value),
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
   const factsheet = [
     `اسم المنتج: ${facts.name}`,
     `السعر: ${facts.price} ${currency} بدل ${facts.wasPrice} ${currency} (خصم ${discountPercent(facts.price, facts.wasPrice)}٪ — الرقم ده محسوب ومؤكد)`,
-    `العروض: قطعة ${facts.price} · قطعتين 1299 · ٣ قطع 1949 ${currency}`,
+    `العروض: قطعة ${facts.price} · قطعتين 1299 · 3 قطع 1949 ${currency}`,
     `الثقة: ${facts.trust.join(" · ")}`,
     facts.specs.length ? `المواصفات: ${facts.specs.map((s) => `${s.label}: ${s.value}`).join(" · ")}` : "",
     facts.inBox.length ? `اللي في العلبة: ${facts.inBox.join(" · ")}` : "",
@@ -146,8 +146,8 @@ export async function POST(request: Request) {
   const system = [
     "أنت كاتب لاندينج بيدج مصرية شاطرة، بتكتب عامية مصرية.",
     "الجمهور حريمي — الخطاب مؤنث (اطلبي · ساعتك · ليكي) وده مقصود، متغيّرش.",
-    "ممنوع أي رقم مش موجود في المعطيات. ممنوع أي ادّعاء من غير دليل (ممنوع «آلاف الجنيهات» أو «أكثر من ١٠٠٠٠ عميل» أو تقييمات).",
-    "ممنوع ذكر ١٣٠٠ كسعر للبيع لوحده — الصيغة الصح: ٦٩٩ بدل ١٣٠٠.",
+    "ممنوع أي رقم مش موجود في المعطيات. ممنوع أي ادّعاء من غير دليل (ممنوع «آلاف الجنيهات» أو «أكثر من 10000 عميل» أو تقييمات).",
+    "ممنوع ذكر 1300 كسعر للبيع لوحده — الصيغة الصح: 699 بدل 1300.",
     "رجّع JSON بس: {\"headline\",\"subhead\",\"benefits\"[6],\"faqs\"[{\"q\",\"a\"}]×6,\"ctas\"[3],\"closing\"}",
     "كل CTA جملة مختلفة عن التانية. الـFAQ أسئلة حقيقية بترد على اعتراض (السعر، الجودة، المقاس، الدفع، الشحن، الاستبدال).",
   ].join("\n");
@@ -179,8 +179,8 @@ export async function POST(request: Request) {
   // A benefit that talks about tracking a child belongs to another product: the writer drifts to
   // the category, so anything that is not this watch is dropped and replaced from its own specs.
   const offProduct = /(طفلك|أطفال|اطفال|تتبع|مدرسه|مدرسة|الطفل)/;
-  // «مقاومة للمياه برقم ٤٩» reads like a serial number; the figure stands on its own.
-  const tidy = (line: string): string => line.replace(/\s*برقم\s*/g, " ").replace(/\s+رقم\s+(?=[0-9٠-٩])/g, " ").replace(/\s+/g, " ").trim();
+  // «مقاومة للمياه برقم 49» reads like a serial number; the figure stands on its own.
+  const tidy = (line: string): string => line.replace(/\s*برقم\s*/g, " ").replace(/\s+رقم\s+(?=[0-90-9])/g, " ").replace(/\s+/g, " ").trim();
   copy.benefits = copy.benefits.filter((line) => !offProduct.test(line)).map(tidy);
   copy.faqs = copy.faqs.filter((item) => !offProduct.test(item.q + " " + item.a)).map((item) => ({ q: tidy(item.q), a: tidy(item.a) }));
   for (const spec of facts.specs) {
@@ -199,7 +199,7 @@ export async function POST(request: Request) {
   if (String(body.headline ?? "").trim()) copy.headline = String(body.headline).trim().slice(0, 300);
   if (String(body.subhead ?? "").trim()) copy.subhead = String(body.subhead).trim().slice(0, 400);
 
-  const safeCtas = copy.ctas.filter((cta) => !/[0-9٠-٩]/.test(cta) && cta.length <= 40);
+  const safeCtas = copy.ctas.filter((cta) => !/[0-90-9]/.test(cta) && cta.length <= 40);
   copy.ctas = [...safeCtas, "اطلبيها دلوقتي", "كمّلي طلبك", "أرسلي طلبك"].slice(0, 3);
 
   // Benefits the owner wrote are used as they are: they are the selling lines, not a spec table.

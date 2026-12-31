@@ -366,7 +366,7 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
           onChange={(next) => setConfidence(next as Confidence | "")}
           options={[{ value: "", label: "مش محددة" }, ...(Object.keys(CONFIDENCE_LABELS) as Confidence[]).map((c) => ({ value: c, label: CONFIDENCE_LABELS[c] }))]}
         />
-        <Input label="المصدر (مطلوب لحقيقة)" value={source} onChange={setSource} placeholder="مثال: تقرير ميتا ٣ ديسمبر" />
+        <Input label="المصدر (مطلوب لحقيقة)" value={source} onChange={setSource} placeholder="مثال: تقرير ميتا 3 ديسمبر" />
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -388,7 +388,7 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
                   <span>{TAG_LABELS[(h.tag as Tag) ?? "MISSING"]}</span>
                   {h.source ? <span>{`· مصدر: ${h.source}`}</span> : null}
                   {h.reason ? <span>{`· ${h.reason}`}</span> : null}
-                  <span>{`· ${new Date(h.created_at).toLocaleString("ar-EG")}`}</span>
+                  <span>{`· ${new Date(h.created_at).toLocaleString("ar-EG-u-nu-latn")}`}</span>
                 </li>
               ))}
             </ul>

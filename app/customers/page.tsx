@@ -59,7 +59,7 @@ function money(value: number): string {
 }
 
 // The same stamp every other screen writes: «30 ديسمبر 2026», Latin digits with the Arabic month.
-// `toLocaleDateString("ar-EG")` was printing «٣٠‏/١٢‏/٢٠٢٦» here — the one screen that mixed
+// `toLocaleDateString("ar-EG-u-nu-latn")` was printing «30‏/12‏/2026» here — the one screen that mixed
 // Arabic-Indic digits into a page whose money and dates are Latin.
 function day(iso: string): string {
   return arabicStamp(iso) || iso;
@@ -95,7 +95,7 @@ export default function CustomersPage() {
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const params = useSearchParams();
-  // The search and the sort live in the URL: «أكبر ٥ عملاء» is a link the merchant can keep.
+  // The search and the sort live in the URL: «أكبر 5 عملاء» is a link the merchant can keep.
   const query = params.get("q") ?? "";
   const sort = params.get("sort") ?? "spent";
   const only = params.get("only") ?? "";
@@ -328,7 +328,7 @@ export default function CustomersPage() {
           </Banner>
         ) : null}
         {shown.length > 200 ? (
-          <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>معروض أول ٢٠٠ — استخدمي البحث لتضييق القايمة.</p>
+          <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>معروض أول 200 — استخدمي البحث لتضييق القايمة.</p>
         ) : null}
       </div>
     </Shell>

@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   const prompt = String(body.prompt ?? "").trim();
   if (!name) return NextResponse.json({ ok: false, code: "missing_name", message: "الوكيل محتاج اسم." }, { status: 400 });
   if (prompt.length < 120) {
-    return NextResponse.json({ ok: false, code: "prompt_too_short", message: `البرومت ${prompt.length} حرف — أقل من ١٢٠، ومش هيعرف يشتغل بيه.` }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "prompt_too_short", message: `البرومت ${prompt.length} حرف — أقل من 120، ومش هيعرف يشتغل بيه.` }, { status: 400 });
   }
 
   const roster = await sb.from("agent_definitions").select("key,order_no").is("deleted_at", null).order("order_no", { ascending: false }).limit(1);

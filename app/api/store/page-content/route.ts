@@ -96,11 +96,11 @@ export async function POST(request: Request) {
     const meta = typeof body.pixels?.meta === "string" ? body.pixels.meta.trim() : "";
     const tiktok = typeof body.pixels?.tiktok === "string" ? body.pixels.tiktok.trim() : "";
     if (meta) {
-      if (!isValidMetaPixel(meta)) return NextResponse.json({ ok: false, code: "bad_pixel", message: "معرّف بيكسل ميتا لازم يكون ١٥ أو ١٦ رقم." }, { status: 400 });
+      if (!isValidMetaPixel(meta)) return NextResponse.json({ ok: false, code: "bad_pixel", message: "معرّف بيكسل ميتا لازم يكون 15 أو 16 رقم." }, { status: 400 });
       nextPixelsIn.meta = meta;
     }
     if (tiktok) {
-      if (!isValidTikTokPixel(tiktok)) return NextResponse.json({ ok: false, code: "bad_pixel", message: "معرّف بيكسل تيك توك لازم يكون ٢٠ حرف/رقم لاتيني كبير." }, { status: 400 });
+      if (!isValidTikTokPixel(tiktok)) return NextResponse.json({ ok: false, code: "bad_pixel", message: "معرّف بيكسل تيك توك لازم يكون 20 حرف/رقم لاتيني كبير." }, { status: 400 });
       nextPixelsIn.tiktok = tiktok;
     }
   }

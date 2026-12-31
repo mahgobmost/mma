@@ -247,7 +247,7 @@ function Outputs() {
                   style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
                 />
               </Field>
-              <Input label="كلمات ممنوعة" value={bannedWords} onChange={setBannedWords} placeholder="أرخص، مضمون ١٠٠٪" help="افصل بينهم بفاصلة." />
+              <Input label="كلمات ممنوعة" value={bannedWords} onChange={setBannedWords} placeholder="أرخص، مضمون 100٪" help="افصل بينهم بفاصلة." />
               <Field label="البوستات" help="كل بوست لازم يكون فيه قناة ورسالة ووسم مصدر.">
                 <textarea dir="ltr" value={postsText} onChange={(event) => setPostsText(event.target.value)} style={jsonSkin} spellCheck={false} />
               </Field>

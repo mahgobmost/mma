@@ -16,7 +16,7 @@ import { agentLabel } from "@/lib/runs/agent-labels";
 import { STAGE_ORDER } from "@/lib/runs/dependencies";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
-/** A workflow seeded from the roster carries the agent key as its node label; the canvas says «المرحلة ٨». */
+/** A workflow seeded from the roster carries the agent key as its node label; the canvas says «المرحلة 8». */
 const shown = (label: string) => ((STAGE_ORDER as readonly string[]).includes(label) ? agentLabel(label) : label);
 
 type Row = { id: string; name: string; definition: Workflow; status: string; updated_at: string };

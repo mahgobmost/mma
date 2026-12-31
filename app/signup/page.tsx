@@ -36,7 +36,7 @@ export default function SignupPage() {
             <input id="email" className="field-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" autoComplete="email" />
           </div>
           <div>
-            <label className="field-label" htmlFor="password">كلمة السر (٨ حروف على الأقل)</label>
+            <label className="field-label" htmlFor="password">كلمة السر (8 حروف على الأقل)</label>
             <input id="password" className="field-input" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" autoComplete="new-password" />
           </div>
           {!isConfigured && <p className="text-sm" style={{ color: "var(--destructive)" }}>إعدادات الاتصال ناقصة.</p>}

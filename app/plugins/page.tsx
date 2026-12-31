@@ -26,7 +26,7 @@ function Plugins() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // «٠ بلاگن · ٠ مفتوح» قبل ما القايمة توصل = حكم على شاشة لسه بتفتح.
+  // «0 بلاگن · 0 مفتوح» قبل ما القايمة توصل = حكم على شاشة لسه بتفتح.
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ key: "", name: "", kind: "source", description: "" });
 
@@ -202,7 +202,7 @@ function Plugins() {
                   <li key={entry.id} style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "baseline", borderTop: "1px solid var(--border-hair)", padding: "8px 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
                     <span>{`${plugins.find((plugin) => plugin.id === entry.plugin_id)?.name ?? "بلاگن"} · ${entry.ok ? "نجح" : "فشل"}`}</span>
                     <span style={{ color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                      {`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي · ${new Date(entry.created_at).toLocaleTimeString("ar-EG")}`}
+                      {`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي · ${new Date(entry.created_at).toLocaleTimeString("ar-EG-u-nu-latn")}`}
                     </span>
                   </li>
                 ))}

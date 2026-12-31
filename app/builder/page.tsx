@@ -17,7 +17,7 @@ function Builder() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
-  // «٠ مرحلة» و«مفيش مراحل» قبل القراية مش صحيحين.
+  // «0 مرحلة» و«مفيش مراحل» قبل القراية مش صحيحين.
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -67,7 +67,7 @@ function Builder() {
         <PageHeader
           eyebrow="التشغيل"
           title="بناء وكيل"
-          description="وكيل واحد بالعقد الكامل: مهمته، مدخلاته، معايير نجاحه، تحققه، اختباراته، وإعادة المحاولة. البرومت لازم ١٢٠ حرف على الأقل، والسلسلة بتتقري من فوق لتحت."
+          description="وكيل واحد بالعقد الكامل: مهمته، مدخلاته، معايير نجاحه، تحققه، اختباراته، وإعادة المحاولة. البرومت لازم 120 حرف على الأقل، والسلسلة بتتقري من فوق لتحت."
           actions={
             <>
               {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(agents.length))} مرحلة`}</Badge>}
@@ -121,9 +121,9 @@ function Builder() {
                 value={form.prompt}
                 onChange={(next) => setForm({ ...form, prompt: next })}
                 rows={8}
-                placeholder="انت محلل عروض… اقرا برين البراند… اطلع ٣ فروق…"
-                error={promptChars > 0 && promptChars < 120 ? "أقل من ١٢٠ حرف — البرومت القصير بيترفض." : null}
-                help={`${toArabicDigits(String(promptChars))} حرف — أقل من ١٢٠ مرفوض.`}
+                placeholder="انت محلل عروض… اقرا برين البراند… اطلع 3 فروق…"
+                error={promptChars > 0 && promptChars < 120 ? "أقل من 120 حرف — البرومت القصير بيترفض." : null}
+                help={`${toArabicDigits(String(promptChars))} حرف — أقل من 120 مرفوض.`}
               />
               <div>
                 <Button onClick={() => void create()} loading={busy} disabled={promptChars < 120}>ضيف الوكيل للسلسلة</Button>

@@ -128,7 +128,7 @@ export default function CustomerPage() {
             <EmptyState
               art="customers"
               title={`مفيش أوردرات على الرقم ${raw}`}
-              description="القايمة من آخر ٥٠٠ أوردر، فممكن يكون الأوردر أقدم من كده."
+              description="القايمة من آخر 500 أوردر، فممكن يكون الأوردر أقدم من كده."
             />
           </Card>
         ) : null}
@@ -203,7 +203,7 @@ export default function CustomerPage() {
               />
             </Card>
             <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-              القايمة من آخر ٥٠٠ أوردر — أي أوردر أقدم من كده مش هيظهر هنا. نسبة التسليم بتحسب الأوردرات المحسومة بس.
+              القايمة من آخر 500 أوردر — أي أوردر أقدم من كده مش هيظهر هنا. نسبة التسليم بتحسب الأوردرات المحسومة بس.
             </p>
           </>
         ) : null}

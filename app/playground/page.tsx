@@ -69,7 +69,7 @@ function Playground() {
           description="اكتب البرومت زي ما هو، وشوف الرد من غير ما تشغّل سلسلة. كل نداء بيتسجل بموديله وتوكناته عشان تقدر تقارن بعدين."
           actions={
             <>
-              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(runs.length))} تجربة · آخر ٢٠`}</Badge>}
+              {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(runs.length))} تجربة · آخر 20`}</Badge>}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>
           }
@@ -118,7 +118,7 @@ function Playground() {
                         {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(entry.tokens_out ?? 0))} توكن`}</Badge>}
                         {loading ? null : <Badge tone="neutral">{`${toArabicDigits(String(entry.duration_ms ?? 0))} مللي`}</Badge>}
                         <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                          {new Date(entry.created_at).toLocaleString("ar-EG")}
+                          {new Date(entry.created_at).toLocaleString("ar-EG-u-nu-latn")}
                         </span>
                       </div>
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{entry.prompt_text.slice(0, 140)}</span>

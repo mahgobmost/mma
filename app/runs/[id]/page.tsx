@@ -76,7 +76,7 @@ function num(value: number | null | undefined, suffix = ""): string {
 
 function clock(value: string | null, kind: "date" | "time"): string {
   if (!value) return "—";
-  return kind === "date" ? new Date(value).toLocaleString("ar-EG") : new Date(value).toLocaleTimeString("ar-EG");
+  return kind === "date" ? new Date(value).toLocaleString("ar-EG-u-nu-latn") : new Date(value).toLocaleTimeString("ar-EG-u-nu-latn");
 }
 
 function RunDetail() {

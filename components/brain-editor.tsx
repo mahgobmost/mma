@@ -22,7 +22,7 @@ const CORE: Array<{ key: string; label: string; hint: string; multiline?: boolea
   { key: "company.brand_name", label: "اسم البراند", hint: "الاسم اللي بيظهر للعميل" },
   { key: "company.website", label: "رابط المتجر", hint: "اللينك اللي بيشتري منه" },
   { key: "audience.persona", label: "الجمهور", hint: "مين العميل الأساسي بسلوكه", multiline: true },
-  { key: "audience.pains", label: "أكبر الآلام", hint: "أهم ٥ آلام، واحد في كل سطر", multiline: true },
+  { key: "audience.pains", label: "أكبر الآلام", hint: "أهم 5 آلام، واحد في كل سطر", multiline: true },
   { key: "offers.offers", label: "العرض", hint: "العرض اللي بيتباع فعلًا", multiline: true },
   { key: "offers.guarantees", label: "الضمان", hint: "استبدال، إرجاع، ضمان" },
   { key: "market.logistics_reality", label: "الشحن", hint: "بيتشحن إزاي، بكام، وفي كام يوم" },

@@ -94,7 +94,7 @@ function briefFor(combo: Combo, extra?: { shape?: string; template?: TemplateRow
     `- الاعتراض اللي لازم يتقفل: «${combo.objection.objection_ar}» · الرد: ${combo.objection.best_response_ar} · الدليل: ${combo.objection.proof_needed}`,
     `- الفريمورك: ${combo.framework.name} (${combo.framework.structure_steps.join(" ← ")})`,
   ];
-  if (combo.format) lines.push(`- البلاتفورم ${combo.platform?.platform_ar ?? ""} · ${combo.format.format}: ${combo.format.structure} · أول ٣ ثواني: ${combo.format.first_3_seconds}`);
+  if (combo.format) lines.push(`- البلاتفورم ${combo.platform?.platform_ar ?? ""} · ${combo.format.format}: ${combo.format.structure} · أول 3 ثواني: ${combo.format.first_3_seconds}`);
   if (extra?.shape) lines.push(`- الشكل المطلوب للهوك: ${SHAPE_LABEL[extra.shape] ?? extra.shape}`);
   if (extra?.template) {
     lines.push(`- القالب اللي تكتب منه (مرجع للزاوية والتركيب، ممنوع تنسخه حرفيًا): «${extra.template.template}»${extra.filled ? ` — بعد ما تتحط مفردات المنتج: «${extra.filled}»` : ""}`);
@@ -205,8 +205,8 @@ export async function POST(request: Request) {
 
   const system = [
     "انت كوبي رايتر مصري شاطر. بتكتب إعلانات بالعامية المصرية، من غير فصحى.",
-    "الشحن مجاني للعميل — تقدر تقولها. الكوبون المسموح SAVE10 بس (خصم ٥٠ جنيه).",
-    "ممنوع أي نسبة خصم (٥٠٪ وأمثالها) · ممنوع كوبون غير SAVE10 · ممنوع أي رقم بره الأرقام المسموحة.",
+    "الشحن مجاني للعميل — تقدر تقولها. الكوبون المسموح SAVE10 بس (خصم 50 جنيه).",
+    "ممنوع أي نسبة خصم (50٪ وأمثالها) · ممنوع كوبون غير SAVE10 · ممنوع أي رقم بره الأرقام المسموحة.",
     `الأرقام المسموحة بس: ${allowedNumbers.filter((n) => /^[0-9]/.test(n)).join(" · ")}. أي رقم غيرهم ممنوع منعًا باتًا، وممنوع أي نسبة خصم.`,
     "ممنوع أي عبارة مستهلكة من قائمة الاستبعاد (زي: أفضل جودة وأقل سعر · لفترة محدودة · لا تفوت الفرصة · الكمية محدودة · اطلب دلوقتي والدفع عند الاستلام كجملة بيع).",
     `الوعد الأساسي لازم يكون نفس الجملة دي بالحرف في core_promise: «${corePromise}»`,
@@ -477,7 +477,7 @@ export async function POST(request: Request) {
 
   // The owner's floor: six different shapes in every ten copies.
   if (all.length >= 10 && shapeCounts.size < Math.ceil((all.length / 10) * 6)) {
-    warnings.push(`shapes_below_floor: ${shapeCounts.size} شكل في ${all.length} كوبي — المطلوب ٦ لكل ١٠`);
+    warnings.push(`shapes_below_floor: ${shapeCounts.size} شكل في ${all.length} كوبي — المطلوب 6 لكل 10`);
   }
 
   const stats = consistency(all, corePromise);

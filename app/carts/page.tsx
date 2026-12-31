@@ -29,12 +29,12 @@ type Cart = {
   recovered_order_id: string | null;
 };
 
-// Priced by what the line actually names: a cart line that picked «٦٠ مل» costs what that option
+// Priced by what the line actually names: a cart line that picked «60 مل» costs what that option
 // costs, and showing the base price would put a wrong number on the screen the merchant calls from.
 const priceOf = new Map<string, { name: string; price: number | null }>();
 const variantPrice = new Map<string, number | null>();
 
-/** «قبل ٣ ساعات» من وقت آخر زيارة، بالأرقام العربية زي باقي الشاشات. */
+/** «قبل 3 ساعات» من وقت آخر زيارة، بالأرقام العربية زي باقي الشاشات. */
 function ago(iso: string): string {
   const then = Date.parse(iso);
   if (!Number.isFinite(then)) return "وقت مش معروف";
@@ -86,7 +86,7 @@ export default function CartsPage() {
       setCarts(rows);
       setState("ready");
 
-      // The products those carts point at, so the screen can say «سيرم فيتامين سي × ٢» instead of an id.
+      // The products those carts point at, so the screen can say «سيرم فيتامين سي × 2» instead of an id.
       const ids = [...new Set(rows.flatMap((cart) => (cart.lines ?? []).map((line) => line.productId)).filter(Boolean))];
       if (!ids.length) return;
       const products = await supabase().from("store_products").select("id,name,price,displayed_price,sale_price").in("id", ids);
@@ -160,9 +160,9 @@ export default function CartsPage() {
               onChange={(next) => setParam("days", next)}
               options={[
                 { value: "", label: "كل الوقت" },
-                { value: "1", label: "آخر ٢٤ ساعة" },
-                { value: "7", label: "آخر ٧ أيام" },
-                { value: "30", label: "آخر ٣٠ يوم" },
+                { value: "1", label: "آخر 24 ساعة" },
+                { value: "7", label: "آخر 7 أيام" },
+                { value: "30", label: "آخر 30 يوم" },
               ]}
             />
             <Button kind="secondary" onClick={() => router.replace("/carts/", { scroll: false })} disabled={!filtered}>امسحي الفلتر</Button>

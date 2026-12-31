@@ -51,7 +51,7 @@ const RUN_TONE: Record<string, Tone> = {
 };
 
 function when(value: string | null): string {
-  return value ? new Date(value).toLocaleString("ar-EG") : "مش مسجّل";
+  return value ? new Date(value).toLocaleString("ar-EG-u-nu-latn") : "مش مسجّل";
 }
 
 function Runs() {
@@ -143,7 +143,7 @@ function Runs() {
           description="كل تشغيلة على حدة: المراحل اللي خلصت، اللي وقفت، واللي محتاجة تدخلك. الأرقام من قاعدة البيانات نفسها، والشاشة مش بتجمع حاجة بنفسها."
           actions={
             <>
-              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(rows.length))} رن · آخر ٥٠</Badge>}
+              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(rows.length))} رن · آخر 50</Badge>}
               {stalled.length ? <Badge tone="warning">{toArabicDigits(String(stalled.length))} واقف</Badge> : null}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>

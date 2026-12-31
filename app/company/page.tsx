@@ -138,7 +138,7 @@ function Company() {
                   <Select label="النوع" value={goal.kind} onChange={(next) => setGoal({ ...goal, kind: next })} options={GOAL_KINDS.map(([value, label]) => ({ value, label }))} />
                   <Input label="الهدف" value={goal.statement} onChange={(next) => setGoal({ ...goal, statement: next })} placeholder="نضاعف الطلبات الشهر الجاي" />
                   <Input label="المؤشر" value={goal.metric} onChange={(next) => setGoal({ ...goal, metric: next })} placeholder="الطلبات" />
-                  <Input label="الرقم" value={goal.target} onChange={(next) => setGoal({ ...goal, target: next })} placeholder="٥٠٠" />
+                  <Input label="الرقم" value={goal.target} onChange={(next) => setGoal({ ...goal, target: next })} placeholder="500" />
                 </div>
                 <div style={{ marginTop: "var(--space-3)" }}>
                   <Button onClick={() => void addGoal()} loading={busy}>ضيف هدف</Button>
@@ -167,7 +167,7 @@ function Company() {
                   <Input label="العنوان" value={pb.title} onChange={(next) => setPb({ ...pb, title: next })} placeholder="ابدأ بالميتا قبل التيك توك" />
                 </div>
                 <div style={{ marginTop: "var(--space-3)" }}>
-                  <Textarea label="النص" rows={5} value={pb.body} onChange={(next) => setPb({ ...pb, body: next })} placeholder="اختبر ٣ كرياتيف على ميزانية صغيرة قبل التوسع، ومتعديش ٥٠٠ جنيه في اليوم في أول أسبوع." />
+                  <Textarea label="النص" rows={5} value={pb.body} onChange={(next) => setPb({ ...pb, body: next })} placeholder="اختبر 3 كرياتيف على ميزانية صغيرة قبل التوسع، ومتعديش 500 جنيه في اليوم في أول أسبوع." />
                 </div>
                 <div style={{ marginTop: "var(--space-3)" }}>
                   <Button onClick={() => void addPlaybook()} loading={busy}>احفظ البلايبوك</Button>

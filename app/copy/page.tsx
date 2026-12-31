@@ -200,7 +200,7 @@ function Copies() {
           {projectId ? (
             <Card title="ولّد دفعة جديدة" description="مفيش سقف — اكتب أي عدد، وكل كوبي بيتولد من جديد بزاوية وجمهور ونوع هوك مختلفين.">
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignItems: "end", minWidth: 0 }}>
-                <Input label="عدد الكوبيز" value={count} onChange={(next) => setCount(next.replace(/[^0-9]/g, ""))} placeholder="١٠" />
+                <Input label="عدد الكوبيز" value={count} onChange={(next) => setCount(next.replace(/[^0-9]/g, ""))} placeholder="10" />
                 <Button onClick={() => void generate()} loading={busy}>{busy ? "بيولّد…" : "ولّد دفعة جديدة"}</Button>
               </div>
             </Card>

@@ -34,7 +34,7 @@ const FIELD: CSSProperties = { minWidth: 0, width: "100%", boxSizing: "border-bo
 const SMALL: CSSProperties = { background: "none", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "4px 8px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#374151" };
 
 const numOrNull = (value: string): number | null => {
-  const clean = value.trim().replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const clean = value.trim().replace(/[0-9]/g, (digit) => String("0123456789".indexOf(digit)));
   if (!clean) return null;
   const parsed = Number(clean);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;

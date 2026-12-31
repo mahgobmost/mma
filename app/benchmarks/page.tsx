@@ -120,7 +120,7 @@ function Benchmarks() {
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "start" }}>
               <Select label="النوع" value={draft.kind} onChange={(next) => setDraft({ ...draft, kind: next })} options={KINDS.map(([value, label]) => ({ value, label }))} />
               <Input label="اسم الحالة" value={draft.name} onChange={(next) => setDraft({ ...draft, name: next })} placeholder="كوبي ساعة T Ultra" required />
-              <Input label="لازم يحتوي على" value={draft.contains} onChange={(next) => setDraft({ ...draft, contains: next })} placeholder="٦٩٩" help="سيبه فاضي لو مش لازم." />
+              <Input label="لازم يحتوي على" value={draft.contains} onChange={(next) => setDraft({ ...draft, contains: next })} placeholder="699" help="سيبه فاضي لو مش لازم." />
             </div>
 
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: "var(--space-3)" }}>
@@ -139,7 +139,7 @@ function Benchmarks() {
             </div>
 
             <div style={{ marginTop: "var(--space-3)" }}>
-              <Textarea label="المدخل" value={draft.input} onChange={(next) => setDraft({ ...draft, input: next })} rows={4} placeholder="اكتب ٣ إعلانات لساعة T Ultra بالعامية المصرية…" required />
+              <Textarea label="المدخل" value={draft.input} onChange={(next) => setDraft({ ...draft, input: next })} rows={4} placeholder="اكتب 3 إعلانات لساعة T Ultra بالعامية المصرية…" required />
             </div>
 
             <div style={{ marginTop: "var(--space-4)" }}>

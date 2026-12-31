@@ -54,7 +54,7 @@ const CADENCE_LABEL: Record<string, string> = {
 };
 
 function when(value: string | null): string {
-  return value ? new Date(value).toLocaleString("ar-EG") : "لسه ماجاش";
+  return value ? new Date(value).toLocaleString("ar-EG-u-nu-latn") : "لسه ماجاش";
 }
 
 function SchedulesPage() {

@@ -25,7 +25,7 @@ function AssetsPage() {
   const [counts, setCounts] = useState({ outputs: 0, runs: 0, brainVersions: 0, agentVersions: 0 });
   const [draft, setDraft] = useState({ name: "", url: "", kind: "image" });
   const [error, setError] = useState<string | null>(null);
-  // «٠ أصل» و«مفيش أصول لسه» مش صحيحين قبل ما القراية تخلص.
+  // «0 أصل» و«مفيش أصول لسه» مش صحيحين قبل ما القراية تخلص.
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

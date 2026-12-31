@@ -106,14 +106,14 @@ export default function ReviewsPage() {
         ) : (
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
             {note ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p> : null}
-            <Card title={`${toArabicDigits(String(summary.total))} مراجعة`} description={summary.average === null ? "مفيش مراجعة منشورة بعد." : `المتوسط ${toArabicDigits(summary.average.toFixed(1))} من ٥ · ${toArabicDigits(String(summary.published))} منشورة · ${toArabicDigits(String(summary.hidden))} مخفية`}>
+            <Card title={`${toArabicDigits(String(summary.total))} مراجعة`} description={summary.average === null ? "مفيش مراجعة منشورة بعد." : `المتوسط ${toArabicDigits(summary.average.toFixed(1))} من 5 · ${toArabicDigits(String(summary.published))} منشورة · ${toArabicDigits(String(summary.hidden))} مخفية`}>
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 {rows.map((row) => (
                   <div key={row.id} style={{ display: "grid", gap: 6, padding: "12px 0", borderTop: "1px solid var(--border-hair)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{productName(row)}</strong>
                       <Badge tone={row.status === "published" ? "success" : "neutral"}>{row.status === "published" ? "منشورة" : "مخفية"}</Badge>
-                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من ٥ · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG")}</span>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من 5 · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                       <button
                         type="button"
                         disabled={busy === row.id}

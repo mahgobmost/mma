@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const number = normalizeOrderNumber(String(body.number ?? ""));
   const phones = phoneCandidates(String(body.phone ?? ""));
   if (!slug) return fail(400, "missing_store", "مفيش متجر محدد.");
-  if (number.length < 4) return fail(400, "bad_number", "رقم الأوردر ناقص — خدي أول ٨ حروف من اللينك.");
+  if (number.length < 4) return fail(400, "bad_number", "رقم الأوردر ناقص — خدي أول 8 حروف من اللينك.");
   if (!phones.length) return fail(400, "bad_phone", "اكتبي رقم الموبايل اللي طلبتي بيه.");
 
   const sb = publicReader();

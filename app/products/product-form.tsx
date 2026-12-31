@@ -172,7 +172,7 @@ export default function ProductForm({
         {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
 
         <Field label="اسم المنتج" required help="الاسم اللي العميلة بتقراه في المتجر وفي صفحة المنتج.">
-          <Input label="اسم المنتج" value={name} onChange={setName} placeholder="سيرم فيتامين سي ٣٠ مل" />
+          <Input label="اسم المنتج" value={name} onChange={setName} placeholder="سيرم فيتامين سي 30 مل" />
         </Field>
 
         <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "1fr 1fr" }}>
@@ -211,10 +211,10 @@ export default function ProductForm({
         </Field>
 
         <Field label="الوصف" help="الكلام اللي بيتقرا تحت اسم المنتج: المقاس، المكوّنات، طريقة الاستخدام.">
-          <Textarea label="الوصف" value={description} onChange={setDescription} rows={5} placeholder="سيرم خفيف بفيتامين سي ١٥٪ — للبشرة الدهنية، بيتحط مرة في اليوم." />
+          <Textarea label="الوصف" value={description} onChange={setDescription} rows={5} placeholder="سيرم خفيف بفيتامين سي 15٪ — للبشرة الدهنية، بيتحط مرة في اليوم." />
         </Field>
 
-        <Field label="صور إضافية" help="لحد ٥ صور. الأولى في الرف بتفضل هي الصورة الأساسية فوق.">
+        <Field label="صور إضافية" help="لحد 5 صور. الأولى في الرف بتفضل هي الصورة الأساسية فوق.">
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {images.map((url, index) => (
               <span key={`${url}-${index}`} style={{ position: "relative", display: "inline-block" }}>

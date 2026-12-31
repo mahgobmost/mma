@@ -95,13 +95,13 @@ export default function CouponsPage() {
       setNote("مفيش مساحة عمل على الحساب ده — الكوبون محتاج متجر.");
       return;
     }
-    const amount = kind === "free_shipping" ? 0 : Number(value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+    const amount = kind === "free_shipping" ? 0 : Number(value.replace(/[0-9]/g, (d) => String("0123456789".indexOf(d))));
     if (!Number.isFinite(amount) || amount <= 0) {
       setNote("القيمة لازم تكون رقم أكبر من صفر (الشحن المجاني مش محتاج قيمة).");
       return;
     }
     if (kind === "percent" && amount > 100) {
-      setNote("النسبة مش بتزيد عن ١٠٠٪.");
+      setNote("النسبة مش بتزيد عن 100٪.");
       return;
     }
     setBusy(true);

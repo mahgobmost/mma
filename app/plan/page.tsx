@@ -169,7 +169,7 @@ function PlanPage() {
           ) : (
             <>
               <Card
-                title="١) الهدف"
+                title="1) الهدف"
                 description="الخطة مبنيّة على اللي بتكتبه هنا. الحقل الفاضي بيفضل فاضي، وبيتسجل إنه ناقص."
               >
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", minWidth: 0 }}>
@@ -200,12 +200,12 @@ function PlanPage() {
                 ) : null}
                 <p style={{ ...mutedLine, marginTop: "var(--space-3)" }}>
                   {saved
-                    ? `آخر نسخة: ${saved.status === "approved" ? "معتمدة" : "مسودة"} · ${new Date(saved.created_at).toLocaleString("ar-EG")}`
+                    ? `آخر نسخة: ${saved.status === "approved" ? "معتمدة" : "مسودة"} · ${new Date(saved.created_at).toLocaleString("ar-EG-u-nu-latn")}`
                     : "مفيش خطة محفوظة بعد"}
                 </p>
               </Card>
 
-              <Card title="٢) تقسيم الهدف" description="خمس مراحل، وكل مرحلة بتقول إيه اللي محتاجاه من البراند برين قبل ما تشتغل.">
+              <Card title="2) تقسيم الهدف" description="خمس مراحل، وكل مرحلة بتقول إيه اللي محتاجاه من البراند برين قبل ما تشتغل.">
                 <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
                   {plan.phases.map((phase, index) => (
                     <div key={phase.key} style={{ display: "grid", gap: 6, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3) var(--space-4)", minWidth: 0 }}>
@@ -226,7 +226,7 @@ function PlanPage() {
                 </div>
               </Card>
 
-              <Card title="٣) التبعيات" description="مين بيعمل إيه، وإيه اللي برّه النظام، وفين محتاج موافقة بشرية.">
+              <Card title="3) التبعيات" description="مين بيعمل إيه، وإيه اللي برّه النظام، وفين محتاج موافقة بشرية.">
                 <div style={{ display: "grid", gap: 6 }}>
                   <p style={line}>
                     {`الوكلاء: ${toArabicDigits(String(plan.dependencies.agents.length))} · مصادر شغالة: ${plan.dependencies.apis.length ? plan.dependencies.apis.join(" · ") : "مفيش مصادر خارجية متصلة"} · ملفات: ${plan.dependencies.files.length ? toArabicDigits(String(plan.dependencies.files.length)) : "مفيش"}`}
@@ -240,7 +240,7 @@ function PlanPage() {
                 </div>
               </Card>
 
-              <Card title="٤) خريطة التنفيذ" description="الترتيب اللي السلسلة هتمشي عليه، والمراحل اللي تنفع تشتغل مع بعض.">
+              <Card title="4) خريطة التنفيذ" description="الترتيب اللي السلسلة هتمشي عليه، والمراحل اللي تنفع تشتغل مع بعض.">
                 <div style={{ display: "grid", gap: 6 }}>
                   <p style={line}>
                     {`المسار الحرج (${toArabicDigits(String(plan.graph.critical_path.length))} مرحلة): ${plan.graph.critical_path.join(" ← ")}`}

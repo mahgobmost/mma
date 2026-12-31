@@ -9,9 +9,9 @@ describe("order alert", () => {
   });
 
   it("prints the total as it is, never as zero", () => {
-    expect(orderAlertBody({ name: "x", governorate: "الجيزة", total: 499, bundle: null })).toContain("٤٩٩");
+    expect(orderAlertBody({ name: "x", governorate: "الجيزة", total: 499, bundle: null })).toContain("499");
     expect(orderAlertBody({ name: "x", governorate: "الجيزة", total: null, bundle: null })).toContain("مش مسجّل");
-    expect(orderAlertBody({ name: "x", governorate: "الجيزة", total: null, bundle: null })).not.toContain("٠");
+    expect(orderAlertBody({ name: "x", governorate: "الجيزة", total: null, bundle: null })).not.toContain("0");
   });
 
   it("says the bundle when there is one", () => {

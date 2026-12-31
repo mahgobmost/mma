@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const quantity = Number(body.quantity);
   const unitPrice = Number(body.unitPrice);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
-    return fail(400, "bad_quantity", "الكمية عدد صحيح من ١ لـ٩٩٩.");
+    return fail(400, "bad_quantity", "الكمية عدد صحيح من 1 لـ999.");
   }
   if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000) {
     return fail(400, "bad_unit_price", "سعر الوحدة رقم موجب.");

@@ -31,7 +31,7 @@ const CHIP: CSSProperties = { border: "1px solid var(--hairline, #e8e7e4)", bord
 
 /** A typed rate: Arabic-Indic digits are what a merchant on an Arabic keyboard produces. */
 function readRate(value: string): number | null {
-  const clean = value.trim().replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const clean = value.trim().replace(/[0-9]/g, (digit) => String("0123456789".indexOf(digit)));
   if (!clean) return null;
   const parsed = Number(clean);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
@@ -161,7 +161,7 @@ export default function ShippingPage() {
           </div>
         </Card>
 
-        <Banner tone="info" title="٠ ج = شحن مجاني">
+        <Banner tone="info" title="0 ج = شحن مجاني">
           اكتبي السعر بالجنيه في الخانة اللي جنب اسم المحافظة، أو دوسي <strong>مجاني</strong>. سيبيها <strong>فاضية</strong> لو مش بتوصّلي هناك — الأوردر للمحافظة دي بيترفض.
         </Banner>
 

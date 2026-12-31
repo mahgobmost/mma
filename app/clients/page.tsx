@@ -18,7 +18,7 @@ function ClientsPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // «٠ عميل» قبل القراية مش حقيقة، ده مجرد إن الصفحة لسه بتفتح.
+  // «0 عميل» قبل القراية مش حقيقة، ده مجرد إن الصفحة لسه بتفتح.
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -108,7 +108,7 @@ function ClientsPage() {
                 render: (row) => (
                   <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                     <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{row.name}</strong>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleDateString("ar-EG")}</span>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                   </div>
                 ),
               },

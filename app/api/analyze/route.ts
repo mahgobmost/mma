@@ -72,7 +72,7 @@ export async function POST(request: Request) {
       if (done) break;
       if (!value) continue;
       received += value.byteLength;
-      if (received > MAX_BYTES) { controller.abort(); return fail(413, "too_large", "الصفحة أكبر من ٢ ميجا — مش هتتقري كاملة."); }
+      if (received > MAX_BYTES) { controller.abort(); return fail(413, "too_large", "الصفحة أكبر من 2 ميجا — مش هتتقري كاملة."); }
       chunks.push(value);
     }
     html = new TextDecoder("utf-8").decode(Buffer.concat(chunks.map((c) => Buffer.from(c))));

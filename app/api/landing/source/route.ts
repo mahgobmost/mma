@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     bundles: [
       { qty: 1, price, label: "عبوة واحدة" },
       { qty: 2, price: Math.round(price * 1.9), label: "عبوتين" },
-      { qty: 3, price: Math.round(price * 2.7), label: "٣ عبوات" },
+      { qty: 3, price: Math.round(price * 2.7), label: "3 عبوات" },
     ],
     trust: [
       body.cod === false ? "الدفع أونلاين" : "الدفع عند الاستلام",

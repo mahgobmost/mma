@@ -139,7 +139,7 @@ function OrdersDesk() {
     void load();
   }, [load]);
 
-  // The desk's view is a link: «الأوردرات اللي اتعملت من ١ يناير ولسه متأكدة» is something a merchant
+  // The desk's view is a link: «الأوردرات اللي اتعملت من 1 يناير ولسه متأكدة» is something a merchant
   // sends to whoever follows up. The URL is read once on open, then kept in step as the desk filters —
   // `replaceState` rather than a router push, so filtering does not fill the back button with keystrokes.
   useEffect(() => {

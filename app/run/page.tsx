@@ -484,7 +484,7 @@ function Runs() {
           <>
             <Card
               title="آخر تشغيل"
-              description={`${run.mode === "full" ? "كامل" : run.mode === "single_stage" ? "مرحلة واحدة" : "أصل"} · ${run.started_at ? `بدأ ${new Date(run.started_at).toLocaleString("ar-EG")}` : "لسه ما بدأش"}${run.cost_usd ? ` · تكلفة ${toArabicDigits(String(run.cost_usd))} دولار` : ""}`}
+              description={`${run.mode === "full" ? "كامل" : run.mode === "single_stage" ? "مرحلة واحدة" : "أصل"} · ${run.started_at ? `بدأ ${new Date(run.started_at).toLocaleString("ar-EG-u-nu-latn")}` : "لسه ما بدأش"}${run.cost_usd ? ` · تكلفة ${toArabicDigits(String(run.cost_usd))} دولار` : ""}`}
               actions={<Badge tone={run.status === "done" ? "success" : run.status === "failed" ? "error" : run.status === "paused_approval" ? "warning" : "info"}>{RUN_STATUS[run.status] ?? "حالة غير معروفة"}</Badge>}
             />
 
@@ -556,7 +556,7 @@ function Runs() {
                       const out = outputs.find((o) => o.run_stage_id === s.id);
                       return (
                         <span style={{ fontVariantNumeric: "tabular-nums" }}>
-                          {s.score !== null ? `${toArabicDigits(String(s.score))}/١٠` : "—"}
+                          {s.score !== null ? `${toArabicDigits(String(s.score))}/10` : "—"}
                           {out?.self_score?.judged === false ? " · نفسه" : ""}
                         </span>
                       );
@@ -632,8 +632,8 @@ function Runs() {
                             ) : o.self_score?.judge_percent !== undefined ? (
                               <Badge tone="neutral">مصدر السكور مش مسجّل</Badge>
                             ) : null}
-                            {o.self_score?.quality_score !== undefined ? <Badge tone="neutral">{`الجودة ${toArabicDigits(String(o.self_score.quality_score))}/١٠`}</Badge> : null}
-                            <Badge tone="neutral">{new Date(o.created_at).toLocaleString("ar-EG")}</Badge>
+                            {o.self_score?.quality_score !== undefined ? <Badge tone="neutral">{`الجودة ${toArabicDigits(String(o.self_score.quality_score))}/10`}</Badge> : null}
+                            <Badge tone="neutral">{new Date(o.created_at).toLocaleString("ar-EG-u-nu-latn")}</Badge>
                           </div>
                         </div>
 

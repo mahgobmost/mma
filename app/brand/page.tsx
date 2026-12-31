@@ -170,7 +170,7 @@ function BrandBrain() {
   }, [projectId, showAuto]);
 
   // The count that decides whether the run can start. It used to be read once, on mount, so approving
-  // fields never moved it: the screen kept saying «لسه ١٤ حقل» after the fields were written.
+  // fields never moved it: the screen kept saying «لسه 14 حقل» after the fields were written.
   const refreshCount = useCallback(async () => {
     if (!projectId) return;
     const [total, filled] = await Promise.all([
@@ -216,12 +216,12 @@ function BrandBrain() {
     // a page she never asked to read. Short text gets a short answer about the text.
     const typed = pastedText.trim();
     if (typed.length > 0 && typed.length < 40) {
-      const line = `النص اللي لصقته ${typed.length} حرف — قصير على السحب. الصقي كلام الصفحة كامل (٤٠ حرف على الأقل)، أو امسحي النص واستخدمي لينك الموقع.`;
+      const line = `النص اللي لصقته ${typed.length} حرف — قصير على السحب. الصقي كلام الصفحة كامل (40 حرف على الأقل)، أو امسحي النص واستخدمي لينك الموقع.`;
       setPullTone("bad"); setPullLine(line); setError(line);
       return;
     }
     if (!url.trim() && typed.length === 0) {
-      const line = "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (٤٠ حرف على الأقل).";
+      const line = "مفيش لينك ولا نص. حطي لينك صفحة المنتج، أو الصقي كلام الصفحة (40 حرف على الأقل).";
       setPullTone("bad"); setPullLine(line); setError(line);
       return;
     }
@@ -272,7 +272,7 @@ function BrandBrain() {
       }
       setPullTone("ok");
       // The same numbers the list shows: what is waiting for her, and what went in by the page-quote
-      // rule. The line used to say «اتسحب ٩» beside a list of ١, which read as a miscount.
+      // rule. The line used to say «اتسحب 9» beside a list of 1, which read as a miscount.
       setPullLine(
         `اتسحب ${body.written} مقترح: ${body.pendingReview ?? 0} مستني اعتمادك تحت، و${body.autoApproved ?? 0} اتعمد تلقائيًا (اقتباس حرفي من المصدر). ${body.missing} حقل المصدر مش بيقوله.`,
       );

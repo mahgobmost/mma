@@ -132,7 +132,7 @@ function TeamPage() {
                       ))}
                     </select>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end", whiteSpace: "nowrap" }}>
-                      من {new Date(member.created_at).toLocaleDateString("ar-EG")}
+                      من {new Date(member.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
                     </span>
                   </div>
                 ))}

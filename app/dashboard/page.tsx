@@ -335,12 +335,12 @@ export default function DashboardPage() {
 
             <Card
               title="آخر الأوردرات"
-              description="آخر ٨ أوردرات في الفترة."
+              description="آخر 8 أوردرات في الفترة."
               actions={<Link href="/orders/" prefetch={false} style={{ fontSize: "var(--text-13)", fontWeight: 600, color: "var(--accent-text)", textDecoration: "none" }}>كل الأوردرات ←</Link>}
             >
               <Table
                 columns={[
-                  { key: "created_at", label: "التاريخ", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</span> },
+                  { key: "created_at", label: "التاريخ", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn", { dateStyle: "short", timeStyle: "short" })}</span> },
                   {
                     key: "name",
                     label: "العميل",

@@ -20,7 +20,7 @@ function FlagsPage() {
   const [overrides, setOverrides] = useState<OrgFlag[]>([]);
   const [draft, setDraft] = useState({ key: "", description: "" });
   const [error, setError] = useState<string | null>(null);
-  // Before the first read lands, «٠ علم» and «مفيش أعلام مسجّلة» are both untrue.
+  // Before the first read lands, «0 علم» and «مفيش أعلام مسجّلة» are both untrue.
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<string | null>(null);
 

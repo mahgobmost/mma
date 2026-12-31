@@ -14,6 +14,6 @@ export function orderAlertTitle(order: OrderAlertFacts): string {
 }
 
 export function orderAlertBody(order: OrderAlertFacts): string {
-  const money = order.total === null ? "الإجمالي مش مسجّل" : `الإجمالي ${order.total.toLocaleString("ar-EG")} ج.م`;
+  const money = order.total === null ? "الإجمالي مش مسجّل" : `الإجمالي ${order.total.toLocaleString("ar-EG-u-nu-latn")} ج.م`;
   return [order.bundle ? `العرض: ${order.bundle}` : null, money].filter(Boolean).join(" · ");
 }

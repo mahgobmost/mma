@@ -74,10 +74,10 @@ function NewOrderPage() {
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
     if (draft.name.trim().length < 2) next.name = "اكتب اسم العميل";
-    if (!isPhone(draft.phone)) next.phone = "رقم مصري ١١ رقم يبدأ بـ010/011/012/015";
+    if (!isPhone(draft.phone)) next.phone = "رقم مصري 11 رقم يبدأ بـ010/011/012/015";
     if (!draft.governorate) next.governorate = "اختار المحافظة";
-    if (draft.address.trim().length < 10) next.address = "العنوان ١٠ حروف على الأقل";
-    if (!Number.isFinite(quantity) || quantity < 1) next.quantity = "الكمية ١ على الأقل";
+    if (draft.address.trim().length < 10) next.address = "العنوان 10 حروف على الأقل";
+    if (!Number.isFinite(quantity) || quantity < 1) next.quantity = "الكمية 1 على الأقل";
     if (draft.unit.trim() !== "" && (!Number.isFinite(Number(draft.unit)) || Number(draft.unit) < 0)) {
       next.unit = "سعر الوحدة رقم موجب";
     }

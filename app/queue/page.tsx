@@ -45,7 +45,7 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 function when(value: string): string {
-  return new Date(value).toLocaleString("ar-EG");
+  return new Date(value).toLocaleString("ar-EG-u-nu-latn");
 }
 
 function QueuePage() {
@@ -136,7 +136,7 @@ function QueuePage() {
           description="الشغل اللي مستني دوره، واللي شغال دلوقتي، واللي فشل وليه. الأرقام من صفوف الطابور نفسها، والإلغاء بيتم بس للشغل اللي لسه مخلصش."
           actions={
             <>
-              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(jobs.length))} شغلانة · آخر ١٠٠</Badge>}
+              {loading ? null : <Badge tone="neutral">{toArabicDigits(String(jobs.length))} شغلانة · آخر 100</Badge>}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
               <Button onClick={() => void tick()} loading={busy}>نفّذ شغلانة دلوقتي</Button>
             </>
