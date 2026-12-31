@@ -12,6 +12,7 @@ import { dispatchPending } from "../../../../lib/push/dispatch";
 import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
 import { buildExport, serialise } from "../../../../lib/exports/pack";
 import { exportEnabled, exportKey, serviceKey, signExport, storeExport } from "../../../../lib/exports/store";
+import { authorized } from "../../../../lib/gateway/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -197,14 +198,26 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
-  const auth = request.headers.get("authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
 
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
+  // Two callers: a person's session, and Cloudflare's cron. The cron proves itself with the shared
+  // secret (`lib/gateway/cron-auth.ts`, constant-time compare, off unless CRON_ENABLED=on) and then
+  // reads with the service key, because a tick acts across every workspace and a user token only ever
+  // sees one. A request that carries neither is refused.
+  const auth = request.headers.get("authorization") ?? "";
+  const cron = authorized(auth, process.env.CRON_SECRET);
+  let sb: SupabaseClient;
+  if (cron.ok) {
+    const key = serviceKey();
+    if (!key.ok) return NextResponse.json({ ok: false, code: "service_key_missing", message: key.reason }, { status: 500 });
+    sb = createClient(SUPABASE_URL, key.key, { auth: { persistSession: false, autoRefreshToken: false } });
+  } else {
+    const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+    if (!token) return NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 });
+    sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+  }
 
   const now = new Date();
   const { data, error } = await sb

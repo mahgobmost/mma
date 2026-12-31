@@ -36,9 +36,12 @@ export default {
     // The tick reads across every workspace, so it needs the key that is allowed to: the anon key
     // sees one workspace's rows and would quietly do nothing. Without it the cron says so in the
     // log rather than pretending it ran.
-    const key = (env.SUPABASE_SERVICE_KEY ?? "").trim();
-    if (!key) {
-      console.error("[cron] SUPABASE_SERVICE_KEY is not set; schedules and queue were not ticked");
+    // The cron proves itself with a shared secret, not by claiming to be Cloudflare: a header anyone
+    // can set is not authentication. The route compares it in constant time and reads with the service
+    // key, so nothing secret is ever sent from here except this one value.
+    const key = (env.CRON_SECRET ?? "").trim();
+    if (key.length < 16) {
+      console.error("[cron] CRON_SECRET is not set (or shorter than 16 characters); nothing was ticked");
       return;
     }
 

@@ -26,6 +26,76 @@ const ACTION_LABEL: Record<string, string> = {
   backfill_missing_unit_cost: "تعبئة تكلفة ناقصة",
 };
 
+/**
+ * The table a row was written about, said the way the screens say it. `store_products` in a column
+ * headed «الكيان» is the database talking to the person reading the log; the log is read to answer
+ * «مين غيّر إيه» and the answer has to be in the words the rest of the app uses.
+ */
+const ENTITY_LABEL: Record<string, string> = {
+  project: "مشروع",
+  projects: "مشروع",
+  run: "تشغيل",
+  runs: "تشغيل",
+  run_stage: "مرحلة تشغيل",
+  run_stages: "مرحلة تشغيل",
+  agent: "وكيل",
+  agents: "وكيل",
+  agent_definition: "تعريف وكيل",
+  agent_definitions: "تعريف وكيل",
+  agent_version: "نسخة برومبت",
+  agent_versions: "نسخة برومبت",
+  approval: "موافقة",
+  approvals: "موافقة",
+  order: "أوردر",
+  orders: "أوردر",
+  product: "منتج",
+  products: "منتج",
+  store_products: "منتج في المتجر",
+  coupon: "كوبون",
+  coupons: "كوبون",
+  discount: "خصم",
+  discounts: "خصم",
+  customer: "عميل",
+  customers: "عميل",
+  review: "تقييم",
+  reviews: "تقييم",
+  return: "مرتجع",
+  returns: "مرتجع",
+  shipping_rate: "سعر شحن",
+  shipping_rates: "سعر شحن",
+  workspace: "مساحة عمل",
+  workspaces: "مساحة عمل",
+  membership: "عضوية",
+  memberships: "عضوية",
+  workspace_invite: "دعوة",
+  workspace_invites: "دعوة",
+  brand_brain: "براند برين",
+  brand_brain_fields: "حقل براند برين",
+  theme: "ثيم",
+  themes: "ثيم",
+  page: "صفحة",
+  pages: "صفحة",
+  store_pages: "صفحة متجر",
+  pixel: "بيكسل",
+  pixels: "بيكسل",
+  notification: "إشعار",
+  notifications: "إشعار",
+  schedule: "جدولة",
+  schedules: "جدولة",
+  job: "شغلانة في الطابور",
+  jobs: "شغلانة في الطابور",
+  organization_settings: "إعدادات المؤسسة",
+  stage_call: "نداء موديل",
+  stage_calls: "نداء موديل",
+};
+
+/** A table not in the list still reads as words, never as `store_products`. */
+function entityLabel(entity: string): string {
+  const key = entity.trim().toLowerCase();
+  if (!key) return "—";
+  return ENTITY_LABEL[key] ?? key.replace(/_/g, " ");
+}
+
 function diffKeys(before: Record<string, unknown> | null, after: Record<string, unknown> | null): string[] {
   if (!before || !after) return [];
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
@@ -103,7 +173,7 @@ function Audit() {
                   );
                 },
               },
-              { key: "entity", label: "الكيان", width: 160, render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{row.entity}</span> },
+              { key: "entity", label: "الكيان", width: 160, render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{entityLabel(row.entity)}</span> },
               { key: "entity_id", label: "المعرّف", width: 190, render: (row) => <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.entity_id ?? "—"}</span> },
               { key: "at", label: "الوقت", align: "end", width: 190, render: (row) => <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{new Date(row.at).toLocaleString("ar-EG-u-nu-latn")}</span> },
             ]}
@@ -114,7 +184,7 @@ function Audit() {
           opened ? (
             <Card
               title={`القيم قبل وبعد — ${ACTION_LABEL[opened.action] ?? opened.action}`}
-              description={`${opened.entity} · ${new Date(opened.at).toLocaleString("ar-EG-u-nu-latn")}`}
+              description={`${entityLabel(opened.entity)} · ${new Date(opened.at).toLocaleString("ar-EG-u-nu-latn")}`}
               actions={<Button kind="tertiary" size="sm" onClick={() => setOpenId(null)}>إغلاق</Button>}
             >
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>

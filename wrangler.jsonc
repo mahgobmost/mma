@@ -17,7 +17,11 @@
     "CLOUDFLARE_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "AI_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
     "AI_MODEL": "gemini-3.5-flash-lite",
-    "GATEWAY_GUARD": "on"
+    "GATEWAY_GUARD": "on",
+    // The cron branch in /api/jobs/tick and /api/schedules/tick is off unless this is on, and it still
+    // refuses without CRON_SECRET (a Worker secret, never in this file). Turning the switch on here is
+    // what makes the five-minute trigger able to do anything; the secret is what makes it safe.
+    "CRON_ENABLED": "on"
   },
   // The checks run in GitHub's own workflow (.github/workflows/ci.yml) on every push, and a red check is
   // visible on the commit. They used to run here too, inside the deploy: `npm run lint && npm test`

@@ -52,9 +52,9 @@ export const CONTROLS: Control[] = [
   {
     key: "cron_auth",
     control: "الـcron محمي بسر ومقارنة ثابتة الوقت",
-    where: "lib/gateway/cron-auth.ts",
+    where: "lib/gateway/cron-auth.ts · app/api/jobs/tick · app/api/schedules/tick",
     status: "enforced",
-    note: "بس الـcron نفسه مقفول بقرار — التحقق جاهز على فرع `cron/scheduler-tick` ومش متفعل.",
+    note: "الـcron بيشتغل كل ٥ دقايق ومبيعدّيش غير بالسر: مقارنة ثابتة الوقت، والمسار بيرفض لو CRON_ENABLED مش on أو CRON_SECRET ناقص. الطلب بيقرا بمفتاح الخدمة لأن الـtick بيشتغل على كل المساحات.",
   },
   {
     key: "webhooks_hmac",
