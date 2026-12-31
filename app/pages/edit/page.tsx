@@ -1522,7 +1522,7 @@ export default function StudioPage() {
         </button>
         <button type="button" onClick={() => { if (previewUrl) window.open(previewUrl, "_blank", "noopener"); }} style={barButton("outline")}>
           معاينة
-        </a>
+        </button>
         <button type="button" onClick={() => { setOpenArea("identity"); setEasyMode(false); if (narrow) setSheetOpen(true); }} style={barButton("outline")}>
           إعدادات الثيم
         </button>

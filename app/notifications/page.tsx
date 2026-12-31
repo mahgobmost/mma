@@ -4,6 +4,7 @@
 // The writer already records these rows from the run route. This is the other half — a page a
 // person can open on their phone — and the only action it needs is «read».
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -31,6 +32,22 @@ const EVENT_LABEL: Record<string, string> = {
   run_failed: "تشغيل وقف",
 };
 
+/**
+ * Where a notice takes you. A notification that only says what happened leaves the reader to go and
+ * find the screen themselves — the one row that matters most, «مستني اعتمادك», ends on a page with a
+ * button that cannot approve anything. Each kind points at the screen that can act on it.
+ */
+const EVENT_HREF: Record<string, string> = {
+  approval_needed: "/approvals",
+  qa_failed: "/runs",
+  run_failed: "/runs",
+  run_finished: "/runs",
+  research_complete: "/runs",
+  budget_warning: "/org",
+  performance_drop: "/kpi",
+  optimization_ready: "/queue",
+};
+
 function when(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -38,6 +55,7 @@ function when(value: string): string {
 }
 
 function Feed() {
+  const router = useRouter();
   const [rows, setRows] = useState<Notification[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -158,7 +176,12 @@ function Feed() {
                   <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{when(row.created_at)} · {EVENT_LABEL[row.event] ?? row.event}</span>
                 </div>
                 {row.body ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{row.body}</p> : null}
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  {EVENT_HREF[row.event] ? (
+                    <Button kind="primary" size="sm" onClick={() => router.push(EVENT_HREF[row.event] as string)}>
+                      {row.event === "approval_needed" ? "روح للاعتماد" : "افتح"}
+                    </Button>
+                  ) : null}
                   {isUnread ? (
                     <Button kind="secondary" size="sm" loading={busy === row.id} onClick={() => void markRead(row.id)}>علّمه كمقروء</Button>
                   ) : (
