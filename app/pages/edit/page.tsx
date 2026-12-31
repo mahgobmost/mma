@@ -517,7 +517,10 @@ export default function StudioPage() {
   const [fontQuery, setFontQuery] = useState("");
   const [width, setWidth] = useState(390);
   const [publishing, setPublishing] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; id?: string; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
+  // `message` is the sentence the server wrote for the merchant: a publish that fails for a reason other
+  // than a gate (a duplicate link, a permission, a database error) used to arrive with no `failed` list,
+  // and the line under the button read «متنشرتش — » with nothing after the dash.
+  const [result, setResult] = useState<{ ok: boolean; id?: string; url?: string; failed?: string[]; message?: string; code?: string; gates?: Array<{ gate: string; ok: boolean; note: string }> } | null>(null);
   // The readable address of the published page, and the box the merchant types a new one in. It is a
   // second way in: the id link keeps working, so changing this never breaks a link already shared.
   const [slugState, setSlugState] = useState<{ slug: string; idUrl: string; saved: boolean } | null>(null);
@@ -1434,7 +1437,7 @@ export default function StudioPage() {
         headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sourceId, options: { ...values, instances } }),
       });
-      const json = (await res.json()) as { ok: boolean; id?: string; url?: string; failed?: string[]; gates?: Array<{ gate: string; ok: boolean; note: string }> };
+      const json = (await res.json()) as { ok: boolean; id?: string; url?: string; failed?: string[]; message?: string; code?: string; gates?: Array<{ gate: string; ok: boolean; note: string }> };
       if (json.ok) {
         // What is live is the settings that were published, not the ones on screen now.
         const sig = JSON.stringify(values);
@@ -2420,7 +2423,9 @@ export default function StudioPage() {
           <div style={{ marginTop: 10, fontSize: 12, color: result.ok ? "var(--accent-text)" : "#a11" }}>
             {result.ok ? <a href={result.url} target="_blank" rel="noopener" style={{ color: "var(--accent-text)", fontWeight: 800 }}>اتنشرت: {result.url}</a> : (
               <div style={{ display: "grid", gap: 6, justifyItems: "start" }}>
-                <span>{`متنشرتش — ${(result.failed ?? []).join(" · ")}`}</span>
+                {/* The server's own sentence first: it says why (a taken link, a permission, a database
+                    refusal) in Arabic, and the gate names only make sense when a gate was the reason. */}
+                <span>{`متنشرتش — ${result.message || (result.failed ?? []).join(" · ") || "جرّب تاني، ولو فضلت المشكلة قوللنا."}`}</span>
                 {/* The gate refuses for a reason, and the reason names what is missing. The way out has
                     to be where the sentence is, or the merchant is told to upload in a place that has no
                     uploader. The gate keeps refusing; this only opens the panel that fixes it. */}
