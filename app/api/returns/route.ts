@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { stripQuantity } from "@/lib/cod/return-caps";
 import { amountProblem, quantityProblem, refundRoom, soldLines, type RefundRoom } from "../../../lib/cod/return-caps";
 import { roundMoney } from "@/lib/money/round";
 
@@ -302,7 +303,9 @@ export async function POST(request: Request) {
       return_id: returnId,
       product_id: line.productId || null,
       variant_id: line.variantId || null,
-      title: String(line.title ?? "").trim(),
+      // The title without the «× 2» the order text carries: a return line that says «سيرم × 2» in a
+      // column that already has `quantity` reads as four pieces, and the merchant counts by the words.
+      title: stripQuantity(String(line.title ?? "")) || String(line.title ?? "").trim(),
       quantity: Math.max(1, Math.floor(Number(line.quantity ?? 1))),
       // Stock only comes back when the caller says so: a broken piece does not go on the shelf, and a
       // missing flag used to mean «yes» and quietly inflate the count.

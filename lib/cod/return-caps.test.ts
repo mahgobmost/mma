@@ -294,3 +294,12 @@ describe("the return form says what it is doing", () => {
     expect(search).toContain("returned_qty");
   });
 });
+
+describe("عنوان سطر المرتجع", () => {
+  it("بيتشال منه العدد اللي في النص، لأن العمود فيه كمية أصلًا", () => {
+    expect(stripQuantity("سيرم فيتامين سي × 2")).toBe("سيرم فيتامين سي");
+    expect(stripQuantity("سيرم فيتامين سي ×2")).toBe("سيرم فيتامين سي");
+    expect(stripQuantity("سيرم فيتامين سي")).toBe("سيرم فيتامين سي");
+    expect(stripQuantity(null)).toBe("");
+  });
+});

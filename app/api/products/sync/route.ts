@@ -10,6 +10,8 @@ import { nextPriceAttempt, parseStorePage, readStorePage } from "../../../../lib
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
 import { bankFromSlots } from "../../../../lib/landing/copy";
 import { catalogMatch } from "@/lib/landing/catalog-match";
+import { RENDER_VERSION } from "@/lib/landing/render-version";
+import { syncBodyPatch, type SyncBody } from "@/lib/landing/sync-body";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +55,15 @@ export async function POST(request: Request) {
     : { data: [], error: null };
   if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: SYNC_CODE }, { status: 400 });
   const byId = new Map(((bodies.data ?? []) as Array<{ id: string; body: Body; workspace_id: string }>).map((row) => [row.id, row]));
+  // Read the row again immediately before writing it. The body this loop carries was read before a walk
+  // that fetches each shop's page over the network; a republish in between would be undone by writing the
+  // older copy back — which is exactly what the audit log showed, 55 KB → 110 KB → 55 KB on every press.
+  const freshBody = async (id: string): Promise<SyncBody | null> => {
+    const read = await sb.from("landing_pages").select("body").eq("id", id).maybeSingle();
+    if (read.error || !read.data) return null;
+    return ((read.data as { body?: SyncBody | null }).body ?? {}) as SyncBody;
+  };
+  const stamp = () => new Date().toISOString();
   // Every id the window asked for is accounted for, in the report, by name. A page that came back
   // without a source, or did not come back at all, used to be filtered out before the loop: the run
   // then reported fewer pages than it walked, said "done", and left that page's old price in place
@@ -112,9 +123,14 @@ export async function POST(request: Request) {
       const state = nextPriceAttempt(facts, false, new Date().toISOString());
       // A write that fails silently is how a merchant ends up trusting an old price: the run says
       // "stale" and the row never changes. The result is read, and the message is carried out.
+      const fresh = await freshBody(row.id);
+      if (!fresh) {
+        report.push({ id: row.id, status: "write_failed", message: "الصفحة اتغيّرت وقت المزامنة" });
+        continue;
+      }
       const write = await sb
         .from("landing_pages")
-        .update({ body: { ...body, facts: { ...facts, ...state } } })
+        .update({ body: syncBodyPatch(fresh, { ...facts, ...state }, null, RENDER_VERSION, stamp()) })
         .eq("id", row.id)
         .select("id");
       if (write.error || (write.data ?? []).length === 0) {
@@ -137,7 +153,12 @@ export async function POST(request: Request) {
     };
 
     if (!changed) {
-      const write = await sb.from("landing_pages").update({ body: { ...body, facts: nextFacts } }).eq("id", row.id).select("id");
+      const fresh = await freshBody(row.id);
+      if (!fresh) {
+        report.push({ id: row.id, status: "write_failed", message: "الصفحة اتغيّرت وقت المزامنة" });
+        continue;
+      }
+      const write = await sb.from("landing_pages").update({ body: syncBodyPatch(fresh, nextFacts, null, RENDER_VERSION, stamp()) }).eq("id", row.id).select("id");
       report.push(
         write.error || (write.data ?? []).length === 0
           ? { id: row.id, status: "write_failed", message: write.error?.message ?? "no row updated" }
@@ -147,9 +168,16 @@ export async function POST(request: Request) {
     }
 
     const { html: page } = renderLanding(nextFacts, slots, bankFromSlots(slots, nextFacts), body.options ?? {});
+    const fresh = await freshBody(row.id);
+    if (!fresh) {
+      report.push({ id: row.id, status: "write_failed", message: "الصفحة اتغيّرت وقت المزامنة" });
+      continue;
+    }
+    // The re-render is stamped with the version it was rendered with, and the page it replaces is kept:
+    // a price sync is not allowed to leave a published page older than the template that built it.
     const patch = await sb
       .from("landing_pages")
-      .update({ body: { ...body, facts: nextFacts, html: page }, headline: (slots.headline || "").slice(0, 300) })
+      .update({ body: syncBodyPatch(fresh, nextFacts, page, RENDER_VERSION, stamp()), headline: (slots.headline || "").slice(0, 300) })
       .eq("id", row.id)
       .select("id");
     if (patch.error || (patch.data ?? []).length === 0) {
