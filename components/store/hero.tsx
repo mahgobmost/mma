@@ -36,13 +36,21 @@ function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; the
 export function StoreHero({ brand, headline, theme, products, line, eyebrow }: HeroProps) {
   const title = headline ?? brand;
   const withPhoto = products.filter((product) => Boolean(product.image_url));
+  // A headline used to be the shop's own name — one word, and the type could be as large as the theme
+  // says. A headline that is a sentence («إلكترونيات بتشتغل من أول مرة») set at the same size fills the
+  // screen and pushes the price off it, so the type steps down with the length of the words: the same
+  // size for a name, smaller for a line, and never smaller than a title.
+  const titleChars = title.trim().length;
+  const titleScale = titleChars <= 18 ? 1 : Math.max(0.62, 1 - (titleChars - 18) * 0.011);
   const h1 = (size: number, max: number) => ({
-    fontSize: `clamp(${Math.round(size * 0.42)}px, 5.6vw, ${Math.min(size, max)}px)`,
+    fontSize: `clamp(${Math.round(size * 0.42 * titleScale)}px, ${(5.6 * titleScale).toFixed(1)}vw, ${Math.round(Math.min(size, max) * titleScale)}px)`,
     lineHeight: theme.h1.line,
     fontWeight: theme.h1.weight,
     letterSpacing: theme.h1.letter,
     margin: "10px 0 0",
   });
+  /** A name fits in 16 characters of type; a sentence needs the room to break in a sane place. */
+  const titleWidth = titleChars > 18 ? "26ch" : "16ch";
 
   if (theme.hero === "band") {
     // Full-bleed: one photograph across the whole width, a warm scrim over it, and the words sitting in
@@ -61,7 +69,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
    nearer the bottom edge: a tall empty dark strip above the shelf reads as a banner that failed. */
 @media(max-width:640px){
   .st-hero-band{min-height:clamp(340px,52vh,520px)!important;padding-bottom:22px!important}
-  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!important}
+${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!important}"}
 }
 `}</style>
         {photo ? (
@@ -99,7 +107,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "موسم جديد"}</span>
           {/* An English headline inside an Arabic page must take its own direction, or the full stop
               jumps to the front of the line. */}
-          <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
+          <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: titleWidth }}>{title}</h1>
           {line ? <p data-bidi="auto" style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
@@ -157,7 +165,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
     const words = (
       <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: "none" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 420 }}>{title}</h1>
+        <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: titleChars > 18 ? 620 : 420 }}>{title}</h1>
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
           <TrustBadges theme={theme} />

@@ -72,9 +72,9 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
             <strong style={{ display: "block", textAlign: "center", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
               {brand}
             </strong>
-            <p style={{ margin: "12px auto 0", textAlign: "center", fontSize: 14, lineHeight: 1.7, color: theme.muted, maxWidth: "34ch" }}>
-              الدفع عند الاستلام، واسترجاع خلال 14 يوم. تفاصيل الشحن في صفحة السياسة.
-            </p>
+            {/* The footer used to repeat the three promises for the fourth time on the page. The bar at
+                the top says them where the eye lands first, the badges say them where the decision is
+                made, and a footer is neither: it stays the wordmark and the shop's own links. */}
           </div>
         </div>
         <div style={{ marginTop: "clamp(32px, 4vw, 56px)", borderTop: `1px solid ${theme.line}`, padding: "18px 0 28px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
@@ -99,11 +99,16 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 }
 
 /** A trust line: the three promises a COD store leads with. */
-export function TrustBadges({ theme }: { theme: StoreTheme }) {
+export function TrustBadges({ theme, warranty = null }: { theme: StoreTheme; warranty?: string | null }) {
   // «شحن لكل المحافظات» was one of the three promises, and a new shop delivers to none of them: the badge
   // promised something the checkout refuses. The shipping line says what is true of every shop that sells
   // here — the price depends on where it is going.
   const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "الشحن حسب المحافظة"], ["returns", "استرجاع خلال 14 يوم"]];
+  // A fourth promise, in the merchant's own words and only when she wrote one. «سنة على التصنيع» is a
+  // number the shop has to own: a badge that invents it is a promise nobody made, and an empty badge
+  // would be a shape with nothing in it.
+  const promise = typeof warranty === "string" ? warranty.trim() : "";
+  if (promise) items.push(["shield", promise]);
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
       {items.map(([icon, label]) => (
