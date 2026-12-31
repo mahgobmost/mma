@@ -160,7 +160,7 @@ export function StoreNotFound({
 
       <footer style={{ borderTop: `1px solid ${theme.line}` }}>
         <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `18px ${theme.gutter}px`, fontSize: 13, color: theme.muted }}>
-          {`© ${brand || "المتجر"} · Cash on delivery`}
+          {`© ${brand || "المتجر"} · الدفع عند الاستلام`}
         </div>
       </footer>
     </div>

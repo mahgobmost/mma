@@ -170,6 +170,25 @@ export async function POST(request: Request) {
     });
   }
 
+  // «أعد نشر» اللي بيرجّع ok وصفر صفحة اتنشرت هو زرار بيكدب: الشاشة بتفضل «١ بفورم قديم» واللينك
+  // لسه 404، والمستخدم مش عارف ليه. لو فيه صفحات في النافذة ومحصلش تحديث، الرد فشل بسبب مسمّى.
+  if (rows.length > 0 && updated.length === 0) {
+    const reasons = [...new Set(skipped.map((item) => item.reason))].slice(0, 3);
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "nothing_republished",
+        route: REPUBLISH_CODE,
+        catalogue: allIds.length,
+        total: rows.length,
+        updated: 0,
+        skipped,
+        message: `مفيش صفحة اتنشرت من ${rows.length}: ${reasons.join(" · ") || "الصفحات مش قابلة لإعادة النشر"}`,
+      },
+      { status: 409 },
+    );
+  }
+
   return NextResponse.json({
     ok: true,
     code: REPUBLISH_CODE,

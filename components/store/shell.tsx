@@ -69,10 +69,10 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
           </div>
         </div>
         <div style={{ marginTop: "clamp(32px, 4vw, 56px)", borderTop: `1px solid ${theme.line}`, padding: "18px 0 28px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · Prices in Egyptian pounds</span>
+          <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · الأسعار بالجنيه المصري</span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: theme.muted }}>
             <Icon name="cash" size={18} />
-            Cash on delivery
+            الدفع عند الاستلام
           </span>
         </div>
       </div>
