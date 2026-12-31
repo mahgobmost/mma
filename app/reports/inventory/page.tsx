@@ -137,10 +137,10 @@ function ReportView() {
   const outRows = (report?.outOfStock ?? []).map((row) => ({ ...row, id: row.key }));
 
   return (
-    <Shell title="تقارير المخزون">
+    <Shell title="تقرير المخزون">
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <PageHeader
-          title="تقارير المخزون"
+          title="تقرير المخزون"
           description="الرصيد اللي عندك دلوقتي، والحركة اللي حصلت في الفترة المختارة. الرصيد مش بيتأثر بالفترة — الحركة بس."
           actions={
             <Button kind="secondary" loading={downloading} onClick={() => void download()} disabled={state !== "ready"}>
