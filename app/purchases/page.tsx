@@ -204,7 +204,7 @@ export default function PurchasesPage() {
                 label: "",
                 align: "end",
                 render: (po) => {
-                  if (po.status === "received") return <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>خلص</span>;
+                  if (po.status === "received") return <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>وصل</span>;
                   if (po.status === "cancelled") return <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>ملغي</span>;
                   return (
                     <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>

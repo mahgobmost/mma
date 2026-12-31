@@ -24,14 +24,21 @@ export default function CollectionsPage() {
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const read = await supabase().from("store_products").select("id,name,collection,active,price").order("name").limit(200);
-    if (read.error) {
-      setError(humanError(read.error));
+    // A read that throws used to leave the screen saying «بنقرا المجموعات» for ever: the promise rejected,
+    // nothing set the state, and the merchant waited on a screen that had already given up.
+    try {
+      const read = await supabase().from("store_products").select("id,name,collection,active,price").order("name").limit(200);
+      if (read.error) {
+        setError(humanError(read.error));
+        setState("error");
+        return;
+      }
+      setRows((read.data ?? []) as Row[]);
+      setState("ready");
+    } catch (caught) {
+      setError(humanError(caught));
       setState("error");
-      return;
     }
-    setRows((read.data ?? []) as Row[]);
-    setState("ready");
   }, []);
 
   useEffect(() => {
@@ -185,7 +192,7 @@ export default function CollectionsPage() {
         </ul>
 
         <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>
-          المنتج بيبقى في مجموعة واحدة. «شيل المجموعة» بتشيل اللافتة من المنتجات ومابتمسحش منتج.
+          «شيل المجموعة» بتشيل اللافتة من المنتجات ومابتمسحش منتج.
         </p>
       </div>
     </Shell>
