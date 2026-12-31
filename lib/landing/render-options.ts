@@ -1547,7 +1547,11 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
           if (window.ttq) { ttq.track('SubmitForm'); ttq.track('CompletePayment', { value: value, currency: currency }); }
           if (window.gtag) { gtag('event', 'generate_lead'); gtag('event', 'purchase', { value: value, currency: currency }); }
         } catch (e) { /* a pixel that cannot fire never blocks the order */ }
-        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">' + MSG.order_no + ' <strong>' + orderId.slice(0, 8).toUpperCase() + '</strong></p><p class="trustline" style="color:var(--ink);opacity:.9;font-size:14px">' + String(MSG.after || "").replace("{phone}", safeText(data.phone)) + '</p></div>';
+        // The shop's own order number when the server answered with one, and the first characters of
+        // the id only as the fallback: a customer reads this number to the merchant on the phone, and
+        // a uuid prefix is not a number anyone can say out loud.
+        var shownNumber = (json.number === null || json.number === undefined) ? orderId.slice(0, 8).toUpperCase() : String(json.number);
+        form.innerHTML = '<div style="text-align:center;padding:10px 0"><h2 style="margin:0 0 6px">' + MSG.done + '</h2><p style="margin:0 0 4px">' + MSG.order_no + ' <strong>' + shownNumber + '</strong></p><p class="trustline" style="color:var(--ink);opacity:.9;font-size:14px">' + String(MSG.after || "").replace("{phone}", safeText(data.phone)) + '</p></div>';
         sticky.classList.remove("show");
       } else { msg.className = "msg err"; msg.textContent = json.message || MSG.failed; }
     } catch (error) { msg.className = "msg err"; msg.textContent = MSG.offline; }
