@@ -8,8 +8,10 @@
 // `phone`, `ip` and `created_at`, so this is one indexed read per call, no new table and no durable
 // object. A cancelled order does not count: cancelling means the number is not a spammer.
 const WINDOW_MS = 60 * 60 * 1000;
-// Six, not three: QA places five orders from one number in a minute, and a family can genuinely
-// order twice in an evening. Six still stops a flood, and a cancelled order frees the number.
+// Six an hour, because a household genuinely orders more than once in an evening — a second size, a
+// gift for a neighbour — and a number that is refused for being a repeat customer is a lost sale. A
+// flood does not look like six: it looks like thirty, and it changes numbers, which is why the network
+// limit below is the one that has to hold.
 export const PHONE_LIMIT = 6;
 export const IP_LIMIT = 10;
 

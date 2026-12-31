@@ -191,12 +191,20 @@ export async function POST(request: Request) {
       quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
       unit_price: pricing.lines.length === 1 ? Math.round(pricing.lines[0]?.unit ?? 0) : null,
       status: "new",
+      // The connection the cart came from, recorded on the row: the network limit above reads it back.
+      ...(clientIp ? { ip: clientIp } : {}),
     };
   // The email column arrives with its own migration. An order must never be lost because a column the
   // customer did not even have to fill is missing, so a write that fails on that column is retried
   // without it.
+  // The connection, read the same way the landing form reads it. Without it the row's `ip` stays null
+  // and the network limit counts nothing here: it would look at zero rows forever and report a clean
+  // pass. The phone limit is per customer; this one is the only limit a bot changing numbers meets.
+  const header = (name: string) => (request.headers.get(name) ?? "").trim();
+  const clientIp = header("cf-connecting-ip") || (header("x-forwarded-for").split(",")[0] ?? "").trim();
+
   // Same shared limit: six orders from one phone in an hour, ten from one connection.
-  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, canCount: hasServiceKey() });
+  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, ip: clientIp, canCount: hasServiceKey() });
   if (!throttle.ok) return fail(429, "too_many_orders", throttle.message);
   if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
 

@@ -25,6 +25,18 @@ describe("every order route counts its orders", () => {
     });
   }
 
+  // The network limit only works if the connection is both counted and recorded: a route that passes
+  // `ip` but writes `null` counts zero rows forever, and a route that records it but never passes it
+  // never asks. Both halves are checked here because each one alone reads as working code.
+  for (const route of ROUTES) {
+    it(`${route} counts the connection and records it`, () => {
+      const source = readFileSync(join(root, route), "utf8");
+      expect(source, `${route} must read cf-connecting-ip`).toContain("cf-connecting-ip");
+      expect(source, `${route} must pass ip to orderThrottle`).toMatch(/orderThrottle\(\{[^}]*\bip:/);
+      expect(source, `${route} must write ip on the order row`).toMatch(/\{ ip: clientIp \}/);
+    });
+  }
+
   it("the limit counts a phone per workspace, not per workspace only", () => {
     const source = readFileSync(join(root, "lib/orders/throttle.ts"), "utf8");
     expect(source).toContain('.eq("workspace_id", input.workspaceId)');

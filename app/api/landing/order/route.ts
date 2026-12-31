@@ -117,7 +117,12 @@ export async function POST(request: Request) {
 
   // The limit is counted from the rows, not from memory: a Worker's counter resets with every instance
   // and a bot on a new connection walks past it. `orderThrottle` is the one place that decides.
-  const throttle = await orderThrottle({ sb, workspaceId, phone, ip: clientIp, canCount: hasServiceKey() });
+  // No workspace, nothing to count against: counting on an empty id looks for rows that cannot exist
+  // and reports `counted: true` while knowing nothing. The order below already carries the workspace,
+  // so this is only the limit's own answer.
+  const throttle = workspaceId
+    ? await orderThrottle({ sb, workspaceId, phone, ip: clientIp, canCount: hasServiceKey() })
+    : { ok: true as const, counted: false };
   if (!throttle.ok) {
     return NextResponse.json({ ok: false, code: "too_many_orders", message: throttle.message }, { status: 429 });
   }

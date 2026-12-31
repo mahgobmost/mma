@@ -169,9 +169,15 @@ export async function POST(request: Request) {
     });
   }
 
+  // The connection, read the same way the landing form reads it. Without it the row's `ip` stays null
+  // and the network limit counts nothing here: it would look at zero rows forever and report a clean
+  // pass. The phone limit is per customer; this one is the only limit a bot changing numbers meets.
+  const header = (name: string) => (request.headers.get(name) ?? "").trim();
+  const clientIp = header("cf-connecting-ip") || (header("x-forwarded-for").split(",")[0] ?? "").trim();
+
   // Same shared limit as the landing form: six orders from one phone in an hour, ten from one
   // connection. A cancelled order does not count.
-  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, canCount: hasServiceKey() });
+  const throttle = await orderThrottle({ sb, workspaceId: store.workspace_id, phone, ip: clientIp, canCount: hasServiceKey() });
   if (!throttle.ok) return fail(429, "too_many_orders", throttle.message);
   if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
 
@@ -210,6 +216,8 @@ export async function POST(request: Request) {
       // Which option was bought, as its own column: the line above says it in words, and this lets a
       // report count a size without reading Arabic text.
       variant_id: chosen?.id ?? null,
+      // Where the order came from, on the row itself: the limit above reads it back on the next order.
+      ...(clientIp ? { ip: clientIp } : {}),
     })
     .select("id,order_no")
     .maybeSingle();
