@@ -11,6 +11,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { stockLevels } from "./levels";
 
 type ProductRow = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
 type VariantRow = { id: string; product_id: string; label: string; stock: number | null };
@@ -24,6 +25,8 @@ export default function InventoryPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  // Which level is open for a change: a product id with no variant, or a variant id. One at a time, so
+  // the box she types in belongs to the number printed beside it.
   const [editing, setEditing] = useState<string | null>(null);
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("adjust");
@@ -53,6 +56,8 @@ export default function InventoryPage() {
     void load();
   }, [load]);
 
+  // One counter per product, and it is the one a sale moves: the options when there are options, the
+  // product's own number otherwise. `stockLevels` is that rule, tested on its own.
   const rows = useMemo(() => {
     const byProduct = new Map<string, VariantRow[]>();
     for (const variant of variants) {
@@ -62,20 +67,30 @@ export default function InventoryPage() {
     }
     return products.map((product) => {
       const options = byProduct.get(product.id) ?? [];
-      const tracked = options.length ? options.every((option) => option.stock !== null) : product.stock !== null;
-      const total = options.length
-        ? options.reduce((sum, option) => sum + (option.stock ?? 0), 0)
-        : product.stock ?? 0;
+      const summary = stockLevels(product, options);
       const threshold = product.low_stock_at ?? 0;
-      return { product, options, tracked, total, low: tracked && threshold > 0 && total <= threshold };
+      return {
+        product,
+        options,
+        levels: summary.levels,
+        movesFrom: summary.movesFrom,
+        tracked: summary.tracked,
+        total: summary.total,
+        low: summary.tracked && summary.total !== null && threshold > 0 && summary.total <= threshold,
+      };
     });
   }, [products, variants]);
 
   const shown = onlyLow ? rows.filter((row) => row.low) : rows;
   const trackedCount = rows.filter((row) => row.tracked).length;
+  const untrackedCount = rows.length - trackedCount;
   const lowCount = rows.filter((row) => row.low).length;
+  // Pieces on the shelf across every counted level — the number the header was missing while it said
+  // «0 منتج متتبَّع» on a shop with four pieces in one option.
+  const pieces = rows.reduce((sum, row) => sum + (row.total ?? 0), 0);
+  const countedLevels = rows.reduce((sum, row) => sum + row.levels.filter((level) => level.stock !== null).length, 0);
 
-  const adjust = async (productId: string, variantId: string | null) => {
+  const adjust = async (productId: string, variantId: string | null, levelLabel: string) => {
     const value = Math.round(Number(delta));
     if (!Number.isFinite(value) || value === 0) {
       setNote({ tone: "error", text: "اكتب رقم مش صفر (مثال: ‎+5 أو ‎-3)." });
@@ -107,8 +122,8 @@ export default function InventoryPage() {
       tone: "success",
       text:
         typeof data.newStock === "number"
-          ? `الستوك بقى ${data.newStock} بدل ${data.oldStock ?? "—"}، والحركة اتسجلت في الدفتر.`
-          : "الكمية اتعدلت والحركة اتسجلت.",
+          ? `${levelLabel}: الستوك بقى ${data.newStock} بدل ${data.oldStock ?? "—"}، والحركة اتسجلت في الدفتر.`
+          : `${levelLabel}: الكمية اتعدلت والحركة اتسجلت.`,
     });
     setEditing(null);
     setDelta("");
@@ -148,8 +163,8 @@ export default function InventoryPage() {
               <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p>
             ) : null}
             <Card
-              title={`${trackedCount} منتج متتبَّع · ${lowCount} تحت الحد`}
-              description="«غير متتبَّع» يعني إنك مش بتعدّي المنتج ده، فبيبيع من غير خصم. تقدر تحدد كمية له من صفحة المنتج."
+              title={`${trackedCount} منتج متتبَّع · ${pieces.toLocaleString("en-US")} قطعة · ${lowCount} تحت الحد`}
+              description={`${countedLevels.toLocaleString("en-US")} مستوى مخزون بيتعدّ (منتج أو خيار)${untrackedCount ? ` · ${untrackedCount} منتج من غير عدّ` : ""}. اللي بيتحرك مع البيع هو الخيار لما المنتج له خيارات، ورقم المنتج ساعتها مجموع للعرض بس.`}
             >
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
                 <Button kind={onlyLow ? "primary" : "tertiary"} size="sm" onClick={() => setOnlyLow((was) => !was)}>
@@ -160,49 +175,64 @@ export default function InventoryPage() {
                 </span>
               </div>
               <div style={{ display: "grid", gap: 2 }}>
-                {shown.map(({ product, options, tracked, total, low }) => (
+                {shown.map(({ product, levels, movesFrom, tracked, total, low }) => (
                   <div key={product.id} style={{ display: "grid", gap: 6, padding: "10px 0", borderTop: "1px solid var(--border-hair)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{product.name}</strong>
                       {!product.active ? <Badge tone="neutral">موقوف</Badge> : null}
                       {low ? <Badge tone="warning">تحت الحد</Badge> : null}
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                        {tracked ? `${total} في المخزن` : "غير متتبَّع"}
+                        {!tracked
+                          ? "غير متتبَّع"
+                          : movesFrom === "variants"
+                            ? `${(total ?? 0).toLocaleString("en-US")} في المخزن (مجموع الخيارات)`
+                            : `${(total ?? 0).toLocaleString("en-US")} في المخزن`}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => { setEditing(editing === product.id ? null : product.id); setDelta(""); }}
-                        style={{ marginInlineStart: "auto", minHeight: 32, padding: "0 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
-                      >
-                        {editing === product.id ? "إلغاء" : "عدّلي الكمية"}
-                      </button>
+                      <Link href={`/products/${product.id}`} prefetch={false} style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                        صفحة المنتج
+                      </Link>
                     </div>
-                    {options.length ? (
-                      <div style={{ display: "grid", gap: 4, paddingInlineStart: 12 }}>
-                        {options.map((option) => (
-                          <div key={option.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)", minWidth: 120 }}>{option.label}</span>
-                            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                              {option.stock === null ? "غير متتبَّع" : `${option.stock} في المخزن`}
-                            </span>
+                    {/* The level that moves, with its own number and its own button. A product with options
+                        has no product-level box at all: typing there is what sold stock that did not exist. */}
+                    <div style={{ display: "grid", gap: 4, paddingInlineStart: movesFrom === "variants" ? 12 : 0 }}>
+                      {levels.map((level) => {
+                        const key = level.id ?? `${product.id}-product`;
+                        const open = editing === key;
+                        return (
+                          <div key={key} style={{ display: "grid", gap: 6 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)", minWidth: movesFrom === "variants" ? 120 : "auto" }}>
+                                {movesFrom === "variants" ? level.label : "المنتج نفسه"}
+                              </span>
+                              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                                {level.stock === null ? "غير متتبَّع" : `${level.stock.toLocaleString("en-US")} في المخزن`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => { setEditing(open ? null : key); setDelta(""); }}
+                                style={{ marginInlineStart: "auto", minHeight: 30, padding: "0 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                              >
+                                {open ? "إلغاء" : "عدّلي"}
+                              </button>
+                            </div>
+                            {open ? (
+                              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", alignItems: "end", paddingTop: 4 }}>
+                                <Input label="الفرق" value={delta} onChange={setDelta} placeholder="+5 أو -3" help="بالسالب للخصم، بالموجب للتوريد." />
+                                <label style={{ display: "grid", gap: 4 }}>
+                                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>السبب</span>
+                                  <select value={reason} onChange={(event) => setReason(event.target.value)} style={{ minHeight: 38, borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", padding: "0 10px", fontSize: 13 }}>
+                                    <option value="adjust">جرد/تعديل</option>
+                                    <option value="restock">توريد</option>
+                                    <option value="return">مرتجع</option>
+                                  </select>
+                                </label>
+                                <Button onClick={() => void adjust(product.id, level.id, movesFrom === "variants" ? level.label : "المنتج")} disabled={busy}>سجّلي</Button>
+                              </div>
+                            ) : null}
                           </div>
-                        ))}
-                      </div>
-                    ) : null}
-                    {editing === product.id ? (
-                      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", alignItems: "end", paddingTop: 6 }}>
-                        <Input label="الفرق" value={delta} onChange={setDelta} placeholder="+5 أو -3" help="بالسالب للخصم، بالموجب للتوريد." />
-                        <label style={{ display: "grid", gap: 4 }}>
-                          <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>السبب</span>
-                          <select value={reason} onChange={(event) => setReason(event.target.value)} style={{ minHeight: 38, borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", padding: "0 10px", fontSize: 13 }}>
-                            <option value="adjust">جرد/تعديل</option>
-                            <option value="restock">توريد</option>
-                            <option value="return">مرتجع</option>
-                          </select>
-                        </label>
-                        <Button onClick={() => void adjust(product.id, null)} disabled={busy}>سجّلي</Button>
-                      </div>
-                    ) : null}
+                        );
+                      })}
+                    </div>
                   </div>
                 ))}
               </div>

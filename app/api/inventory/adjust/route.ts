@@ -20,6 +20,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { adjustFailure, functionReason } from "./failure";
+import { adjustmentTarget } from "../../../inventory/levels";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,16 @@ export async function POST(request: Request) {
   }
   const product = read.data as { id: string; workspace_id: string } | null;
   if (!product) return refuse("product_not_found", "المنتج مش موجود في المتجر ده.", 404);
+
+  // The counter that moves. A product with options keeps its stock on them; its own number is a display
+  // total, and writing it used to leave the shop selling from options nobody had changed.
+  const options = await sb.from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", productId);
+  if (options.error) {
+    console.error("inventory/adjust: variant count failed", options.error.message, { productId });
+    return refuse("read_failed", "مقدرناش نعرف المنتج ده ليه خيارات ولا لأ — جرّبي تاني.", 400);
+  }
+  const target = adjustmentTarget(options.count ?? 0, variantId);
+  if (!target.ok) return refuse(target.code, target.message, 400);
 
   const called = await sb.rpc("stock_adjust", {
     p_workspace: product.workspace_id,
