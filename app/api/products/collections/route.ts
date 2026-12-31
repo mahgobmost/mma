@@ -8,6 +8,7 @@
 // Who may write: the caller's own session, so row-level security decides which products are touched.
 // The route never names a workspace — a body that could choose one would be a way into another shop.
 import { NextResponse } from "next/server";
+import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
@@ -47,12 +48,19 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const before = await sb.from("store_products").select("id", { count: "exact" }).eq("collection", from);
+  const before = await liveRows(
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).is("deleted_at", null),
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from),
+  );
   if (before.error) return fail(400, before.error.message);
   const total = before.count ?? 0;
   if (!total) return fail(404, "مفيش منتجات في المجموعة دي.");
 
-  const wrote = await sb.from("store_products").update({ collection: to }).eq("collection", from).select("id");
+  // A deleted product is not in the collection any more: moving the group leaves it where it is.
+  const wrote = await liveRows(
+    () => sb.from("store_products").update({ collection: to }).eq("collection", from).is("deleted_at", null).select("id"),
+    () => sb.from("store_products").update({ collection: to }).eq("collection", from).select("id"),
+  );
   if (wrote.error) return fail(400, wrote.error.message);
   const moved = ((wrote.data ?? []) as unknown[]).length;
   if (moved !== total) {
@@ -60,11 +68,17 @@ export async function POST(request: Request) {
   }
 
   // Read back: the count under the old name must be zero and the new name must hold the same rows.
-  const left = await sb.from("store_products").select("id", { count: "exact" }).eq("collection", from);
+  const left = await liveRows(
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).is("deleted_at", null),
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from),
+  );
   if (left.error) return fail(400, left.error.message);
   if ((left.count ?? 0) !== 0) return fail(409, "فيه منتجات لسه بالاسم القديم — التعديل مااتحفظش كامل.");
   if (to) {
-    const now = await sb.from("store_products").select("id", { count: "exact" }).eq("collection", to);
+    const now = await liveRows(
+      () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to).is("deleted_at", null),
+      () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to),
+    );
     if (now.error) return fail(400, now.error.message);
     if ((now.count ?? 0) < total) return fail(409, "عدد المنتجات بالاسم الجديد أقل من المتوقع — راجعي الشاشة.");
   }

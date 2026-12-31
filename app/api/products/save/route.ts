@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { dbRefusal, humanWriteError } from "@/lib/ui/error-text";
+import { liveRows } from "@/lib/api/live-rows";
 import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
 import { currencyCode } from "./currency";
@@ -103,12 +104,23 @@ function shape(row: StoredRow) {
 }
 
 const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at,stock";
+// The same row plus the soft-delete marker: a product the merchant deleted is read so the answer can say
+// so, instead of being written to as if it were on the shelf.
+const SELECT_DELETED = `${SELECT},deleted_at`;
 
 /**
  * A refusal that says which box it is about, what arrived in it, and why it was refused — and carries the
  * same three facts as fields so the screen can point at the box instead of asking her to find it. The
  * generic sentence («راجع الخانات») is what a merchant with ten boxes and no hint gets today.
  */
+/** The answer for a write aimed at a product the merchant has already deleted. */
+function deletedProduct() {
+  return NextResponse.json(
+    { ok: false, code: "product_deleted", message: "المنتج ده ممسوح — مش بيتعدّل ولا بيتأرشف. رجّعه من «الممسوح» الأول." },
+    { status: 409 },
+  );
+}
+
 function fail(status: number, message: string, field?: { name: string; value: unknown; reason: string }) {
   return NextResponse.json(
     field ? { ok: false, message, field: field.name, value: shown(field.value), reason: field.reason } : { ok: false, message },
@@ -199,10 +211,14 @@ export async function POST(request: Request) {
     // Read before writing: a product that is already stopped does not need archiving, and an update that
     // changes nothing still answers `{ archived: true }` with an untouched `updated_at` — an answer that
     // reads like work was done. The merchant is told it was already stopped instead.
-    const before = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+    const before = await liveRows(
+      () => sb.from("store_products").select("active,deleted_at").eq("id", id).eq("workspace_id", workspaceId).is("deleted_at", null).maybeSingle(),
+      () => sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
+    );
     if (before.error) return dbFail(400, before.error);
-    const current = before.data as { active?: boolean } | null;
+    const current = before.data as { active?: boolean; deleted_at?: string | null } | null;
     if (!current) return fail(404, "المنتج ده مش موجود في مساحتك.");
+    if (current.deleted_at) return deletedProduct();
     if (current.active === false) {
       return NextResponse.json({
         ok: true,
@@ -229,10 +245,14 @@ export async function POST(request: Request) {
   if (action === "duplicate") {
     const id = text(body.id, 64);
     if (!id) return fail(400, "مفيش منتج محدد.");
-    const read = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+    const read = await liveRows(
+      () => sb.from("store_products").select(SELECT_DELETED).eq("id", id).eq("workspace_id", workspaceId).is("deleted_at", null).maybeSingle(),
+      () => sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
+    );
     if (read.error) return dbFail(400, read.error);
     const source = read.data as StoredRow | null;
     if (!source) return fail(404, "المنتج مش موجود أو مش من حقك تقراه.");
+    if ((source as { deleted_at?: string | null }).deleted_at) return deletedProduct();
     const copyName = `${source.name} — نسخة`.slice(0, NAME_MAX);
     const inserted = await sb
       .from("store_products")
@@ -348,9 +368,13 @@ export async function POST(request: Request) {
   // update
   const id = text(body.id, 64);
   if (!id) return fail(400, "مفيش منتج محدد.");
-  const read = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+  const read = await liveRows(
+    () => sb.from("store_products").select(SELECT_DELETED).eq("id", id).eq("workspace_id", workspaceId).is("deleted_at", null).maybeSingle(),
+    () => sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
+  );
   if (read.error) return dbFail(400, read.error);
   if (!read.data) return fail(404, "المنتج مش موجود في المتجر اللي بتشتغلي عليه.");
+  if ((read.data as { deleted_at?: string | null }).deleted_at) return deletedProduct();
 
   // Only the fields this payload carried are written. A screen that sends one field — the row's toggle
   // sends `active` and nothing else — moves that field and leaves the description, the gallery, the count
