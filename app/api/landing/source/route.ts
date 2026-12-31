@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     brand: "",
     price,
     wasPrice,
-    currency: "ج.م",
+    currency: "EGP",
     images,
     ...(Object.keys(imageVariants).length ? { imageVariants } : {}),
     bundles: [

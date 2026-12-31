@@ -17,6 +17,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
+import { currencyCode } from "./currency";
 import { priceValue, sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "./workspace";
@@ -26,7 +27,6 @@ export const dynamic = "force-dynamic";
 const NAME_MAX = 120;
 const COLLECTION_MAX = 40;
 const URL_MAX = 800;
-const CURRENCY_MAX = 8;
 const DESCRIPTION_MAX = 4000;
 const IMAGES_MAX = 5;
 
@@ -261,7 +261,11 @@ export async function POST(request: Request) {
   const salePrice = money(input.salePrice);
   if (salePrice === "bad")
     return fail(400, `سعر التخفيض: «${shown(input.salePrice)}» مش رقم موجب — اكتب رقم، أو سيبها فاضية.`, { name: "salePrice", value: input.salePrice, reason: "لازم رقم موجب أو فاضي" });
-  const currency = text(input.currency, CURRENCY_MAX) || "ج.م";
+  // The column keeps an ISO code; the Arabic label is what the screen prints. Falling back to the label
+  // here is what made every create answer 400: the column's check constraint wants three capital letters.
+  const currency = currencyCode(input.currency);
+  if (currency === "bad")
+    return fail(400, `العملة: «${shown(input.currency)}» مش كود عملة — لازم 3 حروف زي EGP أو USD أو SAR.`, { name: "currency", value: input.currency, reason: "كود عملة من 3 حروف" });
   const imageUrl = text(input.imageUrl, URL_MAX);
   const collection = text(input.collection, COLLECTION_MAX);
   const description = text(input.description, DESCRIPTION_MAX);
