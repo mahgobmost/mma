@@ -19,7 +19,7 @@ import { isEgyptMobile, normalizePhone } from "../../lib/orders/phone";
 import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 
-type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null };
+type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
 type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
@@ -43,6 +43,8 @@ export default function CartClient({
   loadFailed?: boolean;
 }) {
   const key = `mma-cart:${slug}`;
+  // The currency the shop sells in. A shop with no product read yet falls back to the storefront's own.
+  const currency = products.find((product) => product.currency)?.currency ?? "EGP";
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
   const [governorate, setGovernorate] = useState("");
@@ -114,7 +116,22 @@ export default function CartClient({
     const after = next.reduce((sum, line) => sum + line.qty, 0);
     if (after > before) {
       setAdded((count) => count + 1);
-      trackPixel("AddToCart", { currency: "EGP", num_items: after - before });
+      // The event carries the money the shopper just added, in the shop's own currency. It used to
+      // carry neither: an AddToCart with no value teaches the ad platform a bag worth nothing, and
+      // «EGP» written in the code misprices every shop that sells in anything else.
+      const qtyOf = (list: CartLine[], line: CartLine) =>
+        list.find((l) => l.productId === line.productId && (l.variantId ?? null) === (line.variantId ?? null))?.qty ?? 0;
+      const unitOf = (line: CartLine): number | null => {
+        const product = products.find((p) => p.id === line.productId);
+        const variant = (variantsByProduct[line.productId] ?? []).find((v) => v.id === line.variantId);
+        if (variant && variant.price !== null) return variant.price;
+        if (!product) return null;
+        const shown = shownPrice({ price: product.price, sale_price: product.sale_price ?? null, displayed_price: product.displayed_price ?? null });
+        return shown;
+      };
+      const grew = next.filter((line) => line.qty > qtyOf(lines, line));
+      const value = grew.reduce((sum, line) => sum + (unitOf(line) ?? 0) * (line.qty - qtyOf(lines, line)), 0);
+      trackPixel("AddToCart", { currency, value, num_items: after - before, content_type: "product" });
     }
     setLines(next);
     try {

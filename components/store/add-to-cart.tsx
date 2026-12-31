@@ -15,7 +15,7 @@ import { trackPixel } from "../../lib/store/track";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
 
-export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null }) {
+export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null, currency = "EGP" }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null; /** The shop's own currency: a shop selling in dollars must not report EGP. */ currency?: string }) {
   const key = `mma-cart:${slug}`;
   const [count, setCount] = useState(0);
   // A product sold in sizes is not bought until a size is chosen: adding «the product» would leave the
@@ -52,7 +52,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     setCount(next.reduce((sum, line) => sum + line.qty, 0));
     // The event belongs to the press, not to a later screen: the cart page can be opened without ever
     // adding anything, and a campaign optimised on that is optimised on nothing.
-    trackPixel("AddToCart", { content_ids: [productId], content_type: "product", value: unit ?? 0, currency: "EGP", num_items: 1 });
+    trackPixel("AddToCart", { content_ids: [productId], content_type: "product", value: unit ?? 0, currency, num_items: 1 });
   };
 
   const unit = chosen ? variants.find((item) => item.id === chosen)?.price ?? basePrice : basePrice;
