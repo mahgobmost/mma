@@ -79,7 +79,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
       <form onSubmit={submit} style={{ display: "grid", gap: 12, border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, boxShadow: "none" }}>
         <label style={label}>
           رقم الأوردر
-          <input value={number} onChange={(event) => setNumber(event.target.value)} placeholder="زي 3f96e36f" inputMode="text" autoComplete="off" style={field} />
+          <input value={number} onChange={(event) => setNumber(event.target.value)} placeholder="زي 12" inputMode="text" autoComplete="off" style={field} />
         </label>
         <label style={label}>
           الموبايل اللي طلبتي بيه
@@ -104,7 +104,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
           {result.kind === "loading" ? "بندوّر على الأوردر…" : "اعرضي حالة الأوردر"}
         </button>
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: theme.muted }}>
-          رقم الأوردر هو أول 8 حروف من اللينك اللي وصلك بعد ما طلبتي. محتاجين الموبايل كمان عشان محدش يشوف أوردر مش بتاعه.
+          رقم الأوردر اللي في رسالة التأكيد، والموبايل اللي طلبتي بيه — عشان محدش يشوف أوردر مش بتاعه.
         </p>
       </form>
 
