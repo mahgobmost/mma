@@ -35,7 +35,9 @@ export function roleLabel(key: string, fromDatabase?: string | null): string {
   const label = (fromDatabase ?? "").trim();
   // A database label that is already Arabic wins; an English one is replaced by the map.
   if (label && /[\u0600-\u06FF]/.test(label)) return label;
-  return ROLES[key] ?? (label || key);
+  // Role keys reach the screen in more than one shape: `media_buyer`, `Media Buyer`, `MEDIA-BUYER`.
+  const normalised = (key ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return ROLES[normalised] ?? ROLES[key] ?? (label || key);
 }
 
 /** A permission's name for the screen. */

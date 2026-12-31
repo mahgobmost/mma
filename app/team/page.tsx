@@ -148,7 +148,7 @@ function TeamPage() {
               rows={matrix.map((role) => ({ id: role.key, label: role.label, permissions: role.permissions }))}
               empty={<p style={{ margin: 0, padding: "var(--space-4)", fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أدوار.</p>}
               columns={[
-                { key: "label", label: "الدور", width: 200, render: (row) => <strong style={{ fontSize: "var(--text-13)" }}>{roleLabel(row.key, row.label)}</strong> },
+                { key: "label", label: "الدور", width: 200, render: (row) => <strong style={{ fontSize: "var(--text-13)" }}>{roleLabel(row.id, row.label)}</strong> },
                 {
                   key: "permissions",
                   label: "الصلاحيات",
