@@ -5,6 +5,7 @@
 // here and picked back up from the workspace's own list when the editor opens again.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkMedia, humanBytes, kindOfPath, MEDIA_LIMITS, type MediaKind } from "@/lib/landing/media";
+import { humanError } from "@/lib/ui/error-text";
 
 type Item = { path: string; name: string; url: string; bytes: number; type: string; kind: MediaKind | null; createdAt: string | null };
 
@@ -141,7 +142,7 @@ export default function MediaField({
       window.localStorage.removeItem(key);
       setLibrary(null);
     } catch (error) {
-      setBad(error instanceof Error ? error.message : "الرفع فشل");
+      setBad(error instanceof Error ? humanError(error) : "الرفع فشل");
     } finally {
       xhr.current = null;
       setBusy(false);
@@ -169,7 +170,7 @@ export default function MediaField({
       if (value === item.url) onChange("");
       setNote("اتمسح من المكتبة");
     } catch (error) {
-      setBad(error instanceof Error ? error.message : "الحذف فشل");
+      setBad(error instanceof Error ? humanError(error) : "الحذف فشل");
     } finally {
       setConfirmDelete(null);
     }
@@ -258,7 +259,7 @@ export default function MediaField({
                     setLibrary(items);
                     setNote(items.length ? null : "المكتبة فاضية — أول ملف ترفعه هيبقى فيها");
                   })
-                  .catch((error) => setBad(error instanceof Error ? error.message : "مقدرتش أقرا المكتبة"));
+                  .catch((error) => setBad(error instanceof Error ? humanError(error) : "مقدرتش أقرا المكتبة"));
               }
             }}
             style={{ flex: "1 1 auto", padding: "8px 10px", borderRadius: 10, border: "1px solid #cfd6e4", background: "#fff", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}

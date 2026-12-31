@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
+import { humanError } from "@/lib/ui/error-text";
 
 type Member = { user_id: string; email: string; role: string; joined_at: string };
 type Invite = { id: string; email: string; role: string; status: string; token: string; expires_at: string };
@@ -39,7 +40,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       sb.rpc("workspace_members", { p_workspace: workspaceId }),
       sb.from("workspace_invites").select("id,email,role,status,token,expires_at").eq("workspace_id", workspaceId).eq("status", "pending").order("created_at", { ascending: false }),
     ]);
-    if (memberRows.error) setError(memberRows.error.message);
+    if (memberRows.error) setError(humanError(memberRows.error));
     setMembers((memberRows.data ?? []) as Member[]);
     setInvites((inviteRows.data ?? []) as Invite[]);
   }, [workspaceId]);
@@ -70,7 +71,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
           ? "فيه دعوة مفتوحة لنفس الإيميل — استعملي اللينك اللي تحت أو الغيها الأول."
           : /row-level security|permission denied/i.test(insertError.message)
               ? "مش من حقك تدعي حد على مساحة العمل دي."
-              : `الدعوة ماتعملتش: ${insertError.message}`;
+              : `الدعوة ماتعملتش: ${humanError(insertError)}`;
         setError(message);
         return;
       }
@@ -96,7 +97,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       setError("الدعوة ماتلغتش — يمكن تكون اتلغت قبل كده أو مش من حقك تلغيها.");
       return;
     }
-    if (revokeError) setError(revokeError.message);
+    if (revokeError) setError(humanError(revokeError));
     else await load();
     setBusy(false);
   }

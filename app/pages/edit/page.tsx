@@ -29,6 +29,7 @@ import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 import OutputsPanel from "./outputs-panel";
 import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
 import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
+import { humanError } from "@/lib/ui/error-text";
 
 type Values = Record<string, string | number | boolean | string[]>;
 /** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
@@ -640,7 +641,7 @@ export default function StudioPage() {
       setDraft((d) => ({ ...d, images: (d.images ? d.images.trimEnd() + "\n" : "") + out.url }));
       setUploadNote("اترفعت");
     } catch (error) {
-      setUploadNote(error instanceof Error ? error.message : "الرفع فشل");
+      setUploadNote(error instanceof Error ? humanError(error) : "الرفع فشل");
     } finally {
       setUploading(false);
     }
@@ -706,7 +707,7 @@ export default function StudioPage() {
       setSlugDraft(out.slug);
       setSlugNote(`اللينك بقى ${out.url}`);
     } catch (error) {
-      setSlugNote(error instanceof Error ? error.message : "اللينك ماتحفظش");
+      setSlugNote(error instanceof Error ? humanError(error) : "اللينك ماتحفظش");
     } finally {
       setSlugBusy(false);
     }

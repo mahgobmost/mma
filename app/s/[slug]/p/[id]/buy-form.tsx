@@ -7,6 +7,7 @@ import { egp } from "../../../../../lib/store/money";
 import { saveCart } from "../../../../../lib/store/cart-capture";
 import { isValidMobile, MOBILE_HINT } from "../../../../../lib/orders/blocklist";
 import type { StoreTheme } from "../../../../../lib/store/themes";
+import { humanError } from "@/lib/ui/error-text";
 
 type BuyVariant = { id: string; label: string; price: number | null; stock: number | null };
 
@@ -123,7 +124,7 @@ export default function BuyForm({
       setCouponNote(`الكود ${out.coupon} اتطبق — خصم ${egp(out.discount, currency)} · الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
       setDiscount(0);
-      setCouponNote(error instanceof Error ? error.message : "الكود ده مش مظبوط.");
+      setCouponNote(error instanceof Error ? humanError(error) : "الكود ده مش مظبوط.");
     } finally {
       setChecking(false);
     }
@@ -158,7 +159,7 @@ export default function BuyForm({
       if (out.orderId) router.push(`/s/${slug}/thanks/${out.orderId}`);
       else setNote(`الأوردر ${out.number} اتسجل — الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
-      setNote(error instanceof Error ? error.message : "الأوردر ماتسجّلش — جرّبي تاني.");
+      setNote(error instanceof Error ? humanError(error) : "الأوردر ماتسجّلش — جرّبي تاني.");
     } finally {
       setBusy(false);
     }

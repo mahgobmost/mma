@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Button, Card, EmptyState } from "@/components/ui/kit";
 import { readActiveProject, writeActiveProject } from "@/lib/projects/active";
+import { humanError } from "@/lib/ui/error-text";
 
 type ProjectRow = { id: string; product_name: string; website: string | null };
 
@@ -40,7 +41,7 @@ export function ProjectPicker({
       }
       const read = await sb.from("projects").select("id,product_name,website").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: false });
       if (!alive) return;
-      if (read.error) setError(read.error.message);
+      if (read.error) setError(humanError(read.error));
       const list = (read.data ?? []) as ProjectRow[];
       setRows(list);
       // One project is not a choice. Asking a merchant to pick from a list of one is a click that

@@ -10,6 +10,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Banner, Button, Card, Field, Input, PageHeader } from "@/components/ui/kit";
+import { humanError } from "@/lib/ui/error-text";
 
 type Draft = { product: string; country: string; website: string; brand: string };
 
@@ -48,7 +49,7 @@ function NewProjectPage() {
       const brandName = (draft.brand.trim() || draft.product.trim()).slice(0, 120);
       const existing = await sb.from("clients").select("id").eq("workspace_id", workspaceId).eq("name", brandName).is("deleted_at", null).limit(1).maybeSingle();
       if (existing.error) {
-        setNote(existing.error.message);
+        setNote(humanError(existing.error));
         return;
       }
       let clientId = (existing.data as { id?: string } | null)?.id ?? null;
@@ -59,7 +60,7 @@ function NewProjectPage() {
           .select("id")
           .maybeSingle();
         if (created.error || !created.data) {
-          setNote(created.error?.message ?? "مقدرناش ننشئ العميل.");
+          setNote(created.error ? humanError(created.error) : "مقدرناش ننشئ العميل.");
           return;
         }
         clientId = (created.data as { id: string }).id;
@@ -78,7 +79,7 @@ function NewProjectPage() {
         .select("id")
         .maybeSingle();
       if (project.error || !project.data) {
-        setNote(project.error?.message ?? "المشروع ماتعملش.");
+        setNote(project.error ? humanError(project.error) : "المشروع ماتعملش.");
         return;
       }
       router.push(`/brand/?id=${(project.data as { id: string }).id}`);

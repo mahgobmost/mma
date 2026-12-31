@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 type Variant = {
   id: string;
@@ -54,7 +55,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
       .order("position")
       .order("created_at");
     if (read.error) {
-      setNote(`قراية الخيارات فشلت: ${read.error.message}`);
+      setNote(`قراية الخيارات فشلت: ${humanError(read.error)}`);
       setState("error");
       return;
     }
@@ -96,7 +97,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     const gone = await Promise.all(removed.map((row) => supabase().from("store_variants").delete().eq("id", row.id)));
     const goneError = gone.find((result) => result.error);
     if (goneError?.error) {
-      setNote(`مسح خيار فشل: ${goneError.error.message}`);
+      setNote(`مسح خيار فشل: ${humanError(goneError.error)}`);
       setBusy(false);
       return;
     }
@@ -119,7 +120,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
     const results = await Promise.all(writes);
     const failed = results.find((result) => result.error);
     if (failed?.error) {
-      setNote(`حفظ الخيارات فشل: ${failed.error.message}`);
+      setNote(`حفظ الخيارات فشل: ${humanError(failed.error)}`);
       setBusy(false);
       return;
     }

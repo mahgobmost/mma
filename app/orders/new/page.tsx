@@ -12,6 +12,7 @@ import { Banner, Button, Card, Input, PageHeader, Select, Textarea } from "@/com
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { orderTotal, rateMap, rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { humanError } from "@/lib/ui/error-text";
 
 type Draft = {
   name: string;
@@ -57,7 +58,7 @@ function NewOrderPage() {
       // recorded (losing a merchant's order over a failed read is worse), and the row says the shipping
       // was not recorded instead of storing a zero that reads as free delivery.
       if (ratesRead) {
-        setRatesError(ratesRead.message);
+        setRatesError(humanError(ratesRead));
         setRates({});
         return;
       }
@@ -122,7 +123,7 @@ function NewOrderPage() {
             ? "الدور بتاعك مش بيسمح بتسجيل أوردر من اللوحة — الأوردر اليدوي للمدير."
             : error.message.includes("landing_orders")
               ? "الأوردر ماتسجّلش — فيه خانة ناقصة أو مش مقبولة. راجعي البيانات وجرّبي تاني."
-              : `الأوردر ماتسجّلش: ${error.message}`,
+              : `الأوردر ماتسجّلش: ${humanError(error)}`,
         );
         return;
       }

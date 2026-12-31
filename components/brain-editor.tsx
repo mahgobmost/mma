@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { BRAND_BRAIN_SECTIONS } from "@/lib/brand-brain/catalog";
+import { humanError } from "@/lib/ui/error-text";
 
 type Values = Record<string, unknown>;
 type Row = Record<string, string>;
@@ -187,7 +188,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       .is("deleted_at", null)
       .limit(500);
     if (readError) {
-      setError(readError.message);
+      setError(humanError(readError));
       return;
     }
     const map: Values = {};
@@ -232,7 +233,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
           decided_at: new Date().toISOString(),
         });
         if (approvalError) {
-          setError(approvalError.message);
+          setError(humanError(approvalError));
           return;
         }
       }
@@ -249,7 +250,7 @@ export function BrainEditor({ projectId }: { projectId: string }) {
         p_author: "owner",
       });
       if (writeError) {
-        setError(writeError.message);
+        setError(humanError(writeError));
         return;
       }
       setNote(`اتحفظ: ${key}`);

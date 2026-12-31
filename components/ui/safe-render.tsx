@@ -17,6 +17,8 @@ export class SafeRender extends Component<Props, State> {
   }
 
   componentDidCatch(error: unknown) {
+    // The developer's text belongs in the console. The person in front of the screen gets a sentence
+    // she can act on — «Cannot read properties of undefined» is not one.
     console.error(`safe-render (${this.props.label}):`, error);
   }
 
@@ -24,7 +26,7 @@ export class SafeRender extends Component<Props, State> {
     if (this.state.error) {
       return (
         <div role="alert" style={{ margin: "8px 0", padding: "10px 12px", borderRadius: "var(--radius-field)", border: "1px solid var(--danger-line)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-13)", lineHeight: 1.8 }}>
-          {`«${this.props.label}» مافتحش — ${this.state.error}`}
+          {`«${this.props.label}» مافتحش. الخطأ متسجل في الكونسول — حدّث الصفحة، ولو اتكرر ابعتلنا وقتها.`}
         </div>
       );
     }

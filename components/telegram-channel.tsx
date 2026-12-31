@@ -5,6 +5,7 @@
 // `enabled` false, so the wiring is visible and nothing pretends to send.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 type Row = { chat_id: string | null; bot_token: string | null; enabled: boolean };
 
@@ -16,7 +17,7 @@ export function TelegramChannel({ workspaceId }: { workspaceId: string }) {
 
   const load = useCallback(async () => {
     const { data, error } = await supabase().from("telegram_bindings").select("chat_id,bot_token,enabled").eq("workspace_id", workspaceId).maybeSingle();
-    if (error) { setNote(error.message); return; }
+    if (error) { setNote(humanError(error)); return; }
     const found = (data ?? null) as Row | null;
     setRow(found);
     setChatId(found?.chat_id ?? "");
@@ -30,7 +31,7 @@ export function TelegramChannel({ workspaceId }: { workspaceId: string }) {
       const write = await supabase()
         .from("telegram_bindings")
         .upsert({ workspace_id: workspaceId, chat_id: chatId.trim() || null, enabled: false, updated_at: new Date().toISOString() }, { onConflict: "workspace_id" });
-      if (write.error) { setNote(write.error.message); return; }
+      if (write.error) { setNote(humanError(write.error)); return; }
       setNote("الـchat id اتحفظ. القناة لسه مقفولة لحد ما التوكن يتحط.");
       await load();
     } finally {

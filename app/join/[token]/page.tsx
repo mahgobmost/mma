@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 
 const REASONS: Record<string, string> = {
   invite_not_found: "الدعوة دي مش موجودة.",
@@ -34,7 +35,7 @@ export default function JoinPage() {
     const { error } = await supabase().rpc("accept_workspace_invite", { p_token: token });
     if (error) {
       setState("failed");
-      setMessage(REASONS[error.message] ?? error.message);
+      setMessage(REASONS[error.message] ?? humanError(error));
       return;
     }
     setState("done");
