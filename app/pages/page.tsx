@@ -11,6 +11,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
 import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/components/ui/kit";
+import { LandingTemplates } from "@/components/landing-templates";
 import { humanError } from "@/lib/ui/error-text";
 
 type Row = {
@@ -119,6 +120,9 @@ function Pages() {
       />
 
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {/* The way in: a template builds the page, and the list below is what came out of it. */}
+        <LandingTemplates />
+
         {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
         {note ? <Banner tone="info" onClose={() => setNote(null)}>{note}</Banner> : null}
 

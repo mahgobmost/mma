@@ -35,11 +35,6 @@ export default function ThemesPage() {
   const [overrides, setOverrides] = useState<Record<string, string | number>>({});
   const [importText, setImportText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // The template preview is the page itself, rendered by the same route the studio uses with the
-  // template's own options: what the card shows is what applying it produces, not a drawing of it.
-  const [preview, setPreview] = useState<{ id: string; width: number } | null>(null);
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [applying, setApplying] = useState<string | null>(null);
   // Every store this account can theme. The screen used to take the newest page with a slug, which on
   // an account with a template library is not always the store the merchant is looking at — she pressed
   // «استخدمي الثيم ده», read «الثيم بقى…», and her shop was unchanged because another page was written.
@@ -59,14 +54,6 @@ export default function ThemesPage() {
     } catch {
       // No storage, no message; the screen still works.
     }
-  }, []);
-
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/landing/template-library");
-      const out = (await res.json()) as { ok?: boolean; templates?: Template[] };
-      if (res.ok && out.ok && out.templates) setTemplates(out.templates);
-    })().catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -222,46 +209,6 @@ export default function ThemesPage() {
     if (ok) setPage((current) => (current ? { ...current } : current));
   }
 
-  /** The preview URL for a template: the store page's own content, with the template's options on top. */
-  function templateUrl(template: Template): string {
-    const params = new URLSearchParams();
-    if (page) params.set("id", page.id);
-    for (const [key, value] of Object.entries(template.options as Record<string, unknown>)) {
-      params.set(key, Array.isArray(value) ? value.join(",") : String(value));
-    }
-    return `/api/landing/preview?${params.toString()}`;
-  }
-
-  /** Applying a template is one write through the same draft route the studio saves with (read, merge, write). */
-  async function applyTemplate(template: Template) {
-    if (!page) return;
-    setApplying(template.id);
-    setNote(null);
-    try {
-      const { data } = await supabase().auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) {
-        setNote("لازم تسجلي دخول الأول عشان القالب يتحفظ على الصفحة.");
-        return;
-      }
-      const res = await fetch("/api/studio/draft", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ sourceId: page.id, options: { ...template.options, templateId: template.id } }),
-      });
-      const out = (await res.json()) as { ok?: boolean; message?: string };
-      if (!res.ok || out.ok !== true) {
-        setNote(`القالب ماتطبقش: ${out.message ?? res.status}`);
-        return;
-      }
-      setNote(`اتطبق قالب «${template.name}» على صفحة المتجر — افتحي المعاينة أو المتجر وشوفيه.`);
-    } catch (failure) {
-      setNote(`القالب ماتطبقش: ${failure instanceof Error ? failure.message : "خطأ في الشبكة"}`);
-    } finally {
-      setApplying(null);
-    }
-  }
-
   function exportTheme() {
     const file = JSON.stringify({ theme: chosen, overrides }, null, 2);
     const blob = new Blob([file], { type: "application/json" });
@@ -305,12 +252,11 @@ export default function ThemesPage() {
     <Shell title="الثيمات">
       <PageHeader
         eyebrow="المتجر"
-        title="الثيمات والقوالب"
-        description="كل قالب ستور كامل بشكله: خط وألوان وترتيب وأزرار وهيرو وفوتر. المعاينة هي الصفحة نفسها، والتطبيق بضغطة واحدة."
+        title="الثيمات"
+        description="شكل المتجر: خط وألوان وترتيب وأزرار. قوالب اللاندنج انتقلت لصفحة الصفحات، فكل شاشة بقت بتعمل حاجة واحدة."
         actions={
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
             <Badge tone="neutral">{`${THEME_ORDER.length} ثيم للمتجر`}</Badge>
-            <Badge tone="info">{`${templates.length} قالب لاندنج`}</Badge>
             {stores.length > 1 ? (
               <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
                 المتجر
@@ -406,36 +352,6 @@ export default function ThemesPage() {
           </ul>
         ) : null}
 
-        {/* The template library, with the page itself inside every card: the preview is the same
-            renderer the live page uses, so «معاينة» shows what «طبّق» will produce. */}
-        {state === "ready" ? (
-          <section style={{ display: "grid", gap: 12, minWidth: 0 }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 15 }}>{`قوالب اللاندنج — ${templates.length} قالب لكل نيش`}</strong>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>كل قالب بيفتح على صفحتك انتي: نفس منتجاتك وكلامك، بترتيب وشكل القالب.</span>
-            </div>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 16 }}>
-              {templates.map((template) => (
-                <li key={template.id} style={{ background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: 12, padding: 14, display: "grid", gap: 10, minWidth: 0 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
-                    <strong style={{ fontSize: 14, color: "var(--text-primary)" }}>{template.name}</strong>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-text)", background: "var(--accent-soft)", border: "1px solid var(--accent-line)", borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{template.niche}</span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.7 }}>{`${template.style} · المرجع: ${template.doc.reference}`}</p>
-                  <ul style={{ margin: 0, paddingInlineStart: 16, display: "grid", gap: 2, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.7 }}>
-                    {template.doc.whySells.slice(0, 3).map((line) => <li key={line}>{line}</li>)}
-                  </ul>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button type="button" onClick={() => setPreview({ id: template.id, width: 390 })} style={{ flex: "1 1 90px", minHeight: 40, borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--accent-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>معاينة ٣٩٠</button>
-                    <button type="button" onClick={() => setPreview({ id: template.id, width: 1440 })} style={{ flex: "1 1 90px", minHeight: 40, borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--accent-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>معاينة ١٤٤٠</button>
-                    <button type="button" onClick={() => void applyTemplate(template)} disabled={applying !== null} style={{ flex: "1 1 110px", minHeight: 40, borderRadius: 8, border: "none", background: "var(--accent-text)", color: "var(--surface-card)", fontWeight: 800, fontSize: 13, cursor: applying ? "default" : "pointer", opacity: applying && applying !== template.id ? 0.6 : 1 }}>{applying === template.id ? "بيتطبق…" : "طبّق القالب"}</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
         {state === "ready" ? (
           <section style={{ background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
@@ -504,48 +420,6 @@ export default function ThemesPage() {
         ) : null}
       </div>
 
-      {/* A real preview: the same renderer the published page uses, at the width she picked. */}
-      {preview ? (() => {
-        const template = templates.find((entry) => entry.id === preview.id);
-        if (!template) return null;
-        const height = preview.width === 390 ? 720 : 900;
-        const chip = (active: boolean) => ({
-          minHeight: 36,
-          padding: "0 12px",
-          borderRadius: 8,
-          border: `1px solid ${active ? "var(--accent-text)" : "var(--border-default)"}`,
-          background: active ? "var(--accent-text)" : "var(--surface-card)",
-          color: active ? "var(--surface-card)" : "var(--accent-text)",
-          fontWeight: 700,
-          fontSize: 13,
-          cursor: "pointer",
-          textDecoration: "none",
-          display: "inline-flex",
-          alignItems: "center",
-        }) as const;
-        return (
-          <div role="dialog" aria-label={`معاينة ${template.name}`} style={{ position: "fixed", inset: 0, background: "rgba(9,13,18,.6)", zIndex: 90, display: "grid", placeItems: "center", padding: 12 }}>
-            <div style={{ background: "var(--surface-card)", borderRadius: 14, width: "min(1520px, 100%)", maxHeight: "94vh", display: "grid", gap: 10, padding: 12, overflow: "auto", minWidth: 0 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 14, color: "var(--text-primary)" }}>{template.name}</strong>
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{`${template.niche} · المرجع: ${template.doc.reference}`}</span>
-                <div style={{ marginInlineStart: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {[390, 1440].map((w) => (
-                    <button key={w} type="button" onClick={() => setPreview({ id: template.id, width: w })} style={chip(preview.width === w)}>
-                      {w === 390 ? "٣٩٠" : "١٤٤٠"}
-                    </button>
-                  ))}
-                  <a href={templateUrl(template)} target="_blank" rel="noopener" style={chip(false)}>افتحي في تاب ↗</a>
-                  <button type="button" onClick={() => setPreview(null)} style={chip(false)}>إغلاق</button>
-                </div>
-              </div>
-              <div style={{ overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: 10, background: "var(--surface-card)" }}>
-                <iframe title={`معاينة ${template.name}`} src={templateUrl(template)} style={{ width: preview.width, height, border: 0, display: "block", margin: "0 auto" }} />
-              </div>
-            </div>
-          </div>
-        );
-      })() : null}
     </Shell>
   );
 }
