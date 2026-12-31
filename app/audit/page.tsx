@@ -108,19 +108,31 @@ function Audit() {
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
 
+  // Pages, not «آخر ١٠٠». The screen said «١٠٠ سطر · آخر ١٠٠» over a log that only grows: the merchant
+  // could not reach anything older, and the number on the badge was the page size, not the log.
+  // `range` is the read: one page of rows per request, and the count comes back with it, so nothing here
+  // ever asks the database for ten thousand rows in one answer.
+  const PAGE = 50;
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState<number | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase()
+    const from = page * PAGE;
+    const { data, error, count } = await supabase()
       .from("audit_log")
-      .select("id,action,entity,entity_id,before,after,at")
+      .select("id,action,entity,entity_id,before,after,at", { count: "exact" })
       .order("at", { ascending: false })
-      .limit(100);
+      .range(from, from + PAGE - 1);
     if (error) setError(humanError(error));
+    else setError(null);
     setRows((data ?? []) as AuditRow[]);
+    if (typeof count === "number") setTotal(count);
     setLoading(false);
-  }, []);
+  }, [page]);
 
   useEffect(() => { load(); }, [load]);
+  const pages = total === null ? null : Math.max(1, Math.ceil(total / PAGE));
 
   const opened = rows.find((row) => row.id === openId) ?? null;
   const tableRows: Array<Omit<AuditRow, "id"> & { id: string }> = rows.map((row) => ({ ...row, id: String(row.id) }));
@@ -133,8 +145,21 @@ function Audit() {
         description="السجل للإضافة بس — مفيش تعديل ولا حذف عليه (trigger في القاعدة بيرفض الاتنين). كل سطر بيوري مين عمل إيه، والقيم قبل وبعد."
         actions={
           <>
-            <Badge tone="neutral">{toArabicDigits(String(rows.length))} سطر · آخر 100</Badge>
+            <Badge tone="neutral">
+              {total === null
+                ? `${toArabicDigits(String(rows.length))} سطر في الصفحة`
+                : `${toArabicDigits(String(total))} سطر · صفحة ${toArabicDigits(String(page + 1))} من ${toArabicDigits(String(pages ?? 1))}`}
+            </Badge>
             <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
+            <Button kind="secondary" size="sm" disabled={loading || page === 0} onClick={() => setPage((at) => Math.max(0, at - 1))}>الأحدث</Button>
+            <Button
+              kind="secondary"
+              size="sm"
+              disabled={loading || pages === null || page + 1 >= pages}
+              onClick={() => setPage((at) => (pages !== null && at + 1 < pages ? at + 1 : at))}
+            >
+              الأقدم
+            </Button>
           </>
         }
       />
