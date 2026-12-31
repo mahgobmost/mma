@@ -281,7 +281,31 @@ export function cleanText(text: string, dropped: Set<string>): string {
 
 // A field the store does not state arrives as null. Escaping it as empty keeps the page standing
 // instead of taking the whole render down on a `.replace` of null.
-const esc = (t: string | null | undefined): string => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (t: string | null | undefined): string =>
+  String(t ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    // The single quote is what the analytics ids sit between: `fbq('init','…')`. An id that closes the
+    // quote is a script in the merchant's page, running in every customer's browser.
+    .replace(/'/g, "&#39;");
+/**
+ * An analytics id, only when it is the shape that provider issues.
+ *
+ * The ids are written inside a `<script>` between single quotes. Escaping the quote is the first line of
+ * defence; this is the second, and the one that stops an id from being a script at all. A page whose id
+ * is not the provider's shape renders without that provider rather than with a hole in it.
+ */
+const GA4 = /^G-[A-Z0-9]{4,20}$/i;
+const analyticsId = (value: string | null | undefined, pattern: RegExp): string => {
+  const id = String(value ?? "").trim();
+  return pattern.test(id) ? id : "";
+};
+const metaId = (value: string | null | undefined): string => analyticsId(value, /^\d{15,16}$/);
+const tiktokId = (value: string | null | undefined): string => analyticsId(value, /^[A-Z0-9]{20}$/);
+const ga4Id = (value: string | null | undefined): string => analyticsId(value, GA4);
+
 // An unknown price prints as nothing. The merchant's rule is that a number without a source is not
 // published, and a landing that says «null ج.م» is worse than one that says nothing.
 // The currency is the store's own word for its money, printed exactly as the store sends it. A store
@@ -1287,9 +1311,9 @@ ${typeCss}
 ${cssForElementStyles(o.elementStyles ?? {})}
 ${customCssBlock(o.customCss, o.sectionCss)}
 </style>
-${o.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(o.metaPixelId)}');fbq('track','PageView');</script>` : ""}
-${o.tiktokPixelId ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(o.tiktokPixelId)}');ttq.page();}(window,document,'ttq');</script>` : ""}
-${o.ga4Id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(o.ga4Id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(o.ga4Id)}');</script>` : ""}
+${metaId(o.metaPixelId) ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(metaId(o.metaPixelId))}');fbq('track','PageView');</script>` : ""}
+${tiktokId(o.tiktokPixelId) ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(tiktokId(o.tiktokPixelId))}');ttq.page();}(window,document,'ttq');</script>` : ""}
+${ga4Id(o.ga4Id) ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(ga4Id(o.ga4Id))}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(ga4Id(o.ga4Id))}');</script>` : ""}
 </head><body>
 ${(() => {
   const lines = trust.slice(0, 3);

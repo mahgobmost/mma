@@ -1,6 +1,7 @@
 // Publishing from the editor: the same words and facts, the options the merchant picked, and the
 // gates standing in front of the public link. A page that fails a gate is not published at all.
 import { NextResponse } from "next/server";
+import { isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -99,6 +100,25 @@ export async function POST(request: Request) {
   if ("theme" in supplied && !["a", "b", "c"].includes(String(supplied.theme))) delete supplied.theme;
   if ("themeOverrides" in supplied && (typeof supplied.themeOverrides !== "object" || supplied.themeOverrides === null || Array.isArray(supplied.themeOverrides))) {
     delete supplied.themeOverrides;
+  }
+
+  // An analytics id is written into the published page between single quotes, inside a `<script>`. The
+  // renderer refuses one that is not its provider's shape; refusing it here names the field the merchant
+  // has to fix, instead of publishing a page that silently lost the pixel she typed.
+  const pixelProblem = (() => {
+    const meta = supplied.metaPixelId;
+    if (typeof meta === "string" && meta.trim() && !isValidMetaPixel(meta)) return { field: "metaPixelId", value: meta, reason: "15 أو 16 رقم — الأرقام اللي في إعدادات إعلانات ميتا" };
+    const tiktok = supplied.tiktokPixelId;
+    if (typeof tiktok === "string" && tiktok.trim() && !isValidTikTokPixel(tiktok)) return { field: "tiktokPixelId", value: tiktok, reason: "20 حرف/رقم إنجليزي كبير" };
+    const ga4 = supplied.ga4Id;
+    if (typeof ga4 === "string" && ga4.trim() && !/^G-[A-Z0-9]{4,20}$/i.test(ga4.trim())) return { field: "ga4Id", value: ga4, reason: "معرّف GA4 زي G-XXXXXXX" };
+    return null;
+  })();
+  if (pixelProblem) {
+    return NextResponse.json(
+      { ok: false, code: "bad_pixel", message: `${pixelProblem.field}: «${String(pixelProblem.value).slice(0, 40)}» مش مقبول — ${pixelProblem.reason}.`, field: pixelProblem.field, value: pixelProblem.value, reason: pixelProblem.reason },
+      { status: 400 },
+    );
   }
 
   // The activity preset supplies defaults; anything the merchant set herself wins over it.

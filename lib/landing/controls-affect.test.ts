@@ -93,6 +93,12 @@ const PRECONDITION: Record<string, Record<string, string | number | boolean | st
 // only thing wrong is the probe.
 const VALUE_ALTERNATIVE: Record<string, string> = {
   offerEndsAt: "2027-02-10T21:00:00.000Z",
+  // The three analytics ids are written into a `<script>` between single quotes, so the page only takes
+  // one that is its provider's shape: a probe value of « زيادة» is refused, and refusing it is the
+  // point. These alternatives are real ids, and they move the page.
+  metaPixelId: "1234567890123456",
+  tiktokPixelId: "ABCDEF12345678901234",
+  ga4Id: "G-ABCD1234",
 };
 
 // Controls whose precondition is the absence of something: the page is rendered without it.

@@ -1,6 +1,7 @@
 // The editor's live preview: the same page the publisher would build, rendered from a stored
 // page's own facts and words with a different set of options, and never stored.
 import { NextResponse } from "next/server";
+import { isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -14,6 +15,18 @@ import { settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { FIELDS, TYPE_ELEMENTS } from "../../../../lib/landing/schema";
 import { productFromRow, type StoreProduct, type StoreProductRow } from "../../../../lib/landing/store-products";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
+
+
+/** The id when it is the provider's shape, and nothing at all when it is not. */
+function cleanPixel(kind: "meta" | "tiktok", value: string | null): string {
+  const id = String(value ?? "").trim();
+  return kind === "meta" ? (isValidMetaPixel(id) ? id : "") : isValidTikTokPixel(id) ? id : "";
+}
+
+function cleanGa4(value: string | null): string {
+  const id = String(value ?? "").trim();
+  return /^G-[A-Z0-9]{4,20}$/i.test(id) ? id : "";
+}
 
 export const dynamic = "force-dynamic";
 
@@ -140,9 +153,12 @@ export function optionsFromParams(params: URLSearchParams): Partial<RenderOption
     showCountdown: bool("showCountdown", true),
     showStock: bool("showStock", true),
     offerEndsAt: params.get("offerEndsAt") ?? "",
-    metaPixelId: params.get("metaPixelId") ?? "",
-    tiktokPixelId: params.get("tiktokPixelId") ?? "",
-    ga4Id: params.get("ga4Id") ?? "",
+    // The preview takes these from the URL, and the renderer drops an id that is not its provider's shape.
+    // Cleaning them here too means the id never reaches the page as text at all — a query string is the
+    // easiest place to put a script into a page someone else is looking at.
+    metaPixelId: cleanPixel("meta", params.get("metaPixelId")),
+    tiktokPixelId: cleanPixel("tiktok", params.get("tiktokPixelId")),
+    ga4Id: cleanGa4(params.get("ga4Id")),
     // Wave one of the imported settings travels the same way, so the preview matches publish.
     lineColor: params.get("lineColor") ?? undefined,
     panelColor: params.get("panelColor") ?? undefined,
