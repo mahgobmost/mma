@@ -1,0 +1,232 @@
+// تقرير المبيعات — الأرقام من صفوف الأوردرات نفسها، في الخادم.
+//
+// الحساب هنا وليس في المتصفح لأن الجدول بيقف عند ألف صف في النداء الواحد: تقرير شهر زحمة لو اتحسب على
+// أول ألف أوردر بيطلع رقمًا أقل من الحقيقة ومحدش هيعرف. الخادم بيكمّل الصفحات لحد ما الصفوف تخلص (بسقف
+// مكتوب: لو اتخطّى، الرد بيقول `capped` والشاشة بتقول إن الرقم مش كامل بدل ما تدّعي الدقة).
+//
+// «المبيعات» هنا = إجمالي الأوردرات اللي لسه محسوبة: الأوردرات الملغية والمرتجعة مش مبيعات، وبتتحسب لوحدها
+// عشان الشاشة تقول نسبة الإلغاء. مفيش رقم بيتحسب مرتين ومفيش يوم فاضي بيتحسب صفر.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
+
+export const dynamic = "force-dynamic";
+
+const PAGE = 1000;
+const MAX_PAGES = 20;
+/** A parcel that came back or was called off is not a sale. Everything else counts. */
+const LOST = new Set(["cancelled", "shipment_returned", "returned"]);
+
+type Row = {
+  id: string;
+  order_no: number | null;
+  name: string | null;
+  phone: string | null;
+  governorate: string | null;
+  status: string;
+  payment_status: string | null;
+  total: number | null;
+  shipping: number | null;
+  created_at: string;
+  campaign_source: string | null;
+  source: string | null;
+  /** The product the order was for, when the row names one. Older rows do not. */
+  product_id?: string | null;
+};
+
+type Bucket = { key: string; label: string; orders: number; revenue: number };
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+/** `YYYY-MM-DD` from a query, as the start of that day in the shop's own clock. */
+function dayStart(raw: string | null): Date | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const at = new Date(`${raw}T00:00:00`);
+  return Number.isFinite(at.getTime()) ? at : null;
+}
+
+function addDays(at: Date, days: number): Date {
+  const next = new Date(at.getTime());
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function dayKey(iso: string): string {
+  const at = new Date(iso);
+  const month = String(at.getMonth() + 1).padStart(2, "0");
+  const day = String(at.getDate()).padStart(2, "0");
+  return `${at.getFullYear()}-${month}-${day}`;
+}
+
+function bump(map: Map<string, Bucket>, key: string, label: string, revenue: number) {
+  const found = map.get(key) ?? { key, label, orders: 0, revenue: 0 };
+  found.orders += 1;
+  found.revenue += revenue;
+  map.set(key, found);
+}
+
+function csvCell(value: string | number | null): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export async function GET(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  const url = new URL(request.url);
+  const from = dayStart(url.searchParams.get("from"));
+  const toRaw = dayStart(url.searchParams.get("to"));
+  if (!from || !toRaw) return fail(400, "missing_range", "التقرير محتاج تاريخ بداية وتاريخ نهاية.");
+  // The end date is the last day the merchant wants, so the window stops at the start of the day after it.
+  const until = addDays(toRaw, 1);
+  if (until <= from) return fail(400, "bad_range", "تاريخ النهاية قبل تاريخ البداية.");
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  // The order now names the product it was for, which is what lets this report split by product. The
+  // column may not be there yet on a database that has not run the latest migration: probe once and read
+  // what exists, instead of failing the whole report on a missing column.
+  const base = "id,order_no,name,phone,governorate,status,payment_status,total,shipping,created_at,campaign_source,source";
+  const probe = await sb.from("landing_orders").select("product_id").limit(1);
+  const orderColumns = probe.error ? base : `${base},product_id`;
+
+  const rows: Row[] = [];
+  let capped = false;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("landing_orders")
+      .select(orderColumns)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString())
+      .order("created_at", { ascending: true })
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) return fail(400, "read_failed", read.error.message);
+    const batch = (read.data ?? []) as unknown as Row[];
+    rows.push(...batch);
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+
+  if (url.searchParams.get("format") === "csv") {
+    const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "الإجمالي", "الشحن", "المصدر"];
+    const lines = [header.join(",")];
+    for (const row of rows) {
+      lines.push(
+        [
+          dayKey(row.created_at),
+          row.order_no ?? "",
+          row.name ?? "",
+          row.phone ?? "",
+          row.governorate ?? "",
+          orderStateOf(row.status).label,
+          paymentStateOf(row.payment_status).label,
+          row.total ?? "",
+          row.shipping ?? "",
+          row.campaign_source ?? row.source ?? "",
+        ]
+          .map(csvCell)
+          .join(","),
+      );
+    }
+    // The BOM is what makes Excel open Arabic as Arabic instead of mojibake.
+    return new NextResponse(`\uFEFF${lines.join("\n")}`, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="sales-${dayKey(from.toISOString())}.csv"`,
+      },
+    });
+  }
+
+  const days = new Map<string, Bucket>();
+  const governorates = new Map<string, Bucket>();
+  const statuses = new Map<string, Bucket>();
+  const payments = new Map<string, Bucket>();
+  const sources = new Map<string, Bucket>();
+  const products = new Map<string, Bucket>();
+
+  let counted = 0;
+  let revenue = 0;
+  let shipping = 0;
+  let lost = 0;
+  let deliveredRevenue = 0;
+
+  for (const row of rows) {
+    const amount = row.total === null ? 0 : Number(row.total);
+    const state = normalizeOrderState(row.status);
+    const isLost = LOST.has(state);
+    const payment = paymentStateOf(row.payment_status);
+
+    // The status and payment tables list every order, cancellations included — that is the point of them.
+    // The day, governorate and source tables count sales, so a cancelled order is not an order there: the
+    // count and the money in the same row have to be about the same orders.
+    bump(statuses, state, orderStateOf(row.status).label, isLost ? 0 : amount);
+    bump(payments, payment.key, payment.label, isLost ? 0 : amount);
+    if (!isLost) {
+      bump(days, dayKey(row.created_at), dayKey(row.created_at), amount);
+      bump(governorates, row.governorate ?? "", row.governorate || "مش مسجّل", amount);
+      const source = row.campaign_source?.trim() || "من غير حملة";
+      bump(sources, source, source, amount);
+      // An order that names no product is counted under its own row, not dropped: a report that hides
+      // rows it cannot attribute reads as complete when it is not.
+      bump(products, row.product_id ?? "", row.product_id ? "" : "أوردر من غير منتج", amount);
+    }
+
+    if (isLost) {
+      lost += 1;
+      continue;
+    }
+    counted += 1;
+    revenue += amount;
+    shipping += row.shipping === null ? 0 : Number(row.shipping);
+    if (state === "delivered") deliveredRevenue += amount;
+  }
+
+  // The names for the products those orders point at, so the screen says «سيرم فيتامين سي» and not an id.
+  const productIds = [...products.keys()].filter(Boolean);
+  if (productIds.length) {
+    const names = await sb.from("store_products").select("id,name").in("id", productIds);
+    for (const found of (names.data ?? []) as Array<{ id: string; name: string }>) {
+      const bucket = products.get(found.id);
+      if (bucket) bucket.label = found.name;
+    }
+  }
+
+  const byKey = (map: Map<string, Bucket>) => [...map.values()].sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
+  const dayList = [...days.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+
+  return NextResponse.json({
+    ok: true,
+    from: dayKey(from.toISOString()),
+    to: dayKey(toRaw.toISOString()),
+    scanned: rows.length,
+    capped,
+    totals: {
+      orders: rows.length,
+      counted,
+      lost,
+      // A rate over nothing is not zero percent — it is nothing, and the screen says so.
+      lostRate: rows.length ? lost / rows.length : null,
+      revenue,
+      // An average of no orders has no value either.
+      average: counted ? revenue / counted : null,
+      shipping,
+      deliveredRevenue,
+    },
+    days: dayList,
+    governorates: byKey(governorates),
+    statuses: [...statuses.values()].sort((a, b) => b.orders - a.orders),
+    payments: [...payments.values()].sort((a, b) => b.orders - a.orders),
+    sources: byKey(sources).slice(0, 12),
+    products: byKey(products).slice(0, 20),
+  });
+}

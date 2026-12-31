@@ -1,0 +1,303 @@
+"use client";
+// «تقارير المبيعات» — الفترة في الرابط، والحساب في الخادم.
+//
+// كل رقم على الشاشة جاي من `/api/reports/sales`: نفس المصدر للجدول وللـCSV، فالتقرير اللي بيتنزّل هو
+// التقرير اللي على الشاشة. الفترة بتتقرا من الـURL (من/إلى) عشان «مبيعات آخر 30 يوم» يبقى لينك يتبعت،
+// والأرقام لاتينية بفواصل زي باقي الشاشات. اليوم اللي مفيش فيه أوردرات مش بيتحسب صفر — مش موجود خالص.
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AuthGuard } from "@/components/auth-guard";
+import { Shell } from "@/components/shell";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, Table } from "@/components/ui/kit";
+import { supabase } from "@/lib/supabase";
+import { money } from "@/lib/orders/status";
+import { humanError } from "@/lib/ui/error-text";
+
+type Bucket = { key: string; label: string; orders: number; revenue: number };
+type Totals = {
+  orders: number;
+  counted: number;
+  lost: number;
+  lostRate: number | null;
+  revenue: number;
+  average: number | null;
+  shipping: number;
+  deliveredRevenue: number;
+};
+type Report = {
+  ok: boolean;
+  from: string;
+  to: string;
+  scanned: number;
+  capped: boolean;
+  totals: Totals;
+  days: Bucket[];
+  governorates: Bucket[];
+  statuses: Bucket[];
+  payments: Bucket[];
+  sources: Bucket[];
+  products: Bucket[];
+  message?: string;
+};
+
+const NOT_RECORDED = "مفيش";
+
+function isoDay(at: Date): string {
+  const month = String(at.getMonth() + 1).padStart(2, "0");
+  const day = String(at.getDate()).padStart(2, "0");
+  return `${at.getFullYear()}-${month}-${day}`;
+}
+
+function daysAgo(days: number): string {
+  const at = new Date();
+  at.setDate(at.getDate() - days);
+  return isoDay(at);
+}
+
+/** `2026-12-31` as the desk reads a date: 31 ديسمبر 2026. */
+function readDay(key: string): string {
+  const at = new Date(`${key}T00:00:00`);
+  if (!Number.isFinite(at.getTime())) return key;
+  return at.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function percent(rate: number | null): string {
+  if (rate === null) return NOT_RECORDED;
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
+function ReportView() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const today = isoDay(new Date());
+  const from = params.get("from") ?? daysAgo(29);
+  const to = params.get("to") ?? today;
+
+  const [report, setReport] = useState<Report | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const setRange = (nextFrom: string, nextTo: string) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("from", nextFrom);
+    next.set("to", nextTo);
+    router.replace(`/reports/sales/?${next.toString()}`, { scroll: false });
+  };
+
+  const token = useCallback(async () => {
+    const session = await supabase().auth.getSession();
+    return session.data.session?.access_token ?? "";
+  }, []);
+
+  const load = useCallback(async () => {
+    setState("loading");
+    setError(null);
+    const access = await token();
+    if (!access) {
+      setError("الجلسة انتهت — سجّلي دخول تاني.");
+      setState("error");
+      return;
+    }
+    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+      headers: { Authorization: `Bearer ${access}` },
+    });
+    const data = (await response.json()) as Report;
+    if (!response.ok || data.ok !== true) {
+      setError(data.message ?? humanError(null));
+      setState("error");
+      return;
+    }
+    setReport(data);
+    setState("ready");
+  }, [from, to, token]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const download = async () => {
+    setDownloading(true);
+    const access = await token();
+    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&format=csv`, {
+      headers: { Authorization: `Bearer ${access}` },
+    });
+    if (!response.ok) {
+      setError("تنزيل الملف فشل — جرّبي تاني.");
+      setDownloading(false);
+      return;
+    }
+    const blob = await response.blob();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `sales-${from}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setDownloading(false);
+  };
+
+  const totals = report?.totals ?? null;
+  const empty = state === "ready" && (report?.scanned ?? 0) === 0;
+
+  const dayRows = (report?.days ?? []).map((bucket) => ({ ...bucket, id: bucket.key }));
+  const govRows = (report?.governorates ?? []).map((bucket) => ({ ...bucket, id: bucket.key || "none" }));
+  const statusRows = (report?.statuses ?? []).map((bucket) => ({ ...bucket, id: bucket.key }));
+  const paymentRows = (report?.payments ?? []).map((bucket) => ({ ...bucket, id: bucket.key }));
+  const sourceRows = (report?.sources ?? []).map((bucket) => ({ ...bucket, id: bucket.key }));
+  const productRows = (report?.products ?? []).map((bucket) => ({ ...bucket, id: bucket.key || "none" }));
+
+  return (
+    <Shell title="تقارير المبيعات">
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+        <PageHeader
+          title="تقارير المبيعات"
+          description="اختاري الفترة، والأرقام بتتحسب من الأوردرات اللي في الفترة دي. المبيعات = الأوردرات اللي لسه محسوبة، من غير الملغية والمرتجعة."
+          actions={
+            <Button kind="secondary" loading={downloading} onClick={() => void download()} disabled={state !== "ready" || empty}>
+              نزّل CSV
+            </Button>
+          }
+        />
+
+        <Card title="الفترة">
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))" }}>
+            <Input label="من" type="date" value={from} onChange={(next) => setRange(next, to)} />
+            <Input label="إلى" type="date" value={to} onChange={(next) => setRange(from, next)} />
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(6), today)}>آخر 7 أيام</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(29), today)}>آخر 30 يوم</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر 90 يوم</Button>
+            <Button kind="tertiary" size="sm" onClick={() => setRange(`${new Date().getFullYear()}-01-01`, today)}>من أول السنة</Button>
+          </div>
+        </Card>
+
+        {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
+        {report?.capped ? (
+          <Banner tone="warning" title="الرقم مش كامل">
+            الأوردرات في الفترة دي أكتر من اللي التقرير بيقدر يقراه في مرة واحدة ({report.scanned} أوردر). قصّري الفترة عشان الأرقام تبقى كاملة.
+          </Banner>
+        ) : null}
+
+        {state === "loading" ? (
+          <Card title="بنحسب">
+            <div style={{ display: "grid", gap: 10 }}>
+              <Skeleton height={16} width="40%" />
+              <Skeleton />
+              <Skeleton width="70%" />
+            </div>
+          </Card>
+        ) : null}
+
+        {empty ? (
+          <Card>
+            <EmptyState
+              art="orders"
+              title="مفيش أوردرات في الفترة دي"
+              description="مفيش أوردر اتسجل بين التاريخين دول. وسّعي الفترة أو غيّري تاريخ البداية."
+            />
+          </Card>
+        ) : null}
+
+        {state === "ready" && report && totals && !empty ? (
+          <>
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
+              <Card title="المبيعات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.revenue)}</div></Card>
+              <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
+              <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
+              <Card title="الشحن المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.shipping)}</div></Card>
+              <Card title="اتسلّم فعلاً"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.deliveredRevenue)}</div></Card>
+              <Card title="ملغية ومرتجعة">
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <span style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.lost.toLocaleString("en-US")}</span>
+                  <Badge tone={totals.lostRate && totals.lostRate > 0.15 ? "warning" : "neutral"}>{percent(totals.lostRate)}</Badge>
+                </div>
+              </Card>
+            </div>
+
+            <Card title="باليوم" description={`${readDay(report.from)} — ${readDay(report.to)}`}>
+              <Table
+                columns={[
+                  { key: "day", label: "اليوم", render: (row: Bucket & { id: string }) => readDay(row.key) },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
+                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                ]}
+                rows={dayRows}
+                empty={<EmptyState art="orders" title="مفيش أيام" description="مفيش أوردرات في الفترة دي." />}
+              />
+            </Card>
+
+            <Card title="بالمحافظة">
+              <Table
+                columns={[
+                  { key: "gov", label: "المحافظة", render: (row: Bucket & { id: string }) => row.label },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
+                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                ]}
+                rows={govRows}
+                empty={<EmptyState art="orders" title="مفيش محافظات" description="مفيش أوردرات في الفترة دي." />}
+              />
+            </Card>
+
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" }}>
+              <Card title="بالحالة">
+                <Table
+                  columns={[
+                    { key: "label", label: "الحالة", render: (row: Bucket & { id: string }) => row.label },
+                    { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
+                  ]}
+                  rows={statusRows}
+                  empty={<EmptyState art="orders" title="مفيش حالات" description="مفيش أوردرات في الفترة دي." />}
+                />
+              </Card>
+              <Card title="بالدفع">
+                <Table
+                  columns={[
+                    { key: "label", label: "الدفع", render: (row: Bucket & { id: string }) => row.label },
+                    { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
+                  ]}
+                  rows={paymentRows}
+                  empty={<EmptyState art="orders" title="مفيش مدفوعات" description="مفيش أوردرات في الفترة دي." />}
+                />
+              </Card>
+            </div>
+
+            <Card title="بالمُنتَج" description="أعلى 20 منتج بالمبيعات. الأوردر اللي مش مربوط بمنتج ليه صف لوحده.">
+              <Table
+                columns={[
+                  { key: "product", label: "المنتج", render: (row: Bucket & { id: string }) => row.label },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
+                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                ]}
+                rows={productRows}
+                empty={<EmptyState art="orders" title="مفيش منتجات" description="مفيش أوردرات في الفترة دي." />}
+              />
+            </Card>
+
+            <Card title="بالمصدر" description="أعلى 12 مصدر بالأوردرات المحسوبة.">
+              <Table
+                columns={[
+                  { key: "source", label: "المصدر", render: (row: Bucket & { id: string }) => row.label },
+                  { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
+                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                ]}
+                rows={sourceRows}
+                empty={<EmptyState art="orders" title="مفيش مصادر" description="مفيش أوردرات في الفترة دي." />}
+              />
+            </Card>
+          </>
+        ) : null}
+      </div>
+    </Shell>
+  );
+}
+
+export default function Page() {
+  return (
+    <AuthGuard>
+      <Suspense fallback={<div style={{ height: 200 }} />}>
+        <ReportView />
+      </Suspense>
+    </AuthGuard>
+  );
+}

@@ -1,0 +1,266 @@
+// تقرير المخزون — الرصيد اللي عند التاجر دلوقتي، والحركة اللي حصلت في الفترة.
+//
+// حاجتين مختلفتين وبيتخلطوا: الرصيد (كام قطعة عندي الآن) والحركة (كام قطعة دخلت وخرجت في الفترة). الرصيد
+// بيتقري من المنتجات والاختيارات، والحركة من `stock_movements`. الحساب في الخادم عشان الجداول بتقف عند
+// ألف صف في النداء، والتقرير اللي بيتحسب على أول ألف حركة بيطلع رقم أقل من الحقيقة.
+//
+// «غير متتبَّع» مش صفر: منتج مالوش كمية مسجّلة بيتقال عليه كده وبيتستبعد من الإجماليات، بدل ما يتحسب صفر
+// ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
+// بصفر.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+
+export const dynamic = "force-dynamic";
+
+const PAGE = 500;
+const MAX_PAGES = 40;
+const MOVE_PAGE = 1000;
+const MOVE_MAX_PAGES = 20;
+
+const REASON_LABEL: Record<string, string> = {
+  order: "بيع",
+  restock: "توريد",
+  adjust: "جرد/تعديل",
+  return: "مرتجع",
+  cancel: "إلغاء أوردر",
+  oversold: "بيع زيادة عن المتاح",
+};
+
+type Variant = { id: string; product_id: string; label: string; stock: number | null; cost: number | null };
+type Product = { id: string; name: string; stock: number | null; cost: number | null; low_stock_at: number | null; active: boolean };
+type Move = { variant_id: string | null; product_id?: string | null; delta: number; reason: string };
+
+type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
+type ProductMove = { key: string; label: string; inQty: number; outQty: number };
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+function dayStart(raw: string | null): Date | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const at = new Date(`${raw}T00:00:00`);
+  return Number.isFinite(at.getTime()) ? at : null;
+}
+
+function addDays(at: Date, days: number): Date {
+  const next = new Date(at.getTime());
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function dayKey(at: Date): string {
+  const month = String(at.getMonth() + 1).padStart(2, "0");
+  const day = String(at.getDate()).padStart(2, "0");
+  return `${at.getFullYear()}-${month}-${day}`;
+}
+
+function csvCell(value: string | number | null): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export async function GET(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  const url = new URL(request.url);
+  const from = dayStart(url.searchParams.get("from"));
+  const toRaw = dayStart(url.searchParams.get("to"));
+  if (!from || !toRaw) return fail(400, "missing_range", "التقرير محتاج تاريخ بداية وتاريخ نهاية.");
+  const until = addDays(toRaw, 1);
+  if (until <= from) return fail(400, "bad_range", "تاريخ النهاية قبل تاريخ البداية.");
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const products: Product[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("store_products")
+      .select("id,name,stock,cost,low_stock_at,active")
+      .order("name")
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) return fail(400, "products_read_failed", read.error.message);
+    const batch = (read.data ?? []) as Product[];
+    products.push(...batch);
+    if (batch.length < PAGE) break;
+  }
+
+  const variants: Variant[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("store_variants")
+      .select("id,product_id,label,stock,cost")
+      .order("position")
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) return fail(400, "variants_read_failed", read.error.message);
+    const batch = (read.data ?? []) as Variant[];
+    variants.push(...batch);
+    if (batch.length < PAGE) break;
+  }
+
+  // A movement now names its product as well as its option, so a product with no options can move stock
+  // too. The column may not exist yet on a database that has not run the latest migration: probe once and
+  // read what is there, instead of failing the whole report on a missing column.
+  const probe = await sb.from("stock_movements").select("product_id,variant_id").limit(1);
+  const moveColumns = probe.error ? "variant_id,delta,reason" : "product_id,variant_id,delta,reason";
+
+  const moves: Move[] = [];
+  let capped = false;
+  for (let page = 0; page < MOVE_MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("stock_movements")
+      .select(moveColumns)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString())
+      .order("created_at", { ascending: true })
+      .range(page * MOVE_PAGE, page * MOVE_PAGE + MOVE_PAGE - 1);
+    if (read.error) return fail(400, "moves_read_failed", read.error.message);
+    const batch = (read.data ?? []) as unknown as Move[];
+    moves.push(...batch);
+    if (batch.length < MOVE_PAGE) break;
+    if (page === MOVE_MAX_PAGES - 1) capped = true;
+  }
+
+  const productOf = new Map(products.map((product) => [product.id, product]));
+  const variantOf = new Map(variants.map((variant) => [variant.id, variant]));
+  const optionsOf = new Map<string, Variant[]>();
+  for (const variant of variants) {
+    const list = optionsOf.get(variant.product_id) ?? [];
+    list.push(variant);
+    optionsOf.set(variant.product_id, list);
+  }
+
+  // The stock the desk would count if it walked the shelf now: the options' sum when the product has
+  // options, the product's own number otherwise. Null means the shop does not track it at all.
+  const shelf = new Map<string, { total: number | null; value: number | null; missingCost: boolean; threshold: number }>();
+  for (const product of products) {
+    const options = optionsOf.get(product.id) ?? [];
+    const tracked = options.length ? options.every((option) => option.stock !== null) : product.stock !== null;
+    const total = !tracked ? null : options.length ? options.reduce((sum, option) => sum + (option.stock ?? 0), 0) : product.stock ?? 0;
+    let value: number | null = null;
+    let missingCost = false;
+    if (total !== null) {
+      if (options.length) {
+        value = 0;
+        for (const option of options) {
+          const cost = option.cost ?? product.cost;
+          if (cost === null) {
+            missingCost = true;
+            value = null;
+            break;
+          }
+          value += (option.stock ?? 0) * Number(cost);
+        }
+      } else if (product.cost === null) {
+        missingCost = true;
+      } else {
+        value = total * Number(product.cost);
+      }
+    }
+    shelf.set(product.id, { total, value, missingCost, threshold: product.low_stock_at ?? 0 });
+  }
+
+  const reasons = new Map<string, Reason>();
+  const byProduct = new Map<string, ProductMove>();
+  for (const move of moves) {
+    const reasonKey = move.reason || "adjust";
+    const bucket = reasons.get(reasonKey) ?? { key: reasonKey, label: REASON_LABEL[reasonKey] ?? reasonKey, inQty: 0, outQty: 0, moves: 0 };
+    if (move.delta >= 0) bucket.inQty += move.delta;
+    else bucket.outQty += -move.delta;
+    bucket.moves += 1;
+    reasons.set(reasonKey, bucket);
+
+    // The product the movement belongs to: its own column first, the option's product otherwise. A
+    // movement that names neither is counted under its own row rather than being dropped silently.
+    const variant = move.variant_id ? variantOf.get(move.variant_id) : undefined;
+    const productId = move.product_id ?? variant?.product_id ?? "";
+    const name = productId ? productOf.get(productId)?.name ?? "منتج مش موجود" : "حركة مش مربوطة بصنف";
+    const row = byProduct.get(productId) ?? { key: productId || "unknown", label: name, inQty: 0, outQty: 0 };
+    if (move.delta >= 0) row.inQty += move.delta;
+    else row.outQty += -move.delta;
+    byProduct.set(productId, row);
+  }
+
+  const lowStock = products
+    .map((product) => {
+      const row = shelf.get(product.id);
+      return { key: product.id, label: product.name, total: row?.total ?? null, threshold: row?.threshold ?? 0 };
+    })
+    .filter((row) => row.total !== null && row.threshold > 0 && row.total <= row.threshold)
+    .sort((a, b) => (a.total ?? 0) - (b.total ?? 0));
+
+  const outOfStock = products
+    .map((product) => ({ key: product.id, label: product.name, total: shelf.get(product.id)?.total ?? null }))
+    .filter((row) => row.total === 0);
+
+  const tracked = [...shelf.values()].filter((row) => row.total !== null);
+  const pieces = tracked.reduce((sum, row) => sum + (row.total ?? 0), 0);
+  const value = tracked.some((row) => row.value !== null)
+    ? tracked.reduce((sum, row) => sum + (row.value ?? 0), 0)
+    : null;
+  const missingCost = tracked.filter((row) => row.missingCost).length;
+
+  if (url.searchParams.get("format") === "csv") {
+    const header = ["المنتج", "الاختيار", "الكمية", "التكلفة", "قيمة المخزون", "حد التنبيه"];
+    const lines = [header.join(",")];
+    for (const product of products) {
+      const options = optionsOf.get(product.id) ?? [];
+      const row = shelf.get(product.id);
+      if (!options.length) {
+        lines.push(
+          [product.name, "", row?.total ?? "", product.cost ?? "", row?.value ?? "", row?.threshold || ""]
+            .map(csvCell)
+            .join(","),
+        );
+        continue;
+      }
+      for (const option of options) {
+        const cost = option.cost ?? product.cost;
+        const optionValue = option.stock === null || cost === null ? "" : (option.stock * Number(cost)).toFixed(2);
+        lines.push(
+          [product.name, option.label, option.stock ?? "", cost ?? "", optionValue, row?.threshold || ""]
+            .map(csvCell)
+            .join(","),
+        );
+      }
+    }
+    return new NextResponse(`\uFEFF${lines.join("\n")}`, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="inventory-${dayKey(from)}.csv"`,
+      },
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    from: dayKey(from),
+    to: dayKey(toRaw),
+    capped,
+    totals: {
+      products: products.length,
+      tracked: tracked.length,
+      untracked: products.length - tracked.length,
+      pieces,
+      value,
+      missingCost,
+      low: lowStock.length,
+      out: outOfStock.length,
+      moves: moves.length,
+    },
+    reasons: [...reasons.values()].sort((a, b) => b.moves - a.moves),
+    byProduct: [...byProduct.values()]
+      .sort((a, b) => b.outQty + b.inQty - (a.outQty + a.inQty))
+      .slice(0, 20),
+    lowStock: lowStock.slice(0, 30),
+    outOfStock: outOfStock.slice(0, 30),
+  });
+}

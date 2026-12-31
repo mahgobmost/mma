@@ -37,7 +37,7 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
   "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
@@ -52,12 +52,14 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory"],
   "/settings": ["/settings", "/team", "/security"],
 };
 
 // The tab's word. Short, because six of them share one line on a 390 screen.
 export const PAGE_LABELS: Record<string, string> = {
+  "/reports/sales": "تقرير المبيعات",
+  "/reports/inventory": "تقرير المخزون",
   "/projects": "المشاريع",
   "/dashboard": "نظرة عامة",
   "/onboarding": "البداية",
