@@ -8,8 +8,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { orderTotal } from "../../../../lib/orders/shipping";
 import { egp } from "../../../../lib/store/money";
+import { orderAmount, recordedFee } from "@/lib/orders/amount";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,7 @@ type Row = {
   bundle: string | null;
   quantity: number | null;
   unit_price: number | null;
+  discount: number | null;
   workspace_id: string | null;
 };
 
@@ -65,20 +66,27 @@ export async function POST(request: Request) {
 
   const read = await sb
     .from("landing_orders")
-    .select("id,status,shipping,total,bundle,quantity,unit_price,workspace_id")
+    .select("id,status,shipping,total,bundle,quantity,unit_price,discount,workspace_id")
     .eq("id", orderId)
     .maybeSingle();
   if (read.error) return fail(400, "order_read_failed", read.error.message);
   const current = read.data as Row | null;
   if (!current) return fail(404, "order_not_found", `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.`);
 
-  // Shipping that was never recorded stays unrecorded: the total is the goods alone, and the note
-  // says so rather than adding a zero that reads as free delivery.
-  const shipping = current.shipping;
-  const total = orderTotal(unitPrice, quantity, shipping ?? 0);
+  // The total is rebuilt from its parts, not from the goods alone: a discount that was given and a cash
+  // fee that was charged are money the customer and the shop already agreed on, and recomputing without
+  // them changed the price of the order while the merchant was fixing a quantity.
+  const shipping = current.shipping; // null = the delivery was never recorded, which is not «free»
+  const discount = current.discount ?? 0;
 
   const wasQty = current.quantity ?? bundleQuantity(current.bundle);
   const wasUnit = current.unit_price;
+
+  // The fee has no column of its own — it lives inside the recorded total. `recordedFee` reads it back
+  // from the numbers the row carries instead of assuming zero, so a quantity change does not quietly
+  // refund the courier's cash fee.
+  const fee = recordedFee({ total: current.total === null ? null : Number(current.total), wasQuantity: wasQty, wasUnitPrice: wasUnit, shipping, discount });
+  const total = orderAmount({ unitPrice, quantity, shipping, discount, fee });
   const oldBundle = (current.bundle ?? "").trim();
   const product = oldBundle.replace(/\s*[×x]\s*\d+\s*$/u, "").trim();
   const bundle = product ? `${product} × ${quantity}` : `${quantity} عبوة`;
@@ -96,6 +104,8 @@ export async function POST(request: Request) {
   if (wasQty === null) changes.push(`الكمية اتسجلت ${quantity}`);
   else if (wasQty !== quantity) changes.push(`الكمية من ${wasQty} إلى ${quantity}`);
   if (shipping === null) changes.push("الشحن مش مسجّل، فالإجمالي من غير شحن");
+  if (discount > 0) changes.push(`الخصم المسجّل ${egp(discount)} فضل مطروح`);
+  if (fee > 0) changes.push(`رسوم التحصيل ${egp(fee)} فضلت محسوبة`);
   changes.push(`الإجمالي من ${current.total === null ? "مش مسجل" : egp(current.total)} إلى ${egp(total)}`);
 
   let tracking = true;
