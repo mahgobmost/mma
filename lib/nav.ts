@@ -136,15 +136,13 @@ export type NavGroup = { title: string; items: NavItem[]; advanced?: boolean };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    // The shape is the one a merchant already knows: Shopify's rail, plus the two screens EasyOrders
-    // and WooCommerce add to the same shelves. Every screen this app owns sits under exactly one of
-    // these twelve — nothing of ours floats as its own top-level item.
+    // Four platforms, one rail: Shopify is the backbone, and EasyOrders, WooCommerce and TakeTheme
+    // add only the shelves Shopify does not have. Every row here opens a screen that reads or writes
+    // a real table — a row that showed constants was removed, not hidden.
     title: "Home",
     items: [
       { href: "/dashboard", label: "Home" },
-      { href: "/decisions", label: "Decisions" },
       { href: "/approvals", label: "Approvals" },
-      { href: "/projects", label: "Projects" },
       { href: "/onboarding", label: "Setup guide" },
     ],
   },
@@ -152,9 +150,8 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Orders",
     items: [
       { href: "/orders", label: "All orders" },
-      { href: "/carts", label: "Abandoned checkouts" },
+      { href: "/carts", label: "Abandoned carts" },
       { href: "/cod", label: "Order confirmation" },
-      { href: "/queue", label: "Order statuses" },
       { href: "/customers", label: "Customers" },
     ],
   },
@@ -173,7 +170,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/landing", label: "Landing pages" },
       { href: "/store-pages", label: "Navigation" },
       { href: "/assets", label: "Files" },
-      { href: "/copy", label: "Copy" },
     ],
   },
   {
@@ -186,16 +182,13 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "Discounts",
-    items: [
-      { href: "/coupons", label: "Discounts" },
-    ],
+    items: [{ href: "/coupons", label: "Discounts" }],
   },
   {
     title: "Marketing",
     items: [
       { href: "/campaign", label: "Campaigns" },
       { href: "/distribution", label: "Automations" },
-      { href: "/ask", label: "Ask the brand" },
     ],
   },
   {
@@ -203,9 +196,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/report", label: "Reports" },
       { href: "/bi", label: "Live view" },
-      { href: "/kpi", label: "KPIs" },
       { href: "/ceo", label: "Owner view" },
-      { href: "/experiments", label: "Experiments" },
     ],
   },
   {
@@ -214,29 +205,12 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "Apps",
-    items: [
-      { href: "/plugins", label: "Integrations" },
-      { href: "/agents", label: "Agents" },
-      { href: "/builder", label: "Agent builder" },
-      { href: "/playground", label: "Playground" },
-      { href: "/workflow", label: "Workflows" },
-      { href: "/schedules", label: "Schedules" },
-      { href: "/runs", label: "Runs" },
-      { href: "/reasoning", label: "Reasoning" },
-      { href: "/peers", label: "Peers" },
-      { href: "/benchmarks", label: "Benchmarks" },
-      { href: "/obs", label: "Monitoring" },
-      { href: "/flags", label: "Flags" },
-      { href: "/audit", label: "Audit log" },
-    ],
+    items: [{ href: "/plugins", label: "Integrations" }],
   },
   {
     title: "Settings",
     items: [
       { href: "/settings", label: "General" },
-      { href: "/company", label: "Brand brain" },
-      { href: "/brand", label: "Brand facts" },
-      { href: "/graph", label: "Brand graph" },
       { href: "/shipping", label: "Shipping companies" },
       { href: "/team", label: "Staff accounts" },
       { href: "/security", label: "Security" },
