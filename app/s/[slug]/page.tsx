@@ -49,13 +49,17 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   if (!store) return notFound();
   const { brand, theme } = store;
   const sb = publicReader();
-  const products = await sb
-    .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,created_at,collection,stock")
-    .eq("workspace_id", store.workspace_id)
-    .eq("active", true)
-    .limit(24);
-  const rows = (products.data ?? []) as ProductRow[];
+  // The count is read when the shop has one. The column arrives with the inventory migration, and a
+  // storefront that names a column the database does not have yet fails whole — which is exactly how the
+  // shop lost its products once: a query that asked for `stock` on a database without it returned an
+  // error, and the page showed «Could not load the products» over an empty shelf. So the wide read is
+  // tried first and the plain read carries the shop if it fails.
+  const COLUMNS = "id,name,price,sale_price,displayed_price,currency,image_url,created_at,collection";
+  const readProducts = (columns: string) =>
+    sb.from("store_products").select(columns).eq("workspace_id", store.workspace_id).eq("active", true).limit(24);
+  const wide = await readProducts(`${COLUMNS},stock`);
+  const products = wide.error ? await readProducts(COLUMNS) : wide;
+  const rows = (products.data ?? []) as unknown as ProductRow[];
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
   const writtenHero = (store.body.options as { hero?: { headline?: unknown; eyebrow?: unknown; line?: unknown } } | undefined)?.hero;
