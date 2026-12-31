@@ -114,9 +114,13 @@ function ExperimentsPage() {
     }
     setBusy(true);
     setError(null);
-    const { error: writeError } = await supabase().from("experiments").insert({ project_id: projectId, name: draft.name.trim(), hypothesis: draft.hypothesis.trim() || null });
+    const { data: written, error: writeError } = await supabase()
+      .from("experiments")
+      .insert({ project_id: projectId, name: draft.name.trim(), hypothesis: draft.hypothesis.trim() || null })
+      .select("id");
     setBusy(false);
     if (writeError) setError(humanWriteError(writeError));
+    else if (!(written ?? []).length) setError("التجربة ماتسجلتش — الصلاحية منعت الكتابة. جرّب تاني.");
     else {
       setNote("التجربة اتسجلت كمسودة.");
       setDraft({ name: "", hypothesis: "" });
@@ -130,8 +134,12 @@ function ExperimentsPage() {
       setError("النسخة محتاجة اسم ونص.");
       return;
     }
-    const { error: writeError } = await supabase().from("experiment_variants").insert({ experiment_id: experimentId, label: entry.label.trim(), content: entry.content.trim() });
+    const { data: written, error: writeError } = await supabase()
+      .from("experiment_variants")
+      .insert({ experiment_id: experimentId, label: entry.label.trim(), content: entry.content.trim() })
+      .select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!(written ?? []).length) setError("النسخة ماتسجلتش — الصلاحية منعت الكتابة. جرّب تاني.");
     else {
       setVariantDraft((current) => ({ ...current, [experimentId]: { label: "", content: "" } }));
       void load();
@@ -147,8 +155,13 @@ function ExperimentsPage() {
       setError("التحويلات أكبر من الظهور — الرقم غلط.");
       return;
     }
-    const { error: writeError } = await supabase().from("experiment_variants").update({ impressions, conversions }).eq("id", variant.id);
+    const { data: written, error: writeError } = await supabase()
+      .from("experiment_variants")
+      .update({ impressions, conversions })
+      .eq("id", variant.id)
+      .select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!(written ?? []).length) setError("الأرقام ماتسجلتش — الصلاحية منعت الكتابة. جرّب تاني.");
     else void load();
   }
 
@@ -158,11 +171,13 @@ function ExperimentsPage() {
       setError("مش هينفع نحسم: مفيش فايز واضح بالأرقام الحالية.");
       return;
     }
-    const { error: writeError } = await supabase()
+    const { data: written, error: writeError } = await supabase()
       .from("experiments")
       .update({ status: "decided", winner_label: verdict.winner, decision_note: verdict.detail, decided_at: new Date().toISOString() })
-      .eq("id", experiment.id);
+      .eq("id", experiment.id)
+      .select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!(written ?? []).length) setError("الحكم ماتسجلش — الصلاحية منعت الكتابة. جرّب تاني.");
     else {
       setNote(`اتحسمت: ${verdict.winner}`);
       void load();

@@ -22,6 +22,7 @@ const AREAS = [
   "app/api/plugins",
   "app/api/push",
   "app/api/benchmark",
+  "app/experiments",
   "lib/jobs",
   "lib/push",
   "lib/plugins",
@@ -105,6 +106,7 @@ describe("كل كتابة بتتأكد", () => {
       { file: "app/api/push/subscribe/route.ts", contains: ["store_refused", "الاشتراك ماتسجلش"] },
       { file: "app/api/plugins/route.ts", contains: ["update_refused", "الإضافة ماتغيّرتش"] },
       { file: "app/api/benchmark/run/route.ts", contains: ["benchmark_write_failed"] },
+      { file: "app/experiments/page.tsx", contains: ["التجربة ماتسجلتش", "النسخة ماتسجلتش", "الأرقام ماتسجلتش", "الحكم ماتسجلش"] },
     ];
     for (const expectation of expectations) {
       const source = readFileSync(join(root, expectation.file), "utf8");
