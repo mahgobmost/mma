@@ -54,6 +54,37 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
+  // Who may change a shop's pixels and currency: the owner, and the database enforces it on the function.
+  // Asking here first is what turns a refused write into a sentence — «مش من حقك» with the role she has,
+  // instead of an empty answer she cannot act on.
+  const page = await sb.from("landing_pages").select("id,workspace_id").eq("id", pageId).maybeSingle();
+  if (page.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(page.error) }, { status: 400 });
+  const owner = page.data as { id: string; workspace_id: string | null } | null;
+  if (!owner?.workspace_id) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  const member = await sb
+    .from("memberships")
+    .select("role")
+    .eq("workspace_id", owner.workspace_id)
+    .eq("user_id", who.data.user.id)
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (member.error) return NextResponse.json({ ok: false, code: "role_read_failed", message: humanWriteError(member.error, "مقدرناش نتأكد من صلاحيتك.") }, { status: 400 });
+  const role = (member.data as { role?: string } | null)?.role ?? "viewer";
+  if (role !== "owner") {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "owner_only",
+        message: `بيكسل الإعلانات وعملة المتجر بيحتاجوا صلاحية المالك — الحساب ده «${role === "editor" ? "محرر" : role === "viewer" ? "قارئ" : "من غير دور"}». مفيش حاجة اتغيّرت.`,
+        changed: false,
+      },
+      { status: 403 },
+    );
+  }
+
   const saved = await sb.rpc("save_store_options", { p_page: pageId, p_options: patch.options });
   if (saved.error) {
     const refusal = dbRefusal(saved.error, "إعدادات المتجر ماتحفظتش — جرّب تاني.");
