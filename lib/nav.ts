@@ -193,6 +193,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/brand", label: "براند المنتج" },
       { href: "/agents", label: "الوكلاء" },
       { href: "/run", label: "التشغيلة الحالية" },
+      { href: "/layers", label: "الطبقات الستة" },
       { href: "/runs", label: "كل التشغيلات" },
       { href: "/decisions", label: "القرارات" },
     ],
