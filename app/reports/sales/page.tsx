@@ -12,6 +12,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, T
 import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { chosenWorkspace } from "@/lib/workspaces/active";
 
 type Bucket = { key: string; label: string; orders: number; revenue: number };
 type Totals = {
@@ -109,7 +110,7 @@ function ReportView() {
       setState("error");
       return;
     }
-    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&workspace=${encodeURIComponent(chosenWorkspace() ?? "")}`, {
       headers: { Authorization: `Bearer ${access}` },
     });
     const data = (await response.json()) as Report;
@@ -131,7 +132,7 @@ function ReportView() {
     // زر التنزيل كان بيسكت تمامًا لما الشبكة تقطع: الرابط بيرمي قبل ما الرد يرجع، فمفيش ملف ومفيش كلمة.
     try {
     const access = await token();
-    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&format=csv`, {
+    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&workspace=${encodeURIComponent(chosenWorkspace() ?? "")}&format=csv`, {
       headers: { Authorization: `Bearer ${access}` },
     });
     if (!response.ok) {

@@ -13,6 +13,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { normalizeOrderState } from "../../../../lib/orders/parity";
 import { netCollected, refundedSum, splitMoney } from "../../../../lib/cod/revenue";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
+import { callerOf } from "../../../../lib/api/workspace-guard";
+import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 
 export const dynamic = "force-dynamic";
 
@@ -95,13 +97,26 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  // One shop's orders. The screen sends the workspace it has selected; without one, the oldest is used
-  // and the reply says so — a reconciliation over two shops added together reconciles nothing.
+  // One shop's orders — and only a shop the caller belongs to.
+  //
+  // `?workspace=` was believed as it arrived: an id in the query was counted with no question about whose
+  // it was, so a person in two shops could reconcile one shop against the other's numbers. The id is now
+  // resolved against the memberships that came back for this caller, the same way a write resolves it.
   const asked = (url.searchParams.get("workspace") ?? "").trim();
-  const workspace = asked
-    ? { id: asked, error: null as string | null, count: 1 }
-    : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
-  if (!workspace.id) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const picked = resolveWorkspace({
+    explicit: asked || null,
+    cookie: null,
+    memberships: guard.caller.workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
+    })),
+  });
+  const fallback = picked.ok ? null : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const workspaceId = picked.ok ? picked.workspaceId : fallback?.id ?? "";
+  if (!workspaceId) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
+  const workspace = { id: workspaceId };
 
   const orders: OrderRow[] = [];
   let capped = false;

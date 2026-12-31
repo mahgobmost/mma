@@ -13,6 +13,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { averageOrder, collectedRevenue, isLostStatus, netOfRefunds, placedRevenue, refundedSum, type RefundRow } from "../../../../lib/cod/revenue";
+import { callerOf } from "../../../../lib/api/workspace-guard";
+import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 
 export const dynamic = "force-dynamic";
 
@@ -100,15 +102,30 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  // One shop's orders, not every shop the person can see. RLS decides what is readable; the filter
-  // decides what is *counted*, and a merchant with two stores was reading their sum on a screen that
-  // never said it was a sum. The screen sends the workspace it has selected; without one, the answer
-  // is the oldest workspace and the reply says which it used.
+  // One shop's orders, not every shop the person can see.
+  //
+  // `?workspace=` used to be believed as it arrived: whatever id the request named was counted, with no
+  // question about whether it was the caller's. A merchant who belongs to two shops (or to a colleague's)
+  // saw the other shop's revenue, orders and product names on a screen whose picker said her own shop —
+  // a leak of one workspace's data into another's screen, not a wrong number.
+  //
+  // So the id is resolved the way every write already resolves it: against the memberships that came back
+  // for this caller. An id that is not hers is refused by name, and the screen sends the shop it is showing.
   const asked = (url.searchParams.get("workspace") ?? "").trim();
-  const workspace = asked
-    ? { id: asked, error: null as string | null, count: 1 }
-    : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
-  if (!workspace.id) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const picked = resolveWorkspace({
+    explicit: asked || null,
+    cookie: null,
+    memberships: guard.caller.workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
+    })),
+  });
+  const fallback = picked.ok ? null : await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const workspaceId = picked.ok ? picked.workspaceId : fallback?.id ?? "";
+  if (!workspaceId) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده، فمفيش أوردرات تتقرا.");
+  const workspace = { id: workspaceId };
 
   // The order now names the product it was for, which is what lets this report split by product. The
   // column may not be there yet on a database that has not run the latest migration: probe once and read

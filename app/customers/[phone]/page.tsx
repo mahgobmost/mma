@@ -17,6 +17,7 @@ import { collectedAmountOf, isCollectedStatus, isLostStatus, netCollected } from
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
+import { customerStats } from "@/lib/orders/customer-stats";
 
 type OrderRow = {
   id: string;
@@ -93,28 +94,9 @@ export default function CustomerPage() {
     })();
   }, [key]);
 
-  const stats = useMemo(() => {
-    let delivered = 0;
-    let lost = 0;
-    let open = 0;
-    let collected = 0;
-    for (const order of orders) {
-      // The one definition of «اتسلّم» and «ملغي», from `lib/cod/revenue.ts`: the delivery rate on this
-      // card and the delivery rate on the reports are counting the same orders.
-      if (isCollectedStatus(order.status)) {
-        delivered += 1;
-        collected += collectedAmountOf({ status: order.status, total: order.total, collected: order.cod_collected ?? null }) ?? 0;
-      } else if (isLostStatus(order.status)) lost += 1;
-      else open += 1;
-    }
-    const settled = delivered + lost;
-    // The same three parts the reports print: what came in, what went back, what stayed.
-    const money = netCollected(
-      orders.map((order) => ({ status: order.status, total: order.total, collected: order.cod_collected ?? null })),
-      refunds,
-    );
-    return { delivered, lost, open, collected: money.net ?? collected, collectedGross: money.collected ?? collected, refunded: money.refunded, settled, rate: settled ? Math.round((delivered / settled) * 100) : null };
-  }, [orders]);
+  // الحساب في دالة واحدة في `lib/orders/customer-stats.ts`، والمرتجعات جزء من مدخلاتها. الكارت هنا كان
+  // بيعمل الحساب بنفسه وينسى المرتجعات، فيطلع «الصافي 798» فوق جدول بيقول «مردود للعميل 399» في كل صف.
+  const stats = useMemo(() => customerStats(orders, refunds), [orders, refunds]);
 
   const latest = orders[0];
 
