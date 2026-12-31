@@ -16,7 +16,7 @@ import { readStoreOptions } from "../../../../lib/store/store-options";
 import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
-import { liveRates, liveShippingRules } from "../../../../lib/orders/shipping";
+import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -81,7 +81,13 @@ export async function POST(request: Request) {
   const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
-  const rates = await liveRates(sb, store.workspace_id, store.body?.options?.shipping ?? null);
+  // The rates and the name of the place they came from: an order that answers with a total should be able
+  // to say whether that total was priced off the live table or off a page nobody has republished since.
+  const rateSource = await liveRatesWithSource(sb, store.workspace_id, store.body?.options?.shipping ?? null);
+  const rates = rateSource.rates;
+  // A page copy is the fallback, not the source: an order priced from it is worth a line in the log, so a
+  // shop that never republished its page is visible instead of quietly charging last month's rates.
+  if (rateSource.source === "page") console.warn("shipping priced from the page copy", { workspace: store.workspace_id });
   const rate = rates[governorate];
   if (rate === undefined || !Number.isFinite(rate)) {
     // The shopper is not the merchant: «تتضاف من إعدادات الشحن» is an instruction to somebody who has
@@ -417,6 +423,8 @@ export async function POST(request: Request) {
     number: orderNo ?? (id ? id.slice(0, 8) : null),
     goods: pricing.goods,
     shipping,
+    shippingSource: rateSource.source,
+    rulesSource: rules.source,
     fee,
     discount,
     total,

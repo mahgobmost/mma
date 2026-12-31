@@ -162,7 +162,7 @@ export async function POST(request: Request) {
   // Saving them here alone left `store_shipping_rules` empty, so an order read the page and a manual order
   // read the table and the two disagreed about the same shop. The table is written here, read back, and a
   // failure is reported instead of a screen that says «اتحفظ».
-  let rulesMirrored = false;
+  let settingsMirrored = false;
   if (workspaceId) {
     const up = await sb
       .from("store_shipping_rules")
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
     // The migration that adds the table may not have run yet. That is not a reason to fail a save the page
     // took: the page is still the fallback every reader uses, and the answer says the rules went there only.
     if (up.error && /store_shipping_rules/i.test(up.error.message ?? "") && /does not exist|schema cache|42P01/i.test(up.error.message ?? "")) {
-      rulesMirrored = false;
+      settingsMirrored = false;
     } else if (up.error) {
       return NextResponse.json(
         { ok: false, code: "rules_table_failed", message: `الأسعار اتحفظت بس قواعد الشحن (الشحن المجاني والتحصيل) ماتحفظتش على جدول الشحن: ${humanWriteError(up.error)}` },
@@ -198,9 +198,24 @@ export async function POST(request: Request) {
           { status: 409 },
         );
       }
-      rulesMirrored = true;
+      settingsMirrored = true;
     }
   }
 
-  return NextResponse.json({ ok: true, saved: Object.keys(clean).length, mirrored, rulesMirrored, slug: after.slug, bodyLength: afterText.length });
+  // Three facts, named separately, because «مردود» once covered them all: the prices themselves went to
+  // `shipping_rates` (that is the table the order reads them from), the two general rules went to
+  // `store_shipping_rules`, and the page kept its copy for a reader that has neither. `rulesMirrored` means
+  // the prices landed — not that a row exists somewhere.
+  const savedRates = Object.keys(clean).length;
+  const rulesMirrored = mirrored === savedRates && (savedRates === 0 || mirrored > 0);
+  return NextResponse.json({
+    ok: true,
+    saved: savedRates,
+    mirrored,
+    rulesMirrored,
+    settingsMirrored,
+    sources: { rates: "shipping_rates", settings: "store_shipping_rules", page: "landing_pages.body.options" },
+    slug: after.slug,
+    bodyLength: afterText.length,
+  });
 }

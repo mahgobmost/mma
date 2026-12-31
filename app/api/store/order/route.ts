@@ -17,7 +17,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
-import { liveRates, liveShippingRules } from "../../../../lib/orders/shipping";
+import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -93,7 +93,13 @@ export async function POST(request: Request) {
   // the shelf.
   if (row.active === false) return fail(409, "not_for_sale", "المنتج ده مش متاح للبيع دلوقتي.");
 
-  const rates = await liveRates(sb, store.workspace_id, store.body?.options?.shipping ?? null);
+  // The rates and the name of the place they came from: an order that answers with a total should be able
+  // to say whether that total was priced off the live table or off a page nobody has republished since.
+  const rateSource = await liveRatesWithSource(sb, store.workspace_id, store.body?.options?.shipping ?? null);
+  const rates = rateSource.rates;
+  // A page copy is the fallback, not the source: an order priced from it is worth a line in the log, so a
+  // shop that never republished its page is visible instead of quietly charging last month's rates.
+  if (rateSource.source === "page") console.warn("shipping priced from the page copy", { workspace: store.workspace_id });
   // A place the shop does not deliver to is a refusal, not a free delivery. An unset rate used to be
   // charged as zero, so an order to a governorate nobody priced went through with free shipping.
   const rateForPlace = rates[governorate];
@@ -330,6 +336,10 @@ export async function POST(request: Request) {
     number: orderNo ?? (id ? id.slice(0, 8) : null),
     unit: money.unit,
     shipping: money.shipping,
+    // Which copy the shipping was priced from: the live table, the function over it, or the page's own
+    // copy. A total that looks right and came from a stale page is a different fact, and this names it.
+    shippingSource: rateSource.source,
+    rulesSource: rules.source,
     fee: money.fee,
     total,
     discount,

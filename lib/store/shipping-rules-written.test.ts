@@ -19,7 +19,22 @@ describe("the shipping save reaches the live source", () => {
   it("reads the rules back and refuses to call it saved when they did not land", () => {
     expect(source).toContain('code: "rules_not_saved"');
     expect(source).toContain('code: "rules_table_failed"');
-    expect(source).toContain("rulesMirrored");
+    expect(source).toContain("settingsMirrored");
+  });
+
+  it("says which table each fact went to, and never calls a general row the prices", () => {
+    // The answer once said `rulesMirrored: true` while only the two general settings had a row and the
+    // 27 governorate prices were still on the page. The three facts are named separately now.
+    expect(source).toContain('sources: { rates: "shipping_rates"');
+    expect(source).toContain("const rulesMirrored = mirrored === savedRates");
+  });
+
+  it("an order answers with the source it priced the shipping from", () => {
+    const order = readFileSync(join(process.cwd(), "app/api/store/order/route.ts"), "utf8");
+    expect(order).toContain("shippingSource: rateSource.source");
+    expect(order).toContain("liveRatesWithSource");
+    const cart = readFileSync(join(process.cwd(), "app/api/store/cart-order/route.ts"), "utf8");
+    expect(cart).toContain("shippingSource: rateSource.source");
   });
 
   it("still saves the page when the table's migration has not run yet", () => {

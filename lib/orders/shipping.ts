@@ -67,23 +67,42 @@ export async function liveRates(
   workspaceId: string,
   published?: Record<string, number> | null,
 ): Promise<Record<string, number>> {
+  return (await liveRatesWithSource(reader, workspaceId, published)).rates;
+}
+
+/**
+ * The same read, and the name of the place the numbers came from.
+ *
+ * A rate that looks right and a rate that came from a page nobody republished since are the same number on
+ * the screen and a different answer in the order. The name travels with the rates so an order can say
+ * `shipping_rates` or `page_body` in its own answer, and a report can be checked by name instead of by
+ * guessing which copy the shop happened to read.
+ */
+export async function liveRatesWithSource(
+  reader: {
+    from: (table: string) => any;
+    rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  },
+  workspaceId: string,
+  published?: Record<string, number> | null,
+): Promise<{ rates: Record<string, number>; source: "rpc" | "table" | "page" | "none" }> {
   // The shop reads as a visitor, and the table is closed to visitors: the function answers for a
   // workspace that has a published store, which is exactly the case the shopfront is in.
   try {
     const viaRpc = await reader.rpc?.("store_shipping_rates", { p_ws: workspaceId });
     if (viaRpc && !viaRpc.error && Array.isArray(viaRpc.data) && viaRpc.data.length) {
-      return rateMap(viaRpc.data as ShippingRow[]);
+      return { rates: rateMap(viaRpc.data as ShippingRow[]), source: "rpc" };
     }
   } catch {
     // A database without the function falls through to the table read below.
   }
   try {
     const read = await reader.from("shipping_rates").select("governorate,price,is_free").eq("workspace_id", workspaceId);
-    if (!read.error && Array.isArray(read.data) && read.data.length) return rateMap(read.data as ShippingRow[]);
+    if (!read.error && Array.isArray(read.data) && read.data.length) return { rates: rateMap(read.data as ShippingRow[]), source: "table" };
   } catch {
     // A reader without the table or the permission falls through to the page's copy.
   }
-  return published ?? {};
+  return { rates: published ?? {}, source: published && Object.keys(published).length ? "page" : "none" };
 }
 
 /**
