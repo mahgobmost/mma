@@ -16,16 +16,16 @@ describe("التقرير بيعدّ متجر صاحبه بس", () => {
 
     it(`${file}: المساحة المطلوبة بتتحقق من العضوية`, () => {
       expect(source).toContain("callerOf(request)");
-      expect(source).toContain("resolveWorkspace({");
+      expect(source).toContain("resolveReportWorkspace({");
       expect(source).toContain("memberships: guard.caller.workspaceIds.map");
     });
 
     it(`${file}: مساحة مش بتاعته بتترفض، مابتتبدلش في السكوت`, () => {
       // مقاس على اللايف: طلب بمعرّف مساحة الحساب مش عضو فيها رجّع 200 بمساحة تانية، والرد سمّاها
       // «المطلوبة». الاستبدال الصامت ده أخطر من الخطأ: المستخدم شاف أرقام متجر تاني وهو فاكرها متجره.
-      expect(source).toMatch(/if \(!picked\.ok\) return fail\(picked\.status, picked\.code, picked\.message\)/);
-      expect(source).not.toMatch(/picked\.ok \? picked\.workspaceId :/);
-      expect(source).toContain('if (asked) {');
+      expect(source).toMatch(/if \(!resolved\.ok\) return fail\(resolved\.status, resolved\.code, resolved\.message\)/);
+      expect(source).not.toMatch(/resolved\.ok \? resolved\.id :/);
+      expect(source).toContain("resolveReportWorkspace({");
     });
 
     it(`${file}: مفيش تصديق على معرّف جاي من الريكوست`, () => {
