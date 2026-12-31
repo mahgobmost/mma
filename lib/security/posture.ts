@@ -87,9 +87,9 @@ export const CONTROLS: Control[] = [
   {
     key: "budget_ceiling",
     control: "سقف صرف بيمنع قبل ما الموديل يتنده",
-    where: "lib/org/settings.ts",
-    status: "partial",
-    note: "بقى حاجز دايماً لو فيه سقف متسجل: `lib/ai/spend.ts` بيسأل `budgetGate` قبل أي نداء موديل في الملعب والبنشمارك والمراحل. لسه مش على مولّد اللاندنج (`app/api/landing/generate`) ولا على نداءات التشخيص (`ai/check` · `model/probe`).",
+    where: "lib/ai/spend.ts · lib/ai/provider.ts",
+    status: "enforced",
+    note: "البوابة في `lib/ai/spend.ts` بترجّع تصريح (`SpendPermit`) أو رفض، و`generate` في `lib/ai/provider.ts` بترفض أي نداء من غير تصريح — يعني الحماية جوه نقطة النداء نفسها، مش اتفاق بين الراوتس. مولّد اللاندنج (`app/api/landing/generate`) والتشخيص (`ai/check` · `model/probe`) بقوا بيسألوا نفس البوابة، وعدّاد اليوم بقى الرقم الحقيقي بدل `0`.",
   },
   {
     key: "orders_scope",
