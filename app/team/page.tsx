@@ -11,6 +11,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Card, PageHeader, Table } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { permissionLabel, roleLabel } from "@/lib/ui/team-labels";
 
 type Member = { user_id: string; role_key: string; created_at: string };
 type Role = { key: string; label: string };
@@ -147,7 +148,7 @@ function TeamPage() {
               rows={matrix.map((role) => ({ id: role.key, label: role.label, permissions: role.permissions }))}
               empty={<p style={{ margin: 0, padding: "var(--space-4)", fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أدوار.</p>}
               columns={[
-                { key: "label", label: "الدور", width: 200, render: (row) => <strong style={{ fontSize: "var(--text-13)" }}>{row.label}</strong> },
+                { key: "label", label: "الدور", width: 200, render: (row) => <strong style={{ fontSize: "var(--text-13)" }}>{roleLabel(row.key, row.label)}</strong> },
                 {
                   key: "permissions",
                   label: "الصلاحيات",
@@ -155,7 +156,7 @@ function TeamPage() {
                     row.permissions.length ? (
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {row.permissions.map((permission) => (
-                          <Badge key={permission} tone="neutral">{permission}</Badge>
+                          <Badge key={permission} tone="neutral">{permissionLabel(permission)}</Badge>
                         ))}
                       </div>
                     ) : (

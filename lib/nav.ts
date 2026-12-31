@@ -134,7 +134,7 @@ export const NAV_GROUPS: NavGroup[] = [
     // Four platforms, one rail: Shopify is the backbone, and EasyOrders, WooCommerce and TakeTheme
     // add only the shelves Shopify does not have. Every row here opens a screen that reads or writes
     // a real table — a row that showed constants was removed, not hidden.
-    title: "Home",
+    title: "الرئيسية",
     items: [
       { href: "/dashboard", label: "الرئيسية" },
       { href: "/approvals", label: "الموافقات" },
@@ -142,7 +142,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Orders",
+    title: "الأوردرات",
     items: [
       { href: "/orders", label: "كل الأوردرات" },
       { href: "/carts", label: "سلال متروكة" },
@@ -191,18 +191,18 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Discounts",
+    title: "الخصومات",
     items: [{ href: "/coupons", label: "الكوبونات" }],
   },
   {
-    title: "Marketing",
+    title: "التسويق",
     items: [
       { href: "/campaign", label: "الحملات" },
       { href: "/distribution", label: "الأتمتة" },
     ],
   },
   {
-    title: "Analytics",
+    title: "التحليلات",
     items: [
       { href: "/report", label: "تقرير البراند" },
       { href: "/bi", label: "أرقام المتجر" },
@@ -210,7 +210,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Finances",
+    title: "الفلوس",
     items: [{ href: "/plan", label: "خطة المشروع" }],
   },
   {
