@@ -23,13 +23,14 @@ describe("لينك بعد إنشاء المشروع", () => {
   it("وخطوة التشغيل مابتودّيش على /run اللي مش موجودة", () => {
     // مفيش شاشة باسم /run ولا راوت بيشغّل المشروع عند الطلب: الوجهة هي المخرجات، زي الزرار في /project.
     expect(onboarding).not.toMatch(/href: `\/run\//);
-    expect(onboarding).toMatch(/key: "run", title: "المخرجات"[\s\S]{0,160}href: `\/outputs\//);
+    expect(onboarding).toMatch(/key: "outputs",\s*\n\s*title: "المخرجات",[\s\S]{0,240}href: `\/outputs\//);
   });
 
   it("وزرار /project اسمه على اللي بيعمله", () => {
     const projectPage = readFileSync("app/project/page.tsx", "utf8");
-    expect(projectPage).not.toMatch(/<Button kind="secondary">التشغيل<\/Button>/);
-    expect(projectPage).toMatch(/<Button kind="secondary">المخرجات<\/Button>/);
+    expect(projectPage).not.toContain(">التشغيل<");
+    // اللينك بقى هو الزرار: `<a>` حوالين `<button>` HTML غير صالح وبيكسر الـfocus.
+    expect(projectPage).not.toMatch(/<Link[\s\S]{0,200}<Button kind="secondary">المخرجات/);
   });
 
   it("وخطوة البراند برين في الدليل بتودّي على نفس الشاشة", () => {

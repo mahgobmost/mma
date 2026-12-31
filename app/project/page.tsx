@@ -187,10 +187,27 @@ function BrandBrain() {
               <Badge tone="success">{`${toArabicDigits(String(stats.fillablePct))}% قابل للتعبئة`}</Badge>
               <Badge tone="neutral">{`${toArabicDigits(String(stats.done))} / ${toArabicDigits(String(stats.total))} مكتمل`}</Badge>
               {project ? <Badge tone="info">{project.status === "active" ? "شغّال" : "مسودة"}</Badge> : null}
-              {/* «التشغيل» كان اسمًا لوجهة مش تشغيل: اللينك بيروح على المخرجات، ومفيش راوت بيشغّل
-                  المشروع عند الطلب. الاسم بقى يقول اللي بيحصل. */}
-              <Link href={`/outputs/?id=${projectId}`} style={{ textDecoration: "none" }}>
-                <Button kind="secondary">المخرجات</Button>
+              {/* لينك بشكل زرار، مش زرار جوه لينك: `<a>` حوالين `<button>` HTML غير صالح، وبيكسر
+                  الـfocus — الكيبورد وقارئ الشاشة مايوصلوش للزرار. الوجهة هي المخرجات، ومفيش راوت
+                  بيشغّل المشروع عند الطلب، فالاسم بيقول اللي بيحصل. */}
+              <Link
+                href={`/outputs/?id=${projectId}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 40,
+                  padding: "10px 18px",
+                  borderRadius: "var(--radius-field)",
+                  border: "1px solid var(--border-default)",
+                  background: "var(--surface-card)",
+                  color: "var(--text-primary)",
+                  fontSize: "var(--text-sm)",
+                  fontWeight: "var(--weight-strong)",
+                  textDecoration: "none",
+                }}
+              >
+                المخرجات
               </Link>
             </>
           }
