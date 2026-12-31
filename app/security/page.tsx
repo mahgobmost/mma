@@ -89,18 +89,28 @@ function AccountSection() {
   const [closed, setClosed] = useState(false);
 
   const loadSessions = useCallback(async () => {
-    const who = await supabase().auth.getUser();
-    setEmail(who.data.user?.email ?? null);
-    const read = await supabase().rpc("my_sessions");
-    if (read.error) {
-      // The function arrives with a migration. Saying «مفيش أجهزة» would be a lie about a read that never
-      // happened, so the line says the list is not available instead of reading zero.
-      setSessionsNote("قايمة الأجهزة مش متاحة دلوقتي — الإعداد على القاعدة لسه ما نزلش.");
+    // القراية ليها ثلاث نهايات مختلفة، والرسالة لازم تفرّق بينهم: وصلت، القاعدة رفضت وقالت ليه، أو
+    // الرابط قطع قبل ما ترجع حاجة. الرسالة القديمة كانت بتقول «الإعداد على القاعدة لسه ما نزلش» في
+    // التلاتة — فكانت بتشخّص غلط وتبعت المستخدم يدوّر في مكان المشكلة مش فيه.
+    try {
+      const who = await supabase().auth.getUser();
+      setEmail(who.data.user?.email ?? null);
+      const read = await supabase().rpc("my_sessions");
+      if (read.error) {
+        // Saying «مفيش أجهزة» would be a lie about a read that never happened, so the line names the read
+        // that failed and repeats the cause the database gave.
+        setSessionsNote(`مقدرناش نجيب قايمة الأجهزة دلوقتي — ${humanError(read.error)}`);
+        setSessions([]);
+        return;
+      }
+      setSessionsNote(null);
+      setSessions(((read.data ?? []) as SessionRow[]).filter(Boolean));
+    } catch (thrown) {
+      // A cut network throws before the database answers. Without this the section sat empty with no line
+      // at all, and an empty list of devices reads as «no other device is signed in».
+      setSessionsNote(`مقدرناش نجيب قايمة الأجهزة دلوقتي — ${humanError(thrown)}`);
       setSessions([]);
-      return;
     }
-    setSessionsNote(null);
-    setSessions(((read.data ?? []) as SessionRow[]).filter(Boolean));
   }, []);
 
   useEffect(() => {

@@ -6,6 +6,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { VAPID_PUBLIC_KEY } from "../../../../lib/push/vapid";
 import { SUBSCRIPTION_LIMIT } from "../../../../lib/push/dispatch";
 import { humanWriteError } from "../../../../lib/ui/error-text";
+import { callerOf, forbiddenWorkspace, ownsWorkspace } from "../../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -46,9 +47,13 @@ export async function POST(request: Request) {
   }
 
   const sb = userClient(token);
-  const who = await sb.auth.getUser(token);
-  const userId = who.data.user?.id ?? null;
-  if (!userId) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  // العضوية بتتفحص في الكود قبل الكتابة. `workspaceId` جاي من جسم الريكوست، والـRLS لوحدها كانت الحماية
+  // الوحيدة: أي تغيير في الـpolicy كان بيخلّي أي حساب يسجّل متصفحه في مساحة متجر تاني. الشيك هنا مش
+  // بديل للـpolicy — هو الطبقة اللي مابتتغيرش لو الـpolicy اتغيّرت.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  if (!ownsWorkspace(guard.caller, workspaceId)) return forbiddenWorkspace();
+  const userId = guard.caller.userId;
 
   // One row per endpoint: a browser that subscribes twice (or changes keys) keeps one row.
   const written = await sb

@@ -39,6 +39,7 @@ import { sentence } from "@/lib/ui/messages";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
+import { roundMoney } from "@/lib/money/round";
 import { orderFee, orderParts } from "@/lib/orders/amount";
 
 type Order = {
@@ -90,6 +91,7 @@ function OrderPage() {
   // Archiving asks in the app's own dialog: a browser popup is unstyled, and some phone browsers
   // suppress it — the press then did nothing at all.
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   // «التوصيل في كام يوم» من صفحة المتجر — الرقم اللي التاجر كتبه، ومفيش مدة مخترعة.
   const [deliveryDays, setDeliveryDays] = useState<string | null>(null);
   // The shop's own currency, read from the same page as the delivery promise: the WhatsApp message
@@ -451,7 +453,10 @@ function OrderPage() {
   // line text ("· كود SAVE10 (-50)"), which meant the row could say «لا يوجد كوبون» beside a line that
   // named the code — one screen contradicting itself about money. `discount` and `coupon_code` are
   // written by the order route from the same numbers it totals with.
-  const listTotal = unitPrice !== null ? Math.round(unitPrice * units) : null;
+  // The line is money, so it rounds the way every other money line in the app rounds: to the piastre
+  // (`roundMoney`), not to the pound. `Math.round` here printed 300 on an order whose cart took 299.50 —
+  // two numbers for one order, and the customer and the merchant each holding a different one.
+  const listTotal = unitPrice !== null ? roundMoney(unitPrice * units) : null;
   const discountValue = order?.discount ?? 0;
   const couponCode = (order?.coupon_code ?? "").trim() || null;
   // The cash fee has no column of its own: it is charged inside the total, and every part of that total
@@ -479,19 +484,36 @@ function OrderPage() {
       })
     : null;
 
+  // الأرشفة بتتكلم في كل الحالات. الشبكة وهي مقطوعة الرابط بيرمي استثناء قبل ما يرجّع `error`، ومن غير
+  // `catch` الزر كان بيقفل النافذة ويعمل حاجة من غير ما يقول كلمة: المستخدم داس «أرشفة» وفضل شايف
+  // الأوردر ومش عارف إنها فشلت.
   async function archiveOrder() {
-    if (!order) return;
-    const { supabase } = await import("@/lib/supabase");
-    // A refused write answers with no rows and no error: «اتأرشف» over an order that stayed in the list is
-    // a merchant who thinks it is gone and keeps working it.
-    const { data: archived, error: archiveError } = await supabase()
-      .from("landing_orders")
-      .update({ archived_at: new Date().toISOString() })
-      .eq("id", order.id)
-      .select("id");
-    if (archiveError) setNote(`الأرشفة فشلت: ${humanError(archiveError)}`);
-    else if (!((archived ?? []) as unknown[]).length) setNote("الأوردر ماتأرشفش — مفيش صف رجع من القاعدة. يا إما مش من حقك تأرشفه، يا إما اتأرشف قبل كده.");
-    else window.location.href = "/orders/";
+    if (!order || archiving) return;
+    setArchiving(true);
+    setNote("");
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      // A refused write answers with no rows and no error: «اتأرشف» over an order that stayed in the list is
+      // a merchant who thinks it is gone and keeps working it.
+      const { data: archived, error: archiveError } = await supabase()
+        .from("landing_orders")
+        .update({ archived_at: new Date().toISOString() })
+        .eq("id", order.id)
+        .select("id");
+      if (archiveError) {
+        setNote(`الأرشفة مامشيتش — ${humanWriteError(archiveError, "الأرشفة مامشيتش — جرّب تاني.")}`);
+        return;
+      }
+      if (!((archived ?? []) as unknown[]).length) {
+        setNote("الأوردر ماتأرشفش — مفيش صف رجع من القاعدة. يا إما مش من حقك تأرشفه، يا إما اتأرشف قبل كده.");
+        return;
+      }
+      window.location.href = "/orders/";
+    } catch (thrown) {
+      setNote(`الأرشفة مامشيتش — ${humanWriteError(thrown, "الأرشفة مامشيتش — جرّب تاني.")}`);
+    } finally {
+      setArchiving(false);
+    }
   }
 
   return (
@@ -638,9 +660,10 @@ function OrderPage() {
                 <button
                   type="button"
                   className="is-danger"
+                  disabled={archiving}
                   onClick={() => setConfirmArchive(true)}
                 >
-                  أرشفة
+                  {archiving ? "بيأرشف…" : "أرشفة"}
                 </button>
               </div>
             )}

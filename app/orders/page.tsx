@@ -30,7 +30,7 @@ import {
   stampParts,
   type Risk,
 } from "@/lib/orders/parity";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_PAGE_NOTE = false;
@@ -319,6 +319,10 @@ function OrdersDesk() {
       );
       setPicked(new Set());
       await load();
+    } catch (thrown) {
+      // The menu closes on press. Without this the merchant sees the menu close and nothing else, and the
+      // orders stay where they were — a move that failed and a move that worked look the same.
+      setNote(`النقل مامشيش — ${humanWriteError(thrown, "النقل مامشيش — جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -352,13 +356,16 @@ function OrdersDesk() {
       const archived = ((archivedRows ?? []) as unknown[]).length;
       setNote(
         archiveError
-          ? `الأرشفة فشلت: ${archiveError.message}`
+          ? `الأرشفة مامشيتش — ${humanWriteError(archiveError, "الأرشفة مامشيتش — جرّب تاني.")}`
           : archived === ids.length
             ? `اتأرشف ${archived} أوردر — التاريخ محفوظ.`
             : `اتأرشف ${archived} من ${ids.length} أوردر — الباقي مش من حقك تعدّله.`,
       );
       setPicked(new Set());
       await load();
+    } catch (thrown) {
+      // A cut network throws before the route answers, and a bulk archive that says nothing reads as done.
+      setNote(`الأرشفة مامشيتش — ${humanWriteError(thrown, "الأرشفة مامشيتش — جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -372,6 +379,15 @@ function OrdersDesk() {
 
   async function exportCsv() {
     if (rows.length === 0) return;
+    try {
+      await buildCsvFile();
+    } catch (thrown) {
+      // The button sits in the bulk bar; a cut network used to end the press with no file and no word.
+      setNote(`التصدير مامشيش — ${humanWriteError(thrown, "التصدير مامشيش — جرّب تاني.")}`);
+    }
+  }
+
+  async function buildCsvFile() {
     const { supabase } = await import("@/lib/supabase");
     // What came back, per order. The file used to carry the payment state alone, so an order with a
     // refunded return still read «تم الدفع»: a merchant taking it to their accountant counted 798 collected
