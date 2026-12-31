@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Segment = {
   id: string;
@@ -104,8 +105,8 @@ export default function SegmentsPage() {
       if (!((written ?? []) as unknown[]).length) throw new Error("الشريحة ماتعدّلتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل الشريحة دي.");
       setNote("الشريحة اتعدّلت.");
     } else {
-      const { data: member, error: memberError } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
-      const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
+      // نفس العيب اللي في `/blog`: عضوية بلا فلتر مستخدم بتاخد أول صف، والشريحة بتتحفظ في مساحة تانية.
+      const { id: workspaceId, error: memberError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
       if (memberError || !workspaceId) throw new Error("مفيش مساحة عمل على الحساب ده.");
       const { data: written, error: failure } = await sb
         .from("customer_segments")

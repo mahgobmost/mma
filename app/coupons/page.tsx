@@ -12,6 +12,7 @@ import { Badge, Banner, Button, Card, EmptyState, Field, Modal, PageHeader } fro
 import { supabase } from "@/lib/supabase";
 import { humanError } from "@/lib/ui/error-text";
 import { couponCode } from "@/lib/coupons/code";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Kind = "percent" | "fixed" | "free_shipping";
 
@@ -94,8 +95,10 @@ export default function CouponsPage() {
 
   useEffect(() => {
     void (async () => {
-      const mine = await supabase().from("memberships").select("workspace_id").limit(1).maybeSingle();
-      setWorkspaceId((mine.data as { workspace_id?: string } | null)?.workspace_id ?? null);
+      // `memberships` بلا فلتر مستخدم بترجّع أول صف — وممكن يكون صف عضو تاني في مساحة تانية، فالكوبونات
+      // بتتقرا وتتكتب في متجر مش بتاع صاحب الحساب. نفس دالة المساحة اللي كل الشاشات بتستخدمها.
+      const mine = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      setWorkspaceId(mine.id);
       await load();
     })();
   }, []);

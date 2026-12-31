@@ -62,6 +62,60 @@ export async function listWorkspaces(sb: Reader): Promise<{ rows: WorkspaceRow[]
   return { rows, error: null };
 }
 
+/**
+ * Every workspace this person is a member of, with the role they hold in it.
+ *
+ * The list used to be a read of `workspaces`, and that is a different question: the rows a policy returns
+ * for the table are not the rows a person belongs to. A merchant in two shops saw one, so the switcher
+ * (which appears at two or more) never appeared at all and the second shop was unreachable from the UI —
+ * the data was there and nothing on the screen said so.
+ *
+ * Membership is the source: `memberships` is where "this account is on this workspace" is written, and the
+ * role comes with it, so the screen can show what the person may do there before they switch. Names are a
+ * second read for decoration only: a workspace whose name does not come back is still listed, by its short
+ * id, because being unable to name it is not a reason to hide it.
+ */
+export type MyWorkspace = { id: string; name: string; role: string };
+
+type MembershipReader = {
+  from: (table: string) => {
+    select: (columns: string) => {
+      eq: (column: string, value: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+      in: (column: string, values: string[]) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    };
+  };
+};
+
+export async function listMyWorkspaces(
+  sb: MembershipReader,
+  userId: string,
+): Promise<{ rows: MyWorkspace[]; error: string | null }> {
+  if (!userId) return { rows: [], error: null };
+  const mine = await sb.from("memberships").select("workspace_id,role").eq("user_id", userId);
+  if (mine.error) return { rows: [], error: mine.error.message };
+  const memberships = ((mine.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>)
+    .map((row) => ({ id: String(row.workspace_id ?? ""), role: String(row.role ?? "viewer") }))
+    .filter((row) => row.id !== "");
+  if (!memberships.length) return { rows: [], error: null };
+  // One row per workspace, the highest role first: a person can hold two membership rows for one shop.
+  const rank: Record<string, number> = { owner: 3, editor: 2, viewer: 1 };
+  const byId = new Map<string, MyWorkspace>();
+  for (const row of memberships) {
+    const known = byId.get(row.id);
+    if (!known || (rank[row.role] ?? 0) > (rank[known.role] ?? 0)) byId.set(row.id, { id: row.id, name: "", role: row.role });
+  }
+  const named = await sb.from("workspaces").select("id,name").in("id", [...byId.keys()]);
+  if (!named.error) {
+    for (const row of ((named.data ?? []) as Array<{ id?: string | null; name?: string | null }>)) {
+      const id = String(row.id ?? "");
+      const entry = byId.get(id);
+      if (entry && row.name) entry.name = row.name;
+    }
+  }
+  const rows = [...byId.values()].map((row) => ({ ...row, name: row.name || row.id.slice(0, 8) }));
+  return { rows, error: null };
+}
+
 /** The same question asked of the database, in one place, so every screen answers it identically. */
 export async function activeWorkspaceId(sb: Reader): Promise<{ id: string | null; error: string | null; count: number }> {
   const { rows, error } = await listWorkspaces(sb);

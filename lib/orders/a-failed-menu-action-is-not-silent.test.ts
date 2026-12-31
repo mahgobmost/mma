@@ -46,6 +46,15 @@ describe("إجراء فاشل في القايمة بيقول إنه فشل", () 
     expect(/archiveError\.message/.test(detail)).toBe(false);
   });
 
+  // شريط الإجراءات الجماعية كان بيتخفي وهو فاضي، فزرار «طباعة الطلبات المحددة» مكانش موجود أصلًا لحد
+  // ما المستخدم يعلّم على أوردر — واللي يدوّر عليه بيدوس ومفيش أي رد. دلوقتي بيبان دايمًا، والأزرار
+  // مقفولة، وفيه سطر بيقول ليه.
+  it("شريط الإجراءات الجماعية بيبان فاضي وبيقول إيه الناقص", () => {
+    expect(list).not.toMatch(/eo-bulk[^"]*"\}\}\s*style=\{\{ display: picked\.size > 0/);
+    expect(list).toContain("محددتش أوردر — علّم على الأوردر اللي عايز تشتغل عليه الأول");
+    expect(list).toMatch(/disabled=\{busy \|\| picked\.size === 0\}[^>]*onClick=\{printSelected\}/);
+  });
+
   it("سعر الوحدة في سطر الأوردر بيتقرّب بالقروش زي باقي الشاشة", () => {
     expect(/Math\.round\(unitPrice/.test(detail)).toBe(false);
     expect(/roundMoney\(unitPrice \* units\)/.test(detail)).toBe(true);

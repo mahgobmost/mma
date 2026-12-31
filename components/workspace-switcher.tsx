@@ -1,39 +1,68 @@
 "use client";
-// Which workspace the screens work in. One workspace is not a choice, so the control does not appear
-// at all; two or more and the pick is remembered and every screen reads it.
+// Which workspace the screens work in.
+//
+// The list comes from `memberships`, not from the `workspaces` table: the rows a policy returns for the
+// table are not the rows a person belongs to, so a merchant in two shops saw one and the control — which
+// only appears at two or more — never showed up at all. Her second shop was in the database and nowhere
+// on the screen.
+//
+// One workspace is not a choice, so the control does not appear at all; two or more and the pick is
+// remembered in the cookie every screen and every route already reads.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { chooseWorkspace, chosenWorkspace, listWorkspaces, pickActive, type WorkspaceRow } from "@/lib/workspaces/active";
+import { chooseWorkspace, chosenWorkspace, listMyWorkspaces, pickActive, type MyWorkspace } from "@/lib/workspaces/active";
+
+const ROLE_LABEL: Record<string, string> = { owner: "مالك", editor: "محرر", viewer: "مشاهد — قراءة بس" };
 
 export function WorkspaceSwitcher() {
-  const [rows, setRows] = useState<WorkspaceRow[]>([]);
+  const [rows, setRows] = useState<MyWorkspace[]>([]);
   const [active, setActive] = useState<string>("");
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
-      const { rows: list } = await listWorkspaces(supabase() as unknown as Parameters<typeof listWorkspaces>[0]);
-      setRows(list);
-      setActive(pickActive(list, chosenWorkspace()) ?? "");
+      try {
+        const sb = supabase();
+        const who = await sb.auth.getUser();
+        const uid = who.data.user?.id ?? "";
+        if (!uid) return;
+        const { rows: list, error } = await listMyWorkspaces(sb as unknown as Parameters<typeof listMyWorkspaces>[0], uid);
+        if (error) {
+          // A failed read is not «you have one shop»: the control stays away and the rail says why, instead
+          // of silently hiding the other shops.
+          setNote("قايمة المساحات ماجاتش — جرّب تحديث الصفحة.");
+          return;
+        }
+        setRows(list);
+        setActive(pickActive(list.map((row) => ({ id: row.id })), chosenWorkspace()) ?? "");
+      } catch {
+        setNote("قايمة المساحات ماجاتش — جرّب تحديث الصفحة.");
+      }
     })();
   }, []);
 
+  if (note) return <p style={{ margin: 0, fontSize: 11.5, color: "rgba(255,255,255,.86)" }}>{note}</p>;
   if (rows.length < 2) return null;
 
   return (
-    <label className="text-xs" style={{ color: "rgba(255,255,255,.86)" }}>
+    <label className="text-xs" style={{ color: "rgba(255,255,255,.86)", display: "grid", gap: 2 }}>
       <span className="sr-only">مساحة العمل</span>
       <select
         value={active}
         onChange={(event) => {
-          chooseWorkspace(event.target.value);
-          // A reload, not a re-render: every screen reads the workspace when it mounts.
+          const next = event.target.value;
+          if (!next || next === active) return;
+          chooseWorkspace(next);
+          // A reload, not a re-render: every screen reads the workspace, and its role, when it mounts.
+          // Carrying the old workspace's rows into the new one is the fault this avoids — one shop's
+          // orders under another shop's name.
           window.location.reload();
         }}
         style={{ background: "rgba(255,255,255,.12)", color: "#fff", border: "1px solid rgba(255,255,255,.28)", borderRadius: 8, padding: "4px 8px" }}
       >
         {rows.map((row) => (
-          <option key={String(row.id)} value={String(row.id)} style={{ color: "#111827" }}>
-            {row.name ?? String(row.id).slice(0, 8)}
+          <option key={row.id} value={row.id} style={{ color: "#111827" }}>
+            {`${row.name} — ${ROLE_LABEL[row.role] ?? row.role}`}
           </option>
         ))}
       </select>

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { Button, Modal, Skeleton } from "@/components/ui/kit";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Place = "product" | "cart";
 
@@ -86,8 +87,8 @@ export function ProductUpsells({
           throw new Error("المنتجات اللي شيلتها من الربط ماتشالتش كلها — مفيش صف رجع من القاعدة لكل واحد. جرّبي تاني.");
         }
       }
-      const { data: member, error: memberError } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
-      const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
+      // نفس العيب: أول صف عضوية ممكن يكون لحد تاني. الربط بيتحفظ في المساحة اللي المستخدم فاتحها.
+      const { id: workspaceId, error: memberError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
       if (memberError || !workspaceId) throw new Error("مفيش مساحة عمل على الحساب ده.");
       const wanted = Object.entries(picked).flatMap(([upsellId, places]) =>
         places

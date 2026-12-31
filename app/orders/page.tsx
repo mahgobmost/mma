@@ -753,11 +753,12 @@ function OrdersDesk() {
       {error && <p className="eo-error">{error}</p>}
 
       <section className="eo-card">
-        {/* The bar is always there, the way the reference has it: at zero it says so and every action is
-            disabled, so the desk knows what a selection would offer before it makes one. */}
-        {/* Hidden 2026-12-30 (cleanup #2): four disabled actions over an empty selection read as broken.
-            It appears as soon as a row is picked. */}
-        <div className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`} style={{ display: picked.size > 0 ? undefined : "none" }}>
+        {/* The bar is always there, the way the reference has it: at zero it says why every action is
+            closed, so the desk knows what a selection would offer before it makes one. It was hidden for a
+            while — «four disabled actions read as broken» — and the result was worse: «طباعة الطلبات
+            المحددة» did not exist until something was picked, so a person who went looking for it pressed
+            the row and got nothing at all, with no line saying what was missing. */}
+        <div className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`}>
           {/* A phone gets one button, because five stacked buttons at zero selection ate a quarter of
               the screen before the first order. It opens the same actions; as soon as one order is
               picked the bar unfolds by itself. A desk keeps the reference's always-open bar. */}
@@ -771,6 +772,11 @@ function OrdersDesk() {
             {picked.size > 0 && <span className="eo-bulk-badge">{picked.size}</span>}
           </button>
           <span className="eo-bulk-count">العناصر المحددة: {picked.size}</span>
+          {picked.size === 0 ? (
+            <span className="eo-bulk-count" role="status">
+              محددتش أوردر — علّم على الأوردر اللي عايز تشتغل عليه الأول، والأزرار دي بتفتح.
+            </span>
+          ) : null}
           <div className="eo-bulk-actions">
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={() => setMenu(menu === "status" ? null : "status")}>
               <CogIcon /> تحديث حالة الطلب

@@ -9,6 +9,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Button, Confirm, EmptyState, Input, Modal, PageHeader, Skeleton, Table, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Post = {
   id: string;
@@ -294,8 +295,10 @@ function PostEditor({
         if (failure) throw new Error(humanWriteError(failure));
         if (!((written ?? []) as unknown[]).length) throw new Error("التعديل ماتحفظش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل المقال ده.");
       } else {
-        const { data: member, error: memberError } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
-        const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
+        // القراية كانت `memberships` بلا فلتر مستخدم: أول صف بيرجع، وممكن يكون صف عضو تاني في مساحة
+        // تانية — فالمقال بيتكتب في متجر مش بتاع صاحبه. المساحة بتيجي من نفس الدالة اللي كل الشاشات
+        // بتقرا بيها (الكوكي + العضوية + الفلترة).
+        const { id: workspaceId, error: memberError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
         if (memberError || !workspaceId) throw new Error("مفيش مساحة عمل على الحساب ده.");
         const { data: written, error: failure } = await sb.from("store_posts").insert({
           workspace_id: workspaceId,
