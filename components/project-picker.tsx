@@ -51,14 +51,20 @@ export function ProjectPicker({
       const only = list.length === 1 ? list[0] : undefined;
       if (only) {
         writeActiveProject(only.id);
-        router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${only.id}`);
+        // A full navigation, not `router.replace`.
+        //
+        // These screens read `?id=` once, when they mount — the same read that works when the link is
+        // pasted. A client-side replace keeps the component mounted, so the effect never runs again and the
+        // screen says «اختاري المشروع» while the address bar already names it: the promise was kept in the
+        // URL and broken on the screen. This reloads the screen the way the link does.
+        window.location.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${only.id}`);
         return;
       }
       // Several projects, but one was chosen before: open that one instead of asking again on every
       // screen. A project that no longer exists falls through to the list.
       const remembered = readActiveProject();
       if (remembered && list.some((row) => row.id === remembered)) {
-        router.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${remembered}`);
+        window.location.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${remembered}`);
       }
     })();
     return () => { alive = false; };
@@ -84,7 +90,7 @@ export function ProjectPicker({
             <button
               key={row.id}
               type="button"
-              onClick={() => router.push(`${basePath}?id=${row.id}`)}
+              onClick={() => window.location.assign(`${basePath}?id=${row.id}`)}
               style={{
                 display: "flex",
                 gap: 10,
