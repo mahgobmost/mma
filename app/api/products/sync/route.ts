@@ -12,6 +12,7 @@ import { bankFromSlots } from "../../../../lib/landing/copy";
 import { catalogMatch } from "@/lib/landing/catalog-match";
 import { RENDER_VERSION } from "@/lib/landing/render-version";
 import { syncBodyPatch, type SyncBody } from "@/lib/landing/sync-body";
+import { priceToWrite } from "@/lib/store/price-source";
 
 export const dynamic = "force-dynamic";
 
@@ -142,10 +143,21 @@ export async function POST(request: Request) {
     }
 
     const live = parseStorePage(html);
-    const changed = live.price !== undefined && live.price !== facts.price;
+    // The catalogue is asked first, before anything is written: the page is only allowed to print a price
+    // the catalogue carries. A name is not an identity, so this matches exactly one row or not at all.
+    const named = await sb
+      .from("store_products")
+      .select("id,name")
+      .eq("workspace_id", row.workspace_id)
+      .eq("name", String(facts.name ?? ""))
+      .is("deleted_at", null);
+    const match = named.error ? null : catalogMatch((named.data ?? []) as Array<{ id: string }>);
+    const decision = priceToWrite(facts.price, live.price, match ? match.kind : "many");
+    const catalogNote = decision.blocked ? (match && match.kind === "none" ? "no_product" : "ambiguous") : undefined;
+    const changed = decision.price !== undefined && decision.price !== facts.price;
     const nextFacts: ProductFacts & PriceState = {
       ...facts,
-      price: live.price ?? facts.price,
+      price: decision.price ?? facts.price,
       wasPrice: live.wasPrice ?? facts.wasPrice,
       rating: live.rating === undefined ? facts.rating ?? null : live.rating,
       stock,
@@ -162,7 +174,7 @@ export async function POST(request: Request) {
       report.push(
         write.error || (write.data ?? []).length === 0
           ? { id: row.id, status: "write_failed", message: write.error?.message ?? "no row updated" }
-          : { id: row.id, status: "unchanged", to: nextFacts.price },
+          : { id: row.id, status: "unchanged", to: nextFacts.price, ...(catalogNote ? { catalog: catalogNote } : {}) },
       );
       continue;
     }
@@ -184,31 +196,20 @@ export async function POST(request: Request) {
       report.push({ id: row.id, status: "write_failed", message: patch.error?.message ?? "no row updated" });
       continue;
     }
-    // The page is not the catalogue. The shop sells from `store_products`, so a price written only into
-    // the page leaves the same product at two prices — the landing says 450, the storefront charges 400.
-    // A name is not an identity, so this writes only on an unambiguous match and says so otherwise.
-    const named = await sb
-      .from("store_products")
-      .select("id,name")
-      .eq("workspace_id", row.workspace_id)
-      .eq("name", nextFacts.name)
-      .is("deleted_at", null);
-    if (named.error) {
-      report.push({ id: row.id, status: "updated", from: facts.price, to: nextFacts.price, catalog: "read_failed" });
+    // The page is not the catalogue. The catalogue write happens here, and the page was only given the
+    // price after the catalogue could back it: a page priced 749 over a catalogue row of 699 is the
+    // product screen and the order form disagreeing about the same product.
+    if (catalogNote) {
+      report.push({ id: row.id, status: "updated", from: facts.price, to: nextFacts.price, catalog: catalogNote });
       continue;
     }
-    const match = catalogMatch((named.data ?? []) as Array<{ id: string }>);
-    if (match.kind !== "one") {
-      report.push({
-        id: row.id,
-        status: "updated",
-        from: facts.price,
-        to: nextFacts.price,
-        catalog: match.kind === "none" ? "no_product" : "ambiguous",
-      });
+    // `match` is "one" whenever `catalogNote` is undefined, so the row is here.
+    const target = match && match.kind === "one" ? match.row : null;
+    if (!target) {
+      report.push({ id: row.id, status: "updated", from: facts.price, to: nextFacts.price, catalog: "ambiguous" });
       continue;
     }
-    const repriced = await sb.from("store_products").update({ price: nextFacts.price }).eq("id", match.row.id).select("id");
+    const repriced = await sb.from("store_products").update({ price: nextFacts.price }).eq("id", target.id).select("id");
     report.push({
       id: row.id,
       status: "updated",
