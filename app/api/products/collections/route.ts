@@ -5,13 +5,15 @@
 // a screen that says «اتغيّرت» while half the products still hold the old label is worse than a
 // refusal, because the merchant would publish a shop with two names for one group.
 //
-// Who may write: the caller's own session, so row-level security decides which products are touched.
-// The route never names a workspace — a body that could choose one would be a way into another shop.
+// Which shop: named the same way every other write names it. Row-level security is not enough here — a
+// person who belongs to two shops matches both, and the label «صيف» in one shop was renamed in the other
+// with it, then the read-back counted the rows that moved and found the move complete.
 import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
+import { cookieWorkspace, resolveWorkspace } from "../save/workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "محتاج تسجيل دخول.");
 
-  let body: { action?: string; from?: string; to?: string };
+  let body: { action?: string; from?: string; to?: string; workspaceId?: string };
   try {
     const parsed: unknown = await request.json();
     // `null` parses, and reading a field off it throws into a 500 with an empty body.
@@ -48,9 +50,26 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
+  // Which shop this rename lands in. Never «the first membership»: that is how a label in one shop was
+  // renamed in another.
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return fail(401, "محتاج تسجيل دخول.");
+  const memberships = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
+  if (memberships.error) return fail(500, "مقدرناش نتأكد من مساحة العمل — جرّب تاني.");
+  const resolved = resolveWorkspace({
+    explicit: request.headers.get("x-workspace-id") ?? (body as { workspaceId?: string }).workspaceId ?? null,
+    cookie: cookieWorkspace(request.headers.get("cookie")),
+    memberships: ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+      workspaceId: String(row.workspace_id ?? ""),
+      role: String(row.role ?? ""),
+    })),
+  });
+  if (!resolved.ok) return fail(resolved.status, resolved.message);
+  const workspaceId = resolved.workspaceId;
+
   const before = await liveRows(
-    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).is("deleted_at", null),
-    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from),
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null),
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId),
   );
   if (before.error) return fail(400, before.error.message);
   const total = before.count ?? 0;
@@ -58,8 +77,8 @@ export async function POST(request: Request) {
 
   // A deleted product is not in the collection any more: moving the group leaves it where it is.
   const wrote = await liveRows(
-    () => sb.from("store_products").update({ collection: to }).eq("collection", from).is("deleted_at", null).select("id"),
-    () => sb.from("store_products").update({ collection: to }).eq("collection", from).select("id"),
+    () => sb.from("store_products").update({ collection: to }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null).select("id"),
+    () => sb.from("store_products").update({ collection: to }).eq("collection", from).eq("workspace_id", workspaceId).select("id"),
   );
   if (wrote.error) return fail(400, wrote.error.message);
   const moved = ((wrote.data ?? []) as unknown[]).length;
@@ -69,15 +88,15 @@ export async function POST(request: Request) {
 
   // Read back: the count under the old name must be zero and the new name must hold the same rows.
   const left = await liveRows(
-    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).is("deleted_at", null),
-    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from),
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null),
+    () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId),
   );
   if (left.error) return fail(400, left.error.message);
   if ((left.count ?? 0) !== 0) return fail(409, "فيه منتجات لسه بالاسم القديم — التعديل مااتحفظش كامل.");
   if (to) {
     const now = await liveRows(
-      () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to).is("deleted_at", null),
-      () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to),
+      () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to).eq("workspace_id", workspaceId).is("deleted_at", null),
+      () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to).eq("workspace_id", workspaceId),
     );
     if (now.error) return fail(400, now.error.message);
     if ((now.count ?? 0) < total) return fail(409, "عدد المنتجات بالاسم الجديد أقل من المتوقع — راجعي الشاشة.");
