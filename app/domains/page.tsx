@@ -76,7 +76,7 @@ export default function DomainsPage() {
     }
     const domain = check.domain;
     if (!storeId) {
-      setNote({ tone: "error", text: "مفيش متجر منشور تربط بيه الدومين." });
+      setNote({ tone: "error", text: "مفيش متجر منشور تربط بيه الدومين — اعمله من «الثيمات» بزرار «اعملي متجرك» الأول." });
       return;
     }
     setBusy("add");

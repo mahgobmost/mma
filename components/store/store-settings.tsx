@@ -83,7 +83,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     // back first. A pixel on the wrong shop is a number the merchant cannot trust.
     const pick = pickStore(stores, chosenId);
     if (!pick.ok) return pick.message;
-    if (!pageId) return "مفيش صفحة متجر منشورة أحفظ عليها — اعمل المتجر الأول.";
+    if (!pageId) return "مفيش صفحة متجر منشورة أحفظ عليها — اعمل المتجر من «الثيمات» بزرار «اعملي متجرك».";
     // An empty box is «مفيش بيكسل» and is saved as empty. A box with the wrong shape is named, not
     // dropped: a pixel that silently disappears is a merchant who thinks her ads are being measured.
     const metaValue = meta.trim();
@@ -135,7 +135,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       {state === "loading" ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بيتحمّل…</p> : null}
       {state === "none" ? (
         <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>
-          مفيش متجر منشور على المساحة دي لسه — أول ما تنشر المتجر، الحقول دي بتتحفظ عليه.
+          مفيش متجر منشور على المساحة دي لسه — اعمله من «الثيمات» بزرار «اعملي متجرك»، وأول ما ينشر الحقول دي بتتحفظ عليه.
         </p>
       ) : null}
       {state === "ready" || state === "error" ? (

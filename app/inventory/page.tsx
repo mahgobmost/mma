@@ -58,7 +58,7 @@ export default function InventoryPage() {
     const ws = pickActive(workspaces.rows, chosenWorkspace());
     setWorkspaceId(ws);
     if (!ws) {
-      setError("مفيش متجر على حسابك لسه — اعمل متجر الأول، وبعدها الكميات بتتحسب هنا.");
+      setError("مفيش متجر على حسابك لسه — اعمله من «الثيمات» بزرار «اعملي متجرك»، وبعدها الكميات بتتحسب هنا.");
       setState("error");
       return;
     }

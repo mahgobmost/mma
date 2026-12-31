@@ -153,13 +153,13 @@ export default function ShippingPage() {
     if (!pick.ok) {
       setNote(
         pick.code === "no_store"
-          ? "مفيش متجر منشور على المساحة دي لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول."
+          ? "مفيش متجر منشور على المساحة دي لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي المتجر من «الثيمات» بزرار «اعملي متجرك» الأول."
           : "اختاري المتجر الأول من القايمة فوق — الحفظ بيروح على المتجر المختار بس.",
       );
       return;
     }
     if (!page) {
-      setNote("مفيش متجر منشور لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول.");
+      setNote("مفيش متجر منشور لسه — أسعار الشحن بتتحفظ على صفحة المتجر. اعملي المتجر من «الثيمات» بزرار «اعملي متجرك» الأول.");
       return;
     }
     setBusy(true);
@@ -244,7 +244,11 @@ export default function ShippingPage() {
 
         {state === "ready" && !page ? (
           <Banner tone="info" title={pickNote ? "اختاري المتجر الأول" : "مفيش متجر منشور لسه"}>
-            {pickNote ?? "أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول، وبعدها الشاشة دي هتفتح على محافظاتها."}
+            <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+              <span>{pickNote ?? "أسعار الشحن بتتحفظ على صفحة المتجر. اعملي المتجر من «الثيمات» بزرار «اعملي متجرك» الأول، وبعدها الشاشة دي هتفتح على محافظاتها."}</span>
+              {/* A sentence that says where to go is half the way out; this is the other half. */}
+              {!pickNote ? <Button size="sm" onClick={() => window.location.assign("/themes")}>اعملي المتجر</Button> : null}
+            </div>
           </Banner>
         ) : null}
 
