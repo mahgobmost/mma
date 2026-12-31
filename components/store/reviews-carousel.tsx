@@ -17,9 +17,12 @@ export type StoreReview = {
 export function ReviewsCarousel({ theme, items }: { theme: StoreTheme; items: StoreReview[] }) {
   if (!items.length) {
     return (
-      <section style={{ padding: "clamp(48px, 7vw, 88px) 0", borderBlock: `1px solid ${theme.line}` }}>
-        <p style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 2.4vw, 30px)", lineHeight: 1.35, letterSpacing: "-0.02em", maxWidth: "36ch" }}>
-          لسه مفيش تقييمات — بتظهر هنا أول ما أول عميل يستلم أوردر ويكتب واحد.
+      // An empty shelf says so quietly. This was a 30px display line across a bordered band — the loudest
+      // thing on the page announcing that there is nothing there, and the same sentence the product page
+      // already prints two fields above it.
+      <section style={{ padding: "clamp(24px, 3vw, 40px) 0", borderBlock: `1px solid ${theme.line}` }}>
+        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.7, color: theme.muted, maxWidth: "42ch" }}>
+          أول تقييم هيظهر هنا بعد أول أوردر مستلم.
         </p>
       </section>
     );
