@@ -573,8 +573,15 @@ function OrderPage() {
                   onClick={async () => {
                     if (!window.confirm("هيتأرشف الأوردر: هيختفي من القوايل والشغل اليومي، وتاريخه بيفضل محفوظ. تأكد؟")) return;
                     const { supabase } = await import("@/lib/supabase");
-                    const { error: archiveError } = await supabase().from("landing_orders").update({ archived_at: new Date().toISOString() }).eq("id", order.id);
-                    if (archiveError) setNote(`الأرشفة فشلت: ${archiveError.message}`);
+                    // A refused write answers with no rows and no error: «اتأرشف» over an order that stayed
+                    // in the list is a merchant who thinks it is gone and keeps working it.
+                    const { data: archived, error: archiveError } = await supabase()
+                      .from("landing_orders")
+                      .update({ archived_at: new Date().toISOString() })
+                      .eq("id", order.id)
+                      .select("id");
+                    if (archiveError) setNote(`الأرشفة فشلت: ${humanError(archiveError)}`);
+                    else if (!((archived ?? []) as unknown[]).length) setNote("الأوردر ماتأرشفش — مفيش صف رجع من القاعدة. يا إما مش من حقك تأرشفه، يا إما اتأرشف قبل كده.");
                     else window.location.href = "/orders/";
                   }}
                 >
