@@ -70,7 +70,7 @@ export default async function CheckoutPage({
   });
 
   return (
-    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="rtl" lang="ar" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} />
       <PixelEvent event="InitiateCheckout" />
       <StorePixels pixels={await storePixels(slug)} />
