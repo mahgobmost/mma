@@ -39,6 +39,9 @@ export default function ThemesPage() {
   // The look that was live before the last switch. Applying a theme repaints a whole shop, so the
   // screen keeps a way back instead of asking the merchant to remember what it was.
   const [lastPublished, setLastPublished] = useState<ThemeId | null>(null);
+  // Which theme the customiser is open for. The page stays a gallery; the controls appear when a card
+  // asks for them, for that one theme.
+  const [editing, setEditing] = useState<ThemeId | null>(null);
   const [importText, setImportText] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Every store this account can theme. The screen used to take the newest page with a slug, which on
@@ -374,6 +377,13 @@ export default function ThemesPage() {
                     >
                       {active ? "مستخدم" : saving === id ? "بنحفظ…" : "استخدمي الثيم ده"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={(event) => { event.stopPropagation(); setChosen(id); setEditing(id); setTimeout(() => document.getElementById("theme-customiser")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
+                      style={{ background: "var(--surface-card)", color: "var(--text-primary)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "9px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                    >
+                      {editing === id ? "المحرر مفتوح" : "عدّل الثيم"}
+                    </button>
                   </div>
                 </li>
               );
@@ -381,12 +391,13 @@ export default function ThemesPage() {
           </ul>
         ) : null}
 
-        {state === "ready" ? (
-          // The customiser comes before the gallery: a merchant who opens «الثيمات» is looking for the
-          // controls, and a screen of twenty cards with the editor under them reads as a page without any.
-          <section style={{ order: -1, background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
+        {state === "ready" && editing !== null ? (
+          <section id="theme-customiser" style={{ background: "var(--surface-card)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 12, padding: 16, display: "grid", gap: 12, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
               <strong style={{ fontSize: 15 }}>تخصيص {(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}</strong>
+              <button type="button" onClick={() => setEditing(null)} style={{ marginInlineStart: "auto", background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "6px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", color: "var(--text-muted)" }}>
+                إغلاق المحرر
+              </button>
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>أي حاجة تتغير هنا بتغلب الثيم — والأرقام حرة مش قوائم مقفولة.</span>
             </div>
             {/* The editor walks the schema, so every colour, type level and layout value the theme
