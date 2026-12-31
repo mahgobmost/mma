@@ -24,7 +24,7 @@ const GOVERNORATES = [
 ];
 
 type Body = { slug?: string; options?: { shipping?: Record<string, number>; shippingRules?: { freeOver?: number | null; codFee?: number | null }; deliveryDays?: number | null; [key: string]: unknown }; [key: string]: unknown };
-type Page = { id: string; headline: string | null; body?: Body };
+type Page = { id: string; headline: string | null; body?: Body; workspace_id?: string | null };
 
 const FIELD: CSSProperties = { minWidth: 0, width: 74, boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "7px 8px", fontSize: 13, textAlign: "center", background: "var(--surface-sunken)", fontVariantNumeric: "tabular-nums" };
 const CHIP: CSSProperties = { border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
@@ -56,7 +56,7 @@ export default function ShippingPage() {
       // few and edit the one that actually carries rates, naming it.
       const read = await supabase()
         .from("landing_pages")
-        .select("id,headline,body")
+        .select("id,headline,body,workspace_id")
         .order("created_at", { ascending: false })
         // Enough to reach the published store page: it is not always among the newest few, and a screen
         // that edits a draft would change a number nobody is charged.
@@ -73,7 +73,23 @@ export default function ShippingPage() {
       const withRates = pages.find((row) => Boolean(row.body?.slug) && Object.values(row.body?.options?.shipping ?? {}).some((value) => Number.isFinite(value)));
       const chosen = withRates ?? pages[0] ?? null;
       setPage(chosen);
-      const shipping = chosen?.body?.options?.shipping ?? {};
+      // الأسعار بتتقرا من جدول `shipping_rates` — نفس الجدول اللي الكاشير بيحسب منه. قبل كده كانت
+      // الشاشة بتقرا نسخة الصفحة (٣ محافظات) والكاشير بيحسب من الجدول (٢٧)، فأوردر أسوان اتحصّل ١٢٠
+      // والتاجر شايف «بدون سعر». النسخة اللي في الصفحة بتفضل مرآة للعرض بس، مش مصدر.
+      let shipping: Record<string, number> = {};
+      const wsId = chosen?.workspace_id ?? null;
+      if (wsId) {
+        const rates = await supabase().from("shipping_rates").select("governorate,price").eq("workspace_id", wsId);
+        if (!rates.error) {
+          for (const row of (rates.data ?? []) as Array<{ governorate: string; price: number | string }>) {
+            const value = Number(row.price);
+            if (Number.isFinite(value)) shipping[row.governorate] = value;
+          }
+        }
+      }
+      // A workspace whose table is still empty falls back to the page's own copy, so the screen is not
+      // blank for a shop that has not been migrated yet.
+      if (!Object.keys(shipping).length) shipping = (chosen?.body?.options?.shipping ?? {}) as Record<string, number>;
       const storedRules = chosen?.body?.options?.shippingRules ?? {};
       setFreeOver(storedRules.freeOver === null || storedRules.freeOver === undefined ? "" : String(storedRules.freeOver));
       setCodFee(storedRules.codFee === null || storedRules.codFee === undefined ? "" : String(storedRules.codFee));

@@ -116,6 +116,17 @@ export async function POST(request: Request) {
         );
       }
       mirrored = rows.length;
+      // An empty box means «we do not deliver there». Upserting alone leaves the old row in the table,
+      // and the checkout would keep charging a governorate the screen shows as empty — the same split
+      // as before, in the other direction.
+      const keep = Object.keys(clean);
+      const del = await sb.from("shipping_rates").delete().eq("workspace_id", workspaceId).not("governorate", "in", `(${keep.map((g) => `"${g.replace(/"/g, '\\"')}"`).join(",")})`);
+      if (del.error) {
+        return NextResponse.json(
+          { ok: false, code: "rates_delete_failed", message: `محافظة اتشالت من الشاشة ولسه على جدول الشحن: ${del.error.message}` },
+          { status: 502 },
+        );
+      }
     }
   }
 
