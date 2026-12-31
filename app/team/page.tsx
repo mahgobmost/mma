@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Card, PageHeader, Table } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { permissionLabel, roleLabel } from "@/lib/ui/team-labels";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Member = { user_id: string; role_key: string; created_at: string };
 type Role = { key: string; label: string };
@@ -83,7 +84,7 @@ function TeamPage() {
           description="مين جوه المنظمة، وإيه الدور اللي معاه، والصلاحيات اللي الدور ده بيديها."
           actions={
             <>
-              <Badge tone="neutral">{members.length} عضو</Badge>
+              <Badge tone="neutral">{toArabicDigits(String(members.length))} عضو</Badge>
               {/* What this badge describes is the workspace role, the only one that can change: the
                   organisation role below is read-only, and saying «عندك صلاحية تغيير الأدوار» next to
                   it was a promise this screen could not keep. */}
@@ -132,10 +133,10 @@ function TeamPage() {
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {roles.find((role) => role.key === member.role_key)?.label ?? member.role_key}
+                      {roleLabel(member.role_key, roles.find((role) => role.key === member.role_key)?.label ?? null)}
                     </span>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end", whiteSpace: "nowrap" }}>
-                      من {new Date(member.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
+                      من {toArabicDigits(new Date(member.created_at).toLocaleDateString("ar-EG"))}
                     </span>
                   </div>
                 ))}
