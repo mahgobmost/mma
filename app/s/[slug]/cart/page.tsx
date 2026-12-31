@@ -9,6 +9,8 @@ import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
 import { Eyebrow, TrustBadges } from "../../../../components/store/shell";
 import { StoreFrame } from "../../../../components/store/frame";
+import { StorePixels } from "../../../../components/store/pixels";
+import { storePixels } from "../../pixels";
 import CartClient from "../../../../components/store/cart-client";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +62,7 @@ export default async function CartPage({
       collections={await collectionsFor(store.workspace_id)}
       maxWidth={theme.maxWidth}
     >
+      <StorePixels pixels={await storePixels(slug)} />
       <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
       <div className="store-cart-main" style={{ paddingBlock: sectionPad(), display: "flex", flexDirection: "column", gap: 16 }}>
         <div>
