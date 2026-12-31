@@ -152,10 +152,24 @@ export async function POST(request: Request) {
     if (used) {
       const archived = await sb.from("store_products").update({ active: false }).eq("id", id).eq("workspace_id", workspaceId).select("id");
       if (archived.error) return fail(400, archived.error.message);
+      // An update the policy refuses comes back with no error and no row. Reading the row afterwards is
+      // the only way to know it stopped selling instead of hearing «اتوقف عن البيع» about a live product.
+      const now = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+      const stillActive = (now.data as { active?: boolean } | null)?.active === true;
+      if (stillActive) return fail(409, "المنتج ماتوقفش عن البيع — السيرفر رفض التعديل (صلاحية التعديل ناقصة). الصف زي ما هو.");
       return NextResponse.json({ ok: true, archived: true, message: "المنتج له أوردرات، فاتوقف عن البيع وفضل في سجلك بدل ما يتمسح." });
     }
     const removed = await sb.from("store_products").delete().eq("id", id).eq("workspace_id", workspaceId).select("id");
     if (removed.error) return fail(400, removed.error.message);
+    // A delete a policy refuses is not an error the driver reports: it is a delete of zero rows. The
+    // handler said «المنتج اتمسح» on that and the product was still in the list after a reload. The row
+    // is read back: gone means gone, still there means the delete was refused and the screen must say so.
+    if (((removed.data ?? []) as unknown[]).length === 0) {
+      const still = await sb.from("store_products").select("id").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+      if (still.data) {
+        return fail(409, "المنتج ماتمسحش — السيرفر رفض الحذف (صلاحية الحذف على store_products ناقصة). الصف لسه موجود زي ما هو.");
+      }
+    }
     return NextResponse.json({ ok: true, archived: false, message: "المنتج اتمسح." });
   }
 
