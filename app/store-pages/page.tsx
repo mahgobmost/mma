@@ -20,7 +20,7 @@ import { humanError } from "@/lib/ui/error-text";
 
 type Body = {
   slug?: string;
-  options?: { contact?: { phone?: string; whatsapp?: string }; pixels?: { meta?: string; tiktok?: string } };
+  options?: { contact?: { phone?: string; whatsapp?: string }; pixels?: { meta?: string; tiktok?: string }; warranty?: string };
   pages?: { about?: string; contact?: string };
   policies?: Record<string, string>;
   sections?: unknown;
@@ -34,6 +34,8 @@ export default function StorePagesScreen() {
   const [contact, setContact] = useState("");
   const [phone, setPhone] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  // The shop's own warranty words. Empty is an answer: the storefront draws no warranty badge.
+  const [warranty, setWarranty] = useState("");
   // One box per policy the storefront links. Empty means «use the standing text», and the standing
   // text is shown underneath so the merchant knows what the customer reads right now.
   const [policies, setPolicies] = useState<Record<string, string>>({});
@@ -69,6 +71,7 @@ export default function StorePagesScreen() {
       setContact(chosen?.body?.pages?.contact ?? "");
       setPhone(chosen?.body?.options?.contact?.phone ?? "");
       setWhatsapp(chosen?.body?.options?.contact?.whatsapp ?? "");
+      setWarranty(chosen?.body?.options?.warranty ?? "");
       setPolicies((chosen?.body?.policies ?? {}) as Record<string, string>);
       setMetaPixel(chosen?.body?.options?.pixels?.meta ?? "");
       setTiktokPixel(chosen?.body?.options?.pixels?.tiktok ?? "");
@@ -87,14 +90,14 @@ export default function StorePagesScreen() {
     const session = await supabase().auth.getSession();
     const token = session.data.session?.access_token ?? "";
     if (!token) {
-      setNote("الجلسة انتهت — سجّلي دخول تاني.");
+      setNote("الجلسة انتهت — سجّل دخول تاني.");
       setBusy(false);
       return;
     }
     const response = await fetch("/api/store/page-content", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, policies, brandName: name, pixels: { meta: metaPixel, tiktok: tiktokPixel }, sections }),
+      body: JSON.stringify({ pageId: page.id, pages: { about, contact }, contact: { phone, whatsapp }, warranty, policies, brandName: name, pixels: { meta: metaPixel, tiktok: tiktokPixel }, sections }),
     });
     const data = (await response.json()) as { ok?: boolean; message?: string; savedPages?: string[]; savedPolicies?: string[]; sections?: unknown };
     if (!response.ok || data.ok !== true) {
@@ -103,7 +106,7 @@ export default function StorePagesScreen() {
       return;
     }
     const savedPixels = { ...(metaPixel.trim() ? { meta: metaPixel.trim() } : {}), ...(tiktokPixel.trim() ? { tiktok: tiktokPixel.trim() } : {}) };
-    setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp }, pixels: savedPixels }, policies } });
+    setPage({ ...page, body: { ...(page.body ?? {}), pages: { about, contact }, options: { ...(page.body?.options ?? {}), contact: { phone, whatsapp }, pixels: savedPixels, ...(warranty.trim() ? { warranty: warranty.trim() } : {}) }, policies } });
     setBrand(name.trim());
     setSections(readSections(data.sections));
     const written = (data.savedPolicies ?? []).length;
@@ -137,7 +140,7 @@ export default function StorePagesScreen() {
             {note ? <Badge tone={note.startsWith("الحفظ فشل") ? "error" : "success"}>{note}</Badge> : null}
             {slug ? (
               <a href={`/s/${slug}/pages/about`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", fontSize: "var(--text-13)", fontWeight: 600, textDecoration: "none" }}>
-                شوفيها على المتجر
+                شوفها على المتجر
               </a>
             ) : null}
           </>
@@ -146,7 +149,7 @@ export default function StorePagesScreen() {
 
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
         <Banner tone="info">
-          لو سبتي الخانة فاضية، الصفحة بتتكتب من بيانات المتجر نفسها (اسم البراند · عدد المنتجات · جدول الشحن) — مفيش كلام مخترع. أي كلمة تكتبيها هنا هي اللي تظهر بدل الافتراضي.
+          لو سيبت الخانة فاضية، الصفحة بتتكتب من بيانات المتجر نفسها (اسم البراند · عدد المنتجات · جدول الشحن) — مفيش كلام مخترع. أي كلمة تكتبيها هنا هي اللي تظهر بدل الافتراضي.
         </Banner>
 
         {state === "loading" ? <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بنقرا…</p> : null}
@@ -185,10 +188,13 @@ export default function StorePagesScreen() {
                   <Input label="رقم الموبايل" value={phone} onChange={setPhone} placeholder="01xxxxxxxxx" inputMode="tel" />
                   <Input label="واتساب" value={whatsapp} onChange={setWhatsapp} placeholder="01xxxxxxxxx" inputMode="tel" />
                 </div>
+                {/* The warranty the shop promises. No default: an empty box means no badge, not «سنة على
+                    التصنيع» — a promise nobody at the shop made is the thing this field replaces. */}
+                <Input label="الضمان" value={warranty} onChange={setWarranty} placeholder="الضمان اللي بتقدمه — سيبه فاضي لو مفيش" />
               </div>
             </Card>
 
-            <Card title="سياسات المتجر" description="أربع صفحات بيوصلها العميل من فوتر المتجر. لو سبتي الخانة فاضية، العميل بيقرا النص اللي جواها.">
+            <Card title="سياسات المتجر" description="أربع صفحات بيوصلها العميل من فوتر المتجر. لو سيبت الخانة فاضية، العميل بيقرا النص اللي جواها.">
               <div style={{ display: "grid", gap: "var(--space-4)" }}>
                 {POLICY_KEYS.map((key) => (
                   <Field

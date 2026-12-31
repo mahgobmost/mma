@@ -100,7 +100,7 @@ export default async function CheckoutPage({
             </p>
           </div>
           <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
-          <TrustBadges theme={theme} />
+          <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} />
         </section>
       </main>
       <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} />

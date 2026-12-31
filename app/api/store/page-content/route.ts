@@ -22,6 +22,8 @@ type Body = {
   policies?: Record<string, string>;
   brandName?: string;
   pixels?: { meta?: string; tiktok?: string };
+  /** What the shop promises on a warranty — the merchant's own words, and nothing when she has none. */
+  warranty?: string;
   /** The merchant's section order. Sent whole: an order is not something to merge key by key. */
   sections?: unknown;
 };
@@ -59,6 +61,14 @@ export async function POST(request: Request) {
     if (text.length > LIMIT) return;
     pages[key] = text;
   });
+  // The warranty line the storefront prints on its trust badge. Empty means «she offers none», which is a
+  // real answer: the badge is not drawn, rather than the shop promising a year nobody agreed to.
+  const warrantySent = typeof body.warranty === "string";
+  const warrantyText = warrantySent ? String(body.warranty ?? "").trim() : "";
+  if (warrantySent && warrantyText.length > 60) {
+    return NextResponse.json({ ok: false, code: "warranty_too_long", message: "سطر الضمان أطول من 60 حرف — اختصره." }, { status: 400 });
+  }
+
   const contact: Record<string, string> = {};
   const clearedContact: string[] = [];
   Object.entries(body.contact ?? {}).forEach(([key, value]) => {
@@ -135,6 +145,10 @@ export async function POST(request: Request) {
   const nextOptions: Record<string, unknown> = { ...(before.options ?? {}), contact: nextContact };
   if (Object.keys(nextPixels).length) nextOptions.pixels = nextPixels;
   else delete nextOptions.pixels;
+  if (warrantySent) {
+    if (warrantyText) nextOptions.warranty = warrantyText;
+    else delete nextOptions.warranty;
+  }
   const nextBody = {
     ...before,
     pages: nextPages,
@@ -171,6 +185,7 @@ export async function POST(request: Request) {
   const storedBrand = ((after?.facts ?? {}) as { brandName?: string }).brandName ?? "";
   const storedPixels = (((after?.options ?? {}) as { pixels?: Record<string, string> }).pixels ?? {});
   const storedSections = after?.sections;
+  const storedWarranty = String(((after?.options ?? {}) as { warranty?: string }).warranty ?? "").trim();
   const sectionsMatch = !sectionsSent || JSON.stringify(readSections(storedSections)) === JSON.stringify(nextSections);
   const mismatch = [
     ...Object.entries(pages).filter(([key, value]) => storedPages[key] !== value),
@@ -186,11 +201,14 @@ export async function POST(request: Request) {
     // Policies were read back and never compared: a write the database refused said «اتحفظ» while the
     // page kept the old sentence.
     ...policyMismatch(policies, storedPolicies, clearedPolicies).map((key) => [key, "السياسة ماتحفظتش"] as const),
+    // Read back like everything else: a warranty the row did not keep would leave the badge drawn on a
+    // promise the shop cannot make.
+    ...(warrantySent && storedWarranty !== warrantyText ? [["warranty", "الضمان ماتحفظش"] as const] : []),
   ];
   if (!sectionsMatch) mismatch.push(["sections", "الترتيب ماتحفظش"] as const);
   if (mismatch.length) {
     return NextResponse.json({ ok: false, code: "not_stored", message: `الحفظ ماثبتش في الداتابيز: ${mismatch.map(([key]) => key).join(" · ")}` }, { status: 409 });
   }
 
-  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, pixels: storedPixels, sections: readSections(storedSections), slug: after.slug });
+  return NextResponse.json({ ok: true, savedPages: Object.keys(pages), clearedPages, savedContact: Object.keys(contact), clearedContact, savedPolicies: Object.keys(policies), clearedPolicies, brandName: storedBrand, pixels: storedPixels, warranty: storedWarranty, sections: readSections(storedSections), slug: after.slug });
 }

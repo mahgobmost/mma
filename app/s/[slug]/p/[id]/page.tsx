@@ -97,7 +97,7 @@ export default async function ProductPage({
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown; warranty?: string } };
   } | null;
   if (!store) return notFound();
   // A product in a shop that is not published is not for sale yet, whatever its own `active` says.
@@ -319,7 +319,7 @@ export default async function ProductPage({
                 ].filter(Boolean).join(" · ")}
               </p>
             ) : null}
-            <TrustBadges theme={theme} />
+            <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} />
 
             <div id="order" style={{ marginTop: 22 }}>
               {/* A product sold only in options has no price of its own, and the button was tied to that

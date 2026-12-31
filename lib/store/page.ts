@@ -16,7 +16,7 @@ export type StoreBody = {
   theme?: string;
   themeOverrides?: Record<string, string | number>;
   facts?: { brandName?: string };
-  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact; menu?: unknown };
+  options?: { shipping?: Record<string, number>; offer?: string; contact?: StoreContact; menu?: unknown; /** The warranty the shop promises, in her own words; absent means none. */ warranty?: string };
   policies?: Record<string, unknown>;
   pages?: Record<string, unknown>;
   /** The merchant's own section order; see lib/store/page-sections. */
