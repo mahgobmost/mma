@@ -161,7 +161,8 @@ function Settings() {
                     <Input
                       key={governorate}
                       label={governorate}
-                      value={ship[governorate] ?? "0"}
+                      value={ship[governorate] ?? ""}
+                      placeholder="—"
                       onChange={(next) => setShip({ ...ship, [governorate]: next })}
                       inputMode="numeric"
                     />
