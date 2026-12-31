@@ -4,8 +4,13 @@
 -- `authenticated`، الـ`select o.*` جوه الدالة فتح العمود المسحوب معاه — فالقايمة كلها وقعت بـ403
 -- وأنا مسحت عمود مش بيخصها. العمود المسحوب مش هو المشكلة؛ القراية اللي بتسأل عن كل الأعمدة هي المشكلة.
 --
--- الأعمدة اللي تحت هي نفسها اللي شاشة الأوردر وتصدير الشيت بيقروا بيها، من غير `ip` و`ip_country`.
--- أي عمود جديد يتضاف للقايمة يتكتب هنا بالاسم؛ مفيش نجمة ترجع للدالة تاني.
+-- الأعمدة اللي تحت هي **كل** أعمدة الصف في `landing_orders` (٤٧ عمود) بعد ما `ip` و`ip_country`
+-- اتنقلوا لجدول `order_ips` واتمسحوا من الجدول في 0244. القايمة اتأكدت على الحي عمود عمود.
+--
+-- الدرس اللي الملف ده اتعمل عشانه مرتين: النجمة بتجيب كل حاجة، والقايمة الناقصة بتخفي حاجة بصمت —
+-- وده أسوأ. أول نسخة من الملف ده كانت ٣٢ عمود وكانت هتشيل ١٥ عمود من الرد (تأريخ الحالات، `channel`،
+-- `email`، `fee`، `product_id`، `landing_id` …) من غير ما حد ياخد باله. `scripts/orders-page-columns-live.mjs`
+-- بيقيس القايمة دي على الحي عمود عمود، وأي عمود جديد في الجدول لازم يتكتب هنا بالاسم.
 
 begin;
 
@@ -27,8 +32,11 @@ create or replace function orders_page(
       o.id, o.workspace_id, o.order_no, o.name, o.phone, o.governorate, o.address, o.bundle,
       o.status, o.payment_status, o.payment_method, o.total, o.shipping, o.cod_collected,
       o.quantity, o.unit_price, o.discount, o.coupon_code, o.notes, o.notes_shared, o.spam_at,
-      o.waybill_no, o.courier, o.created_at, o.viewed_at, o.source, o.campaign_source,
-      o.campaign_name, o.session_source, o.session_seconds, o.sessions, o.first_seen_at,
+      o.spam_by, o.waybill_no, o.waybill_at, o.courier, o.created_at, o.viewed_at,
+      o.confirmed_at, o.shipped_at, o.delivered_at, o.returned_at, o.cancelled_at,
+      o.ship_attempts, o.archived_at, o.landing_id, o.product_id, o.variant_id, o.channel,
+      o.email, o.fee, o.source, o.campaign_source, o.campaign_name, o.session_source,
+      o.session_seconds, o.sessions, o.first_seen_at,
       case
         when coalesce(h.delivered, 0) + coalesce(h.returned, 0) = 0 then 'new'
         when h.delivered::numeric / (h.delivered + h.returned) >= 0.7 then 'low'

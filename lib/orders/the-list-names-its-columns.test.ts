@@ -75,6 +75,64 @@ describe("قايمة الأوردرات بتسمّي أعمدتها", () => {
     }
   });
 
+  // القايمة الناقصة أسوأ من النجمة: النجمة بتجيب كل حاجة، والناقصة بتخفي عمود بصمت. أول نسخة من
+  // الميجريشن ده كانت ٣٢ عمود من ٤٧، وكانت هتشيل تأريخ الحالات و`channel` و`fee` من الرد.
+  it("القايمة هي أعمدة الصف كلها (٤٧) مش عيّنة منها", () => {
+    const sql = readFileSync(join(root, migrationsDir, latest()), "utf8");
+    const listed = [...new Set([...sql.matchAll(/\bo\.([a-z_]+)/g)].map((hit) => hit[1]))].sort();
+    const expected = [
+      "address",
+      "archived_at",
+      "bundle",
+      "campaign_name",
+      "campaign_source",
+      "cancelled_at",
+      "channel",
+      "cod_collected",
+      "confirmed_at",
+      "coupon_code",
+      "courier",
+      "created_at",
+      "delivered_at",
+      "discount",
+      "email",
+      "fee",
+      "first_seen_at",
+      "governorate",
+      "id",
+      "landing_id",
+      "name",
+      "notes",
+      "notes_shared",
+      "order_no",
+      "payment_method",
+      "payment_status",
+      "phone",
+      "product_id",
+      "quantity",
+      "returned_at",
+      "session_seconds",
+      "session_source",
+      "sessions",
+      "ship_attempts",
+      "shipped_at",
+      "shipping",
+      "source",
+      "spam_at",
+      "spam_by",
+      "status",
+      "total",
+      "unit_price",
+      "variant_id",
+      "viewed_at",
+      "waybill_at",
+      "waybill_no",
+      "workspace_id",
+    ].sort();
+    expect(expected.length).toBe(47);
+    expect(listed).toEqual(expected);
+  });
+
   it("مفيش قراية نجمة لـlanding_orders في الكود", () => {
     const files = [...sources("app"), ...sources("lib"), ...sources("components")];
     const offenders = files.filter((file) => {
