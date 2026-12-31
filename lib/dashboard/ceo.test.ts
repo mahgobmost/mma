@@ -293,3 +293,32 @@ describe("the funnel counts the desk's states, not a list of spellings", () => {
     expect(text).not.toMatch(/"تم الشحن"/);
   });
 });
+
+describe("the board's money is the net of refunds", () => {
+  const money = (refunds: Array<{ amount: number | null }>) => {
+    const widgets = buildCeoWidgets({
+      orders: [
+        { status: "delivered", total: 1000, created_at: "2026-12-25T10:00:00Z" },
+        { status: "delivered", total: 1000, created_at: "2026-12-25T11:00:00Z" },
+      ],
+      variants: [],
+      experiments: [],
+      stages: [],
+      brain: { "products.products": [{ name: "ساعة", price: 1000, cost: 400, shipping: 60, return_cost: 40 }] },
+      refunds,
+    });
+    return widgets.find((w) => w.key === "profit");
+  };
+
+  it("measures the profit after what was paid back", () => {
+    const before = money([]);
+    const after = money([{ amount: 600 }]);
+    expect(before?.value).not.toBeNull();
+    expect(after?.value).toBeLessThan(before?.value ?? 0);
+    expect(after?.note).toContain("بعد مردود 600");
+  });
+
+  it("names a refund row with no amount instead of reading it as zero", () => {
+    expect(money([{ amount: null }])?.note).toContain("1 مرتجع من غير مبلغ");
+  });
+});

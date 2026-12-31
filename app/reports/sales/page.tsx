@@ -27,6 +27,12 @@ type Totals = {
   shippingOrders: number;
   shippingMissing: number;
   deliveredRevenue: number;
+  /** What was paid back in the same window, and the rows that recorded no amount. */
+  refunded: number;
+  refundUnmeasured: number;
+  /** collected − refunded. Null when the refunds could not be read. */
+  netCollected: number | null;
+  refundsUnknown: boolean;
 };
 type Report = {
   ok: boolean;
@@ -219,7 +225,18 @@ function ReportView() {
                   </div>
                 ) : null}
               </Card>
-              <Card title="اتسلّم فعلاً"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.deliveredRevenue)}</div></Card>
+              <Card title="اتسلّم فعلاً (الصافي)">
+                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                  {totals.netCollected === null ? NOT_RECORDED : money(totals.netCollected)}
+                </div>
+                {/* The gross alone was the number that only grows: a returned order stayed revenue. The
+                    three parts are printed together so the net can be checked. */}
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>
+                  {totals.refundsUnknown
+                    ? "المرتجعات مش مقروءة، فالصافي مش معروف"
+                    : `اتحصّل ${money(totals.deliveredRevenue)} − مردود ${money(totals.refunded)}${totals.refundUnmeasured > 0 ? ` · ${totals.refundUnmeasured.toLocaleString("en-US")} مرتجع من غير مبلغ` : ""}`}
+                </div>
+              </Card>
               <Card title="ملغية ومرتجعة">
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                   <span style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.lost.toLocaleString("en-US")}</span>

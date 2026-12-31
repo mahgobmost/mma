@@ -12,7 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
-import { averageOrder, collectedRevenue, isLostStatus, placedRevenue } from "../../../../lib/cod/revenue";
+import { averageOrder, collectedRevenue, isLostStatus, netOfRefunds, placedRevenue, refundedSum, type RefundRow } from "../../../../lib/cod/revenue";
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +135,18 @@ export async function GET(request: Request) {
     if (page === MAX_PAGES - 1) capped = true;
   }
 
+  // What went back to customers in the same window. «اتسلّم فعلاً» only grows: the refund leaves the
+  // shop and no number on this report subtracted it, so a fully returned order was still revenue here.
+  const refundRead = await sb
+    .from("store_returns")
+    .select("amount")
+    .eq("workspace_id", workspace.id)
+    .eq("status", "refunded")
+    .gte("refunded_at", from.toISOString())
+    .lt("refunded_at", until.toISOString());
+  // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
+  const refunds = refundRead.error ? null : refundedSum((refundRead.data ?? []) as RefundRow[]);
+
   if (url.searchParams.get("format") === "csv") {
     const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "الإجمالي", "الشحن", "المصدر"];
     const lines = [header.join(",")];
@@ -251,6 +263,11 @@ export async function GET(request: Request) {
       shippingOrders: shipTotals.orders,
       shippingMissing: shipTotals.missing,
       deliveredRevenue: collected.value ?? 0,
+      // What came in, what went back, and what stayed — the same three parts every other screen prints.
+      refunded: refunds?.value ?? 0,
+      refundUnmeasured: refunds?.unmeasured ?? 0,
+      netCollected: refunds === null ? null : netOfRefunds(collected.value, refunds.value),
+      refundsUnknown: refunds === null,
     },
     days: dayList,
     governorates: byKey(governorates),

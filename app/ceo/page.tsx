@@ -54,13 +54,15 @@ function CeoPage() {
       setLoading(false);
       return;
     }
-    const [orders, experiments, brain, runs, catalog] = await Promise.all([
+    const [orders, experiments, brain, runs, catalog, refunds] = await Promise.all([
       sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(ORDERS_MAX),
       sb.from("experiments").select("status").limit(200),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500) : Promise.resolve({ data: [], error: null }),
       id ? sb.from("runs").select("id").eq("project_id", id).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: [], error: null }),
       // The catalogue count: brand health divides by this, not by the rows that happen to exist.
       sb.from("brand_brain_field_defs").select("id", { count: "exact", head: true }),
+      // What was paid back in the same period: the board's money is the net, not the gross that only grows.
+      sb.from("store_returns").select("amount").eq("workspace_id", workspace.id).eq("status", "refunded"),
     ]);
     const first =
       orders.error ??
@@ -92,6 +94,7 @@ function CeoPage() {
         stages: ((stages.data ?? []) as StageRow[]),
         brain: brainMap,
         brainCatalogTotal: (catalog as { count: number | null }).count,
+        refunds: ((refunds as { data: Array<{ amount: number | null }> | null }).data ?? []),
       }),
     );
     setLoading(false);

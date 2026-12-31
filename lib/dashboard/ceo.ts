@@ -16,7 +16,7 @@ import {
   pastConfirmationCount,
   type CodStatus,
 } from "@/lib/cod/lifecycle";
-import { AVERAGE_LABELS, REVENUE_LABELS, REVENUE_NOTES, averageOrder, collectedRevenue, isLostStatus, placedRevenue } from "@/lib/cod/revenue";
+import { AVERAGE_LABELS, REVENUE_LABELS, REVENUE_NOTES, averageOrder, isLostStatus, netCollected, placedRevenue, type RefundRow } from "@/lib/cod/revenue";
 
 export type WidgetState = "green" | "yellow" | "red" | "unknown";
 export type WidgetUnit = "currency" | "percent" | "count" | "text";
@@ -55,6 +55,11 @@ export type CeoInput = {
    * as 100% healthy, because its three rows are all filled.
    */
   brainCatalogTotal?: number | null;
+  /**
+   * What was paid back in the same period. Without it the board's money only grows: a fully returned
+   * order stays collected, and the profit is measured on cash the customer already had back.
+   */
+  refunds?: RefundRow[];
   thresholds?: Partial<Thresholds>;
 };
 
@@ -210,8 +215,11 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
   // The margin and the profit are measured on delivered orders, the same basis /cod uses. Pairing the
   // average of the orders that were *placed* with the cost of one that was *delivered* compared two
   // different things and called the difference a margin.
-  const collected = collectedRevenue(input.orders);
-  const avgDelivered = collected.value !== null && collected.count > 0 ? collected.value / collected.count : null;
+  // What came in, what went back, what stayed — the same three parts every other screen prints. The
+  // delivered count stays the delivered count; the money is the net.
+  const net = netCollected(input.orders, input.refunds ?? []);
+  const collected = { value: net.net, count: deliveredCount };
+  const avgDelivered = net.net !== null && deliveredCount > 0 ? net.net / deliveredCount : null;
   const marginPercent =
     avgDelivered !== null && unitCost !== null && avgDelivered > 0
       ? Math.round(((avgDelivered - unitCost) / avgDelivered) * 1000) / 10
@@ -311,7 +319,7 @@ export function buildCeoWidgets(input: CeoInput): Widget[] {
             : collected.count === 0
               ? "محتاج أوردر متسلّم بقيمة مسجّلة عشان الربح يتحسب — الربح على اللي وصل، مش على اللي اتسجّل"
               : "محتاج تكلفة الوحدة من البراند برين عشان الربح يتحسب"
-          : `هامش ${marginPercent}% على ${collected.count} أوردر متسلّم بمتوسط ${Math.round(avgDelivered ?? 0)} · ${
+          : `هامش ${marginPercent}% على ${collected.count} أوردر متسلّم بمتوسط ${Math.round(avgDelivered ?? 0)}${net.refunded > 0 ? ` بعد مردود ${Math.round(net.refunded)}` : ""}${net.unmeasured > 0 ? ` · ${net.unmeasured} مرتجع من غير مبلغ` : ""} · ${
               attempts.length === 0
                 ? "الشحن المكرر مش مسجّل على أي أوردر — مش محسوب"
                 : `الشحن المكرر داخل في الحساب (${extraAttempts} محاولة زيادة)`

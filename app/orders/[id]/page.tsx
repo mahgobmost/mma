@@ -14,7 +14,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { nextStatuses } from "@/lib/cod/lifecycle";
 import { collectedInput } from "@/lib/cod/collection";
-import { isCollectedStatus } from "@/lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -119,6 +119,10 @@ function OrderPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [risk, setRisk] = useState({ delivered: 0, returned: 0 });
   const [flags, setFlags] = useState<CustomerFlags>({ blocked: false, spam: false });
+  // What was paid back against this order. The order row only knows what came in; the refund is a row
+  // of its own, and a screen that does not read it shows cash the shop already handed back.
+  const [refunds, setRefunds] = useState<RefundRow[]>([]);
+  const [refundsUnknown, setRefundsUnknown] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -161,6 +165,17 @@ function OrderPage() {
       const days = options?.deliveryDays;
       setDeliveryDays(days === null || days === undefined ? null : String(days));
       setShopCurrency(typeof options?.currency === "string" && options.currency.trim() ? options.currency.trim().toUpperCase() : null);
+    }
+    // The refunds of this order, before anything is drawn: a fully returned order reads «محصّل 2,955»
+    // on a screen that never asked whether the money went back.
+    if (row) {
+      const { data: refundRows, error: refundError } = await client
+        .from("store_returns")
+        .select("id,amount")
+        .eq("order_id", id)
+        .eq("status", "refunded");
+      setRefunds(((refundRows ?? []) as RefundRow[]) ?? []);
+      setRefundsUnknown(Boolean(refundError));
     }
     setDraft(row?.notes ?? "");
     setCollectedDraft(row?.cod_collected === null || row?.cod_collected === undefined ? "" : String(row.cod_collected));
@@ -382,6 +397,14 @@ function OrderPage() {
     }
     setMenu(null);
   }
+
+  // What came in for this order, what went back, and what stayed — the same three parts the reports
+  // print, from `lib/cod/revenue.ts`.
+  const collectedHere = order
+    ? collectedAmountOf({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null })
+    : null;
+  const refundsHere = refundedSum(refunds);
+  const netHere = netOfRefunds(collectedHere, refundsHere.value);
 
   const state = order ? orderStateOf(order.status) : null;
   const pay = order ? paymentStateFor(order.payment_status, order.status, order.payment_method) : null;
@@ -694,7 +717,10 @@ function OrderPage() {
                           inputMode="numeric"
                           value={collectedDraft}
                           onChange={setCollectedDraft}
-                          placeholder={order.total === null ? "" : String(Math.round(order.total))}
+                          // An example, never the order's own total: a placeholder that repeats the value
+                          // looks like a filled field, and «احفظ» on an empty field answered «لازم يكون رقم»
+                          // while the box looked full.
+                          placeholder="مثال: 250"
                           help={
                             order.cod_collected === null
                               ? `مش متسجل — التقارير بتحسب إجمالي الأوردر (${amountCell(order.total)}) لغاية ما تكتبه. الحد الأعلى ${amountCell(order.total)}.`
@@ -709,6 +735,28 @@ function OrderPage() {
                             احفظ المبلغ
                           </button>
                         </div>
+                        {/* The refund is money that left the shop. Without this block the order kept
+                            saying «محصّل» over cash the customer already got back, and every report
+                            reading the order's money was wrong by the refund. */}
+                        {refundsHere.count > 0 || refundsHere.unmeasured > 0 || refundsUnknown ? (
+                          <div className="eo-d-rows" style={{ marginTop: 12 }}>
+                            <div className="eo-d-row">
+                              <span className="eo-d-k">مردود للعميل</span>
+                              <span className="eo-d-m">{refundsUnknown ? "المرتجعات مش مقروءة" : `${refundsHere.count} مرتجع`}</span>
+                              <span className="eo-d-v">{refundsHere.count > 0 ? `−${amountCell(refundsHere.value)}` : "—"}</span>
+                            </div>
+                            <div className="eo-d-row eo-d-total">
+                              <span className="eo-d-k">الصافي اللي فضل</span>
+                              <span className="eo-d-m">المحصّل − المردود</span>
+                              <span className="eo-d-v">{netHere === null ? "مش معروف" : amountCell(netHere)}</span>
+                            </div>
+                            {refundsHere.unmeasured > 0 ? (
+                              <p style={{ margin: "8px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                                {refundsHere.unmeasured} مرتجع متسجل من غير مبلغ — الصافي ناقص بالمبلغ ده.
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                   </section>
