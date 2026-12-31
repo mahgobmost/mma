@@ -23,6 +23,9 @@ function TeamPage() {
   // The store's own membership table, which is where an accepted invitation lands.
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  // The workspace's own member count, reported by the list that shows them. The badge used to count
+  // organisation members and read «1 عضو» over a list of two.
+  const [workspaceMemberCount, setWorkspaceMemberCount] = useState<number | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [orgCanManage, setOrgCanManage] = useState(false);
@@ -96,7 +99,7 @@ function TeamPage() {
           description="مين جوه المنظمة، وإيه الدور اللي معاه، والصلاحيات اللي الدور ده بيديها."
           actions={
             <>
-              <Badge tone="neutral">{toArabicDigits(String(members.length))} عضو</Badge>
+              <Badge tone="neutral">{toArabicDigits(String(workspaceMemberCount ?? members.length))} عضو</Badge>
               {/* What this badge describes is the workspace role, the only one that can change: the
                   organisation role below is read-only, and saying «عندك صلاحية تغيير الأدوار» next to
                   it was a promise this screen could not keep. */}
@@ -108,7 +111,7 @@ function TeamPage() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
-          {workspaceId ? <WorkspaceMembers workspaceId={workspaceId} /> : null}
+          {workspaceId ? <WorkspaceMembers workspaceId={workspaceId} onCount={setWorkspaceMemberCount} /> : null}
           {/* الدعوات كانت شاشة لوحدها ومحدش بيرندرها: مفيش زرار دعوة في /team أصلًا. */}
           {workspaceId ? <TeamInvites workspaceId={workspaceId} /> : null}
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}

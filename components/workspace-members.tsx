@@ -7,6 +7,7 @@
 // screen already trusts, and it lets a manager change a role or take someone out.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { roleLabel } from "@/lib/ui/team-labels";
 import { Button, Card, Modal, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -36,7 +37,7 @@ const ROLES = [
   { value: "viewer", label: "مشاهد — قراءة بس" },
 ];
 
-export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
+export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string; onCount?: (count: number) => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [me, setMe] = useState<string | null>(null);
   const [mine, setMine] = useState<string | null>(null);
@@ -58,8 +59,11 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
     }
     const people = (list.data ?? []) as Row[];
     setRows(people);
+    // The count the page shows is this list's count, not another table's: the badge said «1 عضو» above a
+    // list of two because it counted organisation members while the list counted the workspace's.
+    onCount?.(people.length);
     setMine(people.find((row) => row.user_id === uid)?.role ?? null);
-  }, [workspaceId]);
+  }, [workspaceId, onCount]);
 
   useEffect(() => {
     void load();
@@ -149,8 +153,17 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
                   // A member whose role did not come back must not display as «مالك — كل حاجة»: the
                   // select showed its first option, which is the owner. An empty value shows «بدون دور»
                   // and the manager picks one — the screen never invents the highest permission.
+                  //
+                  // A stored value the list does not know (`organization_owner`, an older word) used to
+                  // fall back to that empty first option too, so a member who had a role read as «بدون
+                  // دور محدد». Its own value is added to the list and named, so the select always shows
+                  // what the row holds.
                   value={row.role ?? ""}
-                  options={ROLES}
+                  options={
+                    !row.role || ROLES.some((option) => option.value === row.role)
+                      ? ROLES
+                      : [...ROLES, { value: String(row.role), label: roleLabel(String(row.role)) }]
+                  }
                   onChange={(value) => {
                     if (!canManage) return;
                     void changeRole(row, value);
