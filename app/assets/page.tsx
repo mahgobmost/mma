@@ -84,6 +84,8 @@ function AssetsPage() {
       return;
     }
     const version = parent ? nextVersionFor(parent, assets) : { parent_asset_id: null, version: 1 };
+    // Read back: a refused insert answers with no rows and no error, and an asset that is not in the list is
+    // a file the person will look for and not find.
     const write = await sb.from("project_assets").insert({
       workspace_id: row.workspace_id,
       organization_id: row.organization_id,
@@ -94,10 +96,14 @@ function AssetsPage() {
       mime: parent ? parent.mime : null,
       version: version.version,
       parent_asset_id: version.parent_asset_id,
-    });
+    }).select("id");
     setBusy(false);
     if (write.error) {
       setError(humanWriteError(write.error));
+      return;
+    }
+    if (!((write.data ?? []) as unknown[]).length) {
+      setError("الملف ماتسجلش — مفيش صف رجع من القاعدة. يا إما مش من حقك ترفع على المشروع ده، يا إما البيانات مرفوضة.");
       return;
     }
     setNote(parent ? `نسخة ${toArabicDigits(String(version.version))} اتضافت.` : "الملف اتضاف.");
