@@ -63,12 +63,14 @@ same ones:
 | --- | --- | --- |
 | `0159` | `purchase_order_receive`: the restock movement names `product_id` | ❌ withdrew (built on a stale copy) |
 | `0163` | `purchase_order_receive`: `product_id` in the variant branch too — the merged body from `pg_get_functiondef` | ✅ applied to the database (2026-12-31) |
+| `0164` | nine functions re-stated from their live definitions (`notify_new_order`, `accept_workspace_invite`, `order_stock_apply`, `order_stock_reverse`, `order_items_stock_reverse`, `guard_run_transition`, `store_shipping_rates`, `landing_orders_set_no`, `is_workspace_owner`, `landing_page_belongs`) so the repo matches the database | ✅ body from `pg_get_functiondef` |
 
 > The 0159 file was removed because it was written against an old copy of `purchase_order_receive`: it
 > would have dropped `app.stock_ledger`, the `for update` on the purchase order,
 > `order by coalesce(variant_id, product_id)` and `purchase_line_has_no_product`. What is applied is
-> 0163 — the live function's own text, not a copy typed by hand. Its rollback is owed by the database
-> agent; until it lands, 0163 has no rollback in this folder.
+> 0163 — the live function's own text, not a copy typed by hand. Its rollback
+> (`supabase/rollbacks/0163_purchase_restock_product_id_rollback.sql`) came from the database agent as
+> the definition that was live before the change.
 
 ### Where the repo is behind the database
 
