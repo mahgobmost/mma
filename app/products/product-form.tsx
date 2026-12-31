@@ -23,6 +23,8 @@ export type FormProduct = {
   description: string | null;
   images: string[];
   lowStockAt: number | null;
+  /** What the shop has counted, or null when it does not count this product. */
+  stock: number | null;
 };
 
 export type SavedProduct = {
@@ -39,6 +41,7 @@ export type SavedProduct = {
   description: string | null;
   images: string[];
   lowStockAt: number | null;
+  stock: number | null;
 };
 
 const amount = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
@@ -64,6 +67,10 @@ export default function ProductForm({
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [lowStockAt, setLowStockAt] = useState("");
+  // «الكمية» is the number the shop has counted. The switch is what makes the difference between a
+  // product that is sold until it is counted and one that stops at zero.
+  const [tracked, setTracked] = useState(true);
+  const [stock, setStock] = useState("");
   const [active, setActive] = useState("1");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -83,6 +90,8 @@ export default function ProductForm({
     setDescription(product?.description ?? "");
     setImages(product?.images ?? []);
     setLowStockAt(amount(product?.lowStockAt));
+    setTracked(product ? product.stock !== null : true);
+    setStock(amount(product?.stock));
     setActive(product && !product.active ? "0" : "1");
     setError(null);
   }, [open, product]);
@@ -142,7 +151,7 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt },
+          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: tracked && stock.trim() !== "" ? Number(stock) : null },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
@@ -264,6 +273,24 @@ export default function ProductForm({
           ) : null}
         </Field>
 
+        {/* The quantity the shop has counted. Without it a product is «غير متتبَّع» and the inventory
+            screen can only say «حدد كمية من صفحة المنتج» — which had no field to point at. */}
+        <Field label="الكمية" help="اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر.">
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Input label="الكمية" value={stock} onChange={setStock} inputMode="numeric" placeholder="مثال: 24" />
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+              <input
+                type="checkbox"
+                checked={tracked}
+                onChange={(event) => {
+                  setTracked(event.target.checked);
+                  if (!event.target.checked) setStock("");
+                }}
+              />
+              متتبَّع — يوقف البيع لما الكمية تخلص
+            </label>
+          </div>
+        </Field>
         <Field label="تنبيه المخزون" help="لما الكمية توصل للرقم ده، المنتج بيتعلّم «قرّب يخلص» في شاشة المخزون. سيبيه فاضي لو مش عايز تنبيه.">
           <Input label="تنبيه المخزون" value={lowStockAt} onChange={setLowStockAt} inputMode="numeric" placeholder="5" />
         </Field>

@@ -210,6 +210,9 @@ export async function POST(request: Request) {
   const active = input.active !== false;
   // «نبّهيني لما يفضل ٥» — a whole number, or nothing at all. A threshold of zero would mean «alert only
   // when it is already gone», which is a real choice and is kept as typed.
+  // The counted quantity, or null when the merchant does not count this product.
+  const stockRaw = (body as { product?: { stock?: unknown } }).product?.stock;
+  const stockCount = typeof stockRaw === "number" && Number.isFinite(stockRaw) && stockRaw >= 0 ? Math.round(stockRaw) : null;
   const lowStockAt = count(input.lowStockAt);
   if (lowStockAt === "bad") return fail(400, "حد التنبيه لازم يكون عدد صحيح صفر أو أكتر، أو فاضي.");
   // The storefront prints `displayed_price` first, so it is the sale price when there is one and the
@@ -232,6 +235,9 @@ export async function POST(request: Request) {
         description: description || null,
         images,
         low_stock_at: lowStockAt,
+        // What the shop has counted. Null is «we do not count this product», not zero: a product with
+        // no count is sold until the merchant says otherwise.
+        stock: stockCount,
         // The column is required by the table; the product's own page is written once its id exists.
         product_url: "",
       })
@@ -276,6 +282,7 @@ export async function POST(request: Request) {
       description: description || null,
       images,
       low_stock_at: lowStockAt,
+      stock: stockCount,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)

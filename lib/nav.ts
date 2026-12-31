@@ -223,11 +223,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "Finances",
-    items: [{ href: "/plan", label: "Billing" }],
-  },
-  {
-    title: "Apps",
-    items: [{ href: "/plugins", label: "Integrations" }],
+    items: [{ href: "/plan", label: "خطة المشروع" }],
   },
   {
     title: "الإعدادات",
