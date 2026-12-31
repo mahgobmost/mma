@@ -155,6 +155,9 @@ export default function ReturnsPage() {
   }
 
   const [open, setOpen] = useState(false);
+  // Refunding is money leaving the shop. It is asked once, in the app's own dialog, with the amount and
+  // the order in front of the person pressing it — not a single unguarded click.
+  const [refunding, setRefunding] = useState<ReturnRow | null>(null);
 
   return (
     <AuthGuard>
@@ -259,7 +262,12 @@ export default function ReturnsPage() {
                   const next = NEXT_STEP[row.status];
                   if (!next) return <span style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}>خلص</span>;
                   return (
-                    <Button kind="secondary" size="sm" loading={busy === row.id} onClick={() => void move(row)}>
+                    <Button
+                      kind={next.status === "refunded" ? "destructive" : "secondary"}
+                      size="sm"
+                      loading={busy === row.id}
+                      onClick={() => (next.status === "refunded" ? setRefunding(row) : void move(row))}
+                    >
                       {next.label}
                     </Button>
                   );
@@ -383,6 +391,27 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
   }
 
   return (
+    <Modal
+      open={refunding !== null}
+      title="تسجيل رد المبلغ"
+      onClose={() => setRefunding(null)}
+      footer={
+        <>
+          <Button kind="secondary" onClick={() => setRefunding(null)}>إلغاء</Button>
+          <Button kind="destructive" onClick={() => { const row = refunding; setRefunding(null); if (row) void move(row); }}>
+            أيوه، اترد المبلغ
+          </Button>
+        </>
+      }
+    >
+      {refunding ? (
+        <div style={{ display: "grid", gap: 8, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
+          <span>{`هنسجّل إن مبلغ ${refunding.amount === null ? "المرتجع" : egp(refunding.amount)} اترد لصاحب الأوردر ${refunding.landing_orders?.order_no ?? ""}.`}</span>
+          <span style={{ color: "var(--text-muted)" }}>الخطوة دي مش بتحوّل فلوس بنفسها — هي بتسجّل إنك ردّيتها، فمتسجّلهاش غير بعد ما التحويل يتم فعلًا.</span>
+        </div>
+      ) : null}
+    </Modal>
+
     <Modal
       open={open}
       title="مرتجع جديد"
