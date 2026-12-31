@@ -11,16 +11,17 @@ import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { Icon, type IconName } from "./icons";
 import { storePath } from "../../lib/store/slice";
 import StoreHeaderBar from "./header-client";
+import { whatsappHref } from "./whatsapp";
 
-export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[] }) {
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[]; whatsapp?: string | null }) {
   // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
   // The menu arrives from the page that read the store, so the header holds no reader and no page can
   // end up with a different header from its neighbours.
   const menu = props.menu ?? [];
-  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} />;
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} />;
 }
 
-export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[] }) {
+export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null }) {
   // The reference shop's footer: two columns of short link groups over a quiet bottom bar. The groups
   // are the shop's own pages — nothing is invented to fill a column, and a page the shop does not have
   // is not listed.
@@ -35,9 +36,12 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
     { href: storePath(slug, "pages/faq"), label: "أسئلة شائعة" },
     ...POLICY_KEYS.map((key) => ({ href: storePath(slug, `policies/${key}`), label: policyTitle(key) })),
   ];
+  const wa = whatsappHref(whatsapp);
   const about = [
     { href: storePath(slug, "pages/about"), label: "عن المتجر" },
     ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
+    // The number the merchant set, in the one place a shopper looks for it. No number, no link.
+    ...(wa ? [{ href: wa, label: "واتساب" }] : []),
   ];
   const groups = [
     { title: "المتجر", links: shop },

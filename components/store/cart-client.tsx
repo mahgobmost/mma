@@ -630,7 +630,7 @@ export default function CartClient({
         )}
         {suggestions.length ? (
           <div style={{ marginTop: 16, borderTop: `1px solid ${theme.line}`, paddingTop: 12 }}>
-            <strong style={{ fontSize: 13, color: theme.ink }}>ضيفي كمان</strong>
+            <strong style={{ fontSize: 13, color: theme.ink }}>ضيف كمان</strong>
             {/* A thumbnail, not a poster. The picture was `width:100%` inside an `auto-fit` grid, so the
                 photo's own pixel width set the column's minimum and the card grew to the size of the file —
                 1236×1236 measured on the live cart, which pushed the whole page to 2386px. A fixed 96px

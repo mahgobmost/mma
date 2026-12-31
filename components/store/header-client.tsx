@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { Icon } from "./icons";
 import { useEffect, useState } from "react";
+import { WHATSAPP_GLYPH, whatsappHref } from "./whatsapp";
 import type { StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
@@ -23,6 +24,7 @@ export default function StoreHeaderBar({
   hasContact = true,
   collections = [],
   menu = [],
+  whatsapp = null,
 }: {
   slug: string;
   brand: string;
@@ -31,6 +33,8 @@ export default function StoreHeaderBar({
   collections?: string[];
   /** The links the merchant wrote for this shop. Empty means the header builds its own. */
   menu?: Array<{ label: string; href: string }>;
+  /** The merchant's own number, from the shop's contact settings. No number, no button. */
+  whatsapp?: string | null;
 }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -68,6 +72,7 @@ export default function StoreHeaderBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const wa = whatsappHref(whatsapp);
   // A written menu wins over the built one: the merchant said what belongs in the header.
   const links = menu.length
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
@@ -318,7 +323,16 @@ export default function StoreHeaderBar({
             {brand}
           </Link>
           <div className="st-side end">
-            <Link href={storePath(slug, "search")} className="st-icon" aria-label="ابحثي في المتجر">
+            {/* A cash-on-delivery shopper asks «بتوصلوا فين؟» before ordering, and WhatsApp is where she
+                asks it. The number comes from the merchant's settings: a shop without one draws nothing. */}
+            {wa ? (
+              <a href={wa} className="st-icon" aria-label="واتساب" target="_blank" rel="noopener noreferrer" data-store-whatsapp>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={WHATSAPP_GLYPH} />
+                </svg>
+              </a>
+            ) : null}
+            <Link href={storePath(slug, "search")} className="st-icon" aria-label="ابحث في المتجر">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="M16.5 16.5 21 21" />

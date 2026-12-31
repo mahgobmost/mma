@@ -1,5 +1,5 @@
 "use client";
-// "أضيفي للسلة", next to the one-product form rather than instead of it.
+// "ضيف للسلة", next to the one-product form rather than instead of it.
 //
 // A shopper who wants one thing keeps the short path that already works; a shopper buying two things
 // puts the first aside and keeps browsing. The cart holds the id and the quantity only, so the price
