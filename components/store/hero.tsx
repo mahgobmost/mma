@@ -145,7 +145,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.6px", color: theme.muted, textTransform: "uppercase" }}>{brand}</span>
           <h1 className="st-hero-title" style={{ marginTop: 10 }}>{title}</h1>
           <p className="st-hero-line">{line}</p>
-          <a href="#products" className="st-hero-cta">Shop the products</a>
+          <a href="#products" className="st-hero-cta">اتفرج على المنتجات</a>
         </div>
       </section>
     );

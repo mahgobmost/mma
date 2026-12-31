@@ -353,7 +353,7 @@ export default async function ProductPage({
               <StoreAccordion theme={theme} title="Returns & exchanges">
                 <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.</p>
                 <p style={{ margin: 0 }}>If it arrives damaged or is not what you ordered, the exchange is on us.</p>
-                <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>Read the full policy</Link>
+                <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>اقرأ السياسة كاملة</Link>
               </StoreAccordion>
             </div>
 

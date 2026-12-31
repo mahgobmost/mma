@@ -151,7 +151,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             wants to lead with, then the two rooms of the shop, then the whole shelf. Every title here
             is one a cash-on-delivery shop can stand behind — «Most wanted» is her choice, not a sales
             figure, and no count is printed anywhere. */}
-        <Shelf id="products" title="New arrivals" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `View all ${firstGroup}` : "View all"} />
+        <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `View all ${firstGroup}` : "View all"} />
         <Shelf title="Most wanted" items={rows.slice(4, 8)} slug={slug} theme={theme} />
 
         {groupTiles.length ? (
@@ -177,13 +177,13 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </section>
         ) : null}
 
-        <Shelf title="The full shelf" items={rows} slug={slug} theme={theme} />
+        <Shelf title="كل الرف" items={rows} slug={slug} theme={theme} />
 
-        {/* Complete the look: a real section, and only when the shop holds enough to make one. Two
+        {/* كمّل اللوك: a real section, and only when the shop holds enough to make one. Two
             products are the minimum for a pair; with fewer the block would repeat the shelf above it. */}
         {rows.length >= 2 ? (
           <section style={{ padding: sectionPad(true), borderTop: `1px solid ${theme.line}` }}>
-            <Eyebrow theme={theme}>Complete the look</Eyebrow>
+            <Eyebrow theme={theme}>كمّل اللوك</Eyebrow>
             <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "52ch" }}>
               Two or three pieces that work together — chosen from this shop&apos;s own shelf.
             </p>
