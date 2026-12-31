@@ -16,6 +16,7 @@ export default function BuyForm({
   price,
   currency,
   governorates,
+  rates,
   shippingFrom,
   variants = [],
   theme,
@@ -26,6 +27,8 @@ export default function BuyForm({
   price: number | null;
   currency: string;
   governorates: string[];
+  /** What each governorate actually costs. A place with no rate is shown and refused, never hidden. */
+  rates: Record<string, number>;
   shippingFrom: number | null;
   /** The sizes, colours or packs this product is sold in. Empty for a product with one option. */
   variants?: BuyVariant[];
@@ -200,7 +203,9 @@ export default function BuyForm({
         <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
           <option value="">Choose your governorate</option>
           {governorates.map((gov) => (
-            <option key={gov} value={gov}>{gov}</option>
+            <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
+              {gov}{Number.isFinite(rates[gov]) ? "" : " — not delivered yet"}
+            </option>
           ))}
         </select>,
       )}

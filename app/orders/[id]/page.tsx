@@ -432,7 +432,10 @@ function OrderPage() {
                       <span className="eo-d-thumb" aria-hidden>{(order.bundle || "طلب من صفحة الهبوط").trim().charAt(0)}</span>
                       <span className="eo-d-line-name">{order.bundle || "طلب من صفحة الهبوط"}</span>
                       <span className="eo-d-line-qty">
-                        {units} × {amountCell(unitPrice ?? subtotal)}
+                        {/* Quantity × unit price only when the order recorded a unit price. A multi-line
+                            order has no single unit price, and printing the subtotal in its place read as
+                            «3 × 1,040» on an order whose goods came to 1,040 — three times the truth. */}
+                        {unitPrice === null ? `${units} ${units === 1 ? "قطعة" : "قطع"}` : `${units} × ${amountCell(unitPrice)}`}
                       </span>
                       <span className="eo-d-line-total">{amountCell(order.total)}</span>
                     </div>

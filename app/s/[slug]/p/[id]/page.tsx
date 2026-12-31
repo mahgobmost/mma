@@ -18,6 +18,7 @@ import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductImage } from "../../../../../components/store/product-image";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import { StoreAccordion, StoreSellingPoints } from "../../../../../components/store/frame";
+import { GOVERNORATES } from "../../../../../lib/orders/governorates";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
@@ -283,7 +284,8 @@ export default async function ProductPage({
                 productName={row.name}
                 price={price}
                 currency={currency}
-                governorates={Object.keys(rates)}
+                governorates={GOVERNORATES}
+                rates={rates}
                 shippingFrom={shipping}
                 variants={variants}
                 theme={theme}
