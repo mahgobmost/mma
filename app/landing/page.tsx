@@ -169,7 +169,13 @@ function Landing() {
                   style={{ width: "100%", height: 620, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "#fff" }}
                 />
               ) : (
-                <EmptyState art="generic" title="الصفحة مبنية من غير HTML" description="افتحي المحرر من «الصفحات» وابنيها من الحقائق." />
+                // A row with no `html` is a draft, not a page: it was stored from the brief before anything
+                // was built. Saying «الصفحة مبنية من غير HTML» described a broken page and left the person
+                // with nowhere to go; a draft says what it is and hands over the one step that finishes it.
+                <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
+                  <EmptyState art="generic" title="مسودة — لسه مفيش صفحة مبنية" description="الصف موجود، بس الـHTML ماتبناش. افتح المحرر وابنيها من الحقائق، وبعدها تنشر." />
+                  <Button href={`/pages/edit/?id=${row.id}`}>افتح المحرر وابنيها</Button>
+                </div>
               )}
               {(row.body?.omitted ?? []).length > 0 ? (
                 <p style={{ marginTop: 10, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
