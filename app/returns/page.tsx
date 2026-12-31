@@ -439,6 +439,10 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
   }, [query, open, picked]);
 
   async function submit() {
+    // One press, one return. The guard is for the click already in flight: `disabled` covers the button,
+    // and this covers the second press that landed before React repainted it. A duplicated POST is a
+    // duplicated return document — the server refuses the second, but the request should not exist.
+    if (saving) return;
     setSaving(true);
     setProblem(null);
     try {
@@ -507,7 +511,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           {blocked ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end" }}>{blocked}</span> : null}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
             <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-            <Button loading={saving} disabled={Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
+            <Button loading={saving} disabled={Boolean(blocked)} onClick={() => void submit()}>أكّد المرتجع</Button>
           </div>
         </div>
       }
