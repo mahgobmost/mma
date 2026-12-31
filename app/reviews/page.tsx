@@ -76,10 +76,16 @@ export default function ReviewsPage() {
     setBusy(row.id);
     setNote(null);
     const next = row.status === "published" ? "hidden" : "published";
-    const write = await supabase().from("store_reviews").update({ status: next }).eq("id", row.id);
+    // Read back: a refused update answers with no rows and no error, and a review the merchant believes she
+    // hid stays on the storefront.
+    const write = await supabase().from("store_reviews").update({ status: next }).eq("id", row.id).select("id");
     setBusy(null);
     if (write.error) {
       setNote({ tone: "error", text: humanWriteError(write.error) });
+      return;
+    }
+    if (!((write.data ?? []) as unknown[]).length) {
+      setNote({ tone: "error", text: "المراجعة ماتغيّرتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تعدّل المراجعة دي، يا إما اتحذفت قبل كده." });
       return;
     }
     setNote({
