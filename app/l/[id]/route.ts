@@ -3,8 +3,30 @@
 import { isConfigured } from "../../../lib/config";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { isPageId } from "../../../lib/landing/slug";
+import { pixelScripts, type Pixels } from "../../../lib/store/pixels";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The pixels the shop saved, for a page that belongs to a workspace.
+ *
+ * Read from the shop's own storefront row (the one with a slug), because that is the row the store settings
+ * write to. A workspace with no shop has no pixels to add, and a read that fails adds none rather than
+ * failing the page: an ad click must still land.
+ */
+async function pixelsOfShop(sb: ReturnType<typeof publicReader>, workspaceId: string | null): Promise<Pixels | null> {
+  if (!workspaceId) return null;
+  const shop = await sb
+    .from("landing_pages")
+    .select("body")
+    .eq("workspace_id", workspaceId)
+    .not("body->>slug", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (shop.error) return null;
+  return (shop.data as { body?: { options?: { pixels?: Pixels } } } | null)?.body?.options?.pixels ?? null;
+}
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   if (!isConfigured) return new Response("الصفحة مش متاحة دلوقتي — الإعداد ناقص على السيرفر.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -13,10 +35,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   // Two ways in: the page id, exactly as before, and the readable slug the merchant shares. A slug
   // is not a uuid, so which read to make is decided by the shape of the path, not by trying both.
   const read = isPageId(id)
-    ? await sb.from("landing_pages").select("id,body").eq("id", id).maybeSingle()
-    : await sb.from("landing_pages").select("id,body").eq("body->>slug", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    ? await sb.from("landing_pages").select("id,workspace_id,body").eq("id", id).maybeSingle()
+    : await sb.from("landing_pages").select("id,workspace_id,body").eq("body->>slug", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (read.error) return new Response("الصفحة مش متاحة دلوقتي — جرّب تاني بعد شوية.", { status: 500 });
-  const row = read.data as { id?: string; body?: { html?: string; slots?: unknown; facts?: unknown } } | null;
+  const row = read.data as { id?: string; workspace_id?: string | null; body?: { html?: string; slots?: unknown; facts?: unknown; options?: { pixels?: Pixels } } } | null;
   const body = row?.body;
   const pageId = row?.id ?? id;
   const html = body?.html;
@@ -39,6 +61,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   let page = html;
   if (!page.includes("window.__LANDING_ID__ =")) page = page.replace("<script>", `<script>window.__LANDING_ID__ = "__LANDING_ID__";</script><script>`);
   page = page.split('"__LANDING_ID__"').join(JSON.stringify(pageId));
+  // The merchant's pixels belong to the shop, not to one page. A page published before she set them carries
+  // none, and `options.metaPixelId` — the builder's own field — is not where the store settings write. So the
+  // shop's pixels are read here and injected at request time, the same ids the storefront reports with, and
+  // only the ones this page does not already load.
+  const ownPixels = row?.body?.options?.pixels;
+  const shopPixels = ownPixels && Object.keys(ownPixels).length > 0 ? ownPixels : await pixelsOfShop(sb, row?.workspace_id ?? null);
+  page = pixelScripts(shopPixels, page);
   return new Response(page, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
   });
