@@ -336,10 +336,10 @@ function OrderPage() {
   const units = order?.quantity && order.quantity >= 1 ? Math.floor(order.quantity) : 1;
   const unitPrice = order?.unit_price ?? null;
   const itemCount = order ? units : 0;
-  // The discount the order actually carries. It is not a column: the coupon is written into the line
-  // ("· كود SAVE10 (-50)") and the money is the difference between what the pieces add up to and what the
-  // customer was charged. The row used to say «لا يوجد كوبون» beside a line that named the code — one
-  // screen contradicting itself about money.
+  // The discount the order actually carries, read from its own columns. It used to be scraped out of the
+  // line text ("· كود SAVE10 (-50)"), which meant the row could say «لا يوجد كوبون» beside a line that
+  // named the code — one screen contradicting itself about money. `discount` and `coupon_code` are
+  // written by the order route from the same numbers it totals with.
   const listTotal = unitPrice !== null ? Math.round(unitPrice * units) : null;
   const discountValue = order?.discount ?? 0;
   const couponCode = (order?.coupon_code ?? "").trim() || null;
