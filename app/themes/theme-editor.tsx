@@ -20,6 +20,7 @@
 
 import { useMemo, useState } from "react";
 import { resolveTheme, contrast, type Theme, type Overrides } from "../../lib/theme/tokens";
+import { FONT_FAMILIES, IDENTITY_FIELDS, identityOverrides, readableInk } from "../../lib/store/identity";
 
 type Field = {
   name: string; _key: string; type: "color" | "number" | "select" | "string" | "boolean";
@@ -55,6 +56,20 @@ export default function ThemeEditor(p: Props) {
     else next[key] = typeof v === "boolean" ? String(v) : (v as string | number);
     p.onChange({ theme: p.value.theme, overrides: next });
   };
+
+  /** One control, several keys: the accent carries the ink that sits on it, the face carries both faces. */
+  const patch = (entries: Record<string, string>) => {
+    p.onChange({ theme: p.value.theme, overrides: { ...p.value.overrides, ...entries } });
+  };
+  const drop = (keys: string[]) => {
+    const next: Overrides = { ...p.value.overrides };
+    for (const key of keys) delete next[key];
+    p.onChange({ theme: p.value.theme, overrides: next });
+  };
+  const accent = String(p.value.overrides.accent ?? resolved.theme.accent);
+  const accentInk = String(p.value.overrides.accentInk ?? readableInk(accent));
+  const face = String(p.value.overrides.font ?? base.font);
+  const identityDirty = ["accent", "accentInk", "font", "fontDisplay"].some((key) => p.value.overrides[key] !== undefined);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -172,6 +187,46 @@ export default function ThemeEditor(p: Props) {
       <p style={{ margin: 0, fontSize: 11, color: "var(--text-muted)" }}>
         «حفظ التخصيص» بيحفظ الشكل على المتجر. اللي بيطلّع الصفحة للناس هو «انشر» في صفحة «الصفحات» — وده اللي بيكتب الصفحة النهائية اللي الزائر بيشوفها.
       </p>
+
+      {/* The two controls that decide what a shop looks like, above the 318 fields and never collapsed.
+          The accent was on the screen only as «لون أزرار الشراء» inside a closed group of card colours —
+          the first group opens on four page colours, so the screen read as four fields while the one
+          colour that paints the header, the banner and every buy button stayed where the merchant could
+          not find it. The typeface was not a field at all. */}
+      <section aria-label="هوية المتجر" style={{ border: "1px solid var(--border-default)", borderRadius: 10, background: "var(--surface-card)", padding: 14, display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+          <div style={{ display: "grid", gap: 2 }}>
+            <strong style={{ fontSize: 13 }}>هوية المتجر</strong>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>التنين دول بيغيّروا شكل المتجر كله — اللي تحتهم تفاصيل.</span>
+          </div>
+          {identityDirty ? (
+            <button type="button" onClick={() => drop(["accent", "accentInk", "font", "fontDisplay"])} style={btn}>رجّع هوية الثيم</button>
+          ) : null}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>
+          <div style={{ display: "grid", gap: 4 }}>
+            <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{IDENTITY_FIELDS[0]!.label}</span>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input type="color" value={HEX.test(accent) ? accent : "#000000"} onChange={(e) => patch(identityOverrides("accent", e.target.value))}
+                style={{ width: 30, height: 28, padding: 0, border: "1px solid var(--border-default)", borderRadius: 6, background: "transparent" }} />
+              <input value={accent} onChange={(e) => patch(identityOverrides("accent", e.target.value))} placeholder="#rrggbb"
+                style={{ ...inputStyle, fontFamily: "monospace" }} />
+            </div>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-muted)" }}>
+              <span aria-hidden style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, background: HEX.test(accent) ? accent : "#00674d", color: accentInk, fontWeight: 700 }}>اشتري الآن</span>
+              {IDENTITY_FIELDS[0]!.hint}
+            </span>
+          </div>
+          <div style={{ display: "grid", gap: 4 }}>
+            <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{IDENTITY_FIELDS[1]!.label}</span>
+            <select value={face} onChange={(e) => patch(identityOverrides("font", e.target.value))} style={{ ...inputStyle, fontFamily: face }}>
+              {FONT_FAMILIES.map((f) => <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>)}
+              {FONT_FAMILIES.some((f) => f.value === face) ? null : <option value={face}>خط محفوظ قبل كده</option>}
+            </select>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{IDENTITY_FIELDS[1]!.hint}</span>
+          </div>
+        </div>
+      </section>
 
       {p.error ? <div role="alert" style={{ background: "#fdecea", color: "#b42318", padding: "10px 12px", borderRadius: 8, fontSize: 13 }}>{p.error}</div> : null}
 

@@ -287,6 +287,9 @@ export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | nul
   const gridMin = num("gridMin");
   if (gridMin !== null && gridMin >= 160 && gridMin <= 420) next.grid = { ...next.grid, min: Math.round(gridMin) };
   if (typeof overrides.font === "string" && overrides.font.trim().length >= 3 && overrides.font.length <= 200) next.font = overrides.font.trim();
+  // Titles are a second face, not the same one: `fontDisplay` is what the headings, the prices and the
+  // wordmark paint with, and a screen that saved only `font` left every heading in the preset's face.
+  if (typeof overrides.fontDisplay === "string" && overrides.fontDisplay.trim().length >= 3 && overrides.fontDisplay.length <= 200) next.fontDisplay = overrides.fontDisplay.trim();
   // The theme editor speaks in element names (`color.button.primary.bg`), and this function only knew the
   // theme's own colour keys. So a colour saved from the editor was stored under a key nobody here read:
   // the shop kept the preset, and the storefront's own `:root` block — painted from these fields — put the

@@ -86,6 +86,10 @@ export const OVERRIDE_RANGES: Record<string, { min?: number; max?: number; kind:
   gridRatio: { kind: "ratio" },
   gridMin: { kind: "number", min: 160, max: 420 },
   font: { kind: "font" },
+  // The face for titles, prices and the wordmark. It was in the theme object and in every preset but not
+  // in this map, so a saved title face was dropped on the way in — the shop kept the preset's display face
+  // while the screen showed the new one.
+  fontDisplay: { kind: "font" },
 };
 
 /** the 20 legacy overrides applied to the base theme (same contract as the old `c`) */
@@ -98,7 +102,13 @@ export function applyOverrides(base: Theme, overrides?: Overrides | null): Theme
     if (raw === undefined || raw === null || raw === "") continue;
     if (rule.kind === "color") { if (typeof raw === "string" && HEX.test(raw)) (t as any)[key] = raw; continue; }
     if (rule.kind === "ratio") { if (typeof raw === "string" && RATIO.test(raw)) t.grid = { ...t.grid, ratio: raw }; continue; }
-    if (rule.kind === "font") { if (typeof raw === "string" && raw.trim().length >= 3) t.font = raw.trim(); continue; }
+    if (rule.kind === "font") {
+      if (typeof raw === "string" && raw.trim().length >= 3) {
+        if (key === "fontDisplay") t.fontDisplay = raw.trim();
+        else t.font = raw.trim();
+      }
+      continue;
+    }
     const n = Number(raw);
     if (!Number.isFinite(n) || n < (rule.min ?? -Infinity) || n > (rule.max ?? Infinity)) continue;
     if (key === "radius") t.radius = Math.round(n);
