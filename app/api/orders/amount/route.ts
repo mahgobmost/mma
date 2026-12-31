@@ -81,11 +81,38 @@ export async function POST(request: Request) {
   // recorded again.
   const collected = typeof current.cod_collected === "number" && Number.isFinite(current.cod_collected) ? current.cod_collected : null;
   const payment = String(current.payment_status ?? "").trim();
-  if ((collected !== null && collected > 0) || payment === "refunded" || payment === "refund_pending") {
+
+  // The desk's form carries the quantity and the price it loaded, so pressing «احفظ» after fixing a phone
+  // number sent the same two numbers and hit the guard below — the whole form was refused for an edit that
+  // touched no money. An unchanged amount is not a change: it answers and writes nothing.
+  const sameQuantity = (current.quantity ?? bundleQuantity(current.bundle)) === quantity;
+  const samePrice = current.unit_price === null ? false : Number(current.unit_price) === unitPrice;
+  if (sameQuantity && samePrice) {
+    return NextResponse.json({
+      ok: true,
+      unchanged: true,
+      quantity,
+      unitPrice,
+      total: current.total,
+      note: "الكمية والسعر زي ما هما — مفيش تغيير في المبلغ.",
+    });
+  }
+
+  // Two different reasons, said separately: a refund is on the order, or the cash was collected. The one
+  // message named a collection on an order whose `cod_collected` was null, which is a sentence about
+  // money that does not exist.
+  if (payment === "refunded" || payment === "refund_pending") {
+    return fail(
+      409,
+      "refunded_order",
+      `الأوردر ده عليه مرتجع${collected !== null && collected > 0 ? ` واتحصّل منه ${collected}` : ""} — تعديل الكمية أو السعر هيسيب المرتجع مش مطابق للفاتورة. سجّل مرتجع بالفرق، أو ارجّع المرتجع الأول. بيانات العميل والملاحظات بتتعدل عادي.`,
+    );
+  }
+  if (collected !== null && collected > 0) {
     return fail(
       409,
       "already_collected",
-      `الأوردر ده اتحصّل منه ${collected === null ? "مبلغ مسجّل" : collected} — تعديل الكمية أو السعر هيسيب المحصّل مش مطابق للفاتورة. سجّل مرتجع بالفرق، أو ارجّع التحصيل الأول.`,
+      `الأوردر ده اتحصّل منه ${collected} — تعديل الكمية أو السعر هيسيب المحصّل مش مطابق للفاتورة. سجّل مرتجع بالفرق، أو ارجّع التحصيل الأول. بيانات العميل والملاحظات بتتعدل عادي.`,
     );
   }
 

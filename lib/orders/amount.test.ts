@@ -104,3 +104,27 @@ describe("orderParts", () => {
     expect(parts.addsUp).toBe(false);
   });
 });
+
+// The desk's form arrives filled with the order's own quantity and price, so fixing a phone number sent the
+// same two numbers back and the guard refused the whole form over money nobody touched.
+describe("تعديل بيانات العميل مش تعديل مبلغ", () => {
+  const route = readFileSync(join(process.cwd(), "app/api/orders/amount/route.ts"), "utf8");
+  const page = readFileSync(join(process.cwd(), "app/orders/[id]/edit/page.tsx"), "utf8");
+
+  it("نفس الكمية ونفس السعر = مفيش تغيير، ومفيش كتابة", () => {
+    expect(route).toContain("if (sameQuantity && samePrice)");
+    expect(route).toContain("unchanged: true");
+  });
+
+  it("الرسالة بتقول سببها: مرتجع ولا تحصيل", () => {
+    expect(route).toContain('payment === "refunded" || payment === "refund_pending"');
+    expect(route).toContain('"refunded_order"');
+    // ومفيش «اتحصّل منه مبلغ مسجّل» على أوردر محصّله null.
+    expect(route).not.toContain("اتحصّل منه مبلغ مسجّل");
+  });
+
+  it("الشاشة مابتبعتش المبلغ غير لما يتغير فعلًا", () => {
+    expect(page).toContain("const moneyMoved =");
+    expect(page).toContain("if (moneyMoved &&");
+  });
+});

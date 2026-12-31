@@ -118,7 +118,13 @@ function EditOrder() {
       // change into the trail; a refusal is shown as a refusal, not swallowed after a clean save.
       const qty = amount.quantity.trim();
       const unit = amount.unitPrice.trim();
-      if (qty !== "" || unit !== "") {
+      // Only the fields that moved. The form arrives filled with the order's own quantity and price, and
+      // sending them back unchanged asked the money route to rewrite an invoice nobody touched — on a
+      // collected or refunded order that came back as a refusal over a phone number.
+      const loadedQty = order.quantity === null || order.quantity === undefined ? "" : String(order.quantity);
+      const loadedUnit = order.unit_price === null || order.unit_price === undefined ? "" : String(order.unit_price);
+      const moneyMoved = qty !== loadedQty.trim() || unit !== loadedUnit.trim();
+      if (moneyMoved && (qty !== "" || unit !== "")) {
         if (qty === "" || unit === "") {
           setError("الكمية وسعر الوحدة لازم يكونوا مكتوبين مع بعض، أو الاتنين فاضيين.");
           return;
