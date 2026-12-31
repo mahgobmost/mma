@@ -176,14 +176,14 @@ function Runs() {
           {stalled.length > 0 && !loading ? (
             <Banner tone="warning" title={stalled.length === 1 ? "فيه رن واقف محتاج ضغطة" : `فيه ${toArabicDigits(String(stalled.length))} رنّات واقفين محتاجين ضغطة`}>
               <span style={{ display: "grid", gap: 6 }}>
-                {stalled.slice(0, 3).map((run) => (
+                {/* Every stalled run, not the first three: nine of them with three shown is a number
+                    nobody can act on. */}
+                {stalled.map((run) => (
                   <span key={run.run_id} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                     <span>
                       {`فاضل ${toArabicDigits(String(remaining(run)))} مرحلة من ${toArabicDigits(String(run.stages_total))} — ابدأ من المرحلة ${toArabicDigits(String(resumeAt[run.run_id] ?? run.stages_total - run.stages_pending + 1))}`}
                     </span>
-                    {projects[run.run_id] ? (
-                      <Button kind="tertiary" size="sm" onClick={() => router.push(`/run?id=${projects[run.run_id]}`)}>كمّلي من هنا</Button>
-                    ) : null}
+                    <Button kind="tertiary" size="sm" onClick={() => router.push(projects[run.run_id] ? `/run?id=${projects[run.run_id]}` : "/run")}>كمّلي من هنا</Button>
                   </span>
                 ))}
               </span>
