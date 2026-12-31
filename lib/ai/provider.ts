@@ -6,6 +6,7 @@
 
 import { clampMaxTokens } from "./limits";
 import { assertSpendPermit, type SpendPermit } from "./spend";
+import { costUsd } from "./prices";
 
 /** A model call that has not answered in this long is not going to answer in time. */
 const MODEL_TIMEOUT_MS = 60_000;
@@ -46,6 +47,27 @@ export interface ModelProvider {
  * is closed to new users, and another one is named — was thrown away with the body. The
  * body is what the model vendor says, so it belongs in the error the run records.
  */
+/**
+ * What one answered call spent, written where the call happened.
+ *
+ * The ledger is one function in the database (`record_model_usage`, live as `0235`), and the permit hands
+ * the provider the closure that calls it — so a route written tomorrow records without knowing it does.
+ * A recording that fails never fails the answer: the merchant already has it, and the failure is logged.
+ */
+async function chargeCall(permit: SpendPermit, result: ModelResult): Promise<void> {
+  if (!permit.record) return;
+  try {
+    await permit.record({ model: result.provider ?? null, tokensIn: result.tokensIn ?? null, tokensOut: result.tokensOut ?? null });
+  } catch (caught) {
+    if (typeof console !== "undefined") console.error("[usage] a paid call was not recorded", caught instanceof Error ? caught.message : String(caught));
+  }
+}
+
+/** The price of a call, exposed so the ledger and the run's own cost agree. */
+export function callCost(model: string | null, tokensIn: number | null, tokensOut: number | null): number | null {
+  return costUsd({ model, tokensIn, tokensOut });
+}
+
 async function shortBody(res: Response): Promise<string> {
   try {
     const text = (await res.text()).replace(/\s+/g, " ").trim();
@@ -125,12 +147,14 @@ class ClaudeProvider implements ModelProvider {
       .filter((part) => part.type === "text" && part.text)
       .map((part) => part.text as string)
       .join("\n");
-    return {
+    const result: ModelResult = {
       text,
       tokensIn: data.usage?.input_tokens ?? 0,
       tokensOut: data.usage?.output_tokens ?? 0,
       provider: this.key,
     };
+    await chargeCall(permit, result);
+    return result;
   }
 }
 
@@ -177,13 +201,15 @@ export class OpenAICompatProvider implements ModelProvider {
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
     const text = data.choices?.[0]?.message?.content ?? "";
-    return {
+    const result: ModelResult = {
       text,
       tokensIn: data.usage?.prompt_tokens ?? 0,
       tokensOut: data.usage?.completion_tokens ?? 0,
       provider: this.key,
       ...(data.choices?.[0]?.finish_reason ? { finishReason: String(data.choices[0].finish_reason) } : {}),
     };
+    await chargeCall(permit, result);
+    return result;
   }
 }
 
@@ -220,12 +246,14 @@ export class CloudflareAiProvider implements ModelProvider {
       const shape = out && typeof out === "object" ? Object.keys(out).join(",") : typeof out;
       throw new Error(`model_request_failed:empty_response:keys=${shape}`);
     }
-    return {
+    const result: ModelResult = {
       text,
       tokensIn: out.usage?.prompt_tokens ?? 0,
       tokensOut: out.usage?.completion_tokens ?? 0,
       provider: this.key,
     };
+    await chargeCall(permit, result);
+    return result;
   }
 }
 

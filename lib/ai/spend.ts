@@ -50,9 +50,22 @@ export const REFUSAL_STATUS = 429;
  * So the answer became a value. `generate` takes a permit and refuses to run without one, which means a
  * route that forgets to ask fails on its first call instead of spending quietly.
  */
-export type SpendPermit = { readonly granted: true };
+export type SpendPermit = {
+  readonly granted: true;
+  /**
+   * Where a paid call writes what it spent.
+   *
+   * The permit carries it so the ledger is written at the call itself (`lib/ai/provider.ts`) instead of by
+   * each route remembering to. `tokens_used` was 0 in all nineteen rows and `runs.cost_usd` was 0.0000 on
+   * every run: two counters nobody wrote. A route that forgets is now a route whose calls are not recorded,
+   * and the one place that can see every call is the one place that records.
+   */
+  readonly record?: (usage: SpendUsage) => Promise<void>;
+};
 
-const PERMIT: SpendPermit = Object.freeze({ granted: true as const });
+export type SpendUsage = { model: string | null; tokensIn: number | null; tokensOut: number | null };
+
+const NO_RECORD: SpendPermit = Object.freeze({ granted: true as const });
 
 /** A model call that reached the provider without passing the gate. A bug in our code, not the merchant's. */
 export class SpendNotGranted extends Error {
@@ -65,10 +78,10 @@ export class SpendNotGranted extends Error {
 export type PermitAnswer = { ok: true; permit: SpendPermit } | { ok: false; refusal: CallRefusal };
 
 /** The gate, asked once: a refusal to answer with, or the permit that lets the call through. */
-export function issueSpendPermit(input: { requestsToday: number; budget?: CallBudget; needed?: number }): PermitAnswer {
+export function issueSpendPermit(input: { requestsToday: number; budget?: CallBudget; needed?: number; record?: (usage: SpendUsage) => Promise<void> }): PermitAnswer {
   const refusal = callRefusal(input);
   if (refusal) return { ok: false, refusal };
-  return { ok: true, permit: PERMIT };
+  return { ok: true, permit: input.record ? Object.freeze({ granted: true as const, record: input.record }) : NO_RECORD };
 }
 
 export function assertSpendPermit(permit: unknown): void {

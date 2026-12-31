@@ -14,7 +14,9 @@ describe("الرفض بيتقال عند الزرار، وليه عمر", () => 
     const page = read("app/domains/page.tsx");
     const card = page.slice(page.indexOf('<Card title="أضيفي دومين"'), page.indexOf("<p style={{ margin: \"10px 0 0\""));
     expect(card).toContain("<Banner tone={note.tone === \"error\" ? \"error\" : \"info\"}");
-    expect(card).toContain("error={note?.tone === \"error\" ? note.text : null}");
+    // The sentence once — the banner — and the field marked wrong without printing it again.
+    expect(card).toContain("invalid={note?.tone === \"error\"}");
+    expect(card).not.toContain("error={note?.tone === \"error\" ? note.text : null}");
     // وكتابة جديدة بتشيل الرسالة القديمة بدل ما تفضل جنب قيمة جديدة.
     expect(card).toContain("if (note?.tone === \"error\") setNote(null);");
   });

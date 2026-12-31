@@ -219,7 +219,9 @@ export default function DomainsPage() {
                 }}
                 placeholder="shop.example.com"
                 help="من غير https:// ومن غير أي مسار."
-                error={note?.tone === "error" ? note.text : null}
+                // The banner above is the one place the sentence appears; the field is still marked wrong,
+                // because a red frame and an aria flag are not a second copy of the sentence.
+                invalid={note?.tone === "error"}
               />
               <Button onClick={() => void add()} loading={busy === "add"}>ضيفي</Button>
             </div>

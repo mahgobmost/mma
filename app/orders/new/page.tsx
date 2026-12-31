@@ -128,6 +128,10 @@ function NewOrderPage() {
          // the drawer nothing, so the product she types wins and the bare count is only the fallback.
         bundle: draft.product.trim() ? `${draft.product.trim()} × ${qty}` : `${qty} عبوة`,
         status: "new",
+        // Which door this order came through. The storefront writes «store» and a landing page writes
+        // «landing» (`0186`); an order typed by a person is the third door, and it was the one left null —
+        // so a report asking «مين جاي من ستور ومين من لاندنج ومين اتكتب بإيد» had no answer for the third.
+        channel: "manual",
         total,
         shipping,
         // The parts of the total, so a wrong price can later be corrected at its cause instead of

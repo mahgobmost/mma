@@ -74,6 +74,41 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
 
   const page = pageId ?? target;
 
+  /**
+   * The preview as the browser can actually show it.
+   *
+   * The route answers the caller's own session and nothing else — it is a working copy, and one merchant
+   * must not open another's draft by holding its id. An iframe cannot carry an Authorization header, so the
+   * frame asked with no session and got «سجّل دخول الأول» on a blank page: the merchant was choosing a
+   * template she could not see. The fetch happens here, with the token, and the frame shows the bytes.
+   */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [draftError, setDraftError] = useState<string | null>(null);
+
+  async function loadDraft(template: Template): Promise<string | null> {
+    setDraftError(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token ?? "";
+      if (!token) {
+        setDraftError("لازم تسجل دخول الأول عشان المعاينة تفتح.");
+        return null;
+      }
+      const res = await fetch(templateUrl(template), { headers: { authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        setDraftError(res.status === 401 ? "الجلسة خلصت — سجّل دخول تاني وهتفتح المعاينة." : `المعاينة مافتحتش (${res.status}).`);
+        return null;
+      }
+      const html = await res.text();
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html; charset=utf-8" }));
+      setDrafts((current) => ({ ...current, [template.id]: url }));
+      return url;
+    } catch (failure) {
+      setDraftError(humanError(failure, "المعاينة مافتحتش — جرّب تاني."));
+      return null;
+    }
+  }
+
   function templateUrl(template: Template): string {
     const params = new URLSearchParams();
     if (page) params.set("id", page);
@@ -165,8 +200,8 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
               </div>
               <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-secondary)", lineHeight: 1.7 }}>{`${template.style} · المرجع: ${template.doc.reference}`}</p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <Button kind="secondary" size="sm" onClick={() => setPreview({ id: template.id, width: 390 })}>معاينة 390</Button>
-                <Button kind="secondary" size="sm" onClick={() => setPreview({ id: template.id, width: 1440 })}>معاينة 1440</Button>
+                <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 390 }); void loadDraft(template); }}>معاينة 390</Button>
+                <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 1440 }); void loadDraft(template); }}>معاينة 1440</Button>
                 <Button size="sm" loading={applying === template.id} onClick={() => void applyTemplate(template)}>ابدأ من القالب</Button>
               </div>
             </li>
@@ -205,12 +240,29 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
                       {width === 390 ? "390" : "1440"}
                     </button>
                   ))}
-                  <a href={templateUrl(template)} target="_blank" rel="noopener" style={chip(false)}>افتح في تاب ↗</a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      // The URL comes back from the fetch: reading it off state right after the await was
+                      // the old value, and the tab opened on nothing.
+                      const url = drafts[template.id] ?? (await loadDraft(template));
+                      if (url) window.open(url, "_blank", "noopener");
+                    }}
+                    style={chip(false)}
+                  >
+                    افتح في تاب ↗
+                  </button>
                   <button type="button" onClick={() => setPreview(null)} style={chip(false)}>إغلاق</button>
                 </div>
               </div>
               <div style={{ overflow: "auto", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "var(--surface-card)" }}>
-                <iframe title={`معاينة ${template.name}`} src={templateUrl(template)} style={{ width: preview.width, height, border: 0, display: "block", margin: "0 auto" }} />
+                {draftError ? (
+                  <p role="alert" style={{ margin: 0, padding: 14, fontSize: "var(--text-13)", color: "var(--text-primary)", background: "var(--error-soft)" }}>{draftError}</p>
+                ) : drafts[template.id] ? (
+                  <iframe title={`معاينة ${template.name}`} src={drafts[template.id]} style={{ width: preview.width, height, border: 0, display: "block", margin: "0 auto" }} />
+                ) : (
+                  <p style={{ margin: 0, padding: 14, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بتفتح المعاينة…</p>
+                )}
               </div>
             </div>
           </div>

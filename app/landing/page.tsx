@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
 import { SLOTS } from "@/lib/landing/render";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "@/components/ui/kit";
+import { ProjectPicker } from "@/components/project-picker";
 import { humanError } from "@/lib/ui/error-text";
 
 const SLOT_LABEL = new Map(SLOTS.map((s) => [s.key, s.label]));
@@ -40,7 +41,8 @@ function Landing() {
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
-    if (!projectId) { setError("اختاري المشروع الأول — الصفحة بتتبني لمنتج واحد."); return; }
+    // No id is the rail opening the screen, not a mistake: the picker below is the way in.
+    if (!projectId) return;
     const { data, error: readError } = await supabase()
       .from("landing_pages")
       .select("id,campaign_promise,headline,subheadline,body,promise_match,violations,conflicts,created_at")
@@ -103,6 +105,16 @@ function Landing() {
       />
 
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        {!projectId ? (
+          // The build needs one project, and «اختاري المشروع الأول» was an error message for a state that
+          // is not an error — it is the screen being opened. The picker is the way in, and a single project
+          // opens itself.
+          <ProjectPicker
+            basePath="/landing"
+            title="اللاندنج"
+            description="الصفحة بتتبني لمشروع واحد. لو عندك مشروع واحد بنفتحه على طول من غير ما تختاري."
+          />
+        ) : null}
         {error ? (
           <Banner tone="error" title="البناء ماحصلش">
             {error}

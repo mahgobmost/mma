@@ -13,6 +13,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { buildPlan, goalFieldLabels, planActuals, planErrors, planMoney, type OrderRow, type Plan, type PlanGoal } from "@/lib/plan/plan";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
+import { ProjectPicker } from "@/components/project-picker";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
@@ -182,14 +183,13 @@ function PlanPage() {
           {note ? <Banner tone="success">{note}</Banner> : null}
 
           {!projectId ? (
-            <Card>
-              <EmptyState
-                art="generic"
-                title="اختاري المشروع من التقارير"
-                description="الخطة بتتبني لمشروع واحد. المشروع المختار بيتحدد من شاشة التقارير، وكل الشاشات بتقرا منه."
-                action={<Button size="sm" href="/report">افتحي التقارير</Button>}
-              />
-            </Card>
+            // The picker used to send her to another screen that says something different about the same
+            // project — two screens disagreeing, and a person in the middle of them. Choosing happens here.
+            <ProjectPicker
+              basePath="/plan"
+              title="خطة المشروع"
+              description="الخطة بتتكتب لمشروع واحد. لو عندك مشروع واحد بنفتحه على طول من غير ما تختاري."
+            />
           ) : (
             <>
               <Card

@@ -18,6 +18,7 @@ import { assemblePage, briefCacheKey, buildBriefPrompt, mergeAnswer, parseBriefA
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../../lib/ai/limits";
 import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { requestsToday } from "../../../../lib/ai/requests-today";
+import { recordUsage } from "../../../../lib/ai/usage";
 import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 import { humanError } from "@/lib/ui/error-text";
 import { readAllowance } from "@/lib/org/quota";
@@ -120,7 +121,12 @@ export async function POST(request: Request) {
   if (allowance.state === "refused") {
     return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
   }
-  const gate = issueSpendPermit({ requestsToday: today.count, budget: allowance.budget });
+  const gate = issueSpendPermit({
+    requestsToday: today.count,
+    budget: allowance.budget,
+    // The ids come from the server's own read of the project, never from the request body.
+    record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id, workspaceId: row.workspace_id, ...usage }),
+  });
   if (!gate.ok) {
     return NextResponse.json(
       gate.refusal.code === "daily_limit_reached"
@@ -381,6 +387,7 @@ async function generateFromBrief(
     requestsToday: state.used,
     // «Left» as the two numbers the gate reads: a ceiling equal to what is left, and nothing spent against it.
     budget: allowance.budget,
+    record: (usage) => recordUsage(sb as never, { organizationId, workspaceId, ...usage }),
   });
   // The day's answer stays exactly what the generator already answered — same code, same status —
   // and the budget's answer is the one every other route gives.

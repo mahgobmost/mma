@@ -363,7 +363,9 @@ export default function ShippingPage() {
               حفظ أسعار الشحن
             </Button>
           </span>
-          {note ? <span data-ship-note style={{ fontSize: "var(--text-xs)", color: note.includes("فشل") || note.includes("مش رقم") ? "var(--error)" : "var(--success)" }}>{note}</span> : null}
+          {/* One message, once. The same sentence was printed twice on this screen — a banner at the top and
+              a line under the button — so a person read a failure and then read it again. */}
+
         </div>
         <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", margin: 0 }}>
           السعر بيتغيّر في السلة والدفع فورًا بعد الحفظ، والأوردر لمحافظة بلا سعر بيترفض برسالة اسمها المحافظة.

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/kit";
+import { ProjectPicker } from "@/components/project-picker";
 import { supabase } from "@/lib/supabase";
 import { sentence } from "@/lib/ui/messages";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -104,17 +105,15 @@ function CampaignView() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
-          {/* One place chooses the project: the report screen. A second picker on every screen that reads
-              a project is three different ways to answer the same question. */}
+          {/* Choosing happens on the screen that needs the project, and a single project is not a choice:
+              the picker opens it on its own. Sending her to /report to choose, on a screen that then says
+              something else about the same project, was a circle she had to walk twice. */}
           {!projectId ? (
-            <Card>
-              <EmptyState
-                art="generic"
-                title="اختاري المشروع من التقارير"
-                description="الحملة بتتقرا لمشروع واحد. المشروع المختار بيتحدد من شاشة التقارير، وكل الشاشات بتقرا منه."
-                action={<Button size="sm" href="/report">افتحي التقارير</Button>}
-              />
-            </Card>
+            <ProjectPicker
+              basePath="/campaign"
+              title="الحملة"
+              description="الحملة بتتقرا لمشروع واحد. لو عندك مشروع واحد بنفتحه على طول من غير ما تختاري."
+            />
           ) : null}
           {error ? <Banner tone="error" title="الحملة مفتحتش">{error}</Banner> : null}
           {loading ? (

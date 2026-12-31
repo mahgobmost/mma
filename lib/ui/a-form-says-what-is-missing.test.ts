@@ -25,7 +25,10 @@ describe("الفورم بيقول الناقص", () => {
   });
 
   it("الحقل بيعلن إنه غلط، والرسالة بتتقرا", () => {
-    expect(kit).toContain("aria-invalid={error ? true : undefined}");
+    // The field says it is wrong when it has a message, and also when the sentence is printed once
+    // somewhere else — a red frame and an aria flag are not a second copy of the sentence.
+    expect(kit).toContain("aria-invalid={wrong ? true : undefined}");
+    expect(kit).toContain("const wrong = Boolean(error) || Boolean(invalid);");
     expect(kit).toContain('role="alert"');
   });
 });

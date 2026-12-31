@@ -211,6 +211,7 @@ export function Input({
   placeholder,
   help,
   error,
+  invalid,
   required,
   type = "text",
   inputMode,
@@ -221,11 +222,20 @@ export function Input({
   placeholder?: string;
   help?: string;
   error?: string | null;
+  /**
+   * The field is wrong, and the sentence is already on the screen somewhere else.
+   *
+   * A refusal that belongs beside the button was printed twice — once in the banner, once under the field —
+   * and reading the same line twice is not twice the information. The field still says it is invalid, to a
+   * screen reader and in its own frame; it just does not say the sentence again.
+   */
+  invalid?: boolean;
   required?: boolean;
   type?: string;
   inputMode?: "text" | "numeric" | "tel" | "email";
 }) {
   const id = useId();
+  const wrong = Boolean(error) || Boolean(invalid);
   return (
     <Field label={label} help={help} error={error} required={required} htmlFor={id}>
       <input
@@ -237,9 +247,9 @@ export function Input({
         onChange={(event) => onChange(event.target.value)}
         // A red frame alone tells a screen reader nothing, and a form that answers only with a colour is a
         // form that answered nobody. The field says it is invalid, and the message is announced.
-        aria-invalid={error ? true : undefined}
+        aria-invalid={wrong ? true : undefined}
         aria-errormessage={error ? `${id}-error` : undefined}
-        style={fieldSkin(Boolean(error))}
+        style={fieldSkin(wrong)}
       />
     </Field>
   );

@@ -10,6 +10,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/conf
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { clampMaxTokens, DEFAULT_OUTPUT_TOKENS, isQuotaError } from "../../../lib/ai/limits";
 import { issueSpendPermit, REFUSAL_STATUS } from "../../../lib/ai/spend";
+import { recordUsage } from "../../../lib/ai/usage";
 import { cookieWorkspace, resolveWorkspace } from "../../../lib/api/workspace-choice";
 import { readAllowance } from "@/lib/org/quota";
 
@@ -117,6 +118,7 @@ export async function POST(request: Request) {
     requestsToday: today.count ?? 0,
     // «Left» as the two numbers the gate reads: a ceiling equal to what is left, and nothing spent against it.
     budget: allowance.budget,
+    record: (usage) => recordUsage(sb as never, { organizationId, workspaceId, ...usage }),
   });
   if (!gate.ok) return NextResponse.json({ ok: false, ...gate.refusal }, { status: REFUSAL_STATUS });
 
