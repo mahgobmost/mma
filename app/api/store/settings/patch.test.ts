@@ -69,3 +69,32 @@ describe("مدة الاسترجاع إعداد", () => {
     }
   });
 });
+
+describe("أربع معرّفات بيكسل، مش اتنين", () => {
+  it("GA4 وحاوية تاج مانجر بيتحفظوا زي ميتا وتيك توك", () => {
+    // The screen sent all four; this check kept two, so a GA4 id or a GTM container vanished on the way
+    // through while the toast said «اتحفظت الإعدادات».
+    const patch = settingsPatch({ pixels: { meta: "1234567890123456", tiktok: "CABCDEFGHIJKLMNOPQRS", gtag: "G-ABC1234567", gtm: "GTM-ABC123" } });
+    expect(patch.ok).toBe(true);
+    if (!patch.ok) return;
+    expect(patch.options.pixels).toEqual({ meta: "1234567890123456", tiktok: "CABCDEFGHIJKLMNOPQRS", gtag: "G-ABC1234567", gtm: "GTM-ABC123" });
+  });
+
+  it("معرّف GA4 غلط بيترفض بالاسم", () => {
+    const patch = settingsPatch({ pixels: { gtag: "12345" } });
+    expect(patch.ok).toBe(false);
+    if (!patch.ok) expect(patch.field).toBe("pixels.gtag");
+  });
+
+  it("حاوية GTM غلط بترفض بالاسم", () => {
+    const patch = settingsPatch({ pixels: { gtm: "ABC" } });
+    expect(patch.ok).toBe(false);
+    if (!patch.ok) expect(patch.field).toBe("pixels.gtm");
+  });
+
+  it("مسح معرّف واحد مابيمسحش الباقي", () => {
+    const patch = settingsPatch({ pixels: { meta: "", tiktok: "CABCDEFGHIJKLMNOPQRS", gtag: "G-ABC1234567" } });
+    expect(patch.ok).toBe(true);
+    if (patch.ok) expect(patch.options.pixels).toEqual({ tiktok: "CABCDEFGHIJKLMNOPQRS", gtag: "G-ABC1234567" });
+  });
+});
