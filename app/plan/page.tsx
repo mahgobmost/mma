@@ -118,7 +118,9 @@ function PlanPage() {
     const row = project.data as { workspace_id: string; organization_id: string | null };
     // Approving supersedes the earlier approved plan: a project holds one approved plan at a time.
     if (status === "approved") {
-      const cleared = await sb.from("project_plans").update({ status: "draft" }).eq("project_id", projectId).eq("status", "approved");
+      // Read back: a refused update answers with no rows and no error, and two approved plans on one
+      // project means the chain has two answers to «which plan is running».
+      const cleared = await sb.from("project_plans").update({ status: "draft" }).eq("project_id", projectId).eq("status", "approved").select("id");
       if (cleared.error) {
         setBusy(false);
         setError(humanError(cleared.error));
