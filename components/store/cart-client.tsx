@@ -26,7 +26,10 @@ type Variant = { id: string; label: string; price: number | null; stock: number 
 type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
 
-const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج.م`;
+// To the piastre, in the shop's own currency. The bag printed whole pounds with «ج.م» typed into the
+// component: a 349.75 line read as 350, and a shop selling in riyals showed pounds over its own prices.
+const money = (value: number, currency = "EGP") =>
+  `${roundMoney(value).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
 
 export default function CartClient({
   slug,
@@ -422,7 +425,7 @@ export default function CartClient({
         <PixelEvent event="Purchase" data={{ value: placed.total, currency, num_items: count, content_ids: priced.map((line) => line.productId) }} />
         <strong style={{ fontSize: 22, color: theme.ink }}>وصلنا أوردرك</strong>
         <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
-          {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {money(placed.total)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
+          {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {money(placed.total, currency)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
         </span>
         {placed.orderId ? (
           <a href={storePath(slug, `thanks/${placed.orderId}`)} style={{ ...buttonStyle(theme), textDecoration: "none", display: "inline-block" }}>
@@ -498,7 +501,7 @@ export default function CartClient({
             وصلنا أوردرك{recovered.number ? ` رقم ${recovered.number}` : ""}
           </strong>
           <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line }}>
-            {recovered.total > 0 ? `الإجمالي ${money(recovered.total)} · ` : ""}
+            {recovered.total > 0 ? `الإجمالي ${money(recovered.total, currency)} · ` : ""}
             لو مش شايفه في «طلباتي»، كلّمنا.
           </span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -612,7 +615,7 @@ export default function CartClient({
                     {unitPrice === null ? (
                       <span style={{ fontSize: 13, color: theme.muted }}>السعر على الصفحة</span>
                     ) : line.qty > 1 ? (
-                      <span style={{ fontSize: 13, color: theme.muted }}>{money(unitPrice)}</span>
+                      <span style={{ fontSize: 13, color: theme.muted }}>{money(unitPrice, currency)}</span>
                     ) : null}
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
@@ -621,7 +624,7 @@ export default function CartClient({
                       <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيل</button>
                     </div>
                   </div>
-                  <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{unitPrice === null ? "—" : money(unitPrice * line.qty)}</strong>
+                  <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{unitPrice === null ? "—" : money(unitPrice * line.qty, currency)}</strong>
                 </div>
               );
             })}
@@ -645,7 +648,7 @@ export default function CartClient({
                   )}
                   <span style={{ padding: "8px 10px", display: "grid", gap: 2 }}>
                     <span style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }}>{product.name}</span>
-                    <span style={{ fontSize: 12, color: theme.muted }}>{product.price === null ? "" : money(product.price)}</span>
+                    <span style={{ fontSize: 12, color: theme.muted }}>{product.price === null ? "" : money(product.price, currency)}</span>
                   </span>
                 </Link>
               ))}
@@ -655,7 +658,7 @@ export default function CartClient({
         {priced.length > 0 && !recovered ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              كمّلي — {money(goodsTotal)} قبل الشحن
+              كمّلي — {money(goodsTotal, currency)} قبل الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>الشحن بيتحسب حسب المحافظة في الخطوة الجاية.</span>
           </div>
@@ -671,7 +674,7 @@ export default function CartClient({
                 <option value="">اختاري المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
-                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)) : "مش بنوصّل هناك"}
+                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0, currency)) : "مش بنوصّل هناك"}
                   </option>
                 ))}
               </select>
@@ -743,7 +746,7 @@ export default function CartClient({
           >
             <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
               <span style={{ fontSize: 11, color: theme.muted }} data-cart-bar-count>{countLabel}</span>
-              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: theme.fontDisplay }} data-cart-bar-total>{money(goodsTotal)}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: theme.fontDisplay }} data-cart-bar-total>{money(goodsTotal, currency)}</span>
             </span>
             <button
               type="button"
@@ -760,11 +763,11 @@ export default function CartClient({
       {priced.length > 0 && quote && !recovered ? (
         <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
-                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods)}</span></span>
-                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping)}</span></span>
-                {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>{money(quote.fee)}</span></span> : null}
-                {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount)}</span></span> : null}
-                <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total)}</span></strong>
+                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods, currency)}</span></span>
+                <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping, currency)}</span></span>
+                {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>{money(quote.fee, currency)}</span></span> : null}
+                {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount, currency)}</span></span> : null}
+                <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total, currency)}</span></strong>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>
                   <span>التوصيل</span>
                   <span>{governorate} · {name} · {phone}</span>
