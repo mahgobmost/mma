@@ -116,7 +116,7 @@ const SELECT_DELETED = `${SELECT},deleted_at`;
 /** The answer for a write aimed at a product the merchant has already deleted. */
 function deletedProduct() {
   return NextResponse.json(
-    { ok: false, code: "product_deleted", message: "المنتج ده ممسوح — مش بيتعدّل ولا بيتأرشف. رجّعه من «الممسوح» الأول." },
+    { ok: false, code: "product_deleted", message: "المنتج ده مؤرشف — مش بيتعدّل ولا بيتأرشف. رجّعه من فلتر «المؤرشف» الأول." },
     { status: 409 },
   );
 }
@@ -173,8 +173,10 @@ export async function POST(request: Request) {
         ? "create"
         : body.action === "delete" || body.action === "archive"
           ? "archive"
-          : null;
-  if (!action) return fail(400, "الإجراء مش معروف — create أو update أو duplicate أو archive.");
+          : body.action === "restore"
+            ? "restore"
+            : null;
+  if (!action) return fail(400, "الإجراء مش معروف — create أو update أو duplicate أو archive أو restore.");
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -211,34 +213,66 @@ export async function POST(request: Request) {
     // Read before writing: a product that is already stopped does not need archiving, and an update that
     // changes nothing still answers `{ archived: true }` with an untouched `updated_at` — an answer that
     // reads like work was done. The merchant is told it was already stopped instead.
+    // Read without the live filter: an already-archived product has to be answered, not hidden behind a
+    // 404 that reads like the row is gone.
     const before = await liveRows(
-      () => sb.from("store_products").select("active,deleted_at").eq("id", id).eq("workspace_id", workspaceId).is("deleted_at", null).maybeSingle(),
+      () => sb.from("store_products").select("active,deleted_at").eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
       () => sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
     );
     if (before.error) return dbFail(400, before.error);
     const current = before.data as { active?: boolean; deleted_at?: string | null } | null;
     if (!current) return fail(404, "المنتج ده مش موجود في مساحتك.");
-    if (current.deleted_at) return deletedProduct();
-    if (current.active === false) {
+    if (current.deleted_at) {
       return NextResponse.json({
         ok: true,
         archived: true,
         already: true,
-        message: "المنتج موقوف أصلًا — مش هيظهر في المتجر، ومحصلش أي تغيير دلوقتي.",
+        message: "المنتج مؤرشف أصلًا — تلاقيه في فلتر «المؤرشف» وترجّعه من هناك.",
       });
     }
-    const wrote = await sb.from("store_products").update({ active: false }).eq("id", id).eq("workspace_id", workspaceId).select("id");
+    // Two different states, two different columns: «موقوف» is a product the merchant will show again
+    // (`active = false`), «مؤرشف» is one that left the catalogue (`deleted_at`). Archiving used to set
+    // only `active`, so the button did the same thing as «وقّفيه» and nothing ever left the list.
+    const wrote = await sb.from("store_products").update({ active: false, deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", workspaceId).select("id");
     if (wrote.error) return fail(400, "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
     // An update a policy refuses comes back with no error and no row, so the row is read afterwards:
-    // «اتأرشف» is only true when `active` is false in the database.
-    const now = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-    const row = now.data as { active?: boolean } | null;
+    // «اتأرشف» is only true when the database says the row is archived.
+    const now = await sb.from("store_products").select("active,deleted_at").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+    const row = now.data as { active?: boolean; deleted_at?: string | null } | null;
     if (!row) return fail(404, "المنتج ده مش موجود في مساحتك.");
-    if (row.active !== false) return fail(409, "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
+    if (!row.deleted_at) return fail(409, "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
     return NextResponse.json({
       ok: true,
       archived: true,
-      message: "المنتج اتأرشف — مش هيظهر في المتجر، وسجله وأوردراته محفوظة. تقدر ترجّعه من «المؤرشف».",
+      message: "المنتج اتأرشف — خرج من المتجر ومن القايمة، وسجله وأوردراته محفوظة. تلاقيه في فلتر «المؤرشف».",
+    });
+  }
+
+  // Restoring is the way back: the row is still there, and it comes back into the list — stopped, so the
+  // merchant decides when it shows in the shop rather than a product reappearing on its own.
+  if (action === "restore") {
+    const id = text(body.id, 64);
+    if (!id) return fail(400, "مفيش منتج محدد.");
+    const before = await liveRows(
+      () => sb.from("store_products").select("active,deleted_at").eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
+      () => sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle(),
+    );
+    if (before.error) return dbFail(400, before.error);
+    const current = before.data as { active?: boolean; deleted_at?: string | null } | null;
+    if (!current) return fail(404, "المنتج ده مش موجود في مساحتك.");
+    if (!current.deleted_at) {
+      return NextResponse.json({ ok: true, restored: true, already: true, message: "المنتج مش مؤرشف — هو في القايمة أصلًا." });
+    }
+    const wrote = await sb.from("store_products").update({ deleted_at: null }).eq("id", id).eq("workspace_id", workspaceId).select("id");
+    if (wrote.error) return fail(400, "المنتج ماترجّعش — جرّب تاني بعد شوية.");
+    const now = await sb.from("store_products").select("deleted_at").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+    const row = now.data as { deleted_at?: string | null } | null;
+    if (!row) return fail(404, "المنتج ده مش موجود في مساحتك.");
+    if (row.deleted_at) return fail(409, "المنتج ماترجّعش — جرّب تاني بعد شوية.");
+    return NextResponse.json({
+      ok: true,
+      restored: true,
+      message: "المنتج رجع للقايمة — لسه موقوف، شغّليه من «شغّليه» لما تكون جاهزة.",
     });
   }
 

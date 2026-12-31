@@ -33,6 +33,8 @@ type Row = {
   currency: string | null;
   image_url: string | null;
   active: boolean;
+  /** A product that left the catalogue. The row stays for the orders that name it. */
+  deleted_at: string | null;
   workspace_id: string;
   collection: string | null;
   description: string | null;
@@ -124,11 +126,12 @@ function ProductsPage() {
     // search only the first 60 it happened to load.
     let request = supabase()
       .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock")
-      .eq("workspace_id", workspaceId)
-      // A deleted product is gone from the catalogue: the row stays because orders, movements and reviews
-      // name it, and the merchant's list is not the place that history is read from.
-      .is("deleted_at", null);
+      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at")
+      .eq("workspace_id", workspaceId);
+    // An archived product is out of the catalogue but still in the database, because orders, movements and
+    // reviews name it. The list leaves it out unless the merchant asks for it: «المؤرشف» is the one filter
+    // that reads it, and the only place it comes back from.
+    request = status === "archived" ? request.not("deleted_at", "is", null) : request.is("deleted_at", null);
     if (query.trim()) request = request.ilike("name", `%${query.trim()}%`);
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);
@@ -226,11 +229,31 @@ function ProductsPage() {
         body: JSON.stringify({ action: "archive", id: product.id }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
-      setNote(body.ok ? body.message ?? "المنتج اتأرشف — مش هيظهر في المتجر، وسجله وأوردراته محفوظة." : body.message ?? "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
+      setNote(body.ok ? body.message ?? "المنتج اتأرشف — خرج من المتجر ومن القايمة، وسجله وأوردراته محفوظة." : body.message ?? "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
       if (body.ok) await load();
     } finally {
       setRowBusy(null);
       setDeleting(null);
+    }
+  };
+
+  // The way back from «المؤرشف». The route answers with a sentence; the row comes back stopped so a
+  // product never reappears in the shop on its own.
+  const restore = async (product: Row) => {
+    setRowBusy(product.id);
+    setNote(null);
+    try {
+      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      const reply = await fetch("/api/products/save", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
+        body: JSON.stringify({ action: "restore", id: product.id }),
+      });
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      setNote(body.ok ? body.message ?? "المنتج رجع للقايمة — لسه موقوف." : body.message ?? "المنتج ماترجّعش — جرّب تاني بعد شوية.");
+      if (body.ok) await load();
+    } finally {
+      setRowBusy(null);
     }
   };
 
@@ -278,6 +301,7 @@ function ProductsPage() {
                 { value: "", label: "الكل" },
                 { value: "active", label: "معروض في المتجر" },
                 { value: "inactive", label: "موقوف" },
+                { value: "archived", label: "المؤرشف" },
               ]}
             />
             <Input label="أقل سعر" value={min} onChange={(next) => setParam("min", next)} placeholder="0" inputMode="numeric" />
@@ -358,7 +382,7 @@ function ProductsPage() {
                 <span style={{ fontFamily: "var(--font-heading)", fontSize: "var(--text-base)", fontWeight: 700, color: product.price === null ? "var(--text-muted)" : "var(--text-primary)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                   {product.price === null ? "بلا سعر" : egp(product.price, product.currency ?? "EGP")}
                 </span>
-                <Badge tone={product.active ? "success" : "neutral"}>{product.active ? "ظاهر" : "موقوف"}</Badge>
+                <Badge tone={product.deleted_at ? "neutral" : product.active ? "success" : "neutral"}>{product.deleted_at ? "مؤرشف" : product.active ? "ظاهر" : "موقوف"}</Badge>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
@@ -387,27 +411,35 @@ function ProductsPage() {
                 <Button kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void call({ action: "duplicate", id: product.id }, product.id, () => `عملنا نسخة من «${product.name}» — موقوفة لحد ما تعدّليها.`)}>
                   نسخ
                 </Button>
-                <Button
-                  kind="tertiary"
-                  size="sm"
-                  loading={rowBusy === product.id}
-                  onClick={() =>
-                    void call(
-                      // One field, because one field is what this button changes. The rest of the row —
-                      // description, gallery, count, threshold — is not in the payload and so is not
-                      // written; echoing it here is what used to erase it.
-                      { action: "update", id: product.id, product: { active: !product.active } },
-                      product.id,
-                      (saved) => (saved.active ? `«${saved.name}» بقى ظاهر في المتجر.` : `«${saved.name}» اتوقف — مش هيظهر في المتجر.`),
-                    )
-                  }
-                >
-                  {product.active ? "وقّفيه" : "شغّليه"}
-                </Button>
+                {/* An archived row is out of the catalogue: the only thing to do with it is bring it back.
+                    «وقّفيه/شغّليه» on it would change a field nobody can see. */}
+                {product.deleted_at ? (
+                  <Button kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void restore(product)}>
+                    رجّعه
+                  </Button>
+                ) : (
+                  <Button
+                    kind="tertiary"
+                    size="sm"
+                    loading={rowBusy === product.id}
+                    onClick={() =>
+                      void call(
+                        // One field, because one field is what this button changes. The rest of the row —
+                        // description, gallery, count, threshold — is not in the payload and so is not
+                        // written; echoing it here is what used to erase it.
+                        { action: "update", id: product.id, product: { active: !product.active } },
+                        product.id,
+                        (saved) => (saved.active ? `«${saved.name}» بقى ظاهر في المتجر.` : `«${saved.name}» اتوقف — مش هيظهر في المتجر.`),
+                      )
+                    }
+                  >
+                    {product.active ? "وقّفيه" : "شغّليه"}
+                  </Button>
+                )}
                 <Button kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
                 </Button>
-                {canManage ? (
+                {canManage && !product.deleted_at ? (
                   <Button kind="destructive" size="sm" onClick={() => setDeleting(product)}>
                     أرشفة
                   </Button>
@@ -445,7 +477,7 @@ function ProductsPage() {
         }
       >
         <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
-          {`«${deleting?.name ?? ""}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة زي ما هي. تلاقيه في فلتر «موقوف»، وترجّعه بتعدّله وتخلي «ظاهر في المتجر؟» = ظاهر.`}
+          {`«${deleting?.name ?? ""}» هيختفي من المتجر ومن القايمة، وسجله وأوردراته هتفضل محفوظة زي ما هي. تلاقيه في فلتر «المؤرشف»، وترجّعه من هناك فيرجع موقوف لحد ما تشغّليه.`}
         </p>
       </Modal>
 
