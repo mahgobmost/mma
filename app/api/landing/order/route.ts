@@ -12,11 +12,14 @@ import { pushNote } from "../../../../lib/push/dispatch";
 import { orderThrottle } from "../../../../lib/orders/throttle";
 import { hasServiceKey } from "@/lib/landing/public-reader";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
+import { couponCheck, normalizeCode, type CouponRow } from "@/lib/store/coupons";
+import { lineTotal, shippingRules } from "@/lib/store/slice";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
 type PageFacts = { price?: number; bundles?: Array<{ price?: number }> };
-type PageOptions = { shipping?: Record<string, number> };
+type PageOptions = { shipping?: Record<string, number>; shippingRules?: unknown };
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -33,11 +36,23 @@ export async function POST(request: Request) {
   const address = String(body.address ?? "").trim();
   const bundle = String(body.bundle ?? "").trim();
   const landingId = String(body.landingId ?? "").trim();
-  const orderId = String(body.orderId ?? "").trim();
+  // The id the row will carry, decided here: the response has to name the order that was written, not
+  // echo an id the browser chose and hope it is the same one.
+  const postedId = String(body.orderId ?? "").trim();
+  const orderId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postedId) ? postedId : crypto.randomUUID();
   // The customer's own note; optional, and kept only as text.
   const notes = String(body.notes ?? "").trim().slice(0, 500);
   const quantityRaw = Number(body.quantity ?? 1);
-  const quantity = Number.isFinite(quantityRaw) && quantityRaw >= 1 && quantityRaw <= 99 ? Math.floor(quantityRaw) : 1;
+  // A quantity the shop cannot sell is refused, not quietly rewritten. The form used to turn 150 into 1
+  // and store it: the customer was shown 104,930 on the page and the order said one piece, and neither
+  // side could tell which number was real.
+  if (!Number.isFinite(quantityRaw) || !Number.isInteger(quantityRaw) || quantityRaw < 1 || quantityRaw > 99) {
+    return NextResponse.json(
+      { ok: false, code: "quantity_out_of_range", message: "الكمية لازم تكون عدد صحيح من 1 لـ99." },
+      { status: 422 },
+    );
+  }
+  const quantity = quantityRaw;
   // What the page showed as the unit price. Not trusted: it has to be one of the page's own prices.
   const postedUnit = Number(body.bundlePrice ?? (body.quantity == null ? body.total : NaN));
 
@@ -61,7 +76,14 @@ export async function POST(request: Request) {
   // Whose order is this, and what does this page charge? Both answers come from the page's own row,
   // read here, server-side, because the browser could say anything.
   const page = await sb.from("landing_pages").select("workspace_id,body").eq("id", landingId).maybeSingle();
-  if (page.error) return NextResponse.json({ ok: false, code: "page_read_failed", message: page.error.message }, { status: 400 });
+  // The database's own sentence is for the log, not for a shopper: it names tables and policies.
+  if (page.error) {
+    console.error("landing/order: page read failed", humanWriteError(page.error), { landingId });
+    return NextResponse.json(
+      { ok: false, code: "page_read_failed", message: "مقدرناش نقرا الصفحة دلوقتي — جرّب تاني بعد شوية." },
+      { status: 400 },
+    );
+  }
   const row = page.data as { workspace_id?: string; body?: { facts?: PageFacts; options?: PageOptions } } | null;
   const workspaceId = row?.workspace_id ?? null;
   const facts = row?.body?.facts ?? null;
@@ -91,6 +113,13 @@ export async function POST(request: Request) {
   // callbacks below, and a `number | null` used in arithmetic is a compile error waiting to happen.
   const shippingPrice = rate.price;
 
+  // The two rules the store already applies: delivery free over a threshold, and the courier's cash fee.
+  // The landing route never read them, so the same order cost more here than in the store.
+  const rules = shippingRules(row?.body?.options?.shippingRules);
+  // One table for the one governorate this order is for: `lineTotal` is the function the store prices
+  // with, and it is the only place the free-over rule and the fee are applied.
+  const rateTable = { [governorate]: shippingPrice };
+
   const listed = [Number(facts.price), ...(facts.bundles ?? []).map((item) => Number(item?.price))]
     .filter((value) => Number.isFinite(value) && value > 0);
   let unit: number | undefined;
@@ -102,7 +131,10 @@ export async function POST(request: Request) {
     // server still derives the number instead of copying the browser's.
     const legacyTotal = Number(body.total);
     if (Number.isFinite(legacyTotal)) {
-      const matches = listed.filter((price) => Math.round(price * quantity + shippingPrice) === Math.round(legacyTotal));
+      const matches = listed.filter((price) => {
+        const priced = lineTotal(price, quantity, rateTable, governorate, rules);
+        return priced.ok && Math.round(priced.total) === Math.round(legacyTotal);
+      });
       if (matches.length === 1) unit = matches[0];
     }
   }
@@ -113,7 +145,51 @@ export async function POST(request: Request) {
     );
   }
 
-  const total = Math.round(unit * quantity + shippingPrice);
+  // The money, computed by the store's own function: the free-over rule and the cash fee included.
+  const money = lineTotal(unit, quantity, rateTable, governorate, rules);
+  if (!money.ok) {
+    return NextResponse.json({ ok: false, code: money.code, message: money.message }, { status: 422 });
+  }
+
+  // The code the customer typed. The form carried it and this route never read it: a shopper with a
+  // valid code paid full price on the landing page and the discount code was thrown away.
+  const couponInput = normalizeCode(String(body.coupon ?? ""));
+  let coupon: CouponRow | null = null;
+  let discount = 0;
+  if (couponInput) {
+    const found = await sb
+      .from("coupons")
+      .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
+      .eq("workspace_id", workspaceId)
+      .ilike("code", couponInput)
+      .maybeSingle();
+    if (found.error) {
+      return NextResponse.json(
+        { ok: false, code: "coupon_read_failed", message: "مقدرناش نتأكد من الكود دلوقتي — جرّب تاني أو كمّل من غير كود." },
+        { status: 400 },
+      );
+    }
+    coupon = (found.data as CouponRow | null) ?? null;
+    if (!coupon) {
+      return NextResponse.json({ ok: false, code: "coupon_not_found", message: "الكود ده مش موجود على المتجر." }, { status: 422 });
+    }
+    const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
+    if (used.error) {
+      return NextResponse.json(
+        { ok: false, code: "coupon_read_failed", message: "مقدرناش نتأكد من الكود دلوقتي — جرّب تاني أو كمّل من غير كود." },
+        { status: 400 },
+      );
+    }
+    const usedByPhone = phone
+      ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length
+      : 0;
+    const check = couponCheck(coupon, { goods: money.unit * quantity, shipping: money.shipping, now: new Date(), usedByPhone });
+    if (!check.ok) {
+      return NextResponse.json({ ok: false, code: "coupon_refused", message: check.message }, { status: 422 });
+    }
+    discount = check.discount;
+  }
+  const total = Math.max(0, money.total - discount);
 
   // What the visit itself tells us, so the order's detail page can say where it came from instead of
   // leaving four rows blank. The country and the address come from the edge the request landed on;
@@ -151,7 +227,8 @@ export async function POST(request: Request) {
   // after the page is edited or deleted. Absent on a page with no slug: the column stays null.
   const sourceSlug = String((row?.body as { slug?: string } | undefined)?.slug ?? "").trim();
   const written = await sb.from("landing_orders").insert({
-    ...(orderId ? { id: orderId } : {}),
+    // Always the id the response names: the browser's when it sent a valid one, a fresh one otherwise.
+    id: orderId,
     landing_id: landingId,
     ...(sourceSlug ? { source: sourceSlug } : {}),
     workspace_id: workspaceId,
@@ -161,14 +238,43 @@ export async function POST(request: Request) {
     address,
     bundle,
     total,
+    // The parts of the money, recorded as charged: without them the order detail cannot show the
+    // discount or the fee, and a report reads the total as if nothing was taken off it.
+    quantity,
+    unit_price: money.unit,
+    shipping: money.shipping,
+    discount,
+    ...(coupon ? { coupon_code: coupon.code } : {}),
     ...(notes ? { notes } : {}),
-    shipping: Math.round(shippingPrice),
     ...(country ? { ip_country: country } : {}),
     ...(clientIp ? { ip: clientIp } : {}),
     ...(referrerHost ? { session_source: referrerHost } : {}),
     first_seen_at: new Date().toISOString(),
   });
-  if (written.error) return NextResponse.json({ ok: false, code: "store_failed", message: written.error.message }, { status: 400 });
+  // Same rule for the write (audit 15): the reason goes to the log, the visitor gets a sentence.
+  if (written.error) {
+    console.error("landing/order: order write failed", humanWriteError(written.error), { landingId, orderId });
+    return NextResponse.json(
+      { ok: false, code: "store_failed", message: "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب." },
+      { status: 400 },
+    );
+  }
+
+  // A redemption is written only after the order exists, and checked: a refused insert comes back with
+  // no error and no row, and a code whose counter never moves looks unlimited.
+  if (coupon) {
+    const redeemed = await sb
+      .from("coupon_redemptions")
+      .insert({ coupon_id: coupon.id, workspace_id: workspaceId, order_id: orderId, phone: phone || null, amount: discount })
+      .select("id");
+    if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
+      console.error("landing/order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: orderId, coupon: coupon.id });
+    }
+    const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
+    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+      console.error("landing/order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+    }
+  }
 
   // The order is the one event a merchant must hear about. The row is written with the service key
   // because the person placing the order is a visitor, and the notification feed belongs to the
@@ -217,16 +323,21 @@ export async function POST(request: Request) {
           pushedState = pushed.sent > 0 ? "sent" : pushed.skipped ?? "none";
           pushedCounts = { considered: pushed.considered, sent: pushed.sent };
         } catch (error) {
-          pushedState = error instanceof Error ? error.message : "push_failed";
+          // A code, not the provider's sentence: this string is in the response the shopper's browser reads.
+        pushedState = "push_failed";
         }
       }
     }
   }
   return NextResponse.json({
     ok: true,
-    orderId: orderId || null,
+    // The id the row carries — the one the thank-you page and the tracking link will use.
+    orderId,
     total,
-    shipping: Math.round(shippingPrice),
+    shipping: money.shipping,
+    fee: money.fee,
+    discount,
+    coupon: coupon?.code ?? null,
     notified,
     pushed: pushedState,
     push_counts: pushedCounts,
