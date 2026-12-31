@@ -120,10 +120,13 @@ export async function POST(request: Request) {
           : typeof body.courier === "string" && body.courier.trim()
             ? `شركة الشحن: ${body.courier.trim()}`
             : null,
-    });
-    if (event.error) {
+    })
+    // Read back, because a refused insert comes back with no error and no row: the move would be
+    // recorded on the order and missing from its trail, and the timeline is what explains the status.
+    .select("id");
+    if (event.error || !((event.data ?? []) as unknown[]).length) {
       return NextResponse.json(
-        { ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: humanWriteError(event.error) },
+        { ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: event.error ? humanWriteError(event.error) : "الحدث ماتسجّلش في سجل الشحنة" },
         { status: 200 },
       );
     }

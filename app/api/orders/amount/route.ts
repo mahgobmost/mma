@@ -133,10 +133,13 @@ export async function POST(request: Request) {
       order_id: orderId,
       status: current.status,
       note: changes.join(" · "),
-    });
-    if (event.error) {
+    })
+    // Read back: an insert refused by a policy returns no error and no row, and an edit with no event
+    // in the trail is an edit nobody can explain later.
+    .select("id");
+    if (event.error || !((event.data ?? []) as unknown[]).length) {
       tracking = false;
-      trackingError = event.error.message;
+      trackingError = event.error ? event.error.message : "الحدث ماتسجّلش في سجل الشحنة";
     }
   }
 

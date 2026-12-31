@@ -9,8 +9,6 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
 import { pushNote } from "../../../../lib/push/dispatch";
-import { orderThrottle } from "../../../../lib/orders/throttle";
-import { hasServiceKey } from "@/lib/landing/public-reader";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { couponCheck, normalizeCode, type CouponRow } from "@/lib/store/coupons";
 import { lineTotal, shippingRules } from "@/lib/store/slice";
@@ -210,88 +208,98 @@ export async function POST(request: Request) {
     referrerHost = "";
   }
 
-  // The limit is counted from the rows, not from memory: a Worker's counter resets with every instance
-  // and a bot on a new connection walks past it. `orderThrottle` is the one place that decides.
-  // No workspace, nothing to count against: counting on an empty id looks for rows that cannot exist
-  // and reports `counted: true` while knowing nothing. The order below already carries the workspace,
-  // so this is only the limit's own answer.
-  const throttle = workspaceId
-    ? await orderThrottle({ sb, workspaceId, phone, ip: clientIp, canCount: hasServiceKey() })
-    : { ok: true as const, counted: false };
-  if (!throttle.ok) {
-    return NextResponse.json({ ok: false, code: "too_many_orders", message: throttle.message }, { status: 429 });
-  }
-  // Said out loud rather than assumed: without the service key the count sees nothing, and a limit that
-  // counts nothing must not be reported as a limit that held.
-  if (!throttle.counted) console.warn("[order] throttle could not count: service key missing");
-
-  // No returning clause: reading the row back needs a select policy, and a visitor placing an order
-  // has no business reading orders. The insert alone is the proof the order landed.
-  // The page's own slug, copied onto the order so the row keeps saying which shop it came from even
+  // The order is placed by one function in the database, not by an insert here.
+  //
+  // Three things had to be true together and none of them were: the limit has to be counted and
+  // enforced in the same transaction as the write, the same press twice has to be one order, and the
+  // lines the order sold have to land with it. An insert from this route could do none of them — two
+  // requests in the same second both read a count under the limit and both wrote, a double click made
+  // two parcels, and the lines were written by a second call that an anonymous visitor is not allowed
+  // to make, which came back with no row and no error. `order_place` (0186) does all three behind one
+  // advisory lock per (workspace, phone), and the lines are written by the same security-definer
+  // function, so the order and what it sold land together or neither does.
+  //
+  // The page's own slug is copied onto the order so the row keeps saying which shop it came from even
   // after the page is edited or deleted. Absent on a page with no slug: the column stays null.
   const sourceSlug = String((row?.body as { slug?: string } | undefined)?.slug ?? "").trim();
-  const written = await sb.from("landing_orders").insert({
-    // Always the id the response names: the browser's when it sent a valid one, a fresh one otherwise.
-    id: orderId,
-    landing_id: landingId,
-    ...(sourceSlug ? { source: sourceSlug } : {}),
-    workspace_id: workspaceId,
-    name,
-    phone,
-    governorate,
-    address,
-    bundle,
-    total,
-    // The parts of the money, recorded as charged: without them the order detail cannot show the
-    // discount or the fee, and a report reads the total as if nothing was taken off it.
-    quantity,
-    unit_price: money.unit,
-    shipping: money.shipping,
-    discount,
-    ...(coupon ? { coupon_code: coupon.code } : {}),
-    ...(notes ? { notes } : {}),
-    ...(country ? { ip_country: country } : {}),
-    ...(clientIp ? { ip: clientIp } : {}),
-    ...(referrerHost ? { session_source: referrerHost } : {}),
-    first_seen_at: new Date().toISOString(),
+  const placed = await sb.rpc("order_place", {
+    p_row: {
+      // Always the id the response names: the browser's when it sent a valid one, a fresh one otherwise.
+      id: orderId,
+      landing_id: landingId,
+      ...(sourceSlug ? { source: sourceSlug } : {}),
+      workspace_id: workspaceId,
+      name,
+      phone,
+      governorate,
+      address,
+      bundle,
+      total,
+      // The parts of the money, recorded as charged: without them the order detail cannot show the
+      // discount or the fee, and a report reads the total as if nothing was taken off it.
+      quantity,
+      unit_price: money.unit,
+      shipping: money.shipping,
+      discount,
+      ...(coupon ? { coupon_code: coupon.code } : {}),
+      ...(notes ? { notes } : {}),
+      ...(country ? { ip_country: country } : {}),
+      ...(clientIp ? { ip: clientIp } : {}),
+      ...(referrerHost ? { session_source: referrerHost } : {}),
+      first_seen_at: new Date().toISOString(),
+    },
+    // What it sold, in the same transaction. The page carries no product id to attribute, so
+    // `product_id` is null and no stock moves for a product nobody pointed at: the line names what was
+    // sold, how many and at what price, which is what the reports and the returns form read.
+    p_lines: [
+      {
+        product_id: null,
+        variant_id: null,
+        name: bundle || "—",
+        qty: Math.floor(quantity),
+        unit_price: money.unit,
+      },
+    ],
   });
-  // Same rule for the write (audit 15): the reason goes to the log, the visitor gets a sentence.
-  if (written.error) {
-    console.error("landing/order: order write failed", humanWriteError(written.error), { landingId, orderId });
+  const placeError = placed.error ? humanWriteError(placed.error) : "";
+  const answer = (placed.data ?? null) as
+    | { ok?: boolean; id?: string; code?: string; scope?: string; count?: number; duplicate?: boolean }
+    | null;
+  if (placeError || !answer || answer.ok !== true) {
+    const code = answer?.code ?? "";
+    // Same rule as the rest of the form (audit 15): the reason goes to the log, the visitor gets a
+    // sentence. A limit says it is a limit — «حصل خطأ» would hide a number the customer can act on.
+    const message =
+      code === "too_many_orders"
+        ? "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّب بعد شوية أو كلّمنا على واتساب."
+        : "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.";
+    console.error("landing/order: order not placed", placeError || code, {
+      landingId,
+      orderId,
+      scope: answer?.scope ?? null,
+      count: answer?.count ?? null,
+    });
     return NextResponse.json(
-      { ok: false, code: "store_failed", message: "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب." },
-      { status: 400 },
+      { ok: false, code: code || "store_failed", message },
+      { status: code === "too_many_orders" ? 429 : 400 },
     );
   }
-
-  // The line the order sold. A landing order kept what was bought as a sentence in `bundle` and wrote
-  // no line, so every screen that reads the lines (`/bi`, the returns form) saw an order with nothing
-  // in it. The page carries no product id to attribute, so `product_id` stays null and no stock moves
-  // for a product nobody pointed at — the line names what was sold, how many, and at what price.
-  if (workspaceId) {
-    const lineWrite = await sb.from("landing_order_items").insert({
-      order_id: orderId,
-      workspace_id: workspaceId,
-      product_id: null,
-      variant_id: null,
-      name: bundle || "—",
-      qty: Math.floor(quantity),
-      unit_price: money.unit,
-    });
-    if (lineWrite.error) {
-      console.error("landing/order: order line not written:", lineWrite.error.message, { orderId });
-    }
-  }
+  // A repeated press comes back with the first order's id, and the answer names that order either way:
+  // the thank-you page and the tracking link point at the parcel that exists.
+  const savedId = answer.id ?? orderId;
 
   // A redemption is written only after the order exists, and checked: a refused insert comes back with
   // no error and no row, and a code whose counter never moves looks unlimited.
-  if (coupon) {
+  // A repeated press is the same order: it must not spend the code a second time. The redemption and
+  // the counter are written once, for the order that exists — otherwise one customer's double click
+  // burns two uses of a coupon that may only have one.
+  if (coupon && !answer.duplicate) {
     const redeemed = await sb
       .from("coupon_redemptions")
-      .insert({ coupon_id: coupon.id, workspace_id: workspaceId, order_id: orderId, phone: phone || null, amount: discount })
+      .insert({ coupon_id: coupon.id, workspace_id: workspaceId, order_id: savedId, phone: phone || null, amount: discount })
       .select("id");
     if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
-      console.error("landing/order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: orderId, coupon: coupon.id });
+      console.error("landing/order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: savedId, coupon: coupon.id });
     }
     const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
     if (counted.error || !((counted.data ?? []) as unknown[]).length) {
@@ -355,7 +363,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     // The id the row carries — the one the thank-you page and the tracking link will use.
-    orderId,
+    orderId: savedId,
     total,
     shipping: money.shipping,
     fee: money.fee,

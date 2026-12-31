@@ -9,8 +9,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+// The landing route is not here: its lines are written by `order_place` inside the same transaction as
+// the order, so it has no insert of its own to check (see the block below).
 const ROUTES = [
-  "app/api/landing/order/route.ts",
   "app/api/store/order/route.ts",
   "app/api/store/cart-order/route.ts",
 ];
@@ -25,4 +26,27 @@ describe("every order path writes its lines", () => {
       expect(source).toMatch(/lineWrite\.error|items\.error/);
     });
   }
+});
+
+// The landing order does not insert its own row any more: one function in the database owns the count,
+// the duplicate look and the lines (`order_place`, 0186). A route that goes back to inserting directly
+// loses all three at once — which is how a double click became two parcels and the lines vanished
+// without an error. This keeps the landing path on the function.
+describe("the landing order is placed by order_place", () => {
+  const source = readFileSync("app/api/landing/order/route.ts", "utf8");
+
+  it("calls the function with the row and the lines", () => {
+    expect(source).toContain('rpc("order_place"');
+    expect(source).toContain("p_row:");
+    expect(source).toContain("p_lines:");
+  });
+
+  it("does not insert the order or the lines itself", () => {
+    expect(source).not.toContain('from("landing_orders").insert');
+    expect(source).not.toContain('from("landing_order_items")');
+  });
+
+  it("names the order the database wrote, not the one the browser sent", () => {
+    expect(source).toContain("const savedId = answer.id ?? orderId");
+  });
 });

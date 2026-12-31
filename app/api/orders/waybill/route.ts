@@ -94,8 +94,13 @@ export async function POST(request: Request) {
     order_id: orderId,
     status: status || (moved ? "shipped" : current.status),
     note: note || (waybillNo ? `بوليصة ${waybillNo}${courier ? ` — ${courier}` : ""}` : courier ? `شركة الشحن: ${courier}` : null),
-  });
-  if (event.error) return fail(400, "tracking_write_failed", event.error.message);
+  })
+  // Read back: a refused insert returns no error and no row, and a waybill with no event behind it is
+  // a parcel whose trail starts in the middle.
+  .select("id");
+  if (event.error || !((event.data ?? []) as unknown[]).length) {
+    return fail(400, "tracking_write_failed", event.error ? event.error.message : "حدث البوليصة ماتسجّلش في سجل الشحنة");
+  }
 
   return NextResponse.json({
     ok: true,

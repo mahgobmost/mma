@@ -40,6 +40,8 @@ type Order = {
   address: string;
   bundle: string | null;
   total: number | null;
+  product_id: string | null;
+  quantity: number | null;
   status: string;
   created_at: string;
 };
@@ -61,7 +63,7 @@ export default async function ThanksPage({
 
   const found = await publicReader()
     .from("landing_orders")
-    .select("id,name,phone,governorate,address,bundle,total,status,created_at")
+    .select("id,name,phone,governorate,address,bundle,total,status,created_at,product_id,quantity")
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
@@ -73,6 +75,16 @@ export default async function ThanksPage({
   }
 
   const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
+  // The pixel script and the events that use it come from the same answer: a shop with no pixel gets
+  // no script and no event, instead of an event aimed at a function nobody loaded.
+  const pixels = await storePixels(slug);
+  const hasPixel = Boolean(pixels.meta || pixels.tiktok);
+  // The currency the shop sells in, from the product the order names. A shop selling in dollars that
+  // reports EGP to the ad platform misprices every sale it counts.
+  const productCurrency = order.product_id
+    ? ((await publicReader().from("store_products").select("currency").eq("id", order.product_id).maybeSingle()).data as { currency?: string | null } | null)?.currency ?? null
+    : null;
+  const currency = (productCurrency ?? "EGP").trim() || "EGP";
   const number = order.id.slice(0, 8);
   // The shop's own number, in the order a customer would reach it: the one the merchant gave for
   // WhatsApp first, then the phone.
@@ -88,11 +100,22 @@ export default async function ThanksPage({
       collections={await collectionsFor(store.workspace_id)}
       maxWidth={TEXT_PAGE_MAX}
     >
-      <StorePixels pixels={await storePixels(slug)} />
+      <StorePixels pixels={pixels} />
       {/* The one event an ad platform is paid to see: it fires on the page a shopper lands on after
           ordering, and only for an order that is not cancelled. */}
       {/* A refresh is not a second sale: the order is counted once, keyed by its own id in this browser. */}
-      {cancelled ? null : <PurchaseOnce orderId={order.id} total={order.total ?? 0} />}
+      {/* A shop with no pixel configured renders nothing here. Rendering the component anyway called a
+          function the page never loaded: the live check found `fbq` undefined and no request to the
+          provider, which reads as "this shop sells nothing" to the ad platform. */}
+      {cancelled || !hasPixel ? null : (
+        <PurchaseOnce
+          orderId={order.id}
+          total={order.total}
+          currency={currency}
+          contentIds={order.product_id ? [order.product_id] : []}
+          numItems={order.quantity ?? 1}
+        />
+      )}
       <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
         <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
           {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
