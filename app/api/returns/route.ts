@@ -307,12 +307,28 @@ export async function POST(request: Request) {
       // missing flag used to mean «yes» and quietly inflate the count.
       restock: line.restock === true,
     })),
-  );
-  if (lines.error) {
-    // A return with no lines is a row that claims stock came back and cannot say what. It is removed
-    // rather than left behind.
-    await sb.from("store_returns").delete().eq("id", returnId);
-    return NextResponse.json({ ok: false, code: "return_items_failed", message: humanWriteError(lines.error) }, { status: 400 });
+  )
+    // Read back: a refused insert answers with no error and no row, and a return with no lines is a row
+    // that claims stock came back and cannot say what.
+    .select("id");
+  const wroteLines = ((lines.data ?? []) as unknown[]).length;
+  if (lines.error || wroteLines !== items.length) {
+    // The header row is removed rather than left behind: a return that cannot say what came back is a
+    // return the merchant will reconcile by hand. The delete is read back too, for the same reason.
+    const removed = await sb.from("store_returns").delete().eq("id", returnId).select("id");
+    if (removed.error || !((removed.data ?? []) as unknown[]).length) {
+      console.error("returns: return row left behind after its lines failed", { returnId, wroteLines, wanted: items.length });
+    }
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "return_items_failed",
+        message: lines.error
+          ? humanWriteError(lines.error)
+          : `المرتجع ماتسجلش: ${wroteLines} من ${items.length} سطر وصلوا.`,
+      },
+      { status: 400 },
+    );
   }
 
   return NextResponse.json({ ok: true, id: returnId });
