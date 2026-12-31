@@ -25,7 +25,7 @@ type Template = {
   doc: { reference: string; whySells: string[] };
 };
 
-type Page = { id: string; headline: string | null; slug?: string | null; theme?: string | null; facts?: { brandName?: string } };
+type Page = { id: string; headline: string | null; workspace_id?: string; slug?: string | null; theme?: string | null; facts?: { brandName?: string } };
 
 export default function ThemesPage() {
   const [page, setPage] = useState<Page | null>(null);
@@ -48,6 +48,8 @@ export default function ThemesPage() {
   // an account with a template library is not always the store the merchant is looking at — she pressed
   // «استخدمي الثيم ده», read «الثيم بقى…», and her shop was unchanged because another page was written.
   const [stores, setStores] = useState<Page[]>([]);
+  // Two of the merchant's real products, so every card previews her shop instead of a made-up one.
+  const [previewProducts, setPreviewProducts] = useState<PreviewProduct[]>([]);
   // «اعملي متجرك»: the empty state used to send the merchant to the brand brain to build a campaign
   // before she could pick a look. A shop is a page with a slug, so this makes one.
   const [creating, setCreating] = useState(false);
@@ -73,7 +75,7 @@ export default function ThemesPage() {
       // that missed it said «مفيش صفحة متجر» about a store that is live.
       const read = await supabase()
         .from("landing_pages")
-        .select("id,headline,slug:body->>slug,theme:body->>theme,facts:body->facts")
+        .select("id,headline,workspace_id,slug:body->>slug,theme:body->>theme,facts:body->facts")
         .not("body->>slug", "is", null)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -94,6 +96,14 @@ export default function ThemesPage() {
       const full = await supabase().from("landing_pages").select("body").eq("id", store.id).maybeSingle();
       const body = (full.data as { body?: { themeOverrides?: Record<string, string | number> } } | null)?.body;
       setOverrides(body?.themeOverrides ?? {});
+      const items = await supabase()
+        .from("store_products")
+        .select("name,price,image_url")
+        .eq("workspace_id", store.workspace_id ?? "")
+        .eq("active", true)
+        .order("created_at", { ascending: false })
+        .limit(2);
+      setPreviewProducts((items.data ?? []) as PreviewProduct[]);
       setState("ready");
     })();
   }, []);
@@ -357,7 +367,7 @@ export default function ThemesPage() {
                   }}
                   style={{ background: "var(--surface-card)", border: `1px solid ${active ? theme.accent : "var(--border-hair)"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none", cursor: active ? "default" : "pointer" }}
                 >
-                  <ThemePreview theme={theme} brand={brand} />
+                  <ThemePreview theme={theme} brand={brand} headline={page?.headline ?? null} products={previewProducts} />
                   <div style={{ padding: "12px 14px 14px", display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                       <strong style={{ fontSize: 15 }}>{theme.name}</strong>
@@ -465,7 +475,9 @@ export default function ThemesPage() {
 
 /** The store in miniature: its header, a heading, two tiles and its button, all from the theme's own
  *  tokens. Deliberately not a screenshot — a screenshot of one store would be the wrong brand. */
-function ThemePreview({ theme, brand }: { theme: StoreTheme; brand: string }) {
+type PreviewProduct = { name: string; price: number | null; image_url: string | null };
+
+function ThemePreview({ theme, brand, headline, products }: { theme: StoreTheme; brand: string; headline?: string | null; products?: PreviewProduct[] }) {
   const band = theme.header === "band";
   return (
     <div style={{ background: theme.paper, borderBottom: `1px solid ${theme.line}`, padding: 0 }}>
@@ -492,19 +504,31 @@ function ThemePreview({ theme, brand }: { theme: StoreTheme; brand: string }) {
           المتجر
         </span>
         <span style={{ display: "block", marginTop: 4, fontSize: Math.max(14, Math.round(theme.h1.size * 0.34)), lineHeight: theme.h1.line, fontWeight: theme.h1.weight, color: theme.ink, letterSpacing: theme.h1.letter }}>
-          كل حاجة لبيتك
+          {headline?.trim() || "متجرك"}
         </span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: 12 }}>
-        {[0, 1].map((i) => (
-          <div key={i} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }}>
-            <div style={{ aspectRatio: theme.grid.ratio, background: theme.paper, borderRadius: `${theme.radius}px ${theme.radius}px 0 0` }} />
-            <div style={{ padding: "6px 7px 8px" }}>
-              <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: theme.ink }}>منتج</span>
-              <span style={{ display: "block", marginTop: 2, fontSize: 9, fontWeight: 800, color: theme.accent }}>٦٩٩ ج.م</span>
+        {[0, 1].map((i) => {
+          // The merchant's own product, not a placeholder: a preview of somebody else's shop tells her
+          // nothing about how her shop will look.
+          const item = products?.[i];
+          return (
+            <div key={i} style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden" }}>
+              {item?.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.image_url} alt="" style={{ width: "100%", aspectRatio: theme.grid.ratio, objectFit: "cover", display: "block", background: theme.paper }} />
+              ) : (
+                <div style={{ aspectRatio: theme.grid.ratio, background: theme.paper }} />
+              )}
+              <div style={{ padding: "6px 7px 8px" }}>
+                <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item?.name ?? "منتجك"}</span>
+                <span style={{ display: "block", marginTop: 2, fontSize: 9, fontWeight: 800, color: theme.accent }}>
+                  {item?.price === null || item?.price === undefined ? "—" : `${Math.round(item.price).toLocaleString("en-US")} ج.م`}
+                </span>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div style={{ padding: "0 12px 12px" }}>
         <span
