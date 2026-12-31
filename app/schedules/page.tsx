@@ -95,16 +95,22 @@ function SchedulesPage() {
       return;
     }
     const ws = { id: workspaceId, organization_id: workspaces.find((row) => row.id === workspaceId)?.organization_id ?? "" };
-    const write = await sb.from("schedules").insert({
-      workspace_id: ws.id,
-      organization_id: ws.organization_id,
-      kind: draft.kind,
-      cadence: draft.cadence,
-      next_run_at: advance(new Date(), draft.cadence).toISOString(),
-      created_by: userId,
-    });
+    const write = await sb
+      .from("schedules")
+      .insert({
+        workspace_id: ws.id,
+        organization_id: ws.organization_id,
+        kind: draft.kind,
+        cadence: draft.cadence,
+        next_run_at: advance(new Date(), draft.cadence).toISOString(),
+        created_by: userId,
+      })
+      // Read back: a refused insert answers with no error and no row, and the screen said «الجدول اتضاف»
+      // over a schedule that will never run — the work it was supposed to do simply never happened.
+      .select("id");
     setBusy(false);
     if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) setError("الجدول ماضافش — مش من حقك تضيف جدول في مساحة العمل دي.");
     else {
       setNote("الجدول اتضاف.");
       void load();
@@ -114,8 +120,11 @@ function SchedulesPage() {
   const toggle = async (row: Row) => {
     setError(null);
     const sb = supabase();
-    const write = await sb.from("schedules").update({ enabled: !row.enabled }).eq("id", row.id);
+    // Read back, for the same reason: zero rows means the switch did not move, and «اتوقّف» over a
+    // schedule that is still running is worse than an error — the merchant stops watching it.
+    const write = await sb.from("schedules").update({ enabled: !row.enabled }).eq("id", row.id).select("id");
     if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) setError("الجدول ماتغيّرش — مش من حقك تعدّله.");
     else {
       setNote(row.enabled ? "الجدول اتوقّف." : "الجدول اشتغل.");
       void load();

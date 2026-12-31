@@ -86,8 +86,15 @@ function Feed() {
   async function markRead(id: string) {
     setBusy(id);
     const sb = supabase();
-    const { error: writeError } = await sb.from("notifications").update({ status: "read", read_at: new Date().toISOString() }).eq("id", id);
+    // Read back: a refused update answers with no error and no row, so the row went grey on this screen
+    // and came back unread on the next load — the badge kept counting a notification already dealt with.
+    const { data: wrote, error: writeError } = await sb
+      .from("notifications")
+      .update({ status: "read", read_at: new Date().toISOString() })
+      .eq("id", id)
+      .select("id");
     if (writeError) setError(humanWriteError(writeError));
+    else if (!((wrote ?? []) as unknown[]).length) setError("الإشعار ماتعلّمش كمقروء — مش من حقك تعدّله.");
     else setRows((current) => current.map((row) => (row.id === id ? { ...row, status: "read" } : row)));
     setBusy(null);
   }
@@ -113,7 +120,11 @@ function Feed() {
       .select("id");
     if (write.error) setError(humanWriteError(write.error));
     else {
-      setRows((current) => current.map((row) => (row.status === "read" ? row : { ...row, status: "read" })));
+      // The rows the database says it changed, not every row on screen: the write only matches `pending`,
+      // and a feed that shows «الكل اتقري» over rows it never touched is the same lie in a bigger font.
+      const marked = new Set(((write.data ?? []) as Array<{ id: string }>).map((row) => row.id));
+      if (marked.size === 0) setError("مفيش إشعار اتعلّم كمقروء — مفيش صف اتغيّر.");
+      else setRows((current) => current.map((row) => (marked.has(row.id) ? { ...row, status: "read" } : row)));
       if (!token) setError(null);
     }
     setClearing(false);
