@@ -64,11 +64,18 @@ export function HeroSlider({ banners, theme, brand }: Props) {
 .st-slide-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 22px;border-radius:${theme.button.radius}px;background:${theme.accent};color:${theme.accentInk};font-size:15px;font-weight:${theme.button.weight};text-decoration:none;width:max-content}
 .st-dots{position:absolute;inset:auto 0 10px 0;display:flex;align-items:center;gap:16px;justify-content:center;margin:0;padding:0;list-style:none}
 .st-dots li{display:flex}
-.st-dot{position:relative;width:8px;height:8px;border-radius:999px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4);padding:0;cursor:pointer}
-/* 8px of ink, a finger-sized target: the dot is small on purpose, the button it sits in is not. */
+/* The ink is the pseudo-element, not the button. The app stylesheet gives every button a 44px minimum
+   height on a phone, so a button painted with the dot colour drew an 8x44 bar sitting on the call to
+   action. The button is now whatever the touch rules make it, and the dot is 8px inside it. */
+.st-dot{position:relative;display:flex;align-items:center;justify-content:center;width:8px;border:0;background:transparent;padding:0;cursor:pointer}
+.st-dot::before{content:"";display:block;width:8px;height:8px;border-radius:999px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4)}
+/* A finger-sized target around 8px of ink. */
 .st-dot::after{content:"";position:absolute;inset:-12px}
-.st-dot[aria-current="true"]{background:#fff;width:22px}
-@media(max-width:640px){.st-slide{aspect-ratio:4/3;max-height:none}.st-slide-body{padding:16px;padding-bottom:42px}}
+.st-dot[aria-current="true"]{width:22px}
+.st-dot[aria-current="true"]::before{width:22px;background:#fff}
+/* 78px on a phone: the dots button is 44 tall there, so the ink sits 32px above the bottom edge and the
+   call to action keeps 24px of clear air above it. */
+@media(max-width:640px){.st-slide{aspect-ratio:4/3;max-height:none}.st-slide-body{padding:16px;padding-bottom:78px}}
 @media(prefers-reduced-motion:reduce){.st-slider-track{transition:none}}
       `}</style>
       <div ref={track} className="st-slider-track" style={{ transform: `translateX(${index * (100 / count)}%)` }}>

@@ -222,11 +222,10 @@ export default function ShippingPage() {
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</Badge>
-          {/* The counts describe one shop's rates, so they appear once there is a shop to describe. */}
-          {state === "ready" && page ? <Badge tone="success">{priced.length} بسعر</Badge> : null}
-          {/* The count says what the boxes mean. An empty governorate is not free shipping — the
-              checkout refuses the order — and a screen that called it «مجاني» taught the merchant she
-              delivers everywhere for nothing. */}
+          {/* One name per fact. The row used to print «1 بسعر» and «1 متسعّر» side by side, and
+              «26 مش بنوصّل» next to «26 بدون سعر» — two words for the same number on one line. The count
+              says what the boxes mean: an empty governorate is not free shipping (the checkout refuses
+              the order), a box with 0 is. */}
           {state === "ready" && page && ratesRecorded ? (
             <>
               <Badge tone={priced.length ? "info" : "warning"}>{toArabicDigits(String(priced.length))} متسعّر</Badge>
@@ -234,7 +233,6 @@ export default function ShippingPage() {
               {free.length ? <Badge tone="success">{toArabicDigits(String(free.length))} شحن مجاني</Badge> : null}
             </>
           ) : null}
-          {state === "ready" && page && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
         </div>
 
         {/* Two shops and no choice: the screen asks instead of writing the rates on whichever row came back

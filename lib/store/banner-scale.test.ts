@@ -95,6 +95,15 @@ describe("البانر: المقاسات اللي الشاري بيشوفها", 
     expect(clampAt(line, 1440)).toBe(18);
   });
 
+  it("النقطة 8px مرسومة، والزرار نفسه مساحة لمس", () => {
+    // The app stylesheet gives every button a 44px minimum height on a phone. Painting the button drew an
+    // 8x44 bar on the call to action, so the ink moved into a pseudo-element.
+    const dot = rule(hero, ".st-dot");
+    expect(dot).toContain("background:transparent");
+    expect(rule(hero, ".st-dot::before")).toContain("width:8px");
+    expect(rule(hero, ".st-dot::before")).toContain("height:8px");
+  });
+
   it("النقاط 8px، ومسافة 16px على الأقل تحت الزرار", () => {
     const dot = rule(hero, ".st-dot");
     const dots = rule(hero, ".st-dots");
@@ -103,7 +112,7 @@ describe("البانر: المقاسات اللي الشاري بيشوفها", 
     const dotBottom = px(dots); // inset: auto 0 10px 0
     // Desktop: the body's padding is clamp(16,3vw,40) plus 26 reserved; the phone rule says 42.
     const desktopClear = (40 + 26) - (dotBottom + 8);
-    const phoneClear = 42 - (dotBottom + 8);
+    const phoneClear = 78 - (dotBottom + 8);
     expect(desktopClear).toBeGreaterThanOrEqual(16);
     expect(phoneClear).toBeGreaterThanOrEqual(16);
     // The reserved room is part of the body rule, so the call to action cannot sit under the dots.
