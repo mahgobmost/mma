@@ -56,6 +56,9 @@ function ProductPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  // Whether the product has options: its count then lives on them, and the form must not offer a
+  // second one. Read here because the form is opened from this page.
+  const [hasOptions, setHasOptions] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -66,6 +69,8 @@ function ProductPage() {
       return;
     }
     setRow((read.data ?? null) as Row | null);
+    const options = await supabase().from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", id);
+    setHasOptions((options.count ?? 0) > 0);
     setState("ready");
   }, [id]);
 
@@ -168,6 +173,7 @@ function ProductPage() {
               open={formOpen}
               product={asForm(row)}
               collections={row.collection ? [row.collection] : []}
+              hasOptions={hasOptions}
               onClose={() => setFormOpen(false)}
               onSaved={saved}
             />

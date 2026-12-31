@@ -52,12 +52,15 @@ export default function ProductForm({
   open,
   product,
   collections,
+  hasOptions = false,
   onClose,
   onSaved,
 }: {
   open: boolean;
   product: FormProduct | null;
   collections: string[];
+  /** The product has options: the count lives on them, and this form does not write it. */
+  hasOptions?: boolean;
   onClose: () => void;
   onSaved: (saved: SavedProduct, created: boolean) => void;
 }) {
@@ -92,7 +95,9 @@ export default function ProductForm({
     setDescription(product?.description ?? "");
     setImages(product?.images ?? []);
     setLowStockAt(amount(product?.lowStockAt));
-    setTracked(product ? product.stock !== null : true);
+    // A product with options is not counted here at all: its count is the options', and the switch
+    // would promise a number the shop does not sell from.
+    setTracked(hasOptions ? false : product ? product.stock !== null : true);
     setStock(amount(product?.stock));
     setActive(product && !product.active ? "0" : "1");
     setError(null);
@@ -153,7 +158,7 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: tracked && stock.trim() !== "" ? parseMoney(stock) : null },
+          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt, stock: hasOptions ? null : tracked && stock.trim() !== "" ? parseMoney(stock) : null },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
@@ -277,7 +282,12 @@ export default function ProductForm({
 
         {/* The quantity the shop has counted. Without it a product is «غير متتبَّع» and the inventory
             screen can only say «حدد كمية من صفحة المنتج» — which had no field to point at. */}
-        <Field label="الكمية" help="اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر.">
+        <Field label="الكمية" help={hasOptions ? "المنتج ده بيتحرك من خياراته — عدّلي كمية كل خيار من جدول الخيارات تحت. رقم المنتج هنا مجموع للعرض بس." : "اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر."}>
+          {hasOptions ? (
+            <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+              الكمية بتتظبط من الخيارات — مش من هنا.
+            </p>
+          ) : (
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <Input label="الكمية" value={stock} onChange={setStock} inputMode="numeric" placeholder="مثال: 24" />
             <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
@@ -292,6 +302,7 @@ export default function ProductForm({
               متتبَّع — يوقف البيع لما الكمية تخلص
             </label>
           </div>
+          )}
         </Field>
         <Field label="تنبيه المخزون" help="لما الكمية توصل للرقم ده، المنتج بيتعلّم «قرّب يخلص» في شاشة المخزون. سيبيه فاضي لو مش عايز تنبيه.">
           <Input label="تنبيه المخزون" value={lowStockAt} onChange={setLowStockAt} inputMode="numeric" placeholder="5" />

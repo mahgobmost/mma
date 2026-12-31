@@ -25,6 +25,10 @@ const RULES: Array<[RegExp, string]> = [
     "الرابط ده محجوز لمتجر تاني — الروابط وحدة على كل المتاجر. جرّب كلمة تانية.",
   ],
   [/duplicate key|already exists|23505/i, "الحاجة دي متسجّلة قبل كده."],
+  // An option that an order or the stock ledger already names is not deleted: the order would lose
+  // which option was sold and the ledger its rows. The database refuses it (`0203`) and the sentence
+  // says what to do instead.
+  [/variant_in_use/i, "الخيار ده مستخدم في أوردر أو في حركة مخزون — عطّله بدل ما تمسحه. التعطيل بيخفيه من المتجر ومابيلمسش الأوردرات القديمة."],
   [
     /failed to fetch|networkerror|load failed|fetch failed|etimedout|enotfound|aborted|timeout/i,
     "النت قطع وإحنا بنقرا البيانات — جرّب تحديث الصفحة.",

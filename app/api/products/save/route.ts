@@ -317,8 +317,16 @@ export async function POST(request: Request) {
   // sends `active` and nothing else — moves that field and leaves the description, the gallery, the count
   // and the threshold exactly as the merchant left them. Absent is not null.
   const before = read.data as StoredRow;
+  // An option owns the count when the product has options. `store_variants.stock` is what a sale takes
+  // from and what the inventory screen writes; this product's own number is then a display total, and a
+  // write to it is a second counter that nothing moves. The database refuses such a write (`0204`); this
+  // is the same rule before the write, so saving a product that has options keeps working.
+  const options = await sb.from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", id);
+  if (options.error) return fail(400, humanWriteError(options.error));
+  const hasOptions = (options.count ?? 0) > 0;
+  const effectiveStock = hasOptions ? null : stockCount;
   const { patch, expected } = updateProduct(
-    { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: stockCount },
+    { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: effectiveStock },
     (key) => sentField(input, key),
     { name: before.name, price: number(before.price), sale_price: number(before.sale_price), active: before.active, stock: number(before.stock), low_stock_at: number(before.low_stock_at) },
     new Date().toISOString(),
