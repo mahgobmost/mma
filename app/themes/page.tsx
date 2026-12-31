@@ -15,7 +15,7 @@ import ThemeEditor from "./theme-editor";
 import { StoreBanners, type BannerDraft } from "./store-banners";
 import { bannersToSave, readBanners } from "@/lib/store/banners";
 import THEME_SCHEMA from "../../lib/theme/theme-schema.json";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
 import { accentIsPainted, paintedAccent } from "../../lib/store/painted";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { storeCreatedMessage } from "./messages";
@@ -209,7 +209,7 @@ export default function ThemesPage() {
       }
       window.location.reload();
     } catch (failure) {
-      setNote(failure instanceof Error ? failure.message : "المتجر ماتعملش.");
+      setNote(humanWriteError(failure, "المتجر ماتعملش — جرّب تاني."));
     } finally {
       setCreating(false);
     }
@@ -290,13 +290,15 @@ export default function ThemesPage() {
     if (!page) return false;
     const current = await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle();
     if (current.error) {
-      setNote(`قراية الصفحة فشلت: ${humanError(current.error)}`);
+      // The person pressed save. «قراية الصفحة فشلت» named a step she never asked for; this says what did
+      // not happen, and that the shop still holds what it held before.
+      setNote(`الحفظ مامشيش — مقدرناش نقرا الصفحة قبل الكتابة، فمفيش حاجة اتغيرت: ${humanWriteError(current.error)}`);
       return false;
     }
     const body = { ...((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}), ...patch };
     const write = await supabase().from("landing_pages").update({ body }).eq("id", page.id).select("id").maybeSingle();
     if (write.error) {
-      setNote(`الحفظ فشل: ${humanError(write.error)}`);
+      setNote(`الحفظ فشل: ${humanWriteError(write.error)}`);
       return false;
     }
     setNote(message);
@@ -339,6 +341,19 @@ export default function ThemesPage() {
   }
 
   async function saveOverrides() {
+    // Everything below is a write the merchant asked for, so nothing below may end in silence: a dead
+    // fetch throws, and an unhandled throw on a save is the same as a button that does nothing.
+    setSaving("overrides");
+    try {
+      await saveOverridesInner();
+    } catch (caught) {
+      setNote(`الحفظ مامشيش: ${humanWriteError(caught)}`);
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function saveOverridesInner() {
     // Only the overrides: saving a colour is not choosing a look. Switching a theme is `use(id)` and it
     // says so in its own sentence, so a merchant who changed one colour never finds her shop repainted.
     //
@@ -347,7 +362,9 @@ export default function ThemesPage() {
     // the same rule the store's other screens follow.
     const current = page ? await supabase().from("landing_pages").select("body").eq("id", page.id).maybeSingle() : null;
     if (!current || current.error) {
-      setNote(`قراية الصفحة فشلت: ${humanError(current?.error ?? new Error("no page"))}`);
+      // The person pressed save. Saying «قراية الصفحة فشلت» named a step she never asked for; the sentence
+      // says what did not happen and that nothing changed.
+      setNote(`الحفظ مامشيش — مقدرناش نقرا الصفحة قبل الكتابة، فمفيش حاجة اتغيرت: ${humanError(current?.error ?? new Error("no page"))}`);
       return;
     }
     const body = ((current.data as { body?: Record<string, unknown> } | null)?.body ?? {}) as Record<string, unknown>;
@@ -506,7 +523,7 @@ export default function ThemesPage() {
             ) : null}
           </Card>
         ) : null}
-        {note ? <Banner tone={note.startsWith("الحفظ فشل") || note.startsWith("القالب ماتطبقش") || note.startsWith("قراية") ? "error" : "success"}>{note}</Banner> : null}
+        {note ? <Banner tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
         {note && note.startsWith("الثيم بقى") && page?.slug ? (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <a href={`/s/${page.slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
@@ -662,9 +679,8 @@ export default function ThemesPage() {
               previewUrl={page?.slug ? `/s/${page.slug}?theme=${chosen}` : undefined}
             />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" onClick={() => void saveOverrides()} style={{ background: "var(--accent-text)", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-                احفظي التخصيص
-              </button>
+              {/* One save. The editor above already carries «حفظ التخصيص», and a second button under it with
+                  another name did the same thing — one of the two answered, the other looked like it did. */}
               {lastPublished ? (
                 <button type="button" onClick={() => void use(lastPublished)} style={{ background: "var(--surface-card)", color: "#b42318", border: "1px solid #f3c6c0", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                   رجّعي {(ALL_THEMES[lastPublished] ?? DEFAULT_THEME).name} — تراجع عن آخر ثيم

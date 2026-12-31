@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import ImageDrop from "@/components/studio/ImageDrop";
 import type { UploadedImage } from "@/lib/landing/optimize";
 import { humanBytes } from "@/lib/landing/media";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Photo = { url: string; variants: Record<string, string>; alt: string; bytes?: number };
 
@@ -61,7 +62,7 @@ export default function PageImages({ sourceId, productName, onSaved }: { sourceI
       setDirty(false);
       setState("ready");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "مقدرتش أقرا صور الصفحة");
+      setError(humanError(failure, "مقدرتش أقرا صور الصفحة"));
       setState("error");
     }
   }, [sourceId, token]);
@@ -132,7 +133,7 @@ export default function PageImages({ sourceId, productName, onSaved }: { sourceI
       setNote("الصور اتحفظت — اعمل معاينة أو انشر عشان تظهر في الصفحة");
       onSaved?.();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "الصور ماتحفظتش");
+      setError(humanWriteError(failure, "الصور ماتحفظتش"));
     } finally {
       setSaving(false);
     }

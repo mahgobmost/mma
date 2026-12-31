@@ -163,6 +163,27 @@ export function humanWriteError(error: unknown, fallback = "الحفظ مامش�
 }
 
 /**
+ * The colour of a one-line note, read from the sentence itself.
+ *
+ * Screens were deciding this by hand — `note.startsWith("ات")` meant «saved», and everything else fell to
+ * the information colour, so «الحفظ فشل: …» printed in the same blue as «اتحفظ». A failure in the tip
+ * colour is a failure the merchant scrolls past. One function answers it for every screen, and the rule is
+ * the words we actually write: a failure word makes it red, a done word makes it green, the rest is a note.
+ */
+export type NoteTone = "error" | "success" | "warning" | "info";
+
+// Words that only appear in a sentence about something that did not happen. Kept to what this codebase
+// writes, because a broad pattern would paint a success green sentence red.
+const FAILED = /فشل|مامشى|مامشيش|مامشيت|ماتحفظش|مااتحفظتش|ماتحفظتش|ماتأرشفش|ماترجّعش|ماتعملش|ماتطبقش|مش من حقك|مش موجود|مقدرناش|مرفوض|النت قطع|مش رقم|مش صح|لسه محتاج|ناقص/;
+const DONE = /^(ات|تم|الحفظ تمام|خلاص)/;
+
+export function noteTone(text: string): NoteTone {
+  if (FAILED.test(text)) return "error";
+  if (DONE.test(text)) return "success";
+  return "info";
+}
+
+/**
  * The database's refusal as the screen can act on it: the sentence, and the facts behind it (`code`,
  * `constraint`, `column`) so the handler can put them in the answer instead of hiding them behind one
  * generic line. A refusal with nothing behind it still returns the sentence.

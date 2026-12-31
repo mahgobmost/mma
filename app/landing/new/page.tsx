@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
 import ImageDrop from "@/components/studio/ImageDrop";
 import { humanBytes } from "@/lib/landing/media";
@@ -145,7 +145,7 @@ export default function NewLandingPage() {
       }
       router.push(`/pages/edit/?id=${out.id}`);
     } catch (error) {
-      setNote(humanError(error instanceof Error ? error.message : String(error), "الصفحة ماتعملتش."));
+      setNote(humanWriteError(error, "الصفحة ماتعملتش."));
     } finally {
       setBusy(false);
     }

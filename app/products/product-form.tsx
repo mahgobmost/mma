@@ -12,7 +12,7 @@ import { parseMoney } from "@/lib/store/price";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 export type FormProduct = {
   id: string;
@@ -136,7 +136,7 @@ export default function ProductForm({
       }
       setImageUrl(body.url);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "الصورة مااترفعتش.");
+      setError(humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
       setUploading(false);
     }
@@ -158,7 +158,7 @@ export default function ProductForm({
       }
       setImages((prev) => [...prev, body.url as string].slice(0, 5));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "الصورة مااترفعتش.");
+      setError(humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
       setUploadingGallery(false);
     }
@@ -242,7 +242,7 @@ export default function ProductForm({
       // reading a success over a number that was never written.
       onSaved(body.stock_ignored ? { ...body.product, stockIgnored: true } : body.product, !product);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "الحفظ فشل.");
+      setError(humanWriteError(failure, "الحفظ فشل — جرّب تاني."));
     } finally {
       setBusy(false);
     }

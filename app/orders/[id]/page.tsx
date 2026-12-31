@@ -38,7 +38,7 @@ import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
 import { orderFee, orderParts } from "@/lib/orders/amount";
 
 type Order = {
@@ -272,7 +272,7 @@ function OrderPage() {
       setNote("اتغيّرت الحالة");
       await load();
     } catch (caught) {
-      setNote(String(caught));
+      setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
     } finally {
       setBusy(false);
     }
@@ -297,7 +297,7 @@ function OrderPage() {
       setOrder({ ...order, payment_status: next });
       setNote("اتغيّرت حالة الدفع");
     } catch (caught) {
-      setNote(String(caught));
+      setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
     } finally {
       setBusy(false);
     }
@@ -328,7 +328,7 @@ function OrderPage() {
       setOrder({ ...order, cod_collected: json.codCollected ?? check.amount });
       setNote("اتسجل المبلغ المحصّل");
     } catch (caught) {
-      setNote(String(caught));
+      setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
     } finally {
       setBusy(false);
     }
@@ -393,7 +393,7 @@ function OrderPage() {
       );
       await load();
     } catch (caught) {
-      setNote(String(caught));
+      setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
     } finally {
       setBusy(false);
     }
@@ -651,7 +651,17 @@ function OrderPage() {
               }
             />
 
-            {note ? <Banner tone={note.startsWith("ات") || note.startsWith("الحظر") ? "success" : "info"} onClose={() => setNote("")}>{note}</Banner> : null}
+            {note ? (
+              <Banner
+                // The tone follows the sentence: something that failed is red, something that was saved is
+                // green, and anything else is a note. A refusal printed in the information colour reads as
+                // a tip, and the merchant scrolls past the one line that told her nothing was saved.
+                tone={noteTone(note)}
+                onClose={() => setNote("")}
+              >
+                {note}
+              </Banner>
+            ) : null}
 
               <div className="eo-d-grid">
                 <div className="eo-d-main">

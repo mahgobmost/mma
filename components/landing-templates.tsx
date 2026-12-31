@@ -8,7 +8,7 @@
 // هو اللي بيتطبق، مش رسمة عنه. والتطبيق كتابة واحدة على صفحة موجودة، فمفيش قالب بيتطبق على الهوا.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 // The card needs a name, a niche, a style and a reference — not the render options behind them. The
 // library module pulls the whole renderer to type its `options` field, and a browser file that reaches
 // the renderer is exactly what the repo guard refuses. So the shape this screen reads is declared here,
@@ -110,7 +110,7 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
       }
       setNote(`اتطبق قالب «${template.name}» على الصفحة. افتح الاستوديو وكمّل من عنده.`);
     } catch (failure) {
-      setNote(`القالب ماتطبقش: ${failure instanceof Error ? failure.message : "خطأ في الشبكة"}`);
+      setNote(`القالب ماتطبقش: ${humanWriteError(failure, "خطأ في الشبكة")}`);
     } finally {
       setApplying(null);
     }

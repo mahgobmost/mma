@@ -23,7 +23,7 @@ import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
 
 type Row = {
   id: string;
@@ -211,6 +211,10 @@ function ProductsPage() {
       }
       setNote(done(body.product));
       await load();
+    } catch (caught) {
+      // A dead fetch used to escape this block: the spinner cleared and the screen said nothing, so a
+      // merchant who pressed save twice on a cut connection saw two silent presses.
+      setNote(`الحفظ فشل: ${humanWriteError(caught)}`);
     } finally {
       setRowBusy(null);
     }
@@ -231,6 +235,8 @@ function ProductsPage() {
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
       setNote(body.ok ? body.message ?? "المنتج اتأرشف — خرج من المتجر ومن القايمة، وسجله وأوردراته محفوظة." : body.message ?? "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
       if (body.ok) await load();
+    } catch (caught) {
+      setNote(`الأرشفة مامشيتش: ${humanWriteError(caught)}`);
     } finally {
       setRowBusy(null);
       setDeleting(null);
@@ -252,6 +258,8 @@ function ProductsPage() {
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
       setNote(body.ok ? body.message ?? "المنتج رجع للقايمة — لسه موقوف." : body.message ?? "المنتج ماترجّعش — جرّب تاني بعد شوية.");
       if (body.ok) await load();
+    } catch (caught) {
+      setNote(`الرجوع مامشيش: ${humanWriteError(caught)}`);
     } finally {
       setRowBusy(null);
     }
@@ -317,7 +325,7 @@ function ProductsPage() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
-        {note ? <Banner tone={note.includes("مااتحفظ") || note.includes("فشل") ? "error" : "success"} onClose={() => setNote(null)}>{note}</Banner> : null}
+        {note ? <Banner tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
 
         {state === "loading" ? (
           <Card title="بنقرا المنتجات">

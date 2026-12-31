@@ -6,6 +6,7 @@
 // starts the next one from the version that is open. The list on the left is what the system wrote,
 // so an edit always has something to be compared against.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Version = {
   id: string;
@@ -86,7 +87,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
         const only = list[0];
         if (list.length === 1 && only) setProjectId(only.id);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "مقدرتش أجيب المشاريع");
+        setError(humanError(err, "مقدرتش أجيب المشاريع"));
       }
     })();
   }, [call]);
@@ -104,7 +105,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
       } catch (err) {
         setOriginals([]);
         setVersions([]);
-        setError(err instanceof Error ? err.message : "مقدرتش أجيب المخرجات");
+        setError(humanError(err, "مقدرتش أجيب المخرجات"));
       } finally {
         setBusy(false);
       }
@@ -128,7 +129,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
         setVersions((out.versions as Version[]) ?? []);
       } catch (err) {
         setVersions([]);
-        setError(err instanceof Error ? err.message : "مقدرتش أجيب نسخ المرحلة");
+        setError(humanError(err, "مقدرتش أجيب نسخ المرحلة"));
       }
     })();
   }, [projectId, stageNo, call]);
@@ -170,7 +171,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
       setOpenVersion(saved);
       setNote(`اتحفظت كنسخة ${saved.version_no}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "الحفظ فشل");
+      setError(humanWriteError(err, "الحفظ فشل"));
     } finally {
       setBusy(false);
     }
@@ -189,7 +190,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
       setOpenVersion(saved);
       setNote(`اتعدلت النسخة ${saved.version_no}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "التعديل فشل");
+      setError(humanWriteError(err, "التعديل فشل"));
     } finally {
       setBusy(false);
     }
@@ -216,7 +217,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
       setDraft(saved.body);
       setNote(`اتعملت نسخة ${saved.version_no} من ${source.version_no}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "النسخ فشل");
+      setError(humanWriteError(err, "النسخ فشل"));
     } finally {
       setBusy(false);
     }

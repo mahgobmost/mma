@@ -14,7 +14,7 @@ import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Select } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, noteTone } from "@/lib/ui/error-text";
 import { toArabicDigits } from "@/lib/text/digits";
 import { pickStore, type StoreRow } from "@/lib/store/store-options";
 import { useTeamRole } from "@/lib/auth/role";
@@ -269,7 +269,7 @@ export default function ShippingPage() {
         {/* A failed read and a refused save are shown whatever the state: a banner that only renders when a
             shop is chosen disappears in exactly the case where nothing is. */}
         {state === "error" ? <Banner tone="error" title="قراية الأسعار فشلت">{error}</Banner> : null}
-        {note ? <Banner tone={note.includes("فشل") || note.includes("مش رقم") ? "error" : "success"} onClose={() => setNote("")}>{note}</Banner> : null}
+        {note ? <Banner tone={noteTone(note)} onClose={() => setNote("")}>{note}</Banner> : null}
 
         {state === "ready" && !page ? (
           <Banner sticky tone="info" title={pickNote ? "اختاري المتجر الأول" : "مفيش متجر منشور لسه"}>

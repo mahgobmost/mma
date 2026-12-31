@@ -32,7 +32,7 @@ import { baseSection, nextCopyId } from "@/lib/landing/section-keys";
 import OutputsPanel from "./outputs-panel";
 import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
 import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 
 type Values = Record<string, string | number | boolean | string[]>;
@@ -828,7 +828,7 @@ export default function StudioPage() {
         setTplMsg(`مش اتحفظ: ${json.message ?? "خطأ"}`);
       }
     } catch (error) {
-      setTplMsg(`مش اتحفظ: ${String(error)}`);
+      setTplMsg(`مش اتحفظ: ${humanWriteError(error, "القالب ماتحفظش — جرّب تاني.")}`);
     }
   };
 
@@ -1450,8 +1450,9 @@ export default function StudioPage() {
       setSaveNote(`اتحفظ على السيرفر وفي المتصفح · ${stamp}`);
       showToast("اتحفظت — على السيرفر وفي المتصفح");
     } catch (error) {
-      setSaveNote(`متحفظش على السيرفر — السيرفر مش رادّ (${String(error).slice(0, 60)})`);
-      showToast(`اتحفظت في المتصفح بس — السيرفر مش رادّ (${String(error).slice(0, 60)})`);
+      // The raw text stays in the log; the screen says which of the two saves happened.
+      setSaveNote(`متحفظش على السيرفر: ${humanWriteError(error, "السيرفر مش رادّ.")} النسخة اللي في المتصفح هي اللي محفوظة.`);
+      showToast("اتحفظت في المتصفح بس — السيرفر مش رادّ.");
     }
   };
 

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { sectionMeta } from "@/lib/landing/section-meta";
 import { baseSection } from "@/lib/landing/section-keys";
 import { pieceFrom, type SectionPiece } from "@/lib/landing/section-move";
+import { humanError } from "@/lib/ui/error-text";
 
 type Page = { id: string; name: string; at: string | null };
 
@@ -89,7 +90,7 @@ export default function SectionImport({
         })),
       );
     } catch (failure) {
-      setNote(failure instanceof Error ? failure.message : "مقدرتش أقرا إعدادات الصفحة دي");
+      setNote(humanError(failure, "مقدرتش أقرا إعدادات الصفحة دي"));
     } finally {
       setBusy(false);
     }

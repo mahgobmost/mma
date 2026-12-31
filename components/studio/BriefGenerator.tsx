@@ -5,6 +5,7 @@
 // What it will not do: invent a claim. Every line it cannot source from the brief comes back as a
 // placeholder with the reason, listed here so he can fill it before he publishes anything.
 import { useState } from "react";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 type Placeholder = { key: string; label: string; why: string };
 type Source = { key: string; from: "brief" | "corpus" | "default"; detail: string };
@@ -91,7 +92,7 @@ export default function BriefGenerator({ onApply, imageUrl }: { onApply: (page: 
       setModel(out.model ?? null);
       if (!out.ok) setError(out.message ?? out.code ?? "التوليد فشل");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "التوليد فشل");
+      setError(humanWriteError(err, "التوليد فشل"));
     } finally {
       setBusy(false);
     }

@@ -13,7 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { toArabicDigits } from "@/lib/text/digits";
 import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { LandingTemplates } from "@/components/landing-templates";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isStoreRow, rowActions, type PageRow } from "../../lib/store/pages-row-actions";
 
 type Row = {
@@ -121,7 +121,7 @@ function Pages() {
       setNote("الصفحة اتبنت تاني من بياناتها.");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(humanWriteError(err, "الإصلاح ماشتغلش — جرّب تاني."));
     } finally {
       setBusy(false);
     }

@@ -53,11 +53,22 @@ export function OrderConfirmEmail({ orderId, email }: { orderId: string; email: 
           />
         </label>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <button type="button" className="eo-d-btn" disabled={busy || !value.trim()} onClick={() => void send()}>
+          {/* A disabled button with no reason is a dead end: the badge said «مش مسجّل», the button said
+              nothing, and the one fact that unlocks it — the empty email box above — was never named. */}
+          <button
+            type="button"
+            className="eo-d-btn"
+            disabled={busy || !value.trim()}
+            title={!value.trim() ? "اكتب إيميل العميل الأول" : undefined}
+            aria-describedby="confirm-email-why"
+            onClick={() => void send()}
+          >
             {busy ? "بيبعت…" : "ابعت تأكيد الأوردر"}
           </button>
-          <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-            فيه رقم الأوردر والمنتجات والإجمالي وطريقة الدفع.
+          <span id="confirm-email-why" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+            {!value.trim()
+              ? "اكتب إيميل العميل في الخانة فوق — الزرار بيفتح لما يكون فيه إيميل. فيه رقم الأوردر والمنتجات والإجمالي وطريقة الدفع."
+              : "فيه رقم الأوردر والمنتجات والإجمالي وطريقة الدفع."}
           </span>
         </div>
         {note ? (
