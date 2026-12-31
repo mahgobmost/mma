@@ -872,7 +872,10 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
         ? `<section><h2>${esc(T("proof.quote_title"))}</h2><div class="card" style="font-size:18px;line-height:1.9">«${esc(clean(copy.benefits[0] ?? headline))}»</div>${facts.rating && facts.rating.count > 0 ? `<p class="trustline">⭐ ${facts.rating.value} من ٥ · ${facts.rating.count} تقييمات على المتجر</p>` : `<p class="trustline" style="color:var(--muted)">${esc(T("proof.empty"))}</p>`}</section>`
         : facts.rating && showRating
           ? `<section><h2>${esc(T("proof.reviews_title"))}</h2><div class="card reviews"><div class="score">${facts.rating.value}</div><div><div>${"★".repeat(Math.round(facts.rating.value))}${"☆".repeat(5 - Math.round(facts.rating.value))}</div><div style="color:var(--muted);font-size:14px">${facts.rating.count} تقييمات على صفحة المنتج في المتجر — نفس التقييم، من غير أي نص مخترع.</div></div></div></section>`
-          : `<section><h2>${esc(T("proof.reviews_title"))}</h2><p class="trustline" style="color:var(--muted)">لسه مفيش تقييمات على المتجر — القسم ده بيظهر لما يكون فيه تقييم حقيقي.</p></section>`,
+          // A page with no review yet says nothing about reviews. It used to print an instruction to the
+        // merchant — «القسم ده بيظهر لما يكون فيه تقييم حقيقي» — on the customer's screen, which tells
+        // a shopper what the shop has not finished instead of what it sells.
+        : "",
     // The offer line carries a price. On a page whose price is not confirmed there is no offer line
     // to print, so the section shows the trust lines and stops there.
     trust: `<section><h2>${esc(T("proof.trust_title"))}</h2>${
