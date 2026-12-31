@@ -6,21 +6,23 @@
 // pixel was null forever and no purchase was ever reported. And the Purchase event reported `EGP`
 // because that string was typed into the component — a shop selling in riyals taught the platform a
 // pound figure nobody spent.
-import { useCallback, useEffect, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Button, Card, Input, Select } from "@/components/ui/kit";
+import { Card, Input, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, readStoreOptions } from "@/lib/store/store-options";
 
-export function StoreSettings({ workspaceId }: { workspaceId: string }) {
+/** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
+export type StoreSettingsHandle = { save: () => Promise<string | null>; ready: boolean };
+
+export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: string }>(function StoreSettings({ workspaceId }, ref) {
   const [pageId, setPageId] = useState<string | null>(null);
   const [body, setBody] = useState<Record<string, unknown> | null>(null);
   const [meta, setMeta] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [state, setState] = useState<"loading" | "ready" | "none" | "error">("loading");
-  const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -56,29 +58,23 @@ export function StoreSettings({ workspaceId }: { workspaceId: string }) {
     void load();
   }, [load]);
 
-  const save = async () => {
-    setNote(null);
-    if (!pageId) {
-      setNote({ tone: "error", text: "مفيش صفحة متجر منشورة أحفظ عليها — اعمل المتجر الأول." });
-      return;
-    }
+  const save = async (): Promise<string | null> => {
+    // No published store is not a failure: there is nothing to hang a pixel on yet, and the rest of the
+    // settings screen must still save.
+    if (state === "none") return null;
+    if (state === "loading") return "إعدادات المتجر لسه بتتحمّل — جرّبي تاني بعد لحظة.";
+    if (!pageId) return "مفيش صفحة متجر منشورة أحفظ عليها — اعمل المتجر الأول.";
     // An empty box is «مفيش بيكسل» and is saved as empty. A box with the wrong shape is named, not
     // dropped: a pixel that silently disappears is a merchant who thinks her ads are being measured.
     const metaValue = meta.trim();
     if (metaValue && !isValidMetaPixel(metaValue)) {
-      setNote({ tone: "error", text: "بيكسل ميتا 15 أو 16 رقم — الأرقام اللي في إعدادات الإعلانات في ميتا، من غير حروف ولا مسافات." });
-      return;
+      return "بيكسل ميتا 15 أو 16 رقم — الأرقام اللي في إعدادات الإعلانات في ميتا، من غير حروف ولا مسافات.";
     }
     const tiktokValue = tiktok.trim().toUpperCase();
     if (tiktokValue && !isValidTikTokPixel(tiktokValue)) {
-      setNote({ tone: "error", text: "بيكسل تيك توك 20 حرف/رقم إنجليزي كبير — زي اللي في إعدادات الإعلانات في تيك توك." });
-      return;
+      return "بيكسل تيك توك 20 حرف/رقم إنجليزي كبير — زي اللي في إعدادات الإعلانات في تيك توك.";
     }
-    if (!isValidCurrency(currency)) {
-      setNote({ tone: "error", text: "اختاري عملة المتجر من القايمة." });
-      return;
-    }
-    setSaving(true);
+    if (!isValidCurrency(currency)) return "اختاري عملة المتجر من القايمة.";
     try {
       const next = mergeStoreOptions(body, {
         pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}) },
@@ -87,20 +83,18 @@ export function StoreSettings({ workspaceId }: { workspaceId: string }) {
       // `.select("id")` and a row back: a settings write that reports success over a refused write is the
       // same bug as everywhere else on this screen.
       const write = await supabase().from("landing_pages").update({ body: next }).eq("id", pageId).select("id");
-      if (write.error) {
-        setNote({ tone: "error", text: humanWriteError(write.error) });
-        return;
-      }
+      if (write.error) return humanWriteError(write.error);
       if (!((write.data ?? []) as unknown[]).length) {
-        setNote({ tone: "error", text: "إعدادات المتجر ماتحفظتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية تعديل، أو الصفحة اتغيرت." });
-        return;
+        return "إعدادات المتجر ماتحفظتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية تعديل، أو الصفحة اتغيرت.";
       }
       setBody(next);
-      setNote({ tone: "success", text: "اتحفظ — البيكسل هيشتغل على صفحات المتجر من أول تحميل جديد." });
-    } finally {
-      setSaving(false);
+      return null;
+    } catch (caught) {
+      return humanError(caught, "إعدادات المتجر ماتحفظتش — جرّبي تاني.");
     }
   };
+
+  useImperativeHandle(ref, () => ({ save, ready: state === "ready" }), [save, state]);
 
   return (
     <Card
@@ -118,16 +112,14 @@ export function StoreSettings({ workspaceId }: { workspaceId: string }) {
           <Input label="بيكسل ميتا" value={meta} onChange={setMeta} placeholder="123456789012345" help="الرقم اللي في إعدادات الإعلانات في ميتا — 15 أو 16 رقم." />
           <Input label="بيكسل تيك توك" value={tiktok} onChange={setTiktok} placeholder="CABCDEFGHIJKLMNOPQRS" help="الـID اللي في إعدادات الإعلانات في تيك توك — 20 حرف." />
           <Select label="عملة المتجر" value={currency} onChange={setCurrency} options={CURRENCIES.map((row) => ({ value: row.code, label: `${row.label} (${row.code})` }))} help="البيكسل بيبعت القيمة بالعملة دي." />
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <Button onClick={() => void save()} loading={saving} disabled={state !== "ready"}>
-              حفظ إعدادات المتجر
-            </Button>
-            {note ? (
-              <span style={{ fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</span>
-            ) : null}
-          </div>
+          <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+            الحقول دي بتتحفظ مع زرار «حفظ الإعدادات» اللي فوق — مفيش زرار تاني للسطور دي.
+          </p>
+          {note ? (
+            <span style={{ fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</span>
+          ) : null}
         </div>
       ) : null}
     </Card>
   );
-}
+});

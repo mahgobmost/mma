@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTeamRole } from "@/lib/auth/role";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -8,7 +8,7 @@ import { GOVERNORATES } from "@/lib/orders/governorates";
 import { rateValue, type ShippingRow } from "@/lib/orders/shipping";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { TeamInvites } from "@/components/team-invites";
-import { StoreSettings } from "@/components/store/store-settings";
+import { StoreSettings, type StoreSettingsHandle } from "@/components/store/store-settings";
 import { TelegramChannel } from "@/components/telegram-channel";
 import { Badge, Banner, Button, Card, Input, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -17,12 +17,12 @@ import { planSettings, stageFailure } from "@/lib/settings/save-plan";
 
 type SettingRow = { key: string; value: { value: number } };
 
-const EDITABLE: Array<{ key: string; label: string; hint: string }> = [
+const EDITABLE: Array<{ key: string; label: string; hint: string; emptyMeans?: number }> = [
   { key: "qa.pass_threshold", label: "عتبة القبول في التقييم (%)", hint: "أقل من كده المخرج يترفض ويتعاد" },
   { key: "qa.max_rounds", label: "أقصى عدد جولات إعادة", hint: "بعدها المخرج يتعلّم flagged ويظهر للمستخدم" },
   { key: "decision.min_confidence", label: "أقل ثقة مسموحة قبل التوليد (%)", hint: "أقل من كده المحرك يوقف ويسأل" },
   { key: "brand_brain.completeness_target", label: "هدف اكتمال البراند برين (%)", hint: "الحد اللي تحته التشغيل الكامل يتوقف" },
-  { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", hint: "بيدّي رقم جودة حقيقي لكل مرحلة، وبيكلّف نداء موديل زيادة لكل مرحلة" },
+  { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", hint: "بيدّي رقم جودة حقيقي لكل مرحلة، وبيكلّف نداء موديل زيادة لكل مرحلة", emptyMeans: 0 },
 ];
 
 function Settings() {
@@ -42,6 +42,8 @@ function Settings() {
   // save it. `canManage` is owner-only and belongs to the team screen.
   const { canEdit: canManage } = useTeamRole(workspaceId);
   const [error, setError] = useState<string | null>(null);
+  // The store fields save with this screen's own button — one button, one save, one truth.
+  const storeRef = useRef<StoreSettingsHandle | null>(null);
   // Whether the message describes a save that partly landed. The banner title has to match the sentence:
   // «الحفظ ماحصلش» over a write that did land sends the merchant to save again for nothing.
   const [errorPartial, setErrorPartial] = useState(false);
@@ -105,7 +107,7 @@ function Settings() {
       setError("اسم مساحة العمل فاضي — اكتبيه الأول، وبعدها احفظي.");
       return;
     }
-    const plan = planSettings(EDITABLE.map((item) => ({ key: item.key, label: item.label, raw: values[item.key] ?? "" })));
+    const plan = planSettings(EDITABLE.map((item) => ({ key: item.key, label: item.label, raw: values[item.key] ?? "", emptyMeans: item.emptyMeans })));
     if (!plan.ok) {
       setError(plan.problems.join(" · "));
       return;
@@ -128,6 +130,13 @@ function Settings() {
         return stop("اسم مساحة العمل", "مفيش صف رجع من القاعدة — إما مفيش صلاحية تعديل، أو المساحة مش موجودة.");
       }
       saved.push("اسم مساحة العمل");
+
+      // The pixel and currency fields are part of this screen, so this button saves them. They used to
+      // have their own button further down: the merchant pressed the one at the top, the screen said
+      // «اتحفظت الإعدادات», and no pixel was ever written.
+      const storeNote = await storeRef.current?.save();
+      if (storeNote) return stop("بيكسل الإعلانات وعملة المتجر", storeNote);
+      if (storeRef.current?.ready) saved.push("بيكسل الإعلانات وعملة المتجر");
 
       for (const item of plan.planned) {
         const write = await supabase()
@@ -165,7 +174,8 @@ function Settings() {
       }
 
       // The sentence is said here, after every write came back with a row — not before the first one.
-      setNotice("اتحفظت الإعدادات.");
+      const kept = plan.skipped.length ? ` و«${plan.skipped.join("» و«")}» سِيبناها زي ما هي (فاضية).` : "";
+      setNotice(`اتحفظت الإعدادات.${kept}`);
       await load();
     } finally {
       // Whatever happened, the button comes back: a form that stays frozen after a refusal teaches the
@@ -235,7 +245,7 @@ function Settings() {
               </div>
             </Card>
 
-            {workspaceId ? <StoreSettings workspaceId={workspaceId} /> : null}
+            {workspaceId ? <StoreSettings ref={storeRef} workspaceId={workspaceId} /> : null}
             {workspaceId ? <TelegramChannel workspaceId={workspaceId} /> : null}
 
             {workspaceId ? <TeamInvites workspaceId={workspaceId} /> : null}

@@ -10,10 +10,21 @@
 // left is the database failing halfway, and that message names what landed.
 import { parseMoney } from "@/lib/store/price";
 
-export type Field = { key: string; label: string; raw: string };
+export type Field = {
+  key: string;
+  label: string;
+  raw: string;
+  /**
+   * What an empty box means for this field. A limit whose «off» is a number — «محكّم مستقل» is 0 when
+   * closed — is saved as that number; a field with no such meaning is left exactly as it was. An empty
+   * box never blocks the save: a merchant who closed one field should not have to type «0» to save the
+   * rest of the screen.
+   */
+  emptyMeans?: number;
+};
 export type Planned = { key: string; label: string; value: number };
 
-export type Plan = { ok: true; planned: Planned[] } | { ok: false; problems: string[] };
+export type Plan = { ok: true; planned: Planned[]; skipped: string[] } | { ok: false; problems: string[] };
 
 /** Percent fields are the ones whose label carries the sign; a judge scores out of 100. */
 function isPercent(label: string): boolean {
@@ -23,12 +34,14 @@ function isPercent(label: string): boolean {
 export function planSettings(fields: Field[]): Plan {
   const problems: string[] = [];
   const planned: Planned[] = [];
+  const skipped: string[] = [];
   for (const field of fields) {
     const raw = field.raw.trim();
-    // An empty box is not «leave it as it was»: the merchant opened the field, so an empty one is a
-    // mistake to name, not a silent skip that reports success.
     if (raw === "") {
-      problems.push(`«${field.label}» فاضية — اكتبي رقم، أو رجّعيها للقيمة اللي كانت قبل ما تفتحيها.`);
+      // An empty box is «مقفول» when the field has an off value, and «سيبيه زي ما هو» otherwise. Neither
+      // is a reason to refuse the whole screen.
+      if (typeof field.emptyMeans === "number") planned.push({ key: field.key, label: field.label, value: field.emptyMeans });
+      else skipped.push(field.label);
       continue;
     }
     const num = parseMoney(raw);
@@ -47,7 +60,7 @@ export function planSettings(fields: Field[]): Plan {
     planned.push({ key: field.key, label: field.label, value: num });
   }
   if (problems.length) return { ok: false, problems };
-  return { ok: true, planned };
+  return { ok: true, planned, skipped };
 }
 
 /**

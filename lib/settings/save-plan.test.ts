@@ -9,12 +9,23 @@ const fields = (over: Partial<Record<string, string>> = {}) =>
   ].map((field) => ({ ...field, raw: over[field.key] ?? "3" }));
 
 describe("خطة حفظ الإعدادات", () => {
-  it("حقل فاضي بيوقف الحفظ كله قبل أي كتابة", () => {
-    const plan = planSettings(fields({ "qa.independent_judge": "" }));
-    expect(plan.ok).toBe(false);
-    if (plan.ok) return;
-    expect(plan.problems).toHaveLength(1);
-    expect(plan.problems[0]).toContain("محكّم مستقل");
+  it("حقل فاضي ليه معنى «مقفول» بيتحفظ بالقيمة دي، مش بيوقف الحفظ", () => {
+    const plan = planSettings([
+      { key: "qa.pass_threshold", label: "عتبة القبول في التقييم (%)", raw: "80" },
+      { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", raw: "", emptyMeans: 0 },
+    ]);
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.planned).toHaveLength(2);
+    expect(plan.planned[1]).toEqual({ key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", value: 0 });
+  });
+
+  it("حقل فاضي مالوش معنى «مقفول» بيتسيب زي ما هو، والباقي بيتحفظ", () => {
+    const plan = planSettings(fields({ "qa.max_rounds": "" }));
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.skipped).toEqual(["أقصى عدد جولات إعادة"]);
+    expect(plan.planned.map((row) => row.key)).not.toContain("qa.max_rounds");
   });
 
   it("أرقام عربية بتتقرا، والنسبة فوق ١٠٠ بترفض", () => {
@@ -34,7 +45,7 @@ describe("خطة حفظ الإعدادات", () => {
   });
 
   it("أكتر من حقل غلط بيتبلّغوا كلهم مرة واحدة", () => {
-    const plan = planSettings(fields({ "qa.max_rounds": "abc", "qa.independent_judge": "" }));
+    const plan = planSettings(fields({ "qa.max_rounds": "abc", "qa.pass_threshold": "150" }));
     expect(plan.ok).toBe(false);
     if (!plan.ok) expect(plan.problems).toHaveLength(2);
   });
