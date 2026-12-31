@@ -13,6 +13,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 import { collectedAmountOf, isCollectedStatus, isLostStatus, netCollected } from "@/lib/cod/revenue";
+import { salesTotals } from "@/lib/dashboard/sales";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -168,8 +169,10 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => {
     if (!orders || orders.length === 0) return null;
-    const revenue = orders.reduce((sum, order) => sum + (typeof order.total === "number" ? order.total : 0), 0);
-    const withTotal = orders.filter((order) => typeof order.total === "number").length;
+    // «المبيعات» and «متوسط الأوردر» are the same rule as every other screen: a cancelled or returned
+    // order is an order and never money. Both come from `lib/dashboard/sales.ts`, which also names the
+    // orders it kept out and what they carried, so the excluded sum is not invisible.
+    const sales = salesTotals(orders.map((order) => ({ status: order.status, total: order.total ?? null, landing_id: order.landing_id ?? null })));
     // Money is two facts, not one: what the orders were worth, and what actually came back. The card used
     // to print one figure under «الإيراد» — every order added up, cancelled and unpaid included — while
     // the COD screen said the collected money was a fraction of it. Same orders, two screens, two totals.
@@ -186,35 +189,20 @@ export default function DashboardPage() {
     // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to
     // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table
     // showed a row named «—». It is not a landing; it is counted on its own line, outside the number.
-    const byLanding = new Map<string, { count: number; revenue: number }>();
-    const noLanding = { count: 0, revenue: 0 };
-    for (const order of orders) {
-      const total = typeof order.total === "number" ? order.total : 0;
-      if (!order.landing_id) {
-        noLanding.count += 1;
-        noLanding.revenue += total;
-        continue;
-      }
-      const row = byLanding.get(order.landing_id) ?? { count: 0, revenue: 0 };
-      row.count += 1;
-      row.revenue += total;
-      byLanding.set(order.landing_id, row);
-    }
     const money = netCollected(
       orders.map((order) => ({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null })),
       refunds,
     );
     return {
       count: orders.length,
-      revenue,
-      withTotal,
+      sales,
       collected: money.net ?? collected,
       collectedGross: money.collected ?? collected,
       refunded: money.refunded,
       collectedCount,
       today,
-      noLanding,
-      byLanding: [...byLanding.entries()],
+      noLanding: sales.noLanding,
+      byLanding: [...sales.byLanding.entries()],
     };
   }, [orders, refunds]);
 
@@ -387,19 +375,27 @@ export default function DashboardPage() {
               <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note="من أول الشهر لحد دلوقتي" />
               <Stat
                 label="إجمالي المبيعات"
-                value={stats ? money(stats.revenue) : DASH}
-                note={stats ? `${stats.count} أوردر في الفترة — مش كلهم متحصّلين` : undefined}
+                value={stats ? money(stats.sales.revenue) : DASH}
+                note={
+                  stats
+                    ? `${stats.sales.priced} أوردر بسعر من ${stats.count} في الفترة — من غير الملغي والمرتجع${stats.sales.lostOrders > 0 ? ` · ${stats.sales.lostOrders} أوردر ملغي/مرتجع بقيمة ${money(stats.sales.lostValue)} مش محسوبين` : ""}`
+                    : undefined
+                }
               />
               <Stat
                 label="متحصّل فعلًا"
                 value={stats ? money(stats.collected) : DASH}
                 note={stats ? `${stats.collectedCount} أوردر متسلّم · اتحصّل ${money(stats.collectedGross)} · مردود ${money(stats.refunded)}` : undefined}
               />
-              <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? money(stats.revenue / stats.withTotal) : DASH} />
+              <Stat
+                label="متوسط الأوردر"
+                value={stats && stats.sales.average !== null ? money(stats.sales.average) : DASH}
+                note={stats ? (stats.sales.average === null ? "مفيش أوردر بسعر في الفترة" : "المبيعات ÷ الأوردرات اللي بسعر — من غير الملغي والمرتجع") : undefined}
+              />
               <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />
             </div>
 
-            <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وأوردراته وإيراده في الفترة.">
+            <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وعدد أوردراته وإيراده في الفترة. العدد كل الأوردرات اللي جت منه، والإيراد من غير الملغي والمرتجع.">
               <Table
                 columns={[
                   { key: "landing", label: "اللاندنج", render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{landingNames[row.id] ?? "صفحة من غير اسم"}</span> },
