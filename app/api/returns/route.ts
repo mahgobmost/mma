@@ -150,10 +150,30 @@ export async function POST(request: Request) {
     // The same ceiling the create path applies: a refund is capped by the money the order took, less
     // what other returns already gave back. Without this, the cap on the create form would be one
     // request away from being bypassed by refunding a return that was created with no amount.
-    if (next === "refunded" && refund !== null) {
+    // The cap is asked for **every** move to `refunded`, not only when the request carries an amount.
+    // A return created with 399 could be moved to `refunded` with no amount in the body, and the check
+    // was skipped entirely: an order that is still `new`, whose cash never came in, ended up with money
+    // refunded against it — measured on order #25. The amount in the body is only an override; the row's
+    // own amount is what the money is.
+    let askedRefund: number | null = refund;
+    if (next === "refunded") {
+      if (askedRefund === null) {
+        const own = await sb.from("store_returns").select("amount").eq("id", id).maybeSingle();
+        if (own.error) {
+          return NextResponse.json({ ok: false, code: "return_read_failed", message: humanWriteError(own.error, "مقدرناش نقرا المرتجع — جرّب تاني.") }, { status: 400 });
+        }
+        const stored = (own.data as { amount: number | string | null } | null)?.amount ?? null;
+        askedRefund = stored === null ? null : Number(stored);
+      }
+      if (askedRefund === null || !Number.isFinite(askedRefund) || askedRefund <= 0) {
+        return NextResponse.json(
+          { ok: false, code: "missing_amount", message: "المرتجع ده مالوش مبلغ — اكتب المبلغ اللي اترد فعلًا قبل ما تسجّل رد المبلغ. صفر مش رد مبلغ." },
+          { status: 400 },
+        );
+      }
       const lookup = await refundRoomFor(sb, id);
       if (!lookup.ok) return NextResponse.json({ ok: false, code: lookup.code, message: lookup.message }, { status: 400 });
-      const problem = amountProblem(refund, lookup.room);
+      const problem = amountProblem(askedRefund, lookup.room);
       if (problem) return NextResponse.json({ ok: false, code: problem.code, message: problem.message }, { status: 400 });
     }
 
@@ -313,7 +333,19 @@ export async function POST(request: Request) {
     .select("id")
     .single();
   if (created.error || !created.data) {
-    return NextResponse.json({ ok: false, code: "return_create_failed", message: created.error?.message ?? "المرتجع ماتسجلش." }, { status: 400 });
+    // قيد التكرار بيطلع نص قاعدة بيانات إنجليزي على شاشة عربية. الجملة بتقول اللي حصل واللي بعده.
+    const raw = created.error?.message ?? "";
+    const duplicate = /duplicate key|unique constraint|23505/i.test(raw);
+    return NextResponse.json(
+      {
+        ok: false,
+        code: duplicate ? "return_already_open" : "return_create_failed",
+        message: duplicate
+          ? "فيه مرتجع مفتوح لنفس الأوردر والصنف — كمّله من القايمة بدل ما تسجّل واحد تاني."
+          : humanWriteError(created.error, "المرتجع ماتسجلش — جرّب تاني."),
+      },
+      { status: 400 },
+    );
   }
 
   const returnId = (created.data as { id: string }).id;

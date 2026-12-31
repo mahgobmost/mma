@@ -10,6 +10,7 @@ import { completeness, type FieldRow } from "@/lib/brand-brain/rules";
 import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Run = { id: string; status: string; created_at: string };
 type Stage = { run_id: string; status: string };
@@ -32,10 +33,22 @@ function KpiPage() {
     setLoading(true);
     const sb = supabase();
     const id = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
+    // الأرقام دي بتاعة المتجر المختار. القراية كانت بلا فلتر مساحة، فكانت بتجمع تشغيل كل المتاجر اللي
+    // المستخدم عضو فيها — أو مالقاش حاجة وقال «—» على مساحة فيها شغل. نفس دالة المساحة اللي كل الشاشات بتقرا بيها.
+    const mine = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (mine.error) setError(mine.error);
+    const workspaceId = mine.id;
+    if (!workspaceId) {
+      setRuns([]);
+      setStages([]);
+      setCalls([]);
+      setLoading(false);
+      return;
+    }
     const [r, s, c, defs] = await Promise.all([
-      sb.from("runs").select("id,status,created_at").order("created_at", { ascending: false }).limit(50),
-      sb.from("run_stages").select("run_id,status").limit(2000),
-      sb.from("stage_calls").select("outcome,prompt_tokens,completion_tokens,duration_ms").order("created_at", { ascending: false }).limit(2000),
+      sb.from("runs").select("id,status,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(50),
+      sb.from("run_stages").select("run_id,status").eq("workspace_id", workspaceId).limit(2000),
+      sb.from("stage_calls").select("outcome,prompt_tokens,completion_tokens,duration_ms").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(2000),
       sb.from("brand_brain_field_defs").select("id", { count: "exact", head: true }),
     ]);
     const first = r.error ?? s.error ?? c.error ?? defs.error;

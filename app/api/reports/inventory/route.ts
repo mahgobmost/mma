@@ -16,6 +16,8 @@ import { movementReason } from "../../../../lib/inventory/reasons";
 import { alertCoverage } from "../../../../lib/inventory/alerts";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { callerOf } from "../../../../lib/api/workspace-guard";
+import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +80,25 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
+  // One shop's shelf — and only a shop the caller belongs to.
+  //
+  // Every read below used to carry no workspace filter at all, so the report counted the products of every
+  // shop the caller is a member of: a merchant with two stores saw one store's product next to another
+  // store's in the same table, under the picker of her own shop. The id comes from the same resolver every
+  // write uses, checked against the memberships that came back for this caller.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const picked = resolveWorkspace({
+    explicit: (url.searchParams.get("workspace") ?? "").trim() || null,
+    cookie: null,
+    memberships: guard.caller.workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
+    })),
+  });
+  if (!picked.ok) return fail(picked.status, picked.code, picked.message);
+  const workspaceId = picked.workspaceId;
+
   const products: Product[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     // A deleted product is not part of the catalogue the report values. Its stock is still on the shelf,
@@ -87,6 +108,7 @@ export async function GET(request: Request) {
         sb
           .from("store_products")
           .select("id,name,stock,cost,low_stock_at,active")
+          .eq("workspace_id", workspaceId)
           .is("deleted_at", null)
           .order("name")
           .range(page * PAGE, page * PAGE + PAGE - 1),
@@ -94,6 +116,7 @@ export async function GET(request: Request) {
         sb
           .from("store_products")
           .select("id,name,stock,cost,low_stock_at,active")
+          .eq("workspace_id", workspaceId)
           .order("name")
           .range(page * PAGE, page * PAGE + PAGE - 1),
     );
@@ -113,6 +136,7 @@ export async function GET(request: Request) {
         sb
           .from("store_products")
           .select("id,stock")
+          .eq("workspace_id", workspaceId)
           .not("deleted_at", "is", null)
           .order("name")
           .range(page * PAGE, page * PAGE + PAGE - 1),
@@ -136,6 +160,7 @@ export async function GET(request: Request) {
     const read = await sb
       .from("store_variants")
       .select("id,product_id,label,stock,cost")
+      .eq("workspace_id", workspaceId)
       .order("position")
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (read.error) return fail(400, "variants_read_failed", read.error.message);
@@ -156,6 +181,7 @@ export async function GET(request: Request) {
     const read = await sb
       .from("stock_movements")
       .select(moveColumns)
+      .eq("workspace_id", workspaceId)
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })

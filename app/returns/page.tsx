@@ -153,6 +153,9 @@ export default function ReturnsPage() {
   async function move(row: ReturnRow, refund?: number) {
     const next = NEXT_STEP[row.status];
     if (!next) return;
+    // ضغطة تانية على نفس الصف وهي شغالة بتبعت طلب تاني: مرتجع اتسجل مرتين في ١٣ دقيقة من دبل-كليك.
+    // الحراسة هنا على مستوى الشاشة، و`disabled` على الزرار بيمنع الضغطة من أصلها.
+    if (busy === row.id) return;
     setBusy(row.id);
     setError(null);
     try {
@@ -346,9 +349,11 @@ export default function ReturnsPage() {
           <Button kind="secondary" onClick={() => setRefunding(null)}>إلغاء</Button>
           <Button
             kind="destructive"
+            loading={busy !== null}
+            disabled={busy !== null}
             onClick={() => {
               const row = refunding;
-              if (!row) return;
+              if (!row || busy !== null) return;
               const amount = Number(refundAmount.replace(/,/g, ""));
               if (!Number.isFinite(amount) || amount <= 0) {
                 setRefundProblem("اكتب المبلغ اللي اترد فعلًا — صفر مش رد مبلغ.");
