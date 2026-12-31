@@ -86,7 +86,7 @@ export function storeFaqs(input: StoreSectionInput): Faq[] {
       a: `بنوصّل لـ${places.length} محافظة: ${places.slice(0, 8).map((row) => row.place).join(" · ")}${places.length > 8 ? " وغيرها" : ""}.`,
     });
   }
-  faqs.push({ q: "بطلب إزاي؟", a: "اختاري المنتج، ضيفيه للسلة، اكتبي بياناتك وأكّدي — من غير حساب ومن غير تسجيل." });
+  faqs.push({ q: "بطلب إزاي؟", a: "اختار المنتج، ضيفه للسلة، اكتب بياناتك وأكّد — من غير حساب ومن غير تسجيل." });
   return faqs;
 }
 

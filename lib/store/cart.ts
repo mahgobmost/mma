@@ -56,7 +56,7 @@ export function priceCart(
   const priced: PricedLine[] = [];
   for (const line of lines) {
     const row = prices[line.productId];
-    if (!row) return { ok: false, message: "منتج في السلة مش موجود في المتجر — شيله وجرّبي تاني." };
+    if (!row) return { ok: false, message: "منتج في السلة مش موجود في المتجر — شيله وجرّب تاني." };
     if (row.price === null || !Number.isFinite(row.price) || row.price <= 0) {
       return { ok: false, message: `«${row.name}» مش ليه سعر مسجّل، فمش هينفع يتطلب.` };
     }
@@ -67,7 +67,7 @@ export function priceCart(
     let label = row.name;
     if (line.variantId) {
       const variant = (row.variants ?? []).find((item) => item.id === line.variantId);
-      if (!variant) return { ok: false, message: `الخيار اللي في السلة مش موجود على «${row.name}» — شيله وجرّبي تاني.` };
+      if (!variant) return { ok: false, message: `الخيار اللي في السلة مش موجود على «${row.name}» — شيله وجرّب تاني.` };
       if (!variant.active) return { ok: false, message: `«${row.name} · ${variant.label}» مش متاح دلوقتي.` };
       if (variant.stock !== null && variant.stock < line.qty) {
         return { ok: false, message: `«${row.name} · ${variant.label}» فاضل منه ${variant.stock} بس.` };
@@ -75,7 +75,7 @@ export function priceCart(
       if (variant.price !== null) unitPrice = variant.price;
       label = `${row.name} · ${variant.label}`;
     } else if (row.variants && row.variants.some((item) => item.active)) {
-      return { ok: false, message: `«${row.name}» ليه خيارات — اختاري واحد منهم.` };
+      return { ok: false, message: `«${row.name}» ليه خيارات — اختار واحد منهم.` };
     }
     // Two decimals, the way money is formatted, and the rounding happens once — on the line total.
     // Rounding the unit first moved 299.50 to 300 and multiplied the difference by the quantity, so a

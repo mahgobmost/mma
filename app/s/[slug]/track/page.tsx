@@ -49,7 +49,7 @@ export default async function TrackPage({
       <StorePageTitle theme={theme} eyebrow={brand} title="تتبع الطلب" />
       <section style={{ padding: sectionPad(true), display: "grid", gap: 12 }}>
         <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted }}>
-          اكتبي رقم الأوردر والموبايل، وهنقولك أوردرك وصل لفين.
+          اكتب رقم الأوردر والموبايل، وهنقولك أوردرك وصل لفين.
         </p>
         <TrackForm slug={slug} theme={theme} />
       </section>

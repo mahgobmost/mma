@@ -26,8 +26,11 @@ describe("the range a number covers", () => {
   it("the route asks the database for that range, not for her recent history", () => {
     const source = require("node:fs").readFileSync(require("node:path").join(process.cwd(), "app/api/store/track/route.ts"), "utf8");
     expect(source).toContain("uuidPrefixRange(number)");
-    expect(source).toContain('.gte("id", range?.from');
-    expect(source).toContain('.lt("id", range?.to');
+    // The bound is the range's own, and the read only runs when there is a range: `range?.from ?? ""` sent
+    // an empty string to a uuid column, which Postgres refuses — a miss became a 500 for every short number.
+    expect(source).toContain('.gte("id", range.from)');
+    expect(source).toContain('if (!range) {');
+    expect(source).toContain('.lt("id", range.to)');
     expect(source).not.toContain(".limit(20)");
   });
 });

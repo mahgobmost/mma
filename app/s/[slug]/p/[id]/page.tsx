@@ -331,7 +331,7 @@ export default async function ProductPage({
               ) : null}
               {variants.length ? (
                 <p style={{ margin: "10px 0 0", fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
-                  المنتج ده ليه {variants.length} خيار — اختاري الخيار، ضيفيه للسلة، وكمّلي الدفع عند الاستلام من السلة.
+                  المنتج ده ليه {variants.length} خيار — اختار الخيار، ضيفه للسلة، وكمّل الدفع عند الاستلام من السلة.
                 </p>
               ) : null}
               {/* The COD form is the way to buy without a cart, so it has to be on every product —

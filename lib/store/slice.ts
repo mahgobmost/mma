@@ -46,7 +46,7 @@ export function lineTotal(
   const qty = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 0;
   if (qty < 1 || qty > 99) return { ok: false, code: "bad_quantity", message: "الكمية لازم تكون بين ١ و٩٩." };
   const key = governorate.trim();
-  if (!key) return { ok: false, code: "missing_governorate", message: "اختاري المحافظة عشان الشحن يتحسب." };
+  if (!key) return { ok: false, code: "missing_governorate", message: "اختار المحافظة عشان الشحن يتحسب." };
   const shipping = rates[key];
   if (shipping === undefined) {
     return { ok: false, code: "no_rate", message: `مفيش سعر شحن مسجّل لمحافظة «${key}» — تتضاف من إعدادات الشحن.` };

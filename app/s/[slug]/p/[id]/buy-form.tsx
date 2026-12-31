@@ -150,7 +150,7 @@ export default function BuyForm({
   async function submit() {
     if (placing.current) return;
     if (needsVariant && !variantId) {
-      setNote("اختاري المقاس أو اللون الأول.");
+      setNote("اختار المقاس أو اللون الأول.");
       return;
     }
     if (!phoneOk) {
@@ -179,10 +179,10 @@ export default function BuyForm({
           setDiscount(0);
           setCoupon("");
           setCouponNote(out.message ?? "الكود ده مش مظبوط.");
-          setNote(`${out.message ?? "الكود ده مش مظبوط."} — شيلنا الكود من الخانة، دوسي «أكّدي الأوردر» تاني.`);
+          setNote(`${out.message ?? "الكود ده مش مظبوط."} — شيلنا الكود من الخانة، دوس «أكّد الأوردر» تاني.`);
           return;
         }
-        throw new Error(out.message || "الأوردر ماتسجّلش — جرّبي تاني.");
+        throw new Error(out.message || "الأوردر ماتسجّلش — جرّب تاني.");
       }
       setDone({ number: out.number ?? "", total: out.total ?? 0 });
       // The confirmation is its own page: the customer can come back to it, and the store's link is
@@ -190,7 +190,7 @@ export default function BuyForm({
       if (out.orderId) router.push(`/s/${slug}/thanks/${out.orderId}`);
       else setNote(`الأوردر ${out.number} اتسجل — الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
-      setNote(error instanceof Error ? humanError(error) : "الأوردر ماتسجّلش — جرّبي تاني.");
+      setNote(error instanceof Error ? humanError(error) : "الأوردر ماتسجّلش — جرّب تاني.");
     } finally {
       placing.current = false;
       setBusy(false);
@@ -240,7 +240,7 @@ export default function BuyForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const missing = !name.trim() ? "اكتبي الاسم." : !phone.trim() ? "اكتبي رقم الموبايل." : !governorate ? "اختاري المحافظة." : !address.trim() ? "اكتبي العنوان." : null;
+        const missing = !name.trim() ? "اكتب الاسم." : !phone.trim() ? "اكتب رقم الموبايل." : !governorate ? "اختار المحافظة." : !address.trim() ? "اكتب العنوان." : null;
         if (missing) { setNote(missing); return; }
         void submit();
       }}
@@ -254,7 +254,7 @@ export default function BuyForm({
       </span>
       {needsVariant ? (
         <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>اختاري الخيار</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>اختار الخيار</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {variants.map((variant) => {
               const soldOut = variant.stock !== null && variant.stock <= 0;
@@ -305,7 +305,7 @@ export default function BuyForm({
       {field(
         "المحافظة",
         <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
-          <option value="">اختاري المحافظة</option>
+          <option value="">اختار المحافظة</option>
           {governorates.map((gov) => (
             <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
               {gov}{Number.isFinite(rates[gov]) ? "" : " — مش بنوصّل هناك"}
@@ -369,7 +369,7 @@ export default function BuyForm({
         </p>
       ) : null}
       <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !phoneOk || !quantityOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
-        {soldOutChosen ? "الخيار ده خلص — اختاري خيار تاني" : busy ? "بنسجّل…" : `أكّدي الأوردر — ${productName}`}
+        {soldOutChosen ? "الخيار ده خلص — اختار خيار تاني" : busy ? "بنسجّل…" : `أكّد الأوردر — ${productName}`}
       </button>
     </form>
   );

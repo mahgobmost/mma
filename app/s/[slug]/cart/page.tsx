@@ -90,9 +90,9 @@ export default async function CartPage({
             السلة
           </h1>
           <p style={{ margin: "8px 0 0", color: theme.muted, fontSize: theme.body.size, lineHeight: theme.body.line }}>
-            راجعي اللي في السلة، اختاري المحافظة، والإجمالي بيظهر قبل ما تأكدي.{" "}
+            راجع اللي في السلة، اختار المحافظة، والإجمالي بيظهر قبل ما تأكد.{" "}
             <Link href={storePath(slug)} style={{ color: theme.accent, fontWeight: 700, textDecoration: "none" }}>
-              كمّلي تسوق
+              كمّل تسوق
             </Link>
           </p>
         </div>
