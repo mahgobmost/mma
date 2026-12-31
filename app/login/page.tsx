@@ -6,6 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { humanError } from "@/lib/ui/error-text";
 import { APP_TAGLINE_AR, PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem, passwordProblem } from "@/lib/auth/validate";
@@ -26,11 +27,21 @@ export default function LoginPage() {
     if (next.email || next.password) return;
 
     setBusy(true);
-    const { error: failure } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    // One sentence for a wrong email and a wrong password alike.
-    if (failure) setError("الإيميل أو كلمة السر غير صحيحة.");
-    else router.replace("/dashboard/");
+    // Every path out of this function ends in either the dashboard or a sentence. The call itself can throw
+    // — a dropped connection, a blocked request — and an `await` that throws left the screen exactly as it
+    // was: no message, no movement, a press that looked like it did nothing.
+    try {
+      const { data, error: failure } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+      // One sentence for a wrong email and a wrong password alike: saying which one it was tells an
+      // attacker which addresses exist.
+      if (failure) setError("الإيميل أو كلمة السر غير صحيحة.");
+      else if (!data?.session) setError("الدخول ماحصلش — جرّب تاني، ولو فضلت المشكلة قوللنا.");
+      else router.replace("/dashboard/");
+    } catch (caught) {
+      setError(humanError(caught, "مقدرناش نسجّل الدخول — اتأكد من النت وجرّب تاني."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

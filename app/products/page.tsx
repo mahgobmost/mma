@@ -113,11 +113,16 @@ function ProductsPage() {
   const [storeCurrency, setStoreCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   const load = useCallback(async () => {
+    // Nothing is read before the workspace is known. The list used to have no `workspace_id` filter at all,
+    // so an account in two workspaces saw one catalogue made of both — «33 منتج» where 32 belonged to one
+    // shop and 1 to another. The write always went to the active workspace; the read now does too.
+    if (!workspaceId) return;
     // The filter is a query, not a filter over the page: a shop with 400 products would otherwise
     // search only the first 60 it happened to load.
     let request = supabase()
       .from("store_products")
       .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock")
+      .eq("workspace_id", workspaceId)
       // A deleted product is gone from the catalogue: the row stays because orders, movements and reviews
       // name it, and the merchant's list is not the place that history is read from.
       .is("deleted_at", null);
@@ -138,14 +143,11 @@ function ProductsPage() {
     }
     const listed = (read.data ?? []) as Row[];
     setRows(listed);
-    // The workspace is read once for the screen, from the memberships — the same source /settings and
-    // /team use. While it is loading the button stays shut, which is the safe answer.
-    const { rows: workspaces } = await listWorkspaces(supabase() as unknown as Parameters<typeof listWorkspaces>[0]);
-    setWorkspaceId(pickActive(workspaces, chosenWorkspace()));
     // One read for the shop's currency, tolerated: without it the form still saves, in the default.
     const storeRead = await supabase()
       .from("landing_pages")
       .select("body")
+      .eq("workspace_id", workspaceId)
       .not("body->>slug", "is", null)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -167,7 +169,16 @@ function ProductsPage() {
       setWithOptions(new Set());
     }
     setState("ready");
-  }, [query, status, min, max, collection]);
+  }, [workspaceId, query, status, min, max, collection]);
+
+  // The active workspace, read once from the memberships — the same source /settings and /team use. Both the
+  // read above and the role hang off it, so a workspace switch changes the catalogue, not only the writes.
+  useEffect(() => {
+    void (async () => {
+      const { rows: workspaces } = await listWorkspaces(supabase() as unknown as Parameters<typeof listWorkspaces>[0]);
+      setWorkspaceId(pickActive(workspaces, chosenWorkspace()));
+    })();
+  }, []);
 
   useEffect(() => {
     void load();

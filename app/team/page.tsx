@@ -9,6 +9,7 @@ import { TeamInvites } from "@/components/team-invites";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, PageHeader, Table } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { permissionLabel, roleLabel } from "@/lib/ui/team-labels";
@@ -32,8 +33,12 @@ function TeamPage() {
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const member = await sb.from("memberships").select("workspace_id").is("deleted_at", null).limit(1).maybeSingle();
-    setWorkspaceId((member.data as { workspace_id?: string } | null)?.workspace_id ?? null);
+    // The workspace the person has open, not «the first membership row». `.limit(1)` took whichever row the
+    // database returned first, so a member of two workspaces read another shop's team — and the role beside
+    // the owner's name came from that other row.
+    const { rows: workspaces } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
+    const activeId = pickActive(workspaces, chosenWorkspace());
+    setWorkspaceId(activeId);
     const org = await sb.from("organizations").select("id").order("created_at", { ascending: true }).limit(1).maybeSingle();
     const id = (org.data as { id: string } | null)?.id ?? null;
     if (!id) return;
@@ -48,7 +53,16 @@ function TeamPage() {
     setRoles((roleRows.data ?? []) as Role[]);
     setPermissions((permRows.data ?? []) as Permission[]);
     // Whether the caller may change roles is the database's answer, asked once.
-    const mine = await sb.from("org_members").select("role_key").eq("organization_id", id).maybeSingle();
+    // This person's own row. Without `user_id` the read answered with whichever member came back first, so
+    // the role beside the owner's name was somebody else's — or, with several rows, an error and «بدون دور».
+    const who = await sb.auth.getUser();
+    const uid = who.data.user?.id ?? null;
+    const mine = await sb
+      .from("org_members")
+      .select("role_key")
+      .eq("organization_id", id)
+      .eq("user_id", uid ?? "00000000-0000-0000-0000-000000000000")
+      .limit(1);
     // A failed read here used to make the role empty, so `users.manage` was never found and the
     // screen quietly said "you may not manage the team". A permission answer needs a real read.
     if (mine.error) {
@@ -57,7 +71,7 @@ function TeamPage() {
     }
     // Who may manage people is the store's own role now (`memberships.role`, owner/editor/viewer). The
     // organisation's ten-role table answered a different question, so an owner was told «عرض بس».
-    const roleKey = (mine.data as { role_key: string } | null)?.role_key ?? "";
+    const roleKey = ((mine.data ?? []) as Array<{ role_key: string }>)[0]?.role_key ?? "";
     void roleKey;
     void permissions;
   }, [permissions]);

@@ -14,6 +14,7 @@ import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { stockLevels } from "./levels";
 import { readAllRows } from "@/lib/inventory/read-all";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
+import { useTeamRole } from "@/lib/auth/role";
 
 type ProductRow = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
 type VariantRow = { id: string; product_id: string; label: string; stock: number | null };
@@ -38,6 +39,11 @@ export default function InventoryPage() {
   // product without options, and the box on the product's own number is the one that sells stock the shop
   // does not have. The screen says so and closes the edit instead of guessing.
   const [partial, setPartial] = useState(false);
+  // The workspace the counts belong to, and whether this person may change them. The database refuses a
+  // viewer's adjustment (`is_workspace_editor`), so the button must not offer it: a press that answers with
+  // a 403 and no sentence is a button that looks broken.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const { canEdit, loading: roleLoading } = useTeamRole(workspaceId);
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -50,6 +56,7 @@ export default function InventoryPage() {
       return;
     }
     const ws = pickActive(workspaces.rows, chosenWorkspace());
+    setWorkspaceId(ws);
     if (!ws) {
       setError("مفيش متجر على حسابك لسه — اعمل متجر الأول، وبعدها الكميات بتتحسب هنا.");
       setState("error");
@@ -241,10 +248,21 @@ export default function InventoryPage() {
                               <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
                                 {level.stock === null ? "غير متتبَّع" : `${level.stock.toLocaleString("en-US")} في المخزن`}
                               </span>
+                              {/* A viewer keeps the button and the sentence, not a press that comes back 403:
+                                  the role has to load before the button opens, and «لسه بيتحمّل» is not a no. */}
                               <button
                                 type="button"
-                                onClick={() => { setEditing(open ? null : key); setDelta(""); }}
-                                style={{ marginInlineStart: "auto", minHeight: 30, padding: "0 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                                disabled={roleLoading || !canEdit}
+                                title={roleLoading ? "بنتأكد من صلاحيتك…" : canEdit ? undefined : "دورك «مشاهد» — بيقرا المخزون ومابيعدّلش فيه. التعديل للمالك والمحرر."}
+                                onClick={() => {
+                                  if (!canEdit) {
+                                    setNote({ tone: "error", text: "دورك «مشاهد» — بتقرا المخزون بس. عدّلي الكمية محتاجة دور مالك أو محرر." });
+                                    return;
+                                  }
+                                  setEditing(open ? null : key);
+                                  setDelta("");
+                                }}
+                                style={{ marginInlineStart: "auto", minHeight: 30, padding: "0 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: canEdit ? "var(--text-secondary)" : "var(--text-muted)", fontSize: 12, fontWeight: 600, cursor: canEdit ? "pointer" : "not-allowed" }}
                               >
                                 {open ? "إلغاء" : "عدّلي"}
                               </button>
