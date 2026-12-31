@@ -216,7 +216,25 @@ export default function ThemesPage() {
 
   async function saveOverrides() {
     const ok = await writeBody({ themeOverrides: overrides }, "التخصيص اتحفظ على المتجر.");
-    if (ok) setPage((current) => (current ? { ...current } : current));
+    if (!ok) return;
+    setPage((current) => (current ? { ...current } : current));
+    // A save nobody can see is not a save. The storefront is fetched back and the colours that were
+    // just written are looked for in what it actually renders: if none of them is there, the screen says
+    // so instead of promising a change the merchant will not find on the shop.
+    const hexes = Object.values(overrides).filter((value): value is string => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)).slice(0, 4);
+    if (!page?.slug || !hexes.length) return;
+    try {
+      const html = await (await fetch(`/s/${page.slug}`, { cache: "no-store" })).text();
+      const lower = html.toLowerCase();
+      const seen = hexes.filter((hex) => lower.includes(hex.toLowerCase()));
+      setNote(
+        seen.length
+          ? `التخصيص اتحفظ، والألوان الجديدة باينة على المتجر (${toArabicDigits(String(seen.length))} من ${toArabicDigits(String(hexes.length))}).`
+          : "التخصيص اتحفظ في الصفحة، بس المتجر لسه بيرسم الألوان القديمة — القيمة محفوظة ومش واصلة للعرض. بلّغي الفريق.",
+      );
+    } catch {
+      // The save stands; it is the read-back that failed.
+    }
   }
 
   function exportTheme() {
