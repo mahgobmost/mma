@@ -25,7 +25,8 @@ export async function GET(request: Request) {
     .select("id,name,price,store_variants(id,label,stock)")
     .eq("active", true)
     .order("name")
-    .limit(300);
+    // A picker shows a page of the shelf, not the whole catalogue: the screen searches to narrow it.
+    .limit(40);
 
   if (read.error) {
     return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });

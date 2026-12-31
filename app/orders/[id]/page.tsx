@@ -22,7 +22,7 @@ import {
   orderStateOf,
   arabicStamp,
   orderedAtLine,
-  paymentStateOf,
+  paymentStateFor,
   sessionStamp,
   stampParts,
   riskOf,
@@ -44,6 +44,7 @@ type Order = {
   bundle: string | null;
   status: string;
   payment_status: string | null;
+  payment_method: string | null;
   total: number | null;
   shipping: number | null;
   quantity: number | null;
@@ -98,7 +99,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,quantity,unit_price,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -286,7 +287,7 @@ function OrderPage() {
   }
 
   const state = order ? orderStateOf(order.status) : null;
-  const pay = order ? paymentStateOf(order.payment_status) : null;
+  const pay = order ? paymentStateFor(order.payment_status, order.status, order.payment_method) : null;
   const moves = order ? nextStatuses(order.status) : [];
   const riskNow = useMemo(() => riskOf(risk), [risk]);
   const actions = actionsFor(flags);

@@ -76,6 +76,7 @@ export default function ProductsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formTarget, setFormTarget] = useState<FormProduct | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     // The filter is a query, not a filter over the page: a shop with 400 products would otherwise
@@ -102,39 +103,6 @@ export default function ProductsPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  // One label per product, written through the server route so the value that comes back is the one
-  // the database stored, not the one this screen hoped for.
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState<Record<string, string | null>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-
-  const saveCollection = async (row: Row) => {
-    const value = (draft[row.id] ?? row.collection ?? "").trim();
-    if (value === (row.collection ?? "").trim()) return;
-    setBusy(row.id);
-    setNote(null);
-    try {
-      const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
-      const reply = await fetch("/api/products/collection", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ productId: row.id, collection: value }),
-      });
-      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; collection?: string | null };
-      if (!reply.ok || !body.ok) {
-        setNote(body.message ?? "المجموعة مااتحفظتش.");
-        return;
-      }
-      setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, collection: body.collection ?? null } : item)));
-      setDraft((prev) => ({ ...prev, [row.id]: body.collection ?? "" }));
-      setSaved((prev) => ({ ...prev, [row.id]: body.collection ?? null }));
-      setNote(body.collection ? `«${row.name}» بقت في مجموعة «${body.collection}».` : `«${row.name}» خرجت من المجموعات.`);
-    } finally {
-      setBusy(null);
-    }
-  };
 
   // One call for the two row actions that are not the form: a hidden copy, and switching a product on
   // or off. Both go through the same route the form uses, so a row written here is a row written the
@@ -180,9 +148,6 @@ export default function ProductsPage() {
             >
               منتج جديد
             </Button>
-            <Link href="/brand/" prefetch={false} style={{ textDecoration: "none", display: "block" }}>
-              <Button kind="secondary" size="sm">افتحي البراند برين</Button>
-            </Link>
           </div>
         }
       />
@@ -291,27 +256,8 @@ export default function ProductsPage() {
                 <Badge tone={product.active ? "success" : "neutral"}>{product.active ? "ظاهر" : "موقوف"}</Badge>
               </div>
 
-              <div style={{ display: "flex", alignItems: "flex-end", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-                <div style={{ display: "grid", gap: 5, minWidth: 0, flex: 1, maxWidth: 320 }}>
-                  <label htmlFor={`collection-${product.id}`} style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>المجموعة</label>
-                  <input
-                    id={`collection-${product.id}`}
-                    value={draft[product.id] ?? saved[product.id] ?? product.collection ?? ""}
-                    onChange={(event) => setDraft((prev) => ({ ...prev, [product.id]: event.target.value }))}
-                    onBlur={() => void saveCollection(product)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void saveCollection(product);
-                      }
-                    }}
-                    placeholder="مثال: عروض · جديد"
-                    maxLength={40}
-                    style={{ fontFamily: "inherit", fontSize: "var(--text-13)", color: "var(--text-primary)", background: "var(--surface-card)", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "8px 10px", minHeight: 36, width: "100%", boxSizing: "border-box" }}
-                  />
-                </div>
-                <Button kind="secondary" size="sm" loading={busy === product.id} onClick={() => void saveCollection(product)}>احفظي المجموعة</Button>
-                {product.collection ? <Badge tone="info">في «{product.collection}»</Badge> : null}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                {product.collection ? <Badge tone="info">في «{product.collection}»</Badge> : <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>من غير مجموعة</span>}
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>

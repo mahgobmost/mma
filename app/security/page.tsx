@@ -80,14 +80,6 @@ function SecurityPage() {
           <Group status="partial" title="جزئي — شغال بشرط، أو فيه ثغرة معروفة" note="ده اللي محتاج قرار أو شغل، والسبب مكتوب جنبه." />
           <Group status="missing" title="ناقص" note="مفيش داعي حد يفتكر إنه موجود." />
 
-          <Card title="الفحوص نفسها" description="القايمة كلها في ملف واحد، والفحصين اللي بينفّذوا فعلًا جوّه التست.">
-            <div style={{ display: "grid", gap: 6, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>
-              <span>القايمة: <code>lib/security/posture.ts</code></span>
-              <span>الفحوص: <code>lib/security/checks.test.ts</code> — RLS على كل جدول · مفيش سر في الريبو</span>
-              <span>إخفاء الأسرار من اللوجات: <code>lib/security/redact.ts</code></span>
-              <span>التفاصيل: <code>docs/ops/security.md</code></span>
-            </div>
-          </Card>
         </div>
       </Shell>
     </AuthGuard>

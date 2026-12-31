@@ -202,9 +202,11 @@ function OrdersDesk() {
      table instead of two columns of the same word. */
   const showPay = rows.some((row) => Boolean(row.payment_status));
   const showCountry = rows.some((row) => Boolean(row.ip_country));
-  /* The store column is the one that answers «الطلب ده جاي من أنهي متجر» when a merchant runs more than
-     one. It hides itself when every row on the page came from a page older than the column. */
-  const showSource = rows.some((row) => Boolean(row.source));
+  /* The store column answers «الطلب ده جاي من أنهي متجر» — a question only a merchant with more than one
+     shop is asking. With a single shop every row repeated the same slug, so the column earns its width
+     only when the orders on the page name more than one source. */
+  const sources = new Set(rows.map((row) => row.source).filter(Boolean));
+  const showSource = sources.size > 1;
   const tableMin = 1240 - (showPay ? 0 : 124) - (showCountry ? 0 : 78) - (showSource ? 0 : 130);
 
   function toggle(id: string) {

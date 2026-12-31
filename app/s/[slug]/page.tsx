@@ -113,6 +113,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
   return (
     <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
+          visitor on a screen reader started the page with no heading at all. */}
+      <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} />
       <StorePixels pixels={await storePixels(slug)} />
       <StoreHero

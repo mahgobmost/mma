@@ -82,6 +82,9 @@ function Approvals() {
         if (back.error) { setError(humanError(back.error)); return; }
       }
     }
+    // The rail's badge counts what is still waiting for a yes. This decision changes that number, and
+    // the shell listens for this event instead of polling, so the badge moves the moment the row does.
+    window.dispatchEvent(new Event("mma-counts-change"));
     setNotice(status === "approved" ? "اتعمد الطلب، والتشغيل كمّل من المرحلة اللي بعدها." : "اترفض الطلب، والمرحلة رجعت لإعادة التشغيل.");
     void load();
   }
