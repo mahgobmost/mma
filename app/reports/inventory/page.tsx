@@ -25,6 +25,9 @@ type Totals = {
   missingCost: number;
   low: number;
   out: number;
+  /** Products an alert can fire for, and products with no threshold at all. */
+  watched?: number;
+  noThreshold?: number;
   moves: number;
 };
 type Report = {
@@ -232,7 +235,20 @@ function ReportView() {
                     { key: "threshold", label: "حد التنبيه", align: "end" as const, render: (row: StockRow & { id: string }) => (row.threshold ?? 0).toLocaleString("en-US") },
                   ]}
                   rows={lowRows}
-                  empty={<EmptyState art="orders" title="مفيش حاجة قربت تخلص" description="كل صنف فوق حد التنبيه بتاعه." />}
+                  empty={
+                    // An empty list is one of two very different facts: everything is above its threshold,
+                    // or nothing has a threshold and no alert can fire at all. Saying the first when the
+                    // second is true is the silence the merchant cannot see.
+                    (totals.noThreshold ?? 0) > 0 ? (
+                      <EmptyState
+                        art="orders"
+                        title="التنبيهات متوقفة"
+                        description={`${(totals.noThreshold ?? 0).toLocaleString("en-US")} صنف مالوش حد تنبيه، فمفيش تنبيه هيتطلع ليه. حط حد التنبيه من شاشة المخزون عشان يبتدي ينبهك.`}
+                      />
+                    ) : (
+                      <EmptyState art="orders" title="مفيش حاجة قربت تخلص" description="كل صنف فوق حد التنبيه بتاعه." />
+                    )
+                  }
                 />
               </Card>
               <Card title="خلص من المخزون">

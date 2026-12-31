@@ -8,6 +8,7 @@
 // ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
 // بصفر.
 import { NextResponse } from "next/server";
+import { alertCoverage } from "../../../../lib/inventory/alerts";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 
@@ -201,6 +202,12 @@ export async function GET(request: Request) {
     .map((product) => ({ key: product.id, label: product.name, total: shelf.get(product.id)?.total ?? null }))
     .filter((row) => row.total === 0);
 
+  // How much of the catalogue an alert can actually fire for. A product with no threshold is not
+  // «safe», it is unwatched, and the report has to be able to say which one it is.
+  const coverage = alertCoverage(
+    products.map((product) => ({ total: shelf.get(product.id)?.total ?? null, threshold: shelf.get(product.id)?.threshold ?? null })),
+  );
+
   const tracked = [...shelf.values()].filter((row) => row.total !== null);
   const pieces = tracked.reduce((sum, row) => sum + (row.total ?? 0), 0);
   const value = tracked.some((row) => row.value !== null)
@@ -254,6 +261,10 @@ export async function GET(request: Request) {
       missingCost,
       low: lowStock.length,
       out: outOfStock.length,
+      // The two numbers that make an empty «قرب يخلص» list honest: how many products an alert watches,
+      // and how many it cannot fire for at all.
+      watched: coverage.watched,
+      noThreshold: coverage.noThreshold,
       moves: moves.length,
     },
     reasons: [...reasons.values()].sort((a, b) => b.moves - a.moves),
