@@ -59,6 +59,16 @@ export async function POST(request: Request) {
   const workspaceId = membership?.workspace_id;
   if (!workspaceId) return fail(400, "no_workspace", "مفيش مساحة عمل على الحساب ده.");
   if (membership?.role === "viewer") return fail(403, "read_only", "الحساب ده بيقرا بس — محتاج صلاحية تعديل.");
+  // Opening a shop writes the workspace itself, and the database makes that an owner's move (0208). An
+  // editor who presses «افتح متجر» used to get `org_link_refused` — a sentence about the organization that
+  // says nothing about the permission she is missing. She is told which role she has and who can do it.
+  if (membership?.role !== "owner") {
+    return fail(
+      403,
+      "owner_only",
+      `فتح متجر بيحتاج صلاحية المالك — الحساب ده «${membership?.role === "editor" ? "محرر" : membership?.role || "من غير دور"}». اطلب من مالك المساحة يفتحه، أو يرفع صلاحيتك لمالك.`,
+    );
+  }
 
   // Already has a shop? Say so with its link instead of making a second one.
   const existing = await sb
