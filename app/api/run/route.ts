@@ -382,7 +382,57 @@ export async function POST(request: Request) {
     if (resumed.error) return fail(400, "run_resume_failed", resumed.error.message);
   }
   if (runRow.data.status === "paused_approval") {
-    return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع.");
+    // A run waiting for an approval nobody can give is a dead end: the screen says «مستني
+    // موافقتك» and /approvals has nothing in it. The row is normally written when the gate
+    // stage finishes; when that write never happened (an older run, a path that returned
+    // early), the pause is unbreakable. So the refusal heals itself first: no pending
+    // positioning row for this project means one is written now, from the gate stage's own
+    // output, and only then does the caller hear that it is waiting.
+    const pendingApproval = await sb
+      .from("approvals")
+      .select("id")
+      .eq("project_id", projectId)
+      .eq("type", "positioning")
+      .eq("status", "pending")
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle();
+    if (!pendingApproval.error && !pendingApproval.data) {
+      const gateStage = await sb
+        .from("run_stages")
+        .select("id,stage_no,agent_key")
+        .eq("run_id", runId)
+        .eq("status", "done")
+        .order("stage_no", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (gateStage.data) {
+        const gateOutput = await sb
+          .from("stage_outputs")
+          .select("body,self_score")
+          .eq("run_stage_id", gateStage.data.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const healed = await sb.from("approvals").insert({
+          workspace_id: proj.workspace_id,
+          organization_id: proj.organization_id,
+          project_id: projectId,
+          type: "positioning",
+          payload: {
+            run_id: runId,
+            stage_no: gateStage.data.stage_no,
+            agent: gateStage.data.agent_key,
+            positioning: (gateOutput.data as { body: string | null } | null)?.body ?? null,
+            judge_percent: (gateOutput.data as { self_score: { judge_percent?: number } | null } | null)?.self_score?.judge_percent ?? null,
+            dimensions: (gateOutput.data as { self_score: { dimensions?: Record<string, number> } | null } | null)?.self_score?.dimensions ?? null,
+            built_on_flagged: (gateOutput.data as { self_score: { built_on_flagged?: string[] } | null } | null)?.self_score?.built_on_flagged ?? [],
+          },
+        });
+        if (healed.error) return fail(400, "approval_create_failed", healed.error.message);
+      }
+    }
+    return fail(409, "awaiting_approval", "التشغيل واقف مستني موافقتك بعد التموضع — الموافقة بقت في صفحة الموافقات.");
   }
   // A stopped run stays stopped. The stop action writes `canceled`; this is what makes the row
   // mean something — otherwise the next press walked the chain on as if nothing was cancelled.

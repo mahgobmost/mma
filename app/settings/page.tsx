@@ -70,6 +70,14 @@ function Settings() {
       if (raw === undefined || raw === "") continue;
       const num = Number(raw);
       if (Number.isNaN(num)) { setError(`قيمة غير رقمية في «${item.label}».`); return; }
+      // A percentage over 100 is not a stricter gate, it is an impossible one: the judge scores out
+      // of 100, so 150 rejects every stage of every run and nothing says why. The field takes any
+      // text, so the range is checked here, before the value reaches the database.
+      if (item.label.includes("%") && (num < 0 || num > 100)) {
+        setError(`«${item.label}» لازم تكون بين ٠ و١٠٠ — ${toArabicDigits(String(num))} مش قيمة صالحة.`);
+        return;
+      }
+      if (num < 0) { setError(`«${item.label}» مش ممكن تكون بالسالب.`); return; }
       const { error } = await supabase()
         .from("settings")
         .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num } }, { onConflict: "workspace_id,key" });
