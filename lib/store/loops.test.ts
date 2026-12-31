@@ -33,7 +33,6 @@ const KNOWN: string[] = [
   "app/api/ai/check/route.ts",
   "app/api/brain/generate/route.ts",
   "app/api/campaign/route.ts",
-  "app/api/chain/route.ts",
   "app/api/competitors/route.ts",
   "app/api/copy/route.ts",
   "app/api/jobs/tick/route.ts",
@@ -48,7 +47,6 @@ const KNOWN: string[] = [
  * This list may only shrink too — the fix is ids first, then the window's rows. */
 const KNOWN_BULK: string[] = [
   "app/api/campaign/route.ts",
-  "app/api/chain/route.ts",
   "app/api/copy/route.ts",
   "app/api/jobs/tick/route.ts",
   "app/api/landing/templates/route.ts",

@@ -50,7 +50,6 @@ const METHODS = new Map([
   ["/api/model/probe", "POST"],
   ["/api/playground", "POST"],
   ["/api/layers", "POST"],
-  ["/api/chain", "POST"],
   ["/api/report", "GET"],
 ]);
 

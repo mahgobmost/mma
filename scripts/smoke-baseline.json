@@ -280,10 +280,6 @@
       "status": 401,
       "ms": 14
     },
-    "POST /api/chain": {
-      "status": 401,
-      "ms": 39
-    },
     "POST /api/competitors": {
       "status": 401,
       "ms": 30
