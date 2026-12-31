@@ -5,6 +5,7 @@
 // page itself lists and the delivery rate the merchant set for that governorate. A number the server
 // cannot derive is refused with a reason — an order is never stored with an invented total.
 import { NextResponse } from "next/server";
+import { liveRatesWithSource } from "@/lib/orders/shipping";
 import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
@@ -103,7 +104,14 @@ export async function POST(request: Request) {
   // A governorate the merchant never priced is refused, the same way the store's own routes refuse it
   // (`422 no_rate`). It used to be charged zero and the order landed: the customer was told delivery
   // was free, the merchant lost the money, and no report could see it because zero reads as «مجاني».
-  const rate = recordedRate(row?.body?.options?.shipping ?? null, governorate);
+  // The live table first, the page's own copy as the fallback: a rate changed in settings never reached a
+  // page nobody republished, so the customer was charged yesterday's shipping. The function behind the
+  // table is readable by a visitor (the table itself is not), which is what makes this possible here.
+  const liveRatesForShop = row?.workspace_id
+    ? await liveRatesWithSource(sb, row.workspace_id, (row?.body?.options?.shipping ?? null) as Record<string, number> | null)
+    : { rates: (row?.body?.options?.shipping ?? {}) as Record<string, number>, source: "page" as const };
+  const pageCopy = (row?.body?.options?.shipping ?? null) as Record<string, number> | null;
+  const rate = recordedRate(liveRatesForShop.rates, governorate);
   if (!rate.recorded || rate.price === null) {
     return NextResponse.json(
       { ok: false, code: "no_rate", message: `مش بنوصّل لـ${governorate} دلوقتي — كلّمينا ونجهّزلك الشحن.` },
@@ -363,6 +371,11 @@ export async function POST(request: Request) {
     number: placedNumber(answer, savedId),
     total,
     shipping: money.shipping,
+    // Where the shipping was priced from, and whether the page the customer read had a different number.
+    // A rate changed in settings never reached an unpublished page: the order says so instead of leaving
+    // the difference to be found in a report.
+    shippingSource: liveRatesForShop.source,
+    shippingChanged: pageCopy !== null && pageCopy[governorate] !== undefined && Number(pageCopy[governorate]) !== shippingPrice,
     fee: money.fee,
     discount,
     coupon: coupon?.code ?? null,
