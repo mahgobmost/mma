@@ -55,6 +55,10 @@ export default function ShippingPage() {
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [pickNote, setPickNote] = useState<string | null>(null);
+  // Whether the shop has any rate recorded at all. The screen used to fall back to the copy inside the page
+  // body, and a copy full of zeros read as «شحن مجاني في 27 محافظة» while the checkout, which charges from
+  // `shipping_rates`, refused every order with «مش بنوصّل». The table is the price; the copy is not.
+  const [ratesRecorded, setRatesRecorded] = useState(true);
 
   const load = useCallback(async (id: string | null) => {
     // A shop is a page with a slug: the newest page is not always the one carrying rates, and a generated
@@ -101,9 +105,10 @@ export default function ShippingPage() {
         }
       }
     }
-    // A workspace whose table is still empty falls back to the page's own copy, so the screen is not
-    // blank for a shop that has not been migrated yet.
-    if (!Object.keys(shipping).length) shipping = (chosen?.body?.options?.shipping ?? {}) as Record<string, number>;
+    // No fallback to the page's copy. That copy is a mirror this screen writes; showing it as the price told
+    // the merchant «مجاني» for governorates the checkout has no rate for, and every order to them was refused
+    // with «مش بنوصّل لـ…» — the screen and the till disagreeing about money.
+    setRatesRecorded(Object.keys(shipping).length > 0);
     const storedRules = chosen?.body?.options?.shippingRules ?? {};
     setFreeOver(storedRules.freeOver === null || storedRules.freeOver === undefined ? "" : String(storedRules.freeOver));
     setCodFee(storedRules.codFee === null || storedRules.codFee === undefined ? "" : String(storedRules.codFee));
@@ -202,7 +207,7 @@ export default function ShippingPage() {
           <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${GOVERNORATES.length} محافظة`}</Badge>
           {/* The counts describe one shop's rates, so they appear once there is a shop to describe. */}
           {state === "ready" && page ? <Badge tone="success">{priced.length} بسعر</Badge> : null}
-          {state === "ready" && page ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
+          {state === "ready" && page && ratesRecorded ? <Badge tone="info">{free.length} شحن مجاني</Badge> : null}
           {state === "ready" && page && missing > 0 ? <Badge tone="warning">{missing} بدون سعر</Badge> : null}
         </div>
 
@@ -228,6 +233,13 @@ export default function ShippingPage() {
         {state === "ready" && !page ? (
           <Banner tone="info" title={pickNote ? "اختاري المتجر الأول" : "مفيش متجر منشور لسه"}>
             {pickNote ?? "أسعار الشحن بتتحفظ على صفحة المتجر. اعملي الصفحة من «الصفحات» الأول، وبعدها الشاشة دي هتفتح على محافظاتها."}
+          </Banner>
+        ) : null}
+
+        {state === "ready" && page && !ratesRecorded ? (
+          <Banner tone="warning" title="مفيش أسعار شحن مسجّلة">
+            المتجر ده مفيهوش ولا سعر محفوظ، فكل أوردر لمحافظة هيترفض برسالة «مش بنوصّل». الفاضي هنا معناه «مفيش سعر»، مش
+            «مجاني»: اكتب 0 في المحافظة اللي بتوصّللها ببلاش، وسيب فاضي اللي مش بتوصّللها، وبعدها احفظ.
           </Banner>
         ) : null}
 
