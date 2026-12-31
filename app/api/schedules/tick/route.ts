@@ -42,7 +42,15 @@ export async function POST(request: Request) {
     // Two calls per schedule, so ten is the most that fits one invocation of the free Worker with
     // room to spare. The tick runs again; a schedule that misses this one is not lost.
     .limit(10);
-  if (error) return NextResponse.json({ ok: false, code: "schedule_read_failed", message: error.message }, { status: 400 });
+  if (error) {
+    // The database's own sentence is for the log. The caller here is the cron (or a person with the
+    // secret), and «relation "schedules" does not exist» tells neither of them what to do next.
+    console.error(`schedules/tick: schedule_read_failed: ${error.message}`);
+    return NextResponse.json(
+      { ok: false, code: "schedule_read_failed", message: "مقدرناش نقرا الجداول — المحاولة دي ماعملتش حاجة، والجداول زي ما هي." },
+      { status: 400 },
+    );
+  }
 
   const rows = (data ?? []) as Array<Schedule & { workspace_id: string; organization_id: string; project_id: string | null }>;
   const due = dueSchedules(rows, now);
