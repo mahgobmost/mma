@@ -147,6 +147,12 @@ begin
       update store_variants
          set stock = stock + line.quantity
        where id = line.variant_id and stock is not null;
+      -- The piece is back on the shelf, so the ledger says why. A count that moved with no row behind it
+      -- is a number nobody can explain at the end of the month.
+      if found then
+        insert into public.stock_movements(workspace_id, variant_id, delta, reason, ref_order_id)
+        values (r.workspace_id, line.variant_id, line.quantity, 'return', r.order_id);
+      end if;
     end loop;
   end if;
 
