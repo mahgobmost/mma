@@ -146,7 +146,7 @@ function BrandBrain() {
       type: "tag_promotion",
       status: "pending",
       payload: { field: `${promotion.section}.${promotion.field}.default`, note: `ترقية وسم «${promotion.label}» لحقيقة` },
-    });
+    }).select("id");
     if (writeError) { setError(humanWriteError(writeError)); return; }
     if (!((written ?? []) as unknown[]).length) {
       setError("طلب الموافقة ماتسجلش — مفيش صف رجع من القاعدة، فمش هتلاقيه في شاشة الموافقات. يا إما مش من حقك تطلب ترقية.");
