@@ -198,10 +198,9 @@ export async function GET(request: Request) {
   // The public reader answered any id it was given, so the editor of one account could open the page of
   // another by holding its id. The read now goes through the caller's own session, and the page must
   // belong to a workspace she is a member of — the same rule the editor itself obeys.
-  const header = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
-  // An iframe and a plain link cannot send a header, so the editor passes the session in the query. The
-  // token is the caller's own, and it is checked the same way either way.
-  const auth = header || (url.searchParams.get("token") ?? "").trim();
+  // The session travels in the header only. The editor builds a blob from this response, so a token in
+  // the query is not needed — and a token in a query lives on in the history and in the Worker's log.
+  const auth = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
   const session = auth
     ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },

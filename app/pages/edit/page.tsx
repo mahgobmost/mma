@@ -532,6 +532,10 @@ export default function StudioPage() {
   // never turns the preview into a white rectangle: `shownSrc` is the last page that finished
   // loading, `target` is the one being loaded on top of it.
   const [shownSrc, setShownSrc] = useState<string | null>(null);
+  // The preview arrives as a blob built from an authorised fetch, never as a URL that carries the
+  // session: a token in a query string lives on in the browser history and in the Worker's log.
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [shownUrl, setShownUrl] = useState("");
   const [target, setTarget] = useState("");
   const [targetReady, setTargetReady] = useState(false);
   const targetRef = useRef("");
@@ -1265,7 +1269,29 @@ export default function StudioPage() {
       setPreviewToken(data.session?.access_token ?? "");
     })();
   }, []);
-  const withToken = (q: string) => (previewToken ? `${q}&token=${encodeURIComponent(previewToken)}` : q);
+  // One authorised fetch per preview, and the blob is what the iframe and the new tab point at.
+  useEffect(() => {
+    if (!target) return;
+    let alive = true;
+    let made = "";
+    void (async () => {
+      try {
+        const res = await fetch(`/api/landing/preview?${target}`, { headers: previewToken ? { authorization: `Bearer ${previewToken}` } : {} });
+        const html = await res.text();
+        if (!alive) return;
+        made = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        setPreviewUrl((old) => {
+          if (old) URL.revokeObjectURL(old);
+          return made;
+        });
+      } catch {
+        if (alive) setPreviewUrl("");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [target, previewToken]);
 
   useEffect(() => {
     // The first page is asked for at once; after that she gets to stop typing first. Until the next
@@ -1282,13 +1308,14 @@ export default function StudioPage() {
   }, [query]);
 
   useEffect(() => {
+    if (!previewUrl) return;
     // The page is measured where it matters: a real 390-wide viewport, reading the DOM it renders.
     const frame = document.createElement("iframe");
     // Parked off-screen with left:-9999px, this measuring frame stretched the document to 10389px in
     // RTL until the measurement finished. Fixed at 0 with visibility hidden it still lays out (which
     // is all the measurement needs) and never adds a pixel to the page.
     frame.style.cssText = "position:fixed;left:0;top:0;width:390px;height:760px;border:0;visibility:hidden;pointer-events:none;z-index:-1";
-    frame.src = `/api/landing/preview?${withToken(query)}`;
+    frame.src = previewUrl;
     let done = false;
     const measure = () => {
       if (done) return;
@@ -1323,7 +1350,7 @@ export default function StudioPage() {
       frame.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [previewUrl]);
 
   // A generated page is a draft on the canvas: the same values and instances a hand-built page has,
   // so every section can be edited, moved or removed, and nothing is published by generating it.
@@ -1493,7 +1520,7 @@ export default function StudioPage() {
         >
           ↷
         </button>
-        <a href={`/api/landing/preview?${withToken(query)}`} target="_blank" rel="noopener" style={barButton("outline")}>
+        <button type="button" onClick={() => { if (previewUrl) window.open(previewUrl, "_blank", "noopener"); }} style={barButton("outline")}>
           معاينة
         </a>
         <button type="button" onClick={() => { setOpenArea("identity"); setEasyMode(false); if (narrow) setSheetOpen(true); }} style={barButton("outline")}>
@@ -2538,17 +2565,18 @@ export default function StudioPage() {
             return (
               <div style={{ position: "relative", width: width * scale, height: frameHeight * scale, margin: "0 auto", overflow: "hidden", borderRadius: 10, border: "1px solid var(--hairline, var(--border-hair))", background: "#fff" }}>
                 {shownSrc ? (
-                  <iframe src={`/api/landing/preview?${withToken(shownSrc)}`} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
+                  <iframe src={shownUrl} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
                 ) : (
                   <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--text-secondary)", fontSize: 12 }}>بنجهّز المعاينة…</div>
                 )}
                 {target ? (
                   <iframe
                     ref={liveFrame}
-                    src={`/api/landing/preview?${withToken(target)}`}
+                    src={previewUrl}
                     title="معاينة"
                     onLoad={() => {
                       setShownSrc(target);
+                      setShownUrl(previewUrl);
                       setTargetReady(true);
                       setHoverBlock(null);
                       setFrameTick((tick) => tick + 1);
