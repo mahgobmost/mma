@@ -192,6 +192,10 @@ function Pages() {
         description="كل صفحة منشورة، وهل فورم الأوردر فيها لسه بياخد أوردر. الصفحة القديمة بتفضل زي ما اتبنت لحد ما تتعاد."
         actions={
           <>
+            {/* The way in for a merchant who has the photos and the price, and nothing else yet. */}
+            <Link href="/landing/new" style={{ textDecoration: "none" }}>
+              <Button>لاندنج جديدة</Button>
+            </Link>
             <Badge tone="neutral">{toArabicDigits(String(rows.length))} صفحة</Badge>
             <Badge tone={stale.length ? "warning" : "success"}>
               {stale.length ? `${toArabicDigits(String(stale.length))} بفورم قديم` : "كله على الفورم الجديد"}
