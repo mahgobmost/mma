@@ -42,7 +42,7 @@ function CeoPage() {
     setLoading(true);
     const sb = supabase();
     const [orders, experiments, brain, runs, catalog] = await Promise.all([
-      sb.from("landing_orders").select("status,total,created_at,ship_attempts").order("created_at", { ascending: false }).limit(1000),
+      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").order("created_at", { ascending: false }).limit(1000),
       sb.from("experiments").select("status").limit(200),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500) : Promise.resolve({ data: [], error: null }),
       id ? sb.from("runs").select("id").eq("project_id", id).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: [], error: null }),
@@ -67,7 +67,12 @@ function CeoPage() {
     }
     setWidgets(
       buildCeoWidgets({
-        orders: ((orders.data ?? []) as OrderRow[]),
+        // The recorded collection under the name `collectedRevenue` reads, so the board's money is the
+        // same money as the COD screen's.
+        orders: ((orders.data ?? []) as (OrderRow & { cod_collected?: number | null })[]).map((row) => ({
+          ...row,
+          collected: row.cod_collected ?? null,
+        })),
         variants: [],
         experiments: ((experiments.data ?? []) as { status: string }[]),
         stages: ((stages.data ?? []) as StageRow[]),

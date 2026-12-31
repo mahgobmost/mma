@@ -43,3 +43,37 @@ describe("every screen takes «اتحصّل» and «ملغي» from one place", 
     });
   }
 });
+
+/**
+ * The second half of the same rule: the column that can hold the real cash is worthless if no screen
+ * writes it and no report reads it — which is exactly what the audit found. This fails if a screen
+ * stops offering the field, or a report stops reading it.
+ */
+describe("the recorded collection is written on the order and read by the reports", () => {
+  const REPORTS = [
+    "app/api/reports/reconciliation/route.ts",
+    "app/api/reports/sales/route.ts",
+    "app/dashboard/page.tsx",
+    "app/cod/page.tsx",
+    "app/ceo/page.tsx",
+  ];
+
+  for (const path of REPORTS) {
+    it(`${path} reads cod_collected`, () => {
+      const text = source(path);
+      expect(text).toContain("cod_collected");
+      // ...and hands it to the one definition instead of adding up invoices itself.
+      expect(text).toMatch(/collected:\s*(row|order)\.(cod_collected|collected)/);
+    });
+  }
+
+  it("the order screen offers the amount and the route enforces the cap", () => {
+    const screen = source("app/orders/[id]/page.tsx");
+    expect(screen).toContain("المبلغ المحصّل");
+    expect(screen).toContain("codCollected");
+    expect(screen).toContain("isCollectedStatus");
+    const route = source("app/api/orders/status/route.ts");
+    expect(route).toContain("collectedInput");
+    expect(route).toContain("cod_collected");
+  });
+});

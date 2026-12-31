@@ -12,7 +12,7 @@ import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSte
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
-import { isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -45,7 +45,19 @@ function toneOf(key: string): "success" | "warning" | "error" | "info" | "neutra
   return "neutral";
 }
 
-type Order = { id: string; landing_id: string | null; name: string; phone: string; governorate: string; bundle: string | null; status: string; created_at: string; total?: number | null };
+type Order = {
+  id: string;
+  landing_id: string | null;
+  name: string;
+  phone: string;
+  governorate: string;
+  bundle: string | null;
+  status: string;
+  created_at: string;
+  total?: number | null;
+  /** What the courier actually handed over, when it was written down. */
+  cod_collected?: number | null;
+};
 
 const DASH = "—";
 
@@ -104,7 +116,7 @@ export default function DashboardPage() {
         const since = new Date(Date.now() - days * 86400000).toISOString();
         const { data, error: readError } = await client
           .from("landing_orders")
-          .select("id,landing_id,name,phone,governorate,bundle,status,created_at,total")
+          .select("id,landing_id,name,phone,governorate,bundle,status,created_at,total,cod_collected")
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(500);
@@ -143,10 +155,12 @@ export default function DashboardPage() {
     // the COD screen said the collected money was a fraction of it. Same orders, two screens, two totals.
     // «اتسلّم» is the one definition in `lib/cod/revenue.ts`, so a row written «مسلّم» or «تم التسليم»
     // counts here exactly as it counts on the reports.
-    const collected = orders.reduce(
-      (sum, order) => (isCollectedStatus(order.status) && typeof order.total === "number" ? sum + order.total : sum),
-      0,
-    );
+    // The recorded collection when there is one, the order's total when there is not: the card and the
+    // COD screen read the same number for the same order.
+    const collected = orders.reduce((sum, order) => {
+      if (!isCollectedStatus(order.status)) return sum;
+      return sum + (collectedAmountOf({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null }) ?? 0);
+    }, 0);
     const collectedCount = orders.filter((order) => isCollectedStatus(order.status)).length;
     const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
     // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to

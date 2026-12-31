@@ -10,7 +10,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
-import { isCollectedStatus, isLostStatus } from "../../../../lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, isLostStatus } from "../../../../lib/cod/revenue";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,10 @@ type Row = {
   payment_status: string | null;
   total: number | null;
   shipping: number | null;
+  /** What the courier actually handed over, when it was written down. */
+  cod_collected?: number | null;
+  /** The same number under the name the one definition reads. */
+  collected?: number | null;
   created_at: string;
   campaign_source: string | null;
   source: string | null;
@@ -97,7 +101,7 @@ export async function GET(request: Request) {
   // The order now names the product it was for, which is what lets this report split by product. The
   // column may not be there yet on a database that has not run the latest migration: probe once and read
   // what exists, instead of failing the whole report on a missing column.
-  const base = "id,order_no,name,phone,governorate,status,payment_status,total,shipping,created_at,campaign_source,source";
+  const base = "id,order_no,name,phone,governorate,status,payment_status,total,shipping,cod_collected,created_at,campaign_source,source";
   const probe = await sb.from("landing_orders").select("product_id").limit(1);
   const orderColumns = probe.error ? base : `${base},product_id`;
 
@@ -113,7 +117,7 @@ export async function GET(request: Request) {
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (read.error) return fail(400, "read_failed", read.error.message);
     const batch = (read.data ?? []) as unknown as Row[];
-    rows.push(...batch);
+    rows.push(...batch.map((row) => ({ ...row, collected: row.cod_collected ?? null })));
     if (batch.length < PAGE) break;
     if (page === MAX_PAGES - 1) capped = true;
   }
@@ -189,7 +193,9 @@ export async function GET(request: Request) {
     counted += 1;
     revenue += amount;
     shipping += row.shipping === null ? 0 : Number(row.shipping);
-    if (isCollectedStatus(row.status)) deliveredRevenue += amount;
+    // The recorded collection when there is one, the invoice when there is not: the same fallback
+    // the reconciliation screen and the COD report use.
+    if (isCollectedStatus(row.status)) deliveredRevenue += collectedAmountOf(row) ?? 0;
   }
 
   // The names for the products those orders point at, so the screen says «سيرم فيتامين سي» and not an id.

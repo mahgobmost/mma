@@ -83,7 +83,7 @@ function CodPage() {
     const [orderRows, brain] = await Promise.all([
       sb
         .from("landing_orders")
-        .select("id,status,total,governorate,created_at,ship_attempts")
+        .select("id,status,total,governorate,created_at,ship_attempts,cod_collected")
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(1000),
@@ -91,7 +91,13 @@ function CodPage() {
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
-    setOrders((orderRows.data ?? []) as OrderRow[]);
+    // The recorded collection under the name the engine's one definition reads.
+    setOrders(
+      ((orderRows.data ?? []) as (OrderRow & { cod_collected?: number | null })[]).map((row) => ({
+        ...row,
+        collected: row.cod_collected ?? null,
+      })),
+    );
     const productRow = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []).find((row) => row.field_key === "products");
     setNumbers(unitNumbers(productRow?.value));
     setLoading(false);

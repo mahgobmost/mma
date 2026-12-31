@@ -13,6 +13,8 @@ import { useParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { nextStatuses } from "@/lib/cod/lifecycle";
+import { collectedInput } from "@/lib/cod/collection";
+import { isCollectedStatus } from "@/lib/cod/revenue";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -54,6 +56,8 @@ type Order = {
   email: string | null;
   total: number | null;
   shipping: number | null;
+  /** What the courier actually handed over, when someone wrote it down. */
+  cod_collected: number | null;
   quantity: number | null;
   unit_price: number | null;
   notes: string | null;
@@ -96,6 +100,9 @@ function OrderPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState("");
+  // The cash the courier handed over. Empty until somebody writes it: an empty box is «not recorded»,
+  // never a zero, and the reports fall back to the order's total until it is filled.
+  const [collectedDraft, setCollectedDraft] = useState("");
   const [share, setShare] = useState(false);
   const [menu, setMenu] = useState<"status" | "payment" | "more" | null>(null);
   // Cancelling is money and stock moving backwards, so it asks first and records why. Every other move
@@ -112,7 +119,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,cod_collected,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,ip,ip_country,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -146,6 +153,7 @@ function OrderPage() {
       setDeliveryDays(days === null || days === undefined ? null : String(days));
     }
     setDraft(row?.notes ?? "");
+    setCollectedDraft(row?.cod_collected === null || row?.cod_collected === undefined ? "" : String(row.cod_collected));
     setShare(Boolean(row?.notes_shared));
     // Opening an order is what turns «جديد» into «تمت المشاهدة» on the desk. Recorded once, and only
     // when it was never recorded — a second open must not move the time it was first read.
@@ -245,6 +253,37 @@ function OrderPage() {
       }
       setOrder({ ...order, payment_status: next });
       setNote("اتغيّرت حالة الدفع");
+    } catch (caught) {
+      setNote(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The collected amount, written on its own: the parcel does not move, only the number the money
+  // screens read. The limit is the order's total, checked by the same rule the route applies.
+  async function saveCollected() {
+    if (!order) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const check = collectedInput(collectedDraft, { total: order.total, status: order.status });
+      if (!check.ok) {
+        setNote(check.message);
+        return;
+      }
+      const res = await fetch("/api/orders/status", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
+        body: JSON.stringify({ orderId: order.id, codCollected: check.amount }),
+      });
+      const json = (await res.json()) as { ok?: boolean; codCollected?: number; message?: string; code?: string };
+      if (!json.ok) {
+        setNote(sentence(json.code, json.message));
+        return;
+      }
+      setOrder({ ...order, cod_collected: json.codCollected ?? check.amount });
+      setNote("اتسجل المبلغ المحصّل");
     } catch (caught) {
       setNote(String(caught));
     } finally {
@@ -527,6 +566,33 @@ function OrderPage() {
                         <span className="eo-d-v">{amountCell(order.total)}</span>
                       </div>
                     </div>
+                    {/* الكاش اللي المندوب سلّمه فعلًا. التقارير كانت بتفترض إنه إجمالي الأوردر؛ الخانة دي
+                        هي المكان الوحيد اللي يتكتب فيه الرقم الحقيقي، والحد الأعلى هو إجمالي الأوردر. */}
+                    {isCollectedStatus(order.status) ? (
+                      <div className="eo-d-notes" style={{ marginTop: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 12 }}>
+                        <Input
+                          label="المبلغ المحصّل"
+                          type="number"
+                          inputMode="numeric"
+                          value={collectedDraft}
+                          onChange={setCollectedDraft}
+                          placeholder={order.total === null ? "" : String(Math.round(order.total))}
+                          help={
+                            order.cod_collected === null
+                              ? `مش متسجل — التقارير بتحسب إجمالي الأوردر (${amountCell(order.total)}) لغاية ما تكتبه. الحد الأعلى ${amountCell(order.total)}.`
+                              : `متسجل: ${amountCell(order.cod_collected)}. الحد الأعلى ${amountCell(order.total)}.`
+                          }
+                        />
+                        <div className="eo-d-notes-foot">
+                          <span className="eo-d-muted" style={{ fontSize: 12 }}>
+                            الرقم ده هو اللي التقارير بتحسبه محصّل — مش إجمالي الأوردر.
+                          </span>
+                          <button type="button" className="eo-d-btn" disabled={busy} onClick={() => void saveCollected()}>
+                            احفظ المبلغ
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </section>
 
                   <OrderConfirmEmail orderId={order.id} email={(order as { email?: string | null }).email ?? null} />

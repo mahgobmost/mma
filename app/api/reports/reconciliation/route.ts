@@ -24,6 +24,8 @@ type OrderRow = {
   payment_status: string | null;
   total: number | null;
   shipping: number | null;
+  /** What the courier actually handed over, when it was written down. Null is «not recorded». */
+  cod_collected: number | null;
   created_at: string;
 };
 
@@ -75,14 +77,15 @@ export async function GET(request: Request) {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const read = await sb
       .from("landing_orders")
-      .select("id,status,payment_status,total,shipping,created_at")
+      .select("id,status,payment_status,total,shipping,cod_collected,created_at")
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (read.error) return fail(400, "orders_read_failed", read.error.message);
     const batch = (read.data ?? []) as OrderRow[];
-    orders.push(...batch);
+    // The recorded collection travels with the row under the name the one definition reads.
+    orders.push(...batch.map((row) => ({ ...row, collected: row.cod_collected })));
     if (batch.length < PAGE) break;
     if (page === MAX_PAGES - 1) capped = true;
   }

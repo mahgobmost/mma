@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeStatus, stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
+import { collectedInput } from "../../../../lib/cod/collection";
 import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
-  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number; note?: string };
+  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; note?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -32,10 +33,13 @@ export async function POST(request: Request) {
   const orderId = String(body.orderId ?? "").trim();
   const requested = String(body.status ?? "").trim();
   const requestedPayment = String(body.paymentStatus ?? "").trim();
+  // The collected cash is a request of its own: a delivered parcel's amount can be corrected without
+  // the parcel moving, and a move to «تم التوصيل» can carry the amount in the same call.
+  const askedCollected = body.codCollected !== undefined && body.codCollected !== null;
   if (!orderId) return NextResponse.json({ ok: false, code: "missing_order", message: "محتاج رقم الأوردر." }, { status: 400 });
-  // A payment state and an order state are two different questions about the same order. A call may
-  // ask one, the other, or both; a call that asks neither is a mistake and is named as one.
-  if (!requested && !requestedPayment) {
+  // A payment state, an order state and the collected cash are three different facts about the same
+  // order. A call may ask one, another, or several; a call that asks none is a mistake and is named.
+  if (!requested && !requestedPayment && !askedCollected) {
     return NextResponse.json({ ok: false, code: "missing_status", message: "محتاج الحالة الجديدة." }, { status: 400 });
   }
 
@@ -44,9 +48,9 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id").eq("id", orderId).maybeSingle();
+  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id,total").eq("id", orderId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanWriteError(read.error) }, { status: 400 });
-  const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null } | null;
+  const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null; total: number | null } | null;
   if (!current) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
   }
@@ -60,31 +64,35 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (!requested) {
-    const payWrite = await sb.from("landing_orders").update({ payment_status: requestedPayment }).eq("id", orderId).select("id,payment_status");
-    if (payWrite.error) return NextResponse.json({ ok: false, code: "payment_write_failed", message: humanWriteError(payWrite.error) }, { status: 400 });
-    if (!payWrite.data || payWrite.data.length === 0) {
-      return NextResponse.json({ ok: false, code: "order_not_found", message: "مفيش أوردر بالرقم ده، أو مش من حقك تعدله." }, { status: 404 });
-    }
-    return NextResponse.json({ ok: true, orderId, paymentStatus: requestedPayment });
-  }
+  const target = requested ? normalizeStatus(requested) : null;
+  if (requested && !target) return NextResponse.json({ ok: false, code: "unknown_status", message: requested }, { status: 400 });
 
-  const problem = transitionProblem(current.status, requested);
+  const problem = requested ? transitionProblem(current.status, requested) : null;
   if (problem) return NextResponse.json({ ok: false, ...problem, from: current.status, to: requested }, { status: 409 });
 
-  const target = normalizeStatus(requested);
-  if (!target) return NextResponse.json({ ok: false, code: "unknown_status", message: requested }, { status: 400 });
+  // The state the order will be in when this write lands. The collected amount is checked against
+  // that state and not the old one, because marking a parcel delivered and writing its cash is one
+  // move — and against the order's own total, so the drawer cannot hold more than the invoice.
+  const collected = askedCollected
+    ? collectedInput(body.codCollected, { total: current.total, status: target ?? current.status })
+    : null;
+  if (collected && !collected.ok) {
+    return NextResponse.json({ ok: false, code: collected.code, message: collected.message }, { status: 400 });
+  }
 
-  const patch: Record<string, unknown> = { status: target };
+  const patch: Record<string, unknown> = {};
+  if (target) {
+    patch.status = target;
+    const stamp = stampField(target);
+    if (stamp) patch[stamp] = new Date().toISOString();
+    // Every shipping is an attempt: the second one costs a second shipping fee, and that is exactly
+    // the number the COD report calls "الشحن المكرر".
+    if (target === "shipped") patch.ship_attempts = (current.ship_attempts ?? 0) + 1;
+    if (target === "returned" && (current.ship_attempts ?? 0) === 0) patch.ship_attempts = 1;
+    if (typeof body.courier === "string" && body.courier.trim()) patch.courier = body.courier.trim();
+  }
   if (requestedPayment) patch.payment_status = requestedPayment;
-  const stamp = stampField(target);
-  if (stamp) patch[stamp] = new Date().toISOString();
-  // Every shipping is an attempt: the second one costs a second shipping fee, and that is exactly
-  // the number the COD report calls "الشحن المكرر".
-  if (target === "shipped") patch.ship_attempts = (current.ship_attempts ?? 0) + 1;
-  if (target === "returned" && (current.ship_attempts ?? 0) === 0) patch.ship_attempts = 1;
-  if (typeof body.courier === "string" && body.courier.trim()) patch.courier = body.courier.trim();
-  if (typeof body.codCollected === "number" && Number.isFinite(body.codCollected)) patch.cod_collected = Math.round(body.codCollected);
+  if (collected?.ok) patch.cod_collected = collected.amount;
 
   // The status is part of the filter, so a row that moved between the read and the write is reported
   // as a conflict instead of being overwritten from a stale state.
@@ -99,7 +107,7 @@ export async function POST(request: Request) {
 
   // The move goes into the parcel's trail as well as onto its row: the timeline on the order page is
   // built from these events, and a status with no event behind it is a status nobody can explain.
-  if (current.workspace_id) {
+  if (target && current.workspace_id) {
     const event = await sb.from("order_tracking_events").insert({
       workspace_id: current.workspace_id,
       order_id: orderId,
@@ -121,5 +129,14 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, orderId, from: current.status, to: target, paymentStatus: requestedPayment || undefined, wrote: Object.keys(patch), tracking: true });
+  return NextResponse.json({
+    ok: true,
+    orderId,
+    from: current.status,
+    to: target ?? undefined,
+    paymentStatus: requestedPayment || undefined,
+    codCollected: collected?.ok ? collected.amount : undefined,
+    wrote: Object.keys(patch),
+    tracking: Boolean(target),
+  });
 }
