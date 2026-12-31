@@ -39,7 +39,7 @@ export function ReviewsCarousel({ theme, items }: { theme: StoreTheme; items: St
               {review.rating} / 5{review.date ? ` · ${review.date}` : ""}
             </span>
             <p style={{ margin: "10px 0 0", fontSize: 16, lineHeight: 1.6 }}>{review.body}</p>
-            <span style={{ display: "block", marginTop: 10, fontSize: 13, fontWeight: 700 }}>{review.name ?? "Verified buyer"}</span>
+            <span style={{ display: "block", marginTop: 10, fontSize: 13, fontWeight: 700 }}>{review.name ?? "عميلة اشترت فعلًا"}</span>
           </li>
         ))}
       </ul>

@@ -74,10 +74,10 @@ export default function StoreHeaderBar({
     : [
     { href: storePath(slug), label: "Home" },
     ...collections.slice(0, 3).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
-    { href: storePath(slug, "track"), label: "Track order" },
+    { href: storePath(slug, "track"), label: "تتبّعي الأوردر" },
     { href: storePath(slug, "pages/about"), label: "About us" },
     { href: storePath(slug, "pages/faq"), label: "FAQ" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "Contact us" }] : []),
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمينا" }] : []),
   ];
 
   return (
@@ -295,7 +295,7 @@ export default function StoreHeaderBar({
             {brand}
           </Link>
           <div className="st-side end">
-            <Link href={storePath(slug, "search")} className="st-icon" aria-label="Search the shop">
+            <Link href={storePath(slug, "search")} className="st-icon" aria-label="ابحثي في المتجر">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="M16.5 16.5 21 21" />

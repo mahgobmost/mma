@@ -80,7 +80,7 @@ export function Shelf({
                 <div className="st-tile-body">
                   <strong className="st-tile-name st-display">{product.name}</strong>
                   {product.collection ? <span className="st-tile-sub">{product.collection}</span> : null}
-                  <span className="st-tile-price st-num">{shown === null ? "Price not set" : egp(shown, product.currency ?? "EGP")}</span>
+                  <span className="st-tile-price st-num">{shown === null ? "السعر مش متحدد" : egp(shown, product.currency ?? "EGP")}</span>
                   {typeof product.rating === "number" && product.rating > 0 ? (
                     <span className="st-tile-rating st-num">
                       <span className="st-tile-rating-value">{product.rating.toFixed(1)}</span>

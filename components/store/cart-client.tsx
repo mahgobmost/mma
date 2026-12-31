@@ -124,7 +124,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
         save([]);
       }
     } catch {
-      setNote("The connection dropped — try again.");
+      setNote("الاتصال قطع — جرّبي تاني.");
     } finally {
       setBusy(false);
     }
@@ -326,7 +326,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phone || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phone || !address ? "not-allowed" : "pointer" }}
               data-cart-quote
             >
-              {busy ? "Pricing…" : "Review the order"}
+              {busy ? "بنحسب…" : "راجعي الأوردر"}
             </button>
             <button type="button" onClick={() => setStep(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>Back to cart</button>
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
@@ -351,7 +351,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
                   <span style={{ textAlign: "left" }}>{address}</span>
                 </span>
                 <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy ? 0.55 : 1 }} data-cart-place>
-                  {busy ? "Placing…" : "Place the order — cash on delivery"}
+                  {busy ? "بنسجّل…" : "أكّدي الأوردر — الدفع عند الاستلام"}
                 </button>
                 <button type="button" onClick={() => setStep(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>Back to details</button>
                 {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}

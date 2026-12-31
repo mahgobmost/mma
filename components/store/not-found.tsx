@@ -18,22 +18,22 @@ export type MissingKind = "store" | "page" | "product" | "order";
 
 const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }> = {
   store: {
-    eyebrow: "Shop not found",
-    title: "This link does not lead to a shop",
+    eyebrow: "المتجر مش موجود",
+    title: "اللينك ده مش بيوصل لمتجر.",
     body: "يمكن اللينك قديم أو فيه حرف غلط. لو وصلك من رسالة أو إعلان، ارجع للينك اللي جاي منه.",
   },
   page: {
-    eyebrow: "Page not found",
-    title: "The page you are looking for is not here",
+    eyebrow: "الصفحة مش موجودة",
+    title: "الصفحة اللي بتدوري عليها مش هنا.",
     body: "The link may have changed or the page was removed. From here you can go back to the shop or ask us.",
   },
   product: {
-    eyebrow: "Product not found",
-    title: "This product is not available right now",
+    eyebrow: "المنتج مش موجود",
+    title: "المنتج ده مش متاح دلوقتي.",
     body: "يمكن Sold out أو اللينك بتاعه اتغيّر. شوف باقي Products، ولو محتاجه كلّمنا وهنقولك إمتى يرجع.",
   },
   order: {
-    eyebrow: "Order not found",
+    eyebrow: "الأوردر مش موجود",
     title: "مفيش أوردر بالرقم ده في المتجر ده",
     body: "Check the whole link arrived. If the order did go through, look it up by phone number on the tracking page.",
   },
@@ -64,7 +64,7 @@ export function StoreNotFound({
   const shop = slug ? storePath(slug) : "/";
   const links = slug
     ? [
-        { href: shop, label: "Back to the shop" },
+        { href: shop, label: "ارجعي للمتجر" },
         { href: storePath(slug, "track"), label: "تتبع طلبك" },
         ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
       ]
@@ -149,7 +149,7 @@ export function StoreNotFound({
                     }}
                   >
                     <strong style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.6 }}>{product.name}</strong>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: theme.accent }}>{product.price ?? "Price not set"}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: theme.accent }}>{product.price ?? "السعر مش متحدد"}</span>
                   </Link>
                 </li>
               ))}

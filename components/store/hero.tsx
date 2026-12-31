@@ -96,7 +96,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow }: H
             paddingBottom: "clamp(34px, 6vh, 68px)",
           }}
         >
-          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "New season"}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "موسم جديد"}</span>
           <h1 style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: "16ch" }}>{title}</h1>
           {line ? <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a

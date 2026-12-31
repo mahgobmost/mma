@@ -28,7 +28,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
         { href: storePath(slug), label: "Home" },
-        { href: storePath(slug, "track"), label: "Track your order" },
+        { href: storePath(slug, "track"), label: "تتبّعي أوردرك" },
         { href: storePath(slug, "orders"), label: "My orders" },
       ];
   const help = [
@@ -91,7 +91,7 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 
 /** A trust line: the three promises a COD store leads with. */
 export function TrustBadges({ theme }: { theme: StoreTheme }) {
-  const items: Array<[IconName, string]> = [["cash", "Cash on delivery"], ["truck", "Nationwide shipping"], ["returns", "14-day returns"]];
+  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "شحن لكل المحافظات"], ["returns", "14-day returns"]];
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
       {items.map(([icon, label]) => (
