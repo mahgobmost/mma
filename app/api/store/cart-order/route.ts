@@ -295,7 +295,9 @@ export async function POST(request: Request) {
       // read as one line of 525 and «رسوم التوصيل مش متسجل» — a wrong number in the money screens.
       shipping,
       quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
-      unit_price: pricing.lines.length === 1 ? Math.round(pricing.lines[0]?.unit ?? 0) : null,
+      // The unit price to the piastre: `landing_orders.unit_price` is numeric(12,2), and the pound
+      // rounding here wrote a number the order detail then printed back as the charged price.
+      unit_price: pricing.lines.length === 1 ? roundMoney(pricing.lines[0]?.unit ?? 0) : null,
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.

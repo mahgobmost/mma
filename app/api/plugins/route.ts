@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { runPlugin, type PluginRow } from "../../../lib/plugins/run";
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   const token = bearer(request);
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
-  let body: { action?: string; id?: string; key?: string; name?: string; kind?: string; description?: string };
+  let body: { action?: string; id?: string; key?: string; name?: string; kind?: string; description?: string; workspaceId?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -67,16 +68,33 @@ export async function POST(request: Request) {
   if (!key || !name) return NextResponse.json({ ok: false, code: "missing_fields", message: "محتاج مفتاح واسم." }, { status: 400 });
   if (!KINDS.has(kind)) return NextResponse.json({ ok: false, code: "bad_kind", message: "النوع لازم يكون source/channel/tool/exporter." }, { status: 400 });
 
-  const project = await sb.from("projects").select("workspace_id,organization_id").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (!project.data) return NextResponse.json({ ok: false, code: "no_project" }, { status: 409 });
-  const ws = project.data as { workspace_id: string; organization_id: string };
+  // Which shop this plugin belongs to. It used to be «the newest project in the database», which is
+  // another tenant's project as soon as anyone else has created one later: a plugin written into a shop
+  // the caller has nothing to do with. The shop is named the way every other write names it.
+  const who = await sb.auth.getUser();
+  if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  const memberships = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
+  if (memberships.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: humanWriteError(memberships.error, "مقدرناش نتأكد من مساحة العمل — جرّب تاني.") }, { status: 400 });
+  const resolved = resolveWorkspace({
+    explicit: request.headers.get("x-workspace-id") ?? body.workspaceId ?? null,
+    cookie: cookieWorkspace(request.headers.get("cookie")),
+    memberships: ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+      workspaceId: String(row.workspace_id ?? ""),
+      role: String(row.role ?? ""),
+    })),
+  });
+  if (!resolved.ok) return NextResponse.json({ ok: false, code: "no_workspace", message: resolved.message }, { status: resolved.status });
+  const space = await sb.from("workspaces").select("id,organization_id").eq("id", resolved.workspaceId).maybeSingle();
+  if (space.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: humanWriteError(space.error, "مقدرناش نقرا مساحة العمل.") }, { status: 400 });
+  const ws = space.data as { id: string; organization_id: string | null } | null;
+  if (!ws) return NextResponse.json({ ok: false, code: "no_workspace", message: "مفيش مساحة عمل على الحساب ده." }, { status: 409 });
 
   // A key that was deleted before still holds the row: `unique (workspace_id, key)` counts it. Adding the
   // same key again brings the old row back — with its run history, which is the reason it was kept.
   const existing = await sb
     .from("plugins")
     .select("id,deleted_at")
-    .eq("workspace_id", ws.workspace_id)
+    .eq("workspace_id", ws.id)
     .eq("key", key)
     .maybeSingle();
   if (existing.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(existing.error, "الإضافات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
@@ -97,7 +115,7 @@ export async function POST(request: Request) {
 
   const insert = await sb
     .from("plugins")
-    .insert({ workspace_id: ws.workspace_id, organization_id: ws.organization_id, key, name, kind, description: String(body.description ?? "").trim() || null, enabled: false, is_builtin: false })
+    .insert({ workspace_id: ws.id, organization_id: ws.organization_id, key, name, kind, description: String(body.description ?? "").trim() || null, enabled: false, is_builtin: false })
     .select("id")
     .single();
   if (insert.error) return NextResponse.json({ ok: false, code: "insert_failed", message: humanWriteError(insert.error, "الإضافة ماتضافتش — جرّب تاني.") }, { status: 400 });

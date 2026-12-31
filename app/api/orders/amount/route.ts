@@ -68,12 +68,26 @@ export async function POST(request: Request) {
 
   const read = await sb
     .from("landing_orders")
-    .select("id,status,shipping,total,bundle,quantity,unit_price,discount,workspace_id")
+    .select("id,status,shipping,total,bundle,quantity,unit_price,discount,workspace_id,cod_collected,payment_status")
     .eq("id", orderId)
     .maybeSingle();
   if (read.error) return fail(400, "order_read_failed", read.error.message);
-  const current = read.data as Row | null;
+  const current = read.data as (Row & { cod_collected?: number | null; payment_status?: string | null }) | null;
   if (!current) return fail(404, "order_not_found", `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.`);
+
+  // The cash was already collected (or handed back): changing the invoice now leaves the drawer holding a
+  // number that no longer matches the order, and every report reads the difference as a shortfall. The
+  // amount is not edited behind a collection — it is refunded, or the order is corrected with the money
+  // recorded again.
+  const collected = typeof current.cod_collected === "number" && Number.isFinite(current.cod_collected) ? current.cod_collected : null;
+  const payment = String(current.payment_status ?? "").trim();
+  if ((collected !== null && collected > 0) || payment === "refunded" || payment === "refund_pending") {
+    return fail(
+      409,
+      "already_collected",
+      `الأوردر ده اتحصّل منه ${collected === null ? "مبلغ مسجّل" : collected} — تعديل الكمية أو السعر هيسيب المحصّل مش مطابق للفاتورة. سجّل مرتجع بالفرق، أو ارجّع التحصيل الأول.`,
+    );
+  }
 
   // The total is rebuilt from its parts, not from the goods alone: a discount that was given and a cash
   // fee that was charged are money the customer and the shop already agreed on, and recomputing without
