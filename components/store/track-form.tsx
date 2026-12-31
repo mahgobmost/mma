@@ -59,11 +59,11 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
         order?: { number: string; statusLabel: string; createdAt: string; total: number | null; bundle: string | null; governorate: string | null };
       };
       if (!response.ok || !data.ok) {
-        setResult({ kind: "error", message: data.message ?? "مش قادرين نقرا Order دلوقتي — جرّبي تاني." });
+        setResult({ kind: "error", message: data.message ?? "مش قادرين نقرا الأوردر دلوقتي — جرّبي تاني." });
         return;
       }
       if (!data.found || !data.order) {
-        setResult({ kind: "none", message: data.message ?? "مفيش أوردر بالرقم وPhone دول." });
+        setResult({ kind: "none", message: data.message ?? "مفيش أوردر بالرقم والموبايل دول." });
         return;
       }
       setResult({ kind: "order", ...data.order });
@@ -78,11 +78,11 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
     <div style={{ display: "grid", gap: 16 }}>
       <form onSubmit={submit} style={{ display: "grid", gap: 12, border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, boxShadow: "none" }}>
         <label style={label}>
-          رقم Order
+          رقم الأوردر
           <input value={number} onChange={(event) => setNumber(event.target.value)} placeholder="زي 3f96e36f" inputMode="text" autoComplete="off" style={field} />
         </label>
         <label style={label}>
-          Phone اللي طلبتي بيه
+          الموبايل اللي طلبتي بيه
           <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" autoComplete="tel" style={field} />
         </label>
         <button
@@ -101,10 +101,10 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
             opacity: result.kind === "loading" ? 0.7 : 1,
           }}
         >
-          {result.kind === "loading" ? "Looking up the order…" : "Show order status"}
+          {result.kind === "loading" ? "بندوّر على الأوردر…" : "اعرضي حالة الأوردر"}
         </button>
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: theme.muted }}>
-          رقم Order هو أول ٨ حروف من اللينك اللي وصلك بعد Order. محتاجين Phone كمان عشان محدش يشوف أوردر مش بتاعه.
+          رقم الأوردر هو أول ٨ حروف من اللينك اللي وصلك بعد ما طلبتي. محتاجين الموبايل كمان عشان محدش يشوف أوردر مش بتاعه.
         </p>
       </form>
 
@@ -116,15 +116,15 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
 
       {result.kind === "order" ? (
         <div style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, display: "grid", gap: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>Order #{result.number}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>أوردر #{result.number}</span>
           <strong style={{ fontSize: 20, fontWeight: 800 }}>{result.statusLabel}</strong>
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
-            {result.bundle ? <Row theme={theme} label="What you ordered" value={result.bundle} /> : null}
-            {result.governorate ? <Row theme={theme} label="Governorate" value={result.governorate} /> : null}
-            <Row theme={theme} label="Total" value={result.total === null ? "مش مسجّل" : egp(result.total)} />
+            {result.bundle ? <Row theme={theme} label="اللي طلبتيه" value={result.bundle} /> : null}
+            {result.governorate ? <Row theme={theme} label="المحافظة" value={result.governorate} /> : null}
+            <Row theme={theme} label="الإجمالي" value={result.total === null ? "مش مسجّل" : egp(result.total)} />
             <Row
               theme={theme}
-              label="تاريخ Order"
+              label="تاريخ الأوردر"
               value={when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }) : "—"}
             />
           </div>

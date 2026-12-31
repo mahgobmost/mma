@@ -157,8 +157,9 @@ export default function ThemesPage() {
     }
     // Applying a theme is a publish: it repaints every page of a live shop. One question first, and
     // the previous look is kept for the way back.
-    const nextName = (ALL_THEMES[id] ?? DEFAULT_THEME).name;
-    if (typeof window !== "undefined" && !window.confirm(`تطبيق ثيم «${nextName}» على المتجر المنشور؟ كل صفحة هتتغيّر.`)) return;
+    // No confirm() here. A native dialog is not a step a screen can show: the press produced no request,
+    // no message and no change, so the button read as dead. Applying is one press, and the way back is a
+    // real button beside the answer — the previous look is kept for exactly that.
     setSaving(id);
     setNote(null);
     // The whole body is read at the moment of saving, not carried from the list: a page edited in
@@ -328,9 +329,16 @@ export default function ThemesPage() {
         ) : null}
         {note ? <Banner tone={note.startsWith("الحفظ فشل") || note.startsWith("القالب ماتطبقش") || note.startsWith("قراية") ? "error" : "success"}>{note}</Banner> : null}
         {note && note.startsWith("الثيم بقى") && page?.slug ? (
-          <a href={`/s/${page.slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none", justifySelf: "start" }}>
-            <Button size="sm">شوف المتجر ↗</Button>
-          </a>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <a href={`/s/${page.slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+              <Button size="sm">شوف المتجر ↗</Button>
+            </a>
+            {lastPublished && lastPublished !== chosen ? (
+              <Button size="sm" kind="secondary" onClick={() => void use(lastPublished)}>
+                {`رجّع «${(ALL_THEMES[lastPublished] ?? DEFAULT_THEME).name}»`}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
 
         {state === "ready" ? (

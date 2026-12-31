@@ -160,9 +160,9 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Products",
+    title: "المنتجات",
     items: [
-      { href: "/products", label: "All products" },
+      { href: "/products", label: "كل المنتجات" },
       { href: "/collections", label: "Collections" },
       { href: "/inventory", label: "Inventory" },
       { href: "/purchases", label: "Purchase orders" },
@@ -170,7 +170,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Content",
+    title: "المحتوى",
     items: [
       { href: "/pages", label: "Pages" },
       { href: "/landing", label: "Landing pages" },
@@ -188,15 +188,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/projects", label: "المشاريع" },
       { href: "/brand", label: "البراند برين" },
       { href: "/agents", label: "الوكلاء" },
+      { href: "/run", label: "التشغيلة الحالية" },
+      { href: "/runs", label: "كل التشغيلات" },
       { href: "/decisions", label: "القرارات" },
     ],
   },
   {
-    title: "Online Store",
+    title: "المتجر الأونلاين",
     items: [
-      { href: "/themes", label: "Themes" },
-      { href: "/studio", label: "Preferences" },
-      { href: "/domains", label: "Domains" },
+      { href: "/themes", label: "الثيمات" },
+      { href: "/studio", label: "محرر الصفحة" },
+      { href: "/domains", label: "الدومينات" },
     ],
   },
   {
@@ -213,8 +215,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Analytics",
     items: [
-      { href: "/report", label: "Reports" },
-      { href: "/bi", label: "Live view" },
+      { href: "/report", label: "التقارير" },
+      { href: "/bi", label: "النظرة الحية" },
+      { href: "/audit", label: "سجل التغييرات" },
     ],
   },
   {
@@ -226,9 +229,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ href: "/plugins", label: "Integrations" }],
   },
   {
-    title: "Settings",
+    title: "الإعدادات",
     items: [
-      { href: "/settings", label: "General" },
+      { href: "/settings", label: "الإعدادات العامة" },
       { href: "/shipping", label: "Shipping companies" },
       { href: "/team", label: "Staff accounts" },
       { href: "/security", label: "Security" },

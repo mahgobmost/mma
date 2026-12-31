@@ -8,6 +8,9 @@
 alter table public.shipping_rates
   add column if not exists is_free boolean not null default false;
 
+-- `create or replace` cannot change a function's return type, so the old signature is dropped first.
+drop function if exists public.store_shipping_rates(uuid);
+
 create or replace function public.store_shipping_rates(p_ws uuid)
 returns table (governorate text, price numeric, is_free boolean)
 language sql
