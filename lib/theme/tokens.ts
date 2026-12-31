@@ -55,7 +55,7 @@ const shade = (c: string, p: number) => mix(c, p < 0 ? "#000000" : "#ffffff", Ma
 
 /** WCAG relative luminance — used only to pick a readable accent-ink, never to guess */
 function lum(h: string) {
-  const [r, g, b] = hx(h).map((v) => {
+  const [r = 0, g = 0, b = 0] = hx(h).map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
   });
@@ -212,7 +212,8 @@ export function resolveType(t: Theme, overrides?: Overrides | null) {
   for (const [k, val] of Object.entries(overrides)) {
     if (!k.startsWith("type.")) continue;
     const [, level, field] = k.split(".");
-    if (!type[level] || !(field in type[level])) continue;
+    if (!level || !field || !type[level] || !(field in type[level]!)) continue;
+    const slot = type[level]!;
     const isNum = NUMERIC_TYPE_FIELDS.includes(field as TypeField);
     if (isNum) {
       const n = Number(val);
@@ -221,9 +222,9 @@ export function resolveType(t: Theme, overrides?: Overrides | null) {
       if (field === "sizeMobile" && (n < 8 || n > 96)) continue;
       if (field === "weight" && (n < 100 || n > 900)) continue;
       if (field === "lineHeight" && (n < 0.8 || n > 3)) continue;
-      type[level][field as TypeField] = n;
+      slot[field as TypeField] = n;
     } else if (typeof val === "string" && val.length <= 200) {
-      type[level][field as TypeField] = val;
+      slot[field as TypeField] = val;
     }
   }
   return type;
@@ -335,7 +336,7 @@ export function resolveSchemes(t: Theme, overrides?: Overrides | null): Record<s
     for (const [k, val] of Object.entries(overrides)) {
       if (!k.startsWith("scheme.")) continue;
       const [, id, role] = k.split(".");
-      if (!out[id] || !(role in out[id])) continue;
+      if (!id || !role || !out[id] || !(role in out[id]!)) continue;
       if (typeof val === "string" && HEX.test(val)) (out[id] as any)[role] = val;
     }
   }

@@ -46,7 +46,7 @@ const HEX = /^#[0-9a-fA-F]{3,8}$/;
 export default function ThemeEditor(p: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const base = p.presets[p.value.theme] ?? p.presets[p.order[0]];
+  const base = (p.presets[p.value.theme] ?? p.presets[p.order[0] ?? ""] ?? Object.values(p.presets)[0]) as Theme;
   const resolved = useMemo(() => resolveTheme(base, p.value.overrides), [base, p.value.overrides]);
 
   const set = (key: string, v: string | number | boolean | undefined) => {
