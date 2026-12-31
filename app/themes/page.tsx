@@ -158,6 +158,9 @@ export default function ThemesPage() {
   async function use(id: ThemeId) {
     // A click that does nothing is the worst answer a screen can give: the merchant presses «استخدمي
     // الثيم ده» and cannot tell a slow save from a refusal. Every path below ends in a sentence.
+    // A second press while the first is still writing wrote the page twice — the card and its button
+    // both fired. This is the guard for the press already in flight.
+    if (saving) return;
     if (!page) {
       setNote("مفيش متجر على الحساب ده لسه — اعمليه من زرار «اعملي متجرك» في نفس الشاشة، وبعدها الثيمات بتتلبس عليه.");
       return;
@@ -377,14 +380,17 @@ export default function ThemesPage() {
               return (
                 <li
                   key={id}
-                  // The card is the button too: a merchant who presses the picture expects the theme, and a
-                  // press on the theme she already has says so instead of doing nothing.
+                  // A press on the picture selects the theme; applying has its own button. A picture that
+                  // repaints a whole storefront on a stray tap is the press the merchant did not mean, and
+                  // it used to be the same press as «استخدمي الثيم ده».
                   onClick={() => {
                     if (active) {
                       setNote(`«${theme.name}» هو الثيم الشغال دلوقتي — مفيش حاجة هتتغير.`);
                       return;
                     }
-                    void use(id);
+                    // Selecting only. The preview is the link below it: a real anchor, not a window the
+                    // browser is free to block, and the one the merchant can middle-click or copy.
+                    setChosen(id);
                   }}
                   style={{ background: "var(--surface-card)", border: `1px solid ${active ? theme.accent : "var(--border-hair)"}`, borderRadius: 12, overflow: "hidden", boxShadow: active ? `0 0 0 2px ${theme.accent}22` : "none", cursor: active ? "default" : "pointer" }}
                 >
@@ -395,9 +401,25 @@ export default function ThemesPage() {
                       {active ? <span style={{ fontSize: 11, fontWeight: 800, color: theme.accent, border: `1px solid ${theme.accent}`, borderRadius: 999, padding: "2px 8px" }}>المستخدم دلوقتي</span> : null}
                     </div>
                     <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.7 }}>{theme.note}</p>
+                    {/* The real store in this theme, before anything is applied. The card above is a
+                        drawing of the tokens; this opens the actual shopfront with `?theme=` and shows the
+                        merchant her own products, her own words and the whole page — the thing applying is
+                        about to change. It was only reachable from inside the customiser, which is not
+                        where the decision is made. */}
+                    {page?.slug ? (
+                      <a
+                        href={`/s/${page.slug}?theme=${id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(event) => event.stopPropagation()}
+                        style={{ textAlign: "center", textDecoration: "none", background: "var(--surface-card)", color: "var(--text-primary)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "9px 12px", fontWeight: 700, fontSize: 13 }}
+                      >
+                        شوف المتجر بالثيم ده ↗
+                      </a>
+                    ) : null}
                     <button
                       type="button"
-                      onClick={() => void use(id)}
+                      onClick={(event) => { event.stopPropagation(); void use(id); }}
                       disabled={active || saving !== null}
                       style={{
                         marginTop: 2,
@@ -413,6 +435,9 @@ export default function ThemesPage() {
                     >
                       {active ? "مستخدم" : saving === id ? "بنحفظ…" : "استخدمي الثيم ده"}
                     </button>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.6 }}>
+                      التطبيق بيغيّر شكل المتجر كله. شوفه في المعاينة الأول، و«رجّع» بيرجّع اللي قبله.
+                    </span>
                     <button
                       type="button"
                       onClick={(event) => { event.stopPropagation(); setChosen(id); setEditing(id); setTimeout(() => document.getElementById("theme-customiser")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
