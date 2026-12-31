@@ -135,10 +135,15 @@ async function handle(request: Request) {
   // The address that was actually read becomes the project's website. A stale or wrong value in that
   // column is what kept a project answering «الموقع رجّع 530» on every pull after it.
   if (!pastedSource && url) {
-    const healed = await sb.from("projects").update({ website: url }).eq("id", projectRow.id);
-    if (healed.error) {
-      // Not fatal: the pull still returns proposals, and the column is only a pre-fill.
-      console.warn("brand.autofill.website_not_saved", healed.error.message);
+    const healed = await sb
+      .from("projects")
+      .update({ website: url })
+      .eq("id", projectRow.id)
+      // Read back: a refused update answers with no error and no row, and the column stays stale — which
+      // is the state this block exists to end. Not fatal: the pull still returns proposals.
+      .select("id");
+    if (healed.error || !((healed.data ?? []) as unknown[]).length) {
+      console.warn("brand.autofill.website_not_saved", healed.error?.message ?? "no row returned", { project: projectRow.id });
     }
   }
 
@@ -232,12 +237,18 @@ async function handle(request: Request) {
   // stay, because they are now part of the brain's history. Only the first window clears, or the
   // later windows would delete what the earlier ones just wrote.
   if (window.offset === 0) {
-    await sb
+    // Read back: a refused delete answers with no error and no row, and the batch would stack a second
+    // copy of every proposal on top of the first — the duplicate the clear exists to prevent.
+    const cleared = await sb
       .from("brand_brain_proposals")
       .delete()
       .eq("project_id", projectId)
       .eq("proposed_by", "autofill:site")
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .select("id");
+    if (cleared.error) {
+      console.warn("brand.autofill.clear_failed", cleared.error.message, { project: projectId });
+    }
   }
 
   // Who is deciding, for the rows that are approved on the spot. An `approved` row without a
