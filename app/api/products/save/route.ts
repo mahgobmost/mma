@@ -14,7 +14,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { humanWriteError } from "@/lib/ui/error-text";
+import { dbRefusal, humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
 import { currencyCode } from "./currency";
@@ -116,6 +116,19 @@ function fail(status: number, message: string, field?: { name: string; value: un
   );
 }
 
+/**
+ * A refusal that came from the database: the sentence, plus the database's own facts. The generic line
+ * alone is what made «إنشاء منتج» fail with no way to see why — the code and the constraint name are the
+ * difference between a guess and a fix.
+ */
+function dbFail(status: number, error: unknown) {
+  const refusal = dbRefusal(error);
+  return NextResponse.json(
+    { ok: false, message: refusal.message, code: refusal.code, details: refusal.details, hint: refusal.hint, constraint: refusal.constraint, column: refusal.column },
+    { status },
+  );
+}
+
 /** The value that arrived, short enough to sit inside a sentence. */
 function shown(value: unknown): string {
   if (value === undefined) return "مش مبعوتة";
@@ -165,7 +178,7 @@ export async function POST(request: Request) {
   const memberships = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
   // A failed read must not become «مفيش مساحة عمل على الحساب ده» — that sentence sends the merchant to
   // create a second shop.
-  if (memberships.error) return fail(500, `مقدرناش نتأكد من مساحة العمل — ${humanWriteError(memberships.error)}`);
+  if (memberships.error) return dbFail(500, memberships.error);
   const resolved = resolveWorkspace({
     explicit: request.headers.get("x-workspace-id") ?? body.workspaceId ?? null,
     cookie: cookieWorkspace(request.headers.get("cookie")),
@@ -187,7 +200,7 @@ export async function POST(request: Request) {
     // changes nothing still answers `{ archived: true }` with an untouched `updated_at` — an answer that
     // reads like work was done. The merchant is told it was already stopped instead.
     const before = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-    if (before.error) return fail(400, `مقدرناش نقرا المنتج — ${humanWriteError(before.error)}`);
+    if (before.error) return dbFail(400, before.error);
     const current = before.data as { active?: boolean } | null;
     if (!current) return fail(404, "المنتج ده مش موجود في مساحتك.");
     if (current.active === false) {
@@ -217,7 +230,7 @@ export async function POST(request: Request) {
     const id = text(body.id, 64);
     if (!id) return fail(400, "مفيش منتج محدد.");
     const read = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-    if (read.error) return fail(400, humanWriteError(read.error));
+    if (read.error) return dbFail(400, read.error);
     const source = read.data as StoredRow | null;
     if (!source) return fail(404, "المنتج مش موجود أو مش من حقك تقراه.");
     const copyName = `${source.name} — نسخة`.slice(0, NAME_MAX);
@@ -242,7 +255,7 @@ export async function POST(request: Request) {
       })
       .select(SELECT)
       .maybeSingle();
-    if (inserted.error) return fail(400, humanWriteError(inserted.error));
+    if (inserted.error) return dbFail(400, inserted.error);
     if (!inserted.data) return fail(403, "مش من حقك تضيف منتج في المتجر ده.");
     return NextResponse.json({ ok: true, product: shape(inserted.data as StoredRow) });
   }
@@ -314,7 +327,7 @@ export async function POST(request: Request) {
       })
       .select(SELECT)
       .maybeSingle();
-    if (inserted.error) return fail(400, humanWriteError(inserted.error));
+    if (inserted.error) return dbFail(400, inserted.error);
     if (!inserted.data) return fail(403, "مش من حقك تضيف منتج في المتجر ده.");
     const created = inserted.data as StoredRow;
 
@@ -336,7 +349,7 @@ export async function POST(request: Request) {
   const id = text(body.id, 64);
   if (!id) return fail(400, "مفيش منتج محدد.");
   const read = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-  if (read.error) return fail(400, humanWriteError(read.error));
+  if (read.error) return dbFail(400, read.error);
   if (!read.data) return fail(404, "المنتج مش موجود في المتجر اللي بتشتغلي عليه.");
 
   // Only the fields this payload carried are written. A screen that sends one field — the row's toggle
@@ -348,7 +361,7 @@ export async function POST(request: Request) {
   // write to it is a second counter that nothing moves. The database refuses such a write (`0204`); this
   // is the same rule before the write, so saving a product that has options keeps working.
   const options = await sb.from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", id);
-  if (options.error) return fail(400, humanWriteError(options.error));
+  if (options.error) return dbFail(400, options.error);
   const hasOptions = (options.count ?? 0) > 0;
   const effectiveStock = hasOptions ? null : stockCount;
   const { patch, expected } = updateProduct(
@@ -359,11 +372,11 @@ export async function POST(request: Request) {
   );
 
   const wrote = await sb.from("store_products").update(patch).eq("id", id).eq("workspace_id", workspaceId).select(SELECT);
-  if (wrote.error) return fail(400, humanWriteError(wrote.error));
+  if (wrote.error) return dbFail(400, wrote.error);
   if (!((wrote.data ?? []) as unknown[]).length) return fail(403, "مش من حقك تعدّل المنتج ده.");
 
   const verify = await sb.from("store_products").select(SELECT).eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-  if (verify.error) return fail(400, humanWriteError(verify.error));
+  if (verify.error) return dbFail(400, verify.error);
   const stored = verify.data as StoredRow | null;
   if (!stored) return fail(404, "المنتج اختفى بعد الحفظ.");
   // Read back what this write was supposed to leave behind — not what a fuller payload might have sent.

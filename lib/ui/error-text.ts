@@ -91,6 +91,13 @@ export function constraintSentence(raw: string): string | null {
   if (tooLong) {
     return `النص في${column ? ` «${fieldLabel(column)}»` : " خانة"} أطول من المسموح (${tooLong[1]} حرف) — قصّره وجرّب تاني.`;
   }
+  // A foreign key refusal is the one the merchant's screen cannot guess: the row it points at is not
+  // there (a shop that was removed under her, a product written into someone else's workspace). Saying
+  // «راجع الخانات» over it sends her to edit a value that is already right.
+  const fk = raw.match(/violates foreign key constraint "([a-z0-9_]+)"/i)?.[1] ?? null;
+  if (fk) {
+    return `مش قادرين نربط السجل بحاجة مش موجودة${column ? ` (الخانة «${fieldLabel(column)}»)` : ""} — الحاجة اللي بيتعلق بيها اتشالت أو مش من حقك. (${fk})`;
+  }
   if (/violates check constraint/i.test(raw) && column) {
     // The constraint name is the closest thing to a reason the database gives: it names the box it is
     // about (`products_price_check`), and the column beside it says which one the person must fix.
@@ -141,4 +148,31 @@ export function humanWriteError(error: unknown, fallback = "الحفظ مامش�
   if (/row-level security|permission denied|not authorized|42501/i.test(raw)) return "مش من حقك تعمل التعديل ده.";
   if (/failed to fetch|networkerror|load failed|fetch failed|timeout/i.test(raw)) return "النت قطع والحفظ مامشى — جرّب تاني.";
   return humanError(error, fallback);
+}
+
+/**
+ * The database's refusal as the screen can act on it: the sentence, and the facts behind it (`code`,
+ * `constraint`, `column`) so the handler can put them in the answer instead of hiding them behind one
+ * generic line. A refusal with nothing behind it still returns the sentence.
+ */
+export type DbRefusal = {
+  message: string;
+  code: string | null;
+  details: string | null;
+  hint: string | null;
+  constraint: string | null;
+  column: string | null;
+};
+
+export function dbRefusal(error: unknown, fallback = "الحفظ مامشيش — جرّب تاني."): DbRefusal {
+  const raw = rawText(error);
+  const shape = (error ?? {}) as { code?: unknown; details?: unknown; hint?: unknown };
+  return {
+    message: humanWriteError(error, fallback),
+    code: typeof shape.code === "string" ? shape.code : null,
+    details: typeof shape.details === "string" ? shape.details : null,
+    hint: typeof shape.hint === "string" ? shape.hint : null,
+    constraint: raw.match(/constraint "([a-z0-9_]+)"/i)?.[1] ?? null,
+    column: raw.match(/column "([a-z0-9_]+)"/i)?.[1] ?? null,
+  };
 }

@@ -5,7 +5,7 @@
 // turn all of that into one sentence — «راجع الخانات وجرّب تاني» — with ten boxes on the page and no way
 // to know which one. These are the shapes Postgres actually sends, quoted from the errors in the log.
 import { describe, expect, it } from "vitest";
-import { constraintSentence, humanWriteError } from "@/lib/ui/error-text";
+import { constraintSentence, dbRefusal, humanWriteError } from "@/lib/ui/error-text";
 
 const GENERIC = "البيانات اللي دخلتها مش مقبولة";
 
@@ -43,5 +43,36 @@ describe("the refusal names the field", () => {
   it("a refusal that names nothing still falls back instead of inventing a field", () => {
     expect(constraintSentence("something went wrong")).toBeNull();
     expect(constraintSentence("violates check constraint \"some_rule\"")).toContain("some_rule");
+  });
+});
+
+describe("the database's own facts reach the answer", () => {
+  it("a foreign key refusal is not «راجع الخانات»", () => {
+    const raw = `insert or update on table "store_products" violates foreign key constraint "store_products_workspace_id_fkey" on column "workspace_id"`;
+    const sentence = constraintSentence(raw) ?? "";
+    expect(sentence).toContain("store_products_workspace_id_fkey");
+    expect(sentence).not.toContain("راجع الخانات");
+  });
+
+  it("carries code, constraint and column beside the sentence", () => {
+    const refusal = dbRefusal({
+      message: `null value in column "price" of relation "store_products" violates not-null constraint`,
+      code: "23502",
+      details: "Failing row contains (null, 349, ...).",
+      hint: null,
+    });
+    expect(refusal.code).toBe("23502");
+    expect(refusal.constraint).toBeNull();
+    expect(refusal.column).toBe("price");
+    expect(refusal.message).toContain("السعر");
+    expect(refusal.details).toContain("Failing row");
+  });
+
+  it("a refusal with nothing behind it still answers, with nulls and not blanks", () => {
+    const refusal = dbRefusal({ message: "boom", code: "XX000" });
+    expect(refusal.code).toBe("XX000");
+    expect(refusal.constraint).toBeNull();
+    expect(refusal.column).toBeNull();
+    expect(refusal.message.length).toBeGreaterThan(0);
   });
 });
