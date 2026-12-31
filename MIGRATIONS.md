@@ -57,11 +57,19 @@ same ones:
 | `0157_membership_update` | `mem_update` policy + `guard_membership_update` trigger |
 | `0158_membership_touch` | `touch_membership_row` |
 
-## Not yet applied
+## A migration that redefines a function starts from the database
 
-| # | What it does | Rollback |
-| --- | --- | --- |
-| `0159_purchase_restock_product_id` | `purchase_order_receive` writes `product_id` on the restock movement of a product with no options, so a per-product history can explain the pieces | `supabase/rollbacks/0159_purchase_restock_product_id_rollback.sql` |
+`create or replace function` writes the **whole** body, so a migration built on the copy in this folder
+silently drops every guard the live function has gained since that copy was written. `0159` was written
+that way and was withdrawn before it applied: the live `purchase_order_receive` carries four guards the
+repo copy does not (`app.stock_ledger` on, `for update` on the purchase order, the deadlock-free
+`order by coalesce(variant_id, product_id)`, and `purchase_line_has_no_product`), and applying it would
+have removed all four.
+
+The rule: before writing a migration that replaces an existing function, take
+`pg_get_functiondef('public.<name>(<args>)'::regproc)` from the database, change only the lines the
+migration is about, and keep the rest byte for byte. A rollback does the same — it restores the
+definition that was live, not the one in this folder.
 
 ## Reserved numbers
 
