@@ -1,6 +1,7 @@
 "use client";
 // Plugins: a capability outside the chain, switched on when it is actually connected.
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
@@ -21,6 +22,7 @@ const KIND_READY: Record<string, string> = {
 };
 
 function Plugins() {
+  const router = useRouter();
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +105,32 @@ function Plugins() {
               >
                 ضيف البلاگن
               </Button>
+            </div>
+          </Card>
+
+          {/* An empty table is not «no integrations»: the shop already talks to Meta, TikTok, Brevo, the
+              courier's WhatsApp and Cloudflare's domains. Those are built in, not registered rows, and a
+              merchant who opens this screen should see what is actually connected and where it lives. */}
+          <Card title="المتوصّل فعلًا" description="حاجات شغالة على المتجر من غير ما تضيف بلاگن — كل واحدة ليها شاشتها.">
+            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+              {[
+                { name: "بيكسل Meta", note: "PageView · ViewContent · AddToCart · InitiateCheckout · Purchase", href: "/settings" },
+                { name: "بيكسل TikTok", note: "نفس الأحداث الخمسة", href: "/settings" },
+                { name: "إيميل تأكيد الأوردر", note: "Brevo — بيتبعت لو المشتري كتب إيميله", href: "/settings" },
+                { name: "واتساب للأوردر", note: "زرار في صفحة الأوردر يفتح محادثة العميل", href: "/orders" },
+                { name: "دومين خاص", note: "ربط shop.example.com بالمتجر", href: "/domains" },
+                { name: "شحن لكل محافظة", note: "أسعار التوصيل اللي السلة بتقراها", href: "/shipping" },
+              ].map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => router.push(item.href)}
+                  style={{ textAlign: "start", display: "grid", gap: 4, padding: "10px 12px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", background: "var(--surface-card)", cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{item.name}</strong>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>{item.note}</span>
+                </button>
+              ))}
             </div>
           </Card>
 
