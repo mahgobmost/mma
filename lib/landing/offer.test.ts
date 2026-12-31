@@ -37,8 +37,9 @@ const copy: LandingCopy = {
 
 const bank = { headline: ["ساعة"], subhead: ["خطوة"], offer: ["٦٩٩ بدل ١٣٠٠"], cta: ["اطلبيها دلوقتي"], trust: ["شحن مجاني"], closing: ["اطلبيها"] };
 
+// The struck price ships off, and these tests are about what it prints when the merchant turns it on.
 const render = (extra: Partial<RenderOptions> = {}): string =>
-  renderLanding(facts, copy, bank, { ...DEFAULT_OPTIONS, order: ORDER_PRESETS.classic!.order, ...extra }).html;
+  renderLanding(facts, copy, bank, { ...DEFAULT_OPTIONS, showWasPrice: true, order: ORDER_PRESETS.classic!.order, ...extra }).html;
 
 describe("the offer block", () => {
   it("prints the price, the old price and the percentage the store itself gives", () => {
@@ -72,7 +73,7 @@ describe("the offer block", () => {
 
   it("says nothing about stock when the store states no count", () => {
     expect(render()).toContain('class="stock"');
-    expect(renderLanding({ ...facts, stock: undefined }, copy, bank, { ...DEFAULT_OPTIONS, order: ORDER_PRESETS.classic!.order }).html).not.toContain('class="stock"');
+    expect(renderLanding({ ...facts, stock: undefined }, copy, bank, { ...DEFAULT_OPTIONS, showWasPrice: true, order: ORDER_PRESETS.classic!.order }).html).not.toContain('class="stock"');
     expect(render({ showStock: false })).not.toContain('class="stock"');
   });
 

@@ -85,6 +85,9 @@ const PRECONDITION: Record<string, Record<string, string | number | boolean | st
   x_form_step1: { checkout: "two" },
   x_form_step2: { checkout: "two" },
   x_form_next: { checkout: "two" },
+  // The badge rides the struck price, and the struck price ships off: with it off there is no badge to
+  // move. The precondition turns it on so the badge control is measured against a page that shows one.
+  showBadge: { showWasPrice: true },
   x_shipping_policy_title_alt: { policy: "aside" },
 };
 

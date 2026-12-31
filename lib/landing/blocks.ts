@@ -69,9 +69,11 @@ export const BLOCKS: Block[] = [
     controls: ["showCountdown", "offerEndsAt", "showWasPrice"],
     advanced: ["offerLayout", "showStock", "offerIndex"],
     suggestions: [
-      { label: "السعر القديم مش باين", set: { showWasPrice: false } },
+      // The struck price ships off: showing it is the merchant's claim, so the suggestion turns it on and
+      // the way back lands on the default, which is off.
+      { label: "ورّي السعر القديم", set: { showWasPrice: true } },
       { label: "اقفل سطر الستوك", set: { showStock: false } },
-      { label: "رجّع السعر القديم", reset: true, set: { showWasPrice: true } },
+      { label: "شيل السعر القديم", reset: true, set: { showWasPrice: false } },
     ],
   },
   {

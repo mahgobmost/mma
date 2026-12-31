@@ -31,10 +31,13 @@ describe("ختم بناء الصفحة", () => {
 
   it("النسخة اترفعت عن اللي كانت، والسبب مكتوب جنبها", () => {
     expect(RENDER_VERSION).not.toBe("2026-12-31.1");
-    expect(RENDER_VERSION).toBe("2026-12-31.2");
+    expect(RENDER_VERSION).toBe("2026-12-31.3");
     // The reason travels with the number: the next person has to know what they are reprinting.
     expect(version).toContain("landing-pixel-currency");
     expect(version).toContain("currency");
+    // And the reason for this bump: the struck price and its badge stopped printing on their own, so a
+    // page already out has to come back through «أعد نشر».
+    expect(version).toContain("struck price");
   });
 
   it("شاشة الصفحات بتحسب القديم بالختم في الزرار الجماعي والفردي", () => {

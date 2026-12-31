@@ -160,7 +160,10 @@ export type RenderOptions = {
   sectionPad?: number; btnHoverColor?: string;
   /** Wave 2: layout and what the page shows. */
   containerWidth?: number; heroAlign?: "right" | "center"; featuresColumns?: 2 | 3;
-  showBadge?: boolean; showWasPrice?: boolean; showTrustLine?: boolean;
+  showBadge?: boolean;
+  /** Off unless the merchant asked for it: a struck price is her claim, not the page's. */
+  showWasPrice?: boolean;
+  showTrustLine?: boolean;
   /** Counters: the offer's own end time, set by the merchant; nothing is counted from thin air. */
   offerEndsAt?: string; showCountdown?: boolean; showStock?: boolean;
   /** How the description's own blocks read: stacked, an accordion, or tabs. */
@@ -719,7 +722,7 @@ ${ctaLine}
   <div class="hero-copy">
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
-    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === false || !facts.wasPrice ? "" : `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>`}${off && o.showBadge !== false ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>` : ""}
+    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === true && facts.wasPrice && (facts.wasPrice ?? 0) > (facts.price ?? 0) ? `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>` : ""}${off > 0 && o.showWasPrice === true && o.showBadge !== false ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>` : ""}
     ${facts.rating && showRating ? `<div class="rating">${esc(T("hero.rating", { value: facts.rating.value, count: facts.rating.count }))}</div>` : ""}
     ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
     ${o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
@@ -852,10 +855,13 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       // The percentage is printed once per shape. In the card the badge carries it, so the struck
       // price behind it stays a plain price — the same "-46%" twice in one card reads like a page
       // that does not know what it already said.
-      const saved = facts.wasPrice && facts.price && facts.wasPrice > facts.price ? facts.wasPrice - facts.price : 0;
+      // A struck price and the badge that goes with it are the merchant's claim: they print only when she
+      // turned the control on, and only when the number she stated is actually higher than what she charges.
+      const struckOn = o.showWasPrice === true && Boolean(facts.wasPrice) && (facts.wasPrice ?? 0) > (facts.price ?? 0);
+      const saved = struckOn ? (facts.wasPrice as number) - (facts.price as number) : 0;
       const now = `<div class="now">${esc(money(facts.price, facts.currency))}</div>`;
-      const struck = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}</div>` : "";
-      const was = facts.wasPrice && facts.wasPrice > (facts.price ?? 0) ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off" dir="ltr">-${off}%</span>` : ""}</div>` : "";
+      const struck = struckOn ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}</div>` : "";
+      const was = struckOn ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}${off > 0 ? ` <span class="off" dir="ltr">-${off}%</span>` : ""}</div>` : "";
       const stock = o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : "";
       const clock =
         o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now()

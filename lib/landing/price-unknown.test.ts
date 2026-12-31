@@ -58,7 +58,8 @@ describe("a page whose price is not confirmed", () => {
   });
 
   it("still shows the price when it is known", () => {
-    const { html } = renderLanding(facts, copy, bank, {});
+    // With the struck price turned on: the badge is the merchant's claim and ships off by default.
+    const { html } = renderLanding(facts, copy, bank, { showWasPrice: true });
     expect(html).toContain("699");
     // The figure is isolated left-to-right: an RTL paragraph puts the percent sign on the wrong side
     // of the number, and "46%" read as "%46" is a different claim.

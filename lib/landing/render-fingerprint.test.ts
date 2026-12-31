@@ -55,6 +55,8 @@ const TEMPLATES: Array<{ version: string; fingerprint: string }> = [
   // made by the template before the currency fix, and its HTML is not reproducible from this code — the
   // point of the guard is that the next change cannot slip through the same way this one did.
   { version: "2026-12-31.2", fingerprint: "ce2cb806511c746c" },
+  // The struck price and its badge ship off, and print only on a stated price that is really higher.
+  { version: "2026-12-31.3", fingerprint: "324f757c8516ade8" },
 ];
 
 function hash(html: string): string {

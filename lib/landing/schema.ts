@@ -102,7 +102,10 @@ const LAYOUT_FIELDS: Field[] = [
   { key: "heroAlign", label: "محاذاة نص الهيرو", group: "hero", type: "select", options: [{ value: "right", label: "يمين" }, { value: "center", label: "وسط" }], value: "right" },
   { key: "featuresColumns", label: "أعمدة المميزات", group: "blocks", type: "select", options: [{ value: "2", label: "عمودين" }, { value: "3", label: "٣ أعمدة" }], value: "2" },
   { key: "showBadge", label: "إظهار شارة الخصم", group: "blocks", type: "toggle", value: true },
-  { key: "showWasPrice", label: "إظهار السعر المشطوب", group: "hero", type: "toggle", value: true },
+  // Off for a new page. A struck price the merchant never typed is a discount the shop invented, and on a
+  // cash-on-delivery page it is the first number a customer reads. She turns it on when she has a price to
+  // strike, and the renderer refuses to print one that is not higher than what she charges.
+  { key: "showWasPrice", label: "إظهار السعر المشطوب", group: "hero", type: "toggle", value: false },
   { key: "showTrustLine", label: "إظهار سطر الثقة تحت الهيرو", group: "hero", type: "toggle", value: true },
   { key: "showCountdown", label: "إظهار العدّاد التنازلي", group: "hero", type: "toggle", value: true },
   { key: "offerEndsAt", label: "العرض بينتهي في (تاريخ ووقت)", group: "hero", type: "text", value: "", help: "اكتبي التاريخ بصيغة 2026-12-31T23:59 — لو فاضي أو عدّى، العدّاد مش بيتولد" },

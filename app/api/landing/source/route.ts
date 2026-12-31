@@ -96,7 +96,10 @@ export async function POST(request: Request) {
   }
 
   // The struck-through price is money like any other: a quarter more, to the piastre.
-  const wasPrice = parseMoney(body.wasPrice ?? 0) || roundMoney(price * 1.25);
+  // The struck price is the merchant's own number or there is none. It used to be `price × 1.25` when she
+  // stated nothing: the page then printed a price nobody charged and a «20% خصم» badge computed from it —
+  // an invented discount on a cash-on-delivery page.
+  const wasPrice = parseMoney(body.wasPrice ?? 0) ?? 0;
   const benefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean).slice(0, 6);
   const faqs = (body.faqs ?? []).filter((item) => item && item.q && item.a).slice(0, 6);
   const images = (body.images ?? []).map((src) => String(src).trim()).filter(Boolean);
