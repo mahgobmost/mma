@@ -323,9 +323,9 @@ export default function CartClient({
     if (!ready || priced.length === 0) return;
     startedRef.current = true;
     trackPixel("InitiateCheckout", {
-      currency: "EGP",
       value: roundMoney(cartValue),
       num_items: count,
+      currency,
     });
   }, [ready, priced.length, cartValue, count]);
   // Every governorate the shop delivers to, not only the ones carrying a price. A place that vanished
@@ -419,7 +419,7 @@ export default function CartClient({
   if (placed) {
     return (
       <div style={{ ...card, display: "grid", gap: 12, textAlign: "center", padding: 28 }} data-cart-placed>
-        <PixelEvent event="Purchase" data={{ value: placed.total, currency: "EGP", num_items: count, content_ids: priced.map((line) => line.productId) }} />
+        <PixelEvent event="Purchase" data={{ value: placed.total, currency, num_items: count, content_ids: priced.map((line) => line.productId) }} />
         <strong style={{ fontSize: 22, color: theme.ink }}>وصلنا أوردرك</strong>
         <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
           {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {money(placed.total)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
@@ -532,7 +532,7 @@ export default function CartClient({
           key={added}
           event="AddToCart"
           data={{
-            currency: "EGP",
+            currency,
             num_items: priced.reduce((sum, line) => sum + line.qty, 0),
           }}
         />
