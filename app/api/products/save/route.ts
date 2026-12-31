@@ -118,12 +118,14 @@ export async function POST(request: Request) {
     return fail(400, "الجسم مش JSON.");
   }
   const action =
-    body.action === "update" || body.action === "duplicate" || body.action === "delete"
+    body.action === "update" || body.action === "duplicate"
       ? body.action
       : body.action === "create"
         ? "create"
-        : null;
-  if (!action) return fail(400, "الإجراء مش معروف — create أو update أو duplicate أو delete.");
+        : body.action === "delete" || body.action === "archive"
+          ? "archive"
+          : null;
+  if (!action) return fail(400, "الإجراء مش معروف — create أو update أو duplicate أو archive.");
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -141,36 +143,25 @@ export async function POST(request: Request) {
   const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
   if (!workspaceId) return fail(400, "مفيش مساحة عمل على الحساب ده.");
 
-  // Deleting a product that was ever ordered would leave the old orders describing something the shop
-  // can no longer name, so it is archived instead: off the shop, still readable in the history. A product
-  // nobody bought is deleted for real — a merchant who typed a name wrong should not carry it forever.
-  if (action === "delete") {
+  // A product is archived, never deleted. It has a page, and old orders have to keep saying what they
+  // sold; a merchant who typed a name wrong wants it gone from the shop, not gone from the record. So
+  // there is one behaviour here, `archive`, and `delete` is only an older name for it.
+  if (action === "archive") {
     const id = text(body.id, 64);
     if (!id) return fail(400, "مفيش منتج محدد.");
-    const orders = await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).ilike("bundle", `%${id}%`);
-    const used = (orders.count ?? 0) > 0;
-    if (used) {
-      const archived = await sb.from("store_products").update({ active: false }).eq("id", id).eq("workspace_id", workspaceId).select("id");
-      if (archived.error) return fail(400, archived.error.message);
-      // An update the policy refuses comes back with no error and no row. Reading the row afterwards is
-      // the only way to know it stopped selling instead of hearing «اتوقف عن البيع» about a live product.
-      const now = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-      const stillActive = (now.data as { active?: boolean } | null)?.active === true;
-      if (stillActive) return fail(409, "المنتج ماتوقفش عن البيع — السيرفر رفض التعديل (صلاحية التعديل ناقصة). الصف زي ما هو.");
-      return NextResponse.json({ ok: true, archived: true, message: "المنتج له أوردرات، فاتوقف عن البيع وفضل في سجلك بدل ما يتمسح." });
-    }
-    const removed = await sb.from("store_products").delete().eq("id", id).eq("workspace_id", workspaceId).select("id");
-    if (removed.error) return fail(400, removed.error.message);
-    // A delete a policy refuses is not an error the driver reports: it is a delete of zero rows. The
-    // handler said «المنتج اتمسح» on that and the product was still in the list after a reload. The row
-    // is read back: gone means gone, still there means the delete was refused and the screen must say so.
-    if (((removed.data ?? []) as unknown[]).length === 0) {
-      const still = await sb.from("store_products").select("id").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
-      if (still.data) {
-        return fail(409, "المنتج ماتمسحش — السيرفر رفض الحذف (صلاحية الحذف على store_products ناقصة). الصف لسه موجود زي ما هو.");
-      }
-    }
-    return NextResponse.json({ ok: true, archived: false, message: "المنتج اتمسح." });
+    const wrote = await sb.from("store_products").update({ active: false }).eq("id", id).eq("workspace_id", workspaceId).select("id");
+    if (wrote.error) return fail(400, "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
+    // An update a policy refuses comes back with no error and no row, so the row is read afterwards:
+    // «اتأرشف» is only true when `active` is false in the database.
+    const now = await sb.from("store_products").select("active").eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
+    const row = now.data as { active?: boolean } | null;
+    if (!row) return fail(404, "المنتج ده مش موجود في مساحتك.");
+    if (row.active !== false) return fail(409, "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
+    return NextResponse.json({
+      ok: true,
+      archived: true,
+      message: "المنتج اتأرشف — مش هيظهر في المتجر، وسجله وأوردراته محفوظة. تقدر ترجّعه من «المؤرشف».",
+    });
   }
 
   if (action === "duplicate") {

@@ -16,6 +16,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Sele
 import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
+import { egp } from "../../lib/store/money";
 import { SafeRender } from "@/components/ui/safe-render";
 import { ProductUpsells } from "@/components/product-upsells";
 import { supabase } from "@/lib/supabase";
@@ -146,9 +147,9 @@ function ProductsPage() {
     }
   };
 
-  // Deleting is its own call: it answers with a sentence, not a product, because a product that had
-  // orders is archived rather than removed and there is nothing to put back in the list.
-  const remove = async (product: Row) => {
+  // A product is archived, never deleted: it has a page and old orders that have to keep saying what
+  // they sold. The call answers with a sentence, and the row stays in the database with `active = false`.
+  const archive = async (product: Row) => {
     setRowBusy(product.id);
     setNote(null);
     try {
@@ -156,10 +157,10 @@ function ProductsPage() {
       const reply = await fetch("/api/products/save", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: "delete", id: product.id }),
+        body: JSON.stringify({ action: "archive", id: product.id }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
-      setNote(body.ok ? body.message ?? "المنتج اتمسح." : body.message ?? "المنتج ماتمسحش.");
+      setNote(body.ok ? body.message ?? "المنتج اتأرشف — مش هيظهر في المتجر، وسجله وأوردراته محفوظة." : body.message ?? "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
       if (body.ok) await load();
     } finally {
       setRowBusy(null);
@@ -289,7 +290,7 @@ function ProductsPage() {
                 )}
                 <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-heading)", fontSize: "var(--text-base)", fontWeight: 600, lineHeight: 1.4, color: "var(--text-primary)" }}>{product.name}</span>
                 <span style={{ fontFamily: "var(--font-heading)", fontSize: "var(--text-base)", fontWeight: 700, color: product.price === null ? "var(--text-muted)" : "var(--text-primary)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
-                  {product.price === null ? "بلا سعر" : `${Math.round(product.price)} ${product.currency ?? "ج.م"}`}
+                  {product.price === null ? "بلا سعر" : egp(product.price, product.currency ?? "EGP")}
                 </span>
                 <Badge tone={product.active ? "success" : "neutral"}>{product.active ? "ظاهر" : "موقوف"}</Badge>
               </div>
@@ -348,7 +349,7 @@ function ProductsPage() {
                 </Button>
                 {canManage ? (
                   <Button kind="destructive" size="sm" onClick={() => setDeleting(product)}>
-                    حذف
+                    أرشفة
                   </Button>
                 ) : null}
               </div>
@@ -372,19 +373,19 @@ function ProductsPage() {
 
       <Modal
         open={deleting !== null}
-        title="حذف المنتج"
+        title="أرشفة المنتج"
         onClose={() => setDeleting(null)}
         footer={
           <>
             <Button kind="secondary" onClick={() => setDeleting(null)}>إلغاء</Button>
-            <Button kind="destructive" loading={deleting !== null && rowBusy === deleting.id} onClick={() => { if (deleting) void remove(deleting); }}>
-              أيوه، احذفه
+            <Button kind="destructive" loading={deleting !== null && rowBusy === deleting.id} onClick={() => { if (deleting) void archive(deleting); }}>
+              أيوه، أرشفه
             </Button>
           </>
         }
       >
         <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
-          {`هيتشال «${deleting?.name ?? ""}» من الكتالوج. لو المنتج ده اتعمل عليه أوردر قبل كده، هيتوقف عن البيع ويفضل في سجلك — عشان الأوردرات القديمة تفضل تعرف هي باعت إيه.`}
+          {`«${deleting?.name ?? ""}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة زي ما هي. تلاقيه في فلتر «موقوف»، وترجّعه بتعدّله وتخلي «ظاهر في المتجر؟» = ظاهر.`}
         </p>
       </Modal>
 
