@@ -8,7 +8,6 @@ import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
-import { orderAlertBody, orderAlertTitle } from "../../../../lib/orders/alert";
 import { pushNote } from "../../../../lib/push/dispatch";
 
 export const dynamic = "force-dynamic";
@@ -147,36 +146,42 @@ export async function POST(request: Request) {
   let pushedState = "none";
   let pushedCounts: { considered: number; sent: number } | null = null;
   if (workspaceId) {
-    // A failed read here is not "there is nobody to notify": it is an alert that will not be written.
-    // One retry, then the response says the read failed instead of reporting "none" — an order that
-    // lands with no alert is the failure this block exists to prevent, and it must not be silent.
-    const readOrganization = () =>
-      publicReader().from("workspaces").select("organization_id").eq("id", workspaceId).maybeSingle();
-    let organization = await readOrganization();
-    if (organization.error) organization = await readOrganization();
-    const organizationId = (organization.data as { organization_id?: string } | null)?.organization_id ?? null;
-    if (!organizationId && organization.error) pushedState = "org_read_failed";
-    if (organizationId) {
-      const alert = await publicReader().from("notifications").insert({
-        workspace_id: workspaceId,
-        organization_id: organizationId,
-        project_id: null,
-        user_id: null,
-        channel: "in_app",
-        event: "new_order",
-        title: orderAlertTitle({ name, governorate, total, bundle }),
-        body: orderAlertBody({ name, governorate, total, bundle }),
-        status: "pending",
+    // The alert is written by the database function, never by this handler. The old block inserted the
+    // notification itself with the service key and built its title from the visitor's own `name` and
+    // `governorate`, so a stranger could type a sentence that appeared as an alert title in the
+    // merchant's dashboard and was pushed to their phone. `notify_new_order` reads the name, the
+    // governorate and the total from the order row itself and truncates what it writes.
+    let alertId: string | null = null;
+    try {
+      const written = await sb.rpc("notify_new_order", {
+        p_ws: workspaceId,
+        p_title: "",
+        p_body: "",
+        p_order_no: null,
+        p_total: total,
       });
-      notified = !alert.error;
-      // The alert is written; now take it to the phone. A push service that is slow or down must
-      // never fail the order that caused it, so the outcome is reported, not thrown.
-      if (notified) {
+      if (!written.error && typeof written.data === "string") alertId = written.data;
+      else if (written.error) pushedState = "alert_failed";
+    } catch {
+      pushedState = "alert_failed";
+    }
+    notified = alertId !== null;
+    if (alertId) {
+      // What goes to the phone is read back from the row the function wrote, so the push says exactly
+      // what the dashboard says — one sentence, built in one place.
+      let title = "";
+      let body = "";
+      try {
+        const row = await sb.from("notifications").select("title,body").eq("id", alertId).maybeSingle();
+        const saved = row.data as { title?: string; body?: string } | null;
+        title = saved?.title ?? "";
+        body = saved?.body ?? "";
+      } catch {
+        title = "";
+      }
+      if (title) {
         try {
-          // The row was just written, so it is handed straight to the sender instead of being read
-          // back: a read straight after a write can land on a replica that has not seen it yet, and
-          // the alert would look delivered while nothing was attempted.
-          const pushed = await pushNote(workspaceId, { title: orderAlertTitle({ name, governorate, total, bundle }), body: orderAlertBody({ name, governorate, total, bundle }), event: "new_order" });
+          const pushed = await pushNote(workspaceId, { title, body, event: "new_order" });
           pushedState = pushed.sent > 0 ? "sent" : pushed.skipped ?? "none";
           pushedCounts = { considered: pushed.considered, sent: pushed.sent };
         } catch (error) {
