@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
+import { checkInvite } from "@/lib/team/invite-check";
 import { humanError } from "@/lib/ui/error-text";
 
 type Member = { user_id: string; email: string; role: string; joined_at: string };
@@ -50,19 +51,35 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
   }, [load]);
 
   async function invite() {
-    if (!workspaceId || !email.trim()) return;
-    setBusy(true);
+    if (!workspaceId) return;
     setError(null);
     setNote(null);
+    // The address is checked before a row exists: `abc` used to become «اتعملت دعوة لـ abc», a row nobody
+    // can accept, and her own address became an invitation to a seat she already had.
+    const { data: session } = await supabase().auth.getSession();
+    const check = checkInvite(email, {
+      selfEmail: session.session?.user.email ?? null,
+      members,
+      pending: invites,
+    });
+    if (!check.ok) {
+      setError(check.message);
+      return;
+    }
+    setBusy(true);
     try {
-      const { data: session } = await supabase().auth.getSession();
-      const { error: insertError } = await supabase().from("workspace_invites").insert({
-        workspace_id: workspaceId,
-        email: email.trim().toLowerCase(),
-        // The one role column the database has (`member_role`: owner · editor · viewer).
-        role: teamRole,
-        invited_by: session.session?.user.id ?? null,
-      });
+      // `.select("id")` because a write that returns no row did not happen: row-level security refuses by
+      // matching nothing and answering no error, so `if (!error)` was a save that reported success.
+      const { data: inserted, error: insertError } = await supabase()
+        .from("workspace_invites")
+        .insert({
+          workspace_id: workspaceId,
+          email: check.email,
+          // The one role column the database has (`member_role`: owner · editor · viewer).
+          role: teamRole,
+          invited_by: session.session?.user.id ?? null,
+        })
+        .select("id");
       if (insertError) {
         const duplicate = /duplicate key|unique/i.test(insertError.message);
         // A constraint name is not a sentence for a merchant. Each refusal that can happen here has a
@@ -75,7 +92,11 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         setError(message);
         return;
       }
-      setNote(`اتعملت دعوة لـ ${email.trim()}`);
+      if (!((inserted ?? []) as unknown[]).length) {
+        setError("الدعوة ماتعملتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية دعوة على المساحة دي، أو الإيميل مرفوض.");
+        return;
+      }
+      setNote(`اتعملت دعوة لـ ${check.email} — هتفضل في «دعوات معلّقة» لحد ما تقبل.`);
       setEmail("");
       await load();
     } finally {
@@ -135,7 +156,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       </div>
       <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
 
-      <h3 className="mt-4 mb-2 text-xs font-semibold">دعوات مفتوحة ({invites.length})</h3>
+      <h3 className="mt-4 mb-2 text-xs font-semibold">دعوات معلّقة ({invites.length})</h3>
       {invites.length === 0 ? (
         <p className="text-xs text-muted">مفيش دعوات مفتوحة.</p>
       ) : (
