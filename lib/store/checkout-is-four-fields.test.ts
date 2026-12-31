@@ -9,7 +9,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const cart = readFileSync(join(process.cwd(), "components/store/cart-client.tsx"), "utf8");
-const form = cart.slice(cart.indexOf('data-cart-details'), cart.indexOf('data-cart-confirm'));
+// The two markers are attributes, not prefixes: the confirm step now also carries `data-cart-confirm-lines`
+// (the basket lines above the totals), and a plain `indexOf("data-cart-confirm")` found that one first — the
+// slice came out empty and this file failed on a tree where the form was fine.
+const form = cart.slice(cart.search(/data-cart-details[\s>]/), cart.search(/data-cart-confirm[\s>]/));
 
 describe("خطوة الدفع", () => {
   it("أربع حقول: الاسم، الموبايل، المحافظة، العنوان", () => {
