@@ -254,6 +254,11 @@ export async function POST(request: Request) {
     amount = asked;
   }
 
+  // A database older than the line table still takes a return, on the order's own columns. The
+  // fallback is written to the log so a quantity cap that looks wrong later can be traced to it.
+  if (itemRows.error) {
+    console.warn("returns: order line table unreadable, falling back to the order's own columns", itemRows.error.message, { order: row.id });
+  }
   const sold = soldLines(
     (itemRows.error ? [] : (itemRows.data ?? [])) as Array<{ product_id: string | null; variant_id: string | null; qty: number }>,
     row,

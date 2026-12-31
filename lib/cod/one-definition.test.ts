@@ -22,6 +22,8 @@ const READERS = [
   "app/api/reports/reconciliation/route.ts",
   "app/api/reports/sales/route.ts",
   "app/dashboard/page.tsx",
+  "app/customers/page.tsx",
+  "app/customers/[phone]/page.tsx",
   "lib/cod/engine.ts",
 ];
 

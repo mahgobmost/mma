@@ -1,5 +1,6 @@
 // The order's life: the states, the moves that are allowed, and the ones that are refused by name.
 import { describe, expect, it } from "vitest";
+import { orderStateOf } from "../orders/parity";
 import {
   COD_STATUSES,
   STATUS_LABELS,
@@ -126,5 +127,22 @@ describe("the stamp a move writes", () => {
     expect(nextStatuses("delivered")).toEqual(["returned"]);
     expect(nextStatuses("canceled")).toEqual([]);
     expect(nextStatuses("مفيش")).toEqual([]);
+  });
+});
+
+// One state, one Arabic name, everywhere it is shown. This was two copies of the same eleven words:
+// the COD screen and the storefront's order page read `STATUS_LABELS`, the orders table reads
+// `lib/orders/parity.ts`, and nothing stopped one copy from being edited alone.
+describe("every order state has one Arabic name", () => {
+  it("names the eleven states the same way the orders table does", () => {
+    for (const status of COD_STATUSES) {
+      expect(STATUS_LABELS[status], status).toBe(orderStateOf(status).label);
+      expect(STATUS_LABELS[status], status).toMatch(/[\u0600-\u06FF]/);
+    }
+  });
+
+  it("has a name for every status, and no name for a status that does not exist", () => {
+    expect(Object.keys(STATUS_LABELS).sort()).toEqual([...COD_STATUSES].sort());
+    expect(Object.values(STATUS_LABELS).every((label) => label.trim().length > 0)).toBe(true);
   });
 });

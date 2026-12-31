@@ -10,6 +10,8 @@
 // - `returned` is the parcel coming back, whether it was refused at the door or returned later.
 //   A refusal is a return, not a cancellation: the shipping was already paid for.
 
+import { orderStateOf } from "../orders/parity";
+
 // The states are the ones the reference platform shows in its orders strip, in its order: an order
 // is under review, confirmed, being prepared, waiting for the courier, on its way, delivered, or it
 // ended as a cancellation, a return from shipping, a customer-requested return, a return in
@@ -29,19 +31,17 @@ export const COD_STATUSES = [
 ] as const;
 export type CodStatus = (typeof COD_STATUSES)[number];
 
-export const STATUS_LABELS: Record<CodStatus, string> = {
-  new: "تحت المراجعة",
-  confirmed: "تم التأكيد",
-  preparing: "قيد التجهيز للشحن",
-  awaiting_shipment: "بانتظار الشحن",
-  shipped: "قيد التوصيل",
-  delivered: "تم التوصيل",
-  cancelled: "تم إلغاء الطلب",
-  shipment_returned: "مرتجع من الشحن",
-  return_requested: "العميل طلب الإرجاع",
-  returning: "جاري الإرجاع",
-  returned: "تم الإرجاع",
-};
+/**
+ * What each state is called on screen — the desk's own words, from `lib/orders/parity.ts`.
+ *
+ * This was a second copy of the same eleven names, and a second copy is a name that drifts: the COD
+ * screen and the storefront's order page read from here, the orders table reads from there, and one
+ * edit to either would have made the same parcel «تم الإرجاع» on one screen and something else on
+ * the next. Derived, not copied.
+ */
+export const STATUS_LABELS = Object.fromEntries(
+  COD_STATUSES.map((key) => [key, orderStateOf(key).label]),
+) as Record<CodStatus, string>;
 
 /**
  * Where a move into this status is recorded on the order row. `new` is the state an order is born

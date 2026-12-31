@@ -13,6 +13,7 @@ import { Badge, Banner, Button, EmptyState, Input, Modal, PageHeader, Select } f
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
+import { isLostStatus } from "@/lib/cod/revenue";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 
@@ -38,9 +39,9 @@ type Customer = {
   lastOrderId: string;
 };
 
-// The order's own state words, from the one file that names them, so this screen and the orders
-// screen cannot disagree about what «cancelled» is called in Arabic.
-const CANCELLED = new Set(["cancelled", "canceled", "returned", "shipment_returned"]);
+// «ملغي» is the one definition in `lib/cod/revenue.ts`. This screen used to keep its own four-key
+// list, which was missing «ملغى» and every spelling the rows actually carry — a cancelled order was
+// counted as money spent on the customer list and as a loss everywhere else.
 
 function stateOf(raw: string): { label: string; key: string } {
   const state = orderStateOf(raw ?? "");
@@ -149,7 +150,7 @@ function CustomersPage() {
       if (!key) continue;
       const found = map.get(key);
       const total = Number.isFinite(order.total) ? Number(order.total) : 0;
-      const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
+      const cancelled = isLostStatus(order.status);
       if (!found) {
         map.set(key, {
           phone: key,

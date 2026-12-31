@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { arabicStamp, amountCell, orderStateOf, paymentStateOf } from "@/lib/orders/parity";
 import { toArabicDigits } from "@/lib/text/digits";
 import { normalizePhone } from "@/lib/orders/blocklist";
+import { collectedAmountOf, isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
 import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 
@@ -27,11 +28,11 @@ type OrderRow = {
   total: number | null;
   status: string;
   payment_status: string | null;
+  /** What the courier actually handed over, when it was written down. */
+  cod_collected?: number | null;
   created_at: string;
 };
 
-const DELIVERED = new Set(["delivered"]);
-const LOST = new Set(["cancelled", "canceled", "returned", "shipment_returned", "refused"]);
 
 export default function CustomerPage() {
   const params = useParams<{ phone: string }>();
@@ -52,7 +53,7 @@ export default function CustomerPage() {
       // with and without the leading zero.
       const read = await supabase()
         .from("landing_orders")
-        .select("id,order_no,name,phone,governorate,address,bundle,total,status,payment_status,created_at")
+        .select("id,order_no,name,phone,governorate,address,bundle,total,status,payment_status,cod_collected,created_at")
         .order("created_at", { ascending: false })
         .limit(500);
       if (read.error) {
@@ -71,11 +72,13 @@ export default function CustomerPage() {
     let open = 0;
     let collected = 0;
     for (const order of orders) {
-      const status = (order.status ?? "").toLowerCase();
-      if (DELIVERED.has(status)) delivered += 1;
-      else if (LOST.has(status)) lost += 1;
+      // The one definition of «اتسلّم» and «ملغي», from `lib/cod/revenue.ts`: the delivery rate on this
+      // card and the delivery rate on the reports are counting the same orders.
+      if (isCollectedStatus(order.status)) {
+        delivered += 1;
+        collected += collectedAmountOf({ status: order.status, total: order.total, collected: order.cod_collected ?? null }) ?? 0;
+      } else if (isLostStatus(order.status)) lost += 1;
       else open += 1;
-      if (DELIVERED.has(status) && Number.isFinite(order.total)) collected += Number(order.total);
     }
     const settled = delivered + lost;
     return { delivered, lost, open, collected, settled, rate: settled ? Math.round((delivered / settled) * 100) : null };
