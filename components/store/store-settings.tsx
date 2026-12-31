@@ -82,7 +82,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     // No published store is not a failure: there is nothing to hang a pixel on yet, and the rest of the
     // settings screen must still save.
     if (state === "none") return null;
-    if (state === "loading") return "إعدادات المتجر لسه بتتحمّل — جرّبي تاني بعد لحظة.";
+    if (state === "loading") return "إعدادات المتجر لسه بتتحمّل — جرّب تاني بعد لحظة.";
     // More than one shop and none chosen: refuse by name rather than write the pixel on whichever row came
     // back first. A pixel on the wrong shop is a number the merchant cannot trust.
     const pick = pickStore(stores, chosenId);
@@ -106,7 +106,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     if (gtmValue && !isValidGtm(gtmValue)) {
       return "حاوية تاج مانجر بتبدأ بحروف جي تي إم وشَرطة، وبعدها 5 إلى 8 حروف أو أرقام.";
     }
-    if (!isValidCurrency(currency)) return "اختاري عملة المتجر من القايمة.";
+    if (!isValidCurrency(currency)) return "اختار عملة المتجر من القايمة.";
     try {
       // One write, through the server: the route merges the two values into the row the database already
       // holds (`save_store_options`). The screen used to read the body, merge in the browser and write the
@@ -114,7 +114,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       // settings was gone. Nothing here trusts the reply: the sentence the merchant reads is the route's.
       const session = await supabase().auth.getSession();
       const token = session.data.session?.access_token ?? "";
-      if (!token) return "الجلسة انتهت — سجّلي دخول تاني وبعدها احفظي.";
+      if (!token) return "الجلسة انتهت — سجّل دخول تاني وبعدها احفظ.";
       const reply = await fetch("/api/store/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -126,14 +126,14 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       });
       const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; options?: Record<string, unknown> };
       if (!reply.ok || answer.ok !== true) {
-        return answer.message ?? "إعدادات المتجر ماتحفظتش — جرّبي تاني.";
+        return answer.message ?? "إعدادات المتجر ماتحفظتش — جرّب تاني.";
       }
       // What the database holds, not what was typed: the route reads the row back and answers with it.
       const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency }).options;
       setBody({ ...(body ?? {}), options: saved });
       return null;
     } catch (caught) {
-      return humanError(caught, "إعدادات المتجر ماتحفظتش — جرّبي تاني.");
+      return humanError(caught, "إعدادات المتجر ماتحفظتش — جرّب تاني.");
     }
   };
 
@@ -168,13 +168,13 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
                   setCurrency(DEFAULT_CURRENCY);
                 }
               }}
-              options={[{ value: "", label: "اختاري المتجر" }, ...stores.map((row) => ({ value: row.id, label: `/s/${row.slug}` }))]}
+              options={[{ value: "", label: "اختار المتجر" }, ...stores.map((row) => ({ value: row.id, label: `/s/${row.slug}` }))]}
               help="البيكسل بيتحفظ على المتجر المختار بس — كل متجر ممكن يكون له حساب إعلانات مختلف."
             />
           ) : null}
           {stores.length > 1 && !chosenId ? (
             <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
-              عندك {String(stores.length)} متاجر منشورة. اختاري واحد من القايمة فوق، والقيم اللي تحت هتبقى قيمه — والحفظ بيروح عليه لوحده.
+              عندك {String(stores.length)} متاجر منشورة. اختار واحد من القايمة فوق، والقيم اللي تحت هتبقى قيمه — والحفظ بيروح عليه لوحده.
             </p>
           ) : null}
           <Input label="بيكسل ميتا" value={meta} onChange={setMeta} placeholder="123456789012345" help="الرقم اللي في إعدادات الإعلانات في ميتا — 15 أو 16 رقم." />

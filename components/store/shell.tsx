@@ -29,7 +29,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
         { href: storePath(slug), label: "الرئيسية" },
-        { href: storePath(slug, "track"), label: "تتبّعي أوردرك" },
+        { href: storePath(slug, "track"), label: "تتبّع أوردرك" },
         { href: storePath(slug, "orders"), label: "أوردراتي" },
       ];
   const help = [

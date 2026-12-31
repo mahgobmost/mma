@@ -79,7 +79,7 @@ export default function StoreHeaderBar({
     : [
     { href: storePath(slug), label: "الرئيسية" },
     ...collections.slice(0, 3).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
-    { href: storePath(slug, "track"), label: "تتبّعي الأوردر" },
+    { href: storePath(slug, "track"), label: "تتبّع الأوردر" },
     { href: storePath(slug, "pages/about"), label: "عن المتجر" },
     { href: storePath(slug, "pages/faq"), label: "أسئلة شائعة" },
     ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
