@@ -10,8 +10,9 @@
 // deleted — its page and its old orders still have to say what it was.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import VariantsEditor from "./variants-editor";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { supabase } from "@/lib/supabase";
@@ -45,6 +46,26 @@ const asForm = (row: Row): FormProduct => ({
 });
 
 export default function ProductsPage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  // The filter lives in the URL: a merchant who filtered to «بلا سعر» can send that link to whoever
+  // fills the prices, and a refresh does not silently drop the filter.
+  const query = params.get("q") ?? "";
+  const status = params.get("status") ?? "";
+  const min = params.get("min") ?? "";
+  const max = params.get("max") ?? "";
+  const collection = params.get("collection") ?? "";
+  const filtered = Boolean(query || status || min || max || collection);
+
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value.trim()) next.set(key, value.trim());
+    else next.delete(key);
+    const search = next.toString();
+    router.replace(search ? `/products/?${search}` : "/products/", { scroll: false });
+  };
+  const clearFilters = () => router.replace("/products/", { scroll: false });
+
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -57,11 +78,18 @@ export default function ProductsPage() {
   const [rowBusy, setRowBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const read = await supabase()
+    // The filter is a query, not a filter over the page: a shop with 400 products would otherwise
+    // search only the first 60 it happened to load.
+    let request = supabase()
       .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images")
-      .order("name")
-      .limit(60);
+      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images");
+    if (query.trim()) request = request.ilike("name", `%${query.trim()}%`);
+    if (status === "active") request = request.eq("active", true);
+    if (status === "inactive") request = request.eq("active", false);
+    if (collection) request = request.eq("collection", collection);
+    if (min.trim() && Number.isFinite(Number(min))) request = request.gte("price", Number(min));
+    if (max.trim() && Number.isFinite(Number(max))) request = request.lte("price", Number(max));
+    const read = await request.order("name").limit(200);
     if (read.error) {
       setError(humanError(read.error));
       setState("error");
@@ -69,7 +97,7 @@ export default function ProductsPage() {
     }
     setRows((read.data ?? []) as Row[]);
     setState("ready");
-  }, []);
+  }, [query, status, min, max, collection]);
 
   useEffect(() => {
     void load();
@@ -167,6 +195,31 @@ export default function ProductsPage() {
           {state === "ready" ? <Badge tone="info">{collections.length ? `${collections.length} مجموعة` : "مفيش مجموعات لسه"}</Badge> : null}
         </div>
 
+        <Card title="فلتر" description="الفلتر محفوظ في اللينك — انسخي العنوان وابعته لحد تاني، أو ارجعي ليه بعد التحديث.">
+          <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", alignItems: "end" }}>
+            <Input label="بحث بالاسم" value={query} onChange={(next) => setParam("q", next)} placeholder="اسم المنتج" />
+            <Select
+              label="الحالة"
+              value={status}
+              onChange={(next) => setParam("status", next)}
+              options={[
+                { value: "", label: "الكل" },
+                { value: "active", label: "معروض في المتجر" },
+                { value: "inactive", label: "مخفي" },
+              ]}
+            />
+            <Input label="أقل سعر" value={min} onChange={(next) => setParam("min", next)} placeholder="0" inputMode="numeric" />
+            <Input label="أعلى سعر" value={max} onChange={(next) => setParam("max", next)} placeholder="بلا حد" inputMode="numeric" />
+            <Select
+              label="المجموعة"
+              value={collection}
+              onChange={(next) => setParam("collection", next)}
+              options={[{ value: "", label: "الكل" }, ...collections.map((name) => ({ value: name, label: name }))]}
+            />
+            <Button kind="secondary" onClick={clearFilters} disabled={!filtered}>امسحي الفلتر</Button>
+          </div>
+        </Card>
+
         {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
         {note ? <Banner tone={note.includes("مااتحفظ") || note.includes("فشل") ? "error" : "success"} onClose={() => setNote(null)}>{note}</Banner> : null}
 
@@ -180,7 +233,18 @@ export default function ProductsPage() {
           </Card>
         ) : null}
 
-        {state === "ready" && !rows.length ? (
+        {state === "ready" && !rows.length && filtered ? (
+          <Card>
+            <EmptyState
+              art="products"
+              title="مفيش منتج بالفلتر ده"
+              description="مفيش منتج مطابق للاسم أو الحالة أو السعر اللي اخترتيه. امسحي الفلتر تشوفي كل المنتجات."
+              action={<Button size="sm" onClick={clearFilters}>امسحي الفلتر</Button>}
+            />
+          </Card>
+        ) : null}
+
+        {state === "ready" && !rows.length && !filtered ? (
           <Card>
             <EmptyState
               art="products"

@@ -37,7 +37,7 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
+  "/bi": ["/bi", "/tracking", "/kpi", "/ceo", "/experiments", "/report"],
   "/settings": ["/settings", "/team", "/security", "/taxes", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
@@ -186,7 +186,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "Discounts",
-    items: [{ href: "/coupons", label: "Discounts" }],
+    items: [
+      { href: "/coupons", label: "Discounts" },
+      { href: "/coupons", label: "Offers & bundles" },
+    ],
   },
   {
     title: "Marketing",
@@ -201,6 +204,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/report", label: "Reports" },
       { href: "/bi", label: "Live view" },
+      { href: "/tracking", label: "Ad tracking" },
       { href: "/kpi", label: "KPIs" },
       { href: "/ceo", label: "Owner view" },
       { href: "/experiments", label: "Experiments" },
@@ -237,7 +241,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/graph", label: "Brand graph" },
       { href: "/shipping", label: "Shipping companies" },
       { href: "/taxes", label: "Taxes" },
-      { href: "/team", label: "Team" },
+      { href: "/team", label: "Staff accounts" },
       { href: "/security", label: "Security" },
       { href: "/notifications", label: "Notifications" },
       { href: "/org", label: "Organization" },

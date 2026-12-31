@@ -8,10 +8,11 @@
 //
 // The lines are ids and quantities, never prices. What the cart is worth is priced here from the
 // product rows, so a number on this screen is the shop's price and not the browser's.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { waNumber } from "@/lib/store/whatsapp";
 import { toArabicDigits } from "@/lib/text/digits";
@@ -45,18 +46,36 @@ function ago(iso: string): string {
 }
 
 export default function CartsPage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  // The filter is in the URL, so «السلال اللي ليها رقم» is a link the merchant can keep or send.
+  const query = params.get("q") ?? "";
+  const only = params.get("only") ?? "";
+  const days = params.get("days") ?? "";
+  const filtered = Boolean(query || only || days);
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value.trim()) next.set(key, value.trim());
+    else next.delete(key);
+    const search = next.toString();
+    router.replace(search ? `/carts/?${search}` : "/carts/", { scroll: false });
+  };
+
   const [carts, setCarts] = useState<Cart[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
-  const [onlyReachable, setOnlyReachable] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     void (async () => {
-      const read = await supabase()
-        .from("store_carts")
-        .select("id,token,phone,lines,last_seen_at,recovered_order_id")
-        .order("last_seen_at", { ascending: false })
-        .limit(60);
+      // Filtered in the query, not on the page: a busy shop has more than the sixty carts that fit.
+      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id");
+      if (query.trim()) request = request.ilike("phone", `%${query.trim()}%`);
+      if (only === "reachable") request = request.not("phone", "is", null).is("recovered_order_id", null);
+      if (only === "recovered") request = request.not("recovered_order_id", "is", null);
+      if (only === "lost") request = request.is("phone", null);
+      const since = Number(days);
+      if (days.trim() && Number.isFinite(since) && since > 0) request = request.gte("last_seen_at", new Date(Date.now() - since * 86400000).toISOString());
+      const read = await request.order("last_seen_at", { ascending: false }).limit(200);
       if (read.error) {
         setError(humanError(read.error));
         setState("error");
@@ -85,9 +104,13 @@ export default function CartsPage() {
       // One more render with the names in place.
       setCarts([...rows]);
     })();
-  }, []);
+  }, [query, only, days]);
 
-  const shown = useMemo(() => (onlyReachable ? carts.filter((cart) => cart.phone) : carts), [carts, onlyReachable]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const shown = carts;
   const reachable = carts.filter((cart) => cart.phone && !cart.recovered_order_id).length;
   const recovered = carts.filter((cart) => cart.recovered_order_id).length;
 
@@ -99,8 +122,8 @@ export default function CartsPage() {
         description="السلال اللي اتفتحت واتقفلت من غير أوردر: إيه اللي كان فيها، وآخر مرة صاحبتها كانت بتتفرج."
         actions={
           <div className="w-full sm:w-auto">
-            <Button kind={onlyReachable ? "primary" : "secondary"} size="sm" full onClick={() => setOnlyReachable((value) => !value)}>
-              {onlyReachable ? "اعرضي كل السلال" : `اللي ليها رقم (${toArabicDigits(String(reachable))})`}
+            <Button kind={only === "reachable" ? "primary" : "secondary"} size="sm" full onClick={() => setParam("only", only === "reachable" ? "" : "reachable")}>
+              {only === "reachable" ? "اعرضي كل السلال" : `اللي ليها رقم (${toArabicDigits(String(reachable))})`}
             </Button>
           </div>
         }
@@ -112,6 +135,35 @@ export default function CartsPage() {
           {state === "ready" ? <Badge tone={reachable ? "info" : "neutral"}>{toArabicDigits(String(reachable))} ليها رقم</Badge> : null}
           {state === "ready" && recovered ? <Badge tone="success">{toArabicDigits(String(recovered))} رجعت أوردر</Badge> : null}
         </div>
+
+        <Card title="فلتر" description="الفلتر محفوظ في اللينك — انسخي العنوان وابعته، أو ارجعي ليه بعد التحديث.">
+          <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", alignItems: "end" }}>
+            <Input label="رقم الموبايل" value={query} onChange={(next) => setParam("q", next)} placeholder="01…" inputMode="tel" />
+            <Select
+              label="نوع السلة"
+              value={only}
+              onChange={(next) => setParam("only", next)}
+              options={[
+                { value: "", label: "الكل" },
+                { value: "reachable", label: "ليها رقم ولسه متروكة" },
+                { value: "lost", label: "من غير رقم" },
+                { value: "recovered", label: "رجعت أوردر" },
+              ]}
+            />
+            <Select
+              label="آخر زيارة"
+              value={days}
+              onChange={(next) => setParam("days", next)}
+              options={[
+                { value: "", label: "كل الوقت" },
+                { value: "1", label: "آخر ٢٤ ساعة" },
+                { value: "7", label: "آخر ٧ أيام" },
+                { value: "30", label: "آخر ٣٠ يوم" },
+              ]}
+            />
+            <Button kind="secondary" onClick={() => router.replace("/carts/", { scroll: false })} disabled={!filtered}>امسحي الفلتر</Button>
+          </div>
+        </Card>
 
         {state === "error" ? <Banner tone="error" title="قراية السلال فشلت">{error}</Banner> : null}
 
@@ -129,10 +181,10 @@ export default function CartsPage() {
           <Card>
             <EmptyState
               art="orders"
-              title={onlyReachable ? "مفيش سلة ليها رقم" : "مفيش سلال متروكة"}
+              title={filtered ? "مفيش سلة بالفلتر ده" : "مفيش سلال متروكة"}
               description={
-                onlyReachable
-                  ? "السلال اللي لسه من غير رقم مابتتقدرش تتكلم. أول ما عميلة تكتب رقمها في صفحة الطلب، السلة بتظهر هنا بالرقم."
+                filtered
+                  ? "مفيش سلة مطابقة للفلتر. امسحي الفلتر تشوفي كل السلال."
                   : "السلة بتتسجل أول ما عميلة تضيف حاجة وتفتح السلة. لو لسه مفيش حاجة، يبقى محدش بدأ أوردر وسبه."
               }
               action={<Link href="/orders" prefetch={false} style={{ textDecoration: "none" }}><Button size="sm" kind="secondary">افتحي الأوردرات</Button></Link>}
