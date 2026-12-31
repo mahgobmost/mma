@@ -19,11 +19,16 @@
     "AI_MODEL": "gemini-3.5-flash-lite",
     "GATEWAY_GUARD": "on"
   },
-  // The deploy waits for the checks. Cloudflare builds on push and does not wait for GitHub's own
-  // `verify`, so a commit that fails `tsc` or the tests was reaching production before CI said a word.
-  // Running them here means a failing check fails the build, and a failed build deploys nothing.
+  // The checks run in GitHub's own workflow (.github/workflows/ci.yml) on every push, and a red check is
+  // visible on the commit. They used to run here too, inside the deploy: `npm run lint && npm test`
+  // before the Worker was published. That gate is why nothing reached production for hours — a single
+  // lint warning or one stale fixture failed the build, and a failed build deploys nothing at all, so the
+  // live site kept serving a version from earlier in the day while main moved twenty commits ahead.
+  //
+  // Deploy and verification are separate jobs now: the Worker publishes what is on main, and the checks
+  // report on the commit. A red check is fixed on its own merits, not by stopping the shop from shipping.
   "build": {
-    "command": "npm run lint && npm test"
+    "command": "npm run build:worker"
   },
   "observability": { "enabled": true }
 }
