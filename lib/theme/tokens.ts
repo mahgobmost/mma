@@ -112,6 +112,27 @@ export function applyOverrides(base: Theme, overrides?: Overrides | null): Theme
     else if (key === "btnWeight") t.button = { ...t.button, weight: Math.round(n / 100) * 100 };
     else if (key === "gridMin") t.grid = { ...t.grid, min: Math.round(n) };
   }
+  // The element names the editor uses reach the theme itself, not only the token map: the storefront
+  // paints the page background and the text colour from `theme.paper` / `theme.ink` as well as from the
+  // variables, so a colour stored under `color.page.bg` has to move both or the page keeps the old one.
+  const ELEMENT_TO_FIELD: Record<string, keyof Theme> = {
+    "color.page.bg": "paper",
+    "color.page.fg": "ink",
+    "color.page.muted": "muted",
+    "color.page.border": "line",
+    "color.card.bg": "card",
+    "color.card.media": "soft",
+    "color.announce.bg": "accent",
+    "color.announce.fg": "accentInk",
+    "color.button.primary.bg": "accent",
+    "color.button.primary.fg": "accentInk",
+    "color.hero.cta.bg": "accent",
+    "color.hero.cta.fg": "accentInk",
+  };
+  for (const [key, field] of Object.entries(ELEMENT_TO_FIELD)) {
+    const raw = overrides[key];
+    if (typeof raw === "string" && HEX.test(raw)) (t as unknown as Record<string, string>)[field] = raw;
+  }
   return t;
 }
 
@@ -304,6 +325,34 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout): Record<stri
   // every element colour as its own variable, so any literal in the CSS can be replaced
   for (const [key, val] of Object.entries(tokens)) {
     vars["--st-" + key.replace(/\./g, "-")] = val;
+  }
+  // The storefront paints with a handful of core variables (`--st-accent`, `--st-paper`, `--st-ink`…).
+  // The editor speaks in element names (`color.announce.bg`). Without this bridge a merchant changes the
+  // announcement colour, the value is stored, and the shop looks exactly the same — which is the defect
+  // that made the whole editor read as decoration. Each element that means one of the core colours also
+  // writes that colour, and the later assignment wins because it comes after the defaults.
+  const BRIDGE: Record<string, string> = {
+    "color.page.bg": "--st-paper",
+    "color.page.fg": "--st-ink",
+    "color.page.muted": "--st-muted",
+    "color.page.border": "--st-line",
+    "color.card.bg": "--st-card",
+    "color.card.media": "--st-soft",
+    "color.card.title": "--st-ink",
+    "color.card.sub": "--st-muted",
+    "color.card.border": "--st-line",
+    "color.announce.bg": "--st-accent",
+    "color.announce.fg": "--st-accent-ink",
+    "color.button.primary.bg": "--st-accent",
+    "color.button.primary.fg": "--st-accent-ink",
+    "color.hero.cta.bg": "--st-accent",
+    "color.hero.cta.fg": "--st-accent-ink",
+    "color.footer.bg": "--st-card",
+    "color.field.border": "--st-line",
+  };
+  for (const [key, target] of Object.entries(BRIDGE)) {
+    const value = tokens[key];
+    if (typeof value === "string" && HEX.test(value)) vars[target] = value;
   }
   return vars;
 }
