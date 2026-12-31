@@ -127,6 +127,38 @@ function AgentsPage() {
     else void load();
   };
 
+  /**
+   * Removing an agent from the library. A builtin is the product's own pipeline — deleting it would take a
+   * stage out of the chain everyone runs — so it is refused by name and the copy is the way to have your own.
+   * A copy has versions and stage calls pointing at it, so the row is marked, not dropped: the history that
+   * explains yesterday's output stays readable.
+   */
+  const remove = async (agent: AgentLike) => {
+    if (!canEdit(agent)) {
+      setNote("الوكيل ده مدمج في المنتج — مش بيتمسح. اعمل نسخة وعدّل فيها، وامسح النسخة لو مش محتاجها.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    // Read back, and only over a row that is still live: a refused write answers with no rows and no error,
+    // and «اتشال» over an agent that is still in the list is the screen lying about the database.
+    const write = await supabase()
+      .from("agent_definitions")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", agent.id)
+      .is("deleted_at", null)
+      .select("id");
+    setBusy(false);
+    if (write.error) setError(humanWriteError(write.error));
+    else if (!((write.data ?? []) as unknown[]).length) {
+      setError("الوكيل متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. حدّث الصفحة وجرّب تاني.");
+    } else {
+      setNote(`اتشال «${agent.name}» من المكتبة — نسخه وسجل نداءاته زي ما هما.`);
+      void load();
+    }
+  };
+
   const builtinCount = agents.filter((agent) => agent.is_builtin).length;
 
   return (
@@ -231,7 +263,27 @@ function AgentsPage() {
                     label: "",
                     align: "end",
                     render: (row) => (
-                      <Button kind="secondary" size="sm" disabled={busy} onClick={() => void clone(row as unknown as AgentLike)}>نسخة</Button>
+                      <span style={{ display: "inline-flex", gap: 6, justifyContent: "flex-end" }}>
+                        <Button kind="secondary" size="sm" disabled={busy} onClick={() => void clone(row as unknown as AgentLike)}>نسخة</Button>
+                        {/* A builtin keeps its button and its sentence: a control that disappears reads as a
+                            screen that forgot, and a disabled one with no words reads as broken. */}
+                        <Button
+                          kind="tertiary"
+                          size="sm"
+                          disabled={busy}
+                          title={canEdit(row as unknown as AgentLike) ? undefined : "وكيل مدمج — اعمل نسخة وامسح النسخة"}
+                          onClick={() => {
+                            if (!canEdit(row as unknown as AgentLike)) {
+                              void remove(row as unknown as AgentLike);
+                              return;
+                            }
+                            if (!window.confirm(`«${row.name}» هيتشال من المكتبة. نسخه وسجل نداءاته بيفضلوا في القاعدة. تأكد؟`)) return;
+                            void remove(row as unknown as AgentLike);
+                          }}
+                        >
+                          امسح
+                        </Button>
+                      </span>
                     ),
                   },
                 ]}
