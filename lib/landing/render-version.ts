@@ -13,10 +13,14 @@
 // A page stamped with an older version is what the «أعد نشر» button is for, so this number is the switch
 // that makes it appear. Raise it in the same commit as the template change it belongs to — never on its
 // own, and never without the reason written here: the next person has to know what they are reprinting.
+// Bumped from 2026-12-31.3: the page now carries the shop's type scale and frame tokens (one scale for
+// every theme: sizes, weights, line heights, radii, the card shadow and its hover), and the merchant's own
+// face is loaded next to the self-hosted pair. A page already out prints the old sizes and the old frames,
+// so it goes on the republish list.
 // Bumped from 2026-12-31.2: the struck price and its «خصم» badge now print only when the merchant turned
 // the control on and stated a price higher than what she charges. A page already out carries the badge
 // its old template computed, and this bump is what puts it on the republish list.
-export const RENDER_VERSION = "2026-12-31.3";
+export const RENDER_VERSION = "2026-12-31.4";
 
 /** True when the page was built by an older template than this one. A page with no stamp is old. */
 export function isStaleRender(body: unknown): boolean {

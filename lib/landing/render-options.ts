@@ -12,6 +12,7 @@ import { pickUpsell, type StoreProduct } from "./store-products";
 import { TYPE_ELEMENTS } from "./schema";
 import { THEME_CSS } from "./theme";
 import { cssForElementStyles, type ElementStyles } from "./element-styles";
+import { designTokensCss, fontFacesCss } from "../store/design-tokens";
 import { customCssBlock } from "./custom-code";
 import { toIsoDate } from "./datetime";
 export { THEME_CSS };
@@ -957,8 +958,10 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?${font.href}&display=swap">
 <link href="https://fonts.googleapis.com/css2?${font.href}&display=swap" rel="stylesheet">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/plex-arabic-arabic-400.woff2" crossorigin>
 <meta name="description" content="${esc(subhead || facts.name)}">
 <style>
+${fontFacesCss()}
 :root{--bg:${palette.bg};--ink:${palette.ink};--accent:${palette.accent};--badge:${palette.badge};${skin.vars}${colorVars}--btn:${BTN_HEIGHT[o.buttonSize]};--btnr:${BTN_RADIUS[o.buttonRadius]};--radius:${o.radius ?? 12}px}
 *{box-sizing:border-box}body{margin:0;overflow-wrap:break-word;word-break:normal;hyphens:none;font-family:${font.family},system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;font-size:${o.fontSize ?? 16}px}
 img{max-width:100%;height:auto}
@@ -1316,7 +1319,7 @@ ${typeCss}
 .demobadge{position:relative;z-index:3;background:transparent;color:var(--demobadgeInk);font-size:11px;font-weight:600;text-align:center;padding:6px 10px;letter-spacing:.2px}
 ${cssForElementStyles(o.elementStyles ?? {})}
 ${customCssBlock(o.customCss, o.sectionCss)}
-</style>
+${designTokensCss(font.family)}</style>
 ${metaId(o.metaPixelId) ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${esc(metaId(o.metaPixelId))}');fbq('track','PageView');</script>` : ""}
 ${tiktokId(o.tiktokPixelId) ? `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${esc(tiktokId(o.tiktokPixelId))}');ttq.page();}(window,document,'ttq');</script>` : ""}
 ${ga4Id(o.ga4Id) ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(ga4Id(o.ga4Id))}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(ga4Id(o.ga4Id))}');</script>` : ""}

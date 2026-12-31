@@ -57,6 +57,8 @@ const TEMPLATES: Array<{ version: string; fingerprint: string }> = [
   { version: "2026-12-31.2", fingerprint: "ce2cb806511c746c" },
   // The struck price and its badge ship off, and print only on a stated price that is really higher.
   { version: "2026-12-31.3", fingerprint: "324f757c8516ade8" },
+  // The shop's type scale and frames, from one set of tokens for every theme.
+  { version: "2026-12-31.4", fingerprint: "1cc2ceb16485db4e" },
 ];
 
 function hash(html: string): string {

@@ -14,6 +14,13 @@ import { RENDER_VERSION, isStaleRender } from "./render-version";
 const source = readFileSync(join(process.cwd(), "app/pages/page.tsx"), "utf8");
 const version = readFileSync(join(process.cwd(), "lib/landing/render-version.ts"), "utf8");
 
+/** `YYYY-MM-DD.N` as one comparable number, so "newer" survives the tenth bump on a day. */
+function stamp(version: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(version);
+  if (!match) throw new Error(`ختم مش بصيغة تاريخ: ${version}`);
+  return Number(`${match[1]}${match[2]}${match[3]}`) * 1000 + Number(match[4]);
+}
+
 describe("ختم بناء الصفحة", () => {
   it("صفحة مختومة بالنسخة اللي قبل الرفع بقت قديمة", () => {
     expect(isStaleRender({ render_version: "2026-12-31.1" })).toBe(true);
@@ -31,13 +38,19 @@ describe("ختم بناء الصفحة", () => {
 
   it("النسخة اترفعت عن اللي كانت، والسبب مكتوب جنبها", () => {
     expect(RENDER_VERSION).not.toBe("2026-12-31.1");
-    expect(RENDER_VERSION).toBe("2026-12-31.3");
+    // The exact current number belongs to the fingerprint test, which ties it to the HTML the template
+    // really produces. Pinning it here too meant every honest bump broke two unrelated tests, which
+    // teaches the next person to edit the test instead of raising the stamp. What matters here is that
+    // the stamp only ever moves forward.
+    expect(stamp(RENDER_VERSION)).toBeGreaterThanOrEqual(stamp("2026-12-31.3"));
     // The reason travels with the number: the next person has to know what they are reprinting.
     expect(version).toContain("landing-pixel-currency");
     expect(version).toContain("currency");
     // And the reason for this bump: the struck price and its badge stopped printing on their own, so a
     // page already out has to come back through «أعد نشر».
     expect(version).toContain("struck price");
+    // And for this bump: the shop's type scale and frames reach the pages already out.
+    expect(version).toContain("type scale");
   });
 
   it("شاشة الصفحات بتحسب القديم بالختم في الزرار الجماعي والفردي", () => {

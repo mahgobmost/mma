@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_OPTIONS, renderLanding } from "@/lib/landing/render-options";
 import { schemaDefaults } from "@/lib/landing/schema";
+import { RENDER_VERSION, isStaleRender } from "@/lib/landing/render-version";
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
@@ -46,6 +47,10 @@ describe("the struck price and its badge", () => {
   });
 
   it("a template change reaches pages already out", () => {
-    expect(read("lib/landing/render-version.ts")).toContain('"2026-12-31.3"');
+    // The stamp is what draws «أعد نشر». A page built before this fix has to read as stale, and a page
+    // built by this build must not — that is the contract. Pinning the literal number here tested
+    // nothing about republishing and broke on every honest bump.
+    expect(isStaleRender({ render_version: "2026-12-31.2" })).toBe(true);
+    expect(isStaleRender({ render_version: RENDER_VERSION })).toBe(false);
   });
 });
