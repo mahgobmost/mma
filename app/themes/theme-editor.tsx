@@ -161,11 +161,17 @@ export default function ThemeEditor(p: Props) {
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{dirty ? `${dirty} تعديل` : "مفيش تعديلات"}</span>
         <span style={{ flex: 1 }} />
         <button type="button" onClick={() => void p.onUndo()} disabled={p.saving} style={btn}>↶ تراجع</button>
-        <button type="button" onClick={() => void p.onSave()} disabled={p.saving} style={btn}>حفظ المسودة</button>
+        {/* This button saves the customisation on the store row. It does not publish: publishing is the
+            «انشر» button in /pages, and that is the one that writes the finished HTML a visitor gets. It was
+            called «نشر», and a merchant who pressed it believed her shop was live while the address still
+            answered 404 — a name that lies is worse than a missing button. */}
         <button type="button" onClick={() => void p.onPublish()} disabled={p.saving}
-          style={{ ...btn, border: 0, background: "var(--accent-primary, #00674d)", color: "#fff", fontWeight: 700 }}>نشر</button>
+          style={{ ...btn, border: 0, background: "var(--accent-primary, #00674d)", color: "#fff", fontWeight: 700 }}>حفظ التخصيص</button>
         {p.previewUrl ? <a href={p.previewUrl} target="_blank" rel="noopener" style={{ ...btn, textDecoration: "none" }}>معاينة ↗</a> : null}
       </div>
+      <p style={{ margin: 0, fontSize: 11, color: "var(--text-muted)" }}>
+        «حفظ التخصيص» بيحفظ الشكل على المتجر. اللي بيطلّع الصفحة للناس هو «انشر» في صفحة «الصفحات» — وده اللي بيكتب الصفحة النهائية اللي الزائر بيشوفها.
+      </p>
 
       {p.error ? <div role="alert" style={{ background: "#fdecea", color: "#b42318", padding: "10px 12px", borderRadius: 8, fontSize: 13 }}>{p.error}</div> : null}
 
@@ -179,7 +185,7 @@ export default function ThemeEditor(p: Props) {
 
       <p style={{ margin: 0, fontSize: 11, color: "var(--text-muted)" }}>
         {p.schema.length} حقل في {groups.length} مجموعة. القيمة اللي تكتبها بتتحفظ زي ما هي؛
-        واللي مش صالح بيتجاهل أو بيتظبط وقت العرض — التحذير بيظهر تحت الحقل قبل النشر.
+        واللي مش صالح بيتجاهل أو بيتظبط وقت العرض — التحذير بيظهر تحت الحقل قبل الحفظ.
       </p>
 
       <style>{`
