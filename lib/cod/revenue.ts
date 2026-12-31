@@ -13,6 +13,7 @@
 // screen reads this file.
 
 import { normalizeOrderState, normalizePaymentState } from "../orders/parity";
+import { roundMoney } from "../money/round";
 
 /** What each number is called on screen. Two names for two different sums, never one for both. */
 export const REVENUE_LABELS = {
@@ -252,13 +253,13 @@ export function refundedSum(rows: RefundRow[]): RefundSum {
       unmeasured += 1;
     }
   }
-  return { value: Math.round(value * 100) / 100, count, unmeasured };
+  return { value: roundMoney(value), count, unmeasured };
 }
 
 /** Collected money less what was paid back. Null stays null: a sum of nothing is not a net of zero. */
 export function netOfRefunds(collected: number | null, refunded: number): number | null {
   if (collected === null || !Number.isFinite(collected)) return null;
-  return Math.round((collected - refunded) * 100) / 100;
+  return roundMoney(collected - refunded);
 }
 
 export type NetCollected = {

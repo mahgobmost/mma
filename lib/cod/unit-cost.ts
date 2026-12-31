@@ -10,6 +10,8 @@
 // product with no cost — keeps the average, and the report says how many orders were charged that way
 // instead of presenting the average as their own cost.
 
+import { roundMoney } from "../money/round";
+
 export type UnitLine = {
   order_id: string;
   /** The product name as the line wrote it. */
@@ -80,7 +82,7 @@ export function orderUnitCosts(lines: UnitLine[], products: Array<Record<string,
   for (const orderId of seen) {
     const total = totals.get(orderId);
     if (broken.has(orderId) || total === undefined) unpriced += 1;
-    else byOrder.set(orderId, Math.round(total * 100) / 100);
+    else byOrder.set(orderId, roundMoney(total));
   }
   return { byOrder, unpriced };
 }

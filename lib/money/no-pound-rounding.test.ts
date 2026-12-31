@@ -52,3 +52,13 @@ describe("الفلوس بتتقرب لقرش", () => {
     expect(ALLOWED.filter((entry) => !entry.why.trim())).toEqual([]);
   });
 });
+
+describe("العرض مابيخسرش القروش", () => {
+  it("الفورماتير اللي شاشات الأوردر بتستعمله بيطبع القروش", () => {
+    // `maximumFractionDigits: 0` printed 620.83 as 621 on every order screen: the row stores piastres,
+    // and the merchant compares that number against the invoice and the drawer.
+    const source = readFileSync(join(root, "lib/orders/parity.ts"), "utf8");
+    expect(source).toContain("maximumFractionDigits: 2");
+    expect(source).not.toContain("maximumFractionDigits: 0");
+  });
+});

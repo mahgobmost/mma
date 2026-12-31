@@ -188,7 +188,10 @@ export function tabCounts(rows: (OrderLike & { risk?: Risk })[]): Record<string,
 
 // --- formatting ----------------------------------------------------------------------------------
 
-const AMOUNT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+// Two decimals, because the order row carries piastres: `numeric(12,2)` stores 620.83, and a formatter
+// that prints 621 shows the merchant a total that does not match the invoice, the drawer or the bank.
+// Trailing zeros are still dropped, so 699 reads 699.
+const AMOUNT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 /** The reference prints the figure and the currency beside it: `699 ج.م`, `4,786 ج.م`. */
 export function formatAmount(value: number | null | undefined, currency = "ج.م"): string {
