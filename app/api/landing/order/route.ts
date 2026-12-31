@@ -173,16 +173,20 @@ export async function POST(request: Request) {
     if (!coupon) {
       return NextResponse.json({ ok: false, code: "coupon_not_found", message: "الكود ده مش موجود على المتجر." }, { status: 422 });
     }
-    const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
+    // A count, not rows: a row read stops at a thousand without saying so, and a customer past that
+    // point was invisible to the per-customer limit.
+    const used = await sb
+      .from("coupon_redemptions")
+      .select("id", { count: "exact", head: true })
+      .eq("coupon_id", coupon.id)
+      .eq("phone", phone || "");
     if (used.error) {
       return NextResponse.json(
         { ok: false, code: "coupon_read_failed", message: "مقدرناش نتأكد من الكود دلوقتي — جرّب تاني أو كمّل من غير كود." },
         { status: 400 },
       );
     }
-    const usedByPhone = phone
-      ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length
-      : 0;
+    const usedByPhone = phone ? (used.count ?? 0) : 0;
     const check = couponCheck(coupon, { goods: money.unit * quantity, shipping: money.shipping, now: new Date(), usedByPhone });
     if (!check.ok) {
       return NextResponse.json({ ok: false, code: "coupon_refused", message: check.message }, { status: 422 });

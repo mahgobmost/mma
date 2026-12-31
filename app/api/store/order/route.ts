@@ -144,11 +144,15 @@ export async function POST(request: Request) {
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = (found.data as CouponRow | null) ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
-    const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
+    // A count, not rows: a row read stops at a thousand without saying so, and a customer past that
+    // point was invisible to the per-customer limit.
+    const used = await sb
+      .from("coupon_redemptions")
+      .select("id", { count: "exact", head: true })
+      .eq("coupon_id", coupon.id)
+      .eq("phone", phone || "");
     if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
-    const usedByPhone = phone
-      ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length
-      : 0;
+    const usedByPhone = phone ? (used.count ?? 0) : 0;
     const check = couponCheck(coupon, { goods: money.unit * Math.floor(quantity), shipping: money.shipping, now: new Date(), usedByPhone });
     if (!check.ok) return fail(422, "coupon_refused", check.message);
     discount = check.discount;

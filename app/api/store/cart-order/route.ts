@@ -133,9 +133,16 @@ export async function POST(request: Request) {
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = (found.data as CouponRow | null) ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
-    const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
+    // How many times this customer already used the code — asked as a count, not as rows. PostgREST
+    // answers a row read with the first thousand rows and no warning, so a customer past the first
+    // thousand redemptions was invisible and the per-customer limit passed them again.
+    const used = await sb
+      .from("coupon_redemptions")
+      .select("id", { count: "exact", head: true })
+      .eq("coupon_id", coupon.id)
+      .eq("phone", phone || "");
     if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
-    const usedByPhone = phone ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length : 0;
+    const usedByPhone = phone ? (used.count ?? 0) : 0;
     const check = couponCheck(coupon, { goods: pricing.goods, shipping, now: new Date(), usedByPhone });
     if (!check.ok) return fail(422, "coupon_refused", check.message);
     discount = check.discount;
