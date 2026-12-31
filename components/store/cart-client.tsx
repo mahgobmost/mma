@@ -213,8 +213,8 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
               <circle cx="9.4" cy="19.6" r="1.3" />
               <circle cx="17.6" cy="19.6" r="1.3" />
             </svg>
-            <strong style={{ fontSize: 19, color: theme.ink, fontWeight: 700 }}>Your cart is empty</strong>
-            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>Nothing here yet. Pick a product and come back.</span>
+            <strong style={{ fontSize: 19, color: theme.ink, fontWeight: 700 }}>السلة فاضية</strong>
+            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>لسه مفيش حاجة فيها. اختاري منتج وارجعي.</span>
             <Link
               href={storePath(slug)}
               data-cart-empty-cta

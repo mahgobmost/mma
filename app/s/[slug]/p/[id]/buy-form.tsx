@@ -148,21 +148,26 @@ export default function BuyForm({
 
   return (
     <form
+      // The browser's own validation speaks the page's language, which here is Arabic — and its grey
+      // bubble is not the shop's voice. The form checks its own fields and says what is missing.
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        const missing = !name.trim() ? "اكتبي الاسم." : !phone.trim() ? "اكتبي رقم الموبايل." : !governorate ? "اختاري المحافظة." : !address.trim() ? "اكتبي العنوان." : null;
+        if (missing) { setNote(missing); return; }
         void submit();
       }}
       style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, background: theme.card, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
     >
-      <strong style={{ fontSize: 16, color: theme.ink }}>Order with cash on delivery</strong>
+      <strong style={{ fontSize: 16, color: theme.ink }}>أطلبي بالدفع عند الاستلام</strong>
       <span style={{ fontSize: 13, color: theme.muted }}>
         {unitPrice === null
-          ? "This product has no price yet, so it cannot be ordered."
-          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""}${shippingFrom === null ? "" : shippingFrom === 0 ? " + free shipping" : ` + shipping from ${egp(shippingFrom, currency)}`}`}
+          ? "المنتج ده لسه من غير سعر، فمش هينفع يتطلب."
+          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + shipping from ${egp(shippingFrom, currency)}`}`}
       </span>
       {needsVariant ? (
         <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>Choose an option</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>اختاري الخيار</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {variants.map((variant) => {
               const soldOut = variant.stock !== null && variant.stock <= 0;
@@ -196,8 +201,8 @@ export default function BuyForm({
           </div>
         </div>
       ) : null}
-      {field("Name", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
-      {field("Phone", <input value={phone} onChange={(e) => { setPhone(e.target.value); if (/^0?1[0-9]{9}$/.test(e.target.value.replace(/[\s-]/g, ""))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
+      {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
+      {field("الموبايل", <input value={phone} onChange={(e) => { setPhone(e.target.value); if (/^0?1[0-9]{9}$/.test(e.target.value.replace(/[\s-]/g, ""))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], e.target.value); }} inputMode="tel" required style={{ ...input, direction: "ltr" }} />)}
       {field(
         "Governorate",
         <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
@@ -209,7 +214,7 @@ export default function BuyForm({
           ))}
         </select>,
       )}
-      {field("Address", <textarea value={address} onChange={(e) => setAddress(e.target.value)} required style={{ ...input, minHeight: 70, padding: 10 }} />)}
+      {field("العنوان", <textarea value={address} onChange={(e) => setAddress(e.target.value)} required style={{ ...input, minHeight: 70, padding: 10 }} />)}
       {field(
         "Quantity",
         <input type="number" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ ...input, width: 90 }} />,

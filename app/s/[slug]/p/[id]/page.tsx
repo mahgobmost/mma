@@ -281,7 +281,13 @@ export default async function ProductPage({
             <TrustBadges theme={theme} />
 
             <div id="order" style={{ marginTop: 22 }}>
-              {price !== null ? <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} /> : null}
+              {/* A product sold only in options has no price of its own, and the button was tied to that
+                  price — so the page told the shopper to add it to the cart without giving her anything to
+                  press. The button is rendered whenever the product can be bought at all; the option she
+                  picks carries the price. */}
+              {price !== null || variants.some((variant) => variant.price !== null) ? (
+                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} />
+              ) : null}
               {variants.length ? (
                 <p style={{ margin: "10px 0 0", fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
                   المنتج ده ليه {variants.length} خيار — اختاري الخيار، ضيفيه للسلة، وكمّلي الدفع عند الاستلام من السلة.
