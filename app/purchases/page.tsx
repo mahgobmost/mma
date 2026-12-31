@@ -11,8 +11,9 @@ import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, 
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { poTotalLabel } from "./total";
 
-type PoItem = { id: string; product_id: string; variant_id: string | null; quantity: number; unit_cost: number };
+type PoItem = { id: string; product_id: string; variant_id: string | null; quantity: number; unit_cost: number | null };
 type Po = {
   id: string;
   supplier: string;
@@ -52,9 +53,9 @@ function day(value: string | null): string {
   return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 }
 
-/** The order's own arithmetic: what each line costs times how many, added up. */
-function totalOf(po: Po): number {
-  return (po.purchase_order_items ?? []).reduce((sum, line) => sum + Number(line.quantity) * Number(line.unit_cost), 0);
+/** The order's own arithmetic, from the one place that knows what an unpriced line is worth. */
+function totalLabel(po: Po): string {
+  return poTotalLabel(po.purchase_order_items ?? [], egp);
 }
 
 function countOf(po: Po): number {
@@ -197,7 +198,7 @@ export default function PurchasesPage() {
                   return <span>{`${lines.length} صنف · ${countOf(po)} قطعة`}</span>;
                 },
               },
-              { key: "total", label: "التكلفة", align: "end", render: (po) => egp(totalOf(po)) },
+              { key: "total", label: "التكلفة", align: "end", render: (po) => totalLabel(po) },
               { key: "created", label: "اتعمل في", render: (po) => <span style={{ whiteSpace: "nowrap" }}>{day(po.created_at)}</span> },
               {
                 key: "action",
@@ -265,7 +266,10 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
     setProblem(null);
   }, [open]);
 
-  const total = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitCost) || 0), 0);
+  // The dialog's running total: a line with no cost yet is counted, never added as zero.
+  const priced = lines.filter((line) => Number(line.quantity) > 0);
+  const unpriced = priced.filter((line) => line.unitCost.trim() === "" || !Number.isFinite(Number(line.unitCost))).length;
+  const total = priced.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitCost) || 0), 0);
 
   async function submit() {
     setProblem(null);
@@ -379,7 +383,9 @@ function NewOrder({ open, products, onClose, onCreated }: { open: boolean; produ
             <Button kind="secondary" size="sm" onClick={() => setLines((current) => [...current, { productId: "", variantId: "", quantity: "1", unitCost: "" }])}>
               زوّد صنف
             </Button>
-            <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>التكلفة: {egp(total)}</span>
+            <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>
+              {unpriced > 0 ? `التكلفة: ${egp(total)} + ${unpriced} ${unpriced === 1 ? "سطر" : "سطور"} من غير تكلفة` : `التكلفة: ${egp(total)}`}
+            </span>
           </div>
         </div>
       </div>
