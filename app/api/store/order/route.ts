@@ -222,6 +222,10 @@ export async function POST(request: Request) {
       // a refusal the customer can read.
       workspace_id: store.workspace_id,
       landing_id: store.id,
+      // Which shop this came from, on the order itself: the store and the cart both write it, and this
+      // route did not — so an order placed from a product page read «مش متسجل» in the source column, and
+      // a report could not tell a shop order from a hand-typed one.
+      source: slug,
       // The product row the line was bought from. The stock trigger reads it when the line has no
       // variant: without it a product sold without options never loses a piece.
       product_id: row.id,
