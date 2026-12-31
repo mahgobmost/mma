@@ -29,11 +29,19 @@ export default function SignupPage() {
     if (next.email || next.password) return;
 
     setBusy(true);
-    const { data, error: failure } = await supabase().auth.signUp({ email: email.trim(), password });
-    setBusy(false);
-    if (failure) setError(humanError(failure, "مقدرناش ننشئ الحساب: "));
-    else if (data.session) router.replace("/onboarding/");
-    else setMsg("تم إنشاء الحساب. محتاج تأكيد الإيميل قبل الدخول.");
+    // Every path out of here ends in the next screen or a sentence. The call itself can throw — a dropped
+    // connection, a blocked request — and an `await` that threw left the busy reset unreached: the button
+    // stayed on «بينشئ…» for ever with nothing said. The login screen was fixed the same way.
+    try {
+      const { data, error: failure } = await supabase().auth.signUp({ email: email.trim(), password });
+      if (failure) setError(humanError(failure, "مقدرناش ننشئ الحساب: "));
+      else if (data.session) router.replace("/onboarding/");
+      else setMsg("تم إنشاء الحساب. محتاج تأكيد الإيميل قبل الدخول.");
+    } catch (caught) {
+      setError(humanError(caught, "مقدرناش نوصّل للسيرفر — اتأكد من النت وجرّب تاني."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

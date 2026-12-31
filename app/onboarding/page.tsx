@@ -89,9 +89,25 @@ function OnboardingPage() {
   const load = useCallback(async () => {
     const sb = supabase();
     const workspace = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
-    const shop = await readStorePath(sb, workspace.id);
+    // A failed read is not «you have done nothing»: the screen used to paint «٠ من ٩» over an error and the
+    // merchant read it as her own empty account. Say what happened instead of counting zeros.
+    if (workspace.error || !workspace.id) {
+      setError(
+        workspace.error
+          ? humanError({ message: workspace.error }, "مقدرناش نقرا مساحة العمل — حدّث الصفحة وجرّب تاني.")
+          : "حسابك مش مربوط بمساحة عمل — اعمل مساحة من الإعدادات الأول.",
+      );
+      setLoading(false);
+      return;
+    }
+    // One workspace, and every number below is read inside it. Measured on an account with two workspaces:
+    // the store's steps changed with the switcher and the brand's did not — «٦ مشروع» and «٢٥ مخرج» in both
+    // — and the «افتح» button opened a project that belongs to the other workspace, so the next write there
+    // would have landed in the wrong one.
+    const ws = workspace.id;
+    const shop = await readStorePath(sb, ws);
     setStorePath(shop.path);
-    const projects = await sb.from("projects").select("id,product_name").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const projects = await sb.from("projects").select("id,product_name").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (projects.error) {
       setError(humanError(projects.error));
       return;
@@ -101,8 +117,8 @@ function OnboardingPage() {
       projectId ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", projectId).limit(500) : Promise.resolve({ data: [], error: null }),
       projectId ? sb.from("project_plans").select("status").eq("project_id", projectId).eq("status", "approved").limit(1) : Promise.resolve({ data: [], error: null }),
       projectId ? sb.from("runs").select("id", { count: "exact", head: true }).eq("project_id", projectId) : Promise.resolve({ count: 0, error: null }),
-      sb.from("stage_outputs").select("id", { count: "exact", head: true }),
-      sb.from("projects").select("id", { count: "exact", head: true }),
+      sb.from("stage_outputs").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
+      sb.from("projects").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
     ]);
     const filled = ((fields as { data: { field_key: string; value: unknown }[] | null }).data ?? []).filter((row) => {
       const value = row.value;
