@@ -22,6 +22,10 @@ type Totals = {
   revenue: number;
   average: number | null;
   shipping: number;
+  // How many orders the shipping figure covers, and how many it could not: «مش مسجّل» is not zero, and a
+  // total over part of the orders that reads as the whole of them is a number the merchant cannot reconcile.
+  shippingOrders: number;
+  shippingMissing: number;
   deliveredRevenue: number;
 };
 type Report = {
@@ -205,7 +209,16 @@ function ReportView() {
               <Card title="المبيعات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.revenue)}</div></Card>
               <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
               <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
-              <Card title="الشحن المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.shipping)}</div></Card>
+              <Card title="الشحن المحصّل">
+                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.shipping)}</div>
+                {/* The sum covers the orders that recorded shipping. When some did not, the card says so
+                    instead of letting a partial total read as the whole of what was collected. */}
+                {totals.shippingMissing > 0 ? (
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--warning)", marginTop: 4 }} data-shipping-coverage>
+                    الرقم ده مش كامل — {totals.shippingMissing.toLocaleString("en-US")} أوردر من غير شحن مسجّل، والرقم فوق بيغطي {totals.shippingOrders.toLocaleString("en-US")}.
+                  </div>
+                ) : null}
+              </Card>
               <Card title="اتسلّم فعلاً"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.deliveredRevenue)}</div></Card>
               <Card title="ملغية ومرتجعة">
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
