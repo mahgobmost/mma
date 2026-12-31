@@ -16,7 +16,10 @@ describe("دليل البداية", () => {
     expect(onboarding).not.toMatch(/href: `\/run\//);
   });
 
-  it("وبتعدّ التشغيلات والمخرجات مع بعض", () => {
-    expect(onboarding).toMatch(/done: state\.outputs > 0 \|\| state\.runs > 0/);
+  it("وبتفصل التشغيل عن المخرجات: خطوتين بحالتين", () => {
+    // The run is its own step now, with its own state: the header counted it and the list did not, and the
+    // run had no door at all. Counting a run as an output hid that the run never happened.
+    expect(onboarding).toMatch(/key: "run"[\s\S]{0,200}done: state\.runs > 0/);
+    expect(onboarding).toMatch(/key: "outputs"[\s\S]{0,200}done: state\.outputs > 0/);
   });
 });

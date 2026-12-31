@@ -156,14 +156,20 @@ function OnboardingPage() {
       { key: "project", title: "أنشئ مشروع", done: state.projects > 0, detail: state.projects > 0 ? `${state.projects} مشروع` : "مفيش مشروع لسه", href: "/projects" },
       { key: "brain", title: "املأ البراند برين", done: state.filled >= 20, detail: `${state.filled} من ${state.totalFields} حقل`, href: `/project${q}` },
       { key: "plan", title: "اعتمد خطة المشروع", done: state.plan, detail: state.plan ? "فيه خطة معتمدة" : "مفيش خطة معتمدة", href: `/plan/${q}` },
-      // خطوة واحدة للمخرجات. كانت اتنين — «شغّل السلسلة» على /run (اللي مكانش موجود) و«راجع المخرجات»
-      // على /outputs — وخطوتين لنفس الشاشة بيخلّوا التاجر يحس بشغل مش فاهمه. الباقي واحدة، وبتعدّ
-      // الاتنين: تشغيلة حصلت، ومخرج اتسلّم.
+      // «شغّل المشروع» خطوة في حد ذاتها: العنوان كان بيعدّها والقايمة مكنتش فيها، والتشغيل مكانش ليه باب
+      // أصلاً. بقى له باب (`/api/runs`) وزرار على الخطة، فالخطوة بتعدّ تشغيلة حقيقية — مش علامة اتأشرت.
+      {
+        key: "run",
+        title: "شغّل المشروع",
+        done: state.runs > 0,
+        detail: state.runs > 0 ? `${state.runs} تشغيلة` : "لسه ماتشغّلش",
+        href: `/plan${q}`,
+      },
       {
         key: "outputs",
         title: "المخرجات",
-        done: state.outputs > 0 || state.runs > 0,
-        detail: state.outputs > 0 ? `${state.outputs} مخرج مرحلـة` : state.runs > 0 ? `${state.runs} تشغيلة من غير مخرج` : "مفيش مخرجات لسه",
+        done: state.outputs > 0,
+        detail: state.outputs > 0 ? `${state.outputs} مخرج مرحلـة` : state.runs > 0 ? "فيه تشغيلة من غير مخرج لسه" : "مفيش مخرجات لسه",
         href: `/outputs/${q}`,
       },
     ];
