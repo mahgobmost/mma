@@ -36,6 +36,9 @@ export default async function PolicyPage({
   const { slug, key } = await params;
   const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
+  // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
+  // that instead of «مفيش حاجة هنا».
+  if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
   // An unknown policy key under a real store keeps the shop's clothes and offers the other policies.
   if (!isPolicyKey(key)) {
     return <StoreNotFound slug={slug} kind="page" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;

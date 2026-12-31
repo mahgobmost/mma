@@ -14,7 +14,7 @@ import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { storePath } from "../../lib/store/slice";
 import { TEXT_PAGE_MAX } from "../../lib/store/widths";
 
-export type MissingKind = "store" | "page" | "product" | "order";
+export type MissingKind = "store" | "page" | "product" | "order" | "draft";
 
 const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }> = {
   store: {
@@ -31,6 +31,14 @@ const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }
     eyebrow: "المنتج مش موجود",
     title: "المنتج ده مش متاح دلوقتي.",
     body: "يمكن خلص من المخزن أو اللينك بتاعه اتغيّر. شوفي باقي المنتجات، ولو محتاجاه كلّمينا وهنقولك إمتى يرجع.",
+  },
+  // A draft is not a 404. The page exists — it is being prepared — and «مفيش حاجة هنا» is the wrong answer to
+  // a shop that is not open yet: it reads as «the shop was deleted», and the owner reading it does not know
+  // which step she is missing.
+  draft: {
+    eyebrow: "المتجر لسه مش منشور",
+    title: "المتجر ده لسه بيتجهّز.",
+    body: "الصفحة موجودة، بس صاحبها لسه مانشرش المتجر. لو المتجر بتاعك، انشره من صفحة «الصفحات» — النشر بيكتب الصفحة النهائية، وساعتها اللينك ده بيفتح للناس.",
   },
   order: {
     eyebrow: "الأوردر مش موجود",

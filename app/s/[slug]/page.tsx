@@ -7,6 +7,7 @@ import { egp, shownPrice } from "../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StoreNotFound } from "../../../components/store/not-found";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
@@ -49,7 +50,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const store = await storePage(slug, preview);
   // A shop that was never published is not a shop yet: no catalogue, no prices, no page in Google.
   // The merchant sees it in the studio while she prepares it; a visitor gets the shop's own 404.
-  if (!store || !store.published) return notFound();
+  if (!store) return notFound();
+  // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
+  // that instead of «مفيش حاجة هنا».
+  if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
   const { brand, theme } = store;
   // The published overrides, resolved into every variable the storefront paints with. Until this line
   // the store read the preset alone, so a colour or a size saved in the theme editor was stored and

@@ -4,6 +4,7 @@
 // of its facts, resolve the theme, apply the merchant's overrides, work out whether a contact link is
 // worth showing. That is nine places that can drift, and a tenth page that forgets one of them is a
 // page in the wrong clothes. This module owns the read, so a page's job is its own content.
+import { hasStoreSlug, liveStore } from "./published";
 import { publicReader } from "../landing/public-reader";
 import { applyOverrides, themeById, type StoreTheme } from "./themes";
 import { readMenu, type StoreMenuLink } from "./menu";
@@ -62,7 +63,15 @@ export async function storePage(slug: string, previewTheme?: string | null): Pro
   const hasContact = Boolean(body.options?.contact?.phone?.trim() || body.options?.contact?.whatsapp?.trim());
   // Published is the finished HTML the publish path wrote. A row with slots and facts but no html is a
   // draft: it is being prepared, and preparing is not the same as selling.
-  const published = String((body as { html?: string }).html ?? "").trim() !== "";
+  // A store is live when it has a slug: the page is built from the row on every request, not stored as html.
+  const published = hasStoreSlug(body);
   return { id: row.id, workspace_id: row.workspace_id, headline: row.headline ?? null, body, brand, theme, hasContact, published, menu: readMenu(body.options?.menu) };
 }
 
+
+/** The same answer as a boolean, for callers that only need «does this store serve?». */
+export async function storeIsLive(slug: string): Promise<boolean> {
+  return liveStore(await storePage(slug)) !== null;
+}
+
+export { hasStoreSlug, liveStore };

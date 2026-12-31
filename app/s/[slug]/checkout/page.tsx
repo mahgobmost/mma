@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { storeMeta, storeDescription } from "../../metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StoreNotFound } from "../../../../components/store/not-found";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { liveRates } from "../../../../lib/orders/shipping";
 import { collectionsFor } from "../../collections";
@@ -47,6 +48,9 @@ export default async function CheckoutPage({
   const { slug } = await params;
   const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
+  // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
+  // that instead of «مفيش حاجة هنا».
+  if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
   // The rates the shop charges right now, from the table the settings screen writes. The page body only
   // carries a copy taken at publish time, and a shop that was never republished answered «not shipped»
   // for every governorate the merchant had already priced.

@@ -3,6 +3,8 @@
 //
 // The order matters: a store with no product has nothing to sell, and a product page in a store with
 // no theme is a shop with no clothes. The first unfinished step is the one the dashboard offers.
+import { hasStoreSlug } from "../store/published";
+
 export type StorePath = {
   /** A published store page exists for this workspace (a `landing_pages` row with a slug). */
   store: boolean;
@@ -80,10 +82,13 @@ export async function readStorePath(sb: Supabaseish, workspaceId: string | null)
   const products = (await sb.from("store_products").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("active", true)) as Counted;
   const orders = (await sb.from("landing_orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)) as Counted;
 
-  const body = page.data?.body ?? {};
+  const body = (page.data?.body ?? {}) as { slug?: string; theme?: string; html?: string };
   return {
     path: {
-      store: Boolean(body.slug && String(body.slug).trim()),
+      // The same rule the storefront uses (`liveStore` in lib/store/page.ts): a store is live when the
+      // publish path wrote its finished HTML. A row with a slug and no html is a draft — it answers 404 at
+      // its own address, so counting it as «done» here told the merchant her shop was open when it was not.
+      store: hasStoreSlug(body),
       products: products.count ?? 0,
       theme: Boolean(body.theme && String(body.theme).trim()),
       orders: orders.count ?? 0,

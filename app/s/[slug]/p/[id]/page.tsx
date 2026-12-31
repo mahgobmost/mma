@@ -5,6 +5,7 @@ import { crossedPrice, egp, shownPrice } from "../../../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { hasStoreSlug } from "../../../../../lib/store/published";
 import { publicReader } from "../../../../../lib/landing/public-reader";
 import { storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
@@ -100,7 +101,8 @@ export default async function ProductPage({
   } | null;
   if (!store) return notFound();
   // A product in a shop that is not published is not for sale yet, whatever its own `active` says.
-  if (String((store.body as { html?: string } | undefined)?.html ?? "").trim() === "") return notFound();
+  // The same rule the home page and every other storefront page use: no finished HTML, no page.
+  if (!hasStoreSlug(store.body)) return notFound();
 
   const product = await sb
     .from("store_products")

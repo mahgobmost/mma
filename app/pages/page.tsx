@@ -29,6 +29,18 @@ type Row = {
 // The marker the current form carries. Its absence is what makes an order fail with "no price".
 const CURRENT_FORM = "bundlePrice";
 
+/**
+ * A row that is a store, not a landing page.
+ *
+ * The publish path writes `body.slots` for a landing page; a store built from the store template has `slug`,
+ * `facts`, `theme` and `options` and no slots. The two are served by different routes — `/l/<slug>` serves the
+ * stored HTML, `/s/<slug>` builds the shop from the row — so this screen has to tell them apart before it calls
+ * one of them a draft.
+ */
+function isStoreRow(row: { body?: { slug?: string; slots?: unknown } | null }): boolean {
+  return Boolean(row.body?.slug) && !row.body?.slots;
+}
+
 function Pages() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -244,7 +256,13 @@ function Pages() {
                     </strong>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                       {toArabicDigits(new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn"))} ·{" "}
-                      {row.body?.html ? (
+                      {isStoreRow(row) ? (
+                        // A store is built from its row on every request: it is live at its own address the
+                        // moment it has a slug, and it is not a landing page waiting for html.
+                        <Link href={`/s/${row.body?.slug}`} target="_blank" style={{ color: "var(--accent-text)" }}>
+                          شغال على /s/{row.body?.slug}
+                        </Link>
+                      ) : row.body?.html ? (
                         <Link href={`/l/${row.slug || row.body?.slug || row.id}`} target="_blank" style={{ color: "var(--accent-text)" }}>
                           افتح الصفحة
                         </Link>
@@ -261,6 +279,10 @@ function Pages() {
                 width: 200,
                 render: (row) => {
                   const html = row.body?.html ?? "";
+                  // A store is not a draft because it has no html: it has no html by design. Calling it
+                  // «مسودة — ماتنشرتش» sent the merchant to a publish button that refuses it for having no
+                  // slots, on a shop that is answering at its own address.
+                  if (isStoreRow(row)) return <Badge tone="success">متجر شغال</Badge>;
                   if (!html) return <Badge tone="warning">مسودة — ماتنشرتش</Badge>;
                   return html.includes(CURRENT_FORM) ? <Badge tone="success">الفورم الجديد</Badge> : <Badge tone="error">فورم قديم</Badge>;
                 },
@@ -272,7 +294,9 @@ function Pages() {
                 width: 230,
                 render: (row) => {
                   const html = row.body?.html ?? "";
-                  const draft = !html;
+                  // A store row is never «draft»: publishing a store is not a button, it is the slug it
+                  // already has.
+                  const draft = !html && !isStoreRow(row);
                   // The same rule the bulk button uses: a page is current only when it carries the form
                   // marker AND the stamp of this build. The per-row button read the marker alone, so a
                   // page published with an older template — the case «أعد نشر» exists for — kept saying

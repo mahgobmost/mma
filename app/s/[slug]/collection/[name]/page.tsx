@@ -49,6 +49,9 @@ export default async function CollectionPage({
   const collection = decodeURIComponent(name).trim();
   const store = await storePage(slug, previewTheme ?? null);
   if (!store) return notFound();
+  // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
+  // that instead of «مفيش حاجة هنا».
+  if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
   const { theme, brand } = store;
   const sb = publicReader();
 
