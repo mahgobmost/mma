@@ -83,14 +83,23 @@ function Settings() {
         .upsert({ workspace_id: workspaceId, key: item.key, value: { value: num } }, { onConflict: "workspace_id,key" });
       if (error) { setError(humanError(error)); return; }
     }
-    const rows = GOVERNORATES.map((governorate) => ({
+    // An empty box is «مفيش سعر» for a governorate the shop does not ship to, and a typed zero is free
+    // shipping. Storing both as 0 charged free delivery to every place the merchant left blank.
+    const cleared = GOVERNORATES.filter((governorate) => (ship[governorate] ?? "").trim() === "");
+    const rows = GOVERNORATES.filter((governorate) => !cleared.includes(governorate)).map((governorate) => ({
       workspace_id: workspaceId,
       governorate,
-      price: rateValue(ship[governorate] === "" || ship[governorate] === undefined ? 0 : ship[governorate]),
+      price: rateValue(ship[governorate]),
       updated_at: new Date().toISOString(),
     }));
-    const { error: shipErr } = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
-    if (shipErr) { setError(humanWriteError(shipErr)); return; }
+    if (rows.length) {
+      const { error: shipErr } = await supabase().from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
+      if (shipErr) { setError(humanWriteError(shipErr)); return; }
+    }
+    if (cleared.length) {
+      const { error: clearErr } = await supabase().from("shipping_rates").delete().eq("workspace_id", workspaceId).in("governorate", cleared);
+      if (clearErr) { setError(humanWriteError(clearErr)); return; }
+    }
 
     setNotice("اتحفظت الإعدادات.");
     load();
@@ -145,7 +154,7 @@ function Settings() {
             >
               <div style={{ display: "grid", gap: "var(--space-4)" }}>
                 <Banner tone="info">
-                  الأسعار دي بتتحمل في الصفحة وقت النشر. عدّلي الشحن ثم أعيدي نشر الصفحة عشان تظهر للعميل.
+                  الأسعار دي بتوصل للمتجر على طول بعد الحفظ — مفيش خطوة نشر مخفية. سيب الخانة فاضية يعني «مفيش سعر» لمحافظة مش بتتشحن.
                 </Banner>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-3)" }}>
                   {GOVERNORATES.map((governorate) => (

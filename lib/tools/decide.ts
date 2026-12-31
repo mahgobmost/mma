@@ -84,7 +84,12 @@ export function toolReportLines(decisions: ToolDecision[]): string[] {
   return decisions.map((decision) => {
     const state = decision.accepted ? "اتنادت" : "مترفضة";
     const why = decision.accepted ? "" : ` — ${decision.reason}`;
-    return `أداة ${decision.tool} (${decision.effect ?? "مش معروفة"}) ${state} · التفويض: ${decision.grantFrom}${why}`;
+    // A call whose tool or grant never got recorded says so in words. A line reading «أداة undefined»
+    // or «التفويض: undefined» is a report the merchant cannot act on.
+    const tool = decision.tool && decision.tool !== "undefined" ? decision.tool : "أداة غير معروفة";
+    const effect = decision.effect ?? "مش معروفة";
+    const grant = decision.grantFrom && decision.grantFrom !== "undefined" ? decision.grantFrom : "مش مسجّل";
+    return `أداة ${tool} (${effect}) ${state} · التفويض: ${grant}${why}`;
   });
 }
 

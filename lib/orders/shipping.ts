@@ -33,6 +33,26 @@ export function recordedRate(rates: Record<string, number> | null | undefined, g
   return { price: rateValue(raw), recorded: true };
 }
 
+/**
+ * What the shop charges today. The settings screen writes the `shipping_rates` table; the store used to
+ * read a copy baked into the page body at publish time, so a rate saved in settings never reached a
+ * shop that was never republished — every governorate answered «not shipped». The table is the truth
+ * now, and the page's own copy is only the fallback for a read that fails.
+ */
+export async function liveRates(
+  reader: { from: (table: string) => any },
+  workspaceId: string,
+  published?: Record<string, number> | null,
+): Promise<Record<string, number>> {
+  try {
+    const read = await reader.from("shipping_rates").select("governorate,price").eq("workspace_id", workspaceId);
+    if (!read.error && Array.isArray(read.data) && read.data.length) return rateMap(read.data as ShippingRow[]);
+  } catch {
+    // A reader without the table or the permission falls through to the page's copy.
+  }
+  return published ?? {};
+}
+
 /** The 27 governorates in page order with their rate, so the form and the settings screen agree. */
 export function shippingRows(rates?: Record<string, number> | null): Array<[string, number]> {
   return GOVERNORATES.map((g) => [g, rateValue(rates?.[g])] as [string, number]);

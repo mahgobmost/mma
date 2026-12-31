@@ -14,6 +14,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
+import { liveRates } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null } | null;
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");
 
-  const rates = store.body?.options?.shipping ?? {};
+  const rates = await liveRates(sb, store.workspace_id, store.body?.options?.shipping ?? null);
 
   // The options this product is sold in. Only the live ones count: an option the shop stopped selling
   // is not a choice a customer can make, and it must not be the one that prices her order.

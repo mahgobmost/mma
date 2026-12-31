@@ -3,6 +3,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { publicReader } from "../../../../lib/landing/public-reader";
+import { liveRates } from "../../../../lib/orders/shipping";
 import { collectionsFor } from "../../collections";
 import { storePath } from "../../../../lib/store/slice";
 import { sectionPad } from "../../../../lib/store/themes";
@@ -29,6 +30,10 @@ export default async function CartPage({
   const { slug } = await params;
   const store = await storePage(slug, (await searchParams)?.theme ?? null);
   if (!store) return notFound();
+  // The rates the shop charges right now, from the table the settings screen writes. The page body only
+  // carries a copy taken at publish time, and a shop that was never republished answered «not shipped»
+  // for every governorate the merchant had already priced.
+  const rates = await liveRates(publicReader(), store.workspace_id, store.body.options?.shipping ?? null);
   const { theme, brand } = store;
   const sb = publicReader();
 
@@ -77,7 +82,7 @@ export default async function CartPage({
             </Link>
           </p>
         </div>
-        <CartClient slug={slug} theme={theme} products={rows} rates={store.body.options?.shipping ?? {}} variantsByProduct={variantsByProduct} />
+        <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} />
         <TrustBadges theme={theme} />
       </div>
     </StoreFrame>

@@ -11,6 +11,7 @@ import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import type { ShippingRates } from "../../../../lib/store/slice";
+import { liveRates } from "../../../../lib/orders/shipping";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
   const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
-  const rates = store.body?.options?.shipping ?? {};
+  const rates = await liveRates(sb, store.workspace_id, store.body?.options?.shipping ?? null);
   const rate = rates[governorate];
   if (rate === undefined || !Number.isFinite(rate)) {
     // The shopper is not the merchant: «تتضاف من إعدادات الشحن» is an instruction to somebody who has

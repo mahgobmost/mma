@@ -270,7 +270,7 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
                 <option value="">Choose your governorate</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
-                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "Free shipping" : money(rates[gov] ?? 0)) : "not shipped yet — message us"}
+                    {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0)) : "مش متاح دلوقتي"}
                   </option>
                 ))}
               </select>
