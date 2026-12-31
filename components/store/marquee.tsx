@@ -6,9 +6,37 @@
 // loop has no seam, and a visitor who asked their system for less motion gets the line standing still.
 import type { StoreTheme } from "@/lib/store/themes";
 
+/**
+ * The promises the bar at the top of every page already makes, as patterns.
+ *
+ * The marquee carried the same three lines for a fourth time on the page. The merchant's own words are
+ * hers to keep — a line about a bundle or a season stays — but a line that only repeats the bar is noise,
+ * and noise on a promise makes the promise cheaper. The guard lives here, not in the page, so no future
+ * page can bring the repetition back by passing the same lines again.
+ */
+const ALREADY_SAID = [/^الدفع عند الاستلام$/, /^الشحن حسب المحافظة$/, /^استرجاع خلال \d+ يوم$/];
+
+/** Spaces collapsed, diacritics and tatweel gone, «·»/«—»/«-» read as spaces: compare the meaning. */
+export function marqueeKey(text: string): string {
+  return text
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[·•—–\-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The marquee's lines without the ones the announcement bar already said. */
+export function marqueeLines(items: string[]): string[] {
+  return items.filter((item) => {
+    const key = marqueeKey(item);
+    return key.length > 0 && !ALREADY_SAID.some((pattern) => pattern.test(key));
+  });
+}
+
 export function StoreMarquee({ items }: { theme?: StoreTheme; items: string[] }) {
-  if (!items.length) return null;
-  const line = [...items, ...items];
+  const kept = marqueeLines(items);
+  if (!kept.length) return null;
+  const line = [...kept, ...kept];
   return (
     <section className="st-marquee" aria-label="وعود المتجر">
       <style>{`
