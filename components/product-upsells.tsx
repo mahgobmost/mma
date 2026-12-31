@@ -78,8 +78,13 @@ export function ProductUpsells({
       const keep = new Set(Object.entries(picked).flatMap(([id, places]) => places.map((place) => `${id}|${place}`)));
       const drop = ((existing.data ?? []) as Array<{ id: string; upsell_id: string; place: Place }>).filter((row) => !keep.has(`${row.upsell_id}|${row.place}`));
       if (drop.length > 0) {
-        const removed = await sb.from("store_upsells").delete().in("id", drop.map((row) => row.id));
+        // Read back: a refused delete answers with no rows and no error, and the link the merchant
+        // unlinked would stay on the storefront while the screen said it was saved.
+        const removed = await sb.from("store_upsells").delete().in("id", drop.map((row) => row.id)).select("id");
         if (removed.error) throw new Error(humanWriteError(removed.error));
+        if (((removed.data ?? []) as unknown[]).length !== drop.length) {
+          throw new Error("المنتجات اللي شيلتها من الربط ماتشالتش كلها — مفيش صف رجع من القاعدة لكل واحد. جرّبي تاني.");
+        }
       }
       const { data: member, error: memberError } = await sb.from("memberships").select("workspace_id").limit(1).maybeSingle();
       const workspaceId = (member as { workspace_id?: string } | null)?.workspace_id;
@@ -90,8 +95,13 @@ export function ProductUpsells({
           .map((place, index) => ({ workspace_id: workspaceId, product_id: product.id, upsell_id: upsellId, place, position: index })),
       );
       if (wanted.length > 0) {
-        const added = await sb.from("store_upsells").insert(wanted);
+        // The same read-back on the way in: the number of rows that came back is the number of links the
+        // storefront will show.
+        const added = await sb.from("store_upsells").insert(wanted).select("id");
         if (added.error) throw new Error(humanWriteError(added.error));
+        if (((added.data ?? []) as unknown[]).length !== wanted.length) {
+          throw new Error("بعض المنتجات ماتربطتش — مفيش صف رجع من القاعدة لكل واحد. جرّبي تاني.");
+        }
       }
       setNote("المنتجات المرتبطة اتحفظت.");
     } catch (caught) {
