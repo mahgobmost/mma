@@ -498,6 +498,27 @@ function OrderPage() {
                 <Link href={`/orders/${order.id}/label/`} target="_blank" rel="noopener noreferrer">بوليصة A6 للطبع</Link>
                 <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>
                 <Link href={`/orders/${order.id}/edit/`}>تعديل بيانات الطلب</Link>
+                {/* Cancelling lived only behind the status chip, and on a parcel that had already left
+                    it did not exist at all — so the desk had no way to stop an order and no line saying
+                    why. It is here now, always visible, and it either opens the confirmation or says
+                    what to do instead. */}
+                {moves.includes("cancelled") ? (
+                  <button
+                    type="button"
+                    className="is-danger"
+                    onClick={() => {
+                      setMenu(null);
+                      setCancelReason("");
+                      setCancelling(true);
+                    }}
+                  >
+                    إلغاء الأوردر
+                  </button>
+                ) : (
+                  <div style={{ padding: "6px 10px", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+                    {`الإلغاء مش متاح من «${state.label}» — الشحنة خرجت، فسجّل مرتجع بدل الإلغاء.`}
+                  </div>
+                )}
                 {/* الأرشفة بدل الحذف. الأوردر اللي ليه تاريخ (حركة مخزن، مرتجع، تحصيل) مينفعش
                     يتمسح من القاعدة — القيد بيرفض، والحذف كان بيرجّع رسالة إنجليزي للمستخدم.
                     الأرشفة بتشيله من الشغل اليومي وبتسيب التاريخ مكانه. */}

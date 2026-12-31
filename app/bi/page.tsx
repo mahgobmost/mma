@@ -9,6 +9,7 @@ import { Badge, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/k
 import { supabase } from "@/lib/supabase";
 import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics";
 import { storeReport, type StoreLine } from "@/lib/bi/store";
+import { netCollected } from "@/lib/cod/revenue";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
@@ -88,6 +89,7 @@ function BiPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   // The order lines: the only place that knows which product an order was for and at what price.
   const [lines, setLines] = useState<StoreLine[]>([]);
+  const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
   const [linesCapped, setLinesCapped] = useState(false);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
   const [campaigns, setCampaigns] = useState<Record<string, unknown>[]>([]);
@@ -127,6 +129,13 @@ function BiPage() {
         .order("created_at", { ascending: false })
         .limit(LINES_MAX),
     ]);
+    const refundRows = await sb
+      .from("store_returns")
+      .select("amount")
+      .eq("workspace_id", workspace.id)
+      .eq("status", "refunded")
+      .gte("refunded_at", since);
+    setRefunds((refundRows.data ?? []) as Array<{ amount: number | null }>);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
     setOrders((orderRows.data ?? []) as OrderRow[]);
@@ -155,7 +164,7 @@ function BiPage() {
     return buildMetrics({
       orders: orders.map((order) => ({ phone: order.phone, status: order.status, total: order.total, created_at: order.created_at })),
       spend: spendValues.length ? spendValues.reduce((a, b) => a + b, 0) : null,
-      deliveredRevenue: cod.money.deliveredRevenue,
+      deliveredRevenue: cod.money.netCollected,
       deliveredCount: cod.counts.delivered,
       placed: cod.placed,
       confirmation: cod.rates.confirmation,
@@ -186,6 +195,12 @@ function BiPage() {
         linesCapped,
       ),
     [orders, lines, linesCapped],
+  );
+
+  // The same three parts the other screens print, from the one function.
+  const moneyNow = useMemo(
+    () => netCollected(orders.map((order) => ({ status: order.status, total: order.total, collected: null })), refunds),
+    [orders, refunds],
   );
 
   const groups = byArea(metrics);
@@ -237,6 +252,11 @@ function BiPage() {
               <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
                 <div style={{ display: "grid", gap: 8 }}>
                   <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع إجمالي الأوردر للأوردرات اللي مش ملغية ولا مرتجعة" />
+                  <Line
+                    label="المحصّل الصافي"
+                    value={money(moneyNow.net)}
+                    formula={`اتحصّل ${money(moneyNow.collected)} − مردود ${money(moneyNow.refunded)} = الصافي. الأوردرات المتسلّمة بس، والمردودات المسجّلة في نفس الـ90 يوم.`}
+                  />
                   <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل أوردر اتسجل في آخر 90 يوم" />
                   <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
                   <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />

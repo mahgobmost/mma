@@ -5,6 +5,7 @@ import {
   isCollectedStatus,
   isLostStatus,
   moneyWhereOf,
+  netCollected,
   netOfRefunds,
   placedRevenue,
   refundedSum,
@@ -171,5 +172,33 @@ describe("refunds come off what was collected", () => {
 
   it("keeps piastres instead of rounding the net", () => {
     expect(netOfRefunds(1000.55, 0.3)).toBe(1000.25);
+  });
+});
+
+// The refund leaves the shop and no screen subtracts it, so «اتحصّل» was a number that only grew.
+describe("collected, refunded, and what stayed", () => {
+  const delivered = [
+    { status: "delivered", total: 600 },
+    { status: "delivered", total: 400 },
+    { status: "new", total: 900 },
+  ];
+
+  it("returns the three parts together", () => {
+    const money = netCollected(delivered, [{ amount: 250 }]);
+    expect(money).toEqual({ collected: 1000, refunded: 250, net: 750, unmeasured: 0 });
+  });
+
+  it("names a refund whose amount was never written", () => {
+    const money = netCollected(delivered, [{ amount: null }]);
+    expect(money.refunded).toBe(0);
+    expect(money.net).toBe(1000);
+    expect(money.unmeasured).toBe(1);
+  });
+
+  it("says nothing rather than zero when nothing was collected", () => {
+    const money = netCollected([{ status: "new", total: 900 }], [{ amount: 50 }]);
+    expect(money.collected).toBeNull();
+    expect(money.net).toBeNull();
+    expect(money.refunded).toBe(50);
   });
 });

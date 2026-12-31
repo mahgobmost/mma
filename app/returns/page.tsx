@@ -293,8 +293,11 @@ export default function ReturnsPage() {
                           void move(row);
                           return;
                         }
-                        const total = row.landing_orders?.total ?? null;
-                        setRefundAmount(total === null ? "" : String(Math.round(total)));
+                        // The box opens with the return's own amount — the money this return is for.
+                        // It used to open with the whole order's total, so one click on «أيوه» recorded
+                        // 500 for a 200 return. A number is only pre-filled when it is the number that
+                        // will be written.
+                        setRefundAmount(row.amount === null ? "" : String(Math.round(row.amount)));
                         setRefundProblem(null);
                         setRefunding(row);
                       }}
@@ -350,6 +353,11 @@ export default function ReturnsPage() {
       {refunding ? (
         <div style={{ display: "grid", gap: 8, fontSize: "var(--text-13)", lineHeight: 1.9 }}>
           <span>{`هنسجّل مبلغ اترد لصاحب الأوردر ${refunding.landing_orders?.order_no ?? ""} — إجمالي الأوردر ${refunding.landing_orders?.total === null || refunding.landing_orders?.total === undefined ? "مش متسجل" : egp(refunding.landing_orders.total)}.`}</span>
+          <span style={{ color: "var(--text-muted)" }}>
+            {refunding.amount === null
+              ? "المرتجع ده مالوش مبلغ متسجل — اكتب اللي اترد فعلًا."
+              : `المرتجع ده ${egp(refunding.amount)} من ${refunding.landing_orders?.total === null || refunding.landing_orders?.total === undefined ? "إجمالي مش متسجل" : egp(refunding.landing_orders.total)}.`}
+          </span>
           <Input label="المبلغ اللي اترد" placeholder="مثال: 450" value={refundAmount} onChange={(value) => { setRefundAmount(value); setRefundProblem(null); }} help="بيتسجل على المرتجع، وتقدر تعدّله بعد كده من نفس الصف." />
           {refundProblem ? <span role="alert" style={{ color: "var(--error-line)", fontWeight: 700 }}>{refundProblem}</span> : null}
           <span style={{ color: "var(--text-muted)" }}>الخطوة دي مش بتحوّل فلوس بنفسها — هي بتسجّل إنك ردّيتها، فمتسجّلهاش غير بعد ما التحويل يتم فعلًا.</span>

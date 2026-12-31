@@ -12,7 +12,7 @@ import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSte
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
-import { collectedAmountOf, isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, isLostStatus, netCollected } from "@/lib/cod/revenue";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -69,6 +69,8 @@ const SHOW_EMPTY_NOTE = false;
 
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
+  // Money that left the shop in the same window. Without it «اتحصّل» was a number that only grew.
+  const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
   const [error, setError] = useState<string | null>(null);
   /** When the last quiet poll failed: the numbers stay on screen and are marked as old. */
   const [staleSince, setStaleSince] = useState<string | null>(null);
@@ -131,6 +133,13 @@ export default function DashboardPage() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(ORDERS_MAX);
+        const refundRows = await client
+          .from("store_returns")
+          .select("amount")
+          .eq("workspace_id", workspace.id)
+          .eq("status", "refunded")
+          .gte("refunded_at", since);
+        if (alive) setRefunds((refundRows.data ?? []) as Array<{ amount: number | null }>);
         if (!alive) return;
         if (readError) setError(humanError(readError));
         else {
@@ -191,8 +200,23 @@ export default function DashboardPage() {
       row.revenue += total;
       byLanding.set(order.landing_id, row);
     }
-    return { count: orders.length, revenue, withTotal, collected, collectedCount, today, noLanding, byLanding: [...byLanding.entries()] };
-  }, [orders]);
+    const money = netCollected(
+      orders.map((order) => ({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null })),
+      refunds,
+    );
+    return {
+      count: orders.length,
+      revenue,
+      withTotal,
+      collected: money.net ?? collected,
+      collectedGross: money.collected ?? collected,
+      refunded: money.refunded,
+      collectedCount,
+      today,
+      noLanding,
+      byLanding: [...byLanding.entries()],
+    };
+  }, [orders, refunds]);
 
   // A new COD order is money arriving: the board says so out loud instead of waiting for a refresh.
   useEffect(() => {
@@ -369,7 +393,7 @@ export default function DashboardPage() {
               <Stat
                 label="متحصّل فعلًا"
                 value={stats ? money(stats.collected) : DASH}
-                note={stats ? `${stats.collectedCount} أوردر متسلّم بس — نفس رقم شاشة التحصيل` : undefined}
+                note={stats ? `${stats.collectedCount} أوردر متسلّم · اتحصّل ${money(stats.collectedGross)} · مردود ${money(stats.refunded)}` : undefined}
               />
               <Stat label="متوسط الأوردر" value={stats && stats.withTotal ? money(stats.revenue / stats.withTotal) : DASH} />
               <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />

@@ -9,7 +9,7 @@
 // module cannot support is a number it refuses to print.
 
 import { COD_STATUSES, deliveryRate, normalizeStatus, type CodStatus } from "./lifecycle";
-import { collectedAmountOf, isCollectedStatus } from "./revenue";
+import { collectedAmountOf, isCollectedStatus, netCollected, type RefundRow } from "./revenue";
 
 export type CodOrder = {
   status: string;
@@ -47,6 +47,10 @@ export type CodReport = {
   rates: { confirmation: number | null; delivery: number | null; returns: number | null };
   money: {
     deliveredRevenue: number | null;
+    /** What was paid back in the same period. */
+    refunded: number;
+    /** What stayed: delivered money less refunds. Null when nothing was collected to measure. */
+    netCollected: number | null;
     averageDeliveredOrder: number | null;
     costPerDelivered: number | null;
     marginPerDelivered: number | null;
@@ -101,7 +105,7 @@ function attemptsOf(order: CodOrder): number | null {
  * made on noise.
  */
 export function codReport(
-  input: { orders: CodOrder[]; numbers: CodUnitNumbers; minSample?: number },
+  input: { orders: CodOrder[]; numbers: CodUnitNumbers; minSample?: number; refunds?: RefundRow[] },
   minSample = 10,
 ): CodReport {
   const counts: Counts = { ...EMPTY_COUNTS };
@@ -164,7 +168,12 @@ export function codReport(
     .filter((o) => isCollectedStatus(o.status))
     .map((o) => collectedAmountOf(o))
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const deliveredRevenue = money(sum(deliveredTotals));
+  // The refund left the shop and nothing subtracted it, so «المحصّل» was a number that only grew.
+  const collectedNow = netCollected(
+    known.map((order) => ({ status: order.status, total: order.total, collected: order.collected ?? null })),
+    input.refunds ?? [],
+  );
+  const deliveredRevenue = money(collectedNow.collected);
   // Divided by the delivered orders that carry a value, not by every delivered order: an order with
   // no total is unknown, and treating it as zero drags the average — and the margin and break-even
   // built on it — below the truth. The gap is named in `missing` below.
@@ -230,6 +239,8 @@ export function codReport(
     rates: { confirmation, delivery, returns },
     money: {
       deliveredRevenue,
+      refunded: collectedNow.refunded,
+      netCollected: money(collectedNow.net),
       averageDeliveredOrder,
       costPerDelivered,
       marginPerDelivered,

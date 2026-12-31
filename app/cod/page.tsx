@@ -74,6 +74,7 @@ function Metric({ label, value, hint, tone }: { label: string; value: string; hi
 function CodPage() {
   const [projectId, setProjectId] = useState("");
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
   const [numbers, setNumbers] = useState<CodUnitNumbers>({ price: null, cost: null, shipping: null, return_cost: null });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,7 +93,7 @@ function CodPage() {
       return;
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const [orderRows, brain] = await Promise.all([
+    const [orderRows, brain, refundRows] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,status,total,governorate,created_at,ship_attempts,cod_collected")
@@ -101,6 +102,13 @@ function CodPage() {
         .order("created_at", { ascending: false })
         .limit(ORDERS_MAX),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
+      // The refunds of the same window: money that left the shop and used to be in no number here.
+      sb
+        .from("store_returns")
+        .select("amount")
+        .eq("workspace_id", workspace.id)
+        .eq("status", "refunded")
+        .gte("refunded_at", since),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
@@ -111,6 +119,7 @@ function CodPage() {
         collected: row.cod_collected ?? null,
       })),
     );
+    setRefunds(((refundRows.data ?? []) as Array<{ amount: number | null }>) ?? []);
     const productRow = ((brain as { data: { field_key: string; value: unknown }[] | null }).data ?? []).find((row) => row.field_key === "products");
     setNumbers(unitNumbers(productRow?.value));
     setLoading(false);
@@ -120,7 +129,7 @@ function CodPage() {
     void load();
   }, [load]);
 
-  const report = useMemo(() => codReport({ orders, numbers }), [orders, numbers]);
+  const report = useMemo(() => codReport({ orders, numbers, refunds }), [orders, numbers, refunds]);
   const weakest = weakestStep(report);
 
   return (
@@ -199,7 +208,11 @@ function CodPage() {
                       />
                       <Metric label="أعلى تكلفة إعلان للأوردر" value={show(report.money.breakEvenCpaPerPlacedOrder, "money")} hint="الهامش × نسبة التسليم — فوق الرقم ده الإعلان بيخسر" />
                       <Metric label="الشحن المكرر" value={show(report.money.repeatShipCost, "money")} hint="محاولات زيادة عن الأولى" />
-                      <Metric label={REVENUE_LABELS.collected} value={show(report.money.deliveredRevenue, "money")} hint="الأوردرات المتسلّمة بس — فلوس دخلت فعلًا" />
+                      <Metric
+                        label={`${REVENUE_LABELS.collected} (الصافي)`}
+                        value={show(report.money.netCollected, "money")}
+                        hint={`اتحصّل ${show(report.money.deliveredRevenue, "money")} · مردود ${show(report.money.refunded, "money")} — الأوردرات المتسلّمة بس`}
+                      />
                     </div>
                   </Card>
 

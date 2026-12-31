@@ -260,3 +260,36 @@ export function netOfRefunds(collected: number | null, refunded: number): number
   if (collected === null || !Number.isFinite(collected)) return null;
   return Math.round((collected - refunded) * 100) / 100;
 }
+
+export type NetCollected = {
+  /** What the delivered orders brought in, before anything went back. */
+  collected: number | null;
+  /** What was paid back against them. */
+  refunded: number;
+  /** What stayed. Null when nothing was collected to measure. */
+  net: number | null;
+  /** Refunded rows with no amount: the deduction is short by this many rows. */
+  unmeasured: number;
+};
+
+/**
+ * The money question every screen asks, answered once.
+ *
+ * «اتحصّل» on its own is a number that only grows: the refund leaves the shop and no screen subtracts
+ * it, so the merchant reads a figure that was never in the drawer. The three parts are returned
+ * together — what came in, what went back, what stayed — because a net printed alone is a number
+ * nobody can check.
+ *
+ * `refunds` are the refunded rows of the same period, in the same window as the orders they are
+ * subtracted from.
+ */
+export function netCollected(orders: RevenueOrder[], refunds: RefundRow[]): NetCollected {
+  const collected = collectedRevenue(orders);
+  const refunded = refundedSum(refunds);
+  return {
+    collected: collected.value,
+    refunded: refunded.value,
+    net: netOfRefunds(collected.value, refunded.value),
+    unmeasured: refunded.unmeasured,
+  };
+}

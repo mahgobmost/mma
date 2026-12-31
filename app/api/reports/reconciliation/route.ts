@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState } from "../../../../lib/orders/parity";
-import { netOfRefunds, refundedSum, splitMoney } from "../../../../lib/cod/revenue";
+import { netCollected, refundedSum, splitMoney } from "../../../../lib/cod/revenue";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
@@ -197,7 +197,9 @@ export async function GET(request: Request) {
   // so the net below is known to be an upper bound rather than printed as exact.
   const refundedRows = returns.filter((row) => row.status === "refunded");
   const refunds = refundedSum(refundedRows);
-  const collectedNet = netOfRefunds(collectedGross, refunds.value);
+  // The three parts of the money from the one function every screen reads.
+  const money = netCollected(orders, refundedRows);
+  const collectedNet = money.net ?? collectedGross;
   const pendingReturns = returns.filter((row) => row.status !== "refunded");
   const couponAmount = coupons.reduce((sum, row) => sum + (row.amount === null ? 0 : Number(row.amount)), 0);
 

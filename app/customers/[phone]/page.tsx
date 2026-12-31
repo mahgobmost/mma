@@ -13,7 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { arabicStamp, amountCell, orderStateOf, paymentStateOf } from "@/lib/orders/parity";
 import { toArabicDigits } from "@/lib/text/digits";
 import { normalizePhone } from "@/lib/orders/blocklist";
-import { collectedAmountOf, isCollectedStatus, isLostStatus } from "@/lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, isLostStatus, netCollected } from "@/lib/cod/revenue";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
@@ -40,6 +40,7 @@ export default function CustomerPage() {
   const raw = typeof params?.phone === "string" ? decodeURIComponent(params.phone) : "";
   const key = normalizePhone(raw);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [refunds, setRefunds] = useState<Array<{ order_id: string; amount: number | null }>>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -72,7 +73,22 @@ export default function CustomerPage() {
         setState("error");
         return;
       }
-      setOrders(((read.data ?? []) as OrderRow[]).filter((row) => normalizePhone(row.phone) === key));
+      const mine = ((read.data ?? []) as OrderRow[]).filter((row) => normalizePhone(row.phone) === key);
+      setOrders(mine);
+      // The refunds against these orders only: the page is about one customer, and a shop-wide refund
+      // total would be somebody else's money.
+      if (mine.length) {
+        const refundRows = await client
+          .from("store_returns")
+          .select("order_id,amount")
+          .eq("workspace_id", workspace.id)
+          .eq("status", "refunded")
+          .in("order_id", mine.slice(0, 100).map((row) => row.id));
+        const ids = new Set(mine.map((row) => row.id));
+        setRefunds(((refundRows.data ?? []) as Array<{ order_id: string; amount: number | null }>).filter((row) => ids.has(row.order_id)));
+      } else {
+        setRefunds([]);
+      }
       setState("ready");
     })();
   }, [key]);
@@ -92,7 +108,12 @@ export default function CustomerPage() {
       else open += 1;
     }
     const settled = delivered + lost;
-    return { delivered, lost, open, collected, settled, rate: settled ? Math.round((delivered / settled) * 100) : null };
+    // The same three parts the reports print: what came in, what went back, what stayed.
+    const money = netCollected(
+      orders.map((order) => ({ status: order.status, total: order.total, collected: order.cod_collected ?? null })),
+      refunds,
+    );
+    return { delivered, lost, open, collected: money.net ?? collected, collectedGross: money.collected ?? collected, refunded: money.refunded, settled, rate: settled ? Math.round((delivered / settled) * 100) : null };
   }, [orders]);
 
   const latest = orders[0];
@@ -159,7 +180,7 @@ export default function CustomerPage() {
                 value={stats.rate === null ? "—" : `${toArabicDigits(String(stats.rate))}%`}
                 hint={stats.settled ? `من ${toArabicDigits(String(stats.settled))} أوردر محسوم` : "مفيش أوردر محسوم لسه"}
               />
-              <Cell label="محصّل فعليًا" value={amountCell(stats.collected)} hint="من الأوردرات اللي اتسلّمت" />
+              <Cell label="محصّل فعليًا (الصافي)" value={amountCell(stats.collected)} hint={`اتحصّل ${amountCell(stats.collectedGross)} · مردود ${amountCell(stats.refunded)}`} />
             </div>
 
             <Card title={`أوردرات ${latest.name}`} description={`${toArabicDigits(String(orders.length))} أوردر · الأحدث الأول`} padding="0">

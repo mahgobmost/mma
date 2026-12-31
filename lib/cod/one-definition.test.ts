@@ -82,3 +82,25 @@ describe("the recorded collection is written on the order and read by the report
     expect(route).toContain("cod_collected");
   });
 });
+
+/**
+ * The refund leaves the shop and nothing subtracted it, so «اتحصّل» was a number that only grew. Every
+ * screen that prints collected money now asks `netCollected`, which returns the three parts together:
+ * what came in, what went back, and what stayed.
+ */
+describe("collected money is the same three numbers everywhere", () => {
+  const SCREENS = [
+    "app/api/reports/reconciliation/route.ts",
+    "lib/cod/engine.ts",
+    "app/cod/page.tsx",
+    "app/dashboard/page.tsx",
+    "app/bi/page.tsx",
+    "app/customers/[phone]/page.tsx",
+  ];
+
+  for (const path of SCREENS) {
+    it(`${path} asks netCollected`, () => {
+      expect(source(path)).toContain("netCollected");
+    });
+  }
+});
