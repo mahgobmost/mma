@@ -23,13 +23,26 @@ type Report = {
   orders: {
     count: number;
     total: number;
-    collected: { count: number; amount: number; shipping: number };
+    collected: { count: number; amount: number; gross: number; refunded: number; shipping: number };
     onTheRoad: { count: number; amount: number };
     gone: { count: number; amount: number };
+    /** Cash marked paid on a parcel that never arrived: it sits in «لسه في الطريق», and is named here. */
+    paidNotDelivered: { count: number; amount: number };
   };
   byStatus: StatusRow[];
-  returns: { available: boolean; count: number; refundedCount: number; refundedAmount: number; pending: number; returnedWithoutRecord: number };
-  coupons: { available: boolean; count: number; amount: number };
+  returns: {
+    available: boolean;
+    window: "order" | "requested";
+    count: number;
+    refundedCount: number;
+    refundedAmount: number;
+    /** Refunded with no amount written: the deduction is short by this many rows. */
+    refundedUnmeasured: number;
+    pending: number;
+    returnedWithoutRecord: number;
+    capped: boolean;
+  };
+  coupons: { available: boolean; count: number; amount: number; capped: boolean };
   checks: Check[];
   unknownStates: string[];
   message?: string;
@@ -152,10 +165,24 @@ function ReconcileView() {
 
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
               <Card title="إجمالي الأوردرات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.total)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.count.toLocaleString("en-US")} أوردر</div></Card>
-              <Card title="اتحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.collected.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.collected.count.toLocaleString("en-US")} أوردر · شحن {money(report.orders.collected.shipping)}</div></Card>
+              {/* The figure is what stayed after the refunds; the line under it names what came in and what
+                  went back, so the merchant never has to subtract it themselves. */}
+              <Card title="اتحصّل (بعد المردود)">
+                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.collected.amount)}</div>
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
+                  {report.orders.collected.count.toLocaleString("en-US")} أوردر · شحن {money(report.orders.collected.shipping)} · دخل {money(report.orders.collected.gross)} − مردود {money(report.orders.collected.refunded)}
+                  {report.returns.refundedUnmeasured > 0 ? ` · ${report.returns.refundedUnmeasured.toLocaleString("en-US")} سجل مردود من غير مبلغ (المردود أقل من الحقيقي)` : ""}
+                </div>
+              </Card>
               <Card title="لسه في الطريق"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.onTheRoad.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.onTheRoad.count.toLocaleString("en-US")} أوردر</div></Card>
               <Card title="ملغي ومرتجع"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.orders.gone.amount)}</div><div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{report.orders.gone.count.toLocaleString("en-US")} أوردر</div></Card>
             </div>
+
+            {report.orders.paidNotDelivered.count > 0 ? (
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                {`${report.orders.paidNotDelivered.count.toLocaleString("en-US")} أوردر متدفوع لسه ماتسلّمش (${money(report.orders.paidNotDelivered.amount)}) — محسوب في «لسه في الطريق» لغاية ما يتسلّم.`}
+              </div>
+            ) : null}
 
             <Card title="الفحوصات">
               <div style={{ display: "grid", gap: 10 }}>
@@ -185,6 +212,12 @@ function ReconcileView() {
                   أوردرات «تم الإرجاع» من غير سجل مرتجع: {report.returns.available ? report.returns.returnedWithoutRecord.toLocaleString("en-US") : "مفيش"}
                 </div>
                 <div>كوبونات مستخدمة: {report.coupons.available ? `${report.coupons.count.toLocaleString("en-US")} — ${money(report.coupons.amount)}` : "الجدول مش موجود"}</div>
+                {report.returns.capped || report.coupons.capped ? (
+                  <div style={{ color: "var(--warning)" }}>الأرقام دي على أول صفوف اتقرت — الفترة فيها أكتر من كده، فقصّرها عشان الرقم يبقى كامل.</div>
+                ) : null}
+                {report.returns.window === "requested" ? (
+                  <div style={{ color: "var(--text-muted)" }}>المرتجعات هنا بتواريخ كتابتها مش بتواريخ أوردراتها — الفرق في الفحص ممكن يكون من ده.</div>
+                ) : null}
               </div>
             </Card>
 

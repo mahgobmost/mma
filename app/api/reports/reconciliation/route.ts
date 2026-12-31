@@ -53,6 +53,28 @@ function dayKey(at: Date): string {
   return `${at.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * Read a whole ledger, page by page.
+ *
+ * These two reads used to be `.range(0, 1999)` — the first two thousand rows said as the whole answer.
+ * A shop with 2,001 redemptions in the period got 2,000 and a total that looked complete, and the
+ * screen whose whole job is to notice a difference was the one inventing it. The ceiling is still
+ * there, because a request has to stop somewhere; hitting it is now reported instead of hidden.
+ */
+type LedgerPage<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+
+async function readAll<T>(page: (from: number, to: number) => LedgerPage<T>): Promise<{ rows: T[]; capped: boolean; error: string | null }> {
+  const rows: T[] = [];
+  for (let index = 0; index < MAX_PAGES; index += 1) {
+    const read = await page(index * PAGE, index * PAGE + PAGE - 1);
+    if (read.error) return { rows, capped: false, error: read.error.message };
+    const batch = read.data ?? [];
+    rows.push(...batch);
+    if (batch.length < PAGE) return { rows, capped: false, error: null };
+  }
+  return { rows, capped: true, error: null };
+}
+
 export async function GET(request: Request) {
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
 
@@ -98,36 +120,43 @@ export async function GET(request: Request) {
   // filtering returns by the day they were typed compared two different sets and reported a
   // difference on every order that was placed at the end of a period and returned after it.
   type ReturnRow = { id: string; order_id: string; status: string; amount: number | null; refunded_at: string | null };
-  const returnsRead = await sb
-    .from("store_returns")
-    .select("id,order_id,status,amount,refunded_at,landing_orders!inner(created_at)")
-    .gte("landing_orders.created_at", from.toISOString())
-    .lt("landing_orders.created_at", until.toISOString())
-    // A window, not the whole table: `.range()` is the same 2000 rows said as a page, and the read
-    // stops being one answer with everything in it. The window is the number this screen reconciles.
-    .range(0, 1999);
+  const returnsRead = await readAll<ReturnRow>((offset, end) =>
+    sb
+      .from("store_returns")
+      .select("id,order_id,status,amount,refunded_at,landing_orders!inner(created_at)")
+      .gte("landing_orders.created_at", from.toISOString())
+      .lt("landing_orders.created_at", until.toISOString())
+      .range(offset, end),
+  );
   // A database (or a proxy) that cannot read through the relation still gets the screen: the returns
   // are then the ones typed in the period, and the reply says so instead of claiming the same window.
   const fallbackRead = returnsRead.error
-    ? await sb
-        .from("store_returns")
-        .select("id,order_id,status,amount,refunded_at")
-        .gte("requested_at", from.toISOString())
-        .lt("requested_at", until.toISOString())
-        .range(0, 1999)
+    ? await readAll<ReturnRow>((offset, end) =>
+        sb
+          .from("store_returns")
+          .select("id,order_id,status,amount,refunded_at")
+          .gte("requested_at", from.toISOString())
+          .lt("requested_at", until.toISOString())
+          .range(offset, end),
+      )
     : null;
-  const returns = ((returnsRead.error ? fallbackRead?.data : returnsRead.data) ?? []) as ReturnRow[];
-  const returnsAvailable = !(returnsRead.error && fallbackRead?.error);
+  const returns = returnsRead.error ? (fallbackRead?.rows ?? []) : returnsRead.rows;
+  const returnsAvailable = !(returnsRead.error && (fallbackRead?.error ?? true));
   const returnsWindow: "order" | "requested" = returnsRead.error ? "requested" : "order";
+  // The ledger hit its own ceiling: the numbers below are a floor, and the reply says so.
+  const returnsCapped = returnsRead.error ? Boolean(fallbackRead?.capped) : returnsRead.capped;
 
-  const couponsRead = await sb
-    .from("coupon_redemptions")
-    .select("id,order_id,amount,created_at")
-    .gte("created_at", from.toISOString())
-    .lt("created_at", until.toISOString())
-    .range(0, 1999);
-  const coupons = (couponsRead.data ?? []) as Array<{ id: string; order_id: string | null; amount: number | null }>;
+  const couponsRead = await readAll<{ id: string; order_id: string | null; amount: number | null }>((offset, end) =>
+    sb
+      .from("coupon_redemptions")
+      .select("id,order_id,amount,created_at")
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString())
+      .range(offset, end),
+  );
+  const coupons = couponsRead.rows;
   const couponsAvailable = !couponsRead.error;
+  const couponsCapped = couponsRead.capped;
 
   const byStatus = new Map<string, { key: string; orders: number; total: number }>();
 
@@ -246,10 +275,12 @@ export async function GET(request: Request) {
       refundedAmount: refunds.value,
       // Refunded with no amount written: the deduction above is short by this many rows.
       refundedUnmeasured: refunds.unmeasured,
+      // True when this ledger hit the read ceiling: every number on this card is then a floor.
+      capped: returnsCapped,
       pending: pendingReturns.length,
       returnedWithoutRecord,
     },
-    coupons: { available: couponsAvailable, count: coupons.length, amount: couponAmount },
+    coupons: { available: couponsAvailable, capped: couponsCapped, count: coupons.length, amount: couponAmount },
     checks,
     unknownStates: split.unknownStates,
   });

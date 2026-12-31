@@ -24,6 +24,14 @@ describe("the reconciliation screen compares one window", () => {
     expect(route).toContain("window: returnsWindow");
   });
 
+  it("reads both ledgers whole, and says when it had to stop", () => {
+    // `.range(0, 1999)` was the whole read: the first two thousand rows presented as the answer.
+    expect(route).not.toMatch(/\.range\(0,\s*1999\);/);
+    expect(route).toContain("readAll<");
+    expect(route).toContain("capped: returnsCapped");
+    expect(route).toContain("capped: couponsCapped");
+  });
+
   it("compares the same set on both sides of the check", () => {
     // The left side is the orders of the window whose state is «رجع»; the right side is the orders of
     // the same window that have a return record. Both are built from `orders` and `returns`, and the
