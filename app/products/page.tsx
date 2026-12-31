@@ -30,6 +30,7 @@ type Row = {
   collection: string | null;
   description: string | null;
   images: string[] | null;
+  low_stock_at: number | null;
 };
 
 const asForm = (row: Row): FormProduct => ({
@@ -43,6 +44,7 @@ const asForm = (row: Row): FormProduct => ({
   collection: row.collection,
   description: row.description,
   images: Array.isArray(row.images) ? row.images : [],
+  lowStockAt: row.low_stock_at,
 });
 
 export default function ProductsPage() {
@@ -83,7 +85,7 @@ export default function ProductsPage() {
     // search only the first 60 it happened to load.
     let request = supabase()
       .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images");
+      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at");
     if (query.trim()) request = request.ilike("name", `%${query.trim()}%`);
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);

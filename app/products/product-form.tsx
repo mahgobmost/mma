@@ -22,6 +22,7 @@ export type FormProduct = {
   collection: string | null;
   description: string | null;
   images: string[];
+  lowStockAt: number | null;
 };
 
 export type SavedProduct = {
@@ -37,6 +38,7 @@ export type SavedProduct = {
   productUrl: string | null;
   description: string | null;
   images: string[];
+  lowStockAt: number | null;
 };
 
 const amount = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
@@ -61,6 +63,7 @@ export default function ProductForm({
   const [collection, setCollection] = useState("");
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
+  const [lowStockAt, setLowStockAt] = useState("");
   const [active, setActive] = useState("1");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -79,6 +82,7 @@ export default function ProductForm({
     setCollection(product?.collection ?? "");
     setDescription(product?.description ?? "");
     setImages(product?.images ?? []);
+    setLowStockAt(amount(product?.lowStockAt));
     setActive(product && !product.active ? "0" : "1");
     setError(null);
   }, [open, product]);
@@ -138,7 +142,7 @@ export default function ProductForm({
         body: JSON.stringify({
           action: product ? "update" : "create",
           id: product?.id,
-          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images },
+          product: { name, price, salePrice, imageUrl, collection, active: active === "1", currency: product?.currency ?? null, description, images, lowStockAt },
         }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string };
@@ -258,6 +262,10 @@ export default function ProductForm({
               ))}
             </div>
           ) : null}
+        </Field>
+
+        <Field label="تنبيه المخزون" help="لما الكمية توصل للرقم ده، المنتج بيتعلّم «قرّب يخلص» في شاشة المخزون. سيبيه فاضي لو مش عايز تنبيه.">
+          <Input label="تنبيه المخزون" value={lowStockAt} onChange={setLowStockAt} inputMode="numeric" placeholder="5" />
         </Field>
 
         <Field label="ظاهر في المتجر؟" help="«موقوف» بيخفيه من المتجر ومن القوايم، وبيخلي صفحته تقول إنه مش متاح.">

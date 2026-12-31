@@ -37,6 +37,7 @@ type StoredRow = {
   product_url: string | null;
   description: string | null;
   images: unknown;
+  low_stock_at: number | string | null;
 };
 
 function text(value: unknown, max: number): string {
@@ -63,6 +64,16 @@ function money(value: unknown): number | null | "bad" {
   return Math.round(amount * 100) / 100;
 }
 
+/** A threshold typed by a person: a whole count of zero or more, or null for «no alert». */
+function count(value: unknown): number | null | "bad" {
+  if (value === null || value === undefined || value === "") return null;
+  const raw = latinDigits(String(value)).trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || !Number.isInteger(parsed)) return "bad";
+  return parsed;
+}
+
 function number(value: number | string | null): number | null {
   if (value === null) return null;
   const amount = Number(value);
@@ -84,10 +95,11 @@ function shape(row: StoredRow) {
     productUrl: row.product_url,
     description: row.description,
     images: Array.isArray(row.images) ? (row.images as string[]) : [],
+    lowStockAt: number(row.low_stock_at),
   };
 }
 
-const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images";
+const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at";
 
 function fail(status: number, message: string) {
   return NextResponse.json({ ok: false, message }, { status });
@@ -142,6 +154,7 @@ export async function POST(request: Request) {
         collection: source.collection,
         description: source.description,
         images: Array.isArray(source.images) ? source.images : [],
+        low_stock_at: source.low_stock_at,
         // A copy starts hidden: two live rows with the same name and price is a shop selling the
         // same thing twice until someone edits one.
         active: false,
@@ -172,6 +185,10 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .slice(0, IMAGES_MAX);
   const active = input.active !== false;
+  // «نبّهيني لما يفضل ٥» — a whole number, or nothing at all. A threshold of zero would mean «alert only
+  // when it is already gone», which is a real choice and is kept as typed.
+  const lowStockAt = count(input.lowStockAt);
+  if (lowStockAt === "bad") return fail(400, "حد التنبيه لازم يكون عدد صحيح صفر أو أكتر، أو فاضي.");
   // The storefront prints `displayed_price` first, so it is the sale price when there is one and the
   // list price otherwise. Nothing is computed beyond that: the two numbers are the merchant's own.
   const displayed = salePrice !== null ? salePrice : price;
@@ -191,6 +208,7 @@ export async function POST(request: Request) {
         active,
         description: description || null,
         images,
+        low_stock_at: lowStockAt,
         // The column is required by the table; the product's own page is written once its id exists.
         product_url: "",
       })
@@ -234,6 +252,7 @@ export async function POST(request: Request) {
       active,
       description: description || null,
       images,
+      low_stock_at: lowStockAt,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)

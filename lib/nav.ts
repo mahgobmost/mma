@@ -31,7 +31,7 @@ export const SETTINGS: Array<{ href: string; label: string }> = [
 export const STAGE_PAGES: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/project", "/onboarding", "/plan", "/decisions"],
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
-  "/products": ["/products", "/collections", "/reviews"],
+  "/products": ["/products", "/collections", "/inventory", "/purchases", "/reviews"],
   "/pages": ["/pages", "/landing", "/store-pages"],
   "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
   "/shipping": ["/shipping"],
@@ -161,6 +161,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/products", label: "All products" },
       { href: "/collections", label: "Collections" },
+      { href: "/inventory", label: "Inventory" },
+      { href: "/purchases", label: "Purchase orders" },
       { href: "/reviews", label: "Reviews" },
     ],
   },
