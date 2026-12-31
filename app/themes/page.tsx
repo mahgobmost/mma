@@ -286,7 +286,7 @@ export default function ThemesPage() {
       <PageHeader
         eyebrow="المتجر"
         title="الثيمات"
-        description="شكل المتجر: خط وألوان وترتيب وأزرار. قوالب اللاندنج انتقلت لصفحة الصفحات، فكل شاشة بقت بتعمل حاجة واحدة."
+        description="شكل المتجر وبس: الثيم، وتخصيص ألوانه وخطوطه وأزراره، والحفظ والتراجع. أي حاجة تانية مكانها شاشتها."
         actions={
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
             <Badge tone="neutral">{`${THEME_ORDER.length} ثيم للمتجر`}</Badge>
@@ -317,12 +317,9 @@ export default function ThemesPage() {
             <EmptyState
               art="generic"
               title="مفيش صفحة متجر منشورة لسه"
-              description="الثيم بيتلبس على صفحة المتجر. اعملي المتجر من البراند برين الأول، وبعدها الثيمات والقوالب هتظهر هنا."
+              description="الثيم بيتلبس على صفحة المتجر. الصفحة بتتعمل من «الصفحات»، وبعدها الثيمات تظهر هنا."
               action={
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  <Button loading={creating} onClick={() => void createStore()}>اعملي متجرك</Button>
-                  <Button kind="secondary" onClick={() => window.location.assign("/brand")}>افتحي البراند برين</Button>
-                </div>
+                <Button kind="secondary" onClick={() => window.location.assign("/pages")}>افتحي الصفحات</Button>
               }
             />
           </Card>
