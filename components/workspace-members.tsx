@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { roleLabel } from "@/lib/ui/team-labels";
-import { Button, Card, Modal, Select } from "@/components/ui/kit";
+import { Banner, Button, Card, Modal, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 /**
@@ -129,7 +129,9 @@ export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string
       description="الناس اللي بيدخلوا المتجر ده — من نفس الجدول اللي الدعوة بتتكتب فيه. المدير بيغيّر الدور ويشيل."
     >
       <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
-        {error ? <p role="alert" style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--destructive)" }}>{error}</p> : null}
+        {/* A refusal inside a card is still a message with a life: «مش ينفع تنزّل آخر مالك» stayed on the
+            screen after the owner was made an admin, because it was a paragraph with no way to close it. */}
+        {error ? <Banner tone="error" onClose={() => setError(null)}>{error}</Banner> : null}
         {note ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{note}</p> : null}
         {!canManage ? (
           <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>

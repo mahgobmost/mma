@@ -7,7 +7,7 @@
 // shop proves itself, this screen only reports what the internet says.
 import { useCallback, useEffect, useState } from "react";
 import { Shell } from "../../components/shell";
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { checkDomain } from "@/lib/domains/check-domain";
@@ -201,13 +201,26 @@ export default function DomainsPage() {
       ) : null}
       {state === "ready" ? (
         <div style={{ display: "grid", gap: "var(--space-3)" }}>
-          {note ? (
-            <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p>
-          ) : null}
-
           <Card title="أضيفي دومين" description="الدومين لازم يكون ملكك ومسجّل في Cloudflare أو عند مسجّل بتتعاملي معاه.">
+            {/* The refusal sits where the button is. It used to be a grey paragraph at the top of the page:
+                «ضيفي» was pressed at the bottom of the card and answered nothing anyone could see. */}
+            {note ? (
+              <div style={{ marginBottom: 10 }}>
+                <Banner tone={note.tone === "error" ? "error" : "info"} onClose={() => setNote(null)}>{note.text}</Banner>
+              </div>
+            ) : null}
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0,1fr) auto", alignItems: "end" }}>
-              <Input label="الدومين" value={draft} onChange={setDraft} placeholder="shop.example.com" help="من غير https:// ومن غير أي مسار." />
+              <Input
+                label="الدومين"
+                value={draft}
+                onChange={(next) => {
+                  setDraft(next);
+                  if (note?.tone === "error") setNote(null);
+                }}
+                placeholder="shop.example.com"
+                help="من غير https:// ومن غير أي مسار."
+                error={note?.tone === "error" ? note.text : null}
+              />
               <Button onClick={() => void add()} loading={busy === "add"}>ضيفي</Button>
             </div>
             <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>

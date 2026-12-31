@@ -249,7 +249,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
           {busy ? "بيتحفظ…" : "حفظ الخيارات"}
         </button>
       </div>
-      {note ? <div data-variant-note><Banner tone={note.includes("فشل") || note.includes("مفيش") ? "error" : "success"}>{note}</Banner></div> : null}
+      {note ? <div data-variant-note><Banner tone={/فشل|مامشيش|مش من حقك/.test(note) ? "error" : note.startsWith("مفيش") ? "info" : "success"}>{note}</Banner></div> : null}
       {confirmDelete ? (
         <div style={{ display: "grid", gap: 8, border: "1px solid #f0c9c4", background: "#fdf6f5", borderRadius: 10, padding: 10 }} data-variant-delete-confirm>
           <p style={{ margin: 0, fontSize: 12, color: "#7a271a", lineHeight: 1.7 }}>{confirmDelete}</p>
