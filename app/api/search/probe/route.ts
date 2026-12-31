@@ -4,14 +4,27 @@
 // fallback, how many results came back, and the first two. A refused key and a blocked page are
 // reported as themselves, never softened into "no results".
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../../../lib/config";
 import { searchWeb } from "../../../../lib/analyze/search";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
-  if (!auth.toLowerCase().startsWith("bearer ")) {
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) {
     return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  }
+  // A header that merely starts with «Bearer » is not a session: this route spends a model call (and a
+  // search call) per press, so the token has to belong to a real signed-in person before anything runs.
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const me = await sb.auth.getUser();
+  if (me.error || !me.data.user) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
   }
   let body: { query?: string; count?: number };
   try {

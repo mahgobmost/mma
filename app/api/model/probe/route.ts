@@ -3,6 +3,8 @@
 // The point is to see the truth: which provider answered, how long it took, and the first line of
 // what it said. A refused key is reported with its status, never softened into "no answer".
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../../../lib/config";
 import { createProvider, NoModelKeyError } from "../../../../lib/ai/provider";
 import { isQuotaError } from "../../../../lib/ai/limits";
 
@@ -10,8 +12,19 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
-  if (!auth.toLowerCase().startsWith("bearer ")) {
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) {
     return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  }
+  // A header that merely starts with «Bearer » is not a session: this route spends a model call (and a
+  // search call) per press, so the token has to belong to a real signed-in person before anything runs.
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const me = await sb.auth.getUser();
+  if (me.error || !me.data.user) {
+    return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
   }
   let body: { prompt?: string; maxTokens?: number; only?: string };
   try {
