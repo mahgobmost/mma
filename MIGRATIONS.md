@@ -64,6 +64,8 @@ same ones:
 | `0159` | `purchase_order_receive`: the restock movement names `product_id` | ❌ withdrew (built on a stale copy) |
 | `0163` | `purchase_order_receive`: `product_id` in the variant branch too — the merged body from `pg_get_functiondef` | ✅ applied to the database (2026-12-31) |
 | `0164` | nine functions re-stated from their live definitions (`notify_new_order`, `accept_workspace_invite`, `order_stock_apply`, `order_stock_reverse`, `order_items_stock_reverse`, `guard_run_transition`, `store_shipping_rates`, `landing_orders_set_no`, `is_workspace_owner`, `landing_page_belongs`) so the repo matches the database | ✅ body from `pg_get_functiondef` |
+| `0168` | `notifications.title` ≤ 200 and `body` ≤ 500, as `NOT VALID` checks: the rule applies to new rows and does not rewrite old ones | ✅ body from the database agent |
+| `0169` | `landing_orders.discount` and `coupon_code`: the discount stops living inside the `bundle` text | ✅ body from the database agent |
 
 > The 0159 file was removed because it was written against an old copy of `purchase_order_receive`: it
 > would have dropped `app.stock_ledger`, the `for update` on the purchase order,
