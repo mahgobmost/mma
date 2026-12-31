@@ -152,6 +152,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/orders", label: "All orders" },
       { href: "/carts", label: "Abandoned carts" },
       { href: "/cod", label: "Order confirmation" },
+      { href: "/returns", label: "Returns" },
       { href: "/customers", label: "Customers" },
     ],
   },

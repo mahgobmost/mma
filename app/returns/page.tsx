@@ -1,0 +1,498 @@
+"use client";
+// Returns: what came back, why, and what it did to the shelf.
+//
+// The merchant's question is never «how many returns» — it is «which parcel is sitting here waiting for
+// me». So the screen is one list ordered by when the return was asked for, a strip of the four states it
+// moves through, and one button per row that makes the next move. The restock happens with «مستلم»: the
+// database does it inside the same call that changes the state, so a return can never read as received
+// while the pieces are still missing from stock.
+//
+// Every number here is a number the return recorded. An amount nobody decided yet prints «مش متحدد»,
+// never a zero dressed as a refund.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AuthGuard } from "@/components/auth-guard";
+import { Shell } from "@/components/shell";
+import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Textarea } from "@/components/ui/kit";
+import { egp } from "@/lib/store/money";
+import { humanError } from "@/lib/ui/error-text";
+
+type Item = { id: string; title: string; quantity: number; restock: boolean };
+type ReturnRow = {
+  id: string;
+  order_id: string;
+  status: string;
+  reason: string;
+  note: string | null;
+  amount: number | null;
+  requested_at: string;
+  approved_at: string | null;
+  received_at: string | null;
+  refunded_at: string | null;
+  created_at: string;
+  landing_orders: { order_no: number | null; name: string | null; phone: string | null; total: number | null } | null;
+  store_return_items: Item[] | null;
+};
+
+type OrderHit = { id: string; order_no: number | null; name: string | null; phone: string | null; total: number | null; bundle: string | null; status: string; created_at: string };
+type Product = { id: string; name: string; price: number | null; variants: Array<{ id: string; label: string; stock: number | null }> };
+
+const STATUS_LABEL: Record<string, string> = {
+  requested: "طلب إرجاع",
+  approved: "موافق عليه",
+  received: "وصل المخزن",
+  refunded: "اترد المبلغ",
+};
+const STATUS_TONE: Record<string, "success" | "warning" | "info" | "neutral"> = {
+  requested: "warning",
+  approved: "info",
+  received: "success",
+  refunded: "neutral",
+};
+const REASON_LABEL: Record<string, string> = {
+  defective: "عيب صناعة",
+  damaged: "وصل تالف",
+  wrong_item: "صنف غلط",
+  not_as_described: "مش زي الوصف",
+  late: "اتأخر",
+  changed_mind: "غيّر رأيه",
+  other: "سبب تاني",
+};
+const NEXT_STEP: Record<string, { status: string; label: string }> = {
+  requested: { status: "approved", label: "وافق" },
+  approved: { status: "received", label: "استلم وارجع المخزون" },
+  received: { status: "refunded", label: "سجّل رد المبلغ" },
+};
+
+const TABS = [
+  { id: "all", label: "الكل" },
+  { id: "requested", label: "طلبات جديدة" },
+  { id: "approved", label: "موافق عليها" },
+  { id: "received", label: "وصلت المخزن" },
+  { id: "refunded", label: "اترد مبلغها" },
+];
+
+function stamp(value: string | null): string {
+  if (!value) return "مش متسجل";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "مش متسجل";
+  return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+}
+
+async function token(): Promise<string> {
+  const { supabase } = await import("@/lib/supabase");
+  const { data } = await supabase().auth.getSession();
+  return data.session?.access_token ?? "";
+}
+
+export default function ReturnsPage() {
+  const [rows, setRows] = useState<ReturnRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState("all");
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const t = await token();
+      if (!t) throw new Error("لازم تسجل دخول الأول.");
+      const params = new URLSearchParams();
+      if (tab !== "all") params.set("status", tab);
+      if (search.trim()) params.set("q", search.trim());
+      const res = await fetch(`/api/returns?${params.toString()}`, { headers: { authorization: `Bearer ${t}` } });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; returns?: ReturnRow[]; message?: string };
+      if (!res.ok || body.ok === false) throw new Error(body.message || "المرتجعات مجابتش.");
+      setRows(body.returns ?? []);
+    } catch (caught) {
+      setError(humanError(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [tab, search]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The box filters as it is typed: a merchant on the phone does not press Enter.
+  useEffect(() => {
+    const typed = draft.trim();
+    const timer = setTimeout(() => setSearch(typed), 350);
+    return () => clearTimeout(timer);
+  }, [draft]);
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const row of rows) map[row.status] = (map[row.status] ?? 0) + 1;
+    return map;
+  }, [rows]);
+
+  async function move(row: ReturnRow) {
+    const next = NEXT_STEP[row.status];
+    if (!next) return;
+    setBusy(row.id);
+    setError(null);
+    try {
+      const t = await token();
+      const res = await fetch("/api/returns", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${t}` },
+        body: JSON.stringify({ action: "status", id: row.id, status: next.status }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      if (!res.ok || body.ok === false) throw new Error(body.message || "الخطوة ماتنفذتش.");
+      setToast(next.status === "received" ? "اتسجل وصول المرتجع ورجعت الكميات للمخزون." : "اتسجلت الخطوة.");
+      await load();
+    } catch (caught) {
+      setError(humanError(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const [open, setOpen] = useState(false);
+
+  return (
+    <AuthGuard>
+      <Shell title="المرتجعات">
+        <PageHeader
+          title="المرتجعات"
+          description="كل حاجة راجعة من عميل: السبب، الكمية، وحالة الفلوس — ولما تستلمها بترجع للمخزون لوحدها."
+          actions={
+            <Button onClick={() => setOpen(true)}>سجّل مرتجع</Button>
+          }
+        />
+
+        {error ? (
+          <div style={{ marginBottom: 12 }}>
+            <div role="alert" style={{ background: "var(--error-soft)", border: "1px solid var(--error-line)", borderRadius: "var(--radius-card)", padding: "10px 14px", color: "var(--text-primary)", fontSize: "var(--text-13)" }}>
+              {error}{" "}
+              <button type="button" onClick={() => void load()} style={{ background: "none", border: 0, color: "var(--accent-text)", cursor: "pointer", font: "inherit", textDecoration: "underline" }}>
+                جرّب تاني
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {toast ? (
+          <div style={{ marginBottom: 12 }}>
+            <div role="status" style={{ background: "var(--success-soft)", border: "1px solid var(--success-line)", borderRadius: "var(--radius-card)", padding: "10px 14px", color: "var(--text-primary)", fontSize: "var(--text-13)" }}>
+              {toast}
+            </div>
+          </div>
+        ) : null}
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
+          <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+            <Input label="دوّر" placeholder="رقم تليفون العميل أو اسمه" value={draft} onChange={(value) => setDraft(value)} />
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 14 }}>
+          <Tabs
+            items={TABS.map((item) => ({ id: item.id, label: item.label, count: item.id === "all" ? rows.length : counts[item.id] ?? 0 }))}
+            value={tab}
+            onChange={(id) => setTab(id)}
+          />
+        </div>
+
+        {loading ? (
+          <div style={{ display: "grid", gap: 8 }}>
+            {[0, 1, 2, 3].map((index) => (
+              <Skeleton key={index} height={44} />
+            ))}
+          </div>
+        ) : (
+          <Table<ReturnRow>
+            columns={[
+              {
+                key: "order",
+                label: "الأوردر",
+                render: (row) => (
+                  <span style={{ whiteSpace: "nowrap" }}>
+                    {row.landing_orders?.order_no ? `#${row.landing_orders.order_no}` : "أوردر قديم"}
+                  </span>
+                ),
+              },
+              {
+                key: "customer",
+                label: "العميل",
+                render: (row) => (
+                  <span style={{ display: "grid", gap: 2 }}>
+                    <span>{row.landing_orders?.name || "مش متسجل"}</span>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{row.landing_orders?.phone || "من غير رقم"}</span>
+                  </span>
+                ),
+              },
+              { key: "reason", label: "السبب", render: (row) => REASON_LABEL[row.reason] ?? "سبب تاني" },
+              {
+                key: "items",
+                label: "اللي رجع",
+                render: (row) => {
+                  const items = row.store_return_items ?? [];
+                  if (items.length === 0) return <span style={{ color: "var(--text-muted)" }}>مفيش أصناف مسجلة</span>;
+                  return (
+                    <span style={{ display: "grid", gap: 2 }}>
+                      {items.slice(0, 2).map((item) => (
+                        <span key={item.id}>
+                          {item.title} × {item.quantity}
+                          {item.restock ? "" : " · مش راجع للمخزن"}
+                        </span>
+                      ))}
+                      {items.length > 2 ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>+{items.length - 2} كمان</span> : null}
+                    </span>
+                  );
+                },
+              },
+              { key: "amount", label: "المبلغ", align: "end", render: (row) => (row.amount === null ? <span style={{ color: "var(--text-muted)" }}>مش متحدد</span> : egp(row.amount)) },
+              { key: "status", label: "الحالة", render: (row) => <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? "حالة غير معروفة"}</Badge> },
+              { key: "when", label: "اتطلب في", render: (row) => <span style={{ whiteSpace: "nowrap" }}>{stamp(row.requested_at)}</span> },
+              {
+                key: "action",
+                label: "",
+                align: "end",
+                render: (row) => {
+                  const next = NEXT_STEP[row.status];
+                  if (!next) return <span style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}>خلص</span>;
+                  return (
+                    <Button kind="secondary" size="sm" loading={busy === row.id} onClick={() => void move(row)}>
+                      {next.label}
+                    </Button>
+                  );
+                },
+              },
+            ]}
+            rows={rows}
+            empty={
+              <EmptyState
+                title={search.trim() ? "مفيش مرتجع بالبحث ده" : tab === "all" ? "مفيش مرتجعات لسه" : "مفيش مرتجعات في الحالة دي"}
+                description={
+                  search.trim()
+                    ? "جرّب رقم تليفون تاني، أو امسح البحث تشوف كل المرتجعات."
+                    : "لما عميل يرجّع حاجة، سجّلها هنا: بتفضل في القايمة لحد ما تستلمها وترجّع الكمية للمخزون."
+                }
+                action={search.trim() ? <Button kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل مرتجع</Button>}
+              />
+            }
+          />
+        )}
+
+        <NewReturn
+          open={open}
+          onClose={() => setOpen(false)}
+          onCreated={() => {
+            setOpen(false);
+            setToast("المرتجع اتسجل.");
+            void load();
+          }}
+        />
+      </Shell>
+    </AuthGuard>
+  );
+}
+
+function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<OrderHit[]>([]);
+  const [picked, setPicked] = useState<OrderHit | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [reason, setReason] = useState("other");
+  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState("");
+  const [lines, setLines] = useState<Array<{ productId: string; variantId: string; title: string; quantity: number; restock: boolean }>>([]);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    void (async () => {
+      try {
+        const t = await token();
+        const res = await fetch("/api/returns/catalog", { headers: { authorization: `Bearer ${t}` } });
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; products?: Product[] };
+        setProducts(body.products ?? []);
+      } catch {
+        // A shop with no catalogue yet can still record a return by typing the item's name.
+        setProducts([]);
+      }
+    })();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || picked) return;
+    const typed = query.trim();
+    if (typed.length < 3) {
+      setHits([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      void (async () => {
+        setSearching(true);
+        try {
+          const t = await token();
+          const res = await fetch(`/api/returns/orders?q=${encodeURIComponent(typed)}`, { headers: { authorization: `Bearer ${t}` } });
+          const body = (await res.json().catch(() => ({}))) as { orders?: OrderHit[] };
+          setHits(body.orders ?? []);
+        } catch {
+          setHits([]);
+        } finally {
+          setSearching(false);
+        }
+      })();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query, open, picked]);
+
+  async function submit() {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const t = await token();
+      const res = await fetch("/api/returns", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${t}` },
+        body: JSON.stringify({
+          action: "create",
+          orderId: picked?.id,
+          reason,
+          note,
+          amount: amount.trim() ? Number(amount) : null,
+          items: lines.map((line) => ({ productId: line.productId || null, variantId: line.variantId || null, title: line.title, quantity: line.quantity, restock: line.restock })),
+        }),
+        });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      if (!res.ok || body.ok === false) throw new Error(body.message || "المرتجع ماتسجلش.");
+      setPicked(null);
+      setQuery("");
+      setHits([]);
+      setLines([]);
+      setNote("");
+      setAmount("");
+      setReason("other");
+      onCreated();
+    } catch (caught) {
+      setProblem(humanError(caught));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="مرتجع جديد"
+      onClose={onClose}
+      footer={
+        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
+          <Button loading={saving} disabled={!picked || lines.length === 0} onClick={() => void submit()}>سجّل المرتجع</Button>
+        </div>
+      }
+    >
+      <div style={{ display: "grid", gap: 14 }}>
+        {problem ? (
+          <div role="alert" style={{ background: "var(--error-soft)", border: "1px solid var(--error-line)", borderRadius: "var(--radius-card)", padding: "10px 12px", fontSize: "var(--text-13)" }}>
+            {problem}
+          </div>
+        ) : null}
+
+        {picked ? (
+          <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "10px 12px" }}>
+            <span>
+              {picked.order_no ? `أوردر #${picked.order_no}` : "أوردر قديم"} · {picked.name || "من غير اسم"} · {picked.phone || "من غير رقم"}
+            </span>
+            <Button kind="tertiary" size="sm" onClick={() => { setPicked(null); setHits([]); }}>غيّر الأوردر</Button>
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            <Input label="الأوردر" placeholder="رقم تليفون العميل أو رقم الأوردر" value={query} onChange={(value) => setQuery(value)} />
+            {searching ? <Skeleton height={36} /> : null}
+            {!searching && query.trim().length >= 3 && hits.length === 0 ? (
+              <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أوردر بالرقم ده. جرّب رقم تليفون العميل.</span>
+            ) : null}
+            {hits.map((hit) => (
+              <button
+                key={hit.id}
+                type="button"
+                onClick={() => setPicked(hit)}
+                style={{ textAlign: "start", background: "var(--surface-card)", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "9px 12px", font: "inherit", cursor: "pointer" }}
+              >
+                {hit.order_no ? `#${hit.order_no}` : "أوردر قديم"} · {hit.name || "من غير اسم"} · {hit.phone || "من غير رقم"} · {stamp(hit.created_at)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Select
+          label="سبب الإرجاع"
+          value={reason}
+          onChange={(value) => setReason(value)}
+          options={Object.entries(REASON_LABEL).map(([value, label]) => ({ value, label }))}
+        />
+
+        <div style={{ display: "grid", gap: 10 }}>
+          <strong style={{ fontSize: "var(--text-13)" }}>اللي رجع</strong>
+          {lines.map((line, index) => (
+            <div key={index} style={{ display: "grid", gap: 8, border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: 10 }}>
+              <Select
+                label="الصنف"
+                value={line.productId}
+                onChange={(value) => {
+                  const product = products.find((item) => item.id === value);
+                  setLines((current) => current.map((row, at) => (at === index ? { ...row, productId: value, variantId: "", title: product?.name ?? row.title } : row)));
+                }}
+                options={[{ value: "", label: "اكتب الاسم تحت" }, ...products.map((product) => ({ value: product.id, label: product.name }))]}
+              />
+              {line.productId ? (
+                <Select
+                  label="الخيار"
+                  value={line.variantId}
+                  onChange={(value) => {
+                    const product = products.find((item) => item.id === line.productId);
+                    const variant = product?.variants.find((item) => item.id === value);
+                    setLines((current) =>
+                      current.map((row, at) => (at === index ? { ...row, variantId: value, title: variant ? `${product?.name} — ${variant.label}` : product?.name ?? row.title } : row)),
+                    );
+                  }}
+                  options={[{ value: "", label: "من غير خيار" }, ...(products.find((item) => item.id === line.productId)?.variants ?? []).map((variant) => ({ value: variant.id, label: variant.stock === null ? variant.label : `${variant.label} · متبقي ${variant.stock}` }))]}
+                />
+              ) : (
+                <Input label="اسم الصنف" value={line.title} onChange={(value) => setLines((current) => current.map((row, at) => (at === index ? { ...row, title: value } : row)))} />
+              )}
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
+                <div style={{ flex: "1 1 120px", minWidth: 0 }}>
+                  <Input
+                    label="الكمية"
+                    type="number"
+                    value={String(line.quantity)}
+                    onChange={(value) => setLines((current) => current.map((row, at) => (at === index ? { ...row, quantity: Math.max(1, Number(value) || 1) } : row)))}
+                  />
+                </div>
+                <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-13)" }}>
+                  <input type="checkbox" checked={line.restock} onChange={(event) => setLines((current) => current.map((row, at) => (at === index ? { ...row, restock: event.target.checked } : row)))} />
+                  يرجع للمخزون
+                </label>
+                <Button kind="tertiary" size="sm" onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
+              </div>
+            </div>
+          ))}
+          <div>
+            <Button kind="secondary" size="sm" onClick={() => setLines((current) => [...current, { productId: "", variantId: "", title: "", quantity: 1, restock: true }])}>
+              زوّد صنف
+            </Button>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gap: 10 }}>
+          <Input label="المبلغ اللي هيرجع (اختياري)" placeholder="مثال: 450" value={amount} onChange={(value) => setAmount(value)} />
+          <Textarea label="ملاحظة (اختياري)" rows={3} value={note} onChange={(value) => setNote(value)} />
+        </div>
+      </div>
+    </Modal>
+  );
+}
