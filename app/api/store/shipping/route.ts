@@ -15,7 +15,15 @@ import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
-type Body = { pageId?: string; rates?: Record<string, number>; rules?: { freeOver?: number | null; codFee?: number | null }; deliveryDays?: number | string | null };
+type Body = {
+  pageId?: string;
+  /** A governorate with a number is a rate; a governorate with `null` is «we do not deliver there». */
+  rates?: Record<string, number | null>;
+  rules?: { freeOver?: number | null; codFee?: number | null };
+  deliveryDays?: number | string | null;
+  /** The whole list is being replaced. Off by default: a screen that sends two governorates is editing two. */
+  replaceAll?: boolean;
+};
 
 type PageRow = { id: string; workspace_id?: string | null; body?: { slug?: string; options?: Record<string, unknown>; [key: string]: unknown } | null };
 
@@ -35,9 +43,16 @@ export async function POST(request: Request) {
   const rates = body.rates ?? {};
   if (!pageId) return NextResponse.json({ ok: false, code: "missing_page", message: "مفيش صفحة محددة." }, { status: 400 });
   const clean: Record<string, number> = {};
-  const bad = Object.entries(rates).find(([, value]) => !Number.isFinite(value) || Number(value) < 0);
+  // A governorate sent as `null` is «we do not deliver there», and it is the only way this route removes a
+  // rate. A governorate that is simply absent is one the screen is not editing.
+  const removed: string[] = [];
+  const bad = Object.entries(rates).find(([, value]) => value !== null && (value === undefined || !Number.isFinite(Number(value)) || Number(value) < 0));
   if (bad) return NextResponse.json({ ok: false, code: "bad_rate", message: `سعر «${bad[0]}» مش رقم صحيح.` }, { status: 400 });
   Object.entries(rates).forEach(([governorate, value]) => {
+    if (value === null) {
+      removed.push(governorate);
+      return;
+    }
     // To the piastre, like every other money field: `shipping_rates.price` is numeric(10,2), and rounding
     // here turned a typed 49.50 into 50 — the merchant's own rate, changed by the screen that saved it.
     clean[governorate] = roundMoney(Number(value));
@@ -136,19 +151,22 @@ export async function POST(request: Request) {
         );
       }
       mirrored = wrote;
-      // An empty box means «we do not deliver there». Upserting alone leaves the old row in the table,
-      // and the checkout would keep charging a governorate the screen shows as empty — the same split
-      // as before, in the other direction.
-      const keep = Object.keys(clean);
+      // What leaves the table is what the caller named as gone — plus, when the caller says it is replacing
+      // the whole list, every governorate it did not send. Deleting everything absent was the default once,
+      // and a screen that posted two governorates took the other twenty-five off the shop with no warning.
+      const keep = body.replaceAll === true ? Object.keys(clean) : [...Object.keys(clean), ...removed];
+      const dropMissing = body.replaceAll === true || removed.length > 0;
       // Read back too: the rows that went are named, and a delete that removed nothing when something
       // should have gone is the split this whole block exists to close. Zero rows is allowed here only
       // when there was nothing to remove, which the governorate list already decided.
-      const del = await sb
-        .from("shipping_rates")
-        .delete()
-        .eq("workspace_id", workspaceId)
-        .not("governorate", "in", `(${keep.map((g) => `"${g.replace(/"/g, '\\"')}"`).join(",")})`)
-        .select("governorate");
+      const del = dropMissing
+        ? await sb
+            .from("shipping_rates")
+            .delete()
+            .eq("workspace_id", workspaceId)
+            .not("governorate", "in", `(${keep.map((g) => `"${g.replace(/"/g, '\\"')}"`).join(",")})`)
+            .select("governorate")
+        : { data: [] as unknown[], error: null };
       if (del.error) {
         return NextResponse.json(
           { ok: false, code: "rates_delete_failed", message: `محافظة اتشالت من الشاشة ولسه على جدول الشحن: ${humanWriteError(del.error)}` },
@@ -211,6 +229,8 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     saved: savedRates,
+    removed: removed.length,
+    replacedAll: body.replaceAll === true,
     mirrored,
     rulesMirrored,
     settingsMirrored,

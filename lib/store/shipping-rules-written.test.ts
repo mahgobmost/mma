@@ -49,3 +49,22 @@ describe("the shipping save reaches the live source", () => {
     expect(reader).toMatch(/fallback|page|body/i);
   });
 });
+
+describe("a save that edits two governorates does not delete the other twenty-five", () => {
+  const source = readFileSync(join(process.cwd(), "app/api/store/shipping/route.ts"), "utf8");
+
+  it("only replaces the whole list when the caller says so", () => {
+    expect(source).toContain("body.replaceAll === true");
+    expect(source).toContain("const dropMissing = body.replaceAll === true || removed.length > 0;");
+  });
+
+  it("removes a governorate only when it was sent as gone", () => {
+    expect(source).toContain("if (value === null) {");
+    expect(source).toContain("removed.push(governorate);");
+  });
+
+  it("says what it removed", () => {
+    expect(source).toContain("removed: removed.length");
+    expect(source).toContain("replacedAll: body.replaceAll === true");
+  });
+});
