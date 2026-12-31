@@ -116,23 +116,57 @@ describe("an order that was written but never confirmed", () => {
     expect(source).toContain("lookForOrder");
   });
 
-  it("the route answers a repeat of the same bag with the order it already has", () => {
+  it("the route can be asked whether an order already exists for this bag", () => {
     expect(route).toContain("RECENT_ORDER_MS");
-    expect(route).toContain('.eq("bundle", fingerprint)');
+    expect(route).toContain('.eq("bundle", cartSummary(pricing.lines))');
     expect(route).toContain('.eq("total", total)');
-    expect(route).toContain("recovered: true");
-    // The lookup sits above the insert: an order is returned, never written twice.
-    const dedupeAt = route.indexOf('.eq("bundle", fingerprint)');
-    const insertAt = route.indexOf('.from("landing_orders").insert');
-    expect(dedupeAt).toBeGreaterThan(-1);
-    expect(insertAt).toBeGreaterThan(dedupeAt);
+    expect(route).toContain("found: Boolean(found)");
   });
 
-  it("a recover call only reads — it can never write an order", () => {
-    const recoverAt = route.indexOf("if (recover) {");
-    const insertAt = route.indexOf('.from("landing_orders").insert');
+  it("the lookup only reads — the write and the duplicate look stay in one place", () => {
+    // `order_place` owns «this is the same order» and the write in one transaction. A second place
+    // deciding it would drift, and the one that drifts ships a second parcel.
+    const recoverAt = route.indexOf("if (body.recover === true) {");
+    const placeAt = route.indexOf('sb.rpc("order_place"');
     expect(recoverAt).toBeGreaterThan(-1);
-    expect(recoverAt).toBeLessThan(insertAt);
-    expect(route).toContain("found: Boolean(found)");
+    expect(placeAt).toBeGreaterThan(recoverAt);
+    const block = route.slice(recoverAt, placeAt);
+    expect(block).not.toContain(".insert(");
+    expect(block).not.toContain(".rpc(");
+  });
+
+  it("the route writes nothing itself: the order and its lines go through order_place", () => {
+    // The shape of the route changed under this test once already (`insert` → `order_place`), and a test
+    // that reads line numbers stops being a guard the moment it does. These are the facts that matter:
+    // no direct insert into either order table, and one call that owns the count, the duplicate look and
+    // the write.
+    expect(route).not.toMatch(/\.from\("landing_orders"\)\s*\.insert/);
+    expect(route).not.toMatch(/\.from\("landing_order_items"\)\s*\.insert/);
+    expect(route).toContain('sb.rpc("order_place"');
+    expect(route).toContain("{ p_row: row, p_lines: orderLines }");
+  });
+
+  it("a repeat is the database's answer, passed through — not a second search in the route", () => {
+    // `order_place` counts and writes in one transaction and answers `duplicate: true` with the order
+    // that exists. The route may not decide that on its own: two places deciding it drift apart, and the
+    // one that drifts ships a second parcel.
+    expect(route).toContain("const duplicate = answer?.duplicate === true;");
+    expect(route).toContain("duplicate,");
+    // The side effects a repeat must not run twice are gated on it.
+    expect(route).toMatch(/if \(coupon && id && !duplicate\)/);
+  });
+
+  it("the answer says whether the press was a repeat", () => {
+    expect(route).toContain("duplicate");
+    expect(route).toMatch(/if \(coupon && id && !duplicate\)/);
+  });
+});
+
+describe("the line says one price when there is only one price", () => {
+  it("does not print the unit price beside the same number as the line total", () => {
+    // At a quantity of one, «450 ج.م» under the name and «450 ج.م» on the row were the same figure twice,
+    // which reads as two charges. The unit price is shown only when it differs from the line total.
+    expect(source).toMatch(/line\.qty > 1 \? \(/);
+    expect(source).toContain("السعر على الصفحة");
   });
 });

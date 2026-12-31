@@ -168,64 +168,40 @@ export async function POST(request: Request) {
   // customer was shown, less the code. The same three numbers are written on the order row.
   const total = Math.max(0, Math.round((pricing.goods + shipping + fee - discount) * 100) / 100);
 
-  // The same bag, from the same number, minutes apart, is the same order.
+  // «Is there already an order for this bag?» — the question the cart asks when the shopper comes back.
   //
   // The worst moment in a shop is the one where the customer cannot tell whether she bought anything: the
-  // connection dies while the order is being written, the screen never hears back, and she either presses
-  // again or leaves and buys somewhere else. The order row is the record, so the answer is read from it:
-  // a bag with the same contents and the same total from the same number inside the window is that order,
-  // and it is handed back instead of being written a second time. `recover` asks the same question without
-  // the right to write, which is what the cart asks when the shopper comes back to it.
-  const fingerprint = cartSummary(pricing.lines);
-  const recover = body.recover === true;
-  if (recover || (!preview && phone)) {
+  // connection died while the order was being written, the screen never heard back, and she either presses
+  // again or leaves and buys somewhere else. The order row is the record, so it is read: a bag with the
+  // same contents and the same total from the same number inside the window is an order she already has.
+  //
+  // This call only reads. A repeat that is meant to be an order goes through `order_place`, which owns the
+  // duplicate look and the write in one transaction; two places deciding «this is the same order» would
+  // drift, and the one that drifts is the one that ships a second parcel.
+  if (body.recover === true) {
     const since = new Date(Date.now() - RECENT_ORDER_MS).toISOString();
     const recent = await sb
       .from("landing_orders")
       .select("id,order_no,total,created_at")
       .eq("workspace_id", store.workspace_id)
       .eq("phone", phone)
-      .eq("bundle", fingerprint)
+      .eq("bundle", cartSummary(pricing.lines))
       .eq("total", total)
       .gte("created_at", since)
       .neq("status", "cancelled")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (recent.error) {
-      // Not fatal for an order: a read that failed means «we could not check», not «there is nothing».
-      // A recover call says so; a real order carries on and writes its row.
-      if (recover) return fail(400, "recover_read_failed", humanWriteError(recent.error));
-      console.error("cart-order: recent order not read:", recent.error.message, { phone });
-    }
+    if (recent.error) return fail(400, "recover_read_failed", humanWriteError(recent.error));
     const found = (recent.data as { id: string; order_no: number | null; total: number } | null) ?? null;
-    if (recover) {
-      return NextResponse.json({
-        ok: true,
-        found: Boolean(found),
-        orderId: found?.id ?? null,
-        number: found ? String(found.order_no ?? found.id.slice(0, 8)) : null,
-        total: found ? Number(found.total) : null,
-        total_now: total,
-      });
-    }
-    if (found) {
-      return NextResponse.json({
-        ok: true,
-        recovered: true,
-        orderId: found.id,
-        number: String(found.order_no ?? found.id.slice(0, 8)),
-        goods: pricing.goods,
-        shipping,
-        fee,
-        discount,
-        total: Number(found.total),
-        coupon: coupon?.code ?? null,
-        lines: pricing.lines.length,
-        items_written: true,
-        items_error: null,
-      });
-    }
+    return NextResponse.json({
+      ok: true,
+      found: Boolean(found),
+      orderId: found?.id ?? null,
+      number: found ? String(found.order_no ?? found.id.slice(0, 8)) : null,
+      total: found ? Number(found.total) : null,
+      total_now: total,
+    });
   }
 
   // Nothing off the shelf is sold twice: a product the merchant switched off is refused, and a line is
@@ -421,6 +397,9 @@ export async function POST(request: Request) {
     total,
     coupon: coupon?.code ?? null,
     lines: pricing.lines.length,
+    // True when this press found the order it had already made: the customer is told the same number
+    // rather than a second parcel, and the cart can say «وصلنا أوردرك» instead of «اتسجل».
+    duplicate,
     // False means the bag was saved as text only and no stock moved: a fact the caller can check.
     items_written: itemsError === null,
     items_error: itemsError,
