@@ -13,6 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
+import { brainForModel } from "../../../lib/brand-brain/for-model";
 import { consistency, guardCopy, repairCliches, repairNumbers, type Copy } from "../../../lib/copy/guard";
 import { similarity } from "../../../lib/copy/variety";
 import { SHAPE_SHARE_MAX, clicheShare, fingerprint, judgeIdea, styleDiversity, type Idea } from "../../../lib/copy/concept";
@@ -129,11 +130,16 @@ export async function POST(request: Request) {
   if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found" }, { status: 404 });
   const row = project.data as { workspace_id: string; organization_id: string; product_name: string | null };
 
-  const brainRead = await sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null);
-  if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: brainRead.error.message }, { status: 400 });
-  const brain = ((brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>)
-    .map((r) => ({ field: `${r.section_key}.${r.field_key}`, value: typeof r.value === "string" ? r.value : JSON.stringify(r.value ?? "") }))
-    .filter((r) => r.value.trim() && r.value !== "null");
+  // The brain in the one shape every channel uses. It used to be joined into a single string and cut
+  // at 4000 characters here — which silently dropped whole sections, so the copy was written from a
+  // truncated brand while the landing page saw all of it.
+  let brainModel;
+  try {
+    brainModel = await brainForModel(sb, projectId);
+  } catch (err) {
+    return NextResponse.json({ ok: false, code: "brain_read_failed", message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+  }
+  const brain = brainModel.sections.flatMap((section) => section.fields);
 
   const promiseRow = brain.find((b) => b.field === "messaging.core_message") ?? brain.find((b) => b.field === "offers.offers");
   const corePromise = String(promiseRow?.value ?? "").trim();
@@ -149,7 +155,8 @@ export async function POST(request: Request) {
     audience: String(body.audience ?? audienceField?.value ?? ""),
     channel,
     awareness: body.awareness ? String(body.awareness) : undefined,
-    extra: brain.map((b) => b.value).join(" ").slice(0, 4000),
+    // No cut: the retriever gets the whole brain, section by section, and does its own selection.
+    extra: brainModel.text,
   });
   const guidance = platformGuidance(channel);
 

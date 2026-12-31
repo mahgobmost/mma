@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../../../lib/ai/provider";
 import { isQuotaError } from "../../../lib/ai/limits";
+import { brainForModel } from "../../../lib/brand-brain/for-model";
 import { LAYERS, buildLayerPrompt, missingPrerequisites, type LayerKey } from "../../../lib/layers/pipeline";
 
 export const dynamic = "force-dynamic";
@@ -69,9 +70,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "missing_prerequisites", missing, message: `الطبقة دي بتقرا اللي قبلها — ناقص: ${missing.join(" · ")}` }, { status: 409 });
   }
 
-  const brain = ((brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>)
-    .map((row) => ({ field: `${row.section_key}.${row.field_key}`, value: typeof row.value === "string" ? row.value : JSON.stringify(row.value ?? "") }))
-    .filter((row) => row.value.trim() && row.value !== "null");
+  // The same shape every other channel gets: the layer reads the brand the way the copy and the
+  // landing page read it, so one brand cannot come out in two tones.
+  let brainModel;
+  try {
+    brainModel = await brainForModel(sb, projectId);
+  } catch (err) {
+    return NextResponse.json({ ok: false, code: "brain_read_failed", message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+  }
+  const brain = brainModel.sections.flatMap((section) => section.fields);
   // Only the layers before this one are evidence. A layer that reads the layer after it would be
   // reading a conclusion it has not reached yet.
   const position = LAYERS.findIndex((l) => l.key === layer);
