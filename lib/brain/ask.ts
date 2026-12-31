@@ -8,16 +8,16 @@ export type AskField = { field: string; why: string; unlocks: string };
 export type Suggestion = { field: string; value: string; evidence: string } | null;
 
 export const ESSENTIAL: AskField[] = [
-  { field: "audience.persona", why: "مين العميل الأساسي بسلوكه ومعتقده؟", unlocks: "البوزيشنينج (١١) · الكوبي (١٧، ١٨) · الهوكات (١٩)" },
-  { field: "audience.pains", why: "أكبر ٥ آلام مرتبة بالدليل؟", unlocks: "الكوبي (١٧، ١٨) · الأنجلز (١٩)" },
-  { field: "audience.desires", why: "إيه الحصيلة اللي بيتمناها؟", unlocks: "الكوبي (١٧) · صفحة الهبوط (٢٠)" },
-  { field: "audience.segments", why: "إيه الشرائح الأساسية والثانوية؟", unlocks: "الميديا (١٤) · تقسيم الجمهور" },
-  { field: "competitors.competitors", why: "مين المنافسين وأسعارهم ورسائلهم؟", unlocks: "التموضع (١١) · العروض (١٢)" },
-  { field: "strategy.positioning", why: "إيه التموضع اللي بيميزه عنهم؟", unlocks: "الرسائل (١١) · الكوبي (١٧، ١٨)" },
-  { field: "strategy.unique_mechanism", why: "إيه الميكانيزم اللي بيعمل فرق؟", unlocks: "الرسائل (١١) · الإعلانات (١٩)" },
-  { field: "market.search_intent", why: "الناس بتدور على إيه؟", unlocks: "البحث (٨) · الكلمات المفتاحية" },
-  { field: "company.business_goals", why: "إيه أهداف البزنس بالأرقام للسنة الجاية؟", unlocks: "الميزانية (١٤) · أولويات المراحل" },
-  { field: "offers.bundles", why: "إيه الباندلات وأسعارها الحقيقية في المتجر؟", unlocks: "العروض (١٢) · الكوبي (١٧)" },
+  { field: "audience.persona", why: "مين العميل الأساسي بسلوكه ومعتقده؟", unlocks: "البوزيشنينج (11) · الكوبي (17، 18) · الهوكات (19)" },
+  { field: "audience.pains", why: "أكبر 5 آلام مرتبة بالدليل؟", unlocks: "الكوبي (17، 18) · الأنجلز (19)" },
+  { field: "audience.desires", why: "إيه الحصيلة اللي بيتمناها؟", unlocks: "الكوبي (17) · صفحة الهبوط (20)" },
+  { field: "audience.segments", why: "إيه الشرائح الأساسية والثانوية؟", unlocks: "الميديا (14) · تقسيم الجمهور" },
+  { field: "competitors.competitors", why: "مين المنافسين وأسعارهم ورسائلهم؟", unlocks: "التموضع (11) · العروض (12)" },
+  { field: "strategy.positioning", why: "إيه التموضع اللي بيميزه عنهم؟", unlocks: "الرسائل (11) · الكوبي (17، 18)" },
+  { field: "strategy.unique_mechanism", why: "إيه الميكانيزم اللي بيعمل فرق؟", unlocks: "الرسائل (11) · الإعلانات (19)" },
+  { field: "market.search_intent", why: "الناس بتدور على إيه؟", unlocks: "البحث (8) · الكلمات المفتاحية" },
+  { field: "company.business_goals", why: "إيه أهداف البزنس بالأرقام للسنة الجاية؟", unlocks: "الميزانية (14) · أولويات المراحل" },
+  { field: "offers.bundles", why: "إيه الباندلات وأسعارها الحقيقية في المتجر؟", unlocks: "العروض (12) · الكوبي (17)" },
 ];
 
 export function suggestFor(field: string, brain: Record<string, string>): Suggestion {

@@ -152,11 +152,11 @@ export function auditSite(facts: SiteFacts): SiteAudit {
   else add({ id: "no_shipping", kind: "con", title: "مفيش معلومات شحن", evidence: [{ quote: "مفيش ولا جملة فيها «شحن» أو «توصيل».", where: "نص الصفحة كامل" }], fix: "اكتب مدة التوصيل وتكلفتها، والمحافظات اللي بتوصلها. العميل بيسأل السؤالين دول قبل أي حاجة." });
 
   if (facts.faq.length) add({ id: "faq", kind: "pro", title: "فيه أسئلة متجاوبة", evidence: facts.faq });
-  else add({ id: "no_faq", kind: "con", title: "مفيش قسم أسئلة", evidence: [{ quote: "الصفحة مفيهاش سؤال ولا إجابة ظاهرة.", where: "نص الصفحة" }], fix: "ضيف ٥ أسئلة من اللي بتتكرر في الرسايل: المقاس، الضمان، الشحن، الدفع، الاستبدال — كل سؤال بإجابة سطرين." });
+  else add({ id: "no_faq", kind: "con", title: "مفيش قسم أسئلة", evidence: [{ quote: "الصفحة مفيهاش سؤال ولا إجابة ظاهرة.", where: "نص الصفحة" }], fix: "ضيف 5 أسئلة من اللي بتتكرر في الرسايل: المقاس، الضمان، الشحن، الدفع، الاستبدال — كل سؤال بإجابة سطرين." });
 
   if (!facts.prices.length) add({ id: "no_price", kind: "con", title: "مفيش سعر ظاهر على الصفحة", evidence: [{ quote: "مفيش أي رقم جنبه عملة في الصفحة.", where: "نص الصفحة" }], fix: "اعرض السعر قبل زرار الطلب. السعر المخفي بيوقف الناس، واللي بيسأل عليه في الرسايل بيكلّف وقت." });
 
-  if (!facts.metaDescription) add({ id: "no_meta", kind: "con", title: "مفيش وصف للصفحة في نتايج جوجل", evidence: [{ quote: "مفيش <meta name=\"description\"> في الصفحة.", where: "<head>" }], fix: "اكتب وصف ١٥٠ حرف فيه العرض والسعر والضمان. ده اللي بيظهر تحت العنوان في جوجل." });
+  if (!facts.metaDescription) add({ id: "no_meta", kind: "con", title: "مفيش وصف للصفحة في نتايج جوجل", evidence: [{ quote: "مفيش <meta name=\"description\"> في الصفحة.", where: "<head>" }], fix: "اكتب وصف 150 حرف فيه العرض والسعر والضمان. ده اللي بيظهر تحت العنوان في جوجل." });
   if (!facts.tech.pixel) add({ id: "no_pixel", kind: "con", title: "مفيش Meta Pixel", evidence: [{ quote: "مفيش أي أثر لـ connect.facebook.net أو fbq في كود الصفحة.", where: "<head> والكود" }], fix: "ركّب Meta Pixel وحدّد حدث الشراء. من غيره مفيش قياس ولا إعادة استهداف." });
   if (!facts.tech.ga && !facts.tech.gtm) add({ id: "no_analytics", kind: "con", title: "مفيش تحليلات", evidence: [{ quote: "مفيش GA4 ولا Google Tag Manager في الصفحة.", where: "<head>" }], fix: "ركّب GA4 أو GTM عشان تعرف مصدر الزيارات ونسبة اللي بيطلبوا." });
 
