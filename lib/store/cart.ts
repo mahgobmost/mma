@@ -85,11 +85,11 @@ export function priceCart(
     priced.push({ productId: line.productId, variantId: line.variantId ?? null, name: label, qty: line.qty, unit, line: lineTotal });
   }
   if (!priced.length) return { ok: false, message: "السلة فاضية." };
-  const goods = Math.round(priced.reduce((sum, line) => sum + line.line, 0) * 100) / 100;
-  return {
-    ok: true,
-    pricing: { lines: priced, goods, shipping: Math.max(0, Math.round(shipping)), discount: 0, total: goods + Math.max(0, Math.round(shipping)) },
-  };
+  const goods = roundMoney(priced.reduce((sum, line) => sum + line.line, 0));
+  // The delivery to the piastre too: rounding it to a whole pound here while the product page kept the
+  // piastre was the second half of the same mismatch — the same basket, two totals.
+  const ship = roundMoney(Math.max(0, shipping));
+  return { ok: true, pricing: { lines: priced, goods, shipping: ship, discount: 0, total: roundMoney(goods + ship) } };
 }
 
 /** The order's one line of text: what was bought, so the merchant reads it without opening the cart. */

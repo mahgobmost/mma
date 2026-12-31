@@ -6,6 +6,7 @@
 // number nobody can explain.
 //
 // This is deliberately one product deep: a catalogue, collections and themes come after this works.
+import { roundMoney } from "../money/round";
 
 export type StoreProduct = {
   id: string;
@@ -50,16 +51,19 @@ export function lineTotal(
   if (shipping === undefined) {
     return { ok: false, code: "no_rate", message: `مفيش سعر شحن مسجّل لمحافظة «${key}» — تتضاف من إعدادات الشحن.` };
   }
-  const unit = Math.round(price);
-  const goods = unit * qty;
+  // To the piastre, the way the cart and the catalogue round. This used to be `Math.round(price)`, which
+  // turned 299.50 into 300: three of them cost 900 here and 898.50 in the cart — one product, two prices,
+  // and the customer paid whichever screen she happened to be on.
+  const unit = roundMoney(price);
+  const goods = roundMoney(unit * qty);
   // Free over a threshold is decided on the goods, never on the goods plus delivery: a shop that says
   // «الشحن مجاني فوق ٥٠٠» means the basket, and counting delivery towards it would give it away at ٤٧٠.
   const free = rules.freeOver !== null && rules.freeOver !== undefined && goods >= rules.freeOver;
-  const ship = free ? 0 : Math.round(shipping);
+  const ship = free ? 0 : roundMoney(shipping);
   // The courier collects cash, and the shop may charge for that. It is a fee the customer sees, not a
   // number folded into the total.
   const fee = rules.codFee ?? 0;
-  return { ok: true, unit, shipping: ship, fee, total: goods + ship + fee };
+  return { ok: true, unit, shipping: ship, fee, total: roundMoney(goods + ship + fee) };
 }
 
 /** The cheapest rate, used for the «يبدأ من» line before a governorate is picked. */
