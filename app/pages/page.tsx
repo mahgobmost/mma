@@ -48,7 +48,9 @@ function Pages() {
     setLoading(false);
     if (readError) { setError(humanError(readError)); return; }
     setError(null);
-    setRows(((data ?? []) as Row[]).filter((row) => row.body?.html));
+    // A page with no `html` yet is a draft, not a page that does not exist. Filtering it out made the
+    // screen say «٠ صفحة» about an account that had one — the same page whose public link 404s.
+    setRows((data ?? []) as Row[]);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -160,12 +162,11 @@ function Pages() {
                 key: "state",
                 label: "الفورم",
                 width: 200,
-                render: (row) =>
-                  (row.body?.html ?? "").includes(CURRENT_FORM) ? (
-                    <Badge tone="success">الفورم الجديد</Badge>
-                  ) : (
-                    <Badge tone="error">فورم قديم</Badge>
-                  ),
+                render: (row) => {
+                  const html = row.body?.html ?? "";
+                  if (!html) return <Badge tone="warning">مسودة — ماتنشرتش</Badge>;
+                  return html.includes(CURRENT_FORM) ? <Badge tone="success">الفورم الجديد</Badge> : <Badge tone="error">فورم قديم</Badge>;
+                },
               },
               {
                 key: "actions",
@@ -173,15 +174,17 @@ function Pages() {
                 align: "end",
                 width: 230,
                 render: (row) => {
-                  const current = (row.body?.html ?? "").includes(CURRENT_FORM);
+                  const html = row.body?.html ?? "";
+                  const draft = !html;
+                  const current = html.includes(CURRENT_FORM);
                   return (
                     <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
                       {/* The editor opens on this page: the merchant edits the page she is looking at,
                           not a screen she has to find the page in again. */}
                       <Link href={`/pages/edit/?id=${row.id}`} style={{ textDecoration: "none" }}>
-                        <Button kind="secondary" size="sm">عدّل</Button>
+                        <Button kind="secondary" size="sm">{draft ? "افتحيها وكمّلي" : "عدّل"}</Button>
                       </Link>
-                      {!current ? (
+                      {!current && !draft ? (
                         <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
                           أعد نشرها
                         </Button>

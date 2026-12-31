@@ -291,9 +291,17 @@ function ExperimentsPage() {
 
               <Card title="تجربة جديدة" description="بتتسجل مسودة. الحسم محتاج أرقام حقيقية — مفيش فايز من غير ظهور وتحويلات.">
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end", minWidth: 0 }}>
-                  <Input label="اسم التجربة" value={draft.name} onChange={(next) => setDraft((current) => ({ ...current, name: next }))} placeholder="عنوان مختلف على صفحة المنتج" />
+                  <Input
+                    label="اسم التجربة"
+                    value={draft.name}
+                    onChange={(next) => setDraft((current) => ({ ...current, name: next }))}
+                    placeholder="عنوان مختلف على صفحة المنتج"
+                    error={error === "اسم التجربة قصير." ? "الاسم لازم ٣ حروف على الأقل" : undefined}
+                  />
                   <Input label="الفرضية" value={draft.hypothesis} onChange={(next) => setDraft((current) => ({ ...current, hypothesis: next }))} placeholder="العنوان اللي بيوعد بالسعر بيكسب" />
-                  <Button onClick={() => void create()} loading={busy}>سجّل</Button>
+                  {/* type="button": a press must run `create` and stay on the form with the answer, not
+                      submit whatever form it happens to sit in. */}
+                  <Button type="button" onClick={() => void create()} loading={busy}>سجّل</Button>
                 </div>
               </Card>
             </>
