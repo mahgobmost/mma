@@ -42,22 +42,49 @@ export async function POST(request: Request) {
   const store = page.data as { id: string; workspace_id: string } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
-  // The order is asked for by its own number, not found by scanning the customer's recent history. The
-  // number she reads back is the start of the order's uuid, and a uuid prefix is a closed range — so the
-  // database answers with the row, and an order older than her last twenty is not reported as missing.
-  const range = uuidPrefixRange(number);
-  const rows = await sb
+  // The order is asked for by its own number, not found by scanning the customer's recent history.
+  //
+  // The number the customer reads back is the order's own (`order_no`), and that is what this looks for
+  // first: it is the number on the receipt, it survives a reissue, and it does not depend on the shape of
+  // a uuid. A prefix of the id is the fallback, for the orders placed before the column existed and for a
+  // database that has not had the migration yet — a lookup that fails on a missing column must not turn
+  // into «مفيش أوردر», which is a wrong answer to a customer who has one.
+  const COLUMNS = "id,status,created_at,total,bundle,governorate";
+  const byNumber = await sb
     .from("landing_orders")
-    .select("id,status,created_at,total,bundle,governorate")
+    .select(`${COLUMNS},order_no`)
     .eq("workspace_id", store.workspace_id)
     .in("phone", phones)
-    .gte("id", range?.from ?? "")
-    .lt("id", range?.to ?? "z")
+    .eq("order_no", number)
     .order("created_at", { ascending: false })
     .limit(5);
-  if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
 
-  const found = matchOrder((rows.data ?? []) as TrackedOrder[], number);
+  // Both reads answer the same row shape; only the first one asks for the extra column.
+  let rows: { data: unknown[] | null; error: { message?: string } | null } = byNumber as unknown as { data: unknown[] | null; error: { message?: string } | null };
+  let found: TrackedOrder | null = null;
+  if (!byNumber.error) {
+    const hit = ((byNumber.data ?? []) as unknown as TrackedOrder[])[0] ?? null;
+    // The phone is part of the question, so a match on the number alone is already hers — but the row is
+    // still checked against the number she typed, in case the column holds a longer form of it.
+    found = hit && matchOrder([hit], number) ? hit : null;
+  }
+  if (byNumber.error || !found) {
+    // The prefix of the id: a closed range, so the database answers with the row and an order older than
+    // her last twenty is not reported as missing. This is also the path a database without `order_no`
+    // takes — the read above fails, and this one still answers.
+    const range = uuidPrefixRange(number);
+    rows = (await sb
+      .from("landing_orders")
+      .select(COLUMNS)
+      .eq("workspace_id", store.workspace_id)
+      .in("phone", phones)
+      .gte("id", range?.from ?? "")
+      .lt("id", range?.to ?? "z")
+      .order("created_at", { ascending: false })
+      .limit(5)) as unknown as { data: unknown[] | null; error: { message?: string } | null };
+    if (rows.error) return fail(500, "orders_read_failed", "مش قادرين نقرا الأوردرات دلوقتي — جرّبي تاني بعد شوية.");
+    found = matchOrder((rows.data ?? []) as TrackedOrder[], number);
+  }
   if (!found) {
     return NextResponse.json({
       ok: true,
