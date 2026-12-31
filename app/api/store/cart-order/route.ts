@@ -193,26 +193,16 @@ export async function POST(request: Request) {
       // Nothing to report to the shopper: her order is written, and the merchant can resend from the order.
     }
   }
-  // A new order is the one thing a shop owner must hear about without opening the dashboard. The
-  // landing-page route has always written this row; the store routes never did, so a shop that sells
-  // from its own storefront told its owner nothing.
+  // A new order is the one thing a shop owner must hear about without opening the dashboard. The write
+  // goes through a database function: the storefront is anonymous, and the notifications table only
+  // accepts a workspace editor, so an order could never write its own alert from here.
   if (id) {
     try {
-      const org = await sb.from("workspaces").select("organization_id").eq("id", store.workspace_id).maybeSingle();
-      const organizationId = (org.data as { organization_id?: string | null } | null)?.organization_id ?? null;
-      if (organizationId) {
-        await sb.from("notifications").insert({
-          workspace_id: store.workspace_id,
-          organization_id: organizationId,
-          project_id: null,
-          user_id: null,
-          channel: "in_app",
-          event: "new_order",
-          title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
-          body: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code}` : ""} · موبايل ${phone}`,
-          status: "pending",
-        });
-      }
+      await sb.rpc("notify_new_order", {
+        p_ws: store.workspace_id,
+        p_title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
+        p_body: `${cartSummary(pricing.lines)}${coupon ? ` · كود ${coupon.code}` : ""} · موبايل ${phone}`,
+      });
     } catch {
       // The order is written; a missing alert is a nuisance, not a lost sale.
     }

@@ -202,24 +202,15 @@ export async function POST(request: Request) {
   // A redemption is written only after the order exists: a counter that moved without an order is a
   // number nobody can explain. The counter is then raised to match, so the merchant's list agrees
   // with the rows.
-  // The shop owner hears about the order without opening the dashboard.
+  // The shop owner hears about the order without opening the dashboard. Written through the database
+  // function for the same reason as the cart route: the storefront has no editor rights.
   if (id) {
     try {
-      const org = await sb.from("workspaces").select("organization_id").eq("id", store.workspace_id).maybeSingle();
-      const organizationId = (org.data as { organization_id?: string | null } | null)?.organization_id ?? null;
-      if (organizationId) {
-        await sb.from("notifications").insert({
-          workspace_id: store.workspace_id,
-          organization_id: organizationId,
-          project_id: null,
-          user_id: null,
-          channel: "in_app",
-          event: "new_order",
-          title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
-          body: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${Math.floor(quantity)} · موبايل ${phone}`,
-          status: "pending",
-        });
-      }
+      await sb.rpc("notify_new_order", {
+        p_ws: store.workspace_id,
+        p_title: `أوردر جديد — ${name} · ${governorate} · ${total} ج`,
+        p_body: `${row.name}${chosen ? ` — ${chosen.label}` : ""} × ${Math.floor(quantity)} · موبايل ${phone}`,
+      });
     } catch {
       // The order stands even if the alert does not.
     }
