@@ -352,7 +352,7 @@ export default async function ProductPage({
               <StoreAccordion theme={theme} title="الشحن والتوصيل">
                 <p style={{ margin: 0 }}>
                   {shipping !== null
-                    ? shippingLine(shipping, currency) + ". The final price shows in the cart before you confirm."
+                    ? shippingLine(shipping, currency) + ". السعر النهائي بيبان في السلة قبل ما تأكد."
                     : "الشحن بيتحدد بالمحافظة، وبيبان في السلة قبل ما تأكد الأوردر."}
                 </p>
                 {rules.freeOver ? <p style={{ margin: 0 }}>{`شحن مجاني فوق ${egp(rules.freeOver, currency)}.`}</p> : null}

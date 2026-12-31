@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   "OK", "IP", "CNAME", "CN", "UA", "PDP", "AB", "A/B", "iOS", "Android",
   // Names inside an Arabic sentence: a program, a file format, a font she can pick.
   "Google", "Sheets", "TSV", "Cairo", "Amiri", "Inter",
+  // A domain shown as an example in a helper line.
+  "shop", "example", "com",
 ]);
 
 /**
@@ -39,6 +41,9 @@ const LITERAL_ALLOWLIST = new Map([
   ["customer@example.com", "عنوان مثال في خانة"],
   ["name@example.com", "عنوان مثال في خانة"],
   ["AMD Express", "اسم شركة شحن"],
+  ["shop.example.com", "دومين مثال في نص مساعدة"],
+  ["IBM Plex Sans Arabic", "اسم خط"],
+  ["PageView · ViewContent · AddToCart · InitiateCheckout · Purchase", "أسماء أحداث البيكسل التقنية"],
 ]);
 
 /** Props whose value is printed to a person. */
@@ -46,6 +51,9 @@ const PRINTED_PROPS = /\b(title|label|description|placeholder|alt|eyebrow|headin
 
 /** A line that is code, not copy. */
 const CODE_LINE = /^\s*(\/\/|\*|\/\*|import |export |type |interface |const \w+ = require)/;
+
+/** A line that logs, not a line that prints. */
+const LOG_LINE = /console\.(log|error|warn|info)/;
 
 /** Punctuation a sentence has; code has the rest. */
 const CODE_PUNCTUATION = /[()=;|&{}\[\]<>]/;
@@ -61,6 +69,8 @@ function looksLikeCode(text) {
     /^(https?:|\/|\.\/|#)/.test(text) ||
     /\d+px|rgba?\(|minmax\(|linear-gradient|url\(|application\/|charset|font-family/.test(text) ||
     /^[a-z0-9-]+(\s+[a-z0-9:/.-]+)*$/.test(text) ||
+    // Tailwind classes, CSS transitions, font stacks, and the extension lists of an upload field.
+    /\b(btn|flex|grid|px-|py-|w-full|text-|bg-|ms-|ease|sans-serif|system-ui|monospace|ui-monospace|webm|avif|mov|webp)\b/.test(text) ||
     /^[a-z]+([A-Z][a-z]+)+$/.test(text)
   );
 }
@@ -88,9 +98,12 @@ for (const root of ROOTS) walk(root);
 
 const findings = [];
 for (const file of files) {
+  // A route's strings are log lines and codes, not screens: the message a person reads is written in
+  // Arabic by the route's own tests.
+  if (file.startsWith("app/api/")) continue;
   const lines = readFileSync(file, "utf8").split("\n");
   lines.forEach((line, index) => {
-    if (CODE_LINE.test(line)) return;
+    if (CODE_LINE.test(line) || LOG_LINE.test(line)) return;
     const candidates = [];
     // text between tags
     for (const match of line.matchAll(/>([^<>{}]+)</g)) candidates.push({ text: match[1], kind: "jsx" });
@@ -98,15 +111,26 @@ for (const file of files) {
     for (const match of line.matchAll(/([A-Za-z-]+)=("[^"]*"|'[^']*')/g)) {
       if (PRINTED_PROPS.test(match[1] + "=")) candidates.push({ text: match[2].slice(1, -1), kind: "prop" });
     }
+    // A sentence that is not between tags and not a printed prop is still a sentence: a toast, an error
+    // note, the two sides of a ternary inside `{}`. Two English words in one literal, on a screen that
+    // speaks Arabic, is copy wherever it sits.
+    for (const match of line.matchAll(/(?<![\p{L}\p{N}_"\\])"([^"\\\n]{4,160})"/gu)) {
+      const text = match[1];
+      if (!/\s/.test(text)) continue;
+      if (/^[,:;]/.test(text) || /[,:]$/.test(text)) continue;
+      candidates.push({ text, kind: "literal" });
+    }
     for (const candidate of candidates) {
       const text = candidate.text.trim();
       if (text.length < 3 || looksLikeCode(text)) continue;
       if (LITERAL_ALLOWLIST.has(text)) continue;
       const words = englishWords(text);
       if (!words.length) continue;
-      // One Latin word inside an Arabic sentence is usually a product name or a brand: two is copy.
+      // One Latin word inside an Arabic sentence is usually a product name or a brand: two is copy. A
+      // single word is copy only when it is shouted — «ADD TO CART», «SOLD OUT».
       const arabic = /[\u0600-\u06FF]/.test(text);
-      if (arabic && words.length < 2) continue;
+      const shouted = words.length === 1 && /^[A-Z]{3,}$/.test(words[0]);
+      if (words.length < 2 && !shouted) continue;
       findings.push({ file, line: index + 1, text: text.slice(0, 100), words: words.slice(0, 4).join(" ") });
     }
   });

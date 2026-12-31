@@ -68,7 +68,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
       }
       setResult({ kind: "order", ...data.order });
     } catch {
-      setResult({ kind: "error", message: "The connection dropped — try again." });
+      setResult({ kind: "error", message: "الاتصال قطع — جرّب تاني." });
     }
   }
 

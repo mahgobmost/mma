@@ -146,16 +146,16 @@ export default function DistributionPage() {
             </div>
           </Card>
 
-          <Card title="التعليم والمصدر" description="كل رسالة بتقول هي معلومة ولا استنتاج ولا افتراض — والمصدر مطلوب للـFACT.">
+          <Card title="التعليم والمصدر" description="كل رسالة بتقول هي معلومة ولا استنتاج ولا افتراض — والمصدر مطلوب للمعلومة.">
             <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
               <Select
                 label="التعليم"
                 value={tag}
                 onChange={setTag}
                 options={[
-                  { value: "FACT", label: "FACT — معلومة" },
-                  { value: "INFERENCE", label: "INFERENCE — استنتاج" },
-                  { value: "ASSUMPTION", label: "ASSUMPTION — افتراض" },
+                  { value: "FACT", label: "معلومة" },
+                  { value: "INFERENCE", label: "استنتاج" },
+                  { value: "ASSUMPTION", label: "افتراض" },
                 ]}
               />
               <Input label="المصدر (لازم لو FACT)" value={source} onChange={setSource} placeholder="صفحة المنتج · البراند برين" />

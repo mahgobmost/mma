@@ -373,7 +373,7 @@ export default function CartClient({
                   )}
                   <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
-                    <span style={{ fontSize: 13, color: theme.muted }}>{unitPrice === null ? "No price" : money(unitPrice)}</span>
+                    <span style={{ fontSize: 13, color: theme.muted }}>{unitPrice === null ? "السعر على الصفحة" : money(unitPrice)}</span>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
                       <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
