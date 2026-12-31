@@ -9,11 +9,15 @@ import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
 
 type Member = { user_id: string; email: string; role: string; team_role: string | null; joined_at: string };
-type Invite = { id: string; email: string; team_role: string; status: string; token: string; expires_at: string };
+type Invite = { id: string; email: string; role: string; status: string; token: string; expires_at: string };
 
+// The three roles the database actually has (`member_role`: owner · editor · viewer). The screen used to
+// offer «مدير / أوبريدر» — words that were never in the enum, so an invitation with «مدير» was refused by
+// a check constraint and the merchant read a policy name instead of a reason.
 const TEAM_ROLES = [
-  { key: "manager", label: "مدير", hint: "كل حاجة: البراند برين، الصفحات، الإعدادات، الأوردرات" },
-  { key: "updater", label: "أوبريدر", hint: "يحدّث الأوردرات وبس — مش بيمسح ولا بيغيّر إعدادات" },
+  { key: "owner", label: "مالك", hint: "كل حاجة: الإعدادات، الفريق، الفلوس، والأوردرات" },
+  { key: "editor", label: "محرر", hint: "يشتغل على المنتجات والصفحات والأوردرات — مش بيدير المستخدمين ولا الفواتير" },
+  { key: "viewer", label: "مشاهد", hint: "بيقرا بس — مابيغيّرش حاجة" },
 ];
 
 const ROLE_LABEL = new Map(TEAM_ROLES.map((role) => [role.key, role.label]));
@@ -22,7 +26,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [email, setEmail] = useState("");
-  const [teamRole, setTeamRole] = useState("updater");
+  const [teamRole, setTeamRole] = useState("viewer");
   const { canManage } = useTeamRole(workspaceId);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -33,7 +37,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
     const sb = supabase();
     const [memberRows, inviteRows] = await Promise.all([
       sb.rpc("workspace_members", { p_workspace: workspaceId }),
-      sb.from("workspace_invites").select("id,email,team_role,status,token,expires_at").eq("workspace_id", workspaceId).eq("status", "pending").order("created_at", { ascending: false }),
+      sb.from("workspace_invites").select("id,email,role,status,token,expires_at").eq("workspace_id", workspaceId).eq("status", "pending").order("created_at", { ascending: false }),
     ]);
     if (memberRows.error) setError(memberRows.error.message);
     setMembers((memberRows.data ?? []) as Member[]);
@@ -54,8 +58,9 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       const { error: insertError } = await supabase().from("workspace_invites").insert({
         workspace_id: workspaceId,
         email: email.trim().toLowerCase(),
-        team_role: teamRole,
-        role: teamRole === "manager" ? "editor" : "viewer",
+        // The one role column the database has. `team_role` is left to its default: writing a word the
+        // check constraint does not know is what refused «مدير» in the first place.
+        role: teamRole,
         invited_by: session.session?.user.id ?? null,
       });
       if (insertError) {
@@ -129,7 +134,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
           {invites.map((inviteRow) => (
             <li key={inviteRow.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }} className="text-xs">
               <span dir="ltr">{inviteRow.email}</span>
-              <span className="text-muted">· {ROLE_LABEL.get(inviteRow.team_role) ?? inviteRow.team_role}</span>
+              <span className="text-muted">· {ROLE_LABEL.get(inviteRow.role) ?? inviteRow.role}</span>
               <span className="text-muted">· لحد {new Date(inviteRow.expires_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
               <button className="btn btn-quiet" style={{ fontSize: 12 }} onClick={() => void copy(inviteRow.token)}>انسخي اللينك</button>
               <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy} onClick={() => void revoke(inviteRow.id)}>الغي</button>
@@ -143,7 +148,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         {members.map((member) => (
           <li key={member.user_id} className="text-xs" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <span dir="ltr">{member.email}</span>
-            <span className="text-muted">· {member.team_role ? ROLE_LABEL.get(member.team_role) ?? member.team_role : member.role === "owner" ? "صاحبة الحساب" : member.role}</span>
+            <span className="text-muted">· {ROLE_LABEL.get(member.role) ?? member.role}</span>
           </li>
         ))}
       </ul>

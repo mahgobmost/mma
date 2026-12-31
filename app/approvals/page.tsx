@@ -112,7 +112,8 @@ function Approvals() {
           description="كل حاجة بتتطلب موافقتك قبل ما تتنفذ: التموضع، النشر، الصرف، تغيير العرض، وترقية وسم إلى حقيقة. والقرار هنا هو اللي بيحرّك التشغيل، مش مجرد علامة."
           actions={
             <>
-              {loading ? null : <Badge tone={pending.length ? "warning" : "success"}>{`${toArabicDigits(String(pending.length))} مستني موافقتك`}</Badge>}
+              {/* The count is on the tab below, where it also filters. A second copy in the header read
+                  as a button that did nothing. */}
               <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             </>
           }
