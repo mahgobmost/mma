@@ -93,6 +93,8 @@ function BiPage() {
   const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
   const [linesCapped, setLinesCapped] = useState(false);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
+  // product id → the catalogue's own name, so «أفضل منتج» names a product and not a package label.
+  const [productNames, setProductNames] = useState<Map<string, string>>(new Map());
   const [campaigns, setCampaigns] = useState<Record<string, unknown>[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -130,6 +132,16 @@ function BiPage() {
         .order("created_at", { ascending: false })
         .limit(LINES_MAX),
     ]);
+    // The catalogue names behind the lines. A line carries the label it was sold under («عبوة واحدة»),
+    // and a card that printed it as the product named something the merchant cannot find in her shop.
+    const lineProductIds = [...new Set(((lineRows.data ?? []) as Array<{ product_id: string | null }>).map((line) => line.product_id).filter((id): id is string => Boolean(id)))];
+    if (lineProductIds.length) {
+      const named = await sb.from("store_products").select("id,name").in("id", lineProductIds).limit(lineProductIds.length);
+      const found = ((named.data ?? []) as Array<{ id: string; name: string | null }>).filter((row) => row.name);
+      setProductNames(new Map(found.map((row) => [row.id, String(row.name)])));
+    } else {
+      setProductNames(new Map());
+    }
     const refundRows = await sb
       .from("store_returns")
       .select("amount")
@@ -204,8 +216,9 @@ function BiPage() {
         new Date(),
         lines,
         linesCapped,
+        productNames,
       ),
-    [orders, lines, linesCapped],
+    [orders, lines, linesCapped, productNames],
   );
 
   // The same three parts the other screens print, from the one function.
@@ -291,7 +304,7 @@ function BiPage() {
                   <Line
                     label="أفضل منتج"
                     value={shop.topProduct ? `${shop.topProduct.name} — ${money(shop.topProduct.revenue)}` : "مش محسوب — مفيش سطر بسعر"}
-                    formula={`كمية × سعر الوحدة من صفوف المنتج نفسه — من غير شحن ومن غير إجمالي الأوردر · ${shop.products.ordersWithLines} أوردر بصفوف${shop.products.ordersWithoutLines ? ` · ${shop.products.ordersWithoutLines} من غير صفوف مش محسوبين` : ""}${shop.products.linesWithoutPrice ? ` · ${shop.products.linesWithoutPrice} سطر من غير سعر` : ""}${shop.products.capped ? " · أول 5000 سطر" : ""}`}
+                    formula={`كمية × سعر الوحدة من صفوف المنتج نفسه — من غير شحن ومن غير إجمالي الأوردر${shop.topProduct?.variant ? ` · الخيار اللي اتباع: ${shop.topProduct.variant}` : ""} · ${shop.products.ordersWithLines} أوردر بصفوف${shop.products.ordersWithoutLines ? ` · ${shop.products.ordersWithoutLines} أوردر قديم اتسجل قبل ما السطور تبدأ تتكتب، فمش محسوبين — الرقم ده بيقل لوحده مع كل أوردر جديد` : ""}${shop.products.linesWithoutPrice ? ` · ${shop.products.linesWithoutPrice} سطر من غير سعر` : ""}${shop.products.capped ? " · أول 5000 سطر" : ""}`}
                   />
                 </div>
               </Card>

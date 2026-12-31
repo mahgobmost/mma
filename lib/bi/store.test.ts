@@ -81,7 +81,7 @@ describe("the best product is the product's own revenue", () => {
         line(watch.id, { product_id: "watch", name: "watch", unit_price: 1300 }),
       ],
     );
-    expect(report.topProduct).toEqual({ key: "watch", name: "watch", orders: 1, units: 1, revenue: 1300 });
+    expect(report.topProduct).toEqual({ key: "watch", name: "watch", variant: null, orders: 1, units: 1, revenue: 1300 });
   });
 
   it("leaves the shipping out of a product's revenue", () => {
@@ -97,7 +97,7 @@ describe("the best product is the product's own revenue", () => {
       now,
       [line(row.id, { product_id: "a", name: "A", qty: 2, unit_price: 100 }), line(row.id, { product_id: "b", name: "B", qty: 1, unit_price: 500 })],
     );
-    expect(report.topProduct).toEqual({ key: "b", name: "B", orders: 1, units: 1, revenue: 500 });
+    expect(report.topProduct).toEqual({ key: "b", name: "B", variant: null, orders: 1, units: 1, revenue: 500 });
     const ranked = productRevenue([row], [line(row.id, { product_id: "a", name: "A", qty: 2, unit_price: 100 }), line(row.id, { product_id: "b", name: "B", qty: 1, unit_price: 500 })]).ranked;
     expect(ranked.map((product) => [product.name, product.revenue])).toEqual([
       ["B", 500],
@@ -144,5 +144,26 @@ describe("the best product is the product's own revenue", () => {
     const row = order();
     const report = storeReport([row], now, [line(row.id)], true);
     expect(report.products.capped).toBe(true);
+  });
+});
+
+describe("the best product is named by its product, not by the package label", () => {
+  it("takes the catalogue's name and keeps the sold label as the variant", () => {
+    // The defect: the card printed «عبوة واحدة — 250 ج.م» — a bundle label — as if it were the product,
+    // and the merchant went looking for a product with that name in her catalogue.
+    const orders = [{ id: "o1", phone: "0100", status: "delivered", total: 250, created_at: "2026-12-20T10:00:00Z" }];
+    const lines = [{ order_id: "o1", product_id: "p1", name: "عبوة واحدة", qty: 1, unit_price: 250 }];
+    const { ranked } = productRevenue(orders, lines, false, new Map([["p1", "QA 403 product"]]));
+    expect(ranked[0]?.name).toBe("QA 403 product");
+    expect(ranked[0]?.variant).toBe("عبوة واحدة");
+    expect(ranked[0]?.revenue).toBe(250);
+  });
+
+  it("falls back to the line's own name when the product row is gone", () => {
+    const orders = [{ id: "o1", phone: "0100", status: "delivered", total: 250, created_at: "2026-12-20T10:00:00Z" }];
+    const lines = [{ order_id: "o1", product_id: "deleted", name: "عبوة واحدة", qty: 1, unit_price: 250 }];
+    const { ranked } = productRevenue(orders, lines, false, new Map());
+    expect(ranked[0]?.name).toBe("عبوة واحدة");
+    expect(ranked[0]?.variant).toBeNull();
   });
 });

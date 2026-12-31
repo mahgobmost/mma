@@ -36,7 +36,20 @@ export type StoreLine = {
 
 export type StoreWindow = { orders: number; revenue: number };
 
-export type ProductRevenue = { key: string; name: string; orders: number; units: number; revenue: number };
+export type ProductRevenue = {
+  key: string;
+  /** The product's own name — from the catalogue when the row is still there, from the line when it is gone. */
+  name: string;
+  /**
+   * What the line called it when that is something else: a variant or a bundle label («عبوة واحدة»).
+   * A label is not a product name, and a card that printed it sent the merchant looking for a product
+   * that does not exist in her catalogue.
+   */
+  variant: string | null;
+  orders: number;
+  units: number;
+  revenue: number;
+};
 
 /** How much of the window the product card could see. A partial answer says so instead of looking whole. */
 export type ProductCoverage = {
@@ -96,9 +109,11 @@ export function productRevenue(
   orders: StoreOrder[],
   lines: StoreLine[],
   capped = false,
+  /** product id → the product's own name, from `store_products`. Absent when the row was deleted. */
+  names: Map<string, string> = new Map(),
 ): { ranked: ProductRevenue[]; coverage: ProductCoverage } {
   const live = new Map(orders.filter((order) => !isLostStatus(order.status)).map((order) => [order.id, order]));
-  const groups = new Map<string, { name: string; orders: Set<string>; units: number; revenue: number }>();
+  const groups = new Map<string, { name: string; variant: string | null; orders: Set<string>; units: number; revenue: number }>();
   const withLines = new Set<string>();
   let linesWithoutPrice = 0;
 
@@ -112,9 +127,19 @@ export function productRevenue(
       continue;
     }
     const qty = typeof line.qty === "number" && Number.isFinite(line.qty) ? line.qty : 0;
-    const name = (line.name ?? "").trim();
-    const key = line.product_id ?? `name:${name || "—"}`;
-    const current = groups.get(key) ?? { name: name || "منتج من غير اسم", orders: new Set<string>(), units: 0, revenue: 0 };
+    const label = (line.name ?? "").trim();
+    const key = line.product_id ?? `name:${label || "—"}`;
+    // The product's name first, the line's label second. The label is what the order wrote — usually a
+    // variant or a bundle («عبوة واحدة») — and printing it as the product is how the card named
+    // something that is not in the catalogue.
+    const productName = line.product_id ? names.get(line.product_id) : undefined;
+    const current = groups.get(key) ?? {
+      name: (productName ?? label) || "منتج من غير اسم",
+      variant: productName && label && label !== productName ? label : null,
+      orders: new Set<string>(),
+      units: 0,
+      revenue: 0,
+    };
     current.orders.add(line.order_id);
     current.units += qty;
     current.revenue += qty * price;
@@ -125,6 +150,7 @@ export function productRevenue(
     .map(([key, group]) => ({
       key,
       name: group.name,
+      variant: group.variant,
       orders: group.orders.size,
       units: group.units,
       revenue: round2(group.revenue),
@@ -143,7 +169,14 @@ export function productRevenue(
   };
 }
 
-export function storeReport(orders: StoreOrder[], now: Date, lines: StoreLine[] = [], linesCapped = false): StoreNumbers {
+export function storeReport(
+  orders: StoreOrder[],
+  now: Date,
+  lines: StoreLine[] = [],
+  linesCapped = false,
+  /** product id → the product's own name, so «أفضل منتج» names a product and not a package label. */
+  productNames: Map<string, string> = new Map(),
+): StoreNumbers {
   const cancelled = orders.filter((order) => isLostStatus(order.status)).length;
   const live = orders.filter((order) => !isLostStatus(order.status));
   const revenue = placedRevenue(orders).value ?? 0;
@@ -156,7 +189,7 @@ export function storeReport(orders: StoreOrder[], now: Date, lines: StoreLine[] 
     perPhone.set(phone, (perPhone.get(phone) ?? 0) + 1);
   });
 
-  const products = productRevenue(orders, lines, linesCapped);
+  const products = productRevenue(orders, lines, linesCapped, productNames);
 
   return {
     placed: orders.length,
