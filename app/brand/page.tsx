@@ -394,8 +394,8 @@ function BrandBrain() {
         >
           <div style={{ display: "grid", gap: 12 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(0, 1fr))", gap: 12 }}>
-              <Input label="رابط الموقع" value={url} onChange={setUrl} placeholder="https://xtstores.online" inputMode="text" />
-              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="ساعة T Ultra" />
+              <Input label="رابط الموقع" value={url} onChange={setUrl} placeholder="رابط موقع منتجك" inputMode="text" />
+              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="اسم المنتج" />
             </div>
             <Textarea
               label="أو الصقي كلام صفحة المنتج هنا (بدل اللينك)"

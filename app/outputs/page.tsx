@@ -193,7 +193,7 @@ function Outputs() {
                   dir="ltr"
                   value={ctaHref}
                   onChange={(event) => setCtaHref(event.target.value)}
-                  placeholder="https://xtstores.online/order"
+                  placeholder="رابط صفحة الطلب"
                   style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
                 />
               </Field>
