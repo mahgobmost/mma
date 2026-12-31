@@ -20,6 +20,18 @@ describe("لينك بعد إنشاء المشروع", () => {
     expect(onboarding).not.toContain("/brand/");
   });
 
+  it("وخطوة التشغيل مابتودّيش على /run اللي مش موجودة", () => {
+    // مفيش شاشة باسم /run ولا راوت بيشغّل المشروع عند الطلب: الوجهة هي المخرجات، زي الزرار في /project.
+    expect(onboarding).not.toMatch(/href: `\/run\//);
+    expect(onboarding).toMatch(/key: "run", title: "المخرجات"[\s\S]{0,160}href: `\/outputs\//);
+  });
+
+  it("وزرار /project اسمه على اللي بيعمله", () => {
+    const projectPage = readFileSync("app/project/page.tsx", "utf8");
+    expect(projectPage).not.toMatch(/<Button kind="secondary">التشغيل<\/Button>/);
+    expect(projectPage).toMatch(/<Button kind="secondary">المخرجات<\/Button>/);
+  });
+
   it("وخطوة البراند برين في الدليل بتودّي على نفس الشاشة", () => {
     expect(onboarding).toMatch(/href: `\/project\$\{q\}`/);
   });

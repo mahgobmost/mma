@@ -187,8 +187,10 @@ function BrandBrain() {
               <Badge tone="success">{`${toArabicDigits(String(stats.fillablePct))}% قابل للتعبئة`}</Badge>
               <Badge tone="neutral">{`${toArabicDigits(String(stats.done))} / ${toArabicDigits(String(stats.total))} مكتمل`}</Badge>
               {project ? <Badge tone="info">{project.status === "active" ? "شغّال" : "مسودة"}</Badge> : null}
+              {/* «التشغيل» كان اسمًا لوجهة مش تشغيل: اللينك بيروح على المخرجات، ومفيش راوت بيشغّل
+                  المشروع عند الطلب. الاسم بقى يقول اللي بيحصل. */}
               <Link href={`/outputs/?id=${projectId}`} style={{ textDecoration: "none" }}>
-                <Button kind="secondary">التشغيل</Button>
+                <Button kind="secondary">المخرجات</Button>
               </Link>
             </>
           }
