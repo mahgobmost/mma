@@ -299,16 +299,21 @@ function OrdersDesk() {
     }
   }
 
-  async function deleteSelected() {
+  /**
+   * أرشفة بدل حذف. الأوردر اللي عليه حركة مخزن أو مرتجع أو تحصيل القيد بيرفض حذفه، والحذف
+   * الجماعي كان بيرجّع رسالة قاعدة بيانات إنجليزي وسط الصفحة. الأرشفة بتشيلهم من الشغل اليومي
+   * وبتسيب التاريخ — وهو ده اللي المستخدم كان بيقصده أصلًا لما دوس «حذف».
+   */
+  async function archiveSelected() {
     if (picked.size === 0) return;
-    const confirmed = window.confirm(`هتحذف ${picked.size} أوردر نهائيًا. مفيش رجوع. تأكد؟`);
+    const confirmed = window.confirm(`هيتأرشف ${picked.size} أوردر: هيختفوا من القوايل والشغل اليومي، وتاريخهم بيفضل محفوظ. تأكد؟`);
     if (!confirmed) return;
     setBusy(true);
     try {
       const { supabase } = await import("@/lib/supabase");
       const ids = [...picked];
-      const { error: deleteError } = await supabase().from("landing_orders").delete().in("id", ids);
-      setNote(deleteError ? `الحذف فشل: ${deleteError.message}` : `اتحذف ${ids.length} أوردر.`);
+      const { error: archiveError } = await supabase().from("landing_orders").update({ archived_at: new Date().toISOString() }).in("id", ids);
+      setNote(archiveError ? `الأرشفة فشلت: ${archiveError.message}` : `اتأرشف ${ids.length} أوردر — التاريخ محفوظ.`);
       setPicked(new Set());
       await load();
     } finally {
@@ -671,8 +676,8 @@ function OrdersDesk() {
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => void downloadSheet()} title="ملف TSV بيفتح في Google Sheets وبيلزق خلاياه">
               <SendIcon /> تصدير الأوردرات إلى Google Sheets
             </button>
-            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || picked.size === 0} onClick={() => void deleteSelected()}>
-              حذف
+            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || picked.size === 0} onClick={() => void archiveSelected()}>
+              أرشفة
             </button>
           </div>
           {menu === "status" && (

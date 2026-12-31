@@ -427,18 +427,21 @@ function OrderPage() {
                 <Link href={`/orders/${order.id}/label/`} target="_blank" rel="noopener noreferrer">بوليصة A6 للطبع</Link>
                 <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>
                 <Link href={`/orders/${order.id}/edit/`}>تعديل بيانات الطلب</Link>
+                {/* الأرشفة بدل الحذف. الأوردر اللي ليه تاريخ (حركة مخزن، مرتجع، تحصيل) مينفعش
+                    يتمسح من القاعدة — القيد بيرفض، والحذف كان بيرجّع رسالة إنجليزي للمستخدم.
+                    الأرشفة بتشيله من الشغل اليومي وبتسيب التاريخ مكانه. */}
                 <button
                   type="button"
                   className="is-danger"
                   onClick={async () => {
-                    if (!window.confirm("هتحذف الأوردر نهائيًا. مفيش رجوع. تأكد؟")) return;
+                    if (!window.confirm("هيتأرشف الأوردر: هيختفي من القوايل والشغل اليومي، وتاريخه بيفضل محفوظ. تأكد؟")) return;
                     const { supabase } = await import("@/lib/supabase");
-                    const { error: deleteError } = await supabase().from("landing_orders").delete().eq("id", order.id);
-                    if (deleteError) setNote(deleteError.message);
+                    const { error: archiveError } = await supabase().from("landing_orders").update({ archived_at: new Date().toISOString() }).eq("id", order.id);
+                    if (archiveError) setNote(`الأرشفة فشلت: ${archiveError.message}`);
                     else window.location.href = "/orders/";
                   }}
                 >
-                  حذف
+                  أرشفة
                 </button>
               </div>
             )}
