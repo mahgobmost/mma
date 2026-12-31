@@ -9,6 +9,11 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  // A diagnostic that names the platform's secrets is a map for anyone who asks. It answers only where
+  // it is useful — a developer's own machine — and is not a route in production at all.
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
+  }
   const global = globalThis as unknown as { __env__?: Record<string, unknown> };
   const globalKeys = Object.keys(global.__env__ ?? {}).sort();
   let ctxKeys: string[] = [];
