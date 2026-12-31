@@ -369,12 +369,25 @@ export function renderLanding(
   const heroIndex = Math.max(0, Math.min((o.heroImage ?? 0), Math.max(facts.images.length - 1, 0)));
   const hero = facts.images[heroIndex];
   const gallery = facts.images.filter((_, i) => i !== heroIndex).slice(0, 4);
-  // Demo photography ships at three widths; anything else keeps a single source.
+  // The page's own copies of a photo come first: the browser that uploaded it made a 480 and an 800,
+  // and the phone downloads the small one instead of a 1600 it cannot show. Demo photography ships at
+  // its own three widths; a photo with neither keeps one source exactly as it did before.
   const srcSet = (src: string): string => {
+    const sizes = ` sizes="(max-width:760px) 92vw, (max-width:1100px) 90vw, 1000px"`;
+    const variants = facts.imageVariants?.[src];
+    if (variants) {
+      const parts: string[] = [];
+      if (variants["480"]) parts.push(`${esc(variants["480"])} 480w`);
+      if (variants["800"]) parts.push(`${esc(variants["800"])} 800w`);
+      if (parts.length) {
+        parts.push(`${esc(src)} 1600w`);
+        return ` srcset="${parts.join(", ")}"${sizes}`;
+      }
+    }
     const match = src.match(/^(\/demo\/[a-z0-9-]+)\.jpg$/i);
     if (!match) return "";
     const base = match[1] ?? "";
-    return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w" sizes="(max-width:760px) 92vw, (max-width:1100px) 90vw, 1000px"`;
+    return ` srcset="${base}-480.jpg 480w, ${base}-800.jpg 800w, ${src} 1200w"${sizes}`;
   };
   const showRating = o.showRating !== false;
   // The upsell block is the merchant's own second product: a name, a price she states and a link.

@@ -14,6 +14,13 @@ export type ProductFacts = {
   wasPrice: number;
   currency: string;
   images: string[];
+  /**
+   * The smaller copies of each photo, keyed by the photo's own URL and then by the width they were
+   * made for. They are uploaded beside the full-size file by the browser that resized it, so a page
+   * whose photos were added through «لاندنج جديدة» carries a real srcset; an older page has none and
+   * prints one size exactly as it did before.
+   */
+  imageVariants?: Record<string, { "480"?: string; "800"?: string }>;
   bundles: Array<{ qty: number; price: number; label: string }>;
   trust: string[];
   specs: Array<{ label: string; value: string }>;
