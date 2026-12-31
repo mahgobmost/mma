@@ -88,6 +88,9 @@ function OrderPage() {
   const [order, setOrder] = useState<Order | null>(null);
   // «التوصيل في كام يوم» من صفحة المتجر — الرقم اللي التاجر كتبه، ومفيش مدة مخترعة.
   const [deliveryDays, setDeliveryDays] = useState<string | null>(null);
+  // The shop's own currency, read from the same page as the delivery promise: the WhatsApp message
+  // and the confirmation email say the money the customer paid, not the pound the code defaults to.
+  const [shopCurrency, setShopCurrency] = useState<string | null>(null);
   const [trail, setTrail] = useState<TrailEvent[]>([]);
   // A read that failed is not an empty history and not a clean customer. Each one is tracked so the
   // screen can say "not read" instead of a reassuring zero.
@@ -150,8 +153,10 @@ function OrderPage() {
         .eq("body->>slug", row.source)
         .limit(1)
         .maybeSingle();
-      const days = (pageRow?.body as { options?: { deliveryDays?: number | null } } | null)?.options?.deliveryDays;
+      const options = (pageRow?.body as { options?: { deliveryDays?: number | null; currency?: unknown } } | null)?.options;
+      const days = options?.deliveryDays;
       setDeliveryDays(days === null || days === undefined ? null : String(days));
+      setShopCurrency(typeof options?.currency === "string" && options.currency.trim() ? options.currency.trim().toUpperCase() : null);
     }
     setDraft(row?.notes ?? "");
     setCollectedDraft(row?.cod_collected === null || row?.cod_collected === undefined ? "" : String(row.cod_collected));
@@ -720,7 +725,16 @@ function OrderPage() {
 
                   <OrderWhatsapp
                     phone={order.phone}
-                    order={{ name: order.name, bundle: order.bundle, total: order.total, orderNo: order.order_no, governorate: order.governorate }}
+                    order={{
+                      name: order.name,
+                      bundle: order.bundle,
+                      total: order.total,
+                      orderNo: order.order_no,
+                      governorate: order.governorate,
+                      currency: shopCurrency,
+                      discount: order.discount,
+                      couponCode: order.coupon_code,
+                    }}
                     deliveryDays={deliveryDays}
                   />
 

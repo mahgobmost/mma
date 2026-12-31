@@ -5,6 +5,8 @@
 // مفيش إرسال من عندنا: الزرار بيفتح محادثة العميل في واتساب والتاجر بيبعتها بنفسه — عشان الرسالة تطلع من
 // رقم المتجر اللي العميل يعرفه، ومفيش حساب واتساب تاني بيتدخل في الحكاية.
 import { useMemo } from "react";
+import { egp } from "@/lib/store/money";
+import { DEFAULT_CURRENCY } from "@/lib/store/store-options";
 
 /** Digits only, with Egypt's country code in front: 01012345678 → 201012345678. */
 export function whatsappNumber(phone: string): string {
@@ -21,6 +23,11 @@ export type WhatsappOrder = {
   total: number | null;
   orderNo: number | null;
   governorate: string | null;
+  /** The shop's own currency, so a shop selling in riyals does not message its customer in pounds. */
+  currency?: string | null;
+  /** What the code took off, from the order's own column. Zero or missing writes no discount line. */
+  discount?: number | null;
+  couponCode?: string | null;
 };
 
 /** The message the merchant sends, in their own words — the order's facts, and nothing invented. */
@@ -33,7 +40,12 @@ export function confirmationMessage(order: WhatsappOrder, deliveryDays: string |
       : `شكرًا لطلبك رقم ${order.orderNo} من عندنا.`,
   );
   if (order.bundle?.trim()) lines.push(`الطلب: ${order.bundle.trim()}`);
-  if (order.total !== null) lines.push(`الإجمالي: ${order.total.toLocaleString("en-US")} EGP — الدفع عند الاستلام.`);
+  const currency = (order.currency ?? "").trim().toUpperCase() || DEFAULT_CURRENCY;
+  if (order.discount !== null && order.discount !== undefined && order.discount > 0) {
+    const code = order.couponCode?.trim();
+    lines.push(`الخصم${code ? ` (${code})` : ""}: -${egp(order.discount, currency)}`);
+  }
+  if (order.total !== null) lines.push(`الإجمالي: ${egp(order.total, currency)} — الدفع عند الاستلام.`);
   if (deliveryDays?.trim()) lines.push(`التوصيل في حدود ${deliveryDays.trim()}.`);
   lines.push("لو محتاج تغيّر أي حاجة في الطلب، رد على الرسالة دي.");
   return lines.join("\n");
