@@ -158,5 +158,49 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, saved: Object.keys(clean).length, mirrored, slug: after.slug, bodyLength: afterText.length });
+  // The rules — free over, and the cash-on-delivery fee — are a live row now, not only a field on the page.
+  // Saving them here alone left `store_shipping_rules` empty, so an order read the page and a manual order
+  // read the table and the two disagreed about the same shop. The table is written here, read back, and a
+  // failure is reported instead of a screen that says «اتحفظ».
+  let rulesMirrored = false;
+  if (workspaceId) {
+    const up = await sb
+      .from("store_shipping_rules")
+      .upsert(
+        { workspace_id: workspaceId, free_over: cleanRules.freeOver, cod_fee: cleanRules.codFee, updated_at: new Date().toISOString() },
+        { onConflict: "workspace_id" },
+      )
+      .select("workspace_id");
+    // The migration that adds the table may not have run yet. That is not a reason to fail a save the page
+    // took: the page is still the fallback every reader uses, and the answer says the rules went there only.
+    if (up.error && /store_shipping_rules/i.test(up.error.message ?? "") && /does not exist|schema cache|42P01/i.test(up.error.message ?? "")) {
+      rulesMirrored = false;
+    } else if (up.error) {
+      return NextResponse.json(
+        { ok: false, code: "rules_table_failed", message: `الأسعار اتحفظت بس قواعد الشحن (الشحن المجاني والتحصيل) ماتحفظتش على جدول الشحن: ${humanWriteError(up.error)}` },
+        { status: 502 },
+      );
+    } else if (!((up.data ?? []) as unknown[]).length) {
+      return NextResponse.json(
+        { ok: false, code: "rules_table_failed", message: "قواعد الشحن ماتحفظتش على جدول الشحن — الحفظ اترفض، والشحن المجاني والتحصيل مش هيتطبقوا." },
+        { status: 502 },
+      );
+    } else {
+      const check = await sb.from("store_shipping_rules").select("free_over,cod_fee").eq("workspace_id", workspaceId).maybeSingle();
+      if (check.error) {
+        return NextResponse.json({ ok: false, code: "rules_verify_failed", message: `قواعد الشحن اتحفظت بس مقدرناش نتأكد منها — ${humanWriteError(check.error)}` }, { status: 502 });
+      }
+      const storedRules = check.data as { free_over: number | null; cod_fee: number | null } | null;
+      const same = (left: number | null, right: number | null) => (left === null || right === null ? left === right : Math.abs(left - right) < 0.005);
+      if (!storedRules || !same(storedRules.free_over, cleanRules.freeOver) || !same(storedRules.cod_fee, cleanRules.codFee)) {
+        return NextResponse.json(
+          { ok: false, code: "rules_not_saved", message: "اللي اتحفظ في قواعد الشحن مش هو اللي اتبعت — الشحن المجاني أو التحصيل هيتحسب غلط." },
+          { status: 409 },
+        );
+      }
+      rulesMirrored = true;
+    }
+  }
+
+  return NextResponse.json({ ok: true, saved: Object.keys(clean).length, mirrored, rulesMirrored, slug: after.slug, bodyLength: afterText.length });
 }
