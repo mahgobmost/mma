@@ -554,7 +554,22 @@ export async function POST(request: Request) {
   // and every later output carries the fact that it was built on a flagged input — a
   // result must never look better founded than it is.
   const firstUnfinished = firstStageToRun(ordered);
-  if (!firstUnfinished) return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
+  if (!firstUnfinished) {
+    // The run finished: mark it and say so once, in the feed and on the row.
+    const finished = await sb.from("runs").update({ status: "done", finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", runRow.data.id).in("status", ["running", "stalled"]);
+    if (!finished.error) {
+      await notify(sb as unknown as Parameters<typeof notify>[0], {
+        workspaceId: runRow.data.workspace_id,
+        organizationId: runRow.data.organization_id,
+        projectId,
+        userId: null,
+        event: "run_finished",
+        title: titleFor("run_finished", 0, "", `${proj.product_name ?? "مشروع"} · رن ${String(runRow.data.id).slice(0, 6)}`),
+        body: null,
+      });
+    }
+    return NextResponse.json({ ok: true, action: "next", done: true, message: "كل المراحل خلصت." });
+  }
   if (firstUnfinished.status === "running") {
     return fail(409, "stage_in_progress", `المرحلة ${firstUnfinished.stage_no} لسه بتشتغل. استنى أو أعد تحميل الصفحة.`);
   }
@@ -882,6 +897,20 @@ export async function POST(request: Request) {
   // crash between the two leaves a notification rather than silence; a failed write is ignored,
   // because losing the run over a notice is the worse outcome.
   const notifyEvent = eventForStage(write.stageStatus, pending.stage_no, pending.agent_key);
+  const runLabel = `${proj.product_name ?? "مشروع"} · رن ${String(runRow.data.id).slice(0, 6)}`;
+  // The end of the run is its own notice. Until now only a stage ever wrote one, so a merchant learned
+  // that a stage was waiting and never that the whole run had finished or stopped.
+  if (write.stageStatus === "rejected" && !canRetryStage(pending.rounds ?? 0, maxRounds)) {
+    await notify(sb as unknown as Parameters<typeof notify>[0], {
+      workspaceId: runRow.data.workspace_id,
+      organizationId: runRow.data.organization_id,
+      projectId,
+      userId: null,
+      event: "run_failed",
+      title: titleFor("run_failed", pending.stage_no, pending.agent_key, runLabel),
+      body: "reason" in write ? write.reason : null,
+    });
+  }
   if (notifyEvent) {
     await notify(sb as unknown as Parameters<typeof notify>[0], {
       workspaceId: runRow.data.workspace_id,
