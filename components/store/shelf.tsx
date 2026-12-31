@@ -64,11 +64,11 @@ export function Shelf({
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" />
                   {fresh ? (
                     <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 9, fontWeight: 700, letterSpacing: 1.4, padding: "3px 7px", textTransform: "uppercase", borderRadius: 4 }}>
-                      New
+                      جديد
                     </span>
                   ) : null}
                   {product.stock === 0 ? (
-                    <span className="st-tile-sold">Sold out</span>
+                    <span className="st-tile-sold">خلص</span>
                   ) : shown === null ? null : (
                     <div className="st-tile-add">
                       <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />

@@ -10,7 +10,7 @@ export function StoreMarquee({ items }: { theme?: StoreTheme; items: string[] })
   if (!items.length) return null;
   const line = [...items, ...items];
   return (
-    <section className="st-marquee" aria-label="Shop promises">
+    <section className="st-marquee" aria-label="وعود المتجر">
       <style>{`
 .st-marquee{background:var(--st-accent);color:var(--st-accent-ink);overflow:hidden;border-block:1px solid color-mix(in srgb,var(--st-accent) 70%,#000)}
 .st-marquee-track{display:flex;width:max-content;animation:st-marquee 34s linear infinite}

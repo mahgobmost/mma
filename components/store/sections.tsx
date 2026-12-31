@@ -38,7 +38,7 @@ export function StoreSections({
       {features.length ? (
         <section style={{ padding: sectionPad(), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
           <div style={container(theme)}>
-            <Eyebrow theme={theme}>Why buy here</Eyebrow>
+            <Eyebrow theme={theme}>ليه تشتري من هنا</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))" }}>
               {features.map((feature) => (
                 <li key={feature.title} style={{ borderTop: `1px solid ${theme.line}`, paddingTop: 18 }}>
@@ -56,7 +56,7 @@ export function StoreSections({
           {/* Questions are read, not scanned: a full-width row with the question pinned to one edge
               and a metre of empty space beside it reads as a broken table, so the column narrows. */}
           <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
-            <Eyebrow theme={theme}>Common questions</Eyebrow>
+            <Eyebrow theme={theme}>أسئلة شائعة</Eyebrow>
             <div style={{ marginTop: TITLE_GAP, display: "grid" }}>
               {faqs.map((faq, index) => (
                 <details key={faq.q} open={index === 0} style={{ borderTop: `1px solid ${theme.line}`, padding: "18px 0" }}>

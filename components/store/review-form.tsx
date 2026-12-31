@@ -138,7 +138,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
           onChange={(event) => setText(event.target.value)}
           rows={3}
           style={{ ...input, minHeight: 84, resize: "vertical", lineHeight: 1.7 }}
-          placeholder="Material, size and delivery — what helps the next shopper."
+          placeholder="الخامة والمقاس والتوصيل — اللي بيساعد اللي جاي بعده."
         />
       </label>
 

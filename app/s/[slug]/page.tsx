@@ -144,19 +144,19 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             «Could not load the products» learns only that the site is broken. The retry above already
             covers the one failure that is transient; anything left is a state, not a message. */}
         {!rows.length ? (
-          <p style={{ marginTop: 24, fontSize: 14, color: theme.muted }}>The shop is getting ready — products appear here shortly.</p>
+          <p style={{ marginTop: 24, fontSize: 14, color: theme.muted }}>المتجر بيجهّز نفسه — المنتجات هتظهر هنا بعد شوية.</p>
         ) : null}
 
         {/* The reference shop's own order, top to bottom: new arrivals, then the pieces the merchant
             wants to lead with, then the two rooms of the shop, then the whole shelf. Every title here
-            is one a cash-on-delivery shop can stand behind — «Most wanted» is her choice, not a sales
+            is one a cash-on-delivery shop can stand behind — «الأكتر طلبًا» is her choice, not a sales
             figure, and no count is printed anywhere. */}
         <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
-        <Shelf title="Most wanted" items={rows.slice(4, 8)} slug={slug} theme={theme} />
+        <Shelf title="الأكتر طلبًا" items={rows.slice(4, 8)} slug={slug} theme={theme} />
 
         {groupTiles.length ? (
           <section style={{ padding: sectionPad(true) }}>
-            <Eyebrow theme={theme}>Collections</Eyebrow>
+            <Eyebrow theme={theme}>المجموعات</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
               {groupTiles.map((tile) => (
                 <li key={tile.name}>

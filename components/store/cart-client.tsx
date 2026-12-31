@@ -329,9 +329,9 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
                     <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
                     <span style={{ fontSize: 13, color: theme.muted }}>{unitPrice === null ? "No price" : money(unitPrice)}</span>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="Less">−</button>
+                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
                       <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
-                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="More">+</button>
+                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أكتر">+</button>
                       <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيل</button>
                     </div>
                   </div>

@@ -367,7 +367,7 @@ export default async function ProductPage({
 
             {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
               <section style={{ marginTop: 26 }}>
-                <Eyebrow theme={theme}>Specifications</Eyebrow>
+                <Eyebrow theme={theme}>المواصفات</Eyebrow>
                 <dl style={{ margin: "10px 0 0", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 18px", fontSize: 13 }}>
                   {facts.specs.slice(0, 10).map((spec) => (
                     <div key={spec.label} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderBottom: `1px solid ${theme.line}`, paddingBottom: 6 }}>

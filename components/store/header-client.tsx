@@ -282,10 +282,10 @@ export default function StoreHeaderBar({
       <header className={`st-header${stuck ? " is-stuck" : ""}`}>
         <div className="st-bar">
           <div className="st-side">
-            <button type="button" className="st-icon st-menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}>
+            <button type="button" className="st-icon st-menu-btn" aria-label="القائمة" aria-expanded={open} onClick={() => setOpen(true)}>
 <Icon name="menu" size={24} />
             </button>
-            <nav className="st-nav" aria-label="Shop links">
+            <nav className="st-nav" aria-label="لينكات المتجر">
               {links.slice(0, 6).map((item) => (
                 <Link key={item.href} href={item.href}>{item.label}</Link>
               ))}
@@ -309,20 +309,20 @@ export default function StoreHeaderBar({
         </div>
       </header>
       {open ? (
-        <div className="st-drawer" role="dialog" aria-modal="true" aria-label="Shop menu">
+        <div className="st-drawer" role="dialog" aria-modal="true" aria-label="قائمة المتجر">
           <div className="st-scrim" onClick={() => setOpen(false)} />
           <div className="st-panel">
             <div className="st-panel-head">
               <strong style={{ fontSize: 15 }}>{brand}</strong>
-              <button type="button" className="st-icon" aria-label="Close" onClick={() => setOpen(false)}>
+              <button type="button" className="st-icon" aria-label="إغلاق" onClick={() => setOpen(false)}>
 <Icon name="close" size={20} />
               </button>
             </div>
-            <nav aria-label="Shop links">
+            <nav aria-label="لينكات المتجر">
               {/* Search is the shop's, not the menu's: a merchant who writes their own menu still
                   needs a way to look for a product. */}
               <Link href={storePath(slug, "search")} onClick={() => setOpen(false)}>
-                Search the shop
+                دوّر في المتجر
               </Link>
               <Link href={storePath(slug, "orders")} onClick={() => setOpen(false)}>
                 أوردراتي

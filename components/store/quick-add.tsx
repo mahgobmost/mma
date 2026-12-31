@@ -26,7 +26,7 @@ export function QuickAdd({ slug, productId, theme, hasVariants }: { slug: string
   if (hasVariants) {
     return (
       <Link href={storePath(slug, `p/${productId}`)} className="st-quickadd" style={{ borderRadius: theme.button.radius }}>
-        Choose options
+        اختار الخيارات
       </Link>
     );
   }
