@@ -102,6 +102,10 @@ function OrdersDesk() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  // What came back per order on this page. The desk saw «تم الدفع» on a row whose money had returned:
+  // the payment column answers «what was collected», and the refund is a different fact that has to be
+  // said on the row, not only inside the order.
+  const [refundedByOrder, setRefundedByOrder] = useState<Map<string, number>>(new Map());
   const [bulkOpen, setBulkOpen] = useState(false);
   // False until the URL has been read into state: writing the URL before that would clear it.
   const [urlRead, setUrlRead] = useState(false);
@@ -129,8 +133,24 @@ function OrdersDesk() {
       }
       const body = (data ?? {}) as { total?: number; rows?: OrderRow[] };
       setError("");
-      setRows(body.rows ?? []);
+      const pageRows = body.rows ?? [];
+      setRows(pageRows);
       setTotal(body.total ?? 0);
+      if (pageRows.length) {
+        const readRefunds = await supabase().from("store_returns").select("order_id,amount,status").eq("status", "refunded").in("order_id", pageRows.map((row) => row.id));
+        const map = new Map<string, number>();
+        if (!readRefunds.error) {
+          for (const entry of (readRefunds.data ?? []) as Array<{ order_id: string | null; amount: number | string | null }>) {
+            if (!entry.order_id) continue;
+            const amount = entry.amount === null || entry.amount === undefined ? 0 : Number(entry.amount);
+            if (!Number.isFinite(amount)) continue;
+            map.set(entry.order_id, roundMoney((map.get(entry.order_id) ?? 0) + amount));
+          }
+        }
+        setRefundedByOrder(map);
+      } else {
+        setRefundedByOrder(new Map());
+      }
     } catch (caught) {
       setError(humanError(caught));
     } finally {
@@ -813,6 +833,7 @@ function OrdersDesk() {
                 rows.map((row) => {
                   const state = orderStateOf(row.status);
                   const pay = paymentStateOf(row.payment_status);
+                  const cameBack = refundedByOrder.get(row.id) ?? 0;
                   const risk = riskOfRow(row);
                   const stamp = stampParts(row.created_at);
                   const fresh = !row.viewed_at;
@@ -855,6 +876,13 @@ function OrdersDesk() {
                           <span className="eo-pill" style={{ background: tint(pay.tone), color: pay.tone }}>
                             <ClockIcon /> {pay.label}
                           </span>
+                          {/* A row that says «تم الدفع» while money went back is the lie this column used to
+                              tell. The amount that returned is named on the row. */}
+                          {cameBack > 0 ? (
+                            <span className="eo-pill" style={{ marginInlineStart: 6, background: tint("#BD1F13"), color: "#BD1F13" }}>
+                              مردود {amountCell(cameBack)}
+                            </span>
+                          ) : null}
                         </td>
                       )}
                       <td className="eo-c-status">
