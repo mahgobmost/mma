@@ -96,7 +96,10 @@ export function Eyebrow({ children, theme }: { children: ReactNode; theme: Store
 
 /** A trust line: the three promises a COD store leads with. */
 export function TrustBadges({ theme }: { theme: StoreTheme }) {
-  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "شحن لكل المحافظات"], ["returns", "استرجاع خلال 14 يوم"]];
+  // «شحن لكل المحافظات» was one of the three promises, and a new shop delivers to none of them: the badge
+  // promised something the checkout refuses. The shipping line says what is true of every shop that sells
+  // here — the price depends on where it is going.
+  const items: Array<[IconName, string]> = [["cash", "الدفع عند الاستلام"], ["truck", "الشحن حسب المحافظة"], ["returns", "استرجاع خلال 14 يوم"]];
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
       {items.map(([icon, label]) => (

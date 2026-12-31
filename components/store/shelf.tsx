@@ -7,7 +7,6 @@ import Link from "next/link";
 import { egp, shownPrice } from "../../lib/store/money";
 import { TITLE_GAP, sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { storePath } from "../../lib/store/slice";
-import { Eyebrow } from "./shell";
 import { ProductImage } from "./product-image";
 import { QuickAdd } from "./quick-add";
 
@@ -49,7 +48,9 @@ export function Shelf({
   if (!items.length) return null;
   return (
     <section id={id} style={{ padding: sectionPad(true) }}>
-      <Eyebrow theme={theme}>{title}</Eyebrow>
+      {/* The section title is the one line that tells a shopper what she is looking at. It was drawn as an
+          eyebrow — 10px tracked capitals — the same weight as a label, on every shelf of the page. */}
+      <h2 className="st-shelf-title" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(15px, 1.1vw, 16px)", fontWeight: 700, letterSpacing: "0", lineHeight: 1.3, color: theme.ink }}>{title}</h2>
       <ul
         className="st-grid"
         style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}
