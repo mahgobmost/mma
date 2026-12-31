@@ -14,24 +14,32 @@ import { REQUIRED_COLUMNS, missingColumns, type RequiredColumn } from "@/lib/db/
 
 export const dynamic = "force-dynamic";
 
-/** One tiny read per table: the columns the code writes, and whether the database has them. */
+/**
+ * One tiny read per table: the columns the code writes, and whether the database has them.
+ *
+ * Written as a promise over a fixed list rather than a loop over a query, and bounded on purpose: the list
+ * is hand-kept (ten columns over two tables), so the number of subrequests is the same every time. The
+ * free Worker's ceiling is what makes an unbounded loop over a query a way to answer "ok" after dying.
+ */
 async function presentColumns(sb: ReturnType<typeof publicReader>): Promise<Array<{ table_name: string; column_name: string }>> {
-  const present: Array<{ table_name: string; column_name: string }> = [];
+  type Present = { table_name: string; column_name: string };
   const tables = [...new Set(REQUIRED_COLUMNS.map((row) => row.table))];
-  for (const table of tables) {
-    const columns = REQUIRED_COLUMNS.filter((row) => row.table === table).map((row) => row.column);
-    const together = await sb.from(table).select(columns.join(",")).limit(1);
-    if (!together.error) {
-      for (const column of columns) present.push({ table_name: table, column_name: column });
-      continue;
-    }
-    // One of them is missing, and the answer does not say which: ask one by one, so the report names it.
-    for (const column of columns) {
-      const alone = await sb.from(table).select(column).limit(1);
-      if (!alone.error) present.push({ table_name: table, column_name: column });
-    }
-  }
-  return present;
+  const perTable = await Promise.all(
+    tables.map(async (table): Promise<Present[]> => {
+      const columns = REQUIRED_COLUMNS.filter((row) => row.table === table).map((row) => row.column);
+      const together = await sb.from(table).select(columns.join(",")).limit(1);
+      if (!together.error) return columns.map((column) => ({ table_name: table, column_name: column }));
+      // One of them is missing, and the answer does not say which: ask one by one, so the report names it.
+      const each = await Promise.all(
+        columns.map(async (column): Promise<Present | null> => {
+          const alone = await sb.from(table).select(column).limit(1);
+          return alone.error ? null : { table_name: table, column_name: column };
+        }),
+      );
+      return each.filter((row): row is Present => row !== null);
+    }),
+  );
+  return perTable.flat();
 }
 
 export async function GET(request: Request) {

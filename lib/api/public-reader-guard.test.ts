@@ -21,6 +21,10 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "lib/landing/public-reader.ts": "the service-key client itself",
   "lib/store/page.ts": "helper for the public storefront; the workspace comes from the page row it read",
   "app/api/health/sitemap/route.ts": "health check: counts pages, returns no caller data",
+  // It asks whether a column exists (a one-row select per column, no row returned to anyone) so a deploy
+  // that carries a write the database cannot take fails loudly instead of taking orders down. It reads no
+  // tenant row, and it is behind the cron secret: a browser gets `{ ok }` and nothing else.
+  "app/api/health/schema/route.ts": "schema probe: asks whether a column exists, behind the cron secret",
   "app/api/landing/order/route.ts": "public storefront order: workspace comes from the landing page row",
   "app/api/store/order/route.ts": "public storefront order: slug -> landing page row -> workspace",
   "app/api/store/cart-order/route.ts": "public storefront cart order: same rule as the order route",
