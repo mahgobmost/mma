@@ -365,7 +365,7 @@ export default function CartClient({
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
-        const message = String(data.message ?? "مش عارفين نحسب الأوردر دلوقتي — جرّبي تاني.");
+        const message = String(data.message ?? "مش عارفين نحسب الأوردر دلوقتي — جرّب تاني.");
         const code = String(data.code ?? "");
         if (code.startsWith("coupon")) {
           // The code is the one thing the shopper can fix, so it leaves the field and the reason stays on
@@ -374,7 +374,7 @@ export default function CartClient({
           setCouponNote(message);
           setQuote(null);
           setCoupon("");
-          setNote(`${message} — شيلنا الكود من الخانة، جرّبي «راجعي الأوردر» تاني.`);
+          setNote(`${message} — شيلنا الكود من الخانة، جرّب «راجع الأوردر» تاني.`);
           goTo(2);
         } else {
           setNote(message);
@@ -401,12 +401,12 @@ export default function CartClient({
       }
     } catch {
       // The order may exist: the request reached the shop and the answer did not come back. The record is
-      // asked before the shopper is told anything, because «جرّبي تاني» on an order that went through is
+      // asked before the shopper is told anything, because «جرّب تاني» on an order that went through is
       // how a customer pays twice or leaves.
       const found = await lookForOrder(priced, phone);
       if (!found) {
         setUncertain(true);
-        setNote("الاتصال قطع وإحنا بنسجّل، ومش عارفين الأوردر اتسجل ولا لأ. دوسي «أكّدي» تاني — لو كان اتسجل هنرجّعهولك ومش هيتكرر.");
+        setNote("الاتصال قطع وإحنا بنسجّل، ومش عارفين الأوردر اتسجل ولا لأ. دوس «أكّد» تاني — لو كان اتسجل هنرجّعهولك ومش هيتكرر.");
       }
     } finally {
       placing.current = false;
@@ -432,7 +432,7 @@ export default function CartClient({
         </span>
         {placed.orderId ? (
           <a href={storePath(slug, `thanks/${placed.orderId}`)} style={{ ...buttonStyle(theme), textDecoration: "none", display: "inline-block" }}>
-            شوفي تفاصيل الأوردر
+            شوف تفاصيل الأوردر
           </a>
         ) : null}
       </div>
@@ -514,7 +514,7 @@ export default function CartClient({
                 data-cart-recovered-link
                 style={{ ...buttonStyle(theme), textDecoration: "none", display: "inline-block" }}
               >
-                شوفي تفاصيل الأوردر
+                شوف تفاصيل الأوردر
               </a>
             ) : null}
             <button
@@ -528,7 +528,7 @@ export default function CartClient({
               }}
               style={{ background: "none", border: `1px solid ${theme.line}`, borderRadius: 8, color: theme.ink, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "10px 14px", fontFamily: theme.font }}
             >
-              ابدأي سلة جديدة
+              ابدأ سلة جديدة
             </button>
           </div>
         </div>
@@ -577,13 +577,13 @@ export default function CartClient({
               <circle cx="17.6" cy="19.6" r="1.3" />
             </svg>
             <strong style={{ fontSize: 19, color: theme.ink, fontWeight: 700 }}>السلة فاضية</strong>
-            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>لسه مفيش حاجة فيها. اختاري منتج وارجعي.</span>
+            <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line, maxWidth: 250 }}>لسه مفيش حاجة فيها. اختار منتج وارجعي.</span>
             <Link
               href={storePath(slug)}
               data-cart-empty-cta
               style={{ ...buttonStyle(theme), display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", marginTop: 6, paddingInline: 26 }}
             >
-              شوفي المنتجات
+              شوف المنتجات
             </Link>
           </div>
         ) : (
@@ -593,7 +593,7 @@ export default function CartClient({
                 <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: 1.7 }}>
                   {byId[line.productId]
                     ? "الخيار اللي اخترته مش متاح دلوقتي — شيله واختار خيار تاني من صفحة المنتج."
-                    : "الصنف ده مش متاح دلوقتي — ممكن تشيليه وتكمّلي."}
+                    : "الصنف ده مش متاح دلوقتي — ممكن تشيله وتكمّل."}
                 </span>
                 <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer", textDecoration: "underline", padding: 0 }}>
                   شيله
@@ -666,7 +666,7 @@ export default function CartClient({
         {priced.length > 0 && !recovered ? (
           <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%" }} data-cart-next>
-              كمّلي — {money(goodsTotal, currency)} قبل الشحن
+              كمّل — {money(goodsTotal, currency)} قبل الشحن
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>{flatShippingLine(rates, (amount) => money(amount, currency)) ?? "الشحن بيتحدد في الخطوة الجاية."}</span>
           </div>
@@ -679,7 +679,7 @@ export default function CartClient({
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
               <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); }} style={input} data-cart-gov>
-                <option value="">اختاري المحافظة</option>
+                <option value="">اختار المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
                     {gov} — {Number.isFinite(rates[gov]) ? ((rates[gov] ?? 0) === 0 ? "شحن مجاني" : money(rates[gov] ?? 0, currency)) : "مش بنوصّل هناك"}
@@ -703,8 +703,8 @@ export default function CartClient({
               </div>
             </div>
             <div>
-              <label style={label} htmlFor="ph2">أكّدي الموبايل</label>
-              <input id="ph2" value={phoneAgain} onChange={(event) => setPhoneAgain(event.target.value)} style={input} inputMode="tel" autoComplete="off" placeholder="اكتبي نفس الرقم تاني" />
+              <label style={label} htmlFor="ph2">أكّد الموبايل</label>
+              <input id="ph2" value={phoneAgain} onChange={(event) => setPhoneAgain(event.target.value)} style={input} inputMode="tel" autoComplete="off" placeholder="اكتب نفس الرقم تاني" />
               {phone && !phoneOk ? (
                 <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span>
               ) : phone && phoneAgain && !phoneMatches ? (
@@ -718,7 +718,7 @@ export default function CartClient({
             <div>
               <label style={label} htmlFor="em">الإيميل (اختياري)</label>
               <input id="em" value={email} onChange={(event) => setEmail(event.target.value)} style={input} inputMode="email" autoComplete="email" placeholder="name@example.com" dir="ltr" />
-              <span style={{ fontSize: 11, color: theme.muted }}>لو كتبتيه، بيتبعت عليه تأكيد الأوردر. مش مطلوب عشان تكمّلي.</span>
+              <span style={{ fontSize: 11, color: theme.muted }}>لو كتبتيه، بيتبعت عليه تأكيد الأوردر. مش مطلوب عشان تكمّل.</span>
             </div>
             <button
               type="button"
@@ -727,7 +727,7 @@ export default function CartClient({
               style={{ ...buttonStyle(theme), width: "100%", opacity: busy || !governorate || !name || !phoneMatches || !address ? 0.55 : 1, cursor: busy || !governorate || !name || !phoneMatches || !address ? "not-allowed" : "pointer" }}
               data-cart-quote
             >
-              {busy ? "بنحسب…" : "راجعي الأوردر"}
+              {busy ? "بنحسب…" : "راجع الأوردر"}
             </button>
             <button type="button" onClick={() => backTo(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للسلة</button>
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
@@ -736,7 +736,7 @@ export default function CartClient({
       ) : null}
 
       {/* On a 390px screen the cart, the rail and one product card fill the first screen, and the
-          «كمّلي» button sits under the shelf — a shopper who never scrolls never sees the way forward.
+          «كمّل» button sits under the shelf — a shopper who never scrolls never sees the way forward.
           This is the same fixed bar the product page uses, carrying the total and the step forward, and
           it leaves the iPhone's home indicator its room. */}
       {priced.length > 0 && step === 1 && !recovered ? (
@@ -763,7 +763,7 @@ export default function CartClient({
               style={{ ...buttonStyle(theme), marginInlineStart: "auto", padding: "12px 20px", fontSize: 15, flexShrink: 0 }}
               data-cart-bar-next
             >
-              كمّلي
+              كمّل
             </button>
           </div>
         </>
@@ -786,7 +786,7 @@ export default function CartClient({
                   <span style={{ textAlign: "left" }}>{address}</span>
                 </span>
                 <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, opacity: busy ? 0.55 : 1 }} data-cart-place>
-                  {busy ? "بنسجّل…" : uncertain ? "جرّبي تاني — لو اتسجل هنرجّعه ومش هيتكرر" : "أكّدي الأوردر — الدفع عند الاستلام"}
+                  {busy ? "بنسجّل…" : uncertain ? "جرّب تاني — لو اتسجل هنرجّعه ومش هيتكرر" : "أكّد الأوردر — الدفع عند الاستلام"}
                 </button>
                 <button type="button" onClick={() => backTo(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للبيانات</button>
                 {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}

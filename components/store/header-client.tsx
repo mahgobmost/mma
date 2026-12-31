@@ -77,7 +77,7 @@ export default function StoreHeaderBar({
     { href: storePath(slug, "track"), label: "تتبّعي الأوردر" },
     { href: storePath(slug, "pages/about"), label: "عن المتجر" },
     { href: storePath(slug, "pages/faq"), label: "أسئلة شائعة" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمينا" }] : []),
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
   ];
 
   return (

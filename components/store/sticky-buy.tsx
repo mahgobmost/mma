@@ -51,7 +51,7 @@ export default function StickyBuy({ theme, price, currency, fromPrice, hasVarian
         style={{ ...buttonStyle(theme), marginInlineStart: "auto", textDecoration: "none", padding: "12px 20px", fontSize: 15, display: "inline-block", flexShrink: 0 }}
         data-sticky-action
       >
-        {toOptions ? "اختاري الخيار" : "اشتري الآن"}
+        {toOptions ? "اختار الخيار" : "اشتري الآن"}
       </a>
       </div>
     </>

@@ -24,13 +24,13 @@ const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }
   },
   page: {
     eyebrow: "الصفحة مش موجودة",
-    title: "الصفحة اللي بتدوري عليها مش هنا.",
+    title: "الصفحة اللي بتدوّر عليها مش هنا.",
     body: "يمكن اللينك اتغيّر أو الصفحة اتشالت. من هنا ترجعي للمتجر، أو تسألينا لو محتاجة حاجة.",
   },
   product: {
     eyebrow: "المنتج مش موجود",
     title: "المنتج ده مش متاح دلوقتي.",
-    body: "يمكن خلص من المخزن أو اللينك بتاعه اتغيّر. شوفي باقي المنتجات، ولو محتاجاه كلّمينا وهنقولك إمتى يرجع.",
+    body: "يمكن خلص من المخزن أو اللينك بتاعه اتغيّر. شوف باقي المنتجات، ولو محتاجه كلّمنا وهنقولك إمتى يرجع.",
   },
   // A draft is not a 404. The page exists — it is being prepared — and «مفيش حاجة هنا» is the wrong answer to
   // a shop that is not open yet: it reads as «the shop was deleted», and the owner reading it does not know
@@ -43,7 +43,7 @@ const COPY: Record<MissingKind, { eyebrow: string; title: string; body: string }
   order: {
     eyebrow: "الأوردر مش موجود",
     title: "مفيش أوردر بالرقم ده في المتجر ده",
-    body: "اتأكدي إن اللينك وصل كامل. ولو الأوردر اتعمل فعلًا، دوري عليه برقم الموبايل في صفحة تتبع الأوردر.",
+    body: "اتأكدي إن اللينك وصل كامل. ولو الأوردر اتعمل فعلًا، دوّر عليه برقم الموبايل في صفحة تتبع الأوردر.",
   },
 };
 

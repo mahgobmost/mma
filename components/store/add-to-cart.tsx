@@ -67,7 +67,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     <div style={{ display: "grid", gap: 10, marginTop: 4 }} data-add-cart>
       {variants.length ? (
         <div style={{ display: "grid", gap: 6 }} data-variant-picker>
-          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>{variants.length === 1 ? "Option" : "اختاري الخيار"}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>{variants.length === 1 ? "Option" : "اختار الخيار"}</span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {variants.map((variant) => {
               const out = soldOut(variant);
@@ -103,7 +103,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         disabled={variants.length > 0 && !chosen}
         style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: variants.length && !chosen ? "not-allowed" : "pointer", opacity: variants.length && !chosen ? 0.55 : 1 }}
       >
-        {variants.length && !chosen ? "اختاري الخيار الأول" : unit ? `ضيفيه للسلة — ${egp(unit)}` : "ضيفيه للسلة"}
+        {variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفيه للسلة — ${egp(unit)}` : "ضيفيه للسلة"}
       </button>
       {count > 0 ? (
         <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, fontSize: 14, textDecoration: "none" }} data-cart-link>

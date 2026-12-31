@@ -37,12 +37,12 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [] }
   ];
   const about = [
     { href: storePath(slug, "pages/about"), label: "عن المتجر" },
-    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمينا" }] : []),
+    ...(hasContact ? [{ href: storePath(slug, "pages/contact"), label: "كلّمنا" }] : []),
   ];
   const groups = [
     { title: "المتجر", links: shop },
     { title: "مساعدة", links: help },
-    { title: "تعرّفي علينا", links: about },
+    { title: "تعرّف علينا", links: about },
   ];
   const heading = { display: "block", fontSize: 13, lineHeight: 1.2, letterSpacing: "0.12em", textTransform: "uppercase" as const, fontWeight: 600, color: theme.ink, margin: 0 };
   return (

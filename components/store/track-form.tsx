@@ -59,7 +59,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
         order?: { number: string; statusLabel: string; createdAt: string; total: number | null; bundle: string | null; governorate: string | null };
       };
       if (!response.ok || !data.ok) {
-        setResult({ kind: "error", message: data.message ?? "مش قادرين نقرا الأوردر دلوقتي — جرّبي تاني." });
+        setResult({ kind: "error", message: data.message ?? "مش قادرين نقرا الأوردر دلوقتي — جرّب تاني." });
         return;
       }
       if (!data.found || !data.order) {

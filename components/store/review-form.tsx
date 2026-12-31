@@ -44,7 +44,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
       if (!res.ok || !body.ok) {
-        setError(body.message ?? "التقييم ماتحفظش — جرّبي تاني.");
+        setError(body.message ?? "التقييم ماتحفظش — جرّب تاني.");
         return;
       }
       setDone(true);
