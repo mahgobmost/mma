@@ -18,6 +18,7 @@ import { assemblePage, briefCacheKey, buildBriefPrompt, mergeAnswer, parseBriefA
 import { DAILY_REQUEST_LIMIT, QUOTA_MESSAGE, dailyLimitState } from "../../../../lib/ai/limits";
 import { callRefusal, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -210,10 +211,19 @@ export async function POST(request: Request) {
     violations: check.violations,
     conflicts: check.conflicts,
     model: provider.key,
-  });
+  })
+    // Read back: a refused insert answers with no rows and no error, and the answer would carry a page
+    // that is not in the database — the merchant opens «الصفحات» and it is not there.
+    .select("id");
 
   if (stored.error) {
-    return NextResponse.json({ ok: false, code: "store_failed", message: `الصفحة اتولدت بس ماتخزنتش: ${stored.error.message}`, slots }, { status: 502 });
+    return NextResponse.json({ ok: false, code: "store_failed", message: `الصفحة اتولدت بس ماتخزنتش: ${humanError(stored.error, "مشكلة في القاعدة")}`, slots }, { status: 502 });
+  }
+  if (!((stored.data ?? []) as unknown[]).length) {
+    return NextResponse.json(
+      { ok: false, code: "store_refused", message: "الصفحة اتولدت بس ماتخزنتش — مفيش صف رجع من القاعدة. يا إما مش من حقك تضيف صفحة، يا إما البيانات مرفوضة.", slots },
+      { status: 403 },
+    );
   }
 
   return NextResponse.json({
@@ -429,10 +439,13 @@ async function generateFromBrief(
     sources: final.sources,
     notes,
     model,
-  });
-  if (stored.error) {
+  })
+    // The cache is best-effort, but «best-effort» is not «unchecked»: a refused write says so in the notes
+    // instead of leaving the next request to find nothing and pay for the same generation again.
+    .select("id");
+  if (stored.error || !((stored.data ?? []) as unknown[]).length) {
     // A cache that cannot be written costs a repeat, never the page.
-    notes.push(`الصفحة اتولدت بس ماتخزنتش في الكاش: ${stored.error.message}`);
+    notes.push(`الصفحة اتولدت بس ماتخزنتش في الكاش: ${stored.error ? humanError(stored.error, "الكتابة مامشيتش") : "مفيش صف رجع من القاعدة"}`);
   }
 
   return NextResponse.json({
