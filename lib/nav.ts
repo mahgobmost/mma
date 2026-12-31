@@ -31,14 +31,14 @@ export const SETTINGS: Array<{ href: string; label: string }> = [
 export const STAGE_PAGES: Record<string, string[]> = {
   "/dashboard": ["/dashboard", "/projects", "/project", "/onboarding", "/plan", "/decisions"],
   "/orders": ["/orders", "/carts", "/cod", "/customers"],
-  "/products": ["/products", "/collections"],
+  "/products": ["/products", "/collections", "/reviews"],
   "/pages": ["/pages", "/landing", "/store-pages"],
   "/studio": ["/studio", "/themes", "/run", "/runs", "/copy", "/distribution", "/campaign", "/outputs", "/queue", "/peers"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/brand": ["/brand", "/ask", "/graph", "/company", "/assets"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report"],
-  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
+  "/settings": ["/settings", "/team", "/security", "/taxes", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs"],
 };
 
 // A tab is a screen the merchant works in. Everything a stage owns but is not in this list is an
@@ -163,6 +163,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/products", label: "All products" },
       { href: "/collections", label: "Collections" },
+      { href: "/reviews", label: "Reviews" },
     ],
   },
   {
@@ -235,6 +236,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/brand", label: "Brand facts" },
       { href: "/graph", label: "Brand graph" },
       { href: "/shipping", label: "Shipping companies" },
+      { href: "/taxes", label: "Taxes" },
       { href: "/team", label: "Team" },
       { href: "/security", label: "Security" },
       { href: "/notifications", label: "Notifications" },
