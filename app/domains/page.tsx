@@ -35,13 +35,17 @@ export default function DomainsPage() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
+  // The shop this domain is for: the verification asks the domain for that shop by name.
+  const [storeSlug, setStoreSlug] = useState<string | null>(null);
   const [target, setTarget] = useState("mma.mahgobmost.workers.dev");
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const store = await sb.from("landing_pages").select("id").not("body->>slug", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const id = (store.data as { id?: string } | null)?.id ?? null;
+    const store = await sb.from("landing_pages").select("id,slug:body->>slug").not("body->>slug", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const found = store.data as { id?: string; slug?: string | null } | null;
+    const id = found?.id ?? null;
     setStoreId(id);
+    setStoreSlug(found?.slug ?? null);
     const read = await sb.from("store_domains").select("id,domain,target,verify_token,status,last_checked_at,store_id").order("created_at", { ascending: false }).limit(50);
     if (read.error) {
       setError(humanError(read.error));
@@ -100,7 +104,31 @@ export default function DomainsPage() {
       });
       const data = (await response.json()) as { Answer?: Array<{ data?: string }> };
       const found = (data.Answer ?? []).map((answer) => (answer.data ?? "").replace(/\.$/, "").toLowerCase());
-      const ok = found.some((name) => name === row.target.toLowerCase());
+      const dnsOk = found.some((name) => name === row.target.toLowerCase());
+      // A CNAME pointing at us is not a working shop. The domain is only «متحقق» when asking it over
+      // HTTPS returns this store's own page: a zone that is not on our provider, or a custom domain that
+      // was never attached to the worker, answers something else (or nothing), and marking it verified
+      // would promise a shop that nobody can open.
+      let serves = false;
+      let why = "";
+      if (!dnsOk) {
+        why = `${row.domain} لسه بيشاور على ${found.length ? found.join(" · ") : "حاجة تانية"} مش ${row.target}. الـDNS ممكن ياخد من دقايق لساعات.`;
+      } else {
+        try {
+          // Asked on the server: a browser fetch to another origin is blocked by CORS.
+          const probe = await fetch(`/api/domains/check?domain=${encodeURIComponent(row.domain)}&slug=${encodeURIComponent(storeSlug ?? "")}`, { cache: "no-store" });
+          const answer = (await probe.json()) as { ok?: boolean; status?: number; serves?: boolean; reason?: string };
+          serves = Boolean(answer.ok && answer.serves);
+          why = answer.reason === "unreachable"
+            ? `${row.domain} مش بيرد على HTTPS خالص — لسه متضافش كـcustom domain على الـworker.`
+            : answer.ok && !answer.serves
+              ? `${row.domain} بيرد ${answer.status ?? "?"}، بس مش صفحة المتجر بتاعك — اتأكد إن الدومين متضاف على الـworker ومربوط بالمتجر.`
+              : `${row.domain} مش متحقق لسه.`;
+        } catch {
+          why = `${row.domain} — الفحص ماقدرش يكمل. جرّبي تاني.`;
+        }
+      }
+      const ok = dnsOk && serves;
       const write = await supabase()
         .from("store_domains")
         .update({ status: ok ? "verified" : "failed", last_checked_at: new Date().toISOString() })
@@ -110,9 +138,7 @@ export default function DomainsPage() {
       } else {
         setNote({
           tone: ok ? "success" : "error",
-          text: ok
-            ? `${row.domain} بيشاور على ${row.target} — الدومين متحقق.`
-            : `${row.domain} لسه بيشاور على ${found.length ? found.join(" · ") : "حاجة تانية"} مش ${row.target}. الـDNS ممكن ياخد من دقايق لساعات.`,
+          text: ok ? `${row.domain} بيفتح متجرك فعلًا — الدومين متحقق.` : why,
         });
         void load();
       }
