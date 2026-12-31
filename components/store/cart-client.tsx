@@ -20,16 +20,18 @@ import { isEgyptMobile, normalizePhone } from "../../lib/orders/phone";
 import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 import { roundMoney } from "../../lib/money/round";
+import { egp } from "../../lib/store/money";
 
 type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
 type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
 
-// To the piastre, in the shop's own currency. The bag printed whole pounds with «ج.م» typed into the
-// component: a 349.75 line read as 350, and a shop selling in riyals showed pounds over its own prices.
-const money = (value: number, currency = "EGP") =>
-  `${roundMoney(value).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
+// To the piastre, in the shop's own currency, written the way the rest of the shop writes it. The bag
+// printed whole pounds with «ج.م» typed into the component: a 349.75 line read as 350, and a shop selling
+// in riyals showed pounds over its own prices. Then it printed the raw code — «2,890 EGP» in a bag whose
+// every other screen said «2,890 ج.م», the same price in two alphabets inside one session.
+const money = (value: number, currency = "EGP") => egp(roundMoney(value), currency);
 
 export default function CartClient({
   slug,

@@ -16,7 +16,10 @@ describe("the cart's money", () => {
   });
 
   it("keeps the piastres in what it prints", () => {
-    expect(source).toContain("maximumFractionDigits: 2");
+    // الصياغة نفسها بقت في `egp()` (lib/store/money.ts) — نفس اللي الستور بيكتب بيه — والسلة بتناديها
+    // بدل ما تركّب النص بنفسها، فالسعر مابقاش «2,890 EGP» في سلة كل باقي شاشاتها «2,890 ج.م».
+    expect(source).toContain("egp(roundMoney(value), currency)");
+    expect(source).not.toContain("${currency}`");
   });
 
   it("prints the shop's currency, not a typed-in pound sign", () => {
