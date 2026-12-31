@@ -324,19 +324,10 @@ function ProductsPage() {
                   loading={rowBusy === product.id}
                   onClick={() =>
                     void call(
-                      {
-                        action: "update",
-                        id: product.id,
-                        product: {
-                          name: product.name,
-                          price: product.price,
-                          salePrice: product.sale_price,
-                          imageUrl: product.image_url,
-                          collection: product.collection,
-                          active: !product.active,
-                          currency: product.currency,
-                        },
-                      },
+                      // One field, because one field is what this button changes. The rest of the row —
+                      // description, gallery, count, threshold — is not in the payload and so is not
+                      // written; echoing it here is what used to erase it.
+                      { action: "update", id: product.id, product: { active: !product.active } },
                       product.id,
                       (saved) => (saved.active ? `«${saved.name}» بقى ظاهر في المتجر.` : `«${saved.name}» اتوقف — مش هيظهر في المتجر.`),
                     )

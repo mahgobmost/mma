@@ -16,6 +16,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { shownPrice } from "@/lib/store/money";
+import { sentField, updateProduct } from "./partial";
 
 export const dynamic = "force-dynamic";
 
@@ -217,7 +218,10 @@ export async function POST(request: Request) {
 
   const input = (body.product ?? {}) as Record<string, unknown>;
   const name = text(input.name, NAME_MAX);
-  if (!name) return fail(400, "اسم المنتج مطلوب.");
+  // A new product needs a name. An update names one only if the screen sent it — and an update that sends
+  // an empty name is refused rather than allowed to blank the row.
+  if (action === "create" && !name) return fail(400, "اسم المنتج مطلوب.");
+  if (action === "update" && sentField(input, "name") && !name) return fail(400, "اسم المنتج مطلوب.");
   const price = money(input.price);
   if (price === "bad") return fail(400, "السعر لازم يكون رقم موجب، أو فاضي لو مش محدّد.");
   const salePrice = money(input.salePrice);
@@ -295,25 +299,18 @@ export async function POST(request: Request) {
   if (read.error) return fail(400, humanWriteError(read.error));
   if (!read.data) return fail(404, "المنتج مش موجود أو مش من حقك تعدله.");
 
-  const wrote = await sb
-    .from("store_products")
-    .update({
-      name,
-      price,
-      sale_price: salePrice,
-      displayed_price: displayed,
-      currency,
-      image_url: imageUrl || null,
-      collection: collection || null,
-      active,
-      description: description || null,
-      images,
-      low_stock_at: lowStockAt,
-      stock: stockCount,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .select(SELECT);
+  // Only the fields this payload carried are written. A screen that sends one field — the row's toggle
+  // sends `active` and nothing else — moves that field and leaves the description, the gallery, the count
+  // and the threshold exactly as the merchant left them. Absent is not null.
+  const before = read.data as StoredRow;
+  const { patch, expected } = updateProduct(
+    { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: stockCount },
+    (key) => sentField(input, key),
+    { name: before.name, price: number(before.price), sale_price: number(before.sale_price), active: before.active },
+    new Date().toISOString(),
+  );
+
+  const wrote = await sb.from("store_products").update(patch).eq("id", id).select(SELECT);
   if (wrote.error) return fail(400, humanWriteError(wrote.error));
   if (!((wrote.data ?? []) as unknown[]).length) return fail(403, "مش من حقك تعدّل المنتج ده.");
 
@@ -321,7 +318,14 @@ export async function POST(request: Request) {
   if (verify.error) return fail(400, humanWriteError(verify.error));
   const stored = verify.data as StoredRow | null;
   if (!stored) return fail(404, "المنتج اختفى بعد الحفظ.");
-  if (stored.name !== name || number(stored.price) !== price || number(stored.sale_price) !== salePrice || stored.active !== active) {
+  // Read back what this write was supposed to leave behind — not what a fuller payload might have sent.
+  if (
+    stored.name !== expected.name ||
+    number(stored.price) !== expected.price ||
+    number(stored.sale_price) !== expected.salePrice ||
+    number(stored.displayed_price) !== expected.displayed ||
+    stored.active !== expected.active
+  ) {
     return fail(409, "اللي اتحفظ مش هو اللي اتبعت — التعديل مااتحفظش كامل. جرّبي تاني.");
   }
   return NextResponse.json({ ok: true, product: shape(stored) });

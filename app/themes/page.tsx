@@ -205,10 +205,10 @@ export default function ThemesPage() {
       setNote(`الثيم مااتحفظش — الصفحة رجّعت «${stored ?? "مفيش"}» بدل «${id}». جرّبي تاني.`);
       return;
     }
-    setLastPublished(((page.theme ?? null) as ThemeId | null) ?? null);
+    setLastPublished((page.theme ?? null) as ThemeId | null);
     setPage({ ...page, theme: id });
     setChosen(id);
-    setNote(`الثيم بقى ${((ALL_THEMES[id] ?? DEFAULT_THEME) ?? DEFAULT_THEME).name} على صفحة المتجر. افتحيها وشوفيها.`);
+    setNote(`الثيم بقى ${(ALL_THEMES[id] ?? DEFAULT_THEME).name} على صفحة المتجر. افتحيها وشوفيها.`);
   }
 
   /** Writing one key of the page's body, always from a fresh read so nothing else is overwritten. */
@@ -351,7 +351,7 @@ export default function ThemesPage() {
         {state === "ready" ? (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
             {THEME_ORDER.map((id) => {
-              const theme = (ALL_THEMES[id] ?? DEFAULT_THEME) ?? DEFAULT_THEME;
+              const theme = ALL_THEMES[id] ?? DEFAULT_THEME;
               const active = id === chosen;
               return (
                 <li
