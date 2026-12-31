@@ -470,15 +470,17 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     }
     const withItems: OrderHit = { ...hit, items };
     setPicked(withItems);
-    setLines(
-      linesFromOrder({
-        productId: withItems.product_id,
-        variantId: withItems.variant_id,
-        quantity: withItems.quantity,
-        bundle: withItems.bundle,
-        items,
-      }),
-    );
+    // Only what the order actually sold. A line with no product and no name is not a line: it made the
+    // form open with one filled row and one blank one under it, and the blank one blocked the submit with
+    // «فيه سطر من غير اسم صنف» before the merchant had touched anything.
+    const filled = linesFromOrder({
+      productId: withItems.product_id,
+      variantId: withItems.variant_id,
+      quantity: withItems.quantity,
+      bundle: withItems.bundle,
+      items,
+    }).filter((line) => Boolean(line.productId || line.title.trim()));
+    setLines(filled.length ? filled : [{ productId: "", variantId: "", title: "", quantity: 1, restock: true }]);
   }
 
   async function submit() {
@@ -696,7 +698,9 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                   <input type="checkbox" checked={line.restock} onChange={(event) => setLines((current) => current.map((row, at) => (at === index ? { ...row, restock: event.target.checked } : row)))} />
                   يرجع للمخزون
                 </label>
-                <Button kind="tertiary" size="sm" onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
+                {/* The last row cannot be removed: pressing «شيل» on it left the form with nothing to
+                    describe and the merchant with the typing gone. One row stays, and «زوّد صنف» adds more. */}
+                <Button kind="tertiary" size="sm" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
               </div>
             </div>
           ))}

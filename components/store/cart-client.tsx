@@ -52,6 +52,17 @@ export function cartLinesVisible(step: number, lineCount: number): boolean {
  * pressing «أكّد الأوردر» could not see a single product name or quantity, so a wrong line or a wrong
  * quantity would only surface when the courier was at the door. The lines sit above the totals, small.
  */
+/**
+ * Whether the last step may be shown at all.
+ *
+ * A total with nothing under it is the screen this guard exists to prevent: the confirm card used to open
+ * on «quote exists» alone, so a render between the quote landing and the lines being read could show an
+ * amount and an «أكّد الأوردر» button while the shopper could not see a single product. No lines, no step.
+ */
+export function confirmReady(lineCount: number, hasQuote: boolean): boolean {
+  return lineCount > 0 && hasQuote;
+}
+
 export type ConfirmLine = { name: string; qty: number; unit: number };
 
 export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[]; currency: string; theme: StoreTheme }) {
@@ -824,7 +835,7 @@ export default function CartClient({
         </>
       ) : null}
 
-      {priced.length > 0 && quote && !recovered ? (
+      {quote && confirmReady(confirmLines.length, true) && !recovered ? (
         <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
           <ConfirmLines items={confirmLines} currency={currency} theme={theme} />
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
@@ -841,7 +852,7 @@ export default function CartClient({
                   <span>العنوان</span>
                   <span style={{ textAlign: "left" }}>{address}</span>
                 </span>
-                <button type="button" disabled={busy} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, minHeight: 48, opacity: busy ? 0.55 : 1 }} data-cart-place>
+                <button type="button" disabled={busy || !confirmReady(confirmLines.length, Boolean(quote))} onClick={() => post(false)} style={{ ...buttonStyle(theme), width: "100%", marginTop: 4, minHeight: 48, opacity: busy ? 0.55 : 1 }} data-cart-place>
                   {busy ? "بنسجّل…" : uncertain ? "جرّب تاني — لو اتسجل هنرجّعه ومش هيتكرر" : `أكّد الأوردر — ${money(quote.total, currency)}`}
                 </button>
                 <button type="button" onClick={() => backTo(2)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للبيانات</button>
