@@ -6,6 +6,7 @@
 // Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
 import { PixelEvent } from "./pixel-event";
+import { trackPixel } from "../../lib/store/track";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
@@ -67,7 +68,10 @@ export default function CartClient({ slug, theme, products, rates, variantsByPro
   const save = (next: CartLine[]) => {
     const before = lines.reduce((sum, line) => sum + line.qty, 0);
     const after = next.reduce((sum, line) => sum + line.qty, 0);
-    if (after > before) setAdded((count) => count + 1);
+    if (after > before) {
+      setAdded((count) => count + 1);
+      trackPixel("AddToCart", { currency: "EGP", num_items: after - before });
+    }
     setLines(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));

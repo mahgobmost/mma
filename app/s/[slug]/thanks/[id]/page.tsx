@@ -4,7 +4,7 @@
 // store in the link — a thank-you page that would show any order to anyone holding an id is a page
 // that leaks names and phone numbers. A cancelled or unknown order says so plainly instead of
 // congratulating the customer on an order that is not going to ship.
-import { PixelEvent } from "../../../../../components/store/pixel-event";
+import { PurchaseOnce } from "../../../../../components/store/purchase-once";
 import { egp } from "../../../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -91,7 +91,8 @@ export default async function ThanksPage({
       <StorePixels pixels={await storePixels(slug)} />
       {/* The one event an ad platform is paid to see: it fires on the page a shopper lands on after
           ordering, and only for an order that is not cancelled. */}
-      {cancelled ? null : <PixelEvent event="Purchase" data={{ value: order.total ?? 0, currency: "EGP", content_ids: [order.id] }} />}
+      {/* A refresh is not a second sale: the order is counted once, keyed by its own id in this browser. */}
+      {cancelled ? null : <PurchaseOnce orderId={order.id} total={order.total ?? 0} />}
       <section style={{ padding: sectionPad(), display: "grid", gap: 14 }}>
         <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
           {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}

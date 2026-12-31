@@ -1,67 +1,39 @@
-// «تتبع الطلب»: a customer who lost her thank-you link types her order number and her phone and sees
-// where the order stands.
+// One place that sends an ad-pixel event, and one place that holds it until the pixel is ready.
 //
-// The order number is the first eight characters of the order's id, which is what the thank-you page
-// already shows her (`#3f96e36f`), so nothing new has to be invented or remembered. Both the number and
-// the phone must match: one of them alone would let anyone who knows a phone number read a stranger's
-// order. Nothing here guesses — an order whose status the dashboard does not recognise says so.
-export type TrackedOrder = {
-  id: string;
-  status: string;
-  created_at: string;
-  total: number | null;
-  bundle: string | null;
-  governorate: string | null;
+// The pixel snippet and the React tree do not load in a fixed order: the screen's effect often runs
+// before `fbq` exists, and the old code called `window.fbq?.(…)` — which did nothing at all, silently.
+// Every event except PageView was lost that way. An event that arrives early is now queued, and the
+// snippet flushes the queue the moment it has initialised.
+
+export type PixelEventName = "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase" | "Search";
+
+type PixelWindow = {
+  fbq?: (...args: unknown[]) => void;
+  ttq?: { track?: (name: string, data?: unknown) => void };
+  __mmaPixelQueue?: unknown[][];
+  __mmaTtqQueue?: Array<[string, unknown]>;
 };
 
-const LABELS: Record<string, string> = {
-  new: "اتسجل — مستني تأكيد بالتليفون",
-  pending: "مستني تأكيد",
-  confirmed: "اتأكد — جاهز للشحن",
-  shipped: "اتشحن — في الطريق ليكي",
-  out_for_delivery: "مع المندوب",
-  delivered: "اتسلّم",
-  cancelled: "ملغي",
-  canceled: "ملغي",
-  returned: "مرتجع",
-  shipment_returned: "مرتجع",
-};
-
-export function orderStatusLabel(status: string | null | undefined): string {
-  const key = (status ?? "").trim().toLowerCase();
-  return LABELS[key] ?? "قيد المتابعة — كلّمينا لو محتاجة تفاصيل";
-}
-
-/** The merchant and her customers both type Arabic-Indic digits; a number read as empty is a lost order. */
-export function latinDigits(value: string | null | undefined): string {
-  return (value ?? "")
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
-}
-
-/** Digits only, with the country code stripped back to the national form the store writes. */
-export function normalizePhone(value: string | null | undefined): string {
-  const digits = latinDigits(value).replace(/[^0-9]/g, "");
-  if (!digits) return "";
-  const national = digits.startsWith("0020") ? digits.slice(4) : digits.startsWith("20") && digits.length > 10 ? digits.slice(2) : digits;
-  return national ? `0${national.replace(/^0+/, "")}` : "";
-}
-
-/** Every spelling the same phone may be stored as, so a row written by an older form still matches. */
-export function phoneCandidates(value: string | null | undefined): string[] {
-  const national = normalizePhone(value);
-  if (!national) return [];
-  const bare = national.replace(/^0/, "");
-  return [national, bare, `+20${bare}`, `20${bare}`];
-}
-
-/** The order number as the customer reads it: `#3F96E36F`, `3f96e36f`, or the whole id. */
-export function normalizeOrderNumber(value: string | null | undefined): string {
-  return latinDigits(value).replace(/[^0-9a-zA-Z]/g, "").toLowerCase();
-}
-
-export function matchOrder<T extends { id: string }>(orders: T[], number: string): T | null {
-  const wanted = normalizeOrderNumber(number);
-  if (wanted.length < 4) return null;
-  return orders.find((order) => order.id.toLowerCase().replace(/-/g, "").startsWith(wanted)) ?? null;
+export function trackPixel(event: PixelEventName, data?: Record<string, unknown>): void {
+  if (typeof window === "undefined") return;
+  const w = window as unknown as PixelWindow;
+  const payload = data ?? {};
+  try {
+    if (typeof w.fbq === "function") w.fbq("track", event, payload);
+    else {
+      w.__mmaPixelQueue = w.__mmaPixelQueue ?? [];
+      w.__mmaPixelQueue.push(["track", event, payload]);
+    }
+  } catch {
+    // A blocked pixel is the shopper's choice; the page carries on.
+  }
+  try {
+    if (w.ttq?.track) w.ttq.track(event, payload);
+    else {
+      w.__mmaTtqQueue = w.__mmaTtqQueue ?? [];
+      w.__mmaTtqQueue.push([event, payload]);
+    }
+  } catch {
+    // Same for TikTok.
+  }
 }

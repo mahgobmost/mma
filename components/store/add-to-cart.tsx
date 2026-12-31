@@ -11,6 +11,7 @@ import { normalizeCart, type CartLine } from "../../lib/store/cart";
 import { VARIANT_EVENT } from "./sticky-buy";
 import { storePath } from "../../lib/store/slice";
 import { egp } from "../../lib/store/money";
+import { trackPixel } from "../../lib/store/track";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
 
@@ -49,6 +50,9 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
       /* the count still moves on this screen even when storage refuses */
     }
     setCount(next.reduce((sum, line) => sum + line.qty, 0));
+    // The event belongs to the press, not to a later screen: the cart page can be opened without ever
+    // adding anything, and a campaign optimised on that is optimised on nothing.
+    trackPixel("AddToCart", { content_ids: [productId], content_type: "product", value: unit ?? 0, currency: "EGP", num_items: 1 });
   };
 
   const unit = chosen ? variants.find((item) => item.id === chosen)?.price ?? basePrice : basePrice;
