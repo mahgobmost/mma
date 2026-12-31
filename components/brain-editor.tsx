@@ -222,7 +222,9 @@ export function BrainEditor({ projectId }: { projectId: string }) {
       // tag_promotion before it lets the value through. The owner typing the value is that
       // decision, so record it where the guard looks instead of bypassing the guard.
       if (["INFERENCE", "ASSUMPTION"].includes(tags[key] ?? "") && workspaceId) {
-        const { error: approvalError } = await supabase().from("approvals").insert({
+        // Read back: this row is the permission the write guard looks for, so a refused insert has to stop
+        // the write here instead of letting it through unrecorded.
+        const { data: approvalRows, error: approvalError } = await supabase().from("approvals").insert({
           workspace_id: workspaceId,
           project_id: projectId,
           type: "tag_promotion",
@@ -231,9 +233,13 @@ export function BrainEditor({ projectId }: { projectId: string }) {
           note: "صاحب الحساب كتب القيمة بنفسه",
           decided_by: (await supabase().auth.getUser()).data.user?.id ?? null,
           decided_at: new Date().toISOString(),
-        });
+        }).select("id");
         if (approvalError) {
           setError(humanError(approvalError));
+          return;
+        }
+        if (!((approvalRows ?? []) as unknown[]).length) {
+          setError("قرار الاعتماد ماتسجّلش — مفيش صف رجع من القاعدة، فالقيمة ماتحفظتش.");
           return;
         }
       }
