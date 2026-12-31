@@ -65,18 +65,17 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
               </ul>
             </div>
           ))}
-          {/* The shop's name, at the size of a name. It was an <h4> in a column of link headings, so the
-              last thing on every page read as one more list item. One wordmark, one line about the shop,
-              and the payment line lives once in the bar below. */}
-          <div>
-            <strong style={{ display: "block", textAlign: "center", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
-              {brand}
-            </strong>
-            {/* The footer used to repeat the three promises for the fourth time on the page. The bar at
-                the top says them where the eye lands first, the badges say them where the decision is
-                made, and a footer is neither: it stays the wordmark and the shop's own links. */}
-          </div>
         </div>
+        {/* The shop's name, at the size of a name, across the middle of the footer. It was an <h4> in a
+            column of link headings, so it read as one more list item; then it was centred inside its own
+            grid column, which is not the middle of anything — measured on the live footer, the wordmark's
+            centre sat at 295px on a 1600px page. It is its own row now, so the middle is the middle. */}
+        <strong style={{ display: "block", textAlign: "center", marginTop: "clamp(36px, 5vw, 60px)", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
+          {brand}
+        </strong>
+        {/* The footer used to repeat the three promises for the fourth time on the page. The bar at the
+            top says them where the eye lands first, the badges say them where the decision is made, and a
+            footer is neither: it stays the wordmark and the shop's own links. */}
         <div style={{ marginTop: "clamp(32px, 4vw, 56px)", borderTop: `1px solid ${theme.line}`, padding: "18px 0 28px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · الأسعار بالجنيه المصري</span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: theme.muted }}>

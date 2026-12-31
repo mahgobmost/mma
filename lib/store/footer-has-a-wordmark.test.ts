@@ -5,7 +5,11 @@
 // with the fourth repetition of the same three facts — and the payment line appears once, in the bar.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { StoreFooter } from "../../components/store/shell";
+import { DEFAULT_THEME } from "./themes";
 
 const footer = readFileSync(join(process.cwd(), "components/store/shell.tsx"), "utf8");
 const block = footer.slice(footer.indexOf("data-footer-wordmark") - 700, footer.indexOf("data-footer-wordmark") + 900);
@@ -15,6 +19,19 @@ describe("فوتر المتجر", () => {
     expect(block).toContain("data-footer-wordmark");
     expect(block).toMatch(/fontSize: "clamp\(26px, 4\.4vw, 40px\)"/);
     expect(block).not.toContain("<h4 style={heading}>{brand}</h4>");
+  });
+
+  // Measured on the live footer at 1600px: the wordmark's centre sat at 295px. It was centred inside its
+  // own grid column, and a column is not the middle of the page. It is its own row now, so this asserts
+  // the structure a browser needs to centre it — a sibling of the link grid, not a cell in it.
+  it("اسم المتجر في وسط الفوتر — صف لوحده، مش خانة في الشبكة", () => {
+    const html = renderToStaticMarkup(createElement(StoreFooter, { slug: "s", brand: "متجر", theme: DEFAULT_THEME }));
+    const at = html.indexOf("data-footer-wordmark");
+    const before = html.slice(Math.max(0, at - 400), at);
+    // The row opens right after the link grid closes.
+    expect(before).toContain("</div></div>");
+    expect(before).toContain("text-align:center");
+    expect(before).toContain("display:block");
   });
 
   it("اسم المتجر في وسط الفوتر", () => {
