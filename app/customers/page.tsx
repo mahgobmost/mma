@@ -6,9 +6,10 @@
 // actually needs — who ordered, how many times, how much, and when last — without inventing a record
 // nobody agreed to keep.
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
+import { Badge, Banner, Button, EmptyState, Input, PageHeader, Select } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
@@ -92,7 +93,20 @@ export default function CustomersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const router = useRouter();
+  const params = useSearchParams();
+  // The search and the sort live in the URL: «أكبر ٥ عملاء» is a link the merchant can keep.
+  const query = params.get("q") ?? "";
+  const sort = params.get("sort") ?? "spent";
+  const only = params.get("only") ?? "";
+  const filtered = Boolean(query || only || sort !== "spent");
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value.trim()) next.set(key, value.trim());
+    else next.delete(key);
+    const search = next.toString();
+    router.replace(search ? `/customers/?${search}` : "/customers/", { scroll: false });
+  };
   // The numbers the desk has blocked, read once with the caller's own token so the button can say
   // what it will do instead of guessing. The write itself goes through the server route.
   const [blocked, setBlocked] = useState<Record<string, boolean>>({});
@@ -198,9 +212,14 @@ export default function CustomersPage() {
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return customers;
-    return customers.filter((row) => row.phone.includes(needle) || row.name.toLowerCase().includes(needle) || row.governorate.includes(needle));
-  }, [customers, query]);
+    let rows = customers;
+    if (only === "repeat") rows = rows.filter((row) => row.orders > 1);
+    if (needle) rows = rows.filter((row) => row.phone.includes(needle) || row.name.toLowerCase().includes(needle) || row.governorate.includes(needle));
+    if (sort === "orders") return [...rows].sort((a, b) => b.orders - a.orders);
+    if (sort === "last") return [...rows].sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0));
+    if (sort === "name") return [...rows].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+    return [...rows].sort((a, b) => b.spent - a.spent);
+  }, [customers, query, only, sort]);
 
   const repeat = customers.filter((row) => row.orders > 1).length;
   const spentTotal = customers.reduce((sum, row) => sum + row.spent, 0);
@@ -224,13 +243,30 @@ export default function CustomersPage() {
 
         {state === "error" ? <Banner tone="error" title="قراية العملاء فشلت">{error}</Banner> : null}
 
-        <input
-          className="cust-search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="دوّري باسم أو موبايل أو محافظة"
-          aria-label="بحث عن عميل"
-        />
+        <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", alignItems: "end" }}>
+          <Input label="بحث" value={query} onChange={(next) => setParam("q", next)} placeholder="اسم أو موبايل أو محافظة" />
+          <Select
+            label="الترتيب"
+            value={sort}
+            onChange={(next) => setParam("sort", next)}
+            options={[
+              { value: "spent", label: "الأكتر دفعًا" },
+              { value: "orders", label: "الأكتر أوردرات" },
+              { value: "last", label: "آخر أوردر" },
+              { value: "name", label: "الاسم" },
+            ]}
+          />
+          <Select
+            label="نوع العميل"
+            value={only}
+            onChange={(next) => setParam("only", next)}
+            options={[
+              { value: "", label: "الكل" },
+              { value: "repeat", label: "اشترى أكتر من مرة" },
+            ]}
+          />
+          <Button kind="secondary" onClick={() => router.replace("/customers/", { scroll: false })} disabled={!filtered}>امسحي الفلتر</Button>
+        </div>
 
         {state === "ready" && !customers.length ? (
           <EmptyState

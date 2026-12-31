@@ -7,6 +7,7 @@ import { Shell } from "../../components/shell";
 import { supabase } from "@/lib/supabase";
 import { POLICY_KEYS, policyText, policyTitle, type PolicyKey } from "@/lib/store/policies";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
+import { applyOverrides, themeById } from "@/lib/store/themes";
 import {
   SECTION_KINDS,
   SECTION_LABELS,
@@ -111,6 +112,8 @@ export default function StorePagesScreen() {
   };
 
   const slug = page?.body?.slug ?? "";
+  // The preview wears the store's own clothes: the same theme row the storefront reads.
+  const preview = applyOverrides(themeById((page?.body as { theme?: string } | undefined)?.theme), (page?.body as { themeOverrides?: Record<string, string | number> } | undefined)?.themeOverrides);
 
   return (
     <Shell title="صفحات المتجر">
@@ -282,6 +285,53 @@ export default function StorePagesScreen() {
                   })}
                 </div>
               </div>
+            </Card>
+
+            <Card title="معاينة" description="كده الأقسام هتبان على المتجر بنفس الترتيب، بثيم المتجر نفسه — قبل ما تحفظي.">
+              {sections.filter((section) => section.visible !== false).length === 0 ? (
+                <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.8, color: "var(--text-muted)" }}>
+                  مفيش أقسام ظاهرة — المتجر هيرتّب أقسامه الافتراضية بنفسه.
+                </p>
+              ) : (
+                <div style={{ border: "1px solid var(--border-default)", borderRadius: "var(--radius-card)", overflow: "hidden", background: preview.paper }}>
+                  {sections.filter((section) => section.visible !== false).map((section) => (
+                    <div key={`preview-${section.id}`}>
+                      {section.kind === "offer" ? (
+                        <div style={{ background: preview.accent, color: preview.accentInk, padding: "14px 16px", textAlign: "center", fontSize: 14, fontWeight: 700, lineHeight: 1.8 }}>
+                          {section.body?.trim() || section.title?.trim() || "سطر البانر"}
+                        </div>
+                      ) : null}
+                      {section.kind === "features" || section.kind === "faq" ? (
+                        <div style={{ padding: "18px 16px", borderBottom: `1px solid ${preview.line}` }}>
+                          <span style={{ display: "block", fontSize: 11, fontWeight: 700, letterSpacing: "0.6px", color: preview.muted }}>
+                            {section.title?.trim() || (section.kind === "features" ? "ليه تشتري من هنا" : "أسئلة بتتكرر")}
+                          </span>
+                          <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.8, color: preview.muted }}>
+                            {section.kind === "features" ? "الميزات بتتولّد من بيانات المتجر (شحن · دفع · منتجات)." : "الأسئلة بتتولّد من بيانات المتجر."}
+                          </p>
+                        </div>
+                      ) : null}
+                      {section.kind === "rich" ? (
+                        <div style={{ padding: "18px 16px", borderBottom: `1px solid ${preview.line}` }}>
+                          {section.title?.trim() ? (
+                            <span style={{ display: "block", fontSize: 11, fontWeight: 700, letterSpacing: "0.6px", color: preview.muted }}>{section.title}</span>
+                          ) : null}
+                          {section.image?.trim() ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={section.image} alt="" style={{ display: "block", width: "100%", maxWidth: 420, margin: "12px auto 0", borderRadius: preview.radius, border: `1px solid ${preview.line}` }} />
+                          ) : null}
+                          {section.body?.trim() ? (
+                            <p style={{ margin: "12px auto 0", maxWidth: 620, fontSize: 14, lineHeight: 1.9, color: preview.ink, whiteSpace: "pre-line" }}>{section.body}</p>
+                          ) : null}
+                          {!section.title?.trim() && !section.image?.trim() && !section.body?.trim() ? (
+                            <p style={{ margin: 0, fontSize: 13, color: preview.muted }}>قسم فاضي — اكتبي عنوان أو نص عشان يبان.</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
 
             <Card title="التتبع والإعلانات" description="بيكسل ميتا وتيك توك بيتحمّلوا على صفحة المتجر وصفحة المنتج وصفحة الشكر. سيبيه فاضي لو مش عايزة بيكسل.">

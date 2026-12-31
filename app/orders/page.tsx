@@ -100,6 +100,8 @@ function OrdersDesk() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  // False until the URL has been read into state: writing the URL before that would clear it.
+  const [urlRead, setUrlRead] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +138,44 @@ function OrdersDesk() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The desk's view is a link: «الأوردرات اللي اتعملت من ١ يناير ولسه متأكدة» is something a merchant
+  // sends to whoever follows up. The URL is read once on open, then kept in step as the desk filters —
+  // `replaceState` rather than a router push, so filtering does not fill the back button with keystrokes.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const q = p.get("q");
+    if (q) {
+      setSearch(q);
+      setSearchDraft(q);
+    }
+    const t = p.get("tab");
+    if (t) setTab(t);
+    if (p.get("sort") === "asc") setSort("asc");
+    const nextFilters = { status: p.get("status") ?? "", payment: p.get("payment") ?? "", from: p.get("from") ?? "", to: p.get("to") ?? "" };
+    if (nextFilters.status || nextFilters.payment || nextFilters.from || nextFilters.to) {
+      setFilters(nextFilters);
+      setDraft(nextFilters);
+    }
+    const at = Number(p.get("page"));
+    if (Number.isFinite(at) && at > 0) setPage(Math.floor(at));
+    setUrlRead(true);
+  }, []);
+
+  useEffect(() => {
+    if (!urlRead) return;
+    const p = new URLSearchParams();
+    if (tab !== "all") p.set("tab", tab);
+    if (search.trim()) p.set("q", search.trim());
+    if (sort !== "desc") p.set("sort", sort);
+    if (filters.status) p.set("status", filters.status);
+    if (filters.payment) p.set("payment", filters.payment);
+    if (filters.from) p.set("from", filters.from);
+    if (filters.to) p.set("to", filters.to);
+    if (page > 0) p.set("page", String(page));
+    const next = p.toString();
+    window.history.replaceState(null, "", next ? `/orders/?${next}` : "/orders/");
+  }, [tab, search, sort, filters, page, urlRead]);
 
   // A desk taking a phone call types a number and expects the list to move. Waiting for Enter lost
   // those keystrokes: nothing happened, so the search looked broken. Now the box filters as it is
