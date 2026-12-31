@@ -58,6 +58,19 @@ export function placeFailure(reply: PlaceReply): PlaceFailure | null {
       log,
     };
   }
+  // A column the table does not have. The payload is written by `jsonb_populate_record`, so one key the
+  // migrations have not created yet refuses every order — and Postgres answers with a bare 42703 that
+  // reaches the customer as «السيستم مش قادر» and reaches nobody as a name. This is the class that took
+  // the shop down when the route learned `channel` before the database did: the log says which column,
+  // and the fix is a migration, not a retry.
+  if (dbCode === "42703" || /column .* does not exist/i.test(error?.message ?? "")) {
+    return {
+      code: "schema_out_of_date",
+      status: 500,
+      message: SYSTEM,
+      log: `${log} · عمود ناقص في الداتابيز — الميجريشن لسه ماتطبّقتش على landing_orders`,
+    };
+  }
   // A fault on our side, not a mistake the customer can fix by pressing again. «جرّب تاني» here is a
   // lie that keeps the shopper pressing while the shop loses the sale.
   return { code: code || dbCode || "order_write_failed", status: 500, message: SYSTEM, log };
