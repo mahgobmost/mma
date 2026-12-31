@@ -176,12 +176,14 @@ export async function POST(request: Request) {
       // report count a size without reading Arabic text.
       variant_id: chosen?.id ?? null,
     })
-    .select("id")
+    .select("id,order_no")
     .maybeSingle();
   // A database error is not a sentence for a customer: it is logged in the response code, and the
   // screen says the order did not go through without leaking the schema.
   if (inserted.error) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّبي تاني أو كلّمينا على واتساب.");
-  const id = (inserted.data as { id?: string } | null)?.id ?? null;
+  const savedRow = (inserted.data as { id?: string; order_no?: number | null } | null) ?? null;
+  const id = savedRow?.id ?? null;
+  const orderNo = savedRow?.order_no ?? null;
 
   // The count comes off after the order is written, and only if the count still covers it. The update
   // carries its own guard (`stock >= qty`), so two shoppers taking the last piece at the same moment
@@ -208,9 +210,9 @@ export async function POST(request: Request) {
     try {
       await sb.rpc("notify_new_order", {
         p_ws: store.workspace_id,
-        p_order: id,
-        p_name: name,
-        p_governorate: governorate,
+        p_title: "أوردر جديد",
+        p_body: "",
+        p_order_no: orderNo,
         p_total: total,
       });
     } catch {

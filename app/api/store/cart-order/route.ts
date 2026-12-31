@@ -199,11 +199,14 @@ export async function POST(request: Request) {
   // merchant's feed.
   if (id) {
     try {
+      // The signature the database actually carries. The title is a constant on purpose: the sentence
+      // («أوردر #1234 بقيمة 875.50 ج») is composed inside the function from the order number and the
+      // total, so no text a customer typed can become the wording of an alert.
       await sb.rpc("notify_new_order", {
         p_ws: store.workspace_id,
-        p_order: id,
-        p_name: name,
-        p_governorate: governorate,
+        p_title: "أوردر جديد",
+        p_body: "",
+        p_order_no: saved?.order_no ?? null,
         p_total: total,
       });
     } catch {
