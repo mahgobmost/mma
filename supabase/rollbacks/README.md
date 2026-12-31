@@ -11,6 +11,12 @@ is arranged the way it is:
 - **A rollback can destroy data.** A migration that creates a table is undone by dropping it — and a
   dropped table takes its rows with it, whatever they cost to collect.
 
+## The one rule
+
+A rollback file that drops a table belongs in `destructive/`. No exceptions, no row-count judgement: an
+empty table today can hold rows tomorrow, and the next person reads the folder, not the history.
+`scripts/rollback-guard.mjs` fails the build when a file outside `destructive/` drops a table.
+
 ## No `begin` / `commit` inside a rollback file
 
 A rollback file is a list of statements, nothing more. The transaction belongs to whoever runs it:

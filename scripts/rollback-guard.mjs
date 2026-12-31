@@ -54,10 +54,14 @@ for (const name of files) {
   else if (!/drop table/i.test(body)) problems.push(`${path} — marked destructive but drops no table`);
 }
 
-// Anything left in the main folder that drops a table is worth knowing about, but it is not a failure:
-// the folder above is the decision, and this line is what makes a new one visible in the build log.
+// The rule is one line, not a table of row counts: a rollback that drops a table is destructive by
+// nature — an empty table today can hold rows tomorrow — so it belongs in `destructive/`. A file that
+// drops one and stayed behind is a failure, because the next person reading the folder will run it.
 const topLevel = readdirSync(DIR).filter((name) => name.endsWith(".sql"));
 const dropsOutside = topLevel.filter((name) => /drop table/i.test(readFileSync(join(DIR, name), "utf8")));
+for (const name of dropsOutside) {
+  problems.push(`${join(DIR, name)} — drops a table and is not in destructive/`);
+}
 
 console.log(`rollback-guard: ${files.length} ملف في destructive/ · ${dropsOutside.length} ملف برّا بيدروب جداول`);
 if (dropsOutside.length) console.log("  برّا destructive/: " + dropsOutside.join(" · "));

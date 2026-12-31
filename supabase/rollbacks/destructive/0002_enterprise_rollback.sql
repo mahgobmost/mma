@@ -1,3 +1,7 @@
+-- DESTRUCTIVE: drops organization_flags · feature_flags · role_permissions (46 rows) · permissions · roles · brand_brain_field_defs (96 rows) · brand_brain_sections · org_members · organizations. A rollback that drops a table is destructive by nature — an empty table today can hold rows tomorrow. Requires a backup and an explicit decision.
+--
+-- `scripts/rollback-guard.mjs` refuses to run it without --i-know-this-deletes-data, and
+-- `npm run check` fails if a rollback outside this folder drops a table.
 -- destructive: removes the organization layer and every organization_id column
 drop policy if exists bb_defs_read on brand_brain_field_defs;
 drop policy if exists bb_sections_read on brand_brain_sections;
