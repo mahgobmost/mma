@@ -21,6 +21,8 @@ import SectionLibrary from "@/components/studio/SectionLibrary";
 import BriefGenerator from "@/components/studio/BriefGenerator";
 import MediaField from "@/components/studio/MediaField";
 import PageImages from "@/components/studio/PageImages";
+import SectionImport from "@/components/studio/SectionImport";
+import { instancesWithPiece, placePiece, removePiece, valuesWithPiece, type SectionPiece } from "@/lib/landing/section-move";
 import { COPY_LIBRARY_NOTICE, copiesForSection, copiesOf, insertCopy, mergeCopies, saveCopy, sectionsWithCopy, type SectionCopy } from "@/lib/landing/copy-library";
 import type { SectionKey } from "@/lib/landing/section-keys";
 import { mediaKindOfField } from "@/lib/landing/media";
@@ -982,6 +984,32 @@ export default function StudioPage() {
     setDirty(true);
   };
 
+  // A section taken from another page: its own settings and its CSS come with it, and a «نقل» also
+  // takes it off the page it came from. The write to the other page goes through the editor's own
+  // draft route, so it is the same permission check as saving this one.
+  const placeImported = async (piece: SectionPiece, mode: "copy" | "move", fromId: string, fromOrder: string[]) => {
+    const placed = placePiece(orderList(), piece);
+    const withInstance = instancesWithPiece(instances as Record<string, Record<string, unknown>>, placed.key, piece);
+    setInstances(withInstance as Record<string, Values>);
+    commit({ ...(valuesWithPiece(values as Record<string, unknown>, placed.key, piece) as Values), order: placed.order });
+    showToast(`${mode === "copy" ? "اتنسخ" : "اتنقل"} «${piece.base}» — احفظ عشان يثبت`);
+    if (mode !== "move") return;
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token ?? "";
+      const res = await fetch("/api/studio/draft", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sourceId: fromId, options: { order: removePiece(fromOrder, piece.key) } }),
+      });
+      const out = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !out.ok) showToast(`القسم اتنسخ هنا، لكن مش اتشال من الصفحة التانية: ${out.message ?? "الحفظ اترفض"}`, "bad");
+    } catch {
+      showToast("القسم اتنسخ هنا، لكن مش اتشال من الصفحة التانية", "bad");
+    }
+  };
+
   const undo = () => {
     setDirty(true);
     setHistory((h) => {
@@ -1764,6 +1792,7 @@ export default function StudioPage() {
             onAdd={(key, defaults) => commit({ ...values, ...defaults, order: [...orderList(), key] })}
             onRemove={(key) => commit({ ...values, order: orderList().filter((item) => item !== key) })}
           />
+          <SectionImport sourceId={sourceId} onPlace={placeImported} />
           </>
         ) : null}
         {narrow && tab === "page" ? (
@@ -2664,6 +2693,11 @@ export default function StudioPage() {
           })()}
         </div>
         {dropZone("end", "أضف قسمًا ثابت أسفل الهيدر")}
+        {!narrow && sourceId ? (
+          <div style={{ marginTop: 8 }}>
+            <SectionImport sourceId={sourceId} onPlace={placeImported} />
+          </div>
+        ) : null}
         {drawerBlock ? (() => {
           // The drawer opens small on purpose: three controls and three chips, and everything else
           // the block really has stays folded under «متقدم».
