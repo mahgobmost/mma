@@ -301,7 +301,7 @@ export default function StoreHeaderBar({
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}
-      <div className="st-ann">الدفع عند الاستلام · شحن لكل المحافظات · استرجاع خلال 14 يوم</div>
+      <div className="st-ann">الدفع عند الاستلام · الشحن حسب المحافظة · استرجاع خلال 14 يوم</div>
       <header className={`st-header${stuck ? " is-stuck" : ""}`}>
         <div className="st-bar">
           <div className="st-side">
