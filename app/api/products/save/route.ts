@@ -14,6 +14,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
   const member = await sb.from("memberships").select("workspace_id").eq("user_id", who.data.user.id).is("deleted_at", null).limit(1).maybeSingle();
   // The workspace this product is written into comes from this read: a failed read must not become
   // «مفيش مساحة عمل على الحساب ده» — that sentence sends the merchant to create a second shop.
-  if (member.error) return fail(500, `مقدرناش نتأكد من مساحة العمل — ${member.error.message}`);
+  if (member.error) return fail(500, `مقدرناش نتأكد من مساحة العمل — ${humanWriteError(member.error)}`);
   const workspaceId = (member.data as { workspace_id?: string } | null)?.workspace_id;
   if (!workspaceId) return fail(400, "مفيش مساحة عمل على الحساب ده.");
 
@@ -168,7 +169,7 @@ export async function POST(request: Request) {
     const id = text(body.id, 64);
     if (!id) return fail(400, "مفيش منتج محدد.");
     const read = await sb.from("store_products").select(SELECT).eq("id", id).maybeSingle();
-    if (read.error) return fail(400, read.error.message);
+    if (read.error) return fail(400, humanWriteError(read.error));
     const source = read.data as StoredRow | null;
     if (!source) return fail(404, "المنتج مش موجود أو مش من حقك تقراه.");
     const copyName = `${source.name} — نسخة`.slice(0, NAME_MAX);
@@ -193,7 +194,7 @@ export async function POST(request: Request) {
       })
       .select(SELECT)
       .maybeSingle();
-    if (inserted.error) return fail(400, inserted.error.message);
+    if (inserted.error) return fail(400, humanWriteError(inserted.error));
     if (!inserted.data) return fail(403, "مش من حقك تضيف منتج في المتجر ده.");
     return NextResponse.json({ ok: true, product: shape(inserted.data as StoredRow) });
   }
@@ -251,7 +252,7 @@ export async function POST(request: Request) {
       })
       .select(SELECT)
       .maybeSingle();
-    if (inserted.error) return fail(400, inserted.error.message);
+    if (inserted.error) return fail(400, humanWriteError(inserted.error));
     if (!inserted.data) return fail(403, "مش من حقك تضيف منتج في المتجر ده.");
     const created = inserted.data as StoredRow;
 
@@ -273,7 +274,7 @@ export async function POST(request: Request) {
   const id = text(body.id, 64);
   if (!id) return fail(400, "مفيش منتج محدد.");
   const read = await sb.from("store_products").select(SELECT).eq("id", id).maybeSingle();
-  if (read.error) return fail(400, read.error.message);
+  if (read.error) return fail(400, humanWriteError(read.error));
   if (!read.data) return fail(404, "المنتج مش موجود أو مش من حقك تعدله.");
 
   const wrote = await sb
@@ -295,11 +296,11 @@ export async function POST(request: Request) {
     })
     .eq("id", id)
     .select(SELECT);
-  if (wrote.error) return fail(400, wrote.error.message);
+  if (wrote.error) return fail(400, humanWriteError(wrote.error));
   if (!((wrote.data ?? []) as unknown[]).length) return fail(403, "مش من حقك تعدّل المنتج ده.");
 
   const verify = await sb.from("store_products").select(SELECT).eq("id", id).maybeSingle();
-  if (verify.error) return fail(400, verify.error.message);
+  if (verify.error) return fail(400, humanWriteError(verify.error));
   const stored = verify.data as StoredRow | null;
   if (!stored) return fail(404, "المنتج اختفى بعد الحفظ.");
   if (stored.name !== name || number(stored.price) !== price || number(stored.sale_price) !== salePrice || stored.active !== active) {

@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
   // may, and this route carries no service key and widens nobody's rights.
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const read = await sb.from("landing_pages").select("id,body,workspace_id").eq("id", pageId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(read.error) }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "body_has_no_slug", message: "الصفحة دي مش عليها slug أصلًا — مش هكتب عليها." }, { status: 409 });
   }
   const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", pageId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: write.error.message }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanWriteError(write.error) }, { status: 400 });
   const written = (write.data ?? []) as PageRow[];
   if (!written.length) {
     return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّل الصفحة دي — الحفظ اترفض." }, { status: 403 });
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
   // The read-back is the proof the write landed: a failed read reported «الحفظ ماثبتش» about a save
   // that may well have worked.
-  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الحفظ — ${verify.error.message}` }, { status: 500 });
+  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الحفظ — ${humanWriteError(verify.error)}` }, { status: 500 });
   const after = ((verify.data as PageRow | null)?.body ?? {}) as PageRow["body"];
   const afterText = JSON.stringify(after ?? {});
   const stored = ((after?.options ?? {}) as { shipping?: Record<string, number> }).shipping ?? {};
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
       const up = await sb.from("shipping_rates").upsert(rows, { onConflict: "workspace_id,governorate" });
       if (up.error) {
         return NextResponse.json(
-          { ok: false, code: "rates_table_failed", message: `الأسعار اتحفظت على الصفحة بس مش على جدول الشحن: ${up.error.message}` },
+          { ok: false, code: "rates_table_failed", message: `الأسعار اتحفظت على الصفحة بس مش على جدول الشحن: ${humanWriteError(up.error)}` },
           { status: 502 },
         );
       }
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
       const del = await sb.from("shipping_rates").delete().eq("workspace_id", workspaceId).not("governorate", "in", `(${keep.map((g) => `"${g.replace(/"/g, '\\"')}"`).join(",")})`);
       if (del.error) {
         return NextResponse.json(
-          { ok: false, code: "rates_delete_failed", message: `محافظة اتشالت من الشاشة ولسه على جدول الشحن: ${del.error.message}` },
+          { ok: false, code: "rates_delete_failed", message: `محافظة اتشالت من الشاشة ولسه على جدول الشحن: ${humanWriteError(del.error)}` },
           { status: 502 },
         );
       }

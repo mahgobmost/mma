@@ -15,6 +15,7 @@ import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import { liveRates } from "../../../../lib/orders/shipping";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (page.error) return fail(400, "store_read_failed", page.error.message);
+  if (page.error) return fail(400, "store_read_failed", humanWriteError(page.error));
   const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates; shippingRules?: unknown } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     .eq("id", productId)
     .eq("workspace_id", store.workspace_id)
     .maybeSingle();
-  if (product.error) return fail(400, "product_read_failed", product.error.message);
+  if (product.error) return fail(400, "product_read_failed", humanWriteError(product.error));
   const row = product.data as { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; active: boolean; stock: number | null } | null;
   if (!row) return fail(404, "product_not_found", "المنتج مش موجود في المتجر ده.");
   // A product the merchant switched off is not for sale, however the request arrived: the page hides it,
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
     .eq("product_id", row.id)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true);
-  if (variantRead.error) return fail(400, "variant_read_failed", variantRead.error.message);
+  if (variantRead.error) return fail(400, "variant_read_failed", humanWriteError(variantRead.error));
   const variants = ((variantRead.data ?? []) as Array<{ id: string; label: string; price: number | null; stock: number | null }>).map((variant) => ({
     id: variant.id,
     label: variant.label,
@@ -137,11 +138,11 @@ export async function POST(request: Request) {
       .eq("workspace_id", store.workspace_id)
       .ilike("code", couponInput)
       .maybeSingle();
-    if (found.error) return fail(400, "coupon_read_failed", found.error.message);
+    if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = (found.data as CouponRow | null) ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
     const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
-    if (used.error) return fail(400, "coupon_read_failed", used.error.message);
+    if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
     const usedByPhone = phone
       ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length
       : 0;

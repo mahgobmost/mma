@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeStatus, stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   });
 
   const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id").eq("id", orderId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanWriteError(read.error) }, { status: 400 });
   const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null } | null;
   if (!current) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   }
   if (!requested) {
     const payWrite = await sb.from("landing_orders").update({ payment_status: requestedPayment }).eq("id", orderId).select("id,payment_status");
-    if (payWrite.error) return NextResponse.json({ ok: false, code: "payment_write_failed", message: payWrite.error.message }, { status: 400 });
+    if (payWrite.error) return NextResponse.json({ ok: false, code: "payment_write_failed", message: humanWriteError(payWrite.error) }, { status: 400 });
     if (!payWrite.data || payWrite.data.length === 0) {
       return NextResponse.json({ ok: false, code: "order_not_found", message: "مفيش أوردر بالرقم ده، أو مش من حقك تعدله." }, { status: 404 });
     }
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
   // The status is part of the filter, so a row that moved between the read and the write is reported
   // as a conflict instead of being overwritten from a stale state.
   const write = await sb.from("landing_orders").update(patch).eq("id", orderId).eq("status", current.status).select("id,status");
-  if (write.error) return NextResponse.json({ ok: false, code: "status_write_failed", message: write.error.message }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, code: "status_write_failed", message: humanWriteError(write.error) }, { status: 400 });
   if (!write.data || write.data.length === 0) {
     return NextResponse.json(
       { ok: false, code: "status_changed_elsewhere", message: "الأوردر اتغيّر من مكان تاني بعد ما قريته — اقراه تاني وجرّب." },
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
     });
     if (event.error) {
       return NextResponse.json(
-        { ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: event.error.message },
+        { ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: humanWriteError(event.error) },
         { status: 200 },
       );
     }

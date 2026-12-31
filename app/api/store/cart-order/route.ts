@@ -14,6 +14,7 @@ import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { liveRates } from "../../../../lib/orders/shipping";
+import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (page.error) return fail(400, "store_read_failed", page.error.message);
+  if (page.error) return fail(400, "store_read_failed", humanWriteError(page.error));
   const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     .select("id,name,price,sale_price,displayed_price,active,stock")
     .in("id", lines.map((line) => line.productId))
     .eq("workspace_id", store.workspace_id);
-  if (rows.error) return fail(400, "product_read_failed", rows.error.message);
+  if (rows.error) return fail(400, "product_read_failed", humanWriteError(rows.error));
   // The options of those products, so a line that names a variant is priced by the variant and a
   // product that is sold in sizes is refused when no size was chosen.
   const variantRead = await sb
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
     .select("id,product_id,label,price,stock,active")
     .in("product_id", lines.map((line) => line.productId))
     .eq("workspace_id", store.workspace_id);
-  if (variantRead.error) return fail(400, "variant_read_failed", variantRead.error.message);
+  if (variantRead.error) return fail(400, "variant_read_failed", humanWriteError(variantRead.error));
   const variantsByProduct: Record<string, Array<{ id: string; label: string; price: number | null; stock: number | null; active: boolean }>> = {};
   ((variantRead.data ?? []) as Array<{ id: string; product_id: string; label: string; price: number | null; stock: number | null; active: boolean }>).forEach((variant) => {
     const list = variantsByProduct[variant.product_id] ?? [];
@@ -110,11 +111,11 @@ export async function POST(request: Request) {
       .eq("workspace_id", store.workspace_id)
       .ilike("code", couponInput)
       .maybeSingle();
-    if (found.error) return fail(400, "coupon_read_failed", found.error.message);
+    if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = (found.data as CouponRow | null) ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
     const used = await sb.from("coupon_redemptions").select("phone").eq("coupon_id", coupon.id);
-    if (used.error) return fail(400, "coupon_read_failed", used.error.message);
+    if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
     const usedByPhone = phone ? ((used.data ?? []) as Array<{ phone: string | null }>).filter((row) => row.phone === phone).length : 0;
     const check = couponCheck(coupon, { goods: pricing.goods, shipping: pricing.shipping, now: new Date(), usedByPhone });
     if (!check.ok) return fail(422, "coupon_refused", check.message);
@@ -220,7 +221,7 @@ export async function POST(request: Request) {
     if (items.error) {
       // The order stands: the customer has already been told it went through. What failed is the
       // record of what was in it, and that is said out loud instead of being dropped.
-      itemsError = items.error.message;
+      itemsError = humanWriteError(items.error);
       console.error("cart-order: order lines not written, stock not taken:", items.error.message, { order: id });
     }
   }
