@@ -1026,6 +1026,40 @@ export async function executeStage(
     }
   }
 
+  // الرد المصلَّح ممكن يكون ناقص حقول العقد: اللي اتقطع هو اللي كان فيه. بدل ما نرفض المخرج كله، بنطلب
+  // الحقول الناقصة لوحدها ونلزّقها — إعادة الطلب كله من الأول هي اللي كانت بتقطع تاني.
+  const missingKeys = errors.map((error) => /^missing_field:(.+)$/.exec(error)?.[1] ?? "").filter(Boolean);
+  if (parsed !== null && missingKeys.length > 0) {
+    const fillStart = Date.now();
+    try {
+      const fill = await deps.provider.generate(
+        {
+          system: [
+            "المخرج السابق كان ناقص حقول. رجّع كائن JSON فيه الحقول الناقصة دي بس، من غير أي كلام تاني:",
+            missingKeys.join(" · "),
+            "ممنوع أسوار ``` وممنوع شرح. الحقل اللي معندكش محتوى له سيبه فاضي أو حط null — مانخترعش.",
+          ].join("\n"),
+          prompt: buildUserPrompt(input),
+          maxTokens: 2000,
+        },
+        permit.permit,
+      );
+      tokensIn += fill.tokensIn;
+      tokensOut += fill.tokensOut;
+      calls.push({ kind: "repair", round: 4, model: fill.provider ?? null, promptTokens: tokenOrNull(fill.tokensIn), completionTokens: tokenOrNull(fill.tokensOut), durationMs: Date.now() - fillStart, outcome: "ok", errorText: null });
+      const extra = (extractJson(fill.text) ?? lenientJson(fill.text.slice(fill.text.indexOf("{"), fill.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(fill.text)) as Record<string, unknown> | null;
+      if (extra && typeof extra === "object") {
+        parsed = { ...(parsed as Record<string, unknown>), ...extra };
+        const v4 = validateOutput(parsed);
+        const t4 = selfTest(parsed);
+        errors = !v4.ok || !t4.passed ? [...v4.errors, ...t4.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      calls.push({ kind: "repair", round: 4, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - fillStart, outcome: "http_error", errorText: message.slice(0, 500) });
+    }
+  }
+
   // A stage that owes twenty records delivers a handful: the model stops before the work does.
   // It is asked in small batches instead — five records a call, up to five calls — and each call is
   // shown the records already written so it cannot repeat them. The check runs on the merged list,

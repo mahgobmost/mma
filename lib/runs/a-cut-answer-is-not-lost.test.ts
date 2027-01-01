@@ -37,3 +37,12 @@ describe("الرد المقطوع", () => {
     expect(source).toContain("الطول");
   });
 });
+
+describe("الرد المصلَّح الناقص بيكمّل حقوله", () => {
+  it("الحقول الناقصة بتتطلب لوحدها وتتلزّق، مش المخرج يترفض كله", () => {
+    const source = readFileSync(join(process.cwd(), "lib/runs/execute.ts"), "utf8");
+    expect(source).toContain("missingKeys");
+    expect(source).toContain("round: 4");
+    expect(source).toContain("...extra");
+  });
+});
