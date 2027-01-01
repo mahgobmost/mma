@@ -63,7 +63,14 @@ export async function POST(request: Request) {
   // مفتاح القائمة بيتشال بس لما الطلب بعته فاضي — `menuSent` متحقق فوق قبل أي كتابة.
   else if (menuSent) delete options.menu;
 
-  const wrote = await sb.from("landing_pages").update({ body: { ...current, options } }).eq("id", pageId).select("id,body");
+  // الكتابة مقيّدة بالمساحة كمان، مش بالـid لوحده: الصف اتقرا بالـid، والقيد هنا بيمنع أي كتابة تخرج
+  // عن المتجر اللي العضوية اتأكدت منه فوق.
+  const wrote = await sb
+    .from("landing_pages")
+    .update({ body: { ...current, options } })
+    .eq("id", pageId)
+    .eq("workspace_id", resolved.workspaceId)
+    .select("id,body");
   if (wrote.error) return fail(400, "write_failed", "القائمة ماتحفظتش — جرّب تاني.");
   const saved = (wrote.data ?? []) as Array<{ body?: { options?: { menu?: unknown } } }>;
   if (!saved.length) return fail(403, "not_writable", "مش من حقك تعدّل المتجر ده.");
