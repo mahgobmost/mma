@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stockLevels, unitKey } from "./levels";
+import { costKey, costOf } from "@/lib/products/cost";
 
 const root = process.cwd();
 const route = readFileSync(join(root, "app/api/reports/inventory/route.ts"), "utf8");
@@ -78,5 +79,20 @@ describe("القطع المعدودة", () => {
   it("والتقرير بيجمع المعدود مش الكامل", () => {
     expect(route).toContain("countedRows.reduce((sum, row) => sum + (row.counted ?? 0), 0)");
     expect(route).toContain("uncountedOptions");
+  });
+});
+
+// القيمة بتتجمّع على الوحدات اللي **اتعدّت**: خيار برصيد ٤ وتكلفة ٧٧ = ٣٠٨، حتى لو فيه خيار تاني محدش
+// عدّه جانب الخيار ده. الربط لازم يكون بنفس صيغة المفتاح اللي الخريطة بتتكتب بيها.
+describe("قيمة الرف", () => {
+  it("خريطة فيها `variant:<id>` بتطلع stock × cost", () => {
+    const map = new Map([[costKey("p1", "v1"), 77]]);
+    const unit = costOf(map, { id: "p1", cost: null }, { id: "v1", cost: 30 });
+    expect(unit).toBe(77);
+    expect(4 * (unit as number)).toBe(308);
+  });
+
+  it("والتقرير بيجمّع القيمة على المعدود مش على الكامل", () => {
+    expect(route).toContain("stockValue(countedRows.map(");
   });
 });

@@ -311,9 +311,12 @@ export async function GET(request: Request) {
   const uncountedOptions = [...shelf.values()].reduce((sum, row) => sum + row.uncounted, 0);
   // The value is summed over the rows that have a cost, and the report says how much of the shelf it had
   // to leave out. A product with no cost counted as zero is a smaller total that reads as the catalogue.
-  const stock = stockValue(tracked);
+  // القيمة بتتجمع على اللي **اتعدّ** مش على اللي اتعدّ بالكامل: منتج فيه خيار محدش عدّه لسه له قطع
+  // معدودة بتتسعّر. `tracked` (المعدود بالكامل) كانت بتشيله، فالقيمة تطلع `null` على رف فيه ٤ قطع
+  // بتكلفة معروفة — نفس غلط «٠ قطعة» بس على شاشة الفلوس.
+  const stock = stockValue(countedRows.map((row) => ({ value: row.value, missingCost: row.missingCost, total: row.counted })));
   const value = stock.value;
-  const missingCost = tracked.filter((row) => row.missingCost).length;
+  const missingCost = countedRows.filter((row) => row.missingCost).length;
   const missingCostPieces = stock.missingPieces;
 
   if (url.searchParams.get("format") === "csv") {
