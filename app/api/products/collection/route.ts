@@ -7,6 +7,7 @@ import { humanWriteError } from "@/lib/ui/error-text";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "../../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,15 @@ export async function POST(request: Request) {
   });
 
   const read = await liveRows(
-    () => sb.from("store_products").select("id,collection,deleted_at").eq("id", productId).is("deleted_at", null).maybeSingle(),
-    () => sb.from("store_products").select("id,collection").eq("id", productId).maybeSingle(),
+    () => sb.from("store_products").select("id,collection,deleted_at,workspace_id").eq("id", productId).is("deleted_at", null).maybeSingle(),
+    () => sb.from("store_products").select("id,collection,workspace_id").eq("id", productId).maybeSingle(),
   );
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(read.error) }, { status: 400 });
   if (!read.data) return NextResponse.json({ ok: false, code: "not_found", message: "المنتج مش موجود أو مش من حقك تعدله." }, { status: 404 });
+  // التسمية تعديل: عضو مشاهدة بيقرا المنتجات ومايسمّيهاش. الحارس قبل الكتابة، مش بعدها.
+  const caller = await callerOf(request);
+  if (!caller.ok) return caller.response;
+  if (!canEditWorkspace(caller.caller, (read.data as { workspace_id?: string | null }).workspace_id ?? null)) return forbiddenEdit();
   if ((read.data as { deleted_at?: string | null }).deleted_at) {
     return NextResponse.json({ ok: false, code: "product_deleted", message: "المنتج ده ممسوح — مش بيتعدّل. رجّعه من «الممسوح» الأول." }, { status: 409 });
   }

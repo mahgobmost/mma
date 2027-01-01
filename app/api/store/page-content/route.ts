@@ -13,6 +13,7 @@ import { isValidMetaPixel, isValidTikTokPixel } from "../../../../lib/store/pixe
 import { readSections } from "../../../../lib/store/page-sections";
 import { policyMismatch } from "../../../../lib/store/policy-diff";
 import { humanError } from "@/lib/ui/error-text";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "../../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ type Body = {
   sections?: unknown;
 };
 
-type PageRow = { id: string; body?: { slug?: string; pages?: Record<string, unknown>; options?: Record<string, unknown>; policies?: Record<string, unknown>; [key: string]: unknown } | null };
+type PageRow = { id: string; workspace_id?: string | null; body?: { slug?: string; pages?: Record<string, unknown>; options?: Record<string, unknown>; policies?: Record<string, unknown>; [key: string]: unknown } | null };
 
 const LIMIT = 4000;
 
@@ -129,10 +130,14 @@ export async function POST(request: Request) {
   const brandName = typeof body.brandName === "string" ? body.brandName.trim().slice(0, 60) : null;
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-  const read = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
+  const read = await sb.from("landing_pages").select("id,body,workspace_id").eq("id", pageId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
+  // كلام المتجر وسياساته تعديل: عضو مشاهدة بيقرا الصفحة ومايكتبهاش.
+  const caller = await callerOf(request);
+  if (!caller.ok) return caller.response;
+  if (!canEditWorkspace(caller.caller, row.workspace_id ?? null)) return forbiddenEdit();
 
   const before = row.body ?? {};
   const nextPages: Record<string, string> = { ...((before.pages ?? {}) as Record<string, string>), ...pages };

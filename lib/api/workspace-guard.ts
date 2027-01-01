@@ -46,6 +46,19 @@ export async function callerOf(request: Request): Promise<{ ok: true; caller: Ca
   return { ok: true, caller: { userId: who.data.user.id, workspaceIds, editorWorkspaceIds } };
 }
 
+/**
+ * الكتابة مش عضوية.
+ *
+ * الراوتات دي كانت بتسأل «إنت عضو؟» وبس، وعضو مشاهدة بيقرا المتجر ومايعدّلش فيه — فكان بيغيّر سعر أو
+ * يقفل المتجر أو يمسح إضافة، وده خرق فلوس مش بند صلاحيات. القاعدة هنا مرة واحدة: `owner` أو `editor`.
+ */
+export function editorOf(memberships: Array<{ workspaceId: string; role: string }>, workspaceId: string | null | undefined): boolean {
+  const wanted = String(workspaceId ?? "").trim();
+  if (!wanted) return false;
+  const found = memberships.find((row) => row.workspaceId === wanted);
+  return found?.role === "owner" || found?.role === "editor";
+}
+
 /** 403 for a write in a workspace where the caller is only a viewer — a different fact from «not yours». */
 export function forbiddenEdit(): NextResponse {
   return NextResponse.json(

@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { runPlugin, type PluginRow } from "../../../lib/plugins/run";
 import { humanError, humanWriteError } from "../../../lib/ui/error-text";
+import { callerOf, canEditWorkspace, editorOf, forbiddenEdit } from "../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -99,15 +100,18 @@ export async function POST(request: Request) {
   if (who.error || !who.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
   const memberships = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
   if (memberships.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: humanWriteError(memberships.error, "مقدرناش نتأكد من مساحة العمل — جرّب تاني.") }, { status: 400 });
+  const memberList = ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+    workspaceId: String(row.workspace_id ?? ""),
+    role: String(row.role ?? ""),
+  }));
   const resolved = resolveWorkspace({
     explicit: request.headers.get("x-workspace-id") ?? body.workspaceId ?? null,
     cookie: cookieWorkspace(request.headers.get("cookie")),
-    memberships: ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
-      workspaceId: String(row.workspace_id ?? ""),
-      role: String(row.role ?? ""),
-    })),
+    memberships: memberList,
   });
   if (!resolved.ok) return NextResponse.json({ ok: false, code: "no_workspace", message: resolved.message }, { status: resolved.status });
+  // إضافة بلاوة على متجر مش بتاعها: العضوية للقراية، والكتابة لأصحاب الصلاحية.
+  if (!editorOf(memberList, resolved.workspaceId)) return NextResponse.json({ ok: false, code: "workspace_read_only", message: "مش من حقك تعدّل في المساحة دي — تحتاج صلاحية تعديل (مالك أو محرّر)." }, { status: 403 });
   const space = await sb.from("workspaces").select("id,organization_id").eq("id", resolved.workspaceId).maybeSingle();
   if (space.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: humanWriteError(space.error, "مقدرناش نقرا مساحة العمل.") }, { status: 400 });
   const ws = space.data as { id: string; organization_id: string | null } | null;
@@ -146,6 +150,25 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true, id: insert.data.id, enabled: false });
 }
 
+/**
+ * إضافة بترجع لمساحة واحدة، والدور بيتحقق قبل الكتابة.
+ *
+ * PATCH وDELETE بياخدوا معرّف الإضافة وبس، فالحارس لازم يقرا صف الإضافة نفسه — وإلا أي حد عنده المعرّف
+ * (أو عضو مشاهدة في نفس المتجر) بيقفل إضافة أو يشيلها.
+ */
+async function editorOfPlugin(request: Request, pluginId: string): Promise<{ ok: true } | { ok: false; response: NextResponse }> {
+  const caller = await callerOf(request);
+  if (!caller.ok) return { ok: false, response: caller.response };
+  const read = await client(bearer(request)).from("plugins").select("workspace_id").eq("id", pluginId).maybeSingle();
+  if (read.error) {
+    return { ok: false, response: NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(read.error, "مقدرناش نقرا الإضافة — جرّب تاني.") }, { status: 400 }) };
+  }
+  const workspaceId = (read.data as { workspace_id?: string | null } | null)?.workspace_id ?? null;
+  if (!workspaceId) return { ok: false, response: NextResponse.json({ ok: false, code: "plugin_not_found", message: "الإضافة مش موجودة." }, { status: 404 }) };
+  if (!canEditWorkspace(caller.caller, workspaceId)) return { ok: false, response: forbiddenEdit() };
+  return { ok: true };
+}
+
 export async function PATCH(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
@@ -157,6 +180,9 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
   if (!body.id || typeof body.enabled !== "boolean") return NextResponse.json({ ok: false, code: "missing_fields" }, { status: 400 });
+  // تشغيل/إيقاف إضافة بيغيّر سلوك المتجر: بنقرا مساحتها الأول ونتأكد من الدور.
+  const owner = await editorOfPlugin(request, body.id);
+  if (!owner.ok) return owner.response;
   const upd = await client(token)
     .from("plugins")
     .update({ enabled: body.enabled, updated_at: new Date().toISOString() })
@@ -191,6 +217,8 @@ export async function DELETE(request: Request) {
   const id = String(body.id ?? "").trim();
   if (!id) return NextResponse.json({ ok: false, code: "missing_id", message: "مفيش إضافة محددة." }, { status: 400 });
 
+  const owner = await editorOfPlugin(request, id);
+  if (!owner.ok) return owner.response;
   const sb = client(token);
   const marked = await sb
     .from("plugins")

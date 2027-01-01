@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "@/lib/config";
 import { resolveWorkspace } from "@/lib/api/workspace-choice";
 import { parseMenu } from "@/lib/storefront/menu";
+import { editorOf } from "../../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function POST(request: Request) {
   if (!row) return fail(404, "page_not_found", "المتجر مش موجود أو مش من حقك.");
   const resolved = resolveWorkspace({ explicit: row.workspace_id, memberships });
   if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
+  // قائمة المتجر تعديل مش عضوية: عضو مشاهدة بيقرا المتجر ومايغيّرش فيه.
+  if (!editorOf(memberships, resolved.workspaceId)) return fail(403, "workspace_read_only", "مش من حقك تعدّل في المساحة دي — تحتاج صلاحية تعديل (مالك أو محرّر).");
 
   // الحقل اللي اتبعت هو اللي بيتكتب أو بيتشال. مفتاح مش في الطلب مايتلمسش — القاعدة اللي حارس
   // `a-write-never-deletes-what-it-does-not-own` بيحرسها.

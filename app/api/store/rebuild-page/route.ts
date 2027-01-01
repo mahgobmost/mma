@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanError } from "@/lib/ui/error-text";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "../../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,10 @@ export async function POST(request: Request) {
   if (read.error) return NextResponse.json({ ok: false, message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, message: "الصفحة مش موجودة أو مش من حقك." }, { status: 404 });
+  // إعادة البناء بتكتب جسم الصفحة كله: عضو مشاهدة مايعملهاش.
+  const caller = await callerOf(request);
+  if (!caller.ok) return caller.response;
+  if (!canEditWorkspace(caller.caller, row.workspace_id)) return forbiddenEdit();
 
   const before = row.body ?? {};
   const beforeLength = JSON.stringify(before).length;

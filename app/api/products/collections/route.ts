@@ -1,4 +1,5 @@
 // Renaming or emptying a collection.
+import { editorOf } from "../../../../lib/api/workspace-guard";
 //
 // A collection is one label on each product row, not a table of its own, so «rename» is a write to
 // every product that carries the old name. The route does exactly that and then reads the rows back:
@@ -57,16 +58,19 @@ export async function POST(request: Request) {
   if (who.error || !who.data.user) return fail(401, "محتاج تسجيل دخول.");
   const memberships = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);
   if (memberships.error) return fail(500, "مقدرناش نتأكد من مساحة العمل — جرّب تاني.");
+  const memberList = ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
+    workspaceId: String(row.workspace_id ?? ""),
+    role: String(row.role ?? ""),
+  }));
   const resolved = resolveWorkspace({
     explicit: request.headers.get("x-workspace-id") ?? (body as { workspaceId?: string }).workspaceId ?? null,
     cookie: cookieWorkspace(request.headers.get("cookie")),
-    memberships: ((memberships.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>).map((row) => ({
-      workspaceId: String(row.workspace_id ?? ""),
-      role: String(row.role ?? ""),
-    })),
+    memberships: memberList,
   });
   if (!resolved.ok) return fail(resolved.status, resolved.message);
   const workspaceId = resolved.workspaceId;
+  // إعادة تسمية مجموعة بتغيّر كتالوج المتجر: عضو مشاهدة مايعملهاش.
+  if (!editorOf(memberList, workspaceId)) return fail(403, "مش من حقك تعدّل في المساحة دي — تحتاج صلاحية تعديل (مالك أو محرّر).");
 
   const before = await liveRows(
     () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null),
