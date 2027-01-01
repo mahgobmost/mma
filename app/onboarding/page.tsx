@@ -158,6 +158,10 @@ function OnboardingPage() {
     void load();
   }, [load]);
 
+  // مخرج من تشغيلة موقوفة مش إنجاز، والجملة بتقول كده بدل ما تعدّ الصفوف.
+  const outputsDetail =
+    state.runs > 0 ? `${state.outputs} مخرج مرحلـة` : state.outputs > 0 ? "فيه مخرج من تشغيلة موقوفة — التشغيلة لسه ماخلصتش" : "مفيش مخرجات لسه";
+
   const steps = useMemo<Step[]>(() => {
     const q = state.projectId ? `?id=${state.projectId}` : "";
     return [
@@ -173,11 +177,13 @@ function OnboardingPage() {
         detail: state.runs > 0 ? `${state.runs} تشغيلة كاملة` : "لسه ماتشغّلش لتشغيلة كاملة",
         href: `/plan${q}`,
       },
+      // الخطوة بتقفل على **نتيجة ناجحة** مش على صف موجود: مخرج من تشغيلة موقوفة كان بيقفل الخطوة وهي
+      // واقفة في نصها، والتاجر يقرا «خلص» على شغل ماخلصش.
       {
         key: "outputs",
         title: "المخرجات",
-        done: state.outputs > 0,
-        detail: state.outputs > 0 ? `${state.outputs} مخرج مرحلـة` : state.runs > 0 ? "فيه تشغيلة من غير مخرج لسه" : "مفيش مخرجات لسه",
+        done: state.outputs > 0 && state.runs > 0,
+        detail: outputsDetail,
         href: `/outputs/${q}`,
       },
     ];

@@ -1,0 +1,39 @@
+// «الكوتة خلصت في النص» كانت بتتقال على أي تشغيلة موقوفة، والوقفة الحقيقية كانت حقول ناقصة. السبب واحد
+// ومصدره واحد، وممنوع تخمين كوتة.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { pauseReason } from "./pause-reason";
+
+describe("سبب الوقفة", () => {
+  it("حقول ناقصة بتتقال بأسمائها", () => {
+    const reason = pauseReason({ status: "paused_approval", flaggedStageNo: 1, flaggedMissing: ["محتاج البلد والمنتج"], flaggedHasOutput: true });
+    expect(reason.kind).toBe("needs_input");
+    expect(reason.text).toContain("البلد");
+    expect(reason.text).not.toContain("الكوتة");
+  });
+
+  it("والكوتة بتتقال بس لما المرحلة مالهاش مخرج", () => {
+    const reason = pauseReason({ status: "paused_approval", flaggedStageNo: 2, flaggedMissing: null, flaggedHasOutput: false });
+    expect(reason.kind).toBe("quota");
+  });
+
+  it("ولو السبب مش معروف، بتقول موقوفة وتسمّي المرحلة من غير كوتة", () => {
+    const reason = pauseReason({ status: "paused_approval", flaggedStageNo: 3, flaggedMissing: null, flaggedHasOutput: true });
+    expect(reason.kind).toBe("unknown");
+    expect(reason.text).not.toContain("الكوتة");
+    expect(reason.text).toContain("3");
+  });
+
+  it("و/outputs بيقرا السبب من الدالة، مش من نص ثابت", () => {
+    const ui = readFileSync(join(process.cwd(), "components/outputs/run-outputs.tsx"), "utf8");
+    expect(ui).toContain("pauseReason(");
+    expect(ui).not.toContain("الكوتة خلصت في النص — الاستئناف");
+  });
+
+  it("وعدّاد «خلصت» بيعدّ اللي عدّى، والفشل بيتقال لوحده", () => {
+    const ui = readFileSync(join(process.cwd(), "components/outputs/run-outputs.tsx"), "utf8");
+    expect(ui).toContain('stage.status === "done"');
+    expect(ui).toContain("وقفت");
+  });
+});

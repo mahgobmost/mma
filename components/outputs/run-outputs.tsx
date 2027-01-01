@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { AGENT_CATALOG } from "@/lib/agents/catalog";
 import { humanError } from "@/lib/ui/error-text";
 import { toArabicDigits } from "@/lib/text/digits";
+import { pauseReason } from "@/lib/runs/pause-reason";
 
 type RunRow = { id: string; status: string; created_at: string | null };
 type StageRow = { id: string; stage_no: number; agent_key: string; status: string; score: number | null };
@@ -161,6 +162,16 @@ export function RunOutputs({ projectId }: { projectId: string }) {
 
   const done = stages.filter((stage) => stage.status === "done").length;
   const withOutput = stages.filter((stage) => outputs.has(stage.id)).length;
+  // «خلصت» = عدّت. صف مخرج على مرحلة فشلت مش إنجاز، والملخص كان بيقول «1 ليها مخرج» والمرحلة معروضة «فشلت».
+  const failed = stages.filter((stage) => stage.status === "flagged" || stage.status === "rejected").length;
+  const flagged = stages.find((stage) => stage.status === "flagged");
+  const reason = pauseReason({
+    status: current?.status ?? null,
+    flaggedStageNo: flagged?.stage_no ?? null,
+    flaggedMissing: flagged ? outputs.get(flagged.id)?.missing ?? null : null,
+    flaggedHasOutput: flagged ? outputs.has(flagged.id) : undefined,
+    // الكوتة مش بتتخمين: بتتقال بس لما المرحلة اللي وقفت مالهاش مخرج خالص (النداء مارجعش).
+  });
 
   if (state === "loading") {
     return (
@@ -201,7 +212,11 @@ export function RunOutputs({ projectId }: { projectId: string }) {
   return (
     <Card
       title="مخرجات المراحل"
-      description={`${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`}
+      description={
+        failed > 0
+          ? `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(failed))} وقفت، و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
+          : `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
+      }
     >
       <div style={{ display: "grid", gap: 12 }}>
         {runs.length > 1 ? (
@@ -224,7 +239,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
         {current && current.status !== "done" ? (
           <Banner tone={current.status === "paused_approval" ? "warning" : "error"} title={current.status === "paused_approval" ? "التشغيلة موقوفة" : "التشغيلة ماخلصتش"}>
             {current.status === "paused_approval"
-              ? "الكوتة خلصت في النص — الاستئناف بيكمّل من المرحلة اللي وقفت عندها، مش من الأول."
+              ? reason.text
               : "التشغيلة وقفت قبل آخر مرحلة. المراحل اللي فشلت تحت، وسببها مكتوب جنبها."}
           </Banner>
         ) : null}
