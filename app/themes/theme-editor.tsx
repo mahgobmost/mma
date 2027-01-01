@@ -24,6 +24,11 @@ import { FONT_FAMILIES, IDENTITY_FIELDS, identityOverrides, readableInk } from "
 import { ErrorLine } from "@/components/ui/kit";
 import { ratioText } from "@/lib/ui/ratio";
 import { toArabicDigits } from "@/lib/text/digits";
+import { storePopup } from "@/lib/store/offer-popup";
+import { OfferPopupPreview } from "@/components/store/offer-popup-preview";
+
+/** اسم مجموعة بوب-أب الخصم في المخطط — المعاينة بتظهر جواها. */
+const POPUP_GROUP = "بوب-أب الخصم";
 
 type Field = {
   name: string; _key: string; type: "color" | "number" | "select" | "string" | "boolean";
@@ -295,8 +300,17 @@ export default function ThemeEditor(p: Props) {
               <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{fields.length} حقل {isOpen ? "▲" : "▼"}</span>
             </button>
             {isOpen ? (
-              <div style={{ padding: "2px 14px 14px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>
-                {fields.map((f) => <div key={f._key}>{control(f)}</div>)}
+              <div style={{ padding: "2px 14px 14px", display: "grid", gap: 12 }}>
+                {/* معاينة حية لبوب-أب الخصم: الشكل والموضع والحركة اللي التاجر لسه مختارهم، قبل الحفظ. */}
+                {group === POPUP_GROUP ? (
+                  <OfferPopupPreview
+                    popup={storePopup(p.value.overrides as Parameters<typeof storePopup>[0])}
+                    theme={resolved.theme as unknown as Parameters<typeof OfferPopupPreview>[0]["theme"]}
+                  />
+                ) : null}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>
+                  {fields.map((f) => <div key={f._key}>{control(f)}</div>)}
+                </div>
               </div>
             ) : null}
           </section>

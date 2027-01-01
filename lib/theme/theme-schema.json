@@ -5071,6 +5071,202 @@
     "_css_var": "",
     "_selector": "",
     "_exists_today": true
+   },
+   {
+    "name": "popup_style",
+    "_key": "popup.style",
+    "type": "select",
+    "description": "شكل البوب-أب: كارت في النص · شريط سفلي · درج جانبي · ملء الشاشة · كارت في الركن",
+    "default": "card",
+    "options": [
+     {
+      "label": "كارت في النص",
+      "value": "card"
+     },
+     {
+      "label": "شريط سفلي",
+      "value": "bar"
+     },
+     {
+      "label": "درج جانبي",
+      "value": "drawer"
+     },
+     {
+      "label": "ملء الشاشة بصورة",
+      "value": "fullscreen"
+     },
+     {
+      "label": "كارت صغير في الركن",
+      "value": "corner"
+     }
+    ],
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_place",
+    "_key": "popup.place",
+    "type": "select",
+    "description": "موضع الكارت: النص · فوق · تحت · شمال · يمين · الركن (الشريط والدرج والملء شكلهم بيحدد مكانهم)",
+    "default": "center",
+    "options": [
+     {
+      "label": "في النص",
+      "value": "center"
+     },
+     {
+      "label": "فوق",
+      "value": "top"
+     },
+     {
+      "label": "تحت",
+      "value": "bottom"
+     },
+     {
+      "label": "شمال",
+      "value": "left"
+     },
+     {
+      "label": "يمين",
+      "value": "right"
+     },
+     {
+      "label": "الركن",
+      "value": "corner"
+     }
+    ],
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_motion",
+    "_key": "popup.motion",
+    "type": "select",
+    "description": "حركة الدخول",
+    "default": "fade",
+    "options": [
+     {
+      "label": "ظهور هادي",
+      "value": "fade"
+     },
+     {
+      "label": "دخول من تحت",
+      "value": "slide"
+     },
+     {
+      "label": "تكبير من النص",
+      "value": "scale"
+     }
+    ],
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_motion_ms",
+    "_key": "popup.motionMs",
+    "type": "number",
+    "description": "مدة الحركة بالمللي ثانية",
+    "default": 240,
+    "min": 120,
+    "max": 800,
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_button_text",
+    "_key": "popup.buttonText",
+    "type": "text",
+    "description": "نص الزرار. فاضي = «استخدم الكود»",
+    "default": "",
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_button_color",
+    "_key": "popup.buttonColor",
+    "type": "text",
+    "description": "لون الزرار (كود لون زي #C2185B). فاضي = لون الأكسنت بتاع الثيم",
+    "default": "",
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_pages",
+    "_key": "popup.pages",
+    "type": "select",
+    "description": "الصفحات اللي يظهر فيها",
+    "default": "all",
+    "options": [
+     {
+      "label": "كل الصفحات",
+      "value": "all"
+     },
+     {
+      "label": "الرئيسية",
+      "value": "home"
+     },
+     {
+      "label": "صفحة المنتج",
+      "value": "product"
+     },
+     {
+      "label": "السلة",
+      "value": "cart"
+     }
+    ],
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_repeat_hours",
+    "_key": "popup.repeatHours",
+    "type": "number",
+    "description": "يتعرض تاني كل كام ساعة. صفر = مرة واحدة في الجلسة",
+    "default": 0,
+    "min": 0,
+    "max": 168,
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_auto_close",
+    "_key": "popup.autoClose",
+    "type": "number",
+    "description": "يقفل لوحده بعد كام ثانية. صفر = مايقفلش لوحده",
+    "default": 0,
+    "min": 0,
+    "max": 60,
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_enabled",
+    "_key": "popup.enabled",
+    "type": "boolean",
+    "description": "البوب-أب شغّال",
+    "default": true,
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
    }
   ]
  },

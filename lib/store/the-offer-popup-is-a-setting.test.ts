@@ -58,7 +58,8 @@ describe("بوب-أب الخصم", () => {
 
   it("الكود بلون الأكسنت، وزرار النسخ بيتحوّل", () => {
     expect(card).toContain("color: theme.accent");
-    expect(card).toContain('copied ? "اتنسخ ✓" : "انسخ"');
+    // نص الزرار بقى من اللوحة («نص الزرار»)، والنسخ بيفضل وظيفته: بيتحوّل «اتنسخ ✓» بعد النسخ.
+    expect(card).toContain('copied ? "اتنسخ ✓" : popupButtonLabel(popup)');
     expect(card).toContain("minHeight: 44");
   });
 
