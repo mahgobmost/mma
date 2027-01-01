@@ -148,7 +148,11 @@ function OrdersDesk() {
         p_from: parseDayInput(filters.from),
         p_to: parseDayInput(filters.to),
         // المؤرشف مش «تاب فاضي»: نفس الدالة، بنفس المساحة، وشرط `archived_at is not null`.
-        p_archived: tab === "archived",
+        //
+        // البارامتر بيتبعت **بس** على تاب المؤرشف: الميغريشن (`0198`) بيوصل بقاعدة البيانات في وقت
+        // غير وقت النشرة، والدالة اللي لسه ماتحدّثتش بترفض أي بارامتر مش عارفه — ولو بعتناه دايمًا
+        // كانت القايمة كلها هتقع لحد ما الميغريشن يوصل. الباقي بيسأل بالافتراضي (`false`).
+        ...(tab === "archived" ? { p_archived: true } : {}),
       });
       if (readError) {
         setError(humanError(readError));

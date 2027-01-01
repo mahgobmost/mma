@@ -20,7 +20,9 @@ describe("المؤرشف بيتشاف تاني", () => {
   it("الشاشة بتطلب المؤرشف من نفس الدالة على نفس المساحة", () => {
     const page = readFileSync(join(root, "app/orders/page.tsx"), "utf8");
     expect(page).toContain('rpc("orders_page"');
-    expect(page).toContain('p_archived: tab === "archived"');
+    expect(page).toContain('...(tab === "archived" ? { p_archived: true } : {})');
+    // البارامتر مابيتبعتش على التابات التانية: الدالة القديمة بترفض أي بارامتر مش عارفاه.
+    expect(page).not.toContain("p_archived: false");
   });
 
   it("الميغريشن بيفتح المؤرشف بشرط واحد على archived_at", () => {
