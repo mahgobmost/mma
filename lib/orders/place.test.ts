@@ -21,6 +21,20 @@ describe("what a failed placement says", () => {
     expect(failure?.log).toContain("order_place_missing");
   });
 
+  // 0307: الـtrigger مؤجّل، فالإجمالي الغلط بيترفض عند الـcommit وبيرجع `P0001` باسم الرسالة —
+  // من غير المعالجة دي العميل بيشوف «السيستم مش قادر» ومحدش يعرف إن السبب حساب مش شبكة.
+  it("says the total did not match the order's own parts", () => {
+    const failure = placeFailure({
+      data: null,
+      error: { code: "P0001", message: "order_total_not_components: الإجمالي 700 مش مساوي السطور 650 + شحن 0 + رسوم 0 − خصم 0 = 650" },
+    });
+    expect(failure?.code).toBe("order_total_mismatch");
+    expect(failure?.status).toBe(422);
+    expect(failure?.message).toContain("الإجمالي مش مطابق");
+    expect(failure?.message).not.toContain("جرّب تاني");
+    expect(failure?.log).toContain("order_total_not_components");
+  });
+
   it("says it is a limit when it is a limit", () => {
     const failure = placeFailure({ data: { ok: false, code: "too_many_orders", scope: "phone", count: 6 }, error: null });
     expect(failure?.status).toBe(429);
