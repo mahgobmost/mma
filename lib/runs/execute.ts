@@ -13,7 +13,7 @@ import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { issueSpendPermit } from "../ai/spend";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
-import { extractJson, lenientJson } from "./json";
+import { extractJson, lenientJson, repairTruncatedJson } from "./json";
 import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
 import { brainLine } from "./brain-text";
@@ -941,7 +941,8 @@ export async function executeStage(
     return { status: "failed", reason: "model_error", error: message, tokensIn: 0, tokensOut: 0, calls };
   }
 
-  let parsed = extractJson(text) ?? lenientJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  // رد اتقطع في نصه بيتقفل ويتحفظ بدل ما يضيع: `repairTruncatedJson` بتكمّل الأقواس الناقصة.
+  let parsed = extractJson(text) ?? lenientJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(text);
   // Which skills this stage loaded is a fact the code owns: the same list goes into the prompt and
   // into the log. It is filled the moment the object exists — before any check reads it — because a
   // stage was refused for skills_not_declared on every attempt while the load was known exactly.
@@ -996,7 +997,7 @@ export async function executeStage(
       tokensOut += second.tokensOut;
       calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
       text = second.text;
-      parsed = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)), input);
+      parsed = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(second.text), input);
       errors = [];
       if (parsed === null) {
         errors = ["unparseable"];
@@ -1125,7 +1126,7 @@ export async function executeStage(
       tokensOut += third.tokensOut;
       calls.push({ kind: "repair", round: 3, model: third.provider ?? null, promptTokens: tokenOrNull(third.tokensIn), completionTokens: tokenOrNull(third.tokensOut), durationMs: Date.now() - lastStart, outcome: "ok", errorText: null });
       text = third.text;
-      parsed = withLoadedSkills(extractJson(third.text) ?? lenientJson(third.text.slice(third.text.indexOf("{"), third.text.lastIndexOf("}") + 1)), input);
+      parsed = withLoadedSkills(extractJson(third.text) ?? lenientJson(third.text.slice(third.text.indexOf("{"), third.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(third.text), input);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       calls.push({ kind: "repair", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - lastStart, outcome: "http_error", errorText: message.slice(0, 500) });
@@ -1136,7 +1137,7 @@ export async function executeStage(
     // «المخرج مش JSON» مش تشخيص: بعد تلات محاولات، اللي بيفيد إننا نشوف الموديل رجّع إيه. أول ٢٠٠ حرف
     // من الرد بيمشي مع الرسالة، و`stage-labels` بتعرضها للمستخدم بدل الجملة العامة.
     const head = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-    return { status: "failed", reason: "unparseable", error: `unparseable: بعد ٣ محاولات، أول ٢٠٠ حرف من رد الموديل: «${head}»`, tokensIn, tokensOut, calls };
+    return { status: "failed", reason: "unparseable", error: `unparseable: بعد ٣ محاولات، أول ٢٠٠ حرف من رد الموديل: «${head}» · الطول ${String(text ?? "").length} · آخر سبب: ${calls.length ? String(calls[calls.length - 1]?.errorText ?? "").slice(0, 120) : "مفيش"}`, tokensIn, tokensOut, calls };
   }
   if (errors.length > 0) {
     return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut, calls };

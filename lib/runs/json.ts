@@ -70,3 +70,42 @@ export function lenientJson(slice: string): unknown | null {
     return null;
   }
 }
+
+/**
+ * رد اتقطع في نصه.
+ *
+ * موديل بيرجع كائن JSON طويل بيتقطع عند سقف التوكِنات، فيبقى «مش JSON صالح» وكل الشغل اللي فيه يضيع —
+ * وده اللي كان بيوقف مرحلة التموضع بعد تلات محاولات. الحل مش محاولة رابعة بنفس الطلب: بنقفل الكائن
+ * اللي اتكتب فعلًا (نشيل آخر عنصر ناقص ونقفل الأقواس) ونسيب الباقي يتحفظ.
+ */
+export function repairTruncatedJson(text: string): unknown | null {
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  const open: string[] = [];
+  let inString = false;
+  let escaped = false;
+  // آخر مكان قيمته اكتملت، والمكدس ساعتها — عشان نقفل من نقطة صحيحة مش من آخر فاصلة.
+  let goodIndex = -1;
+  let goodStack: string[] = [];
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") open.push(ch);
+    else if (ch === "}" || ch === "]") {
+      open.pop();
+      if (open.length === 0) return null;
+      goodIndex = i;
+      goodStack = [...open];
+    }
+  }
+  if (goodIndex === -1) return null;
+  const closers = [...goodStack].reverse().map((ch) => (ch === "{" ? "}" : "]")).join("");
+  const slice = text.slice(start, goodIndex + 1) + closers;
+  return lenientJson(slice);
+}

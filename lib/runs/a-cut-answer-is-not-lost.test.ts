@@ -1,0 +1,33 @@
+// مرحلة التموضع وقفت بـ`unparseable` تلات مرات، والرد كان كائن JSON طويل بيتقطع عند سقف التوكِنات — فكل
+// الشغل اللي فيه بيضيع. الرد المقطوع بيتقفل ويتحفظ بدل ما يترمي.
+import { describe, expect, it } from "vitest";
+import { repairTruncatedJson } from "./json";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+describe("الرد المقطوع", () => {
+  it("كائن اتقطع في نصه بيتقفل ويتقرا", () => {
+    const cut = '{"summary": "تم إعداد ثلاث خيارات للتموضع", "facts": [{"text": "اسم البراند بُن", "tag": "FACT"}]';
+    const parsed = repairTruncatedJson(cut) as { summary?: string; facts?: unknown[] };
+    expect(parsed?.summary).toContain("ثلاث خيارات");
+    expect(parsed?.facts).toHaveLength(1);
+  });
+
+  it("وعنصر جوه قايمة اتقطع: اللي اتكتب كامل بيفضل، والناقص بيتشال", () => {
+    const cut = '{"facts": [{"text": "أول"}, {"text": "تاني", "ta';
+    const parsed = repairTruncatedJson(cut) as { facts?: Array<{ text?: string }> };
+    expect(Array.isArray(parsed?.facts)).toBe(true);
+    expect(parsed?.facts?.[0]?.text).toBe("أول");
+  });
+
+  it("والكائن الكامل مش شغل الدالة دي", () => {
+    expect(repairTruncatedJson('{"a": 1}')).toBeNull();
+  });
+
+  it("والراوت بيستخدمها قبل ما يقول unparseable", () => {
+    const source = readFileSync(join(process.cwd(), "lib/runs/execute.ts"), "utf8");
+    expect(source).toContain("repairTruncatedJson(text)");
+    expect(source).toContain("repairTruncatedJson(second.text)");
+    expect(source).toContain("الطول");
+  });
+});
