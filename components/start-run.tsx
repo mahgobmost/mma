@@ -12,6 +12,7 @@ import { Button } from "./ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { runButtonState } from "@/lib/runs/button-state";
+import { stopLine } from "@/lib/runs/stop-line";
 
 export type StartRunState = { tone: "ok" | "error"; text: string } | null;
 
@@ -103,7 +104,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         body: JSON.stringify({ projectId, runId: continueRunId || undefined }),
         signal: AbortSignal.timeout(120_000),
       });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; runId?: string; count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number; code?: string; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; runId?: string; count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number; stoppedAtStage?: number; stagesDone?: number; code?: string; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
       // التشغيلة الشغالة هي نفسها اللي بنكمّلها، مش تشغيل تاني: السيرفر بيرجّع رقمها، والاستدعاء الجاي
       // بيكمّلها من المرحلة اللي بعدها بدل ما يترفض.
       if (body.code === "run_in_progress" && body.runId) {
@@ -120,7 +121,9 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
       // أي رد غير كده معناه إن الرن مش شغال خلاص: الاستدعاء الجاي بيبدأ/يكمّل من الصف المحفوظ.
       continueRunId = "";
       if (!res.ok || body.ok !== true) {
-        setNote({ tone: "error", text: body.message ?? "التشغيل مابدأش — جرّب تاني." });
+        // الرسالة والمرحلة ورقم التشغيل من الرد نفسه: «وقف» من غير مكان ولا رقم بتسيب اللي بيشوف
+        // الشاشة يدوّر — وده اللي كان بيخلي «بدأ» تكفي في نظر الشاشة.
+        setNote({ tone: "error", text: stopLine({ message: body.message, runId: body.runId, stoppedAtStage: body.stoppedAtStage, stagesPlanned: body.stagesPlanned, stagesDone: body.stagesDone }) });
         // البوابة بترجّع الحقول في نفس الرد: الشاشة بتعرضها فورًا بدل ما تحتاج تحديث.
         if (body.fields?.length) {
           setPaused((current) => ({

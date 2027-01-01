@@ -453,10 +453,13 @@ export async function POST(request: Request) {
   const brainSuggestions: BrainSuggestion[] = [];
   // «اتحفظت» ولا لأ — الرد بيقولها، والشاشة بتحذّر بدلها بدل ما الاقتراح يختفي في السكوت.
   let suggestionsSaved = true;
-  let failure: { agentKey: string; message: string } | null = null;
+  let failure: { agentKey: string; message: string; stageNo?: number } | null = null;
+  // آخر مرحلة اشتغل عليها الاستدعاء: الرد لما الرن يقف لازم يقول وقف فين، والرقم ده جوّه الحلقة.
+  let lastStageNo = 0;
 
   for (const [index, agentKey] of order.entries()) {
     const stageNo = index + 1;
+    lastStageNo = stageNo;
     if (index < point.startIndex) continue;
     const existingId = stageIdOf.get(stageNo) ?? "";
     // `finished_at` بيتمسح لما المرحلة ترجع شغالة: المرحلة اللي اتقفلت مع رنها (trigger 0291) وبعدين
@@ -711,7 +714,7 @@ export async function POST(request: Request) {
   if (failure) {
     await db.from("runs").update({ status: "failed" }).eq("id", runId).select("id").maybeSingle();
     return NextResponse.json(
-      { ok: false, code: "stage_failed", message: `التشغيل وقف عند ${failure.agentKey}: ${failure.message}`, runId, stages: done },
+      { ok: false, code: "stage_failed", message: `التشغيل وقف عند ${failure.agentKey}: ${failure.message}`, runId, stoppedAtStage: failure.stageNo ?? lastStageNo, stagesPlanned: order.length, stagesDone: done.length, stages: done },
       { status: 502 },
     );
   }

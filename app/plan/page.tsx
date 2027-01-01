@@ -18,6 +18,7 @@ import { StartRun } from "@/components/start-run";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { brainMap, staleAfterApproval } from "@/lib/plan/brain-fingerprint";
+import { approvePlan } from "@/lib/plan/approve";
 
 type SavedPlan = { id: string; status: string; goal: Partial<PlanGoal> | null; created_at: string; approved_at: string | null; plan?: { brain_map?: Record<string, string> } | null };
 
@@ -129,19 +130,8 @@ function PlanPage() {
       return;
     }
     const row = project.data as { workspace_id: string; organization_id: string | null };
-    // Approving supersedes the earlier approved plan: a project holds one approved plan at a time.
-    if (status === "approved") {
-      // Read back: a refused update answers with no rows and no error, and two approved plans on one
-      // project means the chain has two answers to «which plan is running».
-      const cleared = await sb.from("project_plans").update({ status: "draft" }).eq("project_id", projectId).eq("status", "approved").select("id");
-      if (cleared.error) {
-        setBusy(false);
-        setError(humanError(cleared.error));
-        return;
-      }
-    }
     const user = await sb.auth.getUser();
-    const insert = await sb.from("project_plans").insert({
+    const planRow = {
       workspace_id: row.workspace_id,
       organization_id: row.organization_id,
       project_id: projectId,
@@ -152,9 +142,39 @@ function PlanPage() {
       missing_knowledge: built.dependencies.missing_knowledge,
       approved_at: status === "approved" ? new Date().toISOString() : null,
       approved_by: status === "approved" ? user.data.user?.id ?? null : null,
+    };
     // `plan` لازم في الـselect: من غيره الصف الراجع من غير بصمة، والمقارنة بتعتبر كل حقل «اتغيّر».
-    }).select("id,status,goal,created_at,approved_at,plan").maybeSingle();
-    setBusy(false);
+    const columns = "id,status,goal,created_at,approved_at,plan";
+    // الاعتماد بيشيل الاعتماد القديم الأول (فيه فهرس بيسمح بواحد معتمد بس للمشروع)، والخطوة دي
+    // لوحدها كانت بتقدر تسيب المشروع بلا خطة معتمدة لما الكتابة الجديدة تترفض. الترتيب والترجيع
+    // في `approvePlan`: الكتابة تنجح، أو اللي كان معتمد يرجع معتمد.
+    if (status === "approved") {
+      const outcome = await approvePlan<SavedPlan>({
+        demotePrevious: async () => {
+          const cleared = await sb.from("project_plans").update({ status: "draft" }).eq("project_id", projectId).eq("status", "approved").select("id");
+          if (cleared.error) return { error: humanError(cleared.error) };
+          return { error: null, demoted: ((cleared.data ?? []) as { id: string }[]).map((item) => item.id) };
+        },
+        insert: async () => {
+          const inserted = await sb.from("project_plans").insert(planRow).select(columns).maybeSingle();
+          return { error: inserted.error ? humanWriteError(inserted.error) : null, row: (inserted.data as SavedPlan | null) ?? null };
+        },
+        restore: async (ids) => {
+          const back = await sb.from("project_plans").update({ status: "approved" }).in("id", ids).select("id");
+          if (back.error) return { error: humanError(back.error) };
+          if (!((back.data ?? []) as { id: string }[]).length) return { error: "مفيش صف رجع" };
+          return { error: null };
+        },
+      });
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+      setSaved(outcome.row);
+      setNote("الخطة معتمدة. السلسلة ماشية على الخطة دي.");
+      return;
+    }
+    const insert = await sb.from("project_plans").insert(planRow).select(columns).maybeSingle();
     if (insert.error) {
       setError(humanWriteError(insert.error));
       return;
@@ -163,16 +183,16 @@ function PlanPage() {
     // الشاشة تقول «الخطة معتمدة» و`project_plans` فاضية — والتشغيل بعدها بيرفض `no_approved_plan`.
     const savedRow = insert.data as SavedPlan | null;
     if (!savedRow?.id) {
-      setError("الاعتماد ماتسجّلش في القاعدة — مفيش صف رجع. جرّب تاني، ولو اتكرر قولنا الرقم ده.");
+      setError("الخطة ماتسجّلتش في القاعدة — مفيش صف رجع. جرّب تاني، ولو اتكرر قولنا الرقم ده.");
       return;
     }
     const confirmed = await sb.from("project_plans").select("id,status").eq("id", savedRow.id).maybeSingle();
     if (confirmed.error || !confirmed.data) {
-      setError("القاعدة مارجّعتش الخطة بعد الحفظ — الاعتماد ماتسجّلش. جرّب تاني.");
+      setError("القاعدة مارجّعتش الخطة بعد الحفظ — الخطة ماتسجّلتش. جرّب تاني.");
       return;
     }
     setSaved(savedRow);
-    setNote(status === "approved" ? "الخطة معتمدة. السلسلة ماشية على الخطة دي." : "الخطة محفوظة كمسودة.");
+    setNote("الخطة محفوظة كمسودة.");
     } catch (caught) {
       setError(humanWriteError(caught, "الخطة ماحفظتش — جرّب تاني."));
     } finally {
