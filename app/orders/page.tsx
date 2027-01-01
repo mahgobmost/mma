@@ -32,6 +32,7 @@ import {
   type Risk,
 } from "@/lib/orders/parity";
 import { sentence } from "@/lib/ui/messages";
+import { ordersCount } from "@/lib/text/arabic-count";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { CHECKING, useTeamRole } from "@/lib/auth/role";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
@@ -66,7 +67,9 @@ const PAGE_SIZE = 25;
 
 // The eleven order states the bulk menu offers, in the strip's own order.
 // What the tab row shows before anything is folded away.
-const PRIMARY_TABS = TABS.filter((item) => ["all", "status:new", "status:confirmed", "status:shipped", "status:delivered"].includes(item.id));
+// «المؤرشف» كان جوه قايمة «المزيد»: الأرشفة بتشيل الأوردر من الشغل اليومي ومحدش بيلاقي طريق يرجّعه،
+// فالأرشفة عمليًا بتبقى مسح. التاب بقى جنب التابات الأساسية.
+const PRIMARY_TABS = TABS.filter((item) => ["all", "status:new", "status:confirmed", "status:shipped", "status:delivered", "archived"].includes(item.id));
 const RISK_TABS = TABS.filter((item) => item.kind === "risk");
 const REST_TABS = TABS.filter((item) => !PRIMARY_TABS.includes(item) && item.kind !== "risk");
 
@@ -361,8 +364,24 @@ function OrdersDesk() {
           headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
           body: JSON.stringify({ orderId: id, status: next }),
         });
-        const json = (await res.json()) as { ok?: boolean; message?: string; code?: string };
-        if (json.ok) moved += 1;
+        const json = (await res.json()) as { ok?: boolean; message?: string; code?: string; to?: string; paymentStatus?: string | null };
+        if (json.ok) {
+          moved += 1;
+          // الصف بيتغيّر في القاعدة، والتاجر بيشوفه بعد ما `load()` تخلص — وده كان ٨ ثواني من «جديد»
+          // بعد الدوس، فبيدوس تاني وتالت. الحالة بتتكتب في الصف اللي على الشاشة من رد الراوت نفسه
+          // (`to`)، والقراية الكاملة بعدها بتأكّد.
+          setRows((current) =>
+            current.map((row) =>
+              row.id === id
+                ? {
+                    ...row,
+                    status: json.to ?? next,
+                    payment_status: json.paymentStatus === undefined ? row.payment_status : json.paymentStatus,
+                  }
+                : row,
+            ),
+          );
+        }
         // رسالة الراوت ممكن تكون كلام القاعدة الإنجليزي. اللي بيتكتب في الملاحظة جملة عربية،
         // والنص الخام بيروح للوج — قايمة رفض بالإنجليزي جنب أوردرات اتنقلت مش بتقول للتاجر حاجة.
         else refused.push(sentence(json.code, json.message));
@@ -1074,7 +1093,7 @@ function OrdersDesk() {
       <Confirm
         open={confirmArchive}
         title="أرشفة الأوردرات"
-        body={`هيتأرشف ${picked.size.toLocaleString("en-US")} أوردر: هيختفوا من القوايل والشغل اليومي، وتاريخهم بيفضل محفوظ.`}
+        body={`هيتأرشف ${ordersCount(picked.size)}: هيختفوا من القوايل والشغل اليومي، وتاريخهم بيفضل محفوظ.`}
         confirmLabel="أيوه، أرشف"
         tone="primary"
         busy={busy}
