@@ -4874,6 +4874,97 @@
     "_css_var": "",
     "_selector": ".st-ann",
     "_exists_today": true
+   },
+   {
+    "name": "popup_code",
+    "_key": "popup.code",
+    "type": "text",
+    "description": "كود الخصم اللي يظهر للعميل. فاضي = مفيش بوب-أب",
+    "default": "",
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "[data-offer-popup]",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_kind",
+    "_key": "popup.kind",
+    "type": "select",
+    "description": "نوع الخصم: نسبة أو مبلغ",
+    "default": "percent",
+    "options": [
+     {
+      "label": "نسبة %",
+      "value": "percent"
+     },
+     {
+      "label": "مبلغ",
+      "value": "amount"
+     }
+    ],
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_value",
+    "_key": "popup.value",
+    "type": "number",
+    "description": "قيمة الخصم",
+    "default": 10,
+    "min": 1,
+    "max": 100000,
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_title",
+    "_key": "popup.title",
+    "type": "text",
+    "description": "عنوان البوب-أب — سطر واحد",
+    "default": "",
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_line",
+    "_key": "popup.line",
+    "type": "text",
+    "description": "سطر فرعي واحد تحت العنوان",
+    "default": "",
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_image",
+    "_key": "popup.image",
+    "type": "text",
+    "description": "صورة اختيارية (لينك)",
+    "default": "",
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
+   },
+   {
+    "name": "popup_delay",
+    "_key": "popup.delay",
+    "type": "number",
+    "description": "يظهر بعد كام ثانية. صفر = أول ما تدخل",
+    "default": 0,
+    "min": 0,
+    "max": 60,
+    "group": "بوب-أب الخصم",
+    "_css_var": "",
+    "_selector": "",
+    "_exists_today": true
    }
   ]
  },

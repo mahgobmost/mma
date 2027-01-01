@@ -12,6 +12,8 @@ import { publicReader } from "../../../lib/landing/public-reader";
 import { storeCurrency, storeOptions, storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
 import { StoreIntro } from "../../../components/store/intro";
+import { OfferPopupCard } from "../../../components/store/offer-popup";
+import { popupHasOffer, storePopup } from "../../../lib/store/offer-popup";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
@@ -136,6 +138,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const groups = await collectionsFor(store.workspace_id);
   // الحركة والإنترو من نفس صف المتجر — قراية واحدة، ومش كل صفحة تفتكر تمرّرها.
   const motion = await storeMotion(slug);
+  const offerPopup = storePopup(storedOverrides as Parameters<typeof storePopup>[0]);
   // «شوف الكل» بيروح للكتالوج الكامل. كان بيرجّع للرئيسية لما مفيش مجموعة — يعني زرار بيقول «شوف
   // الكل» ومش بيعرض كل حاجة. الصفحة نفسها بتحمل المجموعات كفلتر.
   const viewAllHref = storePath(slug, "products");
@@ -191,6 +194,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <StorePixels pixels={await storePixels(slug)} />
       {/* الإنترو: صور المتجر اللي الهوم هيعرضها بعد لحظة، بتتحرك أول ما الصفحة تفتح. مرة واحدة في
           الجلسة، وبتتخطى بأي دوس، وبتقف خالص لو المستخدم طالب حركة أقل. */}
+      {/* بوب-أب الخصم: بيظهر بعد أول رسم، مرة في الجلسة، وبس لو فيه كود. */}
+      {popupHasOffer(offerPopup) ? (
+        <OfferPopupCard slug={slug} popup={offerPopup} theme={theme} currency={shopCurrencyCode} />
+      ) : null}
       {(motion.intro) ? (
         <StoreIntro
           slug={slug}
