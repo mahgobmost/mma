@@ -39,30 +39,11 @@ describe("التكلفة بعد النقل", () => {
     expect(sb.seen[0]).toContain("product_costs");
   });
 
-  it("لو اسم العمود `unit_cost` بجرّبه", async () => {
-    const first = reader(null, { message: "column cost does not exist" });
-    // الأول بيرفض، فالثاني بيرد.
-    const sb = {
-      seen: [] as string[],
-      from(table: string) {
-        return {
-          select(columns: string) {
-            sb.seen.push(columns);
-            const isSecond = sb.seen.length > 1;
-            const chain = {
-              eq: () => chain,
-              limit: () => chain,
-              range: () => chain,
-              then: (resolve: (v: unknown) => unknown) =>
-                Promise.resolve(isSecond ? { data: [{ product_id: "p1", variant_id: null, unit_cost: 95 }], error: null } : { data: null, error: { message: "no column" } }).then(resolve),
-            };
-            return chain;
-          },
-        };
-      },
-    };
-    expect((await costMap(first as never, "ws")).size).toBe(0);
+  it("والعمود اللي بيقروا اسمه `cost` بس — محاولة `unit_cost` كانت ٤٠٠ وبطّلت التكلفة كلها", async () => {
+    const sb = reader([{ product_id: "p1", variant_id: null, cost: 95 }]);
     expect((await costMap(sb as never, "ws")).get(costKey("p1"))).toBe(95);
+    expect(sb.seen.length).toBe(1);
+    expect(sb.seen[0]).toBe("product_costs:product_id,variant_id,cost");
   });
 
   it("الجدول لسه ماجاش = خريطة فاضية، والعمود القديم هو اللي بيجاوب", async () => {

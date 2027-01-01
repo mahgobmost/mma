@@ -6,6 +6,7 @@
 // violations found — a page that cannot be stored is a failure carrying its text, not a success.
 import { NextResponse } from "next/server";
 import { aiBinding } from "../../../../lib/ai/binding";
+import { asText } from "../../../../lib/brand-brain/value";
 import { priceConflict, priceNumber } from "../../../../lib/landing/price-conflict";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -103,7 +104,6 @@ async function handlePost(request: Request, trace: Trace) {
   }
 
   const brain = (brainRead.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>;
-  const asText = (v: unknown) => (typeof v === "string" ? v : v === null ? "" : JSON.stringify(v));
   const promiseRow = brain.find((b) => `${b.section_key}.${b.field_key}` === "messaging.core_message") ?? brain.find((b) => `${b.section_key}.${b.field_key}` === "offers.offers");
   const promise = asText(promiseRow?.value).trim();
   if (!promise) {

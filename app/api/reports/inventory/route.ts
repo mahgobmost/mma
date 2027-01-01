@@ -159,18 +159,26 @@ export async function GET(request: Request) {
     if (page === MAX_PAGES - 1) deletedWithStock.capped = true;
   }
 
+  // الخيارات بتتقرا **بالمنتج** مش بالمساحة: خيار قديم من غير `workspace_id` كان بيتشال من القراية،
+  // فالمنتج اللي ليه خيار متتبَّع (رصيد ٤) كان بيتحسب «٠ قطعة» و«مفيش أصناف متتبَّعة» — والتقرير
+  // يقول رقم غلط على شاشة فلوس. المنتج نفسه هو مصدر المساحة، زي الأوردر.
   const variants: Variant[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("store_variants")
-      .select("id,product_id,label,stock,cost")
-      .eq("workspace_id", workspaceId)
-      .order("position")
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) return fail(400, "variants_read_failed", read.error.message);
-    const batch = (read.data ?? []) as Variant[];
-    variants.push(...batch);
-    if (batch.length < PAGE) break;
+  const productIds = products.map((product) => product.id);
+  const CHUNK = 100;
+  for (let at = 0; at < productIds.length; at += CHUNK) {
+    const slice = productIds.slice(at, at + CHUNK);
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const read = await sb
+        .from("store_variants")
+        .select("id,product_id,label,stock,cost")
+        .in("product_id", slice)
+        .order("position")
+        .range(page * PAGE, page * PAGE + PAGE - 1);
+      if (read.error) return fail(400, "variants_read_failed", read.error.message);
+      const batch = (read.data ?? []) as Variant[];
+      variants.push(...batch);
+      if (batch.length < PAGE) break;
+    }
   }
 
   // A movement now names its product as well as its option, so a product with no options can move stock
@@ -249,10 +257,13 @@ export async function GET(request: Request) {
     bucket.moves += 1;
     reasons.set(reasonKey, bucket);
 
-    // The product the movement belongs to: its own column first, the option's product otherwise. A
-    // movement that names neither is counted under its own row rather than being dropped silently.
+    // The unit that moved is the option when the movement names one — `fill_stock_movement_product` fills
+    // `product_id` from `variant_id`, so a movement on an option carries both columns and reading the
+    // product first files the option's pieces under the product. `unitKey` reads the option first, and the
+    // product is only the unit when there is no option. The product row below is a roll-up of its units,
+    // so each movement is counted once.
     const variant = move.variant_id ? variantOf.get(move.variant_id) : undefined;
-    const productId = move.product_id ?? variant?.product_id ?? "";
+    const productId = variant?.product_id ?? move.product_id ?? "";
     const name = productId ? productOf.get(productId)?.name ?? "منتج مش موجود" : "حركة مش مربوطة بصنف";
     const row = byProduct.get(productId) ?? { key: productId || "unknown", label: name, inQty: 0, outQty: 0 };
     if (move.delta >= 0) row.inQty += move.delta;

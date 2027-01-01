@@ -4,7 +4,7 @@
 // من غير القراءة المزدوجة، أول ما الأعمدة القديمة تبطّل تتحدث، `/reports/inventory` و`/products/options`
 // هيقولوا «مفيش تكلفة» على كل صنف في نفس اليوم — رقم غلط على شاشة فلوس، مش شاشة فاضية.
 
-export type CostRow = { product_id?: string | null; variant_id?: string | null; cost?: unknown; unit_cost?: unknown };
+export type CostRow = { product_id?: string | null; variant_id?: string | null; cost?: unknown };
 
 type Answer = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 type Query = Answer & { eq?: (column: string, value: string) => Query; range?: (from: number, to: number) => Query; limit?: (n: number) => Query };
@@ -24,25 +24,23 @@ function asNumber(value: unknown): number | null {
 /**
  * كل تكلفة معروفة في المساحة، مرة واحدة.
  *
- * أسماء الأعمدة في `product_costs` ممكن تكون `cost` أو `unit_cost` حسب نسخة الميغريشن اللي وصلت —
- * فبنجرّب الاتنين، ولو الجدول نفسه لسه ماجاش بنرجّع خريطة فاضية (والعمود القديم هو اللي بيجاوب).
+ * عمود التكلفة في `product_costs` اسمه `cost` وخلاص (الأعمدة الحية: `id · workspace_id · product_id ·
+ * variant_id · cost · updated_at`). محاولة `unit_cost` كانت بترجع ٤٠٠ عمود مش موجود، والـ٤٠٠ كانت
+ * بتتقرا كأن الجدول نفسه لسه ماجاش — فالتكلفة كلها تختفي بدل ما تظهر.
  */
 export async function costMap(sb: Reader, workspaceId: string): Promise<Map<string, number>> {
   const map = new Map<string, number>();
   if (!workspaceId) return map;
-  for (const columns of ["product_id,variant_id,cost", "product_id,variant_id,unit_cost"]) {
-    let query = sb.from("product_costs").select(columns);
-    if (typeof query.eq === "function") query = query.eq("workspace_id", workspaceId);
-    if (typeof query.limit === "function") query = query.limit(5000);
-    const read = await query;
-    if (read.error) continue;
-    for (const row of (read.data ?? []) as CostRow[]) {
-      const productId = String(row.product_id ?? "");
-      const value = asNumber(row.cost ?? row.unit_cost);
-      if (!productId || value === null) continue;
-      map.set(costKey(productId, row.variant_id ? String(row.variant_id) : null), value);
-    }
-    return map;
+  let query = sb.from("product_costs").select("product_id,variant_id,cost");
+  if (typeof query.eq === "function") query = query.eq("workspace_id", workspaceId);
+  if (typeof query.limit === "function") query = query.limit(5000);
+  const read = await query;
+  if (read.error) return map;
+  for (const row of (read.data ?? []) as CostRow[]) {
+    const productId = String(row.product_id ?? "");
+    const value = asNumber(row.cost);
+    if (!productId || value === null) continue;
+    map.set(costKey(productId, row.variant_id ? String(row.variant_id) : null), value);
   }
   return map;
 }

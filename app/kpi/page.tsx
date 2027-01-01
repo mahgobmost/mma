@@ -6,7 +6,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { buildKpis, meetsTarget, type Kpi } from "@/lib/kpi/score";
 import { isOutputSection } from "@/lib/brand/coverage";
-import { completeness, type FieldRow } from "@/lib/brand-brain/rules";
+import { brainCoverage, coveragePart } from "@/lib/brand-brain/coverage";
 import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
@@ -68,38 +68,18 @@ function KpiPage() {
       filled = f.count ?? 0;
     }
     if (id) {
-      // The denominator is split: a page can fill an input, and only a stage can fill an output.
-      // The same definition /project uses: every field the catalogue defines, and a field counts as
-      // filled when its row is not tagged MISSING and its value is not empty. Two different
-      // completeness numbers for one word is what this replaces.
-      const [secRows, defRows, fieldRows] = await Promise.all([
-        sb.from("brand_brain_sections").select("key,label").order("order_no"),
-        sb.from("brand_brain_field_defs").select("section_key,field_key,label").limit(2000),
-        sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag").eq("project_id", id).limit(2000),
-      ]);
-      // A failed read is not "the brain is 0% full". The coverage block disappears and the reason is
-      // on the screen, because a zero here reads as "you have filled nothing" and that is a different
-      // statement from "we could not read it".
-      const coverageRead = secRows.error ?? defRows.error ?? fieldRows.error;
-      if (coverageRead) {
+      // الرقم من دالة واحدة مشتركة مع `/project` — مش حساب تاني هنا.
+      const coverage = await brainCoverage(sb as never, id);
+      if (coverage.error) {
+        // A failed read is not "the brain is 0% full". The coverage block disappears and the reason is
+        // on the screen, because a zero here reads as "you have filled nothing".
         setCoverage(null);
-        setError(humanError(coverageRead));
-      } else {
-        const defs = (defRows.data ?? []) as Array<{ section_key: string; field_key: string; label: string }>;
-        const sections = ((secRows.data ?? []) as Array<{ key: string; label: string }>).map((section) => ({
-          key: section.key,
-          label: section.label,
-          fields: defs.filter((def) => def.section_key === section.key).map((def) => ({ key: def.field_key, label: def.label, question: "" })),
-        }));
-        const full = completeness((fieldRows.data ?? []) as FieldRow[], sections);
-        const part = (list: typeof full.sections) => {
-          const total = list.reduce((sum, section) => sum + section.total, 0);
-          const done = list.reduce((sum, section) => sum + section.done, 0);
-          return { filled: done, total, percent: total ? Math.round((done / total) * 1000) / 10 : null };
-        };
+        setError(humanError(coverage.error));
+      } else if (coverage.full) {
+        const full = coverage.full;
         setCoverage({
-          inputs: part(full.sections.filter((section) => !isOutputSection(section.key))),
-          outputs: part(full.sections.filter((section) => isOutputSection(section.key))),
+          inputs: coveragePart(full.sections.filter((section) => !isOutputSection(section.key))),
+          outputs: coveragePart(full.sections.filter((section) => isOutputSection(section.key))),
         });
       }
     }

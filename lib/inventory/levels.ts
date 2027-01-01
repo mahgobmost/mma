@@ -57,3 +57,16 @@ export function adjustmentTarget(variantCount: number, variantId: string | null)
   }
   return { ok: true };
 }
+
+/**
+ * The unit a movement moved.
+ *
+ * `fill_stock_movement_product` (BEFORE INSERT on `stock_movements`) fills `product_id` from `variant_id`,
+ * so a movement on «أسود · M» carries **both** columns. Reading the unit as `product_id ?? variant_id`
+ * therefore files every option's movement under the product: the product's own counter (usually empty)
+ * collects pieces that were never there, and the option's pieces are counted twice. The unit is the
+ * option first, and the product only when there is no option — same rule `stockLevels` applies above.
+ */
+export function unitKey(move: { product_id?: string | null; variant_id?: string | null }): string {
+  return String(move.variant_id ?? move.product_id ?? "");
+}
