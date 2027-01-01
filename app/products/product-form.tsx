@@ -16,6 +16,7 @@ import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { toWebp } from "@/lib/store/encode-image";
 
 export type FormProduct = {
   id: string;
@@ -128,10 +129,18 @@ export default function ProductForm({
     setError(null);
     try {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      // الصورة بتتحوّل WebP جودة ٨٢ وأقصى ضلع ١٦٠٠ قبل ما تسيب الموبايل — اللي بيتخزن هو اللي
+      // بيتشحن لكل زائر. السيرفر بيعيد الفحص (نوع من البايتات، سقف ١٠ ميجا) ومش بياخد كلامنا.
+      const photo = await toWebp(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", photo);
       form.append("kind", "image");
-      const reply = await fetch("/api/landing/media", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+      form.append("workspace", workspaceId ?? "");
+      const reply = await fetch("/api/store/media", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
+        body: form,
+      });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string };
       if (!reply.ok || !body.ok || !body.url) {
         setError(body.message ?? "الصورة مااترفعتش.");
@@ -150,10 +159,18 @@ export default function ProductForm({
     setError(null);
     try {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+      // الصورة بتتحوّل WebP جودة ٨٢ وأقصى ضلع ١٦٠٠ قبل ما تسيب الموبايل — اللي بيتخزن هو اللي
+      // بيتشحن لكل زائر. السيرفر بيعيد الفحص (نوع من البايتات، سقف ١٠ ميجا) ومش بياخد كلامنا.
+      const photo = await toWebp(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", photo);
       form.append("kind", "image");
-      const reply = await fetch("/api/landing/media", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+      form.append("workspace", workspaceId ?? "");
+      const reply = await fetch("/api/store/media", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
+        body: form,
+      });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string };
       if (!reply.ok || !body.ok || !body.url) {
         setError(body.message ?? "الصورة مااترفعتش.");

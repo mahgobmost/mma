@@ -38,6 +38,7 @@ const METHODS = new Map([
   ["/api/schedules/tick", "POST"],
   ["/api/landing/preview", "POST"],
   ["/api/landing/publish", "POST"],
+  ["/api/store/media", "POST"],
   ["/api/landing/order", "POST"],
   ["/api/orders/status", "POST"],
   ["/api/analyze", "POST"],

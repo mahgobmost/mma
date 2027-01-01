@@ -296,6 +296,10 @@
       "status": 405,
       "ms": 13
     },
+    "POST /api/store/media": {
+      "status": 401,
+      "ms": 0
+    },
     "GET /api/landing/republish": {
       "status": 405,
       "ms": 25
