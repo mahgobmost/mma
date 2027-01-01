@@ -1,6 +1,6 @@
 -- rollback 0335 — نرجّع القاعدة زي ما كانت قبل ملاحظات العملاء.
 --
--- الجدول اتولد في 0335 (create table if not exists) ومفيش حاجة قبله بتقراه، فالإرجاع = مسحه.
+-- الجدول اتولد في 0335 بـcreate table مع if not exists ومفيش حاجة قبله بتقراه، فالإرجاع = مسحه.
 -- السياسات والفهرس بيروحوا مع الجدول.
 
 drop policy if exists store_customer_notes_read on public.store_customer_notes;
