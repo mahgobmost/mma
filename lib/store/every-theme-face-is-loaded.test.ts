@@ -22,7 +22,7 @@ describe("خطوط الثيمات متحمّلة", () => {
 
   it("الملف اللي كل تعريف بيشاور عليه موجود", () => {
     const css = read("app/fonts.css");
-    const files = [...css.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((match) => match[1].slice(1));
+    const files = [...css.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((match) => String(match[1] ?? "").slice(1)).filter(Boolean);
     const missing = files.filter((path) => {
       try {
         readFileSync(join(process.cwd(), "public", path));

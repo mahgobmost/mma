@@ -147,6 +147,13 @@ export default function BuyForm({
       setCouponNote(null);
       return;
     }
+    // الخصم بيتحسب على الشحن، فالسؤال عن المحافظة قبل الطلب: الرد كان بيقول «مش بنوصّل لمحافظة
+    // دلوقتي» — جملة شحن لخانة فاضية. السؤال الصح هو «اختار المحافظة»، ومكانه تحت الـselect نفسه.
+    if (!governorate) {
+      setRefused("governorate");
+      govRef.current?.focus();
+      return;
+    }
     setChecking(true);
     setCouponNote(null);
     try {
