@@ -71,6 +71,20 @@ export function placeFailure(reply: PlaceReply): PlaceFailure | null {
       log: `${log} · عمود ناقص في الداتابيز — الميجريشن لسه ماتطبّقتش على landing_orders`,
     };
   }
+  // قيد في القاعدة رفض الصف (`23514` وأخواتها من عيلة 23). الرسالة بتاعة Postgres فيها **اسم القيد**،
+  // وده اللي بيقول أنهي قيد بالظبط. من غيره إحنا بنخمّن، وده اللي خلّى أوردر المتجر يفشل مرتين ومحدش
+  // يعرف السبب: 500 و`23514` وبس.
+  const constraint = /constraint\s+"([^"]+)"/i.exec(error?.message ?? "")?.[1] ?? "";
+  // 23514 قيد CHECK · 23502 NOT NULL · 23503 مفتاح أجنبي · 23513 استبعاد. الـ23505 (تكرار) مش منها:
+  // التكرار معناه إن الصف موجود، والراوت بيتعامل معاه كأوردر واحد، مش كقاعدة رفضت.
+  if (["23514", "23502", "23503", "23513"].includes(dbCode)) {
+    return {
+      code: "order_refused_by_constraint",
+      status: 500,
+      message: SYSTEM,
+      log: `${log} · constraint=${constraint || "(unnamed)"} · القيد ده هو اللي رفض الصف — بيتصلح في القاعدة، مش بإعادة المحاولة`,
+    };
+  }
   // A fault on our side, not a mistake the customer can fix by pressing again. «جرّب تاني» here is a
   // lie that keeps the shopper pressing while the shop loses the sale.
   return { code: code || dbCode || "order_write_failed", status: 500, message: SYSTEM, log };

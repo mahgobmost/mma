@@ -17,8 +17,9 @@ import { ProjectPicker } from "@/components/project-picker";
 import { StartRun } from "@/components/start-run";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { brainMap, changedFields } from "@/lib/plan/brain-fingerprint";
 
-type SavedPlan = { id: string; status: string; goal: Partial<PlanGoal> | null; created_at: string; approved_at: string | null };
+type SavedPlan = { id: string; status: string; goal: Partial<PlanGoal> | null; created_at: string; approved_at: string | null; plan?: { brain_map?: Record<string, string> } | null };
 
 const PRIORITIES: { value: PlanGoal["priority"]; label: string }[] = [
   { value: "low", label: "منخفضة" },
@@ -33,6 +34,8 @@ function PlanPage() {
   const [projectId, setProjectId] = useState("");
   const [product, setProduct] = useState("");
   const [filled, setFilled] = useState<string[]>([]);
+  // الحقول وقيمها، عشان نعرف البراند برين اتغيّر بعد الاعتماد ولا لأ.
+  const [brainRows, setBrainRows] = useState<Array<{ field: string; value: unknown }>>([]);
   const [saved, setSaved] = useState<SavedPlan | null>(null);
   // The real side of the plan: the orders that actually came in for this project's pages.
   const [orderRows, setOrderRows] = useState<OrderRow[]>([]);
@@ -50,8 +53,8 @@ function PlanPage() {
     const sb = supabase();
     const [project, fields, plans] = await Promise.all([
       sb.from("projects").select("id,product_name").eq("id", id).maybeSingle(),
-      sb.from("brand_brain_fields").select("field_key,value").eq("project_id", id).limit(500),
-      sb.from("project_plans").select("id,status,goal,created_at,approved_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
+      sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500),
+      sb.from("project_plans").select("id,status,goal,plan,created_at,approved_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
     ]);
     const first = project.error ?? fields.error ?? plans.error;
     if (first) setError(humanError(first));
@@ -70,6 +73,11 @@ function PlanPage() {
       setOrderRows([]);
     }
     setProduct((project.data as { product_name?: string } | null)?.product_name ?? "");
+    const rows = ((fields.data ?? []) as { section_key: string; field_key: string; value: unknown }[]).map((row) => ({
+      field: `${row.section_key}.${row.field_key}`,
+      value: row.value,
+    }));
+    setBrainRows(rows);
     const keys = ((fields.data ?? []) as { field_key: string; value: unknown }[])
       .filter((row) => {
         const v = row.value;
@@ -136,7 +144,7 @@ function PlanPage() {
       project_id: projectId,
       status,
       goal: built.goal,
-      plan: built,
+      plan: { ...built, brain_map: brainMap(brainRows) },
       missing_goal_fields: built.missing_goal_fields,
       missing_knowledge: built.dependencies.missing_knowledge,
       approved_at: status === "approved" ? new Date().toISOString() : null,
@@ -152,6 +160,10 @@ function PlanPage() {
   };
 
   const approved = saved?.status === "approved";
+  // الخطة المعتمدة اتكتبت على براند برين معيّن. لو الحقول اتغيّرت بعده، التشغيل بيقرا نسخة قديمة —
+  // والمستخدم لازم يعرف إن الحل «اعتمد تاني»، مش «جرّب تاني».
+  const staleFields = approved ? changedFields(saved?.plan?.brain_map, brainRows) : [];
+  const stale = staleFields.length > 0;
 
   return (
     <AuthGuard>
@@ -185,6 +197,11 @@ function PlanPage() {
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
           {note ? <Banner tone="success">{note}</Banner> : null}
+          {stale ? (
+            <Banner tone="warning" title="البراند برين اتغير بعد اعتماد الخطة">
+              التشغيل بيمشي على الخطة المعتمدة، فالتغيير مش داخل معاه. الحقول اللي اتغيرت: {staleFields.join(" · ")}. اضغط «اعتمد الخطة» تاني عشان التغيير يدخل التشغيل.
+            </Banner>
+          ) : null}
 
           {!projectId ? (
             // The picker used to send her to another screen that says something different about the same

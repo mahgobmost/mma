@@ -20,6 +20,7 @@ import { recordStageCalls } from "../../../lib/runs/call-log";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { isStaleRun } from "../../../lib/runs/stale";
 import { REQUIRED_FIELDS, fieldsEveryStageNeeds } from "../../../lib/brand/required-fields";
+import { brainMap, changedFields } from "../../../lib/plan/brain-fingerprint";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
   // The approved plan, and the order it settled on. A run without an approved plan is a run with no goal.
   const plan = await sb
     .from("project_plans")
-    .select("plan")
+    .select("id,plan")
     .eq("project_id", projectId)
     .eq("status", "approved")
     .order("created_at", { ascending: false })
@@ -258,6 +259,37 @@ export async function POST(request: Request) {
       { ok: false, code: "brain_empty", message: "البراند برين فاضي — مفيش حاجة نبني عليها. املأ البراند برين الأول، والتشغيل بيقرا منه." },
       { status: 409 },
     );
+  }
+
+  // الخطة المعتمدة اتكتبت على براند برين معيّن. لو الحقول اتغيّرت بعده، التشغيل بيقرا نسخة قديمة —
+  // والمستخدم بيبقى فاكر إن اللي كتبه دخل. حصل بالحرف: ملّى «الكلمات الممنوعة» واتأكد إنها محفوظة، وضاف
+  // التشغيل رجّع نفس الرفض بنفس المرحلة تلات مرات. الحل «اعتمد تاني»، مش «جرّب تاني».
+  const planRow = plan.data as { id?: string; plan?: Record<string, unknown> | null } | null;
+  const stamped = (planRow?.plan?.brain_map ?? null) as Record<string, string> | null;
+  if (stamped) {
+    const changed = changedFields(stamped, brandBrain);
+    if (changed.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "plan_stale",
+          message: `البراند برين اتغير بعد اعتماد الخطة (${changed.join(" · ")}) — اعتمد الخطة تاني عشان التغيير يدخل التشغيل.`,
+          changed,
+        },
+        { status: 409 },
+      );
+    }
+  } else if (planRow?.id) {
+    // خطة قديمة مالهاش بصمة: بنختمها بالحالة الحالية في نفس العملية، فمفيش مشروع بيتقفل ومفيش واحد
+    // بيفضل مكشوف. من التشغيل اللي بعده، أي تغيير هيتلقط.
+    const write = await sb
+      .from("project_plans")
+      .update({ plan: { ...(planRow.plan ?? {}), brain_map: brainMap(brandBrain) } })
+      .eq("id", planRow.id)
+      .select("id");
+    if (write.error || !(write.data as { id?: string }[] | null)?.length) {
+      console.error("[plan] بصمة البراند برين ماتكتبتش", write.error?.message ?? "no row");
+    }
   }
 
   // البوابة قبل أول نداء. قبل كده كانت بتسأل **أثناء** التشغيل: مرحلة تقول «ناقص»، فالرن يقف بعد ما
