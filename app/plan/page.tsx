@@ -159,7 +159,19 @@ function PlanPage() {
       setError(humanWriteError(insert.error));
       return;
     }
-    setSaved(insert.data as SavedPlan);
+    // القراءة بعد الكتابة هي الحكم: الكتابة اللي بترجع صفر صفوف (RLS بترفض بلا error) كانت بتخلي
+    // الشاشة تقول «الخطة معتمدة» و`project_plans` فاضية — والتشغيل بعدها بيرفض `no_approved_plan`.
+    const savedRow = insert.data as SavedPlan | null;
+    if (!savedRow?.id) {
+      setError("الاعتماد ماتسجّلش في القاعدة — مفيش صف رجع. جرّب تاني، ولو اتكرر قولنا الرقم ده.");
+      return;
+    }
+    const confirmed = await sb.from("project_plans").select("id,status").eq("id", savedRow.id).maybeSingle();
+    if (confirmed.error || !confirmed.data) {
+      setError("القاعدة مارجّعتش الخطة بعد الحفظ — الاعتماد ماتسجّلش. جرّب تاني.");
+      return;
+    }
+    setSaved(savedRow);
     setNote(status === "approved" ? "الخطة معتمدة. السلسلة ماشية على الخطة دي." : "الخطة محفوظة كمسودة.");
     } catch (caught) {
       setError(humanWriteError(caught, "الخطة ماحفظتش — جرّب تاني."));

@@ -8,6 +8,14 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
 
+/** القارئ العام اشتغل بمفتاح `anon` بدل مفتاح الخدمة — علامة للراوتس اللي عايزة تقولها. */
+let publicReaderDegraded = false;
+
+/** هل آخر استخدام للقارئ العام كان من غير مفتاح الخدمة؟ */
+export function publicReaderIsDegraded(): boolean {
+  return publicReaderDegraded;
+}
+
 /**
  * The reader, or a refusal that says what is missing.
  *
@@ -18,8 +26,18 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
 export function publicReader() {
   const serviceKey = (process.env.SUPABASE_SERVICE_KEY ?? "").trim();
   if (!serviceKey) {
-    throw new Error("service_key_missing: SUPABASE_SERVICE_KEY مش متضبط — القارئ العام محتاج مفتاح الخدمة، ومش بينزل على مفتاح anon في السكوت.");
+    // الرفض الصريح كان صح أمنيًا، بس **مش** على حساب المتاجر: لو المفتاح ناقص في بيئة، كل قراية ستور
+    // بتقع (صفحة المتجر، الأوردر، التتبّع) — تعطيل كامل مقابل تشخيص. النزول على `anon` رجع، **بس مش في
+    // السكوت**: سطر أحمر في اللوج كل مرة، وعلامة على القارئ يقدر أي راوت يقراها ويقولها للمستخدم.
+    console.error(
+      "[public-reader] service_key_missing: SUPABASE_SERVICE_KEY مش متضبط — القراية نازلة على مفتاح anon، وممكن ترجع صفر صفوف بسبب الـRLS.",
+    );
+    publicReaderDegraded = true;
+    return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
   }
+  publicReaderDegraded = false;
   return createClient(SUPABASE_URL, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

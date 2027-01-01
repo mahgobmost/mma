@@ -55,12 +55,13 @@ describe("كل الصفوف، مش السقف", () => {
     expect(lines[25000]).toBe("24999");
   });
 
-  it("بيكمّل لحد ما المصدر يفضى، وبيقف عند الصفحة القصيرة", async () => {
+  it("بيكمّل لحد ما المصدر يفضى — والصفحة القصيرة مش علامة نهاية", async () => {
     const { stream, asked } = build(2500, 1000);
     const lines = await drain(stream);
     expect(lines).toHaveLength(2501);
-    // 1000 + 1000 + 500: three pages, and the short one ends it — no fourth round trip.
-    expect(asked).toEqual([0, 1, 2]);
+    // 1000 + 1000 + 500 + صفحة فاضية: القفلة على الفاضي مش على القصير، لأن PostgREST بيرجّع 1000 صف
+    // كحد أقصى مهما طلبت — و«قصيرة = آخر صفحة» كانت بتقفل الملف عند 1000 من 100,000.
+    expect(asked).toEqual([0, 1, 2, 3]);
   });
 
   it("مصدر فاضي: هيدر بس", async () => {

@@ -199,10 +199,13 @@ export async function GET(request: Request) {
     // The export pages in bigger reads than the screen: at 1,000 rows a page a 100,000-order window is a
     // hundred round trips, and the measurement showed the same 15.7s for 20,000 and 100,000 — the round
     // trips were the cost, not the rows.
+    // الترقيم بالإزاحة الفعلية، مش برقم الصفحة: لو السيرفر رجّع أقل من المطلوب (سقف PostgREST)،
+    // حساب الإزاحة من رقم الصفحة بيقفز صفوف — وده بيخلي الملف ناقص من غير ما حد يعرف.
+    let offset = 0;
     const body = csvStream<Row>({
       header,
       pageSize: CSV_PAGE,
-      fetchPage: async (page) => {
+      fetchPage: async () => {
         const read = await sb
           .from("landing_orders")
           .select(orderColumns)
@@ -210,9 +213,11 @@ export async function GET(request: Request) {
           .gte("created_at", from.toISOString())
           .lt("created_at", until.toISOString())
           .order("created_at", { ascending: true })
-          .range(page * CSV_PAGE, page * CSV_PAGE + CSV_PAGE - 1);
+          .range(offset, offset + CSV_PAGE - 1);
         if (read.error) return { rows: [], error: read.error.message };
-        return { rows: ((read.data ?? []) as unknown as Row[]).map((row) => ({ ...row, collected: row.cod_collected ?? null })), error: null };
+        const batch = ((read.data ?? []) as unknown as Row[]).map((row) => ({ ...row, collected: row.cod_collected ?? null }));
+        offset += batch.length;
+        return { rows: batch, error: null };
       },
       toCells: (row) => [
         dayKey(row.created_at),

@@ -33,8 +33,10 @@ export function csvStream<T>(input: {
         }
         if (!rows.length) break;
         push(`${rows.map((row) => input.toCells(row).map(input.cell).join(",")).join("\n")}\n`);
-        // A short page is the last page: asking for another one costs a round trip and returns nothing.
-        if (rows.length < input.pageSize) break;
+        // **مش** «صفحة قصيرة = آخر صفحة»: PostgREST بيرجّع 1000 صف كحد أقصى مهما طلبت، فطلب 5000 بيرجع
+        // 1000 — والشرط القديم كان بيقفل الملف عند 1000 صف ويقول إنه خلص (اتقاس: 1,002 صف على 100,000).
+        // الملف بيخلص لما الصفحة ترجع فاضية، وبس.
+        if (rows.length === 0) break;
       }
       controller.close();
     },
