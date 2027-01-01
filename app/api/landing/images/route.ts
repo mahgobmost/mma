@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
   if (!sourceId) return NextResponse.json({ ok: false, code: "missing_source", message: "مفيش صفحة محددة." }, { status: 400 });
 
   const read = await clientFor(token).from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
   return NextResponse.json({ ok: true, ...readPhotos(row.body) });
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
 
   const sb = clientFor(token);
   const read = await sb.from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تعدّليها." }, { status: 404 });
 
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
   const nextBody = { ...before, facts: nextFacts, options: { ...beforeOptions, heroImage } };
 
   const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", sourceId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: write.error.message }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const stored = ((write.data ?? []) as PageRow[])[0];
   if (!stored) return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّل الصفحة دي — الحفظ اترفض." }, { status: 403 });
 

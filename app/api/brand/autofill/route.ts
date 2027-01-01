@@ -18,6 +18,7 @@ import { extractInputFields, type FieldDef } from "../../../../lib/brand/inputs"
 import { brainQueries, searchWeb, type SearchOutcome } from "../../../../lib/analyze/search";
 import { buildProposalRow, countAutofill, type AutofillAttempt } from "../../../../lib/brand/proposal-rows";
 import { batchWindow, worstCaseSubrequests } from "../../../../lib/store/batch";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,7 @@ async function handle(request: Request) {
     .eq("id", projectId)
     .is("deleted_at", null)
     .maybeSingle();
-  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (project.error) return fail(400, "project_read_failed", humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
   // Held in a local: the awaits below lose the narrowing on `project.data`.
   const projectRow = project.data as { id: string; workspace_id: string; organization_id: string; product_name: string | null };
@@ -89,7 +90,7 @@ async function handle(request: Request) {
   let sourceText = pasted;
   if (!url && !sourceLabel) {
     const pages = await sb.from("landing_pages").select("body").eq("project_id", projectId).limit(20);
-    if (pages.error) return fail(400, "pages_read_failed", pages.error.message);
+    if (pages.error) return fail(400, "pages_read_failed", humanError(pages.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
     const texts: string[] = [];
     for (const row of (pages.data ?? []) as Array<{ body: { html?: string } | null }>) {
       const pageHtml = row.body?.html ?? "";

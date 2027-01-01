@@ -82,7 +82,7 @@ async function handlePost(request: Request, trace: Trace) {
 
   trace.stage = "project_read";
   const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
-  if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
+  if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found", message: "المشروع ده مش موجود (يمكن اتمسح أو مش من حقك) — افتح المشاريع واختار مشروع تاني." }, { status: 404 });
   const row = project.data as { product_name: string | null; workspace_id: string; organization_id: string };
 
@@ -92,7 +92,7 @@ async function handlePost(request: Request, trace: Trace) {
     sb.from("copy_drafts").select("hook,core_promise").eq("project_id", projectId).order("created_at", { ascending: false }).limit(24),
     sb.from("brand_brain_conflicts").select("field_a,description,status").eq("project_id", projectId).eq("status", "open").limit(20),
   ]);
-  if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: brainRead.error.message }, { status: 400 });
+  if (brainRead.error) return NextResponse.json({ ok: false, code: "brain_read_failed", message: humanError(brainRead.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   // A conflict list that could not be read is not an empty list. The generator used to build the page
   // from the brain alone and never learn that two answers disagree — the one thing the page must not
   // do quietly. A read that fails stops the generation and says why.

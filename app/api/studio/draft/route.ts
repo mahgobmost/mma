@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   });
 
   const read = await sb.from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تعدّليها." }, { status: 404 });
 
@@ -53,14 +54,14 @@ export async function POST(request: Request) {
   }
 
   const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", sourceId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: write.error.message }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!((write.data ?? []) as PageRow[]).length) {
     return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّلي الصفحة دي — الحفظ اترفض." }, { status: 403 });
   }
 
   const verify = await sb.from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
   if (verify.error) {
-    return NextResponse.json({ ok: false, code: "verify_failed", message: `اتحفظ بس مقدرناش نتأكد — ${verify.error.message}` }, { status: 500 });
+    return NextResponse.json({ ok: false, code: "verify_failed", message: `اتحفظ بس مقدرناش نتأكد — ${humanError(verify.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}` }, { status: 500 });
   }
   const stored = ((verify.data as PageRow | null)?.body?.options as Record<string, unknown> | undefined) ?? {};
   const missing = Object.entries(incoming).filter(([key, value]) => JSON.stringify(stored[key]) !== JSON.stringify(value));
@@ -90,7 +91,7 @@ export async function GET(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const read = await sb.from("landing_pages").select("body").eq("id", sourceId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const options = (((read.data as PageRow | null)?.body?.options as Record<string, unknown> | undefined) ?? {});
   return NextResponse.json({ ok: true, sourceId, options });
 }

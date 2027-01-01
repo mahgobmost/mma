@@ -21,6 +21,7 @@
 import { useMemo, useState } from "react";
 import { resolveTheme, contrast, type Theme, type Overrides } from "../../lib/theme/tokens";
 import { FONT_FAMILIES, IDENTITY_FIELDS, identityOverrides, readableInk } from "../../lib/store/identity";
+import { ErrorLine } from "@/components/ui/kit";
 
 type Field = {
   name: string; _key: string; type: "color" | "number" | "select" | "string" | "boolean";
@@ -121,7 +122,7 @@ export default function ThemeEditor(p: Props) {
           ) : null}
         </div>
         {node}
-        {warn ? <span style={{ fontSize: 10, color: "#b42318" }}>{warn}</span> : null}
+        {warn ? <ErrorLine>{warn}</ErrorLine> : null}
       </div>
     );
 

@@ -11,6 +11,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { readStoreOptions } from "../../../../lib/store/store-options";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     .select("id,workspace_id,order_no,name,phone,bundle,total,shipping,discount,coupon_code,governorate,email,source,landing_id")
     .eq("id", orderId)
     .maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const order = read.data as
     | {
         id: string;

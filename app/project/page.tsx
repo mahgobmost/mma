@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { ProjectPicker } from "@/components/project-picker";
 import { Shell } from "@/components/shell";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea, ErrorLine } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import {
   completeness,
@@ -415,7 +415,7 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
               >
                 {saving ? "بيحفظ…" : "حفظ"}
               </Button>
-              {problems.length ? <span role="status" style={{ fontSize: "var(--text-xs)", color: "var(--danger-text, #B42318)", lineHeight: 1.6 }}>{problems[0]}</span> : null}
+              {problems.length ? <ErrorLine>{problems[0]}</ErrorLine> : null}
               <Button kind="tertiary" onClick={() => { setShowHistory((v) => !v); if (!showHistory) void loadHistory(); }}>السجل</Button>
             </div>
           </div>

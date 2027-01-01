@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { ordersToTsv, sheetFileName, type SheetOrder } from "../../../../lib/orders/sheet";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
     p_from: params.get("from") || null,
     p_to: params.get("to") || null,
   });
-  if (rows.error) return fail(400, "orders_read_failed", rows.error.message);
+  if (rows.error) return fail(400, "orders_read_failed", humanError(rows.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const body = (rows.data ?? {}) as { rows?: SheetOrder[] };
   const orders = body.rows ?? [];
   if (!orders.length) return fail(404, "no_orders", "مفيش أوردرات تتصدّر لسه.");

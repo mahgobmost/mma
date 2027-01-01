@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { callerOf } from "../../../lib/api/workspace-guard";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .limit(600);
-  if (copies.error) return NextResponse.json({ ok: false, code: "read_failed", message: copies.error.message }, { status: 400 });
+  if (copies.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(copies.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
 
   const rows = ((copies.data ?? []) as Row[]).filter((r) => (r.violations ?? []).length === 0);
 

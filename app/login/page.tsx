@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem, passwordProblem } from "@/lib/auth/validate";
 import { forgetWorkspace } from "@/lib/workspaces/active";
 import { forgetActiveProject } from "@/lib/projects/active";
+import { ErrorLine } from "@/components/ui/kit";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -71,7 +72,7 @@ export default function LoginPage() {
               aria-invalid={Boolean(problems.email)}
               aria-describedby={problems.email ? "email-error" : undefined}
             />
-            {problems.email ? <p id="email-error" className="mt-1 text-sm" style={{ color: "var(--danger)" }}>{problems.email}</p> : null}
+            {problems.email ? <ErrorLine id="email-error">{problems.email}</ErrorLine> : null}
           </div>
           <div>
             <label className="field-label" htmlFor="password">كلمة السر</label>
@@ -86,13 +87,13 @@ export default function LoginPage() {
               aria-invalid={Boolean(problems.password)}
               aria-describedby={problems.password ? "password-error" : undefined}
             />
-            {problems.password ? <p id="password-error" className="mt-1 text-sm" style={{ color: "var(--danger)" }}>{problems.password}</p> : null}
+            {problems.password ? <ErrorLine id="password-error">{problems.password}</ErrorLine> : null}
             <p className="mt-2 text-sm">
               <Link className="underline underline-offset-4" href="/forgot/" style={{ color: "var(--primary)" }}>نسيت كلمة السر؟</Link>
             </p>
           </div>
-          {!isConfigured && <p className="text-sm" style={{ color: "var(--danger)" }}>إعدادات الاتصال ناقصة.</p>}
-          {error && <p className="text-sm" role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+          {!isConfigured && <ErrorLine>إعدادات الاتصال ناقصة.</ErrorLine>}
+          {error && <ErrorLine>{error}</ErrorLine>}
           <button disabled={busy || !isConfigured} className="btn btn-primary w-full !py-2.5">
             {busy ? "بيدخل…" : "دخول"}
           </button>

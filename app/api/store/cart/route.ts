@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (page.error) return fail(400, "store_read_failed", page.error.message);
+  if (page.error) return fail(400, "store_read_failed", humanError(page.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const store = page.data as { id: string; workspace_id: string } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
 

@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizePhone } from "../../../../lib/orders/blocklist";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   });
 
   const read = await sb.from("landing_orders").select("id,phone,workspace_id,spam_at").eq("id", orderId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const order = read.data as { id: string; phone: string; workspace_id: string | null; spam_at: string | null } | null;
   if (!order) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: "مفيش أوردر بالرقم ده، أو مش من حقك تشوفه." }, { status: 404 });
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
   if (action === "spam" || action === "unspam") {
     const patch = action === "spam" ? { spam_at: new Date().toISOString(), spam_by: userId } : { spam_at: null, spam_by: null };
     const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,spam_at");
-    if (write.error) return NextResponse.json({ ok: false, code: "spam_write_failed", message: write.error.message }, { status: 400 });
+    if (write.error) return NextResponse.json({ ok: false, code: "spam_write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
     if (!write.data || write.data.length === 0) {
       return NextResponse.json({ ok: false, code: "order_not_writable", message: "مش من حقك تعدّل الأوردر ده." }, { status: 403 });
     }
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
       // Read back: ignoreDuplicates answers with no row both when the number was already blocked and
       // when the write was refused, so "blocked" has to be proven by a row that is really there.
       .select("phone");
-    if (write.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: write.error.message }, { status: 400 });
+    if (write.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
     if (!write.data || write.data.length === 0) {
       const already = await sb
         .from("blocked_phones")
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
         .eq("workspace_id", order.workspace_id)
         .eq("phone", phone)
         .maybeSingle();
-      if (already.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: already.error.message }, { status: 400 });
+      if (already.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: humanError(already.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
       if (!already.data) {
         return NextResponse.json({ ok: false, code: "block_refused", message: "الحظر ماتسجلش — مش من حقك تحظر الرقم ده." }, { status: 403 });
       }
@@ -117,12 +118,12 @@ export async function POST(request: Request) {
     .eq("workspace_id", order.workspace_id)
     .eq("phone", phone)
     .select("phone");
-  if (remove.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: remove.error.message }, { status: 400 });
+  if (remove.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: humanError(remove.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!remove.data || remove.data.length === 0) {
     // Nothing was deleted. Either the number was not blocked — which is the end state this answer
     // promises — or the delete was refused. Read the row back so the answer is about the database.
     const still = await sb.from("blocked_phones").select("phone").eq("workspace_id", order.workspace_id).eq("phone", phone).maybeSingle();
-    if (still.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: still.error.message }, { status: 400 });
+    if (still.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: humanError(still.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
     if (still.data) {
       return NextResponse.json({ ok: false, code: "unblock_refused", message: "الحظر لسه على الرقم — مش من حقك تشيله." }, { status: 403 });
     }

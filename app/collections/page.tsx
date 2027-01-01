@@ -249,10 +249,15 @@ export default function CollectionsPage() {
                       size="sm"
                       loading={busy === group.name}
                       disabled={!draft.trim() || draft.trim() === group.name}
+                      // زرار مقفول من غير سبب مكتوب = المستخدم بيدوس ومفيش حاجة بتحصل. السبب جنبه.
+                      title={!draft.trim() ? "اكتبي اسم للمجموعة الأول." : draft.trim() === group.name ? "الاسم زي ما هو — غيّريه عشان يتحفظ." : undefined}
                       onClick={() => void call(group.name, { action: "rename", from: group.name, to: draft.trim() }, (moved) => `«${group.name}» بقت «${draft.trim()}» على ${toArabicDigits(String(moved))} منتج.`)}
                     >
                       احفظي الاسم
                     </Button>
+                    {!draft.trim() ? (
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }}>اكتبي اسم للمجموعة الأول.</span>
+                    ) : null}
                     <Button kind="tertiary" size="sm" onClick={() => setEditing(null)}>إلغاء</Button>
                   </div>
                 </div>

@@ -11,6 +11,7 @@ import { parseMoney } from "@/lib/store/price";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
     .select("id,status,shipping,total,bundle,quantity,unit_price,discount,workspace_id,cod_collected,payment_status")
     .eq("id", orderId)
     .maybeSingle();
-  if (read.error) return fail(400, "order_read_failed", read.error.message);
+  if (read.error) return fail(400, "order_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const current = read.data as (Row & { cod_collected?: number | null; payment_status?: string | null }) | null;
   if (!current) return fail(404, "order_not_found", `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.`);
 
@@ -152,7 +153,7 @@ export async function POST(request: Request) {
   const patch: Record<string, unknown> = { quantity, unit_price: unitPrice, total };
   if (!hasLines) patch.bundle = bundle;
   const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,total,quantity,unit_price,bundle");
-  if (write.error) return fail(400, "amount_write_failed", write.error.message);
+  if (write.error) return fail(400, "amount_write_failed", humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!write.data || write.data.length === 0) {
     return fail(404, "order_not_found", "مفيش أوردر بالرقم ده، أو مش من حقك تعدله.");
   }

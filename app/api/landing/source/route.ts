@@ -6,7 +6,7 @@ import { roundMoney } from "@/lib/money/round";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
-import { humanWriteError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         .limit(1)
         .maybeSingle();
   if (projectRead.error) {
-    return NextResponse.json({ ok: false, code: "project_read_failed", message: projectRead.error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, code: "project_read_failed", message: humanError(projectRead.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 500 });
   }
   const project = projectRead.data as { id: string; workspace_id: string; organization_id: string } | null;
   if (!project) {

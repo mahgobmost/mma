@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
 
   const workspace = await sb.from("workspaces").select("id,name,organization_id").eq("id", workspaceId).maybeSingle();
   const ws = workspace.data as { id: string; name: string | null; organization_id: string | null } | null;
-  if (workspace.error) return fail(400, "workspace_read_failed", workspace.error.message);
+  if (workspace.error) return fail(400, "workspace_read_failed", humanError(workspace.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
 
   const brand = (ws?.name ?? "").trim() || "متجري";
 
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
 
   let clientId: string | null = null;
   const client = await sb.from("clients").select("id").eq("workspace_id", workspaceId).is("deleted_at", null).limit(1).maybeSingle();
-  if (client.error) return fail(400, "client_read_failed", client.error.message);
+  if (client.error) return fail(400, "client_read_failed", humanError(client.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   clientId = (client.data as { id?: string } | null)?.id ?? null;
   if (!clientId) {
     const made = await sb.from("clients").insert({ workspace_id: workspaceId, name: brand, country: "EG", created_by: userId }).select("id").maybeSingle();
@@ -122,7 +123,7 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (project.error) return fail(400, "project_read_failed", humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   projectId = (project.data as { id?: string } | null)?.id ?? null;
   if (!projectId) {
     const made = await sb
@@ -140,7 +141,7 @@ export async function POST(request: Request) {
   const taken = await sb.from("landing_pages").select("body").not("body->>slug", "is", null);
   // The address the shop is born with comes from this read. A read that failed would hand out a slug
   // that is already taken — two shops on one link, and the older one loses it.
-  if (taken.error) return NextResponse.json({ ok: false, code: "slug_read_failed", message: taken.error.message }, { status: 500 });
+  if (taken.error) return NextResponse.json({ ok: false, code: "slug_read_failed", message: humanError(taken.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 500 });
   // The address lives inside the row's body (the column arrives with 0133), so it is read from there.
   const used = new Set(
     ((taken.data ?? []) as Array<{ body?: { slug?: string | null } | null }>)
@@ -174,7 +175,7 @@ export async function POST(request: Request) {
     })
     .select("id")
     .maybeSingle();
-  if (page.error) return fail(400, "page_failed", page.error.message);
+  if (page.error) return fail(400, "page_failed", humanError(page.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const pageId = (page.data as { id?: string } | null)?.id ?? null;
   if (!pageId) return fail(403, "page_refused", "مش من حقك تعمل متجر في المساحة دي.");
 

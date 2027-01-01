@@ -23,6 +23,7 @@ import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product"
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
 import { bankFromSlots } from "../../../../lib/landing/copy";
 import { withStoreImages } from "../../../../lib/landing/facts-images";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
   const pages = only.length
     ? await sb.from("landing_pages").select("id").in("id", only).limit(500)
     : await sb.from("landing_pages").select("id").not("body->>html", "is", null).order("created_at", { ascending: true }).limit(500);
-  if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: pages.error.message, route: REPUBLISH_CODE }, { status: 400 });
+  if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(pages.error, "مقدرناش نكمّل الطلب — جرّب تاني."), route: REPUBLISH_CODE }, { status: 400 });
 
   const allIds = ((pages.data ?? []) as Array<{ id: string }>).map((row) => row.id);
   // A whole-catalogue republish is one write per page: at 500 rows the free Worker dies partway and
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
   const bodies = windowIds.length
     ? await sb.from("landing_pages").select("id,workspace_id,body").in("id", windowIds)
     : { data: [], error: null };
-  if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: REPUBLISH_CODE }, { status: 400 });
+  if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(bodies.error, "مقدرناش نكمّل الطلب — جرّب تاني."), route: REPUBLISH_CODE }, { status: 400 });
   const rows = (bodies.data ?? []) as Array<{ id: string; workspace_id: string; body: StoredBody | null }>;
   const ratesByWorkspace = new Map<string, Record<string, number>>();
   const skipped: Skipped[] = [];

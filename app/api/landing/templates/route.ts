@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import type { RenderOptions } from "../../../../lib/landing/render-options";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     .eq("workspace_id", row.workspace_id)
     .order("created_at", { ascending: false })
     .limit(50);
-  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message }, { status: 400 });
+  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(list.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   return NextResponse.json({ ok: true, templates: list.data ?? [] });
 }
 
@@ -72,6 +73,6 @@ export async function POST(request: Request) {
     })
     .select("id,name,activity,created_at")
     .maybeSingle();
-  if (saved.error) return NextResponse.json({ ok: false, code: "save_failed", message: saved.error.message }, { status: 400 });
+  if (saved.error) return NextResponse.json({ ok: false, code: "save_failed", message: humanError(saved.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   return NextResponse.json({ ok: true, template: saved.data });
 }

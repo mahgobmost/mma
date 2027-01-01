@@ -12,6 +12,7 @@ import { PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { humanError } from "@/lib/ui/error-text";
 import { PASSWORD_MIN, confirmProblem, passwordProblem } from "@/lib/auth/validate";
+import { ErrorLine } from "@/components/ui/kit";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -84,7 +85,7 @@ export default function ResetPasswordPage() {
                 aria-invalid={Boolean(problems.password)}
                 aria-describedby={problems.password ? "password-error" : undefined}
               />
-              {problems.password ? <p id="password-error" className="mt-1 text-sm" style={{ color: "var(--danger)" }}>{problems.password}</p> : null}
+              {problems.password ? <ErrorLine id="password-error">{problems.password}</ErrorLine> : null}
             </div>
             <div>
               <label className="field-label" htmlFor="confirm">كلمة السر تاني</label>
@@ -99,10 +100,10 @@ export default function ResetPasswordPage() {
                 aria-invalid={Boolean(problems.confirm)}
                 aria-describedby={problems.confirm ? "confirm-error" : undefined}
               />
-              {problems.confirm ? <p id="confirm-error" className="mt-1 text-sm" style={{ color: "var(--danger)" }}>{problems.confirm}</p> : null}
+              {problems.confirm ? <ErrorLine id="confirm-error">{problems.confirm}</ErrorLine> : null}
             </div>
-            {!isConfigured && <p className="text-sm" style={{ color: "var(--danger)" }}>إعدادات الاتصال ناقصة.</p>}
-            {error && <p className="text-sm" role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+            {!isConfigured && <ErrorLine>إعدادات الاتصال ناقصة.</ErrorLine>}
+            {error && <ErrorLine>{error}</ErrorLine>}
             <button disabled={busy || !isConfigured} className="btn btn-primary w-full !py-2.5">
               {busy ? "بيحفظ…" : "احفظ كلمة السر"}
             </button>

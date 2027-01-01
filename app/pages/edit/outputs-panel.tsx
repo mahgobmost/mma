@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { readActiveProject } from "@/lib/projects/active";
-import { Badge, Button, EmptyState, Skeleton } from "@/components/ui/kit";
+import { Badge, Button, EmptyState, Skeleton, ErrorLine } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 import { toArabicDigits } from "@/lib/text/digits";
 
@@ -130,7 +130,7 @@ export default function OutputsPanel({ getToken, onClose }: { getToken: () => Pr
         <Button kind="tertiary" size="sm" onClick={onClose}>رجوع للإعدادات</Button>
       </div>
       {note ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{note}</p> : null}
-      {error ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--danger-text, #b42318)" }}>{error}</p> : null}
+      {error ? <ErrorLine>{error}</ErrorLine> : null}
 
       {loading ? (
         <div style={{ display: "grid", gap: 8 }}>

@@ -6,6 +6,7 @@
 // placeholder with the reason, listed here so he can fill it before he publishes anything.
 import { useState } from "react";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { ErrorLine } from "@/components/ui/kit";
 
 type Placeholder = { key: string; label: string; why: string };
 type Source = { key: string; from: "brief" | "corpus" | "default"; detail: string };
@@ -141,7 +142,7 @@ export default function BriefGenerator({ onApply, imageUrl }: { onApply: (page: 
             {busy ? "بيولّد…" : "ولّد صفحة (مسودة)"}
           </button>
 
-          {error && <small style={{ color: "#a11", fontWeight: 400 }}>{error}</small>}
+          {error && <ErrorLine>{error}</ErrorLine>}
           {model && <small style={{ color: "#5a6472", fontWeight: 400 }}>الموديل: {model}</small>}
 
           {placeholders && placeholders.length > 0 && (

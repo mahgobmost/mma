@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
     .select("id,workspace_id,status,waybill_no,courier,ship_attempts")
     .eq("id", orderId)
     .maybeSingle();
-  if (read.error) return fail(400, "order_read_failed", read.error.message);
+  if (read.error) return fail(400, "order_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const current = read.data as { id: string; workspace_id: string | null; status: string; waybill_no: string | null; courier: string | null; ship_attempts: number | null } | null;
   if (!current || !current.workspace_id) return fail(404, "order_not_found", "الأوردر مش موجود أو مش من حقك.");
 
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
   // a parcel whose trail starts in the middle.
   .select("id");
   if (event.error || !((event.data ?? []) as unknown[]).length) {
-    return fail(400, "tracking_write_failed", event.error ? event.error.message : "حدث البوليصة ماتسجّلش في سجل الشحنة");
+    return fail(400, "tracking_write_failed", event.error ? humanError(event.error, "مقدرناش نكمّل الطلب — جرّب تاني.") : "حدث البوليصة ماتسجّلش في سجل الشحنة");
   }
 
   return NextResponse.json({

@@ -16,6 +16,7 @@ import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { parseMoney } from "../../../../lib/store/price";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
   // والكتابة لازم تروح لمتجر المنتج نفسه — بشرط إن المتصل محرر فيه. منتج مش من متاجره = 404، مش كتابة
   // في المكان الغلط.
   const product = await sb.from("store_products").select("id,workspace_id").eq("id", productId).limit(1);
-  if (product.error) return refuse("product_read_failed", `مقدرناش نتأكد من المنتج — ${product.error.message}`, 500);
+  if (product.error) return refuse("product_read_failed", `مقدرناش نتأكد من المنتج — ${humanError(product.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
   const productRow = ((product.data ?? [])[0] ?? null) as { id?: string; workspace_id?: string | null } | null;
   if (!productRow?.id) return refuse("product_not_found", "المنتج مش موجود في متجر من متاجرك.", 404);
   const productWorkspace = String(productRow.workspace_id ?? "");
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
 
   if (variantId) {
     const variant = await sb.from("store_variants").select("id,product_id").eq("id", variantId).eq("product_id", productId).limit(1);
-    if (variant.error) return refuse("variant_read_failed", `مقدرناش نتأكد من الخيار — ${variant.error.message}`, 500);
+    if (variant.error) return refuse("variant_read_failed", `مقدرناش نتأكد من الخيار — ${humanError(variant.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
     if (!(variant.data ?? []).length) return refuse("variant_not_found", "الخيار مش تابع للمنتج ده.", 404);
   }
 
@@ -98,13 +99,13 @@ export async function POST(request: Request) {
   const found = variantId
     ? await keyed.eq("variant_id", variantId).is("product_id", null).limit(1)
     : await keyed.eq("product_id", productId).is("variant_id", null).limit(1);
-  if (found.error) return refuse("cost_read_failed", `مقدرناش نقرا التكلفة الحالية — ${found.error.message}`, 500);
+  if (found.error) return refuse("cost_read_failed", `مقدرناش نقرا التكلفة الحالية — ${humanError(found.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
   const existingId = ((found.data ?? [])[0] as { id?: string } | undefined)?.id ?? null;
 
   if (empty) {
     if (!existingId) return NextResponse.json({ ok: true, workspace: { id: targetWorkspace, source: resolved.source }, cost: null, removed: false });
     const gone = await sb.from("product_costs").delete().eq("id", existingId).eq("workspace_id", targetWorkspace).select("id");
-    if (gone.error) return refuse("cost_delete_failed", `مقدرناش نشيل التكلفة — ${gone.error.message}`, 500);
+    if (gone.error) return refuse("cost_delete_failed", `مقدرناش نشيل التكلفة — ${humanError(gone.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
     if (!(gone.data ?? []).length) return refuse("cost_not_saved", "التكلفة ماتشالتش — الصف لسه زي ما هو.", 409);
     return NextResponse.json({ ok: true, workspace: { id: targetWorkspace, source: resolved.source }, cost: null, removed: true });
   }
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
       .eq("id", existingId)
       .eq("workspace_id", targetWorkspace)
       .select("id,cost");
-    if (saved.error) return refuse("cost_save_failed", `التكلفة ماتحفظتش — ${saved.error.message}`, 500);
+    if (saved.error) return refuse("cost_save_failed", `التكلفة ماتحفظتش — ${humanError(saved.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
     if (!(saved.data ?? []).length) return refuse("cost_not_saved", "التكلفة ماتحفظتش — الصف زي ما هو.", 409);
     return NextResponse.json({ ok: true, workspace: { id: targetWorkspace, source: resolved.source }, cost: parsed, removed: false });
   }
@@ -127,7 +128,7 @@ export async function POST(request: Request) {
     .from("product_costs")
     .insert({ workspace_id: targetWorkspace, product_id: variantId ? null : productId, variant_id: variantId ?? null, cost: parsed })
     .select("id,cost");
-  if (inserted.error) return refuse("cost_save_failed", `التكلفة ماتحفظتش — ${inserted.error.message}`, 500);
+  if (inserted.error) return refuse("cost_save_failed", `التكلفة ماتحفظتش — ${humanError(inserted.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
   if (!(inserted.data ?? []).length) return refuse("cost_not_saved", "التكلفة ماتحفظتش — مفيش صف اتكتب.", 409);
   return NextResponse.json({ ok: true, workspace: { id: targetWorkspace, source: resolved.source }, cost: parsed, removed: false });
 }

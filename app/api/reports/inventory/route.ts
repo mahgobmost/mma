@@ -30,8 +30,8 @@ const MOVE_MAX_PAGES = 20;
 
 import { costMap, costOf } from "../../../../lib/products/cost";
 
-type Variant = { id: string; product_id: string; label: string; stock: number | null; cost: number | null };
-type Product = { id: string; name: string; stock: number | null; cost: number | null; low_stock_at: number | null; active: boolean };
+type Variant = { id: string; product_id: string; label: string; stock: number | null };
+type Product = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
 type Move = { variant_id: string | null; product_id?: string | null; delta: number; reason: string };
 
 type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
@@ -39,6 +39,18 @@ type ProductMove = { key: string; label: string; inQty: number; outQty: number }
 
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+/**
+ * رفض بسبب قراية فشلت.
+ *
+ * نص القاعدة الإنجليزي (`column store_products.cost does not exist`) وصل شاشة تاجر في بانر أحمر — كلام
+ * عن عمود مش موجود مش بيقول للتاجر حاجة، وبيبان كأنه هو اللي غلط. النص الخام بيروح للوج، والشاشة تقرا
+ * جملة عربية، والكود بيفضل في الرد عشان اللي بيصلّح يلاقيه.
+ */
+function refused(code: string, error: { message?: string } | null, message: string) {
+  if (typeof console !== "undefined") console.error(`[inventory report] ${code}`, error?.message ?? "");
+  return fail(400, code, message);
 }
 
 function dayStart(raw: string | null): Date | null {
@@ -111,7 +123,7 @@ export async function GET(request: Request) {
       () =>
         sb
           .from("store_products")
-          .select("id,name,stock,cost,low_stock_at,active")
+          .select("id,name,stock,low_stock_at,active")
           .eq("workspace_id", workspaceId)
           .is("deleted_at", null)
           .order("name")
@@ -119,12 +131,12 @@ export async function GET(request: Request) {
       () =>
         sb
           .from("store_products")
-          .select("id,name,stock,cost,low_stock_at,active")
+          .select("id,name,stock,low_stock_at,active")
           .eq("workspace_id", workspaceId)
           .order("name")
           .range(page * PAGE, page * PAGE + PAGE - 1),
     );
-    if (read.error) return fail(400, "products_read_failed", read.error.message);
+    if (read.error) return refused("products_read_failed", read.error, "مقدرناش نقرا منتجات المتجر.");
     const batch = (read.data ?? []) as Product[];
     products.push(...batch);
     if (batch.length < PAGE) break;
@@ -170,11 +182,11 @@ export async function GET(request: Request) {
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const read = await sb
         .from("store_variants")
-        .select("id,product_id,label,stock,cost")
+        .select("id,product_id,label,stock")
         .in("product_id", slice)
         .order("position")
         .range(page * PAGE, page * PAGE + PAGE - 1);
-      if (read.error) return fail(400, "variants_read_failed", read.error.message);
+      if (read.error) return refused("variants_read_failed", read.error, "مقدرناش نقرا خيارات المنتجات.");
       const batch = (read.data ?? []) as Variant[];
       variants.push(...batch);
       if (batch.length < PAGE) break;
@@ -198,7 +210,7 @@ export async function GET(request: Request) {
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })
       .range(page * MOVE_PAGE, page * MOVE_PAGE + MOVE_PAGE - 1);
-    if (read.error) return fail(400, "moves_read_failed", read.error.message);
+    if (read.error) return refused("moves_read_failed", read.error, "مقدرناش نقرا حركة المخزون.");
     const batch = (read.data ?? []) as unknown as Move[];
     moves.push(...batch);
     if (batch.length < MOVE_PAGE) break;
@@ -236,7 +248,7 @@ export async function GET(request: Request) {
         value = 0;
         for (const option of options) {
           if (option.stock === null) continue;
-          const cost = costOf(costs, product, option);
+          const cost = costOf(costs, { id: product.id, cost: null }, { id: option.id, cost: null });
           if (cost === null) {
             missingCost = true;
             value = null;
@@ -245,7 +257,7 @@ export async function GET(request: Request) {
           value += option.stock * Number(cost);
         }
       } else {
-        const only = costOf(costs, product, null);
+        const only = costOf(costs, { id: product.id, cost: null }, null);
         if (only === null) missingCost = true;
         else value = summary.counted * only;
       }
@@ -327,14 +339,14 @@ export async function GET(request: Request) {
       const row = shelf.get(product.id);
       if (!options.length) {
         lines.push(
-          [product.name, "", row?.total ?? "", product.cost ?? "", row?.value ?? "", row?.threshold || ""]
+          [product.name, "", row?.total ?? "", costOf(costs, { id: product.id, cost: null }, null) ?? "", row?.value ?? "", row?.threshold || ""]
             .map(csvCell)
             .join(","),
         );
         continue;
       }
       for (const option of options) {
-        const cost = option.cost ?? product.cost;
+        const cost = costOf(costs, { id: product.id, cost: null }, { id: option.id, cost: null });
         const optionValue = option.stock === null || cost === null ? "" : (option.stock * Number(cost)).toFixed(2);
         lines.push(
           [product.name, option.label, option.stock ?? "", cost ?? "", optionValue, row?.threshold || ""]

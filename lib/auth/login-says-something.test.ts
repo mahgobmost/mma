@@ -21,6 +21,9 @@ describe("الدخول", () => {
   });
 
   it("الرسالة معروضة على الشاشة كتنبيه", () => {
-    expect(page).toContain('role="alert"');
+    // `ErrorLine` هي اللي بتحمل `role="alert"` — الصفحة بتستدعيها بدل ما تكتب نص أحمر عادي.
+    expect(page).toContain("<ErrorLine");
+    const kit = readFileSync(join(process.cwd(), "components/ui/kit.tsx"), "utf8");
+    expect(kit).toContain('role="alert"');
   });
 });

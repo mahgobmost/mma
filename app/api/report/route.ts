@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { buildReport, type BrandField, type ReportInput, type ReportStage } from "../../../lib/report/build";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
   });
 
   const project = await sb.from("projects").select("id,product_name,country").eq("id", projectId).maybeSingle();
-  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (project.error) return fail(400, "project_read_failed", humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
 
   const run = await sb
@@ -61,12 +62,12 @@ export async function GET(request: Request) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (run.error) return fail(400, "run_read_failed", run.error.message);
+  if (run.error) return fail(400, "run_read_failed", humanError(run.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
 
   const stages = run.data
     ? await sb.from("run_stages").select("id,stage_no,agent_key,status,score").eq("run_id", run.data.id).order("stage_no")
     : { data: [], error: null };
-  if (stages.error) return fail(400, "stages_read_failed", stages.error.message);
+  if (stages.error) return fail(400, "stages_read_failed", humanError(stages.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const stageRows = (stages.data ?? []) as StageRow[];
 
   const outputs = stageRows.length
@@ -76,7 +77,7 @@ export async function GET(request: Request) {
         .in("run_stage_id", stageRows.map((s) => s.id))
         .order("created_at", { ascending: false })
     : { data: [], error: null };
-  if (outputs.error) return fail(400, "outputs_read_failed", outputs.error.message);
+  if (outputs.error) return fail(400, "outputs_read_failed", humanError(outputs.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
 
   const latest = new Map<string, OutputRow>();
   for (const row of (outputs.data ?? []) as OutputRow[]) {
@@ -90,8 +91,8 @@ export async function GET(request: Request) {
     sb.from("brand_brain_fields").select("section_key,field_key,item_key,value,tag,source,missing_question").eq("project_id", projectId).is("deleted_at", null),
     sb.from("brand_brain_conflicts").select("field_a,description,status").eq("project_id", projectId).eq("status", "open").is("deleted_at", null),
   ]);
-  if (defs.error) return fail(400, "catalogue_read_failed", defs.error.message);
-  if (values.error) return fail(400, "brand_brain_read_failed", values.error.message);
+  if (defs.error) return fail(400, "catalogue_read_failed", humanError(defs.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  if (values.error) return fail(400, "brand_brain_read_failed", humanError(values.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
 
   const valueByKey = new Map<string, { value: unknown; tag: string; source: string | null; missing_question: string | null }>();
   for (const row of (values.data ?? []) as Array<{ section_key: string; field_key: string; item_key: string; value: unknown; tag: string; source: string | null; missing_question: string | null }>) {

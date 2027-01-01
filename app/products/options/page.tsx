@@ -70,7 +70,7 @@ function OptionsView() {
       if (page === MAX_PAGES - 1) hitCap = true;
     }
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const read = await sb.from("store_variants").select("id,product_id,label,price,stock,cost").order("position").range(page * VARIANT_PAGE, page * VARIANT_PAGE + VARIANT_PAGE - 1);
+      const read = await sb.from("store_variants").select("id,product_id,label,price,stock").order("position").range(page * VARIANT_PAGE, page * VARIANT_PAGE + VARIANT_PAGE - 1);
       if (read.error) {
         setError(humanError(read.error));
         setState("error");
@@ -89,7 +89,7 @@ function OptionsView() {
     const merged = readVariants.map((option) => {
       const product = readProducts.find((row) => row.id === option.product_id);
       if (!product) return option;
-      const cost = costOf(costs, { id: product.id, cost: null }, { id: option.id, cost: option.cost });
+      const cost = costOf(costs, { id: product.id, cost: null }, { id: option.id, cost: null });
       return { ...option, cost };
     });
     setProducts(readProducts);

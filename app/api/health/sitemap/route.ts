@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { publicReader, hasServiceKey } from "@/lib/landing/public-reader";
 import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
 import { authorized } from "@/lib/gateway/cron-auth";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
   // and a diagnostic endpoint is not the place to repeat it.
   const ids = await sb.from("landing_pages").select("id").order("created_at", { ascending: true }).limit(500);
   if (ids.error) {
-    return NextResponse.json({ ok: false, rows: 0, error: ids.error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, rows: 0, error: humanError(ids.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 500 });
   }
   const pageIds = ((ids.data ?? []) as Array<{ id: string }>).map((row) => row.id);
 

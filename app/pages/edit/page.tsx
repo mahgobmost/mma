@@ -35,6 +35,7 @@ import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeEleme
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { clockOf, latestVersion, restoreVersion, type PageVersion } from "@/lib/pages/versions";
 import { money } from "@/lib/money/format";
+import { ErrorLine } from "@/components/ui/kit";
 
 type Values = Record<string, string | number | boolean | string[]>;
 /** The zoom ladder: whole percentages a merchant can reason about, not a continuous slider. */
@@ -231,7 +232,7 @@ function EntityPicker({ value, onChange }: { value: string; onChange: (v: string
         {rows !== null && all.length === 0 && !failed ? <small style={{ color: "var(--text-secondary)" }}>مفيش منتجات متجر مقروءة لسه</small> : null}
       </div>
       {note ? <small style={{ display: "block", marginTop: 4, color: "#a11", fontWeight: 400 }}>{note}</small> : null}
-      {failed ? <small style={{ display: "block", marginTop: 4, color: "#a11", fontWeight: 400 }}>{failed}</small> : null}
+      {failed ? <ErrorLine>{failed}</ErrorLine> : null}
     </div>
   );
 }
@@ -3182,7 +3183,7 @@ export default function StudioPage() {
               textAlign: "start",
             }}
           >
-            <strong style={{ color: "#a11" }}>{refusal.message}</strong>
+            <ErrorLine>{refusal.message}</ErrorLine>
             {refusal.gates.length ? (
               <ul style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 4 }}>
                 {refusal.gates.map((gate) => (

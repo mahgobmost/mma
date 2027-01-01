@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
   );
 
   if (read.error) {
-    return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
+    return NextResponse.json({ ok: false, message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   }
 
   const products = ((read.data ?? []) as Array<{

@@ -11,6 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { checkMedia, kindOfPath } from "../../../../lib/landing/media";
 import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -115,7 +116,7 @@ export async function GET(request: Request) {
     limit,
     sortBy: { column: "created_at", order: "desc" },
   });
-  if (listed.error) return NextResponse.json({ ok: false, code: "list_failed", message: listed.error.message }, { status: 400 });
+  if (listed.error) return NextResponse.json({ ok: false, code: "list_failed", message: humanError(listed.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
 
   const items = (listed.data ?? [])
     .filter((row) => row.name && !row.name.endsWith("/"))
@@ -163,14 +164,14 @@ export async function DELETE(request: Request) {
 
   const removed = await sb.storage.from(BUCKET).remove(names.map((name) => `${workspaceId}/${name}`));
   if (removed.error) {
-    return NextResponse.json({ ok: false, code: "delete_failed", message: removed.error.message }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "delete_failed", message: humanError(removed.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   }
 
   // What storage says it removed is not the same as what is gone: the list is read again, and only a
   // file that is absent from it counts as deleted.
   const after = await sb.storage.from(BUCKET).list(workspaceId, { limit: 1000 });
   if (after.error) {
-    return NextResponse.json({ ok: false, code: "confirm_failed", message: after.error.message }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "confirm_failed", message: humanError(after.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   }
   const still = new Set((after.data ?? []).map((row) => row.name));
   const left = names.filter((name) => still.has(name));

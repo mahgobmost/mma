@@ -14,6 +14,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "../save/workspace";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
     () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null),
     () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId),
   );
-  if (before.error) return fail(400, before.error.message);
+  if (before.error) return fail(400, humanError(before.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const total = before.count ?? 0;
   if (!total) return fail(404, "مفيش منتجات في المجموعة دي.");
 
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
     () => sb.from("store_products").update({ collection: to }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null).select("id"),
     () => sb.from("store_products").update({ collection: to }).eq("collection", from).eq("workspace_id", workspaceId).select("id"),
   );
-  if (wrote.error) return fail(400, wrote.error.message);
+  if (wrote.error) return fail(400, humanError(wrote.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const moved = ((wrote.data ?? []) as unknown[]).length;
   if (moved !== total) {
     return fail(409, `اتغيّر ${moved} من ${total} منتج — التعديل مااتحفظش كامل. جرّبي تاني.`);
@@ -91,14 +92,14 @@ export async function POST(request: Request) {
     () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId).is("deleted_at", null),
     () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", from).eq("workspace_id", workspaceId),
   );
-  if (left.error) return fail(400, left.error.message);
+  if (left.error) return fail(400, humanError(left.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if ((left.count ?? 0) !== 0) return fail(409, "فيه منتجات لسه بالاسم القديم — التعديل مااتحفظش كامل.");
   if (to) {
     const now = await liveRows(
       () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to).eq("workspace_id", workspaceId).is("deleted_at", null),
       () => sb.from("store_products").select("id", { count: "exact" }).eq("collection", to).eq("workspace_id", workspaceId),
     );
-    if (now.error) return fail(400, now.error.message);
+    if (now.error) return fail(400, humanError(now.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
     if ((now.count ?? 0) < total) return fail(409, "عدد المنتجات بالاسم الجديد أقل من المتوقع — راجعي الشاشة.");
   }
   return NextResponse.json({ ok: true, moved, from, to });

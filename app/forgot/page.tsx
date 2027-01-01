@@ -10,6 +10,7 @@ import { PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem } from "@/lib/auth/validate";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { ErrorLine } from "@/components/ui/kit";
 
 export default function ForgotPage() {
   const [email, setEmail] = useState("");
@@ -71,9 +72,9 @@ export default function ForgotPage() {
                 aria-invalid={Boolean(problem)}
                 aria-describedby={problem ? "email-error" : undefined}
               />
-              {problem ? <p id="email-error" className="mt-1 text-sm" style={{ color: "var(--danger)" }}>{problem}</p> : null}
+              {problem ? <ErrorLine id="email-error">{problem}</ErrorLine> : null}
             </div>
-            {!isConfigured && <p className="text-sm" style={{ color: "var(--danger)" }}>إعدادات الاتصال ناقصة.</p>}
+            {!isConfigured && <ErrorLine>إعدادات الاتصال ناقصة.</ErrorLine>}
             <button disabled={busy || !isConfigured} className="btn btn-primary w-full !py-2.5">
               {busy ? "بيبعت…" : "ابعت اللينك"}
             </button>

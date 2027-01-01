@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { checkSlug, slugFor } from "../../../../lib/landing/slug";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
   if (!pageId) return fail(400, "missing_page", "مفيش رقم الصفحة.");
   const sb = clientFor(token);
   const read = await sb.from("landing_pages").select("id,body,headline").eq("id", pageId).maybeSingle();
-  if (read.error) return fail(400, "page_read_failed", read.error.message);
+  if (read.error) return fail(400, "page_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!read.data) return fail(404, "page_not_found", "الصفحة مش موجودة أو مش من حقك.");
   const row = read.data as { id: string; body?: { slug?: string }; headline?: string };
   const slug = row.body?.slug ?? slugFor(row.headline ?? "", row.id);
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
 
   const sb = clientFor(token);
   const read = await sb.from("landing_pages").select("id,workspace_id,body,headline").eq("id", pageId).maybeSingle();
-  if (read.error) return fail(400, "page_read_failed", read.error.message);
+  if (read.error) return fail(400, "page_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!read.data) return fail(404, "page_not_found", "الصفحة مش موجودة أو مش من حقك.");
   const row = read.data as { id: string; workspace_id: string; body?: Record<string, unknown>; headline?: string };
 
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
   if (updated.error) {
     // The index is the last word: if it refuses, the sentence is «مستخدم», not a database message.
     if (/duplicate key|unique/i.test(updated.error.message)) return fail(409, "slug_taken", `اللينك «${checked.slug}» مستخدم بالفعل — اختاري غيره.`);
-    return fail(400, "slug_write_failed", updated.error.message);
+    return fail(400, "slug_write_failed", humanError(updated.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   }
   if (!updated.data) return fail(403, "slug_not_saved", "اللينك ماتحفظش — مش من حقك تعدّل الصفحة دي.");
   return NextResponse.json({ ok: true, slug: checked.slug, url: `/l/${checked.slug}`, idUrl: `/l/${pageId}` });

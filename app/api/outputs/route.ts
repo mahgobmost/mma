@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { activeWorkspaceFor } from "@/lib/workspaces/server";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -119,12 +120,12 @@ export async function GET(request: Request) {
     if (workspace.error) return fail(400, "workspace_read_failed", "مقدرناش نقرا مساحة العمل — جرّب تحديث الصفحة.");
     if (!workspace.id) return NextResponse.json({ ok: true, projects: [] });
     const list = await sb.from("projects").select("id,product_name").eq("workspace_id", workspace.id).is("deleted_at", null).order("created_at", { ascending: false }).limit(20);
-    if (list.error) return fail(400, "projects_read_failed", list.error.message);
+    if (list.error) return fail(400, "projects_read_failed", humanError(list.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
     return NextResponse.json({ ok: true, projects: (list.data ?? []) as Array<{ id: string; product_name: string | null }> });
   }
 
   const project = await sb.from("projects").select("id,product_name").eq("id", projectId).maybeSingle();
-  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (project.error) return fail(400, "project_read_failed", humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
 
   const { runId, originals, error: originalsError } = await originalsFor(sb, projectId);
@@ -203,7 +204,7 @@ export async function POST(request: Request) {
 
   const sb = clientFor(token);
   const project = await sb.from("projects").select("id,workspace_id,organization_id").eq("id", projectId).maybeSingle();
-  if (project.error) return fail(400, "project_read_failed", project.error.message);
+  if (project.error) return fail(400, "project_read_failed", humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
   const proj = project.data as { id: string; workspace_id: string; organization_id: string };
 
@@ -220,7 +221,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (last.error) {
     const missing = /stage_output_versions/i.test(last.error.message);
-    return fail(409, missing ? "migration_missing" : "versions_read_failed", missing ? "جدول النسخ لسه مش متطبق — محتاج migration 0091." : last.error.message);
+    return fail(409, missing ? "migration_missing" : "versions_read_failed", missing ? "جدول النسخ لسه مش متطبق — محتاج migration 0091." : humanError(last.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   }
   const versionNo = ((last.data as { version_no?: number } | null)?.version_no ?? 0) + 1;
 
@@ -233,7 +234,7 @@ export async function POST(request: Request) {
       .eq("stage_no", stageNo)
       .maybeSingle();
     // A version row saved without its stage is a row nobody can trace back to the stage that wrote it.
-    if (stage.error) return fail(400, "stage_read_failed", stage.error.message);
+    if (stage.error) return fail(400, "stage_read_failed", humanError(stage.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
     runStageId = (stage.data as { id?: string } | null)?.id ?? null;
   }
 
@@ -255,7 +256,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (inserted.error) {
     const missing = /stage_output_versions/i.test(inserted.error.message);
-    return fail(409, missing ? "migration_missing" : "version_insert_failed", missing ? "جدول النسخ لسه مش متطبق — محتاج migration 0091." : inserted.error.message);
+    return fail(409, missing ? "migration_missing" : "version_insert_failed", missing ? "جدول النسخ لسه مش متطبق — محتاج migration 0091." : humanError(inserted.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   }
   return NextResponse.json({ ok: true, version: inserted.data });
 }
@@ -282,7 +283,7 @@ export async function PUT(request: Request) {
     .eq("id", id)
     .select("id,stage_no,kind,version_no,body,source_version_id,created_at")
     .maybeSingle();
-  if (updated.error) return fail(400, "version_update_failed", updated.error.message);
+  if (updated.error) return fail(400, "version_update_failed", humanError(updated.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!updated.data) return fail(404, "version_not_found", "النسخة مش موجودة أو مش من حقك.");
   return NextResponse.json({ ok: true, version: updated.data });
 }

@@ -16,6 +16,7 @@ import { averageOrder, collectedRevenue, isLostStatus, netOfRefunds, placedReven
 import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -146,7 +147,7 @@ export async function GET(request: Request) {
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) return fail(400, "read_failed", read.error.message);
+    if (read.error) return fail(400, "read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
     const batch = (read.data ?? []) as unknown as Row[];
     rows.push(...batch.map((row) => ({ ...row, collected: row.cod_collected ?? null })));
     if (batch.length < PAGE) break;

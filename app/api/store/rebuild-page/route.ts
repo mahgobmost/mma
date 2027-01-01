@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const read = await sb.from("landing_pages").select("id,workspace_id,headline,subheadline,body").eq("id", pageId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, message: "الصفحة مش موجودة أو مش من حقك." }, { status: 404 });
 
@@ -71,11 +72,11 @@ export async function POST(request: Request) {
   };
 
   const write = await sb.from("landing_pages").update({ body }).eq("id", pageId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, message: write.error.message }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!(write.data ?? []).length) return NextResponse.json({ ok: false, message: "مش من حقك تعدّل الصفحة دي." }, { status: 403 });
 
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
-  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الإصلاح — ${verify.error.message}` }, { status: 500 });
+  if (verify.error) return NextResponse.json({ ok: false, message: `مقدرناش نقرا الصفحة بعد الإصلاح — ${humanError(verify.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}` }, { status: 500 });
   const after = ((verify.data as PageRow | null)?.body ?? {}) as Record<string, unknown>;
   const afterLength = JSON.stringify(after).length;
   if (after.slug !== slug || afterLength <= 42 || afterLength < beforeLength) {

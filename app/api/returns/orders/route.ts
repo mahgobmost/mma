@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
     .order("created_at", { ascending: false })
     .limit(10);
 
-  if (read.error) return NextResponse.json({ ok: false, message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
 
   // The lines the order actually sold. A cart order carries its products in `landing_order_items` and
   // leaves the row's own `product_id` null, so the form had nothing to fill and its submit button

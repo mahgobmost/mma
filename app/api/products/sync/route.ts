@@ -15,6 +15,7 @@ import { catalogMatch } from "@/lib/landing/catalog-match";
 import { RENDER_VERSION } from "@/lib/landing/render-version";
 import { syncBodyPatch, type SyncBody } from "@/lib/landing/sync-body";
 import { priceToWrite } from "@/lib/store/price-source";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   // free Worker's CPU limit — it answered 503 before it read a single store page. The window's rows
   // are fetched after the window is known.
   const list = await sb.from("landing_pages").select("id").order("created_at", { ascending: false }).limit(300);
-  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: list.error.message, route: SYNC_CODE }, { status: 400 });
+  if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(list.error, "مقدرناش نكمّل الطلب — جرّب تاني."), route: SYNC_CODE }, { status: 400 });
 
   // `catalog` is what happened to the shop's own row: a price written only into the page leaves the
   // same product at two prices, so every repriced page says whether the catalogue followed it.
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
   const bodies = windowIds.length
     ? await sb.from("landing_pages").select("id,body,workspace_id").in("id", windowIds)
     : { data: [], error: null };
-  if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: bodies.error.message, route: SYNC_CODE }, { status: 400 });
+  if (bodies.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(bodies.error, "مقدرناش نكمّل الطلب — جرّب تاني."), route: SYNC_CODE }, { status: 400 });
   const byId = new Map(((bodies.data ?? []) as Array<{ id: string; body: Body; workspace_id: string }>).map((row) => [row.id, row]));
   // Read the row again immediately before writing it. The body this loop carries was read before a walk
   // that fetches each shop's page over the network; a republish in between would be undone by writing the
@@ -318,7 +319,7 @@ export async function GET(request: Request) {
   const read = await sb.from("landing_pages").select("body").eq("id", sourceId).maybeSingle();
   // A failed read is not a missing page: 404 says "this source does not exist", and a database error
   // must not be dressed up as that.
-  if (read.error) return NextResponse.json({ ok: false, code: "page_read_failed", message: read.error.message }, { status: 500 });
+  if (read.error) return NextResponse.json({ ok: false, code: "page_read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 500 });
   const facts = (read.data as { body?: Body } | null)?.body?.facts;
   if (!facts) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
   return NextResponse.json({

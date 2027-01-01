@@ -68,6 +68,8 @@ export function planSettings(fields: Field[]): Plan {
  * merchant has to know whether to save again or stop and read.
  */
 export function stageFailure(saved: string[], failed: string, reason: string): string {
-  if (!saved.length) return `الحفظ ماحصلش: ${failed} — ${reason}`;
+  // العنوان مش جزء من النص: البانر بيكتب «الحفظ ماحصلش» في عنوانه، فالسطر مايبدأش بيه تاني — كان
+  // بيطلع مقروء مرتين تحت بعض.
+  if (!saved.length) return `${failed} — ${reason}`;
   return `اتحفظ: ${saved.join("، ")}. اللي وقف: ${failed} — ${reason} الباقي مااتحفظش، ولو دُستي «احفظ» تاني بيتكتب كله من الأول.`;
 }

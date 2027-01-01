@@ -466,6 +466,35 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
  * typed. Every banner closes itself — sooner for a note, later for a refusal — and the close button is always
  * there. One rule here instead of a timer on each of forty screens.
  */
+/**
+ * سطر خطأ جانب الحقل أو الزرار.
+ *
+ * `Banner` بينطفي بعد ثواني و`role="status"` — مناسب لإشعار، مش لسبب رفض لازم يفضل مقروء طول ما الحقل
+ * غلط. وده كان بيخلي الشاشات تكتب الخطأ بنص أحمر عادي في مكانه. السطر ده ثابت، بـ`role="alert"`، وبنفس
+ * الشكل في كل شاشة.
+ */
+export function ErrorLine({ children, id }: { children: ReactNode; id?: string }) {
+  return (
+    <span
+      id={id}
+      role="alert"
+      data-error-line
+      style={{
+        display: "inline-block",
+        padding: "4px 8px",
+        borderRadius: 6,
+        border: "1px solid var(--danger-line, #f0b4ae)",
+        background: "var(--danger-soft, #fdf1f0)",
+        color: "var(--danger-text, #b42318)",
+        fontSize: "var(--text-xs)",
+        lineHeight: 1.6,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function Banner({ tone = "info", title, children, onClose, seconds, sticky = false }: { tone?: Tone; title?: string; children: ReactNode; onClose?: () => void; seconds?: number; sticky?: boolean }) {
   const skin = toneSkin[tone];
   const [gone, setGone] = useState(false);

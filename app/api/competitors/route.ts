@@ -8,6 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { auditSite, parseHtml } from "../../../lib/analyze/site";
 import { profileFromPage } from "../../../lib/competitors/profile";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const project = await sb.from("projects").select("id").eq("id", projectId).is("deleted_at", null).maybeSingle();
-  if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
+  if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found" }, { status: 404 });
 
   const profiles: Array<Record<string, unknown>> = [];

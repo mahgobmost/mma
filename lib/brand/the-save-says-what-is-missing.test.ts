@@ -26,7 +26,8 @@ describe("حفظ حقل البرين", () => {
     expect(page).toContain("const problems = [...validateWrite({ tag, source: source || null, value })");
     expect(page).toContain("اختار درجة الثقة");;
     expect(page).toContain("disabled={saving || problems.length > 0}");
-    expect(page).toContain("{problems.length ? <span role=\"status\"");
+    // السبب بقى `ErrorLine` (role="alert") بدل نص أحمر عادي — نفس المكان جنب الزرار.
+    expect(page).toContain("{problems.length ? <ErrorLine>");
     // والسبب مش سايب على بانر الصفحة لوحده.
     expect(page).toContain("title={problems.length ? problems[0] : undefined}");
   });

@@ -12,6 +12,7 @@ import { POLICY_KEYS } from "../../../../lib/store/policies";
 import { isValidMetaPixel, isValidTikTokPixel } from "../../../../lib/store/pixels";
 import { readSections } from "../../../../lib/store/page-sections";
 import { policyMismatch } from "../../../../lib/store/policy-diff";
+import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const read = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();
-  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: read.error.message }, { status: 400 });
+  if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تشوفها." }, { status: 404 });
 
@@ -168,7 +169,7 @@ export async function POST(request: Request) {
   }
 
   const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", pageId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: write.error.message }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!((write.data ?? []) as PageRow[]).length) {
     return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّل الصفحة دي — الحفظ اترفض." }, { status: 403 });
   }
