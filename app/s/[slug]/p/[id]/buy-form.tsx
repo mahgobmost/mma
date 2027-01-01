@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { egp } from "../../../../../lib/store/money";
+import { lowestVariantPrice, pickVariant, usePickedVariant } from "@/components/store/variant-pick";
 import { saveCart } from "../../../../../lib/store/cart-capture";
 import { MOBILE_HINT } from "../../../../../lib/orders/blocklist";
 import { BUY_REFUSALS, buyFormCheck } from "../../../../../lib/orders/buy-form-check";
@@ -55,9 +56,15 @@ export default function BuyForm({
   const [quantity, setQuantity] = useState(1);
   // Which option the customer picked. A product sold in sizes has no single price and no single
   // product line: the order has to say «أسود · M», not just the product's name.
+  // نفس اختيار الصفحة: العميل بيختار «50 مل» فوق، والبانل بيلاقيه متختار.
+  const sharedVariant = usePickedVariant(productId);
   const [variantId, setVariantId] = useState("");
+  useEffect(() => {
+    if (sharedVariant) setVariantId(sharedVariant);
+  }, [sharedVariant]);
   const chosen = variants.find((variant) => variant.id === variantId) ?? null;
-  const unitPrice = chosen?.price ?? price;
+  // قبل ما يختار: أقل سعر خيار، مش سعر المنتج الأساسي — البانل كان بيقول 199 وأقل خيار 220.
+  const unitPrice = chosen?.price ?? lowestVariantPrice(variants) ?? price;
   const needsVariant = variants.length > 0;
   // What the shop has counted for the thing she is buying: the option's own count when she picked one,
   // the product's otherwise. A quantity above it is refused here, with the number, before the form is
@@ -297,7 +304,7 @@ export default function BuyForm({
                   key={variant.id}
                   type="button"
                   disabled={soldOut}
-                  onClick={() => setVariantId(variant.id)}
+                  onClick={() => { setVariantId(variant.id); pickVariant(productId, variant.id); }}
                   aria-pressed={active}
                   style={{
                     minHeight: 44,

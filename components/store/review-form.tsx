@@ -20,7 +20,16 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const input: React.CSSProperties = {
+  /** علامة «مطلوب»: نجمة صغيرة بتتقال قبل الإرسال، مش بعد ما الفورم يرفض. */
+function REQUIRED() {
+  return (
+    <span aria-hidden="true" style={{ color: "#b42318", marginInlineStart: 4 }}>
+      *
+    </span>
+  );
+}
+
+const input: React.CSSProperties = {
     width: "100%",
     minHeight: 44,
     padding: "10px 12px",
@@ -92,7 +101,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
   return (
     <div style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 14, background: theme.card }}>
       <p style={{ margin: 0, fontSize: 12, color: theme.muted, lineHeight: 1.7 }}>
-        التقييم بيتفتح للي استلم المنتج بس: اكتب رقم Order وPhone اللي طلبت بيه، وهنتأكد من عندنا.
+        التقييم بيتفتح للي استلم المنتج بس: اكتب رقم الأوردر والموبايل اللي طلبت بيه، وهنتأكد من عندنا.
       </p>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -121,17 +130,19 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
       </div>
 
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+        {/* الحقل المطلوب بيقول إنه مطلوب قبل الإرسال، مش بعده: الخطأ كان بييجي بعد ما العميل يكتب
+            كل حاجة ويبعت. والعنوان عربي زي باقي الشاشة — كانوا كلمتين إنجليزي في فورم عربي. */}
         <label style={label}>
-          اسمك
-          <input style={input} value={name} onChange={(event) => setName(event.target.value)} placeholder="محمد" />
+          اسمك <REQUIRED />
+          <input style={input} value={name} onChange={(event) => setName(event.target.value)} placeholder="محمد" aria-required="true" />
         </label>
         <label style={label}>
-          رقم Order
-          <input style={input} value={orderNo} onChange={(event) => setOrderNo(event.target.value.replace(/[^0-9]/g, ""))} placeholder="1042" inputMode="numeric" aria-invalid={error && !orderNo.trim() ? true : undefined} />
+          رقم الأوردر <REQUIRED />
+          <input style={input} value={orderNo} onChange={(event) => setOrderNo(event.target.value.replace(/[^0-9]/g, ""))} placeholder="1042" inputMode="numeric" aria-required="true" aria-invalid={error && !orderNo.trim() ? true : undefined} />
         </label>
         <label style={label}>
-          Phone اللي طلبت بيه
-          <input style={input} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" aria-invalid={error && !phone.trim() ? true : undefined} />
+          الموبايل اللي طلبت بيه <REQUIRED />
+          <input style={input} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" aria-required="true" aria-invalid={error && !phone.trim() ? true : undefined} />
         </label>
       </div>
 

@@ -81,6 +81,13 @@ function ProductPage() {
       setState("error");
       return;
     }
+    // «/products/new» مش معرّف غلط: ده الطريق اللي بيطلب منتج جديد، والفورم بيفتح فاضي.
+    if (id === "new") {
+      setRow(null);
+      setState("ready");
+      setFormOpen(true);
+      return;
+    }
     // القراية مابترميش: أي استثناء بقى جملة على الشاشة، مش هياكل فاضية للأبد.
     const read = await readProductRow(
       () => supabase().from("store_products").select(FIELDS).eq("id", id).maybeSingle(),
@@ -116,7 +123,12 @@ function ProductPage() {
    * all: hiding it is the action that keeps the ledger honest, so the sentence offers that instead.
    */
   const remove = async () => {
-    if (!row) return;
+    // الصف اللي مش متقرا مش سبب لسكوت: الزرار كان بيقفل المودال من غير ولا نداء، والتاجر يفهم إن
+    // المسح «اشتغل». أي خروج من هنا بقى بيقول السبب.
+    if (!row) {
+      setError("المنتج ماتقراش لسه — حدّث الصفحة وجرّب تمسحه تاني.");
+      return;
+    }
     setRemoving(true);
     setError(null);
     setRemoveNote(null);
@@ -226,7 +238,14 @@ function ProductPage() {
             </div>
           </Card>
         ) : null}
-        {state === "ready" && !row ? (
+        {state === "ready" && !row && id === "new" ? (
+          <Card title="منتج جديد">
+            <div style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>
+              اكتب اسم المنتج وسعره، واحفظ — المنتج بيتضاف للكتالوج ويظهر في المتجر على طول.
+            </div>
+          </Card>
+        ) : null}
+        {state === "ready" && !row && id !== "new" ? (
           <Card title="المنتج مش موجود">
             <div style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>
               المنتج ده مش في متجر من متاجرك — يمكن اتأرشف أو اللينك غلط.
@@ -352,7 +371,7 @@ function ProductPage() {
 
             <ProductForm
               open={formOpen}
-              product={asForm(row)}
+              product={row ? asForm(row) : null}
               collections={row.collection ? [row.collection] : []}
               hasOptions={hasOptions}
               onClose={() => setFormOpen(false)}

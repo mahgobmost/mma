@@ -7,6 +7,7 @@
 // claims a price the shop is not showing.
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { egp } from "@/lib/store/money";
 import { RECENT_LIMIT, othersRecent, pushRecent, readRecent, type RecentProduct } from "@/lib/store/recently-viewed";
 
 const KEY = "mma_recent_products";
@@ -46,8 +47,8 @@ export default function RecentlyViewed({
 
   const money = (row: RecentProduct) => {
     if (row.price === null) return "بلا سعر";
-    const value = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(row.price);
-    return `${value} ${row.currency}`;
+    // «350 EGP» في شريط عربي: العملة بتتكتب زي ما باقي الشاشة بتكتبها (`ج.م`)، مش بكودها.
+    return egp(row.price, row.currency);
   };
 
   return (

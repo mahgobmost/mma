@@ -5,6 +5,7 @@
 // puts the first aside and keeps browsing. The cart holds the id and the quantity only, so the price
 // this button shows is the page's, and the price the order uses is the server's.
 import { useEffect, useState } from "react";
+import { pickVariant, usePickedVariant } from "./variant-pick";
 import Link from "next/link";
 import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, type CartLine } from "../../lib/store/cart";
@@ -23,7 +24,13 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
   const [count, setCount] = useState(0);
   // A product sold in sizes is not bought until a size is chosen: adding «the product» would leave the
   // shop guessing what to pack, and a line with no variant is refused by the server on purpose.
+  // The choice lives in one place for the whole product: this picker and the order panel below are the
+  // same question, and they used to keep two answers.
+  const shared = usePickedVariant(productId);
   const [chosen, setChosen] = useState<string | null>(variants.length === 1 ? variants[0]?.id ?? null : null);
+  useEffect(() => {
+    if (shared) setChosen(shared);
+  }, [shared]);
   const soldOut = (variant: VariantChoice) => variant.stock !== null && variant.stock <= 0;
   // المنتج اللي مخزونه صفر مايتضافش من هنا. الرف كان بيمنع وصفحة المنتج كانت بتسمح — فالصفحة كانت
   // بتقول «ضيفه للسلة» فوق و«الخيار ده خلص» تحت في نفس الوقت، والسطر يدخل السلة من غير تحذير.
@@ -93,7 +100,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
                   key={variant.id}
                   type="button"
                   disabled={out}
-                  onClick={() => setChosen(variant.id)}
+                  onClick={() => { setChosen(variant.id); pickVariant(productId, variant.id); }}
                   style={{
                     background: active ? theme.ink : "transparent",
                     color: active ? theme.paper : out ? theme.muted : theme.ink,
