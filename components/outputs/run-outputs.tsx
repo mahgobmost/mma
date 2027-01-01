@@ -79,6 +79,9 @@ export function RunOutputs({ projectId }: { projectId: string }) {
   const [runs, setRuns] = useState<RunRow[] | null>(null);
   const [runId, setRunId] = useState<string>("");
   const [stages, setStages] = useState<StageRow[]>([]);
+  // مراحل أي تشغيلة اتقريت — الشاشة كانت بترسم «٠ مرحلة خلصت من ٠» وبانر «مالهاش مراحل مسجّلة» في
+  // النافذة بين وصول التشغيلات ووصول مراحلها، فتقول للمستخدم إن مفيش شغل وهو موجود.
+  const [stagesRunId, setStagesRunId] = useState<string>("");
   const [outputs, setOutputs] = useState<Map<string, OutputRow>>(new Map());
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +119,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
     if (!runId) {
       setStages([]);
       setOutputs(new Map());
+      setStagesRunId("");
       return;
     }
     {
@@ -126,6 +130,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
       }
       const rows = (read.data ?? []) as StageRow[];
       setStages(rows);
+      setStagesRunId(runId);
       if (!rows.length) {
         setOutputs(new Map());
         return;
@@ -163,6 +168,8 @@ export function RunOutputs({ projectId }: { projectId: string }) {
     return !latest || Date.parse(at) > Date.parse(latest) ? at : latest;
   }, null);
   const verdict = runVerdict({ status: current?.status ?? null, stages: marks, lastMoveAt });
+  // «لسه ماجاش» ≠ «صفر»: العدّاد والباندل بيستنوا مراحل التشغيلة المختارة.
+  const stagesReady = stagesRunId === runId;
   const done = verdict.passed;
   const withOutput = stages.filter((stage) => outputs.has(stage.id)).length;
   // «خلصت» = عدّت. صف مخرج على مرحلة فشلت مش إنجاز، والملخص كان بيقول «1 ليها مخرج» والمرحلة معروضة «فشلت».
@@ -219,7 +226,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
   return (
     <Card
       title="مخرجات المراحل"
-      description={verdict.line}
+      description={stagesReady ? verdict.line : "بنجيب مراحل التشغيلة…"}
     >
       <div style={{ display: "grid", gap: 12 }}>
         {runs.length > 1 ? (
@@ -239,7 +246,8 @@ export function RunOutputs({ projectId }: { projectId: string }) {
           </label>
         ) : null}
 
-        {current && verdict.label !== "خلصت" && verdict.label !== "شغالة" ? (
+        {!stagesReady ? <Skeleton height={70} /> : null}
+        {stagesReady && current && verdict.label !== "خلصت" && verdict.label !== "شغالة" ? (
           <Banner tone={verdict.tone === "warning" ? "warning" : "error"} title={`التشغيلة ${verdict.label}`}>
             {verdict.stalled
               ? `${verdict.line}. مفيش مرحلة اتحركت من ${toArabicDigits(String(STALL_MINUTES))} دقايق — التشغيل واقف، مش شغال.`
@@ -247,11 +255,11 @@ export function RunOutputs({ projectId }: { projectId: string }) {
           </Banner>
         ) : null}
 
-        {stages.length === 0 ? (
+        {stagesReady && stages.length === 0 ? (
           <Banner tone="warning" title="التشغيلة مالهاش مراحل مسجّلة">الصف اتسجل بس مفيش مرحلة اتكتبت — جرّب تشغيلة جديدة من الخطة.</Banner>
         ) : null}
 
-        {stages.map((stage) => {
+        {stagesReady ? stages.map((stage) => {
           const output = outputs.get(stage.id);
           const claims = (output?.claims ?? []) as Claim[];
           return (
@@ -313,7 +321,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
               ) : null}
             </div>
           );
-        })}
+        }) : null}
       </div>
     </Card>
   );
