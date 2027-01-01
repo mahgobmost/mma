@@ -11,13 +11,20 @@ export type NumberRule = {
   min: number;
   max: number;
   integer?: boolean;
+  /**
+   * الرقم لازم يكون أكبر من صفر، مش صفر أو أكتر.
+   *
+   * كان `min: 0` والسيرفر بيسأل بعدها `value <= 0` بنفسه — قاعدتين لرقم واحد، والاتنين بيفترقوا
+   * أول ما حد يغيّر واحدة منهم. دلوقتي الشاشة والراوت بيسألوا نفس الدالة ونفس الرسالة.
+   */
+  positive?: boolean;
   /** رسالة الحد الأدنى لما تحتاج صيغة خاصة (سعر > صفر مثلًا) */
   minMessage?: string;
 };
 
 export const RULES: Record<string, NumberRule> = {
   "order.quantity": { key: "order.quantity", label: "الكمية", min: 1, max: 999, integer: true, minMessage: "الكمية عدد صحيح من ١ لـ٩٩٩" },
-  "order.unit_price": { key: "order.unit_price", label: "سعر الوحدة", min: 0, max: 1_000_000, minMessage: "سعر الوحدة رقم موجب" },
+  "order.unit_price": { key: "order.unit_price", label: "سعر الوحدة", min: 0, max: 1_000_000, positive: true, minMessage: "سعر الوحدة لازم أكبر من صفر." },
   "order.shipping": { key: "order.shipping", label: "الشحن", min: 0, max: 1_000_000 },
   "order.discount": { key: "order.discount", label: "الخصم", min: 0, max: 1_000_000 },
   "order.collected": { key: "order.collected", label: "المبلغ المحصّل", min: 0, max: 1_000_000 },
@@ -45,6 +52,7 @@ export function checkNumber(rule: NumberRule | string, raw: unknown): RangeResul
   if (!Number.isFinite(value)) return { ok: false, message: `${spec.label} لازم رقم` };
   if (spec.integer && !Number.isInteger(value)) return { ok: false, message: `${spec.label} لازم عدد صحيح` };
   if (value < spec.min) return { ok: false, message: spec.minMessage ?? `${spec.label} لازم ${spec.min} أو أكتر` };
+  if (spec.positive && value <= 0) return { ok: false, message: spec.minMessage ?? `${spec.label} لازم أكبر من صفر` };
   if (value > spec.max) return { ok: false, message: `${spec.label} أقصى حاجة ${spec.max}` };
   return { ok: true, value };
 }

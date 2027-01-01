@@ -37,6 +37,8 @@ function EditOrder() {
   const [order, setOrder] = useState<Order | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", governorate: "", address: "", bundle: "", notes: "" });
   const [amount, setAmount] = useState({ quantity: "", unitPrice: "" });
+  // الرفض بيتقال جنب الحقل اللي اتكتب غلط، مش في بانر فوق: «-١» في السعر مش مشكلة في الموبايل.
+  const [amountError, setAmountError] = useState<{ field: "quantity" | "unitPrice"; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -85,6 +87,7 @@ function EditOrder() {
     if (!order) return;
     setBusy(true);
     setError("");
+    setAmountError(null);
     setDone("");
     try {
       if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
@@ -127,18 +130,18 @@ function EditOrder() {
       const moneyMoved = qty !== loadedQty.trim() || unit !== loadedUnit.trim();
       if (moneyMoved && (qty !== "" || unit !== "")) {
         if (qty === "" || unit === "") {
-          setError("الكمية وسعر الوحدة لازم يكونوا مكتوبين مع بعض، أو الاتنين فاضيين.");
+          setAmountError({ field: qty === "" ? "quantity" : "unitPrice", message: "الكمية وسعر الوحدة لازم يكونوا مكتوبين مع بعض، أو الاتنين فاضيين." });
           return;
         }
         // نفس مدى السيرفر، قبل النداء: المستخدم بيشوف الخطأ فورًا، والسيرفر بيمنعه برضه لو الشاشة اتلفّت.
         const quantityCheck = checkNumber("order.quantity", qty);
         if (!quantityCheck.ok) {
-          setError(quantityCheck.message);
+          setAmountError({ field: "quantity", message: quantityCheck.message });
           return;
         }
         const priceCheck = checkNumber("order.unit_price", unit);
-        if (!priceCheck.ok || priceCheck.value <= 0) {
-          setError(priceCheck.ok ? "سعر الوحدة لازم أكبر من صفر" : priceCheck.message);
+        if (!priceCheck.ok) {
+          setAmountError({ field: "unitPrice", message: priceCheck.message });
           return;
         }
         const bearer = (await supabase().auth.getSession()).data.session?.access_token ?? "";
@@ -210,8 +213,11 @@ function EditOrder() {
                 <Textarea label="ملاحظات" rows={2} value={form.notes} onChange={(next) => setForm({ ...form, notes: next })} />
 
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
-                  <Input label="الكمية" value={amount.quantity} onChange={(next) => setAmount({ ...amount, quantity: next.replace(/[^0-9]/g, "") })} placeholder="—" />
-                  <Input label="سعر الوحدة (ج.م)" value={amount.unitPrice} onChange={(next) => setAmount({ ...amount, unitPrice: next.replace(/[^0-9.]/g, "") })} placeholder="—" />
+                  {/* الحقل بيعرض اللي الشخص كتبه، مش نسخة منه: الفلتر كان بيمسح أي حرف مش رقم،
+                      فـ«-1» بقت «1» في الشبكة قبل الحفظ — والشاشة قالت «اتحفظ» على سعر مكانش اللي
+                      اتكتب. الشرطة بتفضل، والرفض بيجي بالاسم تحت الحقل. */}
+                  <Input label="الكمية" value={amount.quantity} onChange={(next) => setAmount({ ...amount, quantity: next.replace(/[^0-9.-]/g, "") })} placeholder="—" inputMode="numeric" error={amountError?.field === "quantity" ? amountError.message : null} />
+                  <Input label="سعر الوحدة (ج.م)" value={amount.unitPrice} onChange={(next) => setAmount({ ...amount, unitPrice: next.replace(/[^0-9.-]/g, "") })} placeholder="—" inputMode="numeric" error={amountError?.field === "unitPrice" ? amountError.message : null} />
                 </div>
 
                 <Banner tone="info">

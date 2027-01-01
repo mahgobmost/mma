@@ -41,7 +41,10 @@ describe("كل حقل رقمي له مدى", () => {
   it("والسعر صفر مش سعر، والكمية صفر مش كمية", () => {
     expect(checkNumber("order.quantity", "0").ok).toBe(false);
     expect(checkNumber("order.quantity", "2").ok).toBe(true);
-    expect(checkNumber("order.unit_price", "0").ok).toBe(true);
+    // السطر ده كان `true` — والحارس حفظ الغلط بدل ما يمسكه: الراوت كان بيرفض الصفر بنفسه بسطر تاني
+    // (`value <= 0`)، فالقاعدتين اتفقوا في اليوم اللي اتكتبوا فيه وافترقوا بعدها. السعر صفر مش سعر،
+    // والتعريف الواحد بقى بيقوله.
+    expect(checkNumber("order.unit_price", "0").ok).toBe(false);
     expect(checkNumber("order.unit_price", "-5").ok).toBe(false);
   });
 

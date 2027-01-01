@@ -60,8 +60,9 @@ export async function POST(request: Request) {
   const quantityCheck = checkNumber("order.quantity", quantity);
   if (!quantityCheck.ok) return fail(400, "bad_quantity", quantityCheck.message);
   const priceCheck = checkNumber("order.unit_price", unitPrice);
+  // الشرط (`> ٠`) جزء من تعريف الحقل في `lib/validation/range`، مش سطر تاني هنا: قاعدة واحدة للرقم
+  // الواحد، فالشاشة والسيرفر بيقولوا نفس الرسالة على نفس الرقم.
   if (!priceCheck.ok) return fail(400, "bad_unit_price", priceCheck.message);
-  if (priceCheck.value <= 0) return fail(400, "bad_unit_price", "سعر الوحدة لازم أكبر من صفر.");
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
