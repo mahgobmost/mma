@@ -9,6 +9,7 @@
 // The slug comes from the brand name and is made unique against the pages that already exist, so a
 // second shop in the same workspace gets `-2` instead of colliding with the first.
 import { NextResponse } from "next/server";
+import { storeBrandName } from "../../../../lib/store/a-workspace-code-is-not-a-shop-name";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanError } from "@/lib/ui/error-text";
@@ -88,6 +89,8 @@ export async function POST(request: Request) {
   if (workspace.error) return fail(400, "workspace_read_failed", humanError(workspace.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
 
   const brand = (ws?.name ?? "").trim() || "متجري";
+  // اسم المتجر اللي الزائر بيشوفه: اسم التاجر لو كتبه، وإلا فاضي — مش كود المساحة اللي اتولد من الإيميل.
+  const shopBrand = storeBrandName(ws?.name);
 
   // The page hangs off an organization and a project; a brand-new account has neither, so they are made
   // here rather than asking the merchant to build a campaign first just to get a shop.
@@ -156,7 +159,7 @@ export async function POST(request: Request) {
   const body = {
     slug,
     theme: "prestige",
-    facts: { brandName: brand },
+    facts: shopBrand ? { brandName: shopBrand } : {},
     options: { shipping: {}, contact: {} },
   };
 
