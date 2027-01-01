@@ -234,6 +234,44 @@ export async function GET(request: Request) {
   if (!aggregate.error && aggregate.data) {
     // أسماء المنتجات للجدول: استعلام واحد صغير بعد التجميع، مش جزء من الحساب.
     const aggregateData = aggregate.data as AggregateReport;
+    // `0341` بيجمع «المحصّل» على `payment_status = 'paid'` بس — فأوردر اتحصّل واترد بيخرج من العمود
+    // (اتقاس: 260 بدل 650، وصافي −130 بدل 260). بنقرا الأوردرات المردودة والمستنية بس (مجموعة صغيرة
+    // مهما كان حجم المتجر) وبنضيف فلوسها على تجميع القاعدة. القراية بتكمل صفحاتها أو بتقول إنها مقطوعة.
+    type ReturnedRow = { id: string; created_at: string; cod_collected: number | null; total: number | null };
+    const returnedMoney = await readAllKeyset<ReturnedRow>(
+      (after, limit) => {
+        let query = sb
+          .from("landing_orders")
+          .select("id,created_at,cod_collected,total")
+          .eq("workspace_id", workspace.id)
+          .in("payment_status", ["refund_pending", "refunded"])
+          .gte("created_at", from.toISOString())
+          .lt("created_at", until.toISOString())
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .limit(limit);
+        const filter = keysetFilter(after);
+        if (filter) query = query.or(filter);
+        return query as unknown as PromiseLike<{ data: ReturnedRow[] | null; error: { message: string } | null }>;
+      },
+      { pageSize: PAGE, maxPages: MAX_PAGES },
+    );
+    let returnedCollected: number | null = 0;
+    if (returnedMoney.error || !returnedMoney.complete) {
+      // قراية فشلت أو مقطوعة = الرقم مش كامل، ومش بنطبع رقم ناقص كأنه كامل.
+      returnedCollected = null;
+    } else {
+      for (const row of returnedMoney.rows) {
+        const amount = typeof row.cod_collected === "number" && Number.isFinite(row.cod_collected)
+          ? row.cod_collected
+          : typeof row.total === "number" && Number.isFinite(row.total) ? row.total : null;
+        if (amount === null) {
+          returnedCollected = null;
+          break;
+        }
+        returnedCollected += amount;
+      }
+    }
     const ids = (aggregateData.byProduct ?? []).map((bucket) => bucket.key).filter(Boolean).slice(0, 40);
     const names = new Map<string, string>();
     if (ids.length) {
@@ -252,6 +290,9 @@ export async function GET(request: Request) {
         timeZone: SHOP_TIMEZONE,
         refunds,
         productNames: names,
+        // فلوس الأوردرات اللي اتحصّلت واتردت/مستنية رد: `null` = مش مقاسة.
+        collectedAfterRefund: returnedCollected,
+        pendingRefunds,
       }),
     );
   }

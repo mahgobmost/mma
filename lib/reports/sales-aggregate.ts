@@ -38,6 +38,13 @@ export type AggregateContext = {
   timeZone: string;
   refunds: (RevenueSum & { unmeasured?: number }) | null;
   productNames: Map<string, string>;
+  /**
+   * فلوس الأوردرات اللي `payment_status` بتاعها `refund_pending`/`refunded` — اللي تجميع القاعدة
+   * (`0341`) مابيجمعهاش لأنه بيقف عند `paid`. `null` = مش مقاسة.
+   */
+  collectedAfterRefund?: number | null;
+  /** سطر «مستني رد مبلغ» — نفس الرقم اللي المسار القديم بيرجّعه. */
+  pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
 };
 
 /** نفس مفاتيح الرد اللي الشاشة بتقراها من المسار القديم — حرف بحرف. */
@@ -49,7 +56,10 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
   const orders = num(t.orders);
   const lost = num(t.lost);
   const revenue = t.revenue === null || t.revenue === undefined ? null : Number(t.revenue);
-  const collected = t.collected === null || t.collected === undefined ? null : Number(t.collected);
+  const paidCollected = t.collected === null || t.collected === undefined ? null : Number(t.collected);
+  // المحصّل = اللي القاعدة جمعته (مدفوع) + فلوس اللي اتحصّل واترد. رقم ناقص في أي ناحية = مجهول، مش أقل.
+  const afterRefund = context.collectedAfterRefund === undefined ? 0 : context.collectedAfterRefund;
+  const collected = paidCollected === null && afterRefund === null ? null : paidCollected === null ? afterRefund : afterRefund === null ? null : Math.round((paidCollected + afterRefund) * 100) / 100;
   const shipping = t.shipping === null || t.shipping === undefined ? null : Number(t.shipping);
   const priced = orders - lost - num(t.unpriced);
 
@@ -88,6 +98,8 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
       // `netOfRefunds` بتاخد مردود رقمي؛ مردود مجهول (`null`) بيخلّي الصافي مجهول زي المسار القديم.
       netCollected: context.refunds === null || context.refunds.value === null ? null : netOfRefunds(collected, context.refunds.value),
       refundsUnknown: context.refunds === null,
+      // السطر اللي بيقول «فلوس جاية»: من غير الحقل ده الشاشة مكانتش بتعرف تعرضه في مسار التجميع.
+      pendingRefunds: context.pendingRefunds ?? null,
     },
     days: [...(data.byDay ?? [])].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0)),
     governorates: byRevenue(withLabels(data.byGovernorate ?? [], () => "")),
