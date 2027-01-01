@@ -272,7 +272,9 @@ export async function POST(request: Request) {
   // and the network limit counts nothing here: it would look at zero rows forever and report a clean
   // pass. The phone limit is per customer; this one is the only limit a bot changing numbers meets.
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
-  const clientIp = header("cf-connecting-ip") || (header("x-forwarded-for").split(",")[0] ?? "").trim();
+  // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
+  // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
+  const clientIp = header("cf-connecting-ip");
 
   const order = {
       workspace_id: store.workspace_id,

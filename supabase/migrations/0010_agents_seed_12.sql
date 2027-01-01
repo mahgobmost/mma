@@ -1,3 +1,6 @@
+-- 0010_agents_seed_12 — **متجاوَز**. الكتالوج ده (`stage_1…stage_12`) **عمره ما اشتغل** على ولا مساحة.
+-- المصدر الوحيد للكتالوج بقى `lib/agents/catalog.ts` (٢٠ مفتاح `agent_8…agent_27`) + `agent_catalog`
+-- و`seed_builtin_agents(workspace_id)` في القاعدة. متشغّلوش، ومتضيفوش تعريفات هنا.
 -- 0010_agents_seed_12 — the 12-agent roster from the user's MMA-SPEC.
 -- ALTERNATIVE to 0009: apply exactly one of 0009 (23 agents) or 0010 (12 agents),
 -- never both, until the user settles which roster is authoritative.

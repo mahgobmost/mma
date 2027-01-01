@@ -210,7 +210,9 @@ export async function POST(request: Request) {
   // is absent — the column stays null and the screen says «مش متسجل».
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
   const country = header("cf-ipcountry").toLowerCase();
-  const clientIp = header("cf-connecting-ip") || (header("x-forwarded-for").split(",")[0] ?? "").trim();
+  // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
+  // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
+  const clientIp = header("cf-connecting-ip");
   let referrerHost = "";
   try {
     const referrer = header("referer");

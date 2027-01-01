@@ -35,7 +35,10 @@ describe("every order route counts its orders", () => {
     // passes it as `p_row`, so the check is that both exist in the same file — a route that reads the
     // header and never puts it on the row counts one bucket for the whole world.
     expect(source, "the row is handed to the function").toMatch(/p_row:/);
-    expect(source, "the connection travels inside the row").toContain("ip: clientIp");
+    // الرقم بيتقرا من هيدر الحافة بس. `x-forwarded-for` كان احتياطي والزائر يكتبه، فحد الأوردرات
+    // ماكانش بيشتغل على اللي بيغيّر الرقم كل مرة.
+    expect(source, "the connection comes from the edge header only").toContain('header("cf-connecting-ip")');
+    expect(source, "the spoofable fallback is gone").not.toMatch(/header\("x-forwarded-for"\)/);
     // The limit's answer moved into the shared failure reader (`lib/orders/place`): the route has to
     // hand its reply to it, and the 429 is the reader's. Both halves are checked, because a route that
     // skips the reader answers every refusal with the same sentence — which is how a database fault

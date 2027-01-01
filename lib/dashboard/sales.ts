@@ -20,11 +20,12 @@ export type SalesOrder = {
   landing_id?: string | null;
 };
 
-export type LandingSales = { count: number; revenue: number };
+/** إيراد الصفحة، أو `null` لما مفيش أوردر متسعّر عليها — «مفيش» مش «صفر». */
+export type LandingSales = { count: number; revenue: number | null };
 
 export type SalesTotals = {
-  /** What the period's live orders were worth. Cancelled and returned orders are not money. */
-  revenue: number;
+  /** What the period's live orders were worth, or `null` when the period priced nothing. */
+  revenue: number | null;
   /** Orders that are not lost and carry a value: the denominator of the average. */
   priced: number;
   /** revenue ÷ priced, or null when nothing priced exists — never zero by default. */
@@ -46,20 +47,22 @@ export function salesTotals(orders: SalesOrder[]): SalesTotals {
   let lostOrders = 0;
   let lostValue = 0;
   const byLanding = new Map<string, LandingSales>();
-  const noLanding: LandingSales = { count: 0, revenue: 0 };
+  // الإيراد بيبدأ `null` وبيزيد أول ما ييجي أوردر متسعّر: صفحة جابت أوردرات بلا سعر مالهاش «0 ج.م»،
+  // مالهاش رقم.
+  const noLanding: LandingSales = { count: 0, revenue: null };
 
   for (const order of orders) {
     const total = typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
     const lost = isLostStatus(order.status);
     // The landing table counts the orders it brought, cancelled or not: that is how much traffic it
     // produced. Its money follows the same rule as the card above it.
-    const bucket = order.landing_id ? byLanding.get(order.landing_id) ?? { count: 0, revenue: 0 } : noLanding;
+    const bucket = order.landing_id ? byLanding.get(order.landing_id) ?? { count: 0, revenue: null } : noLanding;
     bucket.count += 1;
     if (lost) {
       lostOrders += 1;
       if (total !== null) lostValue += total;
     } else if (total !== null) {
-      bucket.revenue += total;
+      bucket.revenue = round((bucket.revenue ?? 0) + total);
     }
     if (order.landing_id) byLanding.set(order.landing_id, bucket);
   }
@@ -69,13 +72,13 @@ export function salesTotals(orders: SalesOrder[]): SalesTotals {
   const placed = placedRevenue(orders.map((order) => ({ status: order.status, total: order.total })));
   const average = averageOrder(orders.map((order) => ({ status: order.status, total: order.total })));
   return {
-    revenue: placed.value ?? 0,
+    revenue: placed.value,
     priced: average.priced,
     average: average.value,
     lostOrders,
     lostValue: round(lostValue),
     count: orders.length,
     byLanding,
-    noLanding: { count: noLanding.count, revenue: round(noLanding.revenue) },
+    noLanding: { count: noLanding.count, revenue: noLanding.revenue === null ? null : round(noLanding.revenue) },
   };
 }

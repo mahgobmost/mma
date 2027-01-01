@@ -42,7 +42,8 @@ describe("what the sales card calls money", () => {
   it("says the average is unknown when nothing carries a price", () => {
     const totals = salesTotals([{ status: "new", total: null }, { status: "cancelled", total: 900 }]);
     expect(totals.average).toBeNull();
-    expect(totals.revenue).toBe(0);
+    // «مفيش أوردر متسعّر» مش «صفر جنيه»: الكارت كان بيطبع 0 ج.م على فترة مفيهاش فلوس مقيسة.
+    expect(totals.revenue).toBeNull();
   });
 
   it("counts every order a landing brought but only the live money behind it", () => {
