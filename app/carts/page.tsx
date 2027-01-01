@@ -81,6 +81,8 @@ function CartsPage() {
   };
 
   const [carts, setCarts] = useState<Cart[]>([]);
+  /** عدد السلات في القاعدة (مش الصفوف اللي وصلت). `null` = مش معروف. */
+  const [total, setTotal] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -95,13 +97,15 @@ function CartsPage() {
         return;
       }
       // Filtered in the query, not on the page: a busy shop has more than the sixty carts that fit.
-      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id").eq("workspace_id", workspaceId);
+      // `count: "exact"` على نفس الفلاتر: القايمة بتعرض أول ٢٠٠ سلة، والعدّاد لازم يقول عدد القاعدة.
+      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id", { count: "exact" }).eq("workspace_id", workspaceId);
       if (query.trim()) request = request.ilike("phone", `%${query.trim()}%`);
       if (only === "reachable") request = request.not("phone", "is", null).is("recovered_order_id", null);
       if (only === "recovered") request = request.not("recovered_order_id", "is", null);
       if (only === "lost") request = request.is("phone", null);
       const since = Number(days);
       if (days.trim() && Number.isFinite(since) && since > 0) request = request.gte("last_seen_at", new Date(Date.now() - since * 86400000).toISOString());
+      // العدّ الحقيقي مع القراية: القايمة بتعرض أول ٢٠٠ سلة، والعدّاد كان بيقول «٢٠٠ سلة» على متجر فيه آلاف.
       const read = await request.order("last_seen_at", { ascending: false }).limit(200);
       if (read.error) {
         setError(humanError(read.error));
@@ -163,7 +167,9 @@ function CartsPage() {
 
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${carts.length} سلة`}</Badge>
+          <Badge tone={total !== null && total > carts.length ? "warning" : "neutral"}>
+            {state === "loading" ? "بنقرا…" : total === null ? `${carts.length} سلة (العدد الكلي مش معروف)` : total > carts.length ? `معروض ${carts.length} من ${total.toLocaleString("en-US")} سلة` : `${total.toLocaleString("en-US")} سلة`}
+          </Badge>
           {state === "ready" ? <Badge tone={reachable ? "info" : "neutral"}>{reachable} ليها رقم</Badge> : null}
           {state === "ready" && recovered ? <Badge tone="success">{recovered} رجعت أوردر</Badge> : null}
         </div>

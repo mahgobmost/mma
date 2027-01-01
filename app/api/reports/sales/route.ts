@@ -17,6 +17,7 @@ import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
+import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
 import { csvStream } from "../csv-export";
 
 export const dynamic = "force-dynamic";
@@ -59,24 +60,45 @@ function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
 
-/** `YYYY-MM-DD` from a query, as the start of that day in the shop's own clock. */
-function dayStart(raw: string | null): Date | null {
-  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const at = new Date(`${raw}T00:00:00`);
-  return Number.isFinite(at.getTime()) ? at : null;
-}
-
-function addDays(at: Date, days: number): Date {
-  const next = new Date(at.getTime());
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
+/**
+ * يوم الأوردر بتوقيت **المتجر**، مش بتوقيت السيرفر.
+ *
+ * `new Date(iso).getDate()` بيرجّع يوم الجهاز اللي بيشغّل الكود؛ على Workers ده UTC، فأوردر الساعة ١١
+ * بالليل بتوقيت القاهرة كان بيتحسب على اليوم اللي بعده. `en-CA` بيرجّع `YYYY-MM-DD` على طول.
+ */
 function dayKey(iso: string): string {
-  const at = new Date(iso);
-  const month = String(at.getMonth() + 1).padStart(2, "0");
-  const day = String(at.getDate()).padStart(2, "0");
-  return `${at.getFullYear()}-${month}-${day}`;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+}
+
+/** لما النافذة تطلع فاضية: المتجر ده فيه أوردرات أصلًا؟ من امتى لامتى؟ وكام واحد جوّه النافذة؟ */
+type ProbeQuery = PromiseLike<{ data: unknown; error: { message: string } | null }> & {
+  eq: (column: string, value: string) => ProbeQuery;
+  order: (column: string, options: { ascending: boolean }) => ProbeQuery;
+  limit: (n: number) => ProbeQuery;
+};
+type ProbeReader = { from: (table: string) => { select: (columns: string) => ProbeQuery } };
+
+async function windowProbe(sb: unknown, workspaceId: string, from: Date, until: Date): Promise<Record<string, unknown>> {
+  const reader = sb as ProbeReader;
+  const edge = async (ascending: boolean) => {
+    const read = await reader.from("landing_orders").select("created_at").eq("workspace_id", workspaceId).order("created_at", { ascending }).limit(1);
+    if (read.error) return { error: read.error.message };
+    const row = ((read.data ?? []) as Array<{ created_at?: string }>)[0];
+    return { at: row?.created_at ?? null };
+  };
+  const count = await reader
+    .from("landing_orders")
+    .select("id")
+    .eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  return {
+    note: "النافذة دي فاضية — الأرقام تحت بتقول المتجر فيه أوردرات أصلًا ولا لأ.",
+    earliest: await edge(true),
+    latest: await edge(false),
+    workspaceHasAny: count.error ? { error: count.error.message } : { any: ((count.data ?? []) as unknown[]).length > 0 },
+    asked: { from: from.toISOString(), until: until.toISOString() },
+  };
 }
 
 function bump(map: Map<string, Bucket>, key: string, label: string, revenue: number | null) {
@@ -101,12 +123,10 @@ export async function GET(request: Request) {
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
   const url = new URL(request.url);
-  const from = dayStart(url.searchParams.get("from"));
-  const toRaw = dayStart(url.searchParams.get("to"));
-  if (!from || !toRaw) return fail(400, "missing_range", "التقرير محتاج تاريخ بداية وتاريخ نهاية.");
-  // The end date is the last day the merchant wants, so the window stops at the start of the day after it.
-  const until = addDays(toRaw, 1);
-  if (until <= from) return fail(400, "bad_range", "تاريخ النهاية قبل تاريخ البداية.");
+  // حدود الفترة بتوقيت المتجر (`lib/reports/window.ts`)، مش بتوقيت العملية اللي بتشغّل الكود.
+  const window = reportWindow(url.searchParams.get("from"), url.searchParams.get("to"));
+  if (!window.ok) return fail(400, window.code, window.message);
+  const { from, until } = window;
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -312,9 +332,14 @@ export async function GET(request: Request) {
     ok: true,
     // Which shop these numbers are: a report that does not say is a report about an unknown store.
     workspace: { id: workspace.id, source: workspaceSource },
-    from: dayKey(from.toISOString()),
-    to: dayKey(toRaw.toISOString()),
+    from: window.fromDay,
+    to: window.toDay,
+    // الحدود اللي **اتسألت بيها فعلًا** كلحظات UTC: من غيرها أي فرق بين الشاشة والقاعدة بيبقى تخمين.
+    window: { from: from.toISOString(), until: until.toISOString(), timeZone: SHOP_TIMEZONE },
     scanned: rows.length,
+    // صفر صف مش إجابة كاملة: لو النافذة فاضية، الرد بيقول المتجر ده فيه أوردرات من امتى لامتى، فيبان
+    // إن الغلط في النافذة ولا في المساحة ولا في الصلاحية — بدل ما الشاشة تقول «مفيش أوردرات» وتسكت.
+    ...(rows.length === 0 ? { emptyWindow: await windowProbe(sb, workspace.id, from, until) } : {}),
     capped,
     totals: {
       orders: rows.length,

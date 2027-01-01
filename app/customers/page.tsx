@@ -91,6 +91,8 @@ const CSS = `
 
 function CustomersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  /** عدد الأوردرات في المساحة كلها. `null` = مش معروف، والشاشة بتقول كده. */
+  const [orderTotal, setOrderTotal] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -135,9 +137,11 @@ function CustomersPage() {
       }
       // One shop's customers: two stores' orders merged into one list made the same phone look like a
       // customer of a store it never ordered from.
+      // عدّ الأوردرات الحقيقي مع القراية: القايمة بتتبني من آخر ٥٠٠ أوردر، والقاعدة ممكن يكون فيها ١٠٠ ألف.
+      // من غير العدّ، القايمة الناقصة بتقرا كأنها كل العملاء.
       const read = await client
         .from("landing_orders")
-        .select("id,name,phone,governorate,total,status,created_at")
+        .select("id,name,phone,governorate,total,status,created_at", { count: "exact" })
         .eq("workspace_id", workspace.id)
         .order("created_at", { ascending: false })
         .limit(500);
@@ -147,6 +151,7 @@ function CustomersPage() {
         return;
       }
       setOrders((read.data ?? []) as OrderRow[]);
+      setOrderTotal(typeof read.count === "number" ? read.count : null);
       setState("ready");
       const marks = await supabase().from("blocked_phones").select("phone");
       if (!marks.error) {
@@ -269,10 +274,18 @@ function CustomersPage() {
 
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : state === "error" ? "القراية فشلت" : `${customers.length} عميل`}</Badge>
+          {/* العملاء بيتجمعوا من الأوردرات اللي وصلت: العدّاد بيقول «معروض» و«من كام أوردر»، مايقولش
+              إنه عدد عملاء المتجر. */}
+          <Badge tone={orderTotal !== null && orderTotal > orders.length ? "warning" : "neutral"}>
+            {state === "loading" ? "بنقرا…" : state === "error" ? "القراية فشلت" : orderTotal !== null && orderTotal > orders.length ? `${customers.length} عميل من آخر ${orders.length} أوردر (المتجر فيه ${orderTotal.toLocaleString("en-US")})` : `${customers.length} عميل`}
+          </Badge>
           {state === "ready" ? <Badge tone="info">{repeat} عميل متكرر</Badge> : null}
           {state === "ready" ? <Badge tone="success">{money(spentTotal)} إجمالي</Badge> : null}
-          {state === "ready" ? <Badge tone="neutral">{orders.length} أوردر</Badge> : null}
+          {state === "ready" ? (
+            <Badge tone={orderTotal !== null && orderTotal > orders.length ? "warning" : "neutral"}>
+              {orderTotal === null ? `${orders.length} أوردر (العدد الكلي مش معروف)` : orderTotal > orders.length ? `آخر ${orders.length} أوردر من ${orderTotal.toLocaleString("en-US")} — العملاء من الجزء ده بس` : `${orderTotal.toLocaleString("en-US")} أوردر`}
+            </Badge>
+          ) : null}
         </div>
 
         {state === "error" ? <Banner tone="error" title="قراية العملاء فشلت">{error}</Banner> : null}

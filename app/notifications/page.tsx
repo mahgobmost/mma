@@ -58,6 +58,8 @@ function when(value: string): string {
 function Feed() {
   const router = useRouter();
   const [rows, setRows] = useState<Notification[]>([]);
+  /** عدد الإشعارات في القاعدة (مش الصفوف اللي وصلت). `null` = مش معروف. */
+  const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -78,15 +80,18 @@ function Feed() {
     const who = await sb.auth.getUser();
     const uid = who.data.user?.id ?? "";
     const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
-    const { data, error: readError } = await sb
+    const { data, error: readError, count } = await sb
       .from("notifications")
-      .select("id,event,title,body,status,created_at")
+      .select("id,event,title,body,status,created_at", { count: "exact" })
       .eq("workspace_id", workspaceId)
       .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .limit(100);
     if (readError) setError(humanError(readError));
-    else setRows((data ?? []) as Notification[]);
+    else {
+      setRows((data ?? []) as Notification[]);
+      setTotal(typeof count === "number" ? count : null);
+    }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -166,7 +171,9 @@ function Feed() {
 
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Badge tone="neutral">{rows.length} إشعار</Badge>
+          <Badge tone={total !== null && total > rows.length ? "warning" : "neutral"}>
+            {total === null ? `${rows.length} إشعار (العدد الكلي مش معروف)` : total > rows.length ? `معروض ${rows.length} من ${total.toLocaleString("en-US")} إشعار` : `${total.toLocaleString("en-US")} إشعار`}
+          </Badge>
           <Badge tone={unread ? "warning" : "success"}>{unread ? `${unread} مش مقروء` : "كله مقروء"}</Badge>
           <span style={{ flex: 1 }} />
           <Button size="sm" kind={filter === "all" ? "primary" : "secondary"} onClick={() => setFilter("all")}>الكل</Button>

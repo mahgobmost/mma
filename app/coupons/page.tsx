@@ -51,6 +51,8 @@ function ruleOf(coupon: Coupon, currency = "ج.م"): string {
 
 export default function CouponsPage() {
   const [rows, setRows] = useState<Coupon[]>([]);
+  /** عدد الكوبونات في القاعدة (مش الصفوف اللي وصلت). `null` = مش معروف. */
+  const [total, setTotal] = useState<number | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -79,10 +81,11 @@ export default function CouponsPage() {
       const { id: workspaceId } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
       const read = await supabase()
         .from("coupons")
-        .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,ends_at,active,note")
+        .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,ends_at,active,note", { count: "exact" })
         .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: false })
         .limit(100);
+      setTotal(typeof read.count === "number" ? read.count : null);
       if (read.error) {
         setError(humanError(read.error));
         setState("error");
@@ -199,7 +202,9 @@ export default function CouponsPage() {
 
       <div style={{ display: "grid", gap: "var(--space-5)", minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : state === "error" ? "قراية الكوبونات فشلت" : `${rows.length} كوبون`}</Badge>
+          <Badge tone={total !== null && total > rows.length ? "warning" : "neutral"}>
+            {state === "loading" ? "بنقرا…" : state === "error" ? "قراية الكوبونات فشلت" : total === null ? `${rows.length} كوبون (العدد الكلي مش معروف)` : total > rows.length ? `معروض ${rows.length} من ${total.toLocaleString("en-US")} كوبون` : `${total.toLocaleString("en-US")} كوبون`}
+          </Badge>
           {state === "ready" ? <Badge tone="success">{active} مفعّل</Badge> : null}
           {state === "ready" ? <Badge tone="info">{used} استخدام</Badge> : null}
         </div>

@@ -34,6 +34,8 @@ export default function CollectionsPage() {
   // Thirty seconds, counted down on the bar — long enough to read it and reach for the button.
   const [undo, setUndo] = useState<{ name: string; ids: string[] } | null>(null);
   const [undoLeft, setUndoLeft] = useState(0);
+  /** عدد المنتجات الحقيقي لكل مجموعة، من القاعدة. مجموعة مش موجودة هنا = عددها مش معروف. */
+  const [trueCounts, setTrueCounts] = useState<Map<string, number>>(new Map());
 
   const load = useCallback(async () => {
     // A read that throws used to leave the screen saying «بنقرا المجموعات» for ever: the promise rejected,
@@ -42,6 +44,8 @@ export default function CollectionsPage() {
       // The open shop's products. Unfiltered, a merchant with two shops sorted one shop's products into
       // collections that belong to the other.
       const shop = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      // عدّ حقيقي لكل مجموعة من القاعدة (`count: "exact"` لكل مجموعة)، لأن القايمة نفسها بتتقصّ على ٢٠٠
+      // صف: مجموعة فيها ٥٠ منتج كانت بتقرا «١٠» لو الـ٢٠٠ اتقسموا على مجموعات تانية.
       const read = await supabase().from("store_products").select("id,name,collection,active,price").eq("workspace_id", shop.id ?? "").is("deleted_at", null).order("name").limit(200);
       if (read.error) {
         setError(humanError(read.error));
@@ -49,6 +53,21 @@ export default function CollectionsPage() {
         return;
       }
       setRows((read.data ?? []) as Row[]);
+      // عدد كل مجموعة من القاعدة، مش من الصفوف اللي وصلت.
+      const names = [...new Set(((read.data ?? []) as Row[]).map((row) => (row.collection ?? "").trim()).filter(Boolean))];
+      const counts = new Map<string, number>();
+      await Promise.all(
+        names.map(async (name) => {
+          const one = await supabase()
+            .from("store_products")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", shop.id ?? "")
+            .is("deleted_at", null)
+            .eq("collection", name);
+          if (typeof one.count === "number") counts.set(name, one.count);
+        }),
+      );
+      setTrueCounts(counts);
       setState("ready");
     } catch (caught) {
       setError(humanError(caught));
@@ -70,9 +89,16 @@ export default function CollectionsPage() {
       map.set(key, list);
     }
     return [...map.entries()]
-      .map(([name, items]) => ({ name, items, live: items.filter((item) => item.active).length, priced: items.filter((item) => item.price !== null).length }))
+      .map(([name, items]) => ({
+        name,
+        items,
+        live: items.filter((item) => item.active).length,
+        priced: items.filter((item) => item.price !== null).length,
+        // العدد المعروض هو عدد القاعدة؛ ولو مش معروف بيفضل `null` والشاشة تقول «مش معروف».
+        total: trueCounts.get(name) ?? null,
+      }))
       .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name, "ar"));
-  }, [rows]);
+  }, [rows, trueCounts]);
 
   const ungrouped = rows.filter((row) => !(row.collection ?? "").trim()).length;
 
@@ -184,7 +210,18 @@ export default function CollectionsPage() {
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${toArabicDigits(String(groups.length))} مجموعة`}</Badge>
-          {state === "ready" ? <Badge tone="info">{toArabicDigits(String(rows.length - ungrouped))} منتج في مجموعات</Badge> : null}
+          {state === "ready" ? (
+            <Badge tone="info">
+              {(() => {
+                // مجموع عدود القاعدة لما تكون معروفة، وعدد الصفوف اللي وصلت لما لأ — والفرق بينهم ظاهر
+                // كمان، عشان مايبقاش في قص صامت.
+                const known = groups.every((group) => group.total !== null);
+                const total = known ? groups.reduce((sum, group) => sum + (group.total ?? 0), 0) : rows.length - ungrouped;
+                const loaded = rows.length - ungrouped;
+                return total > loaded ? `${toArabicDigits(String(total))} منتج في مجموعات — معروض ${toArabicDigits(String(loaded))}` : `${toArabicDigits(String(total))} منتج في مجموعات`;
+              })()}
+            </Badge>
+          ) : null}
           {state === "ready" && ungrouped ? <Badge tone="warning">{toArabicDigits(String(ungrouped))} من غير مجموعة</Badge> : null}
         </div>
 
@@ -231,7 +268,8 @@ export default function CollectionsPage() {
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text-primary)" }}>{group.name}</span>
-                <Badge tone="neutral">{`${toArabicDigits(String(group.items.length))} منتج`}</Badge>
+                {/* العدد من القاعدة. لو مش معروف بنقول «مش معروف» بدل ما نعدّ الصفوف اللي وصلت. */}
+                <Badge tone="neutral">{group.total === null ? `${toArabicDigits(String(group.items.length))} منتج (مش متأكد)` : `${toArabicDigits(String(group.total))} منتج`}</Badge>
                 <Badge tone={group.live ? "success" : "neutral"}>{`${toArabicDigits(String(group.live))} ظاهر`}</Badge>
                 {group.priced < group.items.length ? <Badge tone="warning">{`${toArabicDigits(String(group.items.length - group.priced))} بلا سعر`}</Badge> : null}
               </div>

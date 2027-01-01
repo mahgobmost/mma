@@ -86,6 +86,8 @@ function ProductsPage() {
   const clearFilters = () => router.replace("/products/", { scroll: false });
 
   const [rows, setRows] = useState<Row[]>([]);
+  // عدد القاعدة الحقيقي. `null` = مش معروف (القراية مارجّعتش عدّ)، والشاشة بتقول كده بدل ما تخمّن.
+  const [totalCount, setTotalCount] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   // Which product's options are open. One at a time: a page of twelve expanded editors is a page nobody
@@ -134,7 +136,10 @@ function ProductsPage() {
     // الاستعلام بيتكرر من غيره، والقايمة بتشتغل — الوسوم بس هي اللي تبقى فاضية لحد المايجريشن.
     const COLUMNS = "id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
     const COLUMNS_WITH_TAGS = `${COLUMNS},tags`;
-    const buildRequest = (columns: string) => supabase().from("store_products").select(columns).eq("workspace_id", workspaceId);
+    // `count: "exact"` على نفس الفلاتر: العدد اللي الشاشة بتقوله هو عدد القاعدة، مش عدد الصفوف اللي
+    // النداء جابهم. متجر فيه ١٠٠٠ منتج كان بيقرا «200 منتج» ويسكت — والـ٢٠٠ هي سقف النداء.
+    const buildRequest = (columns: string) =>
+      supabase().from("store_products").select(columns, { count: "exact" }).eq("workspace_id", workspaceId);
     let request = buildRequest(COLUMNS_WITH_TAGS);
     // An archived product is out of the catalogue but still in the database, because orders, movements and
     // reviews name it. The list leaves it out unless the merchant asks for it: «المؤرشف» is the one filter
@@ -173,6 +178,7 @@ function ProductsPage() {
     }
     const listed = (read.data ?? []) as unknown as Row[];
     setRows(listed);
+    setTotalCount(typeof read.count === "number" ? read.count : null);
     // One read for the shop's currency, tolerated: without it the form still saves, in the default.
     const storeRead = await supabase()
       .from("landing_pages")
@@ -301,25 +307,33 @@ function ProductsPage() {
         title="المنتجات"
         description="المنتجات اللي المتجر بيبيعها: اسمها وسعرها وصورتها ومجموعتها وخياراتها."
         actions={
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-            <Button
-              size="sm"
-              disabled={roleLoading || !canManage}
-              title={canManage ? undefined : roleWhy}
-              onClick={() => {
-                setFormTarget(null);
-                setFormOpen(true);
-              }}
-            >
-              منتج جديد
-            </Button>
-          </div>
+          // الزرار بيظهر بس للي من حقه يكتب: زرار مقفول بيوعد بفعل مش موجود، والمشاهد بيلاقي نفسه
+          // بيدوس على حاجة ممنوعة على القاعدة. الإخفاء مش التعطيل — والسبب مكتوب في البانر تحت.
+          roleLoading || !canManage ? undefined : (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setFormTarget(null);
+                  setFormOpen(true);
+                }}
+              >
+                منتج جديد
+              </Button>
+            </div>
+          )
         }
       />
 
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Badge tone="neutral">{state === "loading" ? "بنقرا…" : `${rows.length} منتج`}</Badge>
+          <Badge tone="neutral">
+            {state === "loading" ? "بنقرا…" : totalCount === null ? `${rows.length} منتج (العدد الكلي مش معروف)` : `${totalCount.toLocaleString("en-US")} منتج`}
+          </Badge>
+          {/* القايمة بتعرض أول ٢٠٠ صف؛ لو العدد أكبر، الشاشة بتقول «من كام» بدل ما تسكت على القص. */}
+          {state === "ready" && totalCount !== null && totalCount > rows.length ? (
+            <Badge tone="warning" >معروض {rows.length} من {totalCount.toLocaleString("en-US")} — ضيّق بالبحث أو الفلتر</Badge>
+          ) : null}
           {state === "ready" ? <Badge tone="success">{withPrice} بسعر مسجّل</Badge> : null}
           {state === "ready" && rows.length - withPrice > 0 ? <Badge tone="warning">{rows.length - withPrice} بلا سعر — مش هينفع يتطلب</Badge> : null}
           {state === "ready" ? <Badge tone="info">{collections.length ? `${collections.length} مجموعة` : "مفيش مجموعات لسه"}</Badge> : null}
@@ -377,9 +391,9 @@ function ProductsPage() {
             </div>
           </Banner>
         ) : null}
-        {/* العناصر كلها موجودة في كل دور، والقفل مكتوب: عضو مشاهد لازم يعرف إن «تعديل» و«أرشفة»
+        {/* الإجراءات بتظهر للي من حقه بس؛ والمشاهد بيعرف ليه من البانر تحت.
             موجودين ومقفولين عليه، بدل ما يستنتج إن المنتج مافيهوش الحاجات دي. */}
-        {roleLoading || canManage ? null : <Banner tone="info" title="دورك مشاهد — الكتالوج بيتقرا بس">{roleWhy} الأزرار اللي بتعدّل أو تأرشف موجودة ومقفولة لحد ما المالك يفتحها لك.</Banner>}
+        {roleLoading || canManage ? null : <Banner tone="info" title="دورك مشاهد — الكتالوج بيتقرا بس">{roleWhy} أزرار التعديل والأرشفة مابتظهرش لدورك؛ لو محتاجها، خلّي المالك يرفع دورك.</Banner>}
         {/* Sticky: the save buttons sit far down the list, and a note at the top of the page was a screen away
             from the button that caused it. */}
         {note ? <Banner sticky tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
@@ -412,18 +426,19 @@ function ProductsPage() {
               title="مفيش منتجات لسه"
               description="أضيفي أول منتج بالاسم والسعر والصورة، أو زامني المتجر من البراند برين."
               action={
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  <Button
-                    size="sm"
-                    disabled={roleLoading || !canManage}
-                    onClick={() => {
-                      setFormTarget(null);
-                      setFormOpen(true);
-                    }}
-                  >
-                    {canManage ? "منتج جديد" : "الكتالوج للمدير بس"}
-                  </Button>
-                </div>
+                roleLoading || !canManage ? undefined : (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setFormTarget(null);
+                        setFormOpen(true);
+                      }}
+                    >
+                      منتج جديد
+                    </Button>
+                  </div>
+                )
               }
             />
           </Card>
@@ -469,12 +484,11 @@ function ProductsPage() {
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                 {/* الصف المؤرشف مالوش غير «رجّعه» — حالة المنتج بتحدد الإجراء، والصلاحية بتقفله. */}
-                {product.deleted_at ? null : (
+                {/* المشاهد مايشوفش زرار تعديل خالص: الزرار المقفول بيوعد بفعل، والصلاحية مكتوبة في البانر. */}
+                {product.deleted_at || roleLoading || !canManage ? null : (
                   <Button
                     kind="secondary"
                     size="sm"
-                    disabled={roleLoading || !canManage}
-                    data-why={canManage ? undefined : roleWhy}
                     onClick={() => {
                       setFormTarget(asForm(product));
                       setFormOpen(true);

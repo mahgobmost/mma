@@ -30,6 +30,8 @@ const STATUS: Record<Row["status"], { label: string; tone: "success" | "warning"
 
 export default function DomainsPage() {
   const [rows, setRows] = useState<Row[]>([]);
+  /** عدد الدومينات في القاعدة (مش الصفوف اللي وصلت). `null` = مش معروف. */
+  const [total, setTotal] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -50,7 +52,8 @@ export default function DomainsPage() {
     const id = found?.id ?? null;
     setStoreId(id);
     setStoreSlug(found?.slug ?? null);
-    const read = await sb.from("store_domains").select("id,domain,target,verify_token,status,last_checked_at,store_id").order("created_at", { ascending: false }).limit(50);
+    const read = await sb.from("store_domains").select("id,domain,target,verify_token,status,last_checked_at,store_id", { count: "exact" }).order("created_at", { ascending: false }).limit(50);
+    setTotal(typeof read.count === "number" ? read.count : null);
     if (read.error) {
       setError(humanError(read.error));
       setState("error");
@@ -252,7 +255,7 @@ export default function DomainsPage() {
               <EmptyState art="generic" title="مفيش دومين مخصص لسه" description="المتجر شغال على لينك المتجر. أول ما تضيفي دومين وتتحقق منه، هيفتح من الدومين بتاعك." />
             </Card>
           ) : (
-            <Card title={`${rows.length} دومين`} description="«متحقق» معناه إن الـDNS بيشاور على السيرفر بتاعنا فعلًا.">
+            <Card title={total === null ? `${rows.length} دومين (العدد الكلي مش معروف)` : total > rows.length ? `معروض ${rows.length} من ${total.toLocaleString("en-US")} دومين` : `${total.toLocaleString("en-US")} دومين`} description="«متحقق» معناه إن الـDNS بيشاور على السيرفر بتاعنا فعلًا.">
               <div style={{ display: "grid", gap: 10 }}>
                 {rows.map((row) => (
                   <div key={row.id} style={{ display: "grid", gap: 6, padding: "10px 0", borderTop: "1px solid var(--border-hair)" }}>
