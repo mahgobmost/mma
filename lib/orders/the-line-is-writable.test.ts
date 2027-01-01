@@ -22,6 +22,10 @@ describe("editing a line of an order", () => {
     expect(route).toContain('humanError(lineWrite.error, "كمية السطر ماتعدلتش');
   });
 
+  it("an unchanged quantity never writes the line: an address edit is not a quantity edit", () => {
+    expect(route).toContain("lines.length === 1 && !sameQuantity");
+  });
+
   it("keeps the total in one helper, with the discount and the fee inside it", () => {
     expect(route).toContain("orderAmount({ unitPrice, quantity, shipping, discount, fee })");
   });

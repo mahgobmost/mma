@@ -178,7 +178,10 @@ export async function POST(request: Request) {
       "الأوردر فيه أكتر من سطر، وكمية الأوردر مش رقم واحد يوصفهم. عدّل الكميات من سطور الأوردر.",
     );
   }
-  if (hasLines && lines.length === 1) {
+  // **الكمية اللي ماتغيرتش مابتتكتبش على السطر.** تعديل العنوان كان بيوصل هنا ويكتب السطر من غير سبب،
+  // فأي مشكلة على جدول السطور (صلاحية، قيد) بتوقع حفظ العنوان كمان — والرسالة تقول «كمية السطر ماتعدلتش»
+  // على شاشة العنوان.
+  if (hasLines && lines.length === 1 && !sameQuantity) {
     const line = lines[0]!;
     // **`landing_order_items` عليها سياسة قراية بس** — مفيش سياسة تحديث، فتحديث السطر بجلسة المستخدم
     // بيفشل دايمًا (صفر صف)، والأوردر اليدوي اللي مالهوش سطور كان بيعدّي فالعيب بان كأنه «الكوبون بيكسر
@@ -192,7 +195,16 @@ export async function POST(request: Request) {
     }
     const lineWrite = await lineDb.from("landing_order_items").update({ qty: quantity }).eq("id", line.id).select("id");
     if (lineWrite.error || !((lineWrite.data ?? []) as unknown[]).length) {
-      return fail(400, "line_write_failed", humanError(lineWrite.error, "كمية السطر ماتعدلتش — جرّب تاني."));
+      // السبب الحقيقي في اللوج بالكود والرسالة: الرسالة اللي على الشاشة بتقول «ماتعدلتش»، واللي بيصلح
+      // بيدور في اللوج على اسم القيد أو `42501` — من غيرهم بيخمّن.
+      console.error("orders/amount: the line was refused", {
+        orderId,
+        lineId: line.id,
+        code: lineWrite.error?.code ?? "(none)",
+        message: lineWrite.error?.message ?? "(no error — no row returned)",
+        rows: ((lineWrite.data ?? []) as unknown[]).length,
+      });
+      return fail(400, "line_write_failed", humanError(lineWrite.error, "كمية السطر ماتعدلتش — فيه حاجة في القاعدة منعت الكتابة، والسبب اتسجل."));
     }
   }
 
@@ -203,7 +215,16 @@ export async function POST(request: Request) {
     patch.bundle = lineName ? `${lineName} × ${quantity}` : bundle;
   }
   const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,total,quantity,unit_price,bundle");
-  if (write.error) return fail(400, "amount_write_failed", humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  if (write.error) {
+    console.error("orders/amount: the order row was refused", {
+      orderId,
+      code: write.error.code ?? "(none)",
+      message: write.error.message ?? "(none)",
+      details: write.error.details ?? "(none)",
+      patch,
+    });
+    return fail(400, "amount_write_failed", humanError(write.error, "المبلغ ماتحفظش — القاعدة رفضت الكتابة، والسبب اتسجل."));
+  }
   if (!write.data || write.data.length === 0) {
     return fail(404, "order_not_found", "مفيش أوردر بالرقم ده، أو مش من حقك تعدله.");
   }
