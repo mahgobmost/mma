@@ -11,6 +11,7 @@ import { Badge, Banner, Card, PageHeader } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { activeProjectId } from "@/lib/projects/active";
 
 type Run = { id: string; status: string; created_at: string };
 type Stage = { run_id: string; status: string };
@@ -32,12 +33,16 @@ function KpiPage() {
   const load = useCallback(async () => {
     setLoading(true);
     const sb = supabase();
-    const id = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
+    const fromLink = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
     // الأرقام دي بتاعة المتجر المختار. القراية كانت بلا فلتر مساحة، فكانت بتجمع تشغيل كل المتاجر اللي
     // المستخدم عضو فيها — أو مالقاش حاجة وقال «—» على مساحة فيها شغل. نفس دالة المساحة اللي كل الشاشات بتقرا بيها.
     const mine = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     if (mine.error) setError(mine.error);
     const workspaceId = mine.id;
+    // المشروع من اللينك، ولو مفيش لينك من نفس دالة المشروع اللي كل الشاشات بتقرا بيها. الشاشة كانت
+    // بتقرا `?id=` بس، فمن القايمة (من غير id) كانت بتقول «٠ من ٩٦» على برين فيه حقل مليان،
+    // و`/project` كان بيقول «١ من ٩٦» — رقمين لحاجة واحدة.
+    const id = fromLink || (workspaceId ? (await activeProjectId(sb as never, workspaceId)).id ?? "" : "");
     if (!workspaceId) {
       setRuns([]);
       setStages([]);

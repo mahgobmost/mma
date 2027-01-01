@@ -399,10 +399,26 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
         <Input label="المصدر (مطلوب لحقيقة)" value={source} onChange={setSource} placeholder="مثال: تقرير ميتا 3 ديسمبر" />
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Button disabled={saving} onClick={() => onSave({ value, tag, source, confidence: confidence || null })}>{saving ? "بيحفظ…" : "حفظ"}</Button>
-        <Button kind="tertiary" onClick={() => { setShowHistory((v) => !v); if (!showHistory) void loadHistory(); }}>السجل</Button>
-      </div>
+      {/* الزر كان مفعّل والضغط مابيعملش حاجة: `validateWrite` بترجّع الأسباب، والسبب كان بيروح لبانر
+          فوق الصفحة — بعيد عن الزرار اللي اتضغط. دلوقتي الزر مقفول بسبب مكتوب جنبه. */}
+      {(() => {
+        const problems = validateWrite({ tag, source: source || null, value });
+        return (
+          <div style={{ display: "grid", gap: 6 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <Button
+                disabled={saving || problems.length > 0}
+                title={problems.length ? problems[0] : undefined}
+                onClick={() => onSave({ value, tag, source, confidence: confidence || null })}
+              >
+                {saving ? "بيحفظ…" : "حفظ"}
+              </Button>
+              {problems.length ? <span role="status" style={{ fontSize: "var(--text-xs)", color: "var(--danger-text, #B42318)", lineHeight: 1.6 }}>{problems[0]}</span> : null}
+              <Button kind="tertiary" onClick={() => { setShowHistory((v) => !v); if (!showHistory) void loadHistory(); }}>السجل</Button>
+            </div>
+          </div>
+        );
+      })()}
 
       {showHistory ? (
         <div style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: "var(--space-3)", minWidth: 0 }}>
