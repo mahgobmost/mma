@@ -52,6 +52,7 @@ export function Button({
   type = "button",
   onClick,
   title,
+  why,
   href,
   prefetch,
 }: {
@@ -64,6 +65,11 @@ export function Button({
   type?: "button" | "submit";
   onClick?: () => void;
   title?: string;
+  /**
+   * ليه الزرار مقفول. بيتكتب في الـDOM كـ`data-why` وبيظهر كـ`title`، لأن زرار رمادي من غير سبب
+   * معناه «دوس وشوف» — والمستخدم مش عارف يشوف إيه.
+   */
+  why?: string;
   /** A button that goes somewhere. It renders as a link, never a button inside a link. */
   href?: string;
   prefetch?: boolean;
@@ -126,14 +132,14 @@ export function Button({
   // the same lie as a button that looks on and does nothing.
   if (href && off) {
     return (
-      <span className="kit-btn" title={title} aria-disabled="true" style={skinStyle}>
+      <span className="kit-btn" title={title ?? why} data-why={why} aria-disabled="true" style={skinStyle}>
         {inner}
       </span>
     );
   }
   if (href) {
     return (
-      <Link href={href} prefetch={prefetch} className="kit-btn" title={title} style={skinStyle} {...hover}>
+      <Link href={href} prefetch={prefetch} className="kit-btn" title={title ?? why} data-why={why} style={skinStyle} {...hover}>
         {inner}
       </Link>
     );
@@ -144,7 +150,8 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={off}
-      title={title}
+      title={title ?? why}
+      data-why={why}
       aria-busy={loading || undefined}
       style={skinStyle}
       {...hover}

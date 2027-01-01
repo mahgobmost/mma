@@ -292,8 +292,8 @@ export default function StorePagesScreen() {
                     <div key={`${link.href}-${index}`} style={{ display: "flex", gap: 8, alignItems: "center", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "6px 10px", minWidth: 0 }}>
                       <strong style={{ fontSize: "var(--text-13)", minWidth: 90 }}>{link.label}</strong>
                       <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{link.href}</span>
-                      <Button kind="tertiary" size="sm" disabled={index === 0} onClick={() => setMenu((rows) => moveMenu(rows, index, -1))}>فوق</Button>
-                      <Button kind="tertiary" size="sm" disabled={index === menu.length - 1} onClick={() => setMenu((rows) => moveMenu(rows, index, 1))}>تحت</Button>
+                      <Button kind="tertiary" size="sm" disabled={index === 0} why={index === 0 ? "ده أول لينك في القائمة — مفيش حاجة فوقه" : undefined} onClick={() => setMenu((rows) => moveMenu(rows, index, -1))}>فوق</Button>
+                      <Button kind="tertiary" size="sm" disabled={index === menu.length - 1} why={index === menu.length - 1 ? "ده آخر لينك في القائمة — مفيش حاجة تحته" : undefined} onClick={() => setMenu((rows) => moveMenu(rows, index, 1))}>تحت</Button>
                       <Button kind="tertiary" size="sm" onClick={() => setMenu((rows) => removeMenu(rows, index))}>امسح</Button>
                     </div>
                   ))}
@@ -344,7 +344,7 @@ export default function StorePagesScreen() {
               </div>
 
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, flexWrap: "wrap" }}>
-                <Button onClick={() => void saveMenu()} loading={menuBusy} disabled={!page}>حفظ القائمة</Button>
+                <Button onClick={() => void saveMenu()} loading={menuBusy} disabled={!page} why={!page ? "اختار صفحة المتجر الأول عشان القائمة تتحفظ عليها" : undefined}>حفظ القائمة</Button>
                 {menuNote ? <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{menuNote}</span> : null}
               </div>
             </Card>

@@ -28,7 +28,9 @@ function unexplained(file: string): number {
     if (!line.includes("disabled=")) return;
     const block = lines.slice(index, index + 6).join("\n");
     const window = lines.slice(Math.max(0, index - 10), index + 16).join("\n");
-    const explained = block.includes("aria-describedby") || window.includes('role="alert"') || window.includes("ErrorLine") || window.includes("data-why");
+    // `why=` هو نفس السبب لما الزرار يكون `<Button>` من الكِت: الكومبوننت بيحوّله لـ`data-why` و`title`
+    // على العنصر اللي بيترسم، فالسبب بيوصل للـDOM فعلًا مش بيفضل في الـsource.
+    const explained = block.includes("aria-describedby") || window.includes('role="alert"') || window.includes("ErrorLine") || window.includes("data-why") || /why=\{/.test(block);
     if (!explained) count += 1;
   });
   return count;
