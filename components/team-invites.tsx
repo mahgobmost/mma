@@ -33,6 +33,8 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
   const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بدعوة حد";
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // أي دعوة اتنسخ لينكها — التأكيد بيظهر جنب الزرار نفسه، مش في أول القسم بعيد عن عين المستخدم.
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -141,8 +143,11 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
     const link = `${window.location.origin}/join/${token}`;
     try {
       await navigator.clipboard.writeText(link);
+      setCopiedInviteId(token);
       setNote(`اتنسخ: ${link}`);
     } catch {
+      // المتصفح رفض النسخ: اللينك بيتعرض عشان المستخدم ينسخه بإيده، والصف بيقول كده.
+      setCopiedInviteId(null);
       setNote(link);
     }
   }
@@ -169,6 +174,8 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         <button className="btn btn-primary" disabled={busy || roleLoading || !email.trim() || !canManage} title={canManage ? undefined : roleWhy} onClick={() => void invite()}>اعملي دعوة</button>
       </div>
       <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
+      {/* الزرار مقفول والإيميل فاضي: السبب مكتوب على الشاشة، مش `title` بيفتح بالماوس. */}
+      {!email.trim() ? <p className="mt-1 text-xs" role="status" style={{ color: "var(--text-muted)" }}>اكتب إيميل عشان الزرار يبعت الدعوة.</p> : null}
 
       <h3 className="mt-4 mb-2 text-xs font-semibold">دعوات معلّقة ({invites.length})</h3>
       {invites.length === 0 ? (
@@ -180,7 +187,9 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
               <span dir="ltr">{inviteRow.email}</span>
               <span className="text-muted">· {ROLE_LABEL.get(inviteRow.role) ?? inviteRow.role}</span>
               <span className="text-muted">· لحد {new Date(inviteRow.expires_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
-              <button className="btn btn-quiet" style={{ fontSize: 12 }} onClick={() => void copy(inviteRow.token)}>انسخي اللينك</button>
+              <button className="btn btn-quiet" style={{ fontSize: 12 }} onClick={() => void copy(inviteRow.token)}>
+                {copiedInviteId === inviteRow.token ? "اتنسخ ✓" : "انسخي اللينك"}
+              </button>
               <button className="btn btn-quiet" style={{ fontSize: 12 }} disabled={busy} onClick={() => void revoke(inviteRow.id)}>الغي</button>
             </li>
           ))}
