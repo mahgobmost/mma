@@ -13,6 +13,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 import { moneyLabel } from "@/lib/reports/money-labels";
+import { UNCOLLECTED_VIEW, ageLine, owedOf, owedTotal, type UncollectedRow } from "@/lib/cod/uncollected";
 import { collectedAmountOf, isCollectedStatus, isLostStatus, isPaid, netCollected, paidRevenue, withCourierRevenue } from "@/lib/cod/revenue";
 import { salesTotals } from "@/lib/dashboard/sales";
 import { boardSignature } from "@/lib/dashboard/board-signature";
@@ -75,6 +76,8 @@ export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   // Money that left the shop in the same window. Without it «اتحصّل» was a number that only grew.
   const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
+  // فلوس لسه ماتحصّلتش: من الفيو `v_store_uncollected` (`0324`) — نفس مصدر الحقيقة، مش حساب تاني.
+  const [uncollected, setUncollected] = useState<UncollectedRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** When the last quiet poll failed: the numbers stay on screen and are marked as old. */
   const [staleSince, setStaleSince] = useState<string | null>(null);
@@ -146,6 +149,14 @@ export default function DashboardPage() {
           .eq("status", "refunded")
           .gte("refunded_at", since);
         if (alive) setRefunds((refundRows.data ?? []) as Array<{ amount: number | null }>);
+        // اللي لسه ماتحصّل: الفيو بيحسب المستحق ويستثني المرتجع المستلَم. قراية، مش حساب.
+        const owedRows = await client
+          .from(UNCOLLECTED_VIEW)
+          .select("order_id,order_no,customer_name,phone,governorate,total,collected,refunded,owed,days_since_delivery")
+          .eq("workspace_id", workspace.id)
+          .order("days_since_delivery", { ascending: false })
+          .limit(50);
+        if (alive) setUncollected(owedRows.error ? null : ((owedRows.data ?? []) as unknown as UncollectedRow[]));
         if (!alive) return;
         if (readError) setError(humanError(readError));
         else {
@@ -483,6 +494,27 @@ export default function DashboardPage() {
               />
               <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />
             </div>
+
+            {/* اللي لسه ماتحصّل: الفلوس اللي البضاعة اتسلّمت وهي في الشارع. الفيو بيقول المستحق،
+                والشاشة بتعرضه — والمرتجع المستلَم مش داخل لأنه مش دَين. */}
+            {uncollected && uncollected.length ? (
+              <Card
+                title="فلوس لسه ماتحصّلتش"
+                description={`${uncollected.length} أوردر متسلّم وفلوسه لسه. المستحق ${money(owedTotal(uncollected).total)}${owedTotal(uncollected).unknown > 0 ? ` · ${owedTotal(uncollected).unknown} من غير مبلغ` : ""} — الرقم من الفيو نفسه، مش محسوب هنا.`}
+              >
+                <Table
+                  columns={[
+                    { key: "order", label: "الأوردر", render: (row: { id: string } & UncollectedRow) => (row.order_no === null ? DASH : `#${row.order_no}`) },
+                    { key: "customer", label: "العميل", render: (row: { id: string } & UncollectedRow) => row.customer_name?.trim() || DASH },
+                    { key: "governorate", label: "المحافظة", render: (row: { id: string } & UncollectedRow) => row.governorate?.trim() || DASH },
+                    { key: "owed", label: "المستحق", align: "end" as const, render: (row: { id: string } & UncollectedRow) => { const owed = owedOf(row); return owed === null ? DASH : money(owed); } },
+                    { key: "age", label: "بقاله", align: "end" as const, render: (row: { id: string } & UncollectedRow) => ageLine(row.days_since_delivery) },
+                  ]}
+                  rows={uncollected.map((row) => ({ ...row, id: row.order_id }))}
+                  empty="مفيش فلوس مستحقة — كل المتسلّم اتحصّل."
+                />
+              </Card>
+            ) : null}
 
             <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وعدد أوردراته وقيمة أوردراته في الفترة. العدد كل الأوردرات اللي جت منه، والقيمة من غير الملغي والمرتجع.">
               <Table
