@@ -1,0 +1,190 @@
+// استيراد المنتجات من CSV على دفعات محسوبة: كل دفعة بتقول دخل كام وفاضل كام.
+//
+// الملف الكبير (100 ألف صف) هو المشكلة الحقيقية: طلب واحد بيخلص وقته أو بيوصل سقف الـsubrequests في
+// الـWorker، وبيرجع 200 والصفوف الباقية ضاعت — تاجر فاكر إن عنده 100 ألف وعنده 34 ألف. فالراوت هنا
+// **مابيستوردش ملف**: بياخد دفعة صفوف (2000 كحد أقصى)، بيفحصها بنفس قواعد المعاينة، بيكتبها، ويرجّع
+// `imported / total / done / remaining`. الشاشة هي اللي بتلف على الدفعات، وبتوقف لما `remaining = 0`
+// أو لما تحصل مشكلة — والرقم بيقول للحظة اللي وقفت فيها.
+//
+// الفحص والكتابة بالجلسة زي باقي كتابات المتجر: RLS هي اللي بتقرر، والحارس هنا بيمنع الشاشة من إنها
+// تبقى هي الحارس.
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "@/lib/config";
+import { callerOf, canEditWorkspace, forbiddenEdit, forbiddenWorkspace } from "@/lib/api/workspace-guard";
+import {
+  planImport,
+  problemCounts,
+  remainingAfter,
+  summaryLine,
+  validateImportRows,
+  type CsvProblem,
+  type ImportRowInput,
+} from "@/lib/products/csv-import";
+import { DEFAULT_CURRENCY } from "@/lib/store/store-options";
+import { humanError } from "@/lib/ui/error-text";
+
+export const dynamic = "force-dynamic";
+
+/** أقصى صفوف في الدفعة الواحدة: تحت سقف الطلب والوقت بمسافة، وصغيرة كفاية إن الفشل يبقى مفهوم. */
+const MAX_WINDOW_ROWS = 2000;
+const MAX_BYTES = 8 * 1024 * 1024;
+/** الأسماء اللي بتترجع للمعاينة عشان الشاشة تعرف المكرر قبل ما تبدأ. */
+const EXISTING_SAMPLE = 5000;
+
+function refuse(code: string, message: string, status: number) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured) return refuse("not_configured", "قاعدة البيانات مش متظبطة في البيئة.", 500);
+
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+
+  const contentType = request.headers.get("content-type") ?? "";
+  const isJson = contentType.includes("application/json");
+
+  let form: FormData | null = null;
+  let body: { workspace?: string; total?: number; done?: number; rows?: ImportRowInput[] } = {};
+  if (isJson) {
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return refuse("bad_body", "الجسم مش JSON — الشاشة بتبعت الدفعة كبيانات.", 400);
+    }
+  } else {
+    try {
+      form = await request.formData();
+    } catch {
+      return refuse("bad_body", "الطلب مش فورم — اختار الملف من الشاشة.", 400);
+    }
+  }
+
+  const asked = String((isJson ? body.workspace : form?.get("workspace")) ?? request.headers.get("x-workspace-id") ?? "").trim();
+  const editable = guard.caller.editorWorkspaceIds ?? [];
+  const workspaceId = asked || (editable.length === 1 ? editable[0] : "");
+  if (!workspaceId) return refuse("workspace_required", "اختار المتجر اللي المنتجات هتضاف فيه الأول.", 400);
+  if (!(guard.caller.workspaceIds ?? []).includes(workspaceId)) return forbiddenWorkspace();
+  if (!canEditWorkspace(guard.caller, workspaceId)) return forbiddenEdit();
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: request.headers.get("authorization") ?? "" } },
+  });
+
+  // ---------- المعاينة: الملف كله، من غير كتابة ----------
+  if (!isJson) {
+    const file = form?.get("file");
+    if (!(file instanceof File)) return refuse("no_file", "مفيش ملف في الطلب — اختار ملف CSV الأول.", 400);
+    if (file.size > MAX_BYTES) return refuse("too_large", "الملف أكبر من 8 ميجا — قسّمه وارفع جزء جزء.", 413);
+
+    const existing = await sb
+      .from("store_products")
+      .select("name")
+      .eq("workspace_id", workspaceId)
+      .is("deleted_at", null)
+      .limit(EXISTING_SAMPLE);
+    if (existing.error) {
+      return refuse("read_failed", humanError(existing.error, "مقدرناش نقرا منتجات المتجر — جرّب تاني."), 500);
+    }
+    const existingNames = ((existing.data ?? []) as Array<{ name?: string | null }>).map((row) => String(row.name ?? ""));
+
+    const plan = planImport({ bytes: new Uint8Array(await file.arrayBuffer()), existing: existingNames, defaultCurrency: DEFAULT_CURRENCY });
+    return NextResponse.json({
+      ok: true,
+      mode: "preview",
+      total: plan.total,
+      accepted: plan.accepted.length,
+      rejected: plan.rejected.length,
+      problems: plan.problems,
+      byColumn: problemCounts(plan.problems),
+      missingColumns: plan.missingColumns,
+      fileProblem: plan.fileProblem,
+      // الشاشة بتحتاج الأسماء دي عشان تحسب المكرر وهي بتقسّم الدفعات.
+      existing: existingNames.slice(0, EXISTING_SAMPLE),
+      summary: summaryLine({ accepted: plan.accepted.length, rejected: plan.rejected.length, total: plan.total }),
+    });
+  }
+
+  // ---------- الكتابة: دفعة واحدة ----------
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (!rows.length) return refuse("no_rows", "الدفعة فاضية — مفيش صفوف تتحفظ.", 400);
+  if (rows.length > MAX_WINDOW_ROWS) {
+    return refuse("window_too_big", `الدفعة فيها ${rows.length} صف — الحد ${MAX_WINDOW_ROWS} في الطلب.`, 413);
+  }
+  const total = Number.isFinite(body.total) ? Math.max(0, Number(body.total)) : rows.length;
+  const done = Number.isFinite(body.done) ? Math.max(0, Number(body.done)) : 0;
+
+  // المكرر بيتقري لهذه الدفعة بس: `.in` على أسماء الدفعة أدق من قراية كل كتالوج المتجر.
+  const names = [...new Set(rows.map((row) => String(row.name ?? "").trim()).filter(Boolean))];
+  const existing = names.length
+    ? await sb.from("store_products").select("name").eq("workspace_id", workspaceId).in("name", names).limit(names.length)
+    : { data: [], error: null };
+  if (existing.error) {
+    return refuse("read_failed", humanError(existing.error, "مقدرناش نتأكد من الأسماء الموجودة — جرّب تاني."), 500);
+  }
+  const existingNames = ((existing.data ?? []) as Array<{ name?: string | null }>).map((row) => String(row.name ?? ""));
+
+  const checked = validateImportRows(rows, { existing: existingNames, defaultCurrency: DEFAULT_CURRENCY });
+  const dbProblems: CsvProblem[] = [];
+  let imported = 0;
+
+  if (checked.accepted.length) {
+    const wrote = await sb
+      .from("store_products")
+      .insert(
+        checked.accepted.map((row) => ({
+          workspace_id: workspaceId,
+          name: row.name,
+          price: row.price,
+          sale_price: row.salePrice,
+          currency: row.currency,
+          collection: row.collection,
+          description: row.description,
+          stock: row.stock,
+          active: true,
+          images: [] as string[],
+          product_url: "",
+        })),
+      )
+      .select("id");
+    if (wrote.error) {
+      const reason = humanError(wrote.error, "الحفظ مامشيش — جرّب ترفع الدفعة تاني.");
+      for (const row of checked.accepted) dbProblems.push({ line: row.line, column: "الحفظ", message: reason });
+    } else {
+      imported = (wrote.data ?? []).length;
+      if (imported !== checked.accepted.length) {
+        // القراية بتقول مين نزل فعلًا: الصفوف اللي مش موجودة بتاخد سطرها وسببها بدل «فشل».
+        const wanted = checked.accepted.map((row) => row.name);
+        const check = await sb
+          .from("store_products")
+          .select("name")
+          .eq("workspace_id", workspaceId)
+          .in("name", wanted)
+          .limit(wanted.length);
+        const present = new Set(((check.data ?? []) as Array<{ name?: string | null }>).map((row) => String(row.name ?? "")));
+        for (const row of checked.accepted) {
+          if (present.has(row.name)) continue;
+          dbProblems.push({ line: row.line, column: "الحفظ", message: "الصف مانزلش في قاعدة البيانات — جرّب ترفعه تاني." });
+        }
+      }
+    }
+  }
+
+  const problems = [...checked.problems, ...dbProblems];
+  const remaining = remainingAfter({ total, done, imported });
+  return NextResponse.json({
+    ok: true,
+    mode: "commit",
+    imported,
+    rejected: problems.length,
+    problems,
+    byColumn: problemCounts(problems),
+    total,
+    done: done + imported,
+    remaining,
+    complete: remaining === 0,
+    summary: summaryLine({ accepted: imported, rejected: problems.length, total }),
+  });
+}
