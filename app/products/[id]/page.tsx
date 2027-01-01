@@ -13,6 +13,7 @@ import { Badge, Banner, Button, Card, PageHeader, Skeleton } from "@/components/
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { readProductRow } from "@/lib/products/read-a-product";
 import { Confirm } from "@/components/ui/confirm";
 import ProductForm, { type FormProduct, type SavedProduct } from "../product-form";
 
@@ -74,14 +75,23 @@ function ProductPage() {
   const router = useRouter();
 
   const load = useCallback(async () => {
-    if (!id) return;
-    const read = await supabase().from("store_products").select(FIELDS).eq("id", id).maybeSingle();
-    if (read.error) {
-      setError(humanError(read.error));
+    // لينك من غير رقم منتج كان بيسيب الشاشة على الهياكل للأبد: `return` من غير حالة.
+    if (!id) {
+      setError("اللينك ناقص رقم المنتج — افتح المنتج من قايمة «المنتجات».");
       setState("error");
       return;
     }
-    setRow((read.data ?? null) as Row | null);
+    // القراية مابترميش: أي استثناء بقى جملة على الشاشة، مش هياكل فاضية للأبد.
+    const read = await readProductRow(
+      () => supabase().from("store_products").select(FIELDS).eq("id", id).maybeSingle(),
+      (failure) => humanError(failure, "مقدرناش نقرا المنتج — جرّب تاني."),
+    );
+    if (read.state === "error") {
+      setError(read.message);
+      setState("error");
+      return;
+    }
+    setRow(read.row as Row | null);
     const options = await supabase().from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", id);
     setHasOptions((options.count ?? 0) > 0);
     // تكلفة المنتج: صف بمفتاح المنتج وبس. صف الخيار بيخص الخيار، ومش بيتقري هنا.
