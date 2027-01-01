@@ -3,13 +3,13 @@
 // The frame (header, navigation, footer) is shared with the product page so the two cannot drift
 // apart. Nothing here invents a product, a price or a picture: a row without a price says so, and a
 // store with no products says that instead of showing an empty grid.
-import { egp, shownPrice } from "../../../lib/store/money";
+import { egp, shopCurrency, shownPrice } from "../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StoreNotFound } from "../../../components/store/not-found";
 import { publicReader } from "../../../lib/landing/public-reader";
-import { storePixels } from "../pixels";
+import { storeCurrency, storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
@@ -55,6 +55,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // A shop that was never published is not a shop yet: no catalogue, no prices, no page in Google.
   // The merchant sees it in the studio while she prepares it; a visitor gets the shop's own 404.
   if (!store) return notFound();
+  // عملة المتجر من نفس المكان اللي `/settings` بيكتب فيه. المنتج بيحمل عملته هو كبديل، والجنيه آخر واحد.
+  // الرمز للعرض بس — الأرقام ماتتحولش بسعر صرف.
+  const shopCurrencyCode = await storeCurrency(slug);
   // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
   // that instead of «مفيش حاجة هنا».
   if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
@@ -227,11 +230,11 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </section>
         ) : null}
 
-        <Shelf id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
+        <Shelf currency={shopCurrencyCode} id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
         {/* Only from delivered orders, and only when there are two of them to rank: the shelf used to be
             `rows.slice(4, 8)` — the fourth to eighth product in whatever order the read came back in —
             under a title that says people buy these most. */}
-        {bestSellers.length ? <Shelf title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} /> : null}
+        {bestSellers.length ? <Shelf currency={shopCurrencyCode} title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} /> : null}
 
         {groupTiles.length ? (
           <section style={{ padding: sectionPad(true) }}>
@@ -256,7 +259,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </section>
         ) : null}
 
-        <Shelf title="كل الرف" items={rows} slug={slug} theme={theme} />
+        <Shelf currency={shopCurrencyCode} title="كل الرف" items={rows} slug={slug} theme={theme} />
 
         {/* كمّل اللوك: a real section, and only when the shop holds enough to make one. Two
             products are the minimum for a pair; with fewer the block would repeat the shelf above it. */}
@@ -280,7 +283,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                     </div>
                     <div style={{ padding: "10px 0 0" }}>
                       <strong data-bidi="auto" className="st-tile-name st-display">{product.name}</strong>
-                      <span className="st-tile-price st-num">{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? "EGP")}</span>
+                      <span className="st-tile-price st-num">{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), shopCurrency(shopCurrencyCode, product.currency))}</span>
                     </div>
                   </Link>
                 </li>

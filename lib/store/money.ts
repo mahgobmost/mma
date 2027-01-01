@@ -60,3 +60,17 @@ export function crossedPrice(row: PriceRow): number | null {
   if (list === null || shown === null || list <= shown) return null;
   return list;
 }
+
+/**
+ * العملة اللي العميل بيقراها: اللي التاجر حفظها في الإعدادات الأول، وبعدها عملة المنتج، وبعدها الجنيه.
+ *
+ * المتجر كان بياخد عملة المنتج بس (`product.currency ?? "EGP"`)، و`/settings` بيكتب العملة في
+ * `landing_pages.body.options.currency` — فالتاجر يحوّل المتجر لدولار، الشاشة تقول «اتحفظت»، والمتجر
+ * يفضل يعرض «ج.م» على كل سعر. مصدرين للحقيقة، والعميل بيقرا الغلط.
+ *
+ * العملة **رمز للعرض** — الأرقام ماتتحولش بسعر صرف، والفرق بيتقال للتاجر في الإعدادات.
+ */
+export function shopCurrency(saved: string | null | undefined, productCurrency?: string | null): string {
+  const pick = (value: string | null | undefined): string => (typeof value === "string" ? value.trim().toUpperCase() : "");
+  return pick(saved) || pick(productCurrency) || "EGP";
+}

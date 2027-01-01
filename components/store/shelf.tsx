@@ -4,7 +4,7 @@
 // with the name and the price beneath — no border, no shadow, no card. The quick add sits on the
 // picture itself, so the shelf is a row of products and not a row of boxes.
 import Link from "next/link";
-import { egp, shownPrice } from "../../lib/store/money";
+import { egp, shopCurrency, shownPrice } from "../../lib/store/money";
 import { TITLE_GAP, sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { storePath } from "../../lib/store/slice";
 import { ProductImage } from "./product-image";
@@ -36,11 +36,14 @@ export function Shelf({
   id,
   viewAllHref,
   viewAllLabel,
+  currency = null,
 }: {
   title: string;
   items: ShelfProduct[];
   slug: string;
   theme: StoreTheme;
+  /** عملة المتجر اللي التاجر حفظها. `null` = استعمل عملة المنتج، وبعدها الجنيه. */
+  currency?: string | null;
   id?: string;
   viewAllHref?: string;
   viewAllLabel?: string;
@@ -81,7 +84,7 @@ export function Shelf({
                 <div className="st-tile-body">
                   <strong className="st-tile-name st-display">{product.name}</strong>
                   {product.collection ? <span className="st-tile-sub">{product.collection}</span> : null}
-                  <span className="st-tile-price st-num">{shown === null ? "السعر مش متحدد" : egp(shown, product.currency ?? "EGP")}</span>
+                  <span className="st-tile-price st-num">{shown === null ? "السعر مش متحدد" : egp(shown, shopCurrency(currency, product.currency))}</span>
                   {typeof product.rating === "number" && product.rating > 0 ? (
                     <span className="st-tile-rating st-num">
                       <span className="st-tile-rating-value">{product.rating.toFixed(1)}</span>
