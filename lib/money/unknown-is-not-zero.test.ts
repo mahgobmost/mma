@@ -30,7 +30,9 @@ function zeros(file: string): number {
 describe("المجهول مش صفر", () => {
   it("مفيش ملف زاد عدد `?? 0` على أعمدة الفلوس", () => {
     const grown: string[] = [];
-    for (const file of [...files(join(root, "app")), ...files(join(root, "lib"))]) {
+    // `components/` كان برّا الفحص، وفيه `?? 0` على أعمدة فلوس والبوابة خضرا. الشاشة اللي العميل
+    // بيشوفها هي اللي بتكدب، مش الملف اللي جوه `lib` بس.
+    for (const file of [...files(join(root, "app")), ...files(join(root, "lib")), ...files(join(root, "components"))]) {
       const key = file.slice(root.length + 1);
       const now = zeros(file);
       if (now > (baseline[key] ?? 0)) grown.push(`${key}: ${baseline[key] ?? 0} → ${now}`);

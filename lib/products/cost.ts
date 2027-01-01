@@ -29,15 +29,27 @@ function asNumber(value: unknown): number | null {
  * بتتقرا كأن الجدول نفسه لسه ماجاش — فالتكلفة كلها تختفي بدل ما تظهر.
  */
 export async function costMap(sb: Reader, workspaceId: string): Promise<Map<string, number>> {
+  const read = await costMapWithError(sb, workspaceId);
+  return read.map;
+}
+
+/**
+ * نفس الخريطة، ومعاها الخطأ.
+ *
+ * تقرير الأرباح كان بيقرا `store_products.cost` و`store_variants.cost` — و`0258` بتمسح العمودين.
+ * القراءة كانت بترجع خطأ، والكود كان بيعمل `break` ويسكت، فالتكاليف تفضل فاضية والتقرير يطبع «0.00»
+ * على تاجر عنده تكاليف مسجّلة. الدالة دي بتخلي الخطأ يوصل للرد بدل ما يتاكل.
+ */
+export async function costMapWithError(sb: Reader, workspaceId: string): Promise<{ map: Map<string, number>; error: string | null }> {
   const map = new Map<string, number>();
-  if (!workspaceId) return map;
+  if (!workspaceId) return { map, error: null };
   // بلا فلتر مساحة عن قصد: صف التكلفة اللي بيتكتب على خيار ممكن يكون `workspace_id` فيه مختلف أو فاضي،
   // والفلتر كان بيشيله في السكوت (صفر صفوف من غير error) فالشاشة تقع على العمود القديم. الصفوف مفاتيحها
   // `product_id`/`variant_id` وهي معرّفات فريدة على مستوى القاعدة، والـRLS هو اللي بيحدد المساحات المسموحة.
   let query = sb.from("product_costs").select("product_id,variant_id,cost");
   if (typeof query.limit === "function") query = query.limit(5000);
   const read = await query;
-  if (read.error) return map;
+  if (read.error) return { map, error: read.error.message };
   for (const row of (read.data ?? []) as CostRow[]) {
     // صف الخيار ممكن يكون `product_id = null` و`variant_id` بس — وهو ده الشكل اللي بيتكتب فعلًا.
     // الشرط القديم كان بيرمي أي صف من غير `product_id`، فتكلفة الخيار ماكانت بتوصلش للخريطة أبدًا
@@ -48,7 +60,7 @@ export async function costMap(sb: Reader, workspaceId: string): Promise<Map<stri
     if ((!productId && !variantId) || value === null) continue;
     map.set(costKey(productId, variantId), value);
   }
-  return map;
+  return { map, error: null };
 }
 
 /** تكلفة صنف: الخيار الأول، وبعده منتجه، وبعده العمود القديم — وأي حاجة ناقصة تفضل `null` (مش صفر). */

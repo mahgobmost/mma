@@ -31,14 +31,16 @@ type Variant = { id: string; label: string; price: number | null; stock: number 
 type Quote = {
   goods: number;
   shipping: number;
-  fee?: number;
+  /** رسوم التحصيل: `null` يعني السيرفر مارجّعهاش — تتقال «مش مقاسة» مش تتشال من الإجمالي. */
+  fee?: number | null;
   discount: number;
   total: number;
   coupon: string | null;
   /** حد الشحن المجاني: بيتقال للعميل قبل وبعد ما يوصله، مش يتفاجئ بفرق في المراجعة. */
   freeShipping?: { freeOver: number | null; applied: boolean; remaining: number | null } | null;
 };
-type Placed = { orderId: string | null; number: string | null; total: number };
+// `total: null` = السيرفر مارجّعش إجمالي، والشاشة تقول «مش مقاس» بدل ما تكتب «0».
+type Placed = { orderId: string | null; number: string | null; total: number | null };
 
 // To the piastre, in the shop's own currency, written the way the rest of the shop writes it. The bag
 // printed whole pounds with «ج.م» typed into the component: a 349.75 line read as 350, and a shop selling
@@ -158,7 +160,7 @@ export default function CartClient({
   const stepRef = useRef(1);
   // An order that was handed over and never confirmed — the connection died while it was being written,
   // or she came back to the cart afterwards. The banner and the blocked button both read this.
-  const [recovered, setRecovered] = useState<{ orderId: string | null; number: string | null; total: number } | null>(null);
+  const [recovered, setRecovered] = useState<{ orderId: string | null; number: string | null; total: number | null } | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [leaveNote, setLeaveNote] = useState(false);
   const pendingKey = `${key}:pending`;
@@ -240,7 +242,7 @@ export default function CartClient({
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (response.ok && data.ok === true && data.found === true) {
-        setRecovered({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: Number(data.total ?? 0) });
+        setRecovered({ orderId: (data.orderId as string | null) ?? null, number: (data.number as string | null) ?? null, total: typeof data.total === "number" && Number.isFinite(data.total) ? data.total : null });
         setUncertain(false);
         setLeaveNote(false);
         // The bag has already been bought: the steps that would buy it again are gone, so the screen goes
@@ -490,11 +492,11 @@ export default function CartClient({
         return;
       }
       if (preview) {
-        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: Number(data.fee ?? 0), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null, freeShipping: (data.freeShipping as Quote["freeShipping"]) ?? null });
+        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: typeof data.fee === "number" && Number.isFinite(data.fee) ? data.fee : null, discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null, freeShipping: (data.freeShipping as Quote["freeShipping"]) ?? null });
         goTo(3);
       } else {
         const orderId = (data.orderId as string | null) ?? null;
-        setPlaced({ orderId, number: (data.number as string | null) ?? null, total: Number(data.total) });
+        setPlaced({ orderId, number: (data.number as string | null) ?? null, total: typeof data.total === "number" && Number.isFinite(data.total) ? data.total : null });
         clearPending();
         setUncertain(false);
         save([]);
@@ -535,7 +537,7 @@ export default function CartClient({
         <PixelEvent event="Purchase" data={{ value: placed.total, currency, num_items: count, content_ids: priced.map((line) => line.productId) }} />
         <strong style={{ fontSize: 22, color: theme.ink }}>وصلنا أوردرك</strong>
         <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
-          {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {money(placed.total, currency)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
+          {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {placed.total === null ? "مش مقاس" : money(placed.total, currency)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
         </span>
         {placed.orderId ? (
           <a href={storePath(slug, `thanks/${placed.orderId}`)} style={{ ...buttonStyle(theme), textDecoration: "none", display: "inline-block" }}>
@@ -611,7 +613,7 @@ export default function CartClient({
             وصلنا أوردرك{recovered.number ? ` رقم ${recovered.number}` : ""}
           </strong>
           <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: theme.body.line }}>
-            {recovered.total > 0 ? `الإجمالي ${money(recovered.total, currency)} · ` : ""}
+            {recovered.total !== null && recovered.total > 0 ? `الإجمالي ${money(recovered.total, currency)} · ` : ""}
             لو مش شايفه في «طلباتي»، كلّمنا.
           </span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -940,10 +942,10 @@ export default function CartClient({
                   <span style={{ fontSize: 12.5, color: theme.muted }} data-q-free>
                     {quote.freeShipping.applied
                       ? `الشحن مجاني — الأوردر فوق ${money(quote.freeShipping.freeOver, currency)}.`
-                      : `الشحن مجاني فوق ${money(quote.freeShipping.freeOver, currency)} — ناقص ${money(quote.freeShipping.remaining ?? 0, currency)}.`}
+                      : `الشحن مجاني فوق ${money(quote.freeShipping.freeOver, currency)}${quote.freeShipping.remaining === null ? "." : ` — ناقص ${money(quote.freeShipping.remaining, currency)}.`}`}
                   </span>
                 ) : null}
-                {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>{money(quote.fee, currency)}</span></span> : null}
+                {quote.fee !== null && quote.fee !== undefined ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>{money(quote.fee, currency)}</span></span> : <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>مش مقاسة</span></span>}
                 {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount, currency)}</span></span> : null}
                 <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total, currency)}</span></strong>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>

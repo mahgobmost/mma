@@ -15,6 +15,7 @@ import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { buildProfitOrders, type CostBook, type RawLine, type RawOrder, type RawRefund } from "@/lib/reports/profit-data";
 import { profitReport, type FinanceSettings } from "@/lib/reports/profit";
+import { costMapWithError } from "@/lib/products/cost";
 
 /** How many rows one read takes, and how many reads before the report says it stopped. */
 const PAGE = 1000;
@@ -134,30 +135,14 @@ export async function GET(request: Request) {
   }
 
   // ---------- the costs ----------
+  // من `product_costs` مش من أعمدة على المنتج: `0258` بتمسح `store_products.cost` و
+  // `store_variants.cost`، والقراءة منهم كانت بترجع خطأ والكود بيعمل `break` ويسكت — فكل تكلفة ناقصة
+  // والتقرير يطبع «0.00» على تاجر تكاليفه مسجّلة. الخطأ بيتقال في الرد دلوقتي.
+  const costRead = await costMapWithError(sb as unknown as Parameters<typeof costMapWithError>[0], workspaceId);
   const costs: CostBook = { products: new Map(), variants: new Map() };
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("store_products")
-      .select("id,cost")
-      .eq("workspace_id", workspaceId)
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) break;
-    const batch = (read.data ?? []) as Array<{ id: string; cost: number | null }>;
-    for (const row of batch) costs.products.set(row.id, row.cost === null ? null : Number(row.cost));
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) capped = true;
-  }
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("store_variants")
-      .select("id,cost")
-      .eq("workspace_id", workspaceId)
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) break;
-    const batch = (read.data ?? []) as Array<{ id: string; cost: number | null }>;
-    for (const row of batch) costs.variants.set(row.id, row.cost === null ? null : Number(row.cost));
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) capped = true;
+  for (const [key, value] of costRead.map) {
+    if (key.startsWith("variant:")) costs.variants.set(key.slice("variant:".length), value);
+    else if (key.startsWith("product:")) costs.products.set(key.slice("product:".length), value);
   }
 
   // ---------- the fee the shop charges ----------
@@ -191,6 +176,8 @@ export async function GET(request: Request) {
       configured: settingsKnown,
       error: settingsRead.error ? settingsRead.error.message : null,
     },
+    // التكاليف: الخطأ بيتقال، مش بيتاكل. `error` مش null يعني الأرقام ناقصة ومش مقاسة.
+    costs: { error: costRead.error, rows: costRead.map.size },
     coverage: data.coverage,
     totals: report.totals,
     lines: report.lines.slice(0, LINES_ON_SCREEN),

@@ -91,8 +91,13 @@ describe("مجاميع التقرير", () => {
 
   it("الهامش الكلي = الإيراد − التكلفة − الشحن − العمولة بالحساب", () => {
     const report = profitReport(orders, settings);
+    const { collected, cost, shipping, codFee } = report.totals;
+    expect(collected).not.toBeNull();
+    expect(cost).not.toBeNull();
+    expect(shipping).not.toBeNull();
+    expect(codFee).not.toBeNull();
     expect(report.totals.margin).toBe(
-      Math.round((report.totals.collected - report.totals.cost - report.totals.shipping - report.totals.codFee) * 100) / 100,
+      Math.round(((collected ?? 0) - (cost ?? 0) - (shipping ?? 0) - (codFee ?? 0)) * 100) / 100,
     );
   });
 

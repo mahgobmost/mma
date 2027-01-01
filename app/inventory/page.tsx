@@ -256,8 +256,8 @@ export default function InventoryPage() {
                         {!tracked
                           ? "غير متتبَّع"
                           : movesFrom === "variants"
-                            ? `${(total ?? 0).toLocaleString("en-US")} في المخزن (مجموع الخيارات)`
-                            : `${(total ?? 0).toLocaleString("en-US")} في المخزن`}
+                            ? `${total === null ? "المخزون مش مسجّل" : `${total.toLocaleString("en-US")} في المخزن`} (مجموع الخيارات)`
+                            : `${total === null ? "المخزون مش مسجّل" : `${total.toLocaleString("en-US")} في المخزن`}`}
                       </span>
                       <Link href={`/products/${product.id}`} prefetch={false} style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
                         صفحة المنتج

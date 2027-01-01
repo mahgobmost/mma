@@ -70,6 +70,9 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
         .order("created_at", { ascending: false })
         .limit(20)
     : { data: [] as OrderRow[] };
+  // فشل قراءة مش «مفيش طلبات»: عميل بيتابع أوردر حقيقي كان بيتبلّغ إنه ماعندوش أوردر، فيتصل بخدمة
+  // العملاء أو يسيب الشحنة ترجع. `readFailed` بتخلي الشاشة تقول إنها مش قادرة تقرا، مش إنها قرأت ولا حاجة.
+  const readFailed = "error" in read && Boolean((read as { error?: { message?: string } | null }).error);
   const orders = (read.data ?? []) as OrderRow[];
 
   const field: React.CSSProperties = {
@@ -133,7 +136,11 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
       </form>
 
       {valid ? (
-        orders.length === 0 ? (
+        readFailed ? (
+          <p role="alert" data-orders-read-failed style={{ margin: "18px 0 0", fontSize: 14, color: "var(--error-text, #b42318)", lineHeight: 1.9 }}>
+            مش قادرين نجيب طلباتك دلوقتي — جرّب تاني بعد شوية. لو محتاج تعرف حالة شحنتك حالًا، كلّمنا على واتساب من صفحة «تواصل».
+          </p>
+        ) : orders.length === 0 ? (
           <p style={{ margin: "18px 0 0", fontSize: 14, color: theme.muted, lineHeight: 1.9 }}>
             مفيش طلبات بالرقم ده عندنا. راجع الرقم، أو كلّمنا على واتساب من صفحة «تواصل».
           </p>

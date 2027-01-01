@@ -41,6 +41,9 @@ type Report = {
 
 const NOT_MEASURED = "مش مقاس";
 
+/** رقم الفلوس أو «مش مقاس» — الصفر مش بديل عن «مش عارف». */
+const moneyOrUnknown = (value: number | null) => (value === null ? NOT_MEASURED : money(value));
+
 function isoDay(at: Date): string {
   const month = String(at.getMonth() + 1).padStart(2, "0");
   const day = String(at.getDate()).padStart(2, "0");
@@ -138,12 +141,12 @@ function ProfitView() {
           {state === "ready" && report ? (
             <>
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 160px), 1fr))" }}>
-                <Card title="الصافي المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.totals.collected)}</div></Card>
-                <Card title="تكلفة المنتجات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.totals.cost)}</div></Card>
-                <Card title="الشحن"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.totals.shipping)}</div></Card>
-                <Card title="عمولة التحصيل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.totals.codFee)}</div></Card>
+                <Card title="الصافي المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.collected)}</div></Card>
+                <Card title="تكلفة المنتجات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.cost)}</div></Card>
+                <Card title="الشحن"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.shipping)}</div></Card>
+                <Card title="عمولة التحصيل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.codFee)}</div></Card>
                 <Card title="الهامش">
-                  <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(report.totals.margin)}</div>
+                  <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.margin)}</div>
                   {/* المجموع على الأوردرات المقاسة بس، واللي اتشال مكتوب عدده — رقم على جزء من الأوردرات
                       من غير ما يقول إنه جزء بيقرا كأنه الكل. */}
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>

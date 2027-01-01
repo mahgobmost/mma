@@ -23,6 +23,13 @@ export type ProfitOrder = {
   order_id: string;
   /** صافي المحصّل للأوردر: المحصّل ناقص المردود. Null لما الأوردر لسه ماتحصّلش. */
   collected: number | null;
+  /**
+   * المحصّل **قبل** المردود. العمولة بتتحسب على اللي اتحصّل، مش على الصافي: شركة الشحن بتاخد نسبتها
+   * من الفلوس اللي قبضتها، واللي رجع للعميل مردود بيتحسب لوحده.
+   */
+  collectedGross?: number | null;
+  /** سبب إن `collected` مش معروف، لما يكون السبب مش «لسه ماتحصّلش» (مثلًا مردود بمبلغ مش مسجّل). */
+  collectedNote?: string | null;
   /** تكلفة المنتجات اللي اتباعت: مجموع كمية × تكلفة منتجها. Null لما منتج مش مسعّر. */
   cost: number | null;
   /** الشحن اللي اتحمّله التاجر. Null لما مش مسجّل. */
@@ -51,12 +58,15 @@ export type ProfitLine = ProfitOrder & {
 export type ProfitReport = {
   lines: ProfitLine[];
   totals: {
-    /** المجاميع على الأوردرات المقاسة بس. */
-    collected: number;
-    cost: number;
-    shipping: number;
-    codFee: number;
-    margin: number;
+    /**
+     * المجاميع على الأوردرات المقاسة بس. `null` لما مفيش ولا أوردر مقاس — «مش مقاس» مش «0.00»: خمس
+     * كروت أصفار على تاجر عنده أوردرات متحصّلة بتقرا كأنه خسر كل حاجة.
+     */
+    collected: number | null;
+    cost: number | null;
+    shipping: number | null;
+    codFee: number | null;
+    margin: number | null;
     /** عدد الأوردرات اللي دخلت المجموع، واللي اتشالت ولِيه. */
     measured: number;
     unmeasured: number;
@@ -78,21 +88,27 @@ export function codFee(collected: number | null, settings: FinanceSettings): { v
   if (percent === null && fixed === null) {
     return { value: null, reason: "عمولة التحصيل مش متظبطة (نسبة أو مبلغ ثابت)" };
   }
-  const fromPercent = percent === null ? 0 : (collected * percent) / 100;
-  const fromFixed = fixed ?? 0;
+  // نص إعداد مش إعداد: نسبة من غير مبلغ ثابت (أو العكس) معناها إن التاجر لسه بيظبطها، والحساب بيها
+  // بيطلع عمولة أقل من الحقيقة — فبتتقال «مش مقاسة» بدل ما تتحسب بصفر.
+  if (percent === null || fixed === null) {
+    return { value: null, reason: percent === null ? "مبلغ التحصيل الثابت مش متظبط" : "نسبة التحصيل مش متظبطة" };
+  }
+  const fromPercent = (collected * percent) / 100;
+  const fromFixed = fixed;
   return { value: round(fromPercent + fromFixed), reason: null };
 }
 
 /** أوردر واحد: الهامش وأسباب نقصه. */
 export function orderProfit(order: ProfitOrder, settings: FinanceSettings): ProfitLine {
   const missing: string[] = [];
-  if (order.collected === null) missing.push("المحصّل");
+  if (order.collected === null) missing.push(order.collectedNote ?? "المحصّل");
   if (order.cost === null) missing.push("تكلفة المنتجات");
   if (order.shipping === null) missing.push("الشحن");
 
   // العمولة المسجّلة على الأوردر أولًا. الإعداد الحالي بديل، ومكتوب إنه بديل.
   const recorded = typeof order.recordedFee === "number" && Number.isFinite(order.recordedFee) ? order.recordedFee : null;
-  const fromSettings = codFee(order.collected, settings);
+  // العمولة على المحصّل قبل المردود: ١٠٠٠ متحصّل ومردود ٣٠٠ بنسبة ٢.٥٪ = ٢٥ مش ١٧.٥.
+  const fromSettings = codFee(order.collectedGross ?? order.collected, settings);
   const feeValue = recorded ?? fromSettings.value;
   const feeSource: ProfitLine["feeSource"] = recorded !== null ? "order" : fromSettings.value !== null ? "settings" : null;
   const feeNote =
@@ -115,8 +131,8 @@ export function orderProfit(order: ProfitOrder, settings: FinanceSettings): Prof
 export function profitReport(orders: ProfitOrder[], settings: FinanceSettings): ProfitReport {
   const lines = orders.map((order) => orderProfit(order, settings));
   const measured = lines.filter((line) => line.margin !== null);
-  const sum = (pick: (line: ProfitLine) => number | null) =>
-    round(measured.reduce((total, line) => total + (pick(line) ?? 0), 0));
+  const sum = (pick: (line: ProfitLine) => number | null): number | null =>
+    measured.length === 0 ? null : round(measured.reduce((total, line) => total + (pick(line) ?? 0), 0));
 
   return {
     lines,

@@ -124,6 +124,18 @@ export default async function ProductPage({
     stock: number | null;
     active?: boolean | null;
   } | null;
+  // فشل قراءة مش «المنتج مش موجود»: المنتج شغّال في المتجر، وغلطة شبكة كانت بتخلي صفحته 404 —
+  // اللينك اللي التاجر ناشره يتقفل. بنقول إننا مش قادرين نقرا، مش إن الحاجة مش موجودة.
+  if (product.error) {
+    return (
+      <div dir="rtl" lang="ar" style={{ minHeight: "60vh", display: "grid", placeItems: "center", padding: 24, textAlign: "center", fontFamily: "system-ui, sans-serif" }}>
+        <div role="alert" data-product-read-failed style={{ maxWidth: 420, display: "grid", gap: 10 }}>
+          <strong style={{ fontSize: 18 }}>مش قادرين نفتح الصفحة دلوقتي</strong>
+          <span style={{ fontSize: 14, lineHeight: 1.9, color: "#555" }}>جرّب تحديث الصفحة بعد شوية — المنتج نفسه زي ما هو.</span>
+        </div>
+      </div>
+    );
+  }
   if (!row) return notFound();
 
   // The options this product is sold in. Only the live ones: a variant switched off is one the shop

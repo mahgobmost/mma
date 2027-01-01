@@ -81,8 +81,14 @@ export function buildProfitOrders(orders: RawOrder[], lines: RawLine[], refunds:
     byOrder.set(line.order_id, list);
   }
   const refundedByOrder = new Map<string, number>();
+  // مردود بمبلغ مش مسجّل مايتخطاش في السكوت: تخطّيه معناه إن صافي المحصّل أعلى من الحقيقة، والهامش
+  // بيتحسب على فلوس مارجعتش. الأوردر ده بيتعلّم إن مردوده مش معروف.
+  const refundUnknown = new Set<string>();
   for (const refund of refunds) {
-    if (typeof refund.amount !== "number" || !Number.isFinite(refund.amount)) continue;
+    if (typeof refund.amount !== "number" || !Number.isFinite(refund.amount)) {
+      refundUnknown.add(refund.order_id);
+      continue;
+    }
     refundedByOrder.set(refund.order_id, round((refundedByOrder.get(refund.order_id) ?? 0) + refund.amount));
   }
 
@@ -99,7 +105,8 @@ export function buildProfitOrders(orders: RawOrder[], lines: RawLine[], refunds:
     } as RevenueOrder);
     const refunded = refundedByOrder.get(order.id) ?? 0;
     // الصافي: المحصّل ناقص المردود. لو الأوردر ماتحصّلش، `null` بيفضل `null`.
-    const collected = gross === null ? null : round(gross - refunded);
+    const refundUnknownHere = refundUnknown.has(order.id);
+    const collected = gross === null || refundUnknownHere ? null : round(gross - refunded);
 
     let cost: number | null = null;
     if (own.length === 0) {
@@ -114,6 +121,8 @@ export function buildProfitOrders(orders: RawOrder[], lines: RawLine[], refunds:
     return {
       order_id: order.id,
       collected,
+      collectedGross: gross,
+      collectedNote: refundUnknownHere ? "مبلغ المردود مش مسجّل" : null,
       cost,
       shipping: typeof order.shipping === "number" && Number.isFinite(order.shipping) ? order.shipping : null,
       recordedFee: typeof order.cod_fee === "number" && Number.isFinite(order.cod_fee) ? order.cod_fee : null,
