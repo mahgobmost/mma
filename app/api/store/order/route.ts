@@ -14,7 +14,7 @@ import { parseMoney } from "@/lib/store/price";
 import { roundMoney } from "@/lib/money/round";
 import { shownPrice } from "../../../../lib/store/money";
 import { isConfigured } from "../../../../lib/config";
-import { publicReader } from "../../../../lib/landing/public-reader";
+import { publicReader, publicWriter } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
 import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
@@ -223,7 +223,10 @@ export async function POST(request: Request) {
   // under the limit and both wrote, and a double click on the confirm button made two parcels for one
   // customer. The phone and the connection travel inside the row, because the function counts what it
   // is given — a row without an `ip` would count one bucket for the whole world.
-  const placed = await sb.rpc("order_place", {
+  // الكتابة بمفتاح عام: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة الإدارية في الفرع
+  // غير المخصوص بس. بمفتاح الخدمة الحمايات دي كلها بتتخطى (سعر 1 على منتج بـ250 اتقبل في تجربة).
+  // القرايات اللي فوق لسه على `publicReader()` — القراية محتاجة المفتاح، الكتابة لأ.
+  const placed = await publicWriter().rpc("order_place", {
     p_row: {
       // The workspace is what every screen filters orders by. A row without it is invisible on the
       // orders page and in the dashboard — the order lands and nobody can see it, which is worse than

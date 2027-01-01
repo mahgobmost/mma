@@ -9,7 +9,7 @@ import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-thin
 import { liveRatesWithSource } from "@/lib/orders/shipping";
 import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
-import { publicReader } from "../../../../lib/landing/public-reader";
+import { publicReader, publicWriter } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
 import { pushNote } from "../../../../lib/push/dispatch";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -238,7 +238,10 @@ export async function POST(request: Request) {
   // The page's own slug is copied onto the order so the row keeps saying which shop it came from even
   // after the page is edited or deleted. Absent on a page with no slug: the column stays null.
   const sourceSlug = String((row?.body as { slug?: string } | undefined)?.slug ?? "").trim();
-  const placed = await sb.rpc("order_place", {
+  // الكتابة بمفتاح عام: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة الإدارية في الفرع
+  // غير المخصوص بس. بمفتاح الخدمة الحمايات دي كلها بتتخطى (سعر 1 على منتج بـ250 اتقبل في تجربة).
+  // القرايات اللي فوق لسه على `publicReader()` — القراية محتاجة المفتاح، الكتابة لأ.
+  const placed = await publicWriter().rpc("order_place", {
     p_row: {
       // Always the id the response names: the browser's when it sent a valid one, a fresh one otherwise.
       id: orderId,
