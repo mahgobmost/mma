@@ -41,8 +41,10 @@ type Move = { variant_id: string | null; product_id?: string | null; delta: numb
 type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
 type ProductMove = { key: string; label: string; inQty: number; outQty: number };
 
-function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ ok: false, code, message }, { status });
+function fail(status: number, code: string, message: string, detail?: string | null) {
+  // `detail` = نص القاعدة الخام. بيتبعت في الرد (مش للشاشة): إخفاء سبب الخطأ كلّف ساعة مرّة،
+  // لأن «variants_read_failed» لوحدها مش بتقول إن السبب URL طويل.
+  return NextResponse.json({ ok: false, code, message, ...(detail ? { detail } : {}) }, { status });
 }
 
 /**
@@ -66,7 +68,16 @@ function waveReader<T>(read: (from: number, to: number) => PromiseLike<{ data: u
 
 function refused(code: string, error: { message?: string } | null, message: string) {
   if (typeof console !== "undefined") console.error(`[inventory report] ${code}`, error?.message ?? "");
-  return fail(400, code, message);
+  // النص الخام بيرجع في `detail` دايمًا: الكود لوحده مش تشخيص.
+  return fail(400, code, message, error?.message ?? null);
+}
+
+/**
+ * PostgREST بيرفض القوايم الطويلة في الفلتر: `.in()` بـ٧٠٠ معرّف (٢٥,٨٩٩ حرف) بيرجع
+ * «Request headers too large»، و٥٠٠ معرّف (١٨,٤٩٩) بيعدي. الحد بينهم، فبنختار ٤٠٠ ونصغّر لو لزم.
+ */
+function headerTooLarge(message: string | null | undefined): boolean {
+  return /headers? too large|uri too long|414/i.test(String(message ?? ""));
 }
 
 
@@ -208,9 +219,14 @@ export async function GET(request: Request) {
   // يقول رقم غلط على شاشة فلوس. المنتج نفسه هو مصدر المساحة، زي الأوردر.
   const variants: Variant[] = [];
   const productIds = products.map((product) => product.id);
-  const CHUNK = 100;
-  for (let at = 0; at < productIds.length; at += CHUNK) {
-    const slice = productIds.slice(at, at + CHUNK);
+  // ٤٠٠ معرّف في النداء (≈١٤,٨٠٠ حرف) — تحت الحد المقيس بمسافة، وفوق الـ١٠٠ اللي كانت بتعمل
+  // ٢٠ نداء لمتجر ٢٠٠٠ منتج.
+  const CHUNK = 400;
+  const MIN_CHUNK = 100;
+  let chunkSize = CHUNK;
+  for (let at = 0; at < productIds.length; ) {
+    const slice = productIds.slice(at, at + chunkSize);
+    if (slice.length === 0) break;
     const chunkRead = await readAllRows<Variant>(
       waveReader((from, to) =>
         sb
@@ -224,8 +240,17 @@ export async function GET(request: Request) {
       MAX_PAGES,
       PARALLEL_PAGES,
     );
-    if (chunkRead.error) return refused("variants_read_failed", { message: chunkRead.error }, "مقدرناش نقرا خيارات المنتجات.");
+    if (chunkRead.error) {
+      // الحد المقيس: ٧٠٠ معرّف مرفوض و٥٠٠ بيعدي. بنصغّر الشريحة ونعيد **نفس** الشريحة مرة واحدة،
+      // بدل ما الشاشة كلها تفشل بسبب حجم URL.
+      if (headerTooLarge(chunkRead.error) && chunkSize > MIN_CHUNK) {
+        chunkSize = MIN_CHUNK;
+        continue;
+      }
+      return refused("variants_read_failed", { message: chunkRead.error }, "مقدرناش نقرا خيارات المنتجات.");
+    }
     variants.push(...chunkRead.rows);
+    at += slice.length;
   }
 
   // A movement now names its product as well as its option, so a product with no options can move stock
