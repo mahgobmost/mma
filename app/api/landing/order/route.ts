@@ -19,11 +19,12 @@ import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
+import { termsProblem, termsRequired } from "@/lib/store/terms";
 
 export const dynamic = "force-dynamic";
 
 type PageFacts = { price?: number; bundles?: Array<{ price?: number }> };
-type PageOptions = { shipping?: Record<string, number>; shippingRules?: unknown };
+type PageOptions = { shipping?: Record<string, number>; shippingRules?: unknown; requireTerms?: boolean };
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -90,6 +91,10 @@ export async function POST(request: Request) {
   }
   const row = page.data as { workspace_id?: string; body?: { facts?: PageFacts; options?: PageOptions } } | null;
   const workspaceId = row?.workspace_id ?? null;
+  // A landing page asks for the box only when the merchant turned it on for that page. An older page
+  // that never carried a box keeps taking orders — refusing them would close a shop that never asked.
+  const terms = termsProblem({ accepted: body.termsAccepted, required: termsRequired(row?.body?.options) });
+  if (terms) return NextResponse.json({ ok: false, code: terms.code, message: terms.message }, { status: 422 });
   const facts = row?.body?.facts ?? null;
   if (!facts) {
     return NextResponse.json(

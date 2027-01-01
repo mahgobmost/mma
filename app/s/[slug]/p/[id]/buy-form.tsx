@@ -76,6 +76,8 @@ export default function BuyForm({
   // in, so 1.5 stayed 1.5 (and the server refused it), 0 became 1, and a number above the stock was
   // capped without a word — the shopper saw a number she did not type and the order carried another.
   const quantityOk = Number.isInteger(quantity) && quantity >= 1;
+  // The box the customer ticks. It is sent with the order and refused on the server without it.
+  const [accepted, setAccepted] = useState(false);
   const [coupon, setCoupon] = useState("");
   const [couponNote, setCouponNote] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -170,6 +172,10 @@ export default function BuyForm({
       setNote(`المتاح ${available} بس — قلّلي الكمية.`);
       return;
     }
+    if (!accepted) {
+      setNote("لازم توافق على الشروط وسياسة الاسترجاع قبل ما نبعت الأوردر.");
+      return;
+    }
     placing.current = true;
     setBusy(true);
     setNote(null);
@@ -177,7 +183,7 @@ export default function BuyForm({
       const res = await fetch("/api/store/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, productId, name, phone: normalizePhone(phone), governorate, address, quantity, coupon, variantId: variantId || null }),
+        body: JSON.stringify({ slug, productId, name, phone: normalizePhone(phone), governorate, address, quantity, coupon, variantId: variantId || null, termsAccepted: accepted }),
       });
       const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string; code?: string };
       if (!res.ok || !out.ok) {
@@ -405,6 +411,23 @@ export default function BuyForm({
           {note}
         </p>
       ) : null}
+      {/* One box, two documents: the terms and the return policy, both linked, both readable before
+          the order is placed. The server refuses an order without it, so this is the promise and not
+          the decoration. */}
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 8, margin: "14px 0 10px", fontSize: 13, lineHeight: 1.6, color: theme.ink, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          checked={accepted}
+          onChange={(event) => setAccepted(event.target.checked)}
+          style={{ width: 18, height: 18, marginTop: 2, accentColor: theme.accent, flex: "0 0 auto" }}
+        />
+        <span>
+          موافق على{" "}
+          <a href={`/s/${slug}/policies/terms`} target="_blank" rel="noreferrer" style={{ color: theme.accent, textDecoration: "underline" }}>الشروط والأحكام</a>
+          {" "}و{" "}
+          <a href={`/s/${slug}/policies/refund`} target="_blank" rel="noreferrer" style={{ color: theme.accent, textDecoration: "underline" }}>سياسة الاسترجاع</a>
+        </span>
+      </label>
       <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !phoneOk || !quantityOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {soldOutChosen ? "الخيار ده خلص — اختار خيار تاني" : busy ? "بنسجّل…" : `أكّد الأوردر — ${productName}`}
       </button>

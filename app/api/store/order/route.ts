@@ -26,6 +26,7 @@ import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/or
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { closedStoreRefusal, cookieValue } from "../../../../lib/storefront/maintenance";
 import { STORE_KEY_COOKIE } from "../../../../lib/storefront/maintenance-cookie";
+import { termsProblem } from "@/lib/store/terms";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,10 @@ export async function POST(request: Request) {
       return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
     }
     if (!isEgyptMobile(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط — 11 رقم يبدأ بـ01.");
+    // The box is the promise, and the server is what makes it real: a request that never rendered the
+    // box arrives with no acceptance, and an order placed on terms nobody agreed to is not an order.
+    const terms = termsProblem({ accepted: body.termsAccepted, required: true });
+    if (terms) return fail(400, terms.code, terms.message);
   }
 
   const sb = publicReader();

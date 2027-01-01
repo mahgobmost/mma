@@ -51,6 +51,8 @@ export function toLatinDigits(text: string): string {
 }
 
 export type RenderOptions = {
+  /** False when the shop has no working coupon: the field is left out of the page entirely. */
+  hasActiveCoupon?: boolean;
   theme: "a" | "b" | "c";
   /** The merchant's own CSS for the whole page, and per section (`{ hero: ".price{…}" }`). Scoped and
    *  sanitised by lib/landing/custom-code before it reaches the page. */
@@ -493,7 +495,12 @@ export function renderLanding(
     notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
     address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
   };
-  const couponField = `<label>${esc(T("form.coupon"))}<input name="coupon" placeholder="${esc(T("form.coupon_placeholder"))}"></label>`;
+  // A box that takes a code in a shop with no working code is an invitation to a dead end: the shopper
+  // types one, the order comes back refused, and the page promised a discount it never had. The
+  // publisher knows whether any code is live and says so; when it does not say, the box stays as it was.
+  const couponField = o.hasActiveCoupon === false
+    ? ""
+    : `<label>${esc(T("form.coupon"))}<input name="coupon" placeholder="${esc(T("form.coupon_placeholder"))}"></label>`;
   const totalRow = `<div class="ship"><span>${esc(T("form.shipping"))}</span><span id="ship">${esc(T("form.ship_unknown"))}</span></div><div class="total"><span>${esc(T("form.total"))}</span><span id="total">${esc(money(facts.price, facts.currency))}</span></div>`;
 
   let formBody = "";

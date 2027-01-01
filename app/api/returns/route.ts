@@ -17,6 +17,7 @@ import { roundMoney } from "@/lib/money/round";
 import { callerOf } from "@/lib/api/workspace-guard";
 import { resolveReportWorkspace } from "@/lib/api/report-workspace";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { returnDaysFrom, returnWindow } from "@/lib/returns/window";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +144,8 @@ export async function POST(request: Request) {
     note?: string;
     amount?: number | null;
     items?: Line[];
+    /** A merchant accepting a return the window already closed. Said in the request, never assumed. */
+    override?: boolean;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -269,7 +272,7 @@ export async function POST(request: Request) {
   // and the units are capped from — it is the only place that knows what was sold and what was taken.
   const order = await sb
     .from("landing_orders")
-    .select("id,workspace_id,total,status,cod_collected,product_id,variant_id,quantity")
+    .select("id,workspace_id,total,status,cod_collected,product_id,variant_id,quantity,delivered_at")
     .eq("id", orderId)
     .maybeSingle();
   if (order.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanWriteError(order.error) }, { status: 400 });
@@ -282,8 +285,22 @@ export async function POST(request: Request) {
     product_id: string | null;
     variant_id: string | null;
     quantity: number | null;
+    delivered_at: string | null;
   } | null;
   if (!row?.workspace_id) return NextResponse.json({ ok: false, code: "order_not_found", message: "الأوردر ده مش موجود." }, { status: 404 });
+
+  // The window the shop promised on its page. Read from the store's own options, applied to this
+  // order's own delivery time — and never assumed: an order with no delivery time is not late, and a
+  // shop that sets zero days is saying it takes no returns rather than that every return is late.
+  const store = await sb.from("landing_pages").select("body").eq("workspace_id", row.workspace_id).limit(1).maybeSingle();
+  const window = returnWindow({
+    deliveredAt: row.delivered_at,
+    now: new Date(),
+    days: returnDaysFrom((store.data as { body?: unknown } | null)?.body),
+  });
+  if (!window.ok && body.override !== true) {
+    return NextResponse.json({ ok: false, code: "outside_return_window", message: window.message }, { status: 409 });
+  }
 
   // What this order already gave back, in money and in units, so two partial returns cannot add up to
   // more than the order itself.

@@ -212,8 +212,18 @@ export async function POST(request: Request) {
   // store's own products at publish time, the same way the price and the shipping do.
   facts = await withStoreImages(sb as unknown as Parameters<typeof withStoreImages>[0], row.workspace_id, facts);
 
+  // Whether the page may offer a code at all. A count, not rows: the question is «is there one», and a
+  // row read answers it by stopping at a thousand and calling the rest missing.
+  const liveCoupons = await sb
+    .from("coupons")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", row.workspace_id)
+    .eq("active", true);
+  const hasActiveCoupon = liveCoupons.error ? undefined : (liveCoupons.count ?? 0) > 0;
+
   const { html, gates } = renderLanding(facts, slots, bankFromSlots(slots, facts), {
     ...options,
+    hasActiveCoupon,
     sectionCss: Object.keys(sectionCss).length ? sectionCss : undefined,
     elementStyles: normalizeElementStylesOption((options as { elementStyles?: unknown }).elementStyles),
   });

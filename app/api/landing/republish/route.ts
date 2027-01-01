@@ -144,7 +144,17 @@ export async function POST(request: Request) {
     // Same reason as publishing: a brief written on an empty store would otherwise stay refused by
     // the صور gate for ever, however many times the page is rebuilt.
     const facts = await withStoreImages(sb as unknown as Parameters<typeof withStoreImages>[0], row.workspace_id, stored.facts);
-    const { html, gates } = renderLanding(facts, stored.slots, bankFromSlots(stored.slots, facts), options);
+    // A republish is a publish: the same question about live codes is asked, so a page whose last code
+    // was switched off does not come back with a box the shop cannot honour.
+    const liveCoupons = await sb
+      .from("coupons")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", row.workspace_id)
+      .eq("active", true);
+    const { html, gates } = renderLanding(facts, stored.slots, bankFromSlots(stored.slots, facts), {
+      ...options,
+      hasActiveCoupon: liveCoupons.error ? undefined : (liveCoupons.count ?? 0) > 0,
+    });
     const failed = gates.filter((gate) => !gate.ok);
     // A page that fails a gate is not rebuilt: publishing it would put a broken page in front of
     // customers under a link that already works.
