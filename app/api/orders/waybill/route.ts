@@ -11,6 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 import { humanError } from "@/lib/ui/error-text";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,13 @@ export async function POST(request: Request) {
   if (read.error) return fail(400, "order_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const current = read.data as { id: string; workspace_id: string | null; status: string; waybill_no: string | null; courier: string | null; ship_attempts: number | null } | null;
   if (!current || !current.workspace_id) return fail(404, "order_not_found", "الأوردر مش موجود أو مش من حقك.");
+
+  // A viewer reads the order desk; moving an order, its money, its waybill or its marks is an editor's
+  // act. The policy refuses the write either way — this is what turns the refusal into a sentence the
+  // person can act on instead of a screen that says «اتحفظ» over a row that never changed.
+  const editor = await callerOf(request);
+  if (!editor.ok) return editor.response;
+  if (!canEditWorkspace(editor.caller, current.workspace_id)) return forbiddenEdit();
 
   const waybillNo = String(body.waybillNo ?? "").trim().slice(0, 60);
   const courier = String(body.courier ?? "").trim().slice(0, 60);

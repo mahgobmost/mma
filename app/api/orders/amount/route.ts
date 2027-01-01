@@ -13,6 +13,7 @@ import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
 import { humanError } from "@/lib/ui/error-text";
 import { checkNumber } from "@/lib/validation/range";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,13 @@ export async function POST(request: Request) {
   if (read.error) return fail(400, "order_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const current = read.data as (Row & { cod_collected?: number | null; payment_status?: string | null }) | null;
   if (!current) return fail(404, "order_not_found", `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.`);
+
+  // A viewer reads the order desk; moving an order, its money, its waybill or its marks is an editor's
+  // act. The policy refuses the write either way — this is what turns the refusal into a sentence the
+  // person can act on instead of a screen that says «اتحفظ» over a row that never changed.
+  const editor = await callerOf(request);
+  if (!editor.ok) return editor.response;
+  if (!canEditWorkspace(editor.caller, current.workspace_id)) return forbiddenEdit();
 
   // The cash was already collected (or handed back): changing the invoice now leaves the drawer holding a
   // number that no longer matches the order, and every report reads the difference as a shortfall. The

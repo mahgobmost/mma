@@ -15,6 +15,7 @@ import { collectedInput, paymentAfterCollection } from "../../../../lib/cod/coll
 import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { auditRow } from "@/lib/audit/events";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,13 @@ export async function POST(request: Request) {
   if (!current) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
   }
+
+  // A viewer reads the order desk; moving an order, its money, its waybill or its marks is an editor's
+  // act. The policy refuses the write either way — this is what turns the refusal into a sentence the
+  // person can act on instead of a screen that says «اتحفظ» over a row that never changed.
+  const editor = await callerOf(request);
+  if (!editor.ok) return editor.response;
+  if (!canEditWorkspace(editor.caller, current.workspace_id)) return forbiddenEdit();
 
   // The money side. Its five states are the reference's own, and a value outside them is refused here
   // as well as at the database, so a typo cannot invent a sixth state no tab would ever show.

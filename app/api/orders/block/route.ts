@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizePhone } from "../../../../lib/orders/blocklist";
 import { humanError } from "@/lib/ui/error-text";
+import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,13 @@ export async function POST(request: Request) {
       { status: 409 },
     );
   }
+
+  // A viewer reads the order desk; moving an order, its money, its waybill or its marks is an editor's
+  // act. The policy refuses the write either way — this is what turns the refusal into a sentence the
+  // person can act on instead of a screen that says «اتحفظ» over a row that never changed.
+  const editor = await callerOf(request);
+  if (!editor.ok) return editor.response;
+  if (!canEditWorkspace(editor.caller, order.workspace_id)) return forbiddenEdit();
 
   const { data: userData } = await sb.auth.getUser();
   const userId = userData?.user?.id ?? null;
