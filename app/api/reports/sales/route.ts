@@ -20,6 +20,7 @@ import { humanError } from "@/lib/ui/error-text";
 import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
 import { reportFromAggregate, type AggregateReport } from "@/lib/reports/sales-aggregate";
 import { csvStream } from "../csv-export";
+import { exportDecision } from "@/lib/reports/export-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -235,6 +236,16 @@ export async function GET(request: Request) {
   }
 
   if (format === "csv") {
+    // العدد قبل أول بايت: ملف أكبر من اللي الـWorker بيخلّصه بيتبعت ناقص بلا علامة (اتقاس: ٣٤,٠٠٠ من
+    // ١٠٠,٠٠٠ في ٣٢.٧ث ورد 200). الرفض الصريح أرحم من ملف بيكذب.
+    const counted = await sb
+      .from("landing_orders")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspace.id)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString());
+    const decision = exportDecision({ count: counted.count ?? null, error: counted.error ? counted.error.message : null });
+    if (decision.kind === "refuse") return fail(decision.status, decision.code, decision.message);
     const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "قيمة الأوردر", "المحصّل", "المرتجع", "الصافي", "الشحن", "المصدر"];
     // كل الصفوف، مش أول عشرين صفحة: الملف اللي فيه ٢٠ ألف من ١٠٠ ألف من غير علامة هو ملف بيكذب.
     // The export pages in bigger reads than the screen: at 1,000 rows a page a 100,000-order window is a
@@ -284,6 +295,8 @@ export async function GET(request: Request) {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="sales-${dayKey(from.toISOString())}.csv"`,
         "Cache-Control": "no-store",
+        // العدد اللي الملف المفروض يحتويه: القارئ يقدر يتأكد بنفسه بدل ما يثق.
+        "X-Total-Rows": String(decision.total),
       },
     });
   }
