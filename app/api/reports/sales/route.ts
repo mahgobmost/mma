@@ -12,7 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState, orderStateOf, paymentStateOf } from "../../../../lib/orders/parity";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
-import { averageOrder, collectedRevenue, isLostStatus, netOfRefunds, placedRevenue, refundedSum, type RefundRow } from "../../../../lib/cod/revenue";
+import { averageOrder, moneyInRevenue, isLostStatus, netOfRefunds, placedRevenue, refundedSum, type RefundRow } from "../../../../lib/cod/revenue";
 import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
@@ -333,7 +333,9 @@ export async function GET(request: Request) {
   // over the orders that carry a value.
   const shipTotals = shippingTotals(shippingRows);
   const placed = placedRevenue(rows);
-  const collected = collectedRevenue(rows);
+  // «الفلوس اللي دخلت» = اللي اتسجّل إنه دخل، حتى لو اترد بعد كده. الأوردر المردود كان بيطلع `null`
+  // (حالته بقت `refunded`)، فالصافي يبقى «مش معروف» بدل ٠ — والفلوس دخلت ورجعت، وده صفر مش مجهول.
+  const collected = moneyInRevenue(rows);
   const average = averageOrder(rows);
 
   // The names for the products those orders point at, so the screen says «سيرم فيتامين سي» and not an id.

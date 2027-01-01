@@ -17,7 +17,7 @@ import { collectedInput, wholePounds } from "@/lib/cod/collection";
 import { moneyState } from "@/lib/validation/money-field";
 import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { changeReport, changedFrom } from "@/lib/ui/change-report";
-import { collectedAmountOf, isCollectedStatus, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, moneyInAmountOf, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -532,7 +532,7 @@ function OrderPage() {
   // What came in for this order, what went back, and what stayed — the same three parts the reports
   // print, from `lib/cod/revenue.ts`.
   const collectedHere = order
-    ? collectedAmountOf({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })
+    ? moneyInAmountOf({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })
     : null;
   const refundsHere = refundedSum(refunds);
   const netHere = netOfRefunds(collectedHere, refundsHere.value);
