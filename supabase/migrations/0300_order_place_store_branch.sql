@@ -17,7 +17,6 @@
 -- cmd=UPDATE · roles={authenticated} · qual/with_check = is_workspace_owner(workspace_id) — فالتغيير
 -- لـ`is_workspace_editor` اتعمل على الشكل نفسه، مش على تخمين.
 begin;
-begin;
 CREATE OR REPLACE FUNCTION public.order_place(p_row jsonb, p_lines jsonb, p_phone_limit integer DEFAULT 6, p_ip_limit integer DEFAULT 10, p_window interval DEFAULT '01:00:00'::interval)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -444,6 +443,7 @@ begin
   return jsonb_build_object('ok', true, 'id', v_id, 'order_no', v_no, 'lines', v_lines);
 end;
 $function$
+;
 
 -- سياسة التعديل على الأوردرات: كانت `is_workspace_owner` بس، والإديتور يقدر يعمل INSERT وDELETE
 -- ومايقدرش يعدّل صف موجود — يعني موظف التاجر مايقدرش يغيّر حالة أوردر. الشكل هنا هو نفس الشكل
@@ -455,12 +455,6 @@ create policy landing_orders_update on public.landing_orders
   using (public.is_workspace_editor(workspace_id))
   with check (public.is_workspace_editor(workspace_id));
 
-;
-revoke all on function public.order_place(jsonb, jsonb, integer, integer, interval) from public, anon;
-grant execute on function public.order_place(jsonb, jsonb, integer, integer, interval) to anon, authenticated, service_role;
-commit;
-
-;
 revoke all on function public.order_place(jsonb, jsonb, integer, integer, interval) from public, anon;
 grant execute on function public.order_place(jsonb, jsonb, integer, integer, interval) to anon, authenticated, service_role;
 commit;
