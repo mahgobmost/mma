@@ -159,12 +159,21 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         دورين بس: <strong>مدير</strong> بيدير الحساب كله، و<strong>أوبريدر</strong> بيحدّث الأوردرات.
         الدعوة بتشتغل بس للإيميل اللي اتبعتت له.
       </p>
-      {error && <p className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
+      {error && <p role="alert" className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="mb-2 text-xs text-muted">{note}</p>}
 
       <div className="invite-form">
         <label className="text-xs">إيميل العضو
-          <input className="field-input mt-1" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
+          <input
+            className="field-input mt-1"
+            dir="ltr"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+            // الحقل هو السبب في قفل الزرار، فلازم يقول إنه هو — مش سطر تحت الفورم وبس.
+            aria-invalid={!email.trim() ? true : undefined}
+            aria-describedby={!email.trim() ? "invite-email-why" : undefined}
+          />
         </label>
         <label className="text-xs">الدور
           <select className="field-input mt-1" value={teamRole} onChange={(e) => setTeamRole(e.target.value)}>
@@ -175,7 +184,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       </div>
       <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
       {/* الزرار مقفول والإيميل فاضي: السبب مكتوب على الشاشة، مش `title` بيفتح بالماوس. */}
-      {!email.trim() ? <p className="mt-1 text-xs" role="status" style={{ color: "var(--text-muted)" }}>اكتب إيميل عشان الزرار يبعت الدعوة.</p> : null}
+      {!email.trim() ? <p id="invite-email-why" className="mt-1 text-xs" role="status" style={{ color: "var(--text-muted)" }}>اكتب إيميل عشان الزرار يبعت الدعوة.</p> : null}
 
       <h3 className="mt-4 mb-2 text-xs font-semibold">دعوات معلّقة ({invites.length})</h3>
       {invites.length === 0 ? (

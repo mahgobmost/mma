@@ -49,6 +49,10 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
       }
       setDone(true);
       setOpen(false);
+    } catch {
+      // الـ`finally` كان بيفكّ الزرار وبس: لو الريكوست نفسه فشل أو الرد مش JSON، الوعد بيترفض في
+      // السكوت والعميل بيبعت تقييم ومش عارف حصل إيه. الرسالة هنا بتقول إنه ماعرفناش نوصل.
+      setError("مش قادرين نبعت التقييم دلوقتي — جرّب تاني بعد شوية.");
     } finally {
       setBusy(false);
     }
@@ -123,11 +127,11 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
         </label>
         <label style={label}>
           رقم Order
-          <input style={input} value={orderNo} onChange={(event) => setOrderNo(event.target.value.replace(/[^0-9]/g, ""))} placeholder="1042" inputMode="numeric" />
+          <input style={input} value={orderNo} onChange={(event) => setOrderNo(event.target.value.replace(/[^0-9]/g, ""))} placeholder="1042" inputMode="numeric" aria-invalid={error && !orderNo.trim() ? true : undefined} />
         </label>
         <label style={label}>
           Phone اللي طلبت بيه
-          <input style={input} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" />
+          <input style={input} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" aria-invalid={error && !phone.trim() ? true : undefined} />
         </label>
       </div>
 
@@ -142,7 +146,12 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
         />
       </label>
 
-      {error ? <p style={{ margin: 0, fontSize: 13, color: theme.ink, fontWeight: 700 }}>{error}</p> : null}
+      {/* `role="alert"`: الرفض بيتقرا فورًا. وقبل كده كان نص عادي — ومش بيتشاف لو الرد مافيهوش رسالة. */}
+      {error ? (
+        <p role="alert" style={{ margin: 0, fontSize: 13, color: theme.ink, fontWeight: 700 }}>
+          {error}
+        </p>
+      ) : null}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button

@@ -7,7 +7,7 @@
 
 import { egp } from "../../lib/store/money";
 import { storeDate } from "../../lib/store/dates";
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 
 type Result =
@@ -29,6 +29,8 @@ export function TrackForm({ slug, theme, currency = null }: { slug: string; them
   const [number, setNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<Result>({ kind: "idle" });
+  const numberRef = useRef<HTMLInputElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
 
   const field: CSSProperties = {
     width: "100%",
@@ -61,6 +63,11 @@ export function TrackForm({ slug, theme, currency = null }: { slug: string; them
       };
       if (!response.ok || !data.ok) {
         setResult({ kind: "error", message: data.message ?? "مش قادرين نقرا الأوردر دلوقتي — جرّب تاني." });
+        // الفوكس على أول حقل ناقص: الرسالة تحت الفورم، والحقل فوق — والمستخدم بيدوّر بنفسه.
+        requestAnimationFrame(() => {
+          const first = !number.trim() ? numberRef.current : !phone.trim() ? phoneRef.current : null;
+          first?.focus();
+        });
         return;
       }
       if (!data.found || !data.order) {
@@ -80,11 +87,30 @@ export function TrackForm({ slug, theme, currency = null }: { slug: string; them
       <form onSubmit={submit} style={{ display: "grid", gap: 12, border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, boxShadow: "none" }}>
         <label style={label}>
           رقم الأوردر
-          <input value={number} onChange={(event) => setNumber(event.target.value)} placeholder="زي 12" inputMode="text" autoComplete="off" style={field} />
+          <input
+            ref={numberRef}
+            value={number}
+            onChange={(event) => setNumber(event.target.value)}
+            placeholder="زي 12"
+            inputMode="text"
+            autoComplete="off"
+            // الحقل الغلط بيتعلّم: الرفض بيرجّع رسالة، والرسالة لازم تبقى مربوطة بالحقل اللي سببها.
+            aria-invalid={result.kind === "error" || result.kind === "none" ? !number.trim() || undefined : undefined}
+            style={field}
+          />
         </label>
         <label style={label}>
           الموبايل اللي طلبت بيه
-          <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="01xxxxxxxxx" inputMode="tel" autoComplete="tel" style={field} />
+          <input
+            ref={phoneRef}
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="01xxxxxxxxx"
+            inputMode="tel"
+            autoComplete="tel"
+            aria-invalid={result.kind === "error" || result.kind === "none" ? !phone.trim() || undefined : undefined}
+            style={field}
+          />
         </label>
         <button
           type="submit"

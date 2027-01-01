@@ -129,6 +129,19 @@ export async function POST(request: Request) {
   if (inserted.error) {
     // 23505 is the unique (order_id, product_id): this order already rated this product.
     if (inserted.error.code === "23505") return fail(409, "already_reviewed", "انت قيّمت المنتج ده من الأوردر ده قبل كده.");
+    // الرسالة بتاعة القاعدة بتتكتب في اللوج — من غيرها «500» مش بتقول أنهي قيد أو أنهي سياسة رفضت.
+    console.error("review: insert failed", {
+      code: inserted.error.code,
+      message: inserted.error.message,
+      details: inserted.error.details,
+      hint: inserted.error.hint,
+      workspace: shop.workspace_id,
+      product: row.id,
+      order: match.id,
+    });
+    if (inserted.error.code === "42501") {
+      return fail(403, "review_not_allowed", "التقييم مرفوض: المتجر لازم يكون منشور والأوردر لازم يكون فيه المنتج ده. راجع بيانات الأوردر وجرّب تاني.");
+    }
     return fail(500, "review_write_failed", "التقييم ماتسجّلش — جرّب تاني.");
   }
   return NextResponse.json({ ok: true, pending: true });
