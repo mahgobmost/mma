@@ -23,7 +23,7 @@ import { roundMoney } from "../../lib/money/round";
 import { egp } from "../../lib/store/money";
 import { flatShippingLine } from "../../lib/store/shipping-rates";
 
-type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null };
+type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null; stock?: number | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
 type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
 type Placed = { orderId: string | null; number: string | null; total: number };
@@ -691,6 +691,19 @@ export default function CartClient({
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أكتر">+</button>
                       <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيل</button>
                     </div>
+                    {/* السطر كان بيعدّي للسلة من غير أي تحذير والسيرفر بيرفضه بعد كده (`409 sold_out`).
+                        السطر بيقول المشكلة قبل ما العميل يملا بياناته. */}
+                    {(() => {
+                      const available = variant ? variant.stock : row.stock ?? null;
+                      if (available === null) return null;
+                      if (available <= 0) {
+                        return <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-line-stock>الصنف ده خلص — شيله عشان تكمّل.</span>;
+                      }
+                      if (available < line.qty) {
+                        return <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-line-stock>{`المتاح ${available} بس — قلّل الكمية.`}</span>;
+                      }
+                      return null;
+                    })()}
                   </div>
                   <strong style={{ fontSize: 14, color: theme.ink, whiteSpace: "nowrap" }}>{unitPrice === null ? "—" : money(unitPrice * line.qty, currency)}</strong>
                 </div>

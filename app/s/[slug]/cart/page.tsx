@@ -19,7 +19,7 @@ import CartClient from "../../../../components/store/cart-client";
 
 export const dynamic = "force-dynamic";
 
-type ProductRow = { id: string; name: string; price: number | null; image_url: string | null; collection: string | null };
+type ProductRow = { id: string; name: string; price: number | null; image_url: string | null; collection: string | null; stock: number | null };
 type VariantRow = { id: string; product_id: string; label: string; price: number | null; stock: number | null };
 
 // The tab is the shop's name, not the product's: a shopper with six tabs open sees which shop each one
@@ -55,7 +55,7 @@ export default async function CartPage({
     .from("store_products")
     // The sale price travels with the row: the cart draws the price the shopper was quoted on the product
     // page, and reading only `price` there showed 1,300 for a product on sale at 699.
-    .select("id,name,price,sale_price,displayed_price,image_url,collection").is("deleted_at", null)
+    .select("id,name,price,sale_price,displayed_price,image_url,collection,stock").is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .limit(100);
