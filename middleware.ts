@@ -75,9 +75,10 @@ export async function middleware(request: NextRequest) {
       return NextResponse.rewrite(url, { status: 404 });
     }
 
-    // جذر المتجر: اسم مش في القايمة = لينك ميت = 404 حقيقي. القايمة مش عارفاها؟ الطلب بيعدّي.
+    // أي مسار جوه متجر مش موجود = 404، سواء الجذر أو `/p/...` أو أي صفحة تانية. القايمة مش عارفاها؟
+    // الطلب بيعدّي (مابنحوّلش متجر شغّال لـ404 بسبب قراية فشلت).
     const slug = decodeURIComponent(segments[1] ?? "").trim();
-    if (slug && !first) {
+    if (slug) {
       const slugs = await knownSlugs();
       if (slugs && !slugs.has(slug)) {
         const url = request.nextUrl.clone();

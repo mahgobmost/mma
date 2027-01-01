@@ -49,6 +49,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         .maybeSingle()
     : { data: null as { name?: string; image_url?: string | null } | null };
   const row = read.data as { name?: string; image_url?: string | null } | null;
+  // منتج مش موجود = 404 قبل ما الجسم يبدأ يتمرر. `notFound()` من جسم الصفحة بيرجّع 200 على الـruntime
+  // ده (مقيس على الجذر)، فالقرار هنا.
+  if (!row) notFound();
   const name = (row?.name ?? "").trim();
   return {
     title: withBrand(name || null, meta.brand),

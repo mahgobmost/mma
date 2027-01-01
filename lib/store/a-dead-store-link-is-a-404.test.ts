@@ -19,6 +19,17 @@ describe("لينك المتجر الميت", () => {
     expect(middleware).toContain("return liveSlugs?.slugs ?? null;");
     expect(middleware).toMatch(/if \(slugs && !slugs\.has\(slug\)\)/);
   });
+  it("أي مسار جوه متجر مش موجود بياخد نفس القرار، مش الجذر بس", () => {
+    // الشرط بيتنفّذ على أي مسار جوه `/s/<slug>/...`، مش لما يكون المسار جذر بس.
+    expect(middleware).toMatch(/const slug = decodeURIComponent\(segments\[1\][\s\S]{0,80}if \(slug\) \{/);
+  });
+
+  it("صفحة المنتج بتقرر 404 من غير الجسم", () => {
+    const product = readFileSync("app/s/[slug]/p/[id]/page.tsx", "utf8");
+    const meta = product.slice(product.indexOf("export async function generateMetadata"), product.indexOf("export default"));
+    expect(meta).toContain("notFound()");
+  });
+
   it("القراية من الجدول بتحترم المؤرشف", () => {
     expect(middleware).toContain('is("archived_at", null)');
     expect(middleware).toContain("limit(2000)");
