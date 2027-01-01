@@ -7,6 +7,7 @@
 // The values are put in the bundle by `next.config.ts` (`env`), so they are the build's, not the
 // request's. A local run has no CI variables and says `dev`.
 import { NextResponse } from "next/server";
+import { publicReaderIsDegraded } from "@/lib/landing/public-reader";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,9 @@ export async function GET() {
     commit: process.env.BUILD_COMMIT ?? "dev",
     branch: process.env.BUILD_BRANCH ?? "dev",
     built_at: process.env.BUILT_AT ?? null,
+    // هل القارئ العام نزل على مفتاح `anon` بدل مفتاح الخدمة؟ علامة في سطر واحد بدل ما الفحص يخمّن
+    // ليه المتجر بيرجّع صفر صفوف.
+    public_reader: publicReaderIsDegraded() ? "anon_fallback" : "service_key",
   });
 }
 
