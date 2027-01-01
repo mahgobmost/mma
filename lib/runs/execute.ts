@@ -29,6 +29,7 @@ import { evidenceBlock, type EvidencePack } from "./evidence";
 import { selectSkills, skillsBlock, skillsForStage, type Picked } from "../skills/agent-skills";
 import { ARTEFACT_QUOTA, announcementErrors, artefactErrors, cellsOf, duplicateAngleTagErrors, duplicateErrors, skillsUsedErrors } from "./artifact";
 import { slotsFromMatrix } from "./slots";
+import { selfScoreOf, selfScorePercent } from "./self-score";
 
 export { extractJson };
 
@@ -601,7 +602,7 @@ function tokenOrNull(v: unknown): number | null {
 
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[]; toolDecisions?: ToolDecision[] }
-  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate" | "self_score_floor"; errors: string[]; raw: string; percent?: number; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
+  | { status: "needs_retry"; reason: "invalid_output" | "quality_gate" | "self_score_floor"; errors: string[]; raw: string; percent?: number | null; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
   | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "org_budget_exceeded" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
 
 /**
@@ -613,9 +614,10 @@ export type StageResult =
  */
 export const SELF_SCORE_FLOOR = 6;
 
-function selfScoreFloor(output: AgentOutput): string | null {
-  const score = Number((output as { quality_score?: unknown })?.quality_score);
-  if (!Number.isFinite(score) || score >= SELF_SCORE_FLOOR) return null;
+export function selfScoreFloor(output: AgentOutput): string | null {
+  // الغياب مش صفر: حقل فاضي أو نص مش رقم = «مش متقيّم»، ومفيش أرضية على تقييم مش موجود.
+  const score = selfScoreOf(output);
+  if (score === null || score >= SELF_SCORE_FLOOR) return null;
   return `self_score_floor: الموديل قيّم شغله ${score}/10 والأرضية ${SELF_SCORE_FLOOR} — المرحلة تتعلم للمراجعة ومش بتعدّي done.`;
 }
 
@@ -1448,7 +1450,8 @@ export async function executeStage(
   // stored as done with judged:false — never presented as independently judged.
   const judgedStages = deps.judgeStages ?? JUDGED_STAGES;
   if (!judgedStages.has(String(input.agentKey))) {
-    const selfPercent = Math.max(0, Math.min(100, Math.round((Number(output.quality_score) || 0) * 10)));
+    // النسبة من الدرجة الحقيقية، و`null` لما مفيش تقييم — صفر بيقول «وحش» وهو مش عارف.
+    const selfPercent = selfScorePercent(output);
     const floor = selfScoreFloor(output);
     if (floor) {
       return {
@@ -1469,7 +1472,8 @@ export async function executeStage(
       judge: {
         rubric: "self",
         dimensions: {},
-        average: selfPercent / 10,
+        // مرحلة ما قيّمتش: المتوسط والنسبة `null` («مش متقيّم») مش صفر.
+        average: selfPercent === null ? null : selfPercent / 10,
         percent: selfPercent,
         notes: ["مش محكّم مستقل — المرحلة دي بتتفحص بالعقد مش بنداء حكم تاني"],
         judged: false,
@@ -1503,7 +1507,8 @@ export async function executeStage(
     return { status: "failed", reason: "judge_error", error: `judge_error: ${judged.error}`, tokensIn, tokensOut, calls };
   }
 
-  if (judged.verdict.percent < input.qualityThreshold) {
+  // نسبة مش معروفة مش «أقل من الحد»: البوابة بتحكم على تقييم موجود.
+  if (judged.verdict.percent !== null && judged.verdict.percent < input.qualityThreshold) {
     const weak = weakestDimensions(judged.verdict).map((w) => `${w.ar} ${w.score}/10`).join(" · ");
     return {
       status: "needs_retry",

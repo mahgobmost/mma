@@ -20,9 +20,10 @@ export type JudgeVerdict = {
   /** One 0-10 score per dimension of that profile. */
   dimensions: Record<string, number>;
   /** Mean of the ten dimensions, one decimal. This is what the run screen shows as x/10. */
-  average: number;
+  /** `null` لما مفيش تقييم — مش صفر. */
+  average: number | null;
   /** The average as a percentage (0-100), which is what the threshold is expressed in. */
-  percent: number;
+  percent: number | null;
   notes: string[];
   /** False when no second call judged this output: the contract checked it, nothing scored it. */
   judged?: boolean;

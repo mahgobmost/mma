@@ -5,17 +5,20 @@
 // failure with a reason. There is no third "looks fine" path.
 import type { AgentOutput } from "./output-contract";
 import { SELF_SCORE_FLOOR, type StageResult } from "./execute";
+import { selfScoreOf } from "./self-score";
 
 export type StoredScore = {
   /** The rubric profile this stage was judged on. */
   rubric: string;
   /** What the separate judge said, as a percentage of the 85% threshold's own scale. */
-  judge_percent: number;
-  judge_average: number;
+  /** نسبة الحكم المستقل، أو `null` لما مفيش تقييم. */
+  judge_percent: number | null;
+  judge_average: number | null;
   dimensions: Record<string, number>;
   notes?: string[];
   /** What the writer said about itself, kept for comparison only. Never the gate. */
-  self_reported: number;
+  /** تقييم الوكيل لنفسه، أو `null` لما ماقيّمش — الغياب مش صفر. */
+  self_reported: number | null;
   /** False when the stage was checked by the contract only, with no second judging call. */
   judged?: boolean;
   /** Stages earlier in this run that are flagged: this output was built on them. */
@@ -125,7 +128,8 @@ export function stageWriteFromResult(
               judge_average: result.judge.average,
               dimensions: result.judge.dimensions,
               notes: result.judge.notes,
-              self_reported: out?.quality_score ?? 0,
+              // مش متقيّم ≠ صفر: عمود بيقول 0 على مرحلة ما قيّمتش بيكدب على اللي بيقرا التقارير.
+              self_reported: selfScoreOf(out),
               ...(typeof result.judge.judged === "boolean" ? { judged: result.judge.judged } : {}),
               ...(opts.builtOnFlagged?.length ? { built_on_flagged: opts.builtOnFlagged } : {}),
             }
