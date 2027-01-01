@@ -68,3 +68,16 @@ export function passesQualityGate(input: unknown, thresholdPercent: number): boo
   if (!Number.isFinite(thresholdPercent)) return false;
   return average * 10 >= thresholdPercent;
 }
+
+/**
+ * درجة المرحلة بالوحدة اللي العمود بيسمح بيها.
+ *
+ * `run_stages.score` هو `numeric(3,1) check (score between 0 and 10)` (0008)، والمحكّم بيرجّع **نسبة**
+ * 0–100. فكل مرحلة «خلصت» كانت بتحاول تكتب 85 في عمود بيقبل 10 — والقاعدة بترفض الصف كله:
+ * `violates check constraint "run_stages_score_check"`، والتشغيل يموت عند أول وكيل. التحويل هنا، والقص
+ * عند الحدين، والغريب بيبقى `null` بدل ما يرمي.
+ */
+export function stageScore(percent: number | null | undefined): number | null {
+  if (typeof percent !== "number" || !Number.isFinite(percent)) return null;
+  return Math.min(10, Math.max(0, Math.round((percent / 10) * 10) / 10));
+}

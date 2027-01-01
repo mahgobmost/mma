@@ -18,6 +18,7 @@ import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
+import { stageScore } from "../../../lib/runs/scoring";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
@@ -339,13 +340,13 @@ export async function POST(request: Request) {
         break;
       }
       // A refused write answers with no row and no error. The stage is only «done» when its output is stored.
-      const stored = await db.from("run_stages").update({ status: "done", score: result.judge?.percent ?? null, finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      const stored = await db.from("run_stages").update({ status: "done", score: stageScore(result.judge?.percent), finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
       if (!(stored.data as { id?: string } | null)?.id) {
         failure = { agentKey, message: writeFailure("مخرجات المرحلة ماتسجلتش", stored.error) };
         break;
       }
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
-      done.push({ stageNo, agentKey, status: "done", score: result.judge?.percent ?? null });
+      done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent) });
       continue;
     }
 
