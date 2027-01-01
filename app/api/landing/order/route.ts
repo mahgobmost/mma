@@ -18,6 +18,7 @@ import { couponPattern } from "@/lib/coupons/code";
 import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
+import { callOrderPlace } from "../../../../lib/orders/place-call";
 
 export const dynamic = "force-dynamic";
 
@@ -242,8 +243,9 @@ export async function POST(request: Request) {
   // الكتابة بمفتاح عام: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة الإدارية في الفرع
   // غير المخصوص بس. بمفتاح الخدمة الحمايات دي كلها بتتخطى (سعر 1 على منتج بـ250 اتقبل في تجربة).
   // القرايات اللي فوق لسه على `publicReader()` — القراية محتاجة المفتاح، الكتابة لأ.
-  const placed = await publicWriter().rpc("order_place", {
-    p_row: {
+  const placed = await callOrderPlace({
+    ip,
+    row: {
       // Always the id the response names: the browser's when it sent a valid one, a fresh one otherwise.
       id: orderId,
       landing_id: landingId,
@@ -282,7 +284,7 @@ export async function POST(request: Request) {
     // What it sold, in the same transaction. The page carries no product id to attribute, so
     // `product_id` is null and no stock moves for a product nobody pointed at: the line names what was
     // sold, how many and at what price, which is what the reports and the returns form read.
-    p_lines: [
+    lines: [
       {
         product_id: null,
         variant_id: null,

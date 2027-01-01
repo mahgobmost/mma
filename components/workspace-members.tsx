@@ -170,6 +170,7 @@ export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string
                   // اتغيّر. المالك بس بيغيّر، والسبب جنبه.
                   disabled={!canManage}
                   help={canManage ? undefined : "تغيير الأدوار للمالك بس — دورك مايسمحش."}
+                  data-why={canManage ? undefined : "تغيير الأدوار للمالك بس — دورك مايسمحش."}
                   onChange={(value) => {
                     if (!canManage) {
                       setError("مش من حقك تغيّر الأدوار — تغيير دور أي حد في المساحة للمالك بس.");

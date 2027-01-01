@@ -18,9 +18,12 @@ describe("the single-product orders are placed by order_place", () => {
   const source = readFileSync(route, "utf8");
 
   it("calls the function with the row and the lines", () => {
-    expect(source).toContain('rpc("order_place"');
-    expect(source).toContain("p_row:");
-    expect(source).toContain("p_lines:");
+    // النداء الواحد بيبني `p_row`/`p_lines` جوه `lib/orders/place-call.ts`.
+    expect(source).toContain("callOrderPlace(");
+    expect(source).toMatch(/row: \{|row, lines/);
+    const call = readFileSync("lib/orders/place-call.ts", "utf8");
+    expect(call).toContain("p_row: args.row");
+    expect(call).toContain("p_lines");
   });
 
   it("does not insert the order or the lines itself", () => {

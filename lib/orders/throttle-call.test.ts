@@ -28,7 +28,11 @@ describe("every order route counts its orders", () => {
   for (const route of DB_COUNTED) {
   it(`${route} counts through order_place and sends the connection`, () => {
     const source = readFileSync(join(root, route), "utf8");
-    expect(source, "the order is placed by the function").toContain('rpc("order_place"');
+    // النداء الواحد في `lib/orders/place-call.ts` — هو اللي بيبعت `p_ip` و`p_visitor`.
+    expect(source, "the order is placed by the function").toContain("callOrderPlace(");
+    const call = readFileSync(join(root, "lib/orders/place-call.ts"), "utf8");
+    expect(call, "the connection is handed to the function explicitly").toContain("p_ip");
+    expect(call, "the visitor branch stays on").toContain("p_visitor: true");
     expect(source, "the route no longer counts by itself").not.toContain("orderThrottle");
     // **تصحيح 2027-01-01:** الحارس ده كان بيثبت العكس — إن الدالة بتقرا الاتصال من هيدر الحافة والراوت
     // مابيبعتش `ip`. والدالة في الحقيقة بتقرا `p_row->>'ip'` (سطر ٦٤ في `0272`)، والراوت ماكانش بيبعتها،
@@ -38,7 +42,7 @@ describe("every order route counts its orders", () => {
     // The row that reaches the function has to carry the connection: the cart builds it as `order` and
     // passes it as `p_row`, so the check is that both exist in the same file — a route that reads the
     // header and never puts it on the row counts one bucket for the whole world.
-    expect(source, "the row is handed to the function").toMatch(/p_row:/);
+    expect(source, "the row is handed to the function").toMatch(/row: \{|row, lines/);
     // الرقم بيتقرا من هيدر الحافة بس. `x-forwarded-for` كان احتياطي والزائر يكتبه، فحد الأوردرات
     // ماكانش بيشتغل على اللي بيغيّر الرقم كل مرة.
     // الصف بيحمل `ip`، والقيمة من هيدر الحافة بس — مش `clientIp` اللي كان بيتكتب من العميل.

@@ -343,7 +343,15 @@ export function Select({
   const id = useId();
   return (
     <Field label={label} help={help} error={error} required={required} htmlFor={id}>
-      <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} style={fieldSkin(Boolean(error))}>
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        // السبب مكتوب جنب الحقل (`help`)، والـselect بيشاور عليه — زر/حقل مقفول بلا سبب مش مسموح.
+        aria-describedby={disabled && help ? `${id}-help` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        style={fieldSkin(Boolean(error))}
+      >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

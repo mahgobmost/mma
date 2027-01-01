@@ -12,7 +12,7 @@ describe("the collected-amount field", () => {
   });
 
   it("closes the button with a written reason while the amount is refused", () => {
-    expect(page).toContain("disabled={collectOff || Boolean(collectedState.issue)}");
+    expect(page).toContain("disabled={collectOff || Boolean(collectedState.issue) || Boolean(collectedState.ambiguous)}");
     expect(page).toContain("data-why={collectedState.issue ?? collectWhy ?? undefined}");
   });
 

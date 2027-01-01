@@ -14,8 +14,9 @@ describe("الأوردر بيحمل شبكته", () => {
   });
 
   it("والراوت بتبعتها من هيدر الحافة", () => {
+    // الـIP بقى بيتمرر صريح لـ`callOrderPlace` (باراميتر `p_ip`)، مش جوه الصف.
     const row = route.slice(route.indexOf("  const order = {"), route.indexOf("  const place = async"));
-    expect(row).toContain('ip: header("cf-connecting-ip") || null');
+    expect(row).toContain('const ip = header("cf-connecting-ip") || null;');
     // والهيدر اللي بيجي من العميل مابيتاخدش.
     expect(row).not.toContain("x-forwarded-for");
   });

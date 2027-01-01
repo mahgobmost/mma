@@ -20,6 +20,7 @@ import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/stor
 import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { callOrderPlace } from "../../../../lib/orders/place-call";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
@@ -227,8 +228,9 @@ export async function POST(request: Request) {
   // الكتابة بمفتاح عام: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة الإدارية في الفرع
   // غير المخصوص بس. بمفتاح الخدمة الحمايات دي كلها بتتخطى (سعر 1 على منتج بـ250 اتقبل في تجربة).
   // القرايات اللي فوق لسه على `publicReader()` — القراية محتاجة المفتاح، الكتابة لأ.
-  const placed = await publicWriter().rpc("order_place", {
-    p_row: {
+  const placed = await callOrderPlace({
+    ip,
+    row: {
       // The workspace is what every screen filters orders by. A row without it is invisible on the
       // orders page and in the dashboard — the order lands and nobody can see it, which is worse than
       // a refusal the customer can read.
@@ -263,7 +265,6 @@ export async function POST(request: Request) {
       fee: money.fee,
       quantity: Math.floor(quantity),
       unit_price: roundMoney(money.unit),
-      ...(ip ? { ip } : {}),
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.
@@ -277,7 +278,7 @@ export async function POST(request: Request) {
     // What it sold, written by the same function in the same transaction. This path used to write the
     // line with a second call an anonymous visitor is not allowed to make, and that call came back with
     // no row and no error — the order landed, the line did not.
-    p_lines: [
+    lines: [
       {
         product_id: row.id,
         variant_id: chosen?.id ?? null,

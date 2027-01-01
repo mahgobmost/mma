@@ -38,14 +38,14 @@ describe("every order route sends the lines the function requires", () => {
   it("the store paths name the product on the line", () => {
     for (const route of ["app/api/store/order/route.ts", "app/api/store/cart-order/route.ts"]) {
       const source = readFileSync(route, "utf8");
-      expect(source, `${route} sends p_lines`).toContain("p_lines");
+      expect(source, `${route} sends the lines`).toMatch(/lines: orderLines|lines: \[/);
       expect(source, `${route} names the product on the line`).toMatch(/product_id:\s*(row\.id|line\.productId)/);
     }
   });
 
   it("the landing path says the product is unknown instead of inventing one", () => {
     const source = readFileSync("app/api/landing/order/route.ts", "utf8");
-    expect(source).toContain("p_lines");
+    expect(source).toMatch(/lines: \[/);
     expect(source, "the landing line carries no product id").toMatch(/product_id:\s*null/);
   });
 });

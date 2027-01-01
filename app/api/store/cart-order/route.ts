@@ -19,6 +19,7 @@ import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { callOrderPlace } from "../../../../lib/orders/place-call";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
@@ -320,7 +321,6 @@ export async function POST(request: Request) {
       // الشبكة اللي الأوردر جاي منها. `order_place` بيقراها من `p_row->>'ip'`، ومن غيرها الحد لكل IP
       // بيعدّ صفر للأبد — الحد شغال، واللي بيعدّه فاضي. الهيدر ده بتكتبه حافة Cloudflare، والعميل مايقدرش
       // يزوّره.
-      ip: header("cf-connecting-ip") || null,
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.
@@ -346,11 +346,11 @@ export async function POST(request: Request) {
     unit_price: line.unit,
   }));
 
-  // الكتابة بمفتاح عام، مش بمفتاح الخدمة: `order_place` بتتحقق من السعر والإجمالي وتصفير الأعمدة
-  // الإدارية في الفرع غير المخصوص بس. بمفتاح الخدمة كل الحمايات دي بتتخطى.
-  const writer = publicWriter();
-  const place = async (row: Record<string, unknown>) =>
-    writer.rpc("order_place", { p_row: row, p_lines: orderLines });
+  // `callOrderPlace` بينادي بمفتاح الخدمة ومعاه `p_visitor => true`: مفتاح الخدمة محتاجينه لأن `0321`
+  // منعت `anon`، و`p_visitor` بيرجّع كل حمايات الزائر (السعر من `store_products`، الملكية، الحدود،
+  // تصفير الأعمدة الإدارية) — من غيرها أي حد يبعت سعر 1 ويتقبل.
+  const ip = header("cf-connecting-ip") || null;
+  const place = async (row: Record<string, unknown>) => callOrderPlace({ row, lines: orderLines, ip });
 
   // The email column arrives with its own migration. An order must never be lost because a column the
   // customer did not even have to fill is missing, so a call that fails on that column is retried

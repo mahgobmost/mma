@@ -130,7 +130,7 @@ describe("an order that was written but never confirmed", () => {
     // `order_place` owns «this is the same order» and the write in one transaction. A second place
     // deciding it would drift, and the one that drifts ships a second parcel.
     const recoverAt = route.indexOf("if (body.recover === true) {");
-    const placeAt = route.indexOf('.rpc("order_place"');
+    const placeAt = route.indexOf("callOrderPlace(");
     expect(recoverAt).toBeGreaterThan(-1);
     expect(placeAt).toBeGreaterThan(recoverAt);
     const block = route.slice(recoverAt, placeAt);
@@ -145,12 +145,10 @@ describe("an order that was written but never confirmed", () => {
     // the write.
     expect(route).not.toMatch(/\.from\("landing_orders"\)\s*\.insert/);
     expect(route).not.toMatch(/\.from\("landing_order_items"\)\s*\.insert/);
-    // الكتابة بمفتاح عام، مش بمفتاح الخدمة: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة
-    // الإدارية في الفرع غير المخصوص بس، وبمفتاح الخدمة كل دي بتتخطى (سعر 1 على منتج بـ250 اتقبل).
-    expect(route).toContain('writer.rpc("order_place"');
-    expect(route).toContain("const writer = publicWriter();");
-    expect(route).not.toContain('sb.rpc("order_place"');
-    expect(route).toContain("{ p_row: row, p_lines: orderLines }");
+    // النداء الواحد (`callOrderPlace`) هو اللي بيمسك العدّ والتكرار والكتابة، وبيدخل بفرع الزائر
+    // (`p_visitor => true`) — لأن `0321` منعت `anon` والكتابة بقت service_role.
+    expect(route).toContain("callOrderPlace({ row, lines: orderLines, ip })");
+    expect(route).not.toContain('.rpc("order_place"');
   });
 
   it("a repeat is the database's answer, passed through — not a second search in the route", () => {
