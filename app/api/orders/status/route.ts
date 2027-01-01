@@ -173,6 +173,60 @@ export async function POST(request: Request) {
     write = await writeRow(withoutStamp);
   }
   if (write.error) return NextResponse.json({ ok: false, code: "status_write_failed", message: humanWriteError(write.error) }, { status: 400 });
+
+  // «تم الإرجاع» بتسجّل المرتجع، مش بس الحالة.
+  //
+  // قبل كده الأوردر كان بيبقى `returned` و`refund_pending`، و`/returns` بتقول «٠ مرتجع» و`store_returns`
+  // فاضي — فالتاجر لازم يفتح شاشة تانية ويعمل «سجّل مرتجع» يدوي لنفس الأوردر، ولو نسي الأوردر يقعد «في
+  // انتظار الاسترداد» للأبد. إجراء واحد بيحتاج خطوة تانية في شاشة تانية عشان يخلص = عيب.
+  //
+  // الصف بيتسجل `requested` — طلب، مش فلوس: مفيش مبلغ بيتحوّل هنا، والاسترداد لسه بيتسجّل بخطوته.
+  if (patch.status === "returned") {
+    const existing = await sb
+      .from("store_returns")
+      .select("id,status")
+      .eq("order_id", orderId)
+      .in("status", ["requested", "approved", "received", "refund_pending"])
+      .limit(1);
+    if (!existing.error && !(existing.data ?? []).length) {
+      const lines = await sb.from("landing_order_items").select("product_id,variant_id,name,qty").eq("order_id", orderId);
+      const orderItems = (lines.error ? [] : (lines.data ?? [])) as Array<{ product_id: string | null; variant_id: string | null; name: string | null; qty: number | null }>;
+      const collectedRaw = patch.cod_collected ?? null;
+      const collectedAmount = typeof collectedRaw === "number" && Number.isFinite(collectedRaw) ? collectedRaw : null;
+      const opened = await sb
+        .from("store_returns")
+        .insert({
+          workspace_id: current.workspace_id,
+          order_id: orderId,
+          reason: "other",
+          note: "اتفتح من «تم الإرجاع» في صفحة الأوردر.",
+          amount: collectedAmount ?? (typeof current.total === "number" ? Number(current.total) : null),
+        })
+        .select("id")
+        .maybeSingle();
+      const returnId = (opened.data as { id?: string } | null)?.id ?? null;
+      // الصف اللي مااترجعش: السجل بيقول إن الحالة اتغيّرت والمرتجع ماتسجلش، بدل ما يبان كأنه اتسجل.
+      if (opened.error || !returnId) {
+        console.error("orders/status: return_row_not_opened", { orderId, error: opened.error?.message ?? "no row" });
+      } else if (orderItems.length) {
+        const written = await sb
+          .from("store_return_items")
+          .insert(orderItems.map((item) => ({
+            return_id: returnId,
+            product_id: item.product_id ?? null,
+            variant_id: item.variant_id ?? null,
+            title: String(item.name ?? "").trim() || "صنف من الأوردر",
+            quantity: Math.max(1, Math.floor(Number(item.qty ?? 1))),
+            // مفيش قطع بترجع للمخزن لوحدها: التاجر هو اللي بيقول القطعة سليمة ولا لأ.
+            restock: false,
+          })))
+          .select("id");
+        if (written.error || !(written.data ?? []).length) {
+          console.error("orders/status: return_lines_not_written", { returnId, error: written.error?.message ?? "no row" });
+        }
+      }
+    }
+  }
   if (!write.data || write.data.length === 0) {
     // صفر صف مش خطأ في PostgREST: إما RLS رفضت بصمت (سياسة `landing_orders_update` مالك بس)، وإما
     // الصف اتغيّر بين القراية والكتابة. الاتنين بيرجّعوا نفس الشكل، فالرسالة بتسمّي الاتنين — «اتغيّر

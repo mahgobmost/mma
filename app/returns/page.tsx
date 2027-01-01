@@ -698,7 +698,17 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                   const product = products.find((item) => item.id === value);
                   setLines((current) => current.map((row, at) => (at === index ? { ...row, productId: value, variantId: "", title: product?.name ?? row.title } : row)));
                 }}
-                options={[{ value: "", label: "اكتب الاسم تحت" }, ...products.map((product) => ({ value: product.id, label: product.name }))]}
+                // الصنف بيخص **الأوردر**، مش كتالوج المتجر. أوردر من صفحة هبوط منتجه مش في الكتالوج،
+                // وقايمة الكتالوج كانت بتخلي التاجر يختار أقرب صنف — فالمخزون يزيد لصنف ويقل لصنف تاني
+                // والاتنين غلط. اختار أوردر الأول، والقايمة بتبقى بنوده؛ من غير أوردر بتبقى الكتالوج.
+                options={[
+                  { value: "", label: picked ? "من غير كارت — الاسم زي ما هو في الأوردر" : "اكتب الاسم تحت" },
+                  ...(picked
+                    ? (picked.items ?? [])
+                        .filter((item) => Boolean(item.product_id))
+                        .map((item) => ({ value: String(item.product_id), label: `${item.name ?? "صنف"} · اتباع ${item.qty}` }))
+                    : products.map((product) => ({ value: product.id, label: product.name }))),
+                ]}
               />
               {line.productId ? (
                 <Select
