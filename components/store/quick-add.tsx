@@ -32,7 +32,11 @@ export function QuickAdd({ slug, productId, theme, hasVariants }: { slug: string
     );
   }
 
-  const add = () => {
+  // الكارت بيغلف الصورة والاسم في لينك لصفحة المنتج، والزرار جوّه اللينك. الضغط كان بيفتح صفحة المنتج
+  // (سلوك اللينك) بدل ما يضيف — والمستخدم يشوف نفسه في صفحة تانية ويحسب إن الزرار مابيضيفش.
+  const add = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault();
+    event.stopPropagation();
     let lines: ReturnType<typeof normalizeCart> = [];
     try {
       lines = normalizeCart(JSON.parse(localStorage.getItem(key) ?? "[]"));
