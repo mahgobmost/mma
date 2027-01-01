@@ -65,11 +65,15 @@ export async function POST(request: Request) {
       .eq("ip", ip)
       .gte("at", since);
     const verdict = trackVerdict({ count: seen.count ?? null, counted: !seen.error });
-    if (!verdict.allowed) {
-      // المحاولة المرفوضة بتتسجل كمان: من غير كده العدّاد بيفضل تحت الحد وكل محاولة بتعدي.
-      await sb.from("order_limit_events").insert({ workspace_id: store.workspace_id, scope: "track", hit_count: seen.count ?? null, ip, phone_key: null }).select("id");
-      return fail(429, verdict.code, verdict.message);
-    }
+    // **كل** محاولة بتتسجل، مش المرفوضة بس. العدّاد كان بيزوّد على الرفض فقط، فالشجرة اللي بتعدّ ماكانتش
+    // بتكبر أبدًا: ٢١ نداء متتالي كلهم ٢٠٠ والحد مكانش موجود. التسجيل قبل القرار عشان المحاولة اللي
+    // بتعدّي تتحسب برضه، والقرار على العدّ اللي قبلها.
+    const recorded = await sb
+      .from("order_limit_events")
+      .insert({ workspace_id: store.workspace_id, scope: "track", hit_count: seen.count ?? null, ip, phone_key: null })
+      .select("id");
+    if (recorded.error) console.error(`store/track: limit_event_not_written: ${recorded.error.message}`);
+    if (!verdict.allowed) return fail(429, verdict.code, verdict.message);
   }
 
   // One function answers the whole question: the shop, the number on the receipt, the phone. RLS answered
