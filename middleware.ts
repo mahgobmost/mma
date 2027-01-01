@@ -69,11 +69,17 @@ export async function middleware(request: NextRequest) {
       if (slugs && !slugs.has(slug)) {
         const url = request.nextUrl.clone();
         url.pathname = `/s/${slug}/__not_found`;
-        return NextResponse.rewrite(url, { status: 404 });
+        const gone = NextResponse.rewrite(url, { status: 404 });
+        gone.headers.set("x-mw", "1");
+        return gone;
       }
     }
 
-    return NextResponse.next({ request: { headers } });
+    // علامة تشخيص: بتقول إن الـmiddleware اشتغل أصلًا على الـruntime ده. من غيرها كل قرار 404
+    // بيعتمد على ملف ممكن يكون مش بيتنفّذ.
+    const passed = NextResponse.next({ request: { headers } });
+    passed.headers.set("x-mw", "1");
+    return passed;
   }
 
   const token = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
