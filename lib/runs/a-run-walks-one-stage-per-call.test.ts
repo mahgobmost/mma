@@ -30,8 +30,12 @@ describe("التشغيل ماشي مرحلة في كل استدعاء", () => {
     expect(screen).toContain("body.more === true");
     expect(screen).toContain('body.code === "run_in_progress"');
     // اللقطة اللي كانت بتقفل السلسلة: الرن الشغال بيرجع 409، والكود كان بيعرض خطأ ويرجع بدل ما يكمّل.
+    // الحلقة بتكمّل بنفس رقم الرن، والرقم بيتحفظ عبر اللفات — ده اللي بيخلي «continue» تكمّل بدل ما
+    // تعيد نفس الاستدعاء من غير رقم (وكانت بتلف ٤٠ مرة وتقول «خلص»).
     const at = screen.indexOf('body.code === "run_in_progress"');
-    expect(screen.slice(at, at + 400)).toContain("continue;");
+    expect(screen.slice(at, at + 1000)).toContain("continue;");
+    expect(screen.slice(at, at + 1000)).toContain("continueRunId = body.runId");
+    expect(screen.indexOf("let continueRunId")).toBeLessThan(screen.indexOf("while (more"));
     expect(screen).toMatch(/while \(more/);
   });
 

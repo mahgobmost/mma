@@ -45,7 +45,7 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
   // الصفحة بالحرف، فالزرار كان بيبان شغال ومابيعملش حاجة ومابيقولش ليه. `phone` موجود في العنوان يعني
   // الشخص دوس فعلًا، وساعتها الرقم الغلط بيتقال تحت الحقل.
   const asked = phoneRaw !== undefined;
-  const refusal = !asked || valid ? "" : phone ? "الرقم مش مظبوط — اكتب ١١ رقم يبدأوا بـ 01." : "اكتب رقم الموبايل اللي طلبت بيه.";
+  const refusal = !asked || valid ? "" : phone ? "الرقم مش مظبوط — اكتب 11 رقم يبدأوا بـ 01." : "اكتب رقم الموبايل اللي طلبت بيه.";
   const store = await storePage(slug);
   if (!store) return notFound();
   const { theme, brand } = store;
