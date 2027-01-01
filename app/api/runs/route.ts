@@ -17,6 +17,7 @@ import { requestsToday } from "../../../lib/ai/requests-today";
 import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
+import { isStaleRun } from "../../../lib/runs/stale";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
@@ -117,7 +118,26 @@ export async function POST(request: Request) {
   if (busy.error) {
     return NextResponse.json({ ok: false, code: "run_read_failed", message: "مقدرناش نتأكد إن فيه تشغيل شغال — جرّب تاني." }, { status: 500 });
   }
-  const busyRow = busy.data as { id?: string; status?: string } | null;
+  let busyRow = busy.data as { id?: string; status?: string } | null;
+  // رن مات (الـWorker اتقتل) بيفضل `running` ويمنع كل تشغيل بعده للأبد. لو مالهوش حركة على المراحل من
+  // ٢٠ دقيقة، بيتقفل ويبدأ اللي بعده — والمستخدم بيقرا إن اللي قبله وقف، مش إن فيه حاجة شغالة.
+  if (busyRow?.status === "running" && busyRow.id) {
+    const lastStage = await sb
+      .from("run_stages")
+      .select("started_at,finished_at")
+      .eq("run_id", busyRow.id)
+      .order("stage_no", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const moved = (lastStage.data as { finished_at?: string | null; started_at?: string | null } | null) ?? null;
+    const lastMoveAt = moved?.finished_at ?? moved?.started_at ?? null;
+    if (isStaleRun({ status: busyRow.status, lastMoveAt })) {
+      // `run_stalled` بيتسجل على المرحلة اللي وقفت، فالشاشة تقول «اتوقفت» مش «شغالة».
+      await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("run_id", busyRow.id).eq("status", "running").select("id");
+      await db.from("runs").update({ status: "failed" }).eq("id", busyRow.id).select("id").maybeSingle();
+      busyRow = null;
+    }
+  }
   if (busyRow && busyRow.status !== "paused_approval") {
     return NextResponse.json({ ok: false, code: "run_in_progress", message: "فيه تشغيل شغال على المشروع ده — استنى يخلص." }, { status: 409 });
   }
