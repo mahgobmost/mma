@@ -113,7 +113,9 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         type="button"
         onClick={add}
         disabled={closed}
-        style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
+        // زرار الشراء الأساسي بلون الأكسنت زي «شوف المنتجات» و«+»: كان outline بلون النص، فالمتجر
+        // بيبقى فيه زرارين بشكلين لنفس الفعل (شراء) على نفس الصفحة.
+        style={{ background: theme.accent, color: theme.accentInk, border: `1.5px solid ${theme.accent}`, borderRadius: theme.button.radius, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
       >
         {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit, currency)}` : "ضيفه للسلة"}
       </button>

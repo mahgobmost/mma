@@ -132,8 +132,7 @@ export function applyOverrides(base: Theme, overrides?: Overrides | null): Theme
     "color.page.border": "line",
     "color.card.bg": "card",
     "color.card.media": "soft",
-    "color.announce.bg": "accent",
-    "color.announce.fg": "accentInk",
+    // الشريط مش الأكسنت: الحقل ده بيكتب متغيّر الشريط لوحده (شوف `--st-announce-bg`).
     "color.button.primary.bg": "accent",
     "color.button.primary.fg": "accentInk",
     "color.hero.cta.bg": "accent",
@@ -302,7 +301,7 @@ export function resolveLayout(t: Theme, overrides?: Overrides | null): Layout {
 }
 
 // ------------------------------------------------------------------ CSS
-export function toCssVars(t: Theme, tokens: Tokens, layout: Layout): Record<string, string> {
+export function toCssVars(t: Theme, tokens: Tokens, layout: Layout, type?: Record<string, TypeSpec>, base?: Theme, overrides?: Overrides | null): Record<string, string> {
   const vars: Record<string, string> = {
     "--st-display": t.fontDisplay, "--st-body": t.font, "--st-num": t.fontDisplay,
     "--st-ink": t.ink, "--st-muted": t.muted, "--st-line": t.line,
@@ -310,6 +309,11 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout): Record<stri
     // never emitted before: every var(--st-soft) silently fell back to #fdf2f5
     "--st-soft": t.soft,
     "--st-accent": t.accent, "--st-accent-ink": t.accentInk,
+    // الشريط ليه متغيّره: كان بيقرا `--st-accent` مباشرة، فتغيير لون الأكسنت بيغيّر شريط الإعلان معاه،
+    // والعكس — تغيير لون الشريط بيعيد تلوين كل زرار. الاتنين إعدادين مختلفين عند التاجر.
+    // الافتراضي من البرِسِت (`base`) مش من الأكسنت المعدّل: لو أخدناه من `t.accent`، أي تعديل على الأكسنت
+    // بيسحب الشريط معاه ويرجعنا لنفس العطل.
+    "--st-announce-bg": (base ?? t).accent, "--st-announce-ink": (base ?? t).accentInk,
     "--st-radius": `${layout.radius}px`, "--st-max": `${layout.pageWidth}px`,
     "--st-gutter": `${layout.gutter}px`,
     "--st-btn-radius": `${layout.buttonRadius}px`,
@@ -328,12 +332,52 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout): Record<stri
     "--st-body-line": String(t.body.line),
     "--st-btn-weight": String(t.button.weight),
   };
+  // الخطوط بتنزل من `type` مش من `t.h1`.
+  //
+  // العطل المقيس: المحرّر بيحفظ `type.h1.sizeDesktop: 88` و`type.h1.weight: 800` و`type.h1.family:
+  // Alexandria`، و`resolveType` بيطبّقهم على `resolved.type` — بس المتغيّرات اللي الستور بيرسم بيها
+  // (`--st-h1`, `--st-h1-weight`, `--st-display`) كانت بتتبني من `theme.h1` و`theme.fontDisplay`، أي من
+  // البرِسِت. فالألوان بتنزل (عندها جسر `BRIDGE`) والخطوط لأ، والمحرّر بيعرض 88/800 والمتجر 78/400.
+  if (type) {
+    const px = (n: string | number) => `${n}px`;
+    const str = (v: string | number) => String(v);
+    const h1 = type.h1, h2 = type.h2, label = type.label, body = type.body, btn = type.button;
+    if (h1) {
+      vars["--st-h1"] = px(h1.sizeDesktop);
+      vars["--st-h1-mobile"] = px(h1.sizeMobile);
+      vars["--st-h1-weight"] = String(h1.weight);
+      vars["--st-h1-line"] = String(h1.lineHeight);
+      vars["--st-h1-letter"] = str(h1.letterSpacing);
+      vars["--st-display"] = str(h1.family);
+      vars["--st-num"] = str(h1.family);
+    }
+    if (h2) {
+      vars["--st-h2"] = px(h2.sizeDesktop);
+      vars["--st-h2-weight"] = String(h2.weight);
+      vars["--st-h2-line"] = String(h2.lineHeight);
+    }
+    if (label) {
+      vars["--st-label-size"] = px(label.sizeDesktop);
+      vars["--st-label-weight"] = String(label.weight);
+      vars["--st-label-letter"] = str(label.letterSpacing);
+      vars["--st-label-transform"] = str(label.transform);
+    }
+    if (body) {
+      vars["--st-body-size"] = px(body.sizeDesktop);
+      vars["--st-body-line"] = String(body.lineHeight);
+      vars["--st-body"] = str(body.family);
+    }
+    if (btn) vars["--st-btn-weight"] = String(btn.weight);
+  }
+
   // schemes and sections, so a section can read its own palette
   for (const [sid, sc] of Object.entries(defaultSchemes(t))) {
     for (const [role, val] of Object.entries(sc)) vars[`--st-${sid}-${role}`] = val;
   }
   // every element colour as its own variable, so any literal in the CSS can be replaced
   for (const [key, val] of Object.entries(tokens)) {
+    // `announce.*` مستثنى: التوكنز بتشتقّه من الأكسنت، ولو كتبناه هنا بيرجّع الشريط يتبع الأكسنت تاني.
+    if (key === "announce.bg" || key === "announce.ink") continue;
     vars["--st-" + key.replace(/\./g, "-")] = val;
   }
   // The storefront paints with a handful of core variables (`--st-accent`, `--st-paper`, `--st-ink`…).
@@ -351,8 +395,8 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout): Record<stri
     "color.card.title": "--st-ink",
     "color.card.sub": "--st-muted",
     "color.card.border": "--st-line",
-    "color.announce.bg": "--st-accent",
-    "color.announce.fg": "--st-accent-ink",
+    "color.announce.bg": "--st-announce-bg",
+    "color.announce.fg": "--st-announce-ink",
     "color.button.primary.bg": "--st-accent",
     "color.button.primary.fg": "--st-accent-ink",
     "color.hero.cta.bg": "--st-accent",
@@ -361,7 +405,12 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout): Record<stri
     "color.field.border": "--st-line",
   };
   for (const [key, target] of Object.entries(BRIDGE)) {
-    const value = tokens[key];
+    // الشريط بيتكتب بس لما التاجر يختار لونه بنفسه: التوكنز بتشتقّه من الأكسنت، فلو كتبناه دايمًا
+    // رجع يتبع الأكسنت وكأننا ماعملناش حاجة.
+    if (key.startsWith("color.announce.") && !(overrides && key in overrides)) continue;
+    // مفاتيح التوكنز من غير البادئة (`announce.bg`)، وخريطة الجسر بأسماء المحرّر (`color.announce.bg`).
+    // القراءة المباشرة كانت بترجع undefined، يعني الجسر كله ماكانش بيشتغل ولا مرة.
+    const value = tokens[key] ?? tokens[key.replace(/^color\./, "")];
     if (typeof value === "string" && HEX.test(value)) vars[target] = value;
   }
   return vars;
@@ -456,5 +505,5 @@ export function resolveTheme(base: Theme, overrides?: Overrides | null) {
   const layout = resolveLayout(theme, overrides);
   const schemes = resolveSchemes(theme, overrides);
   const sections = resolveSections(overrides);
-  return { theme, tokens, type, layout, schemes, sections, vars: toCssVars(theme, tokens, layout) };
+  return { theme, tokens, type, layout, schemes, sections, vars: toCssVars(theme, tokens, layout, type, base, overrides) };
 }
