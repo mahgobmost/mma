@@ -26,8 +26,12 @@ describe("التشغيل ماشي مرحلة في كل استدعاء", () => {
     expect(saved).toBeGreaterThan(0);
   });
 
-  it("والشاشة بتنده الاستدعاء اللي بعده لحد ما يخلص", () => {
+  it("والشاشة بتنده الاستدعاء اللي بعده لحد ما يخلص، وبوصل الرن الشغال تكمّله مش تبدأ غيره", () => {
     expect(screen).toContain("body.more === true");
+    expect(screen).toContain('body.code === "run_in_progress"');
+    // اللقطة اللي كانت بتقفل السلسلة: الرن الشغال بيرجع 409، والكود كان بيعرض خطأ ويرجع بدل ما يكمّل.
+    const at = screen.indexOf('body.code === "run_in_progress"');
+    expect(screen.slice(at, at + 400)).toContain("continue;");
     expect(screen).toMatch(/while \(more/);
   });
 
