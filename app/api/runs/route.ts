@@ -16,6 +16,7 @@ import { recordUsage } from "../../../lib/ai/usage";
 import { requestsToday } from "../../../lib/ai/requests-today";
 import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
+import { recordStageCalls } from "../../../lib/runs/call-log";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { isStaleRun } from "../../../lib/runs/stale";
 import { REQUIRED_FIELDS } from "../../../lib/brand/required-fields";
@@ -431,6 +432,16 @@ export async function POST(request: Request) {
         record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id!, workspaceId: row.workspace_id, runId, ...usage }),
       },
     );
+
+    // كل نداء بيتكتب في `stage_calls` بالرد اللي رجع منه — للمرحلة اللي عدّت واللي وقفت.
+    // المرحلة الفاشلة هي اللي محتاجة الأثر أكتر: «المخرج ناقص ١٣ حقل» من غير الرد نفسه تخمين.
+    await recordStageCalls(db as never, {
+      workspaceId: row.workspace_id,
+      organizationId: row.organization_id!,
+      runId,
+      runStageId: stageId,
+      calls: result.calls,
+    });
 
     // The permit is asked again before the next stage, with the count this run has spent so far — a static
     // count let a chain walk past the ceiling because only the first stage ever asked.

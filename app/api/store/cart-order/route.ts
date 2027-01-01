@@ -192,7 +192,8 @@ export async function POST(request: Request) {
   }
   // One total, from the numbers above and nothing else: the goods, the delivery as decided, the fee the
   // customer was shown, less the code. The same three numbers are written on the order row.
-  const total = Math.max(0, roundMoney(pricing.goods + shipping + fee - discount));
+  // من غير قص: إجمالي سالب معناه خطأ في الحساب، والقص بيخفيه وبيحفظ أوردر برقم كداب.
+  const total = roundMoney(pricing.goods + shipping + fee - discount);
 
   // «Is there already an order for this bag?» — the question the cart asks when the shopper comes back.
   //

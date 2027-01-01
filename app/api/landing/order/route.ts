@@ -201,7 +201,10 @@ export async function POST(request: Request) {
     }
     discount = check.discount;
   }
-  const total = Math.max(0, money.total - discount);
+  // الخصم محدود بالبضاعة (`rawDiscount`)، فالإجمالي مستحيل يبقى سالب. القص في السكوت كان بيحوّل
+  // حالة مستحيلة لرقم مقبول ويمشي — نفس عيلة «الحقل حفظ 1 بدل -1». لو حصل، ده خطأ في الحساب وعايز
+  // يبان، مش يتقفل على صفر.
+  const total = money.total - discount;
 
   // What the visit itself tells us, so the order's detail page can say where it came from instead of
   // leaving four rows blank. The country and the address come from the edge the request landed on;

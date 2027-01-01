@@ -17,8 +17,12 @@ import { ProjectPicker } from "@/components/project-picker";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { projectInMyShop } from "@/lib/projects/in-my-shop";
+import { useTeamRole } from "@/lib/auth/role";
 
 const SLOT_LABEL = new Map(SLOTS.map((s) => [s.key, s.label]));
+
+const CHECKING_ROLE = "بنتأكد من صلاحيتك…";
+const VIEWER_WHY = "دورك «مشاهد»: بتقرا الصفحة وفحوصها، ومش من حقك تبني أو تفتح المحرر. البناء والتعديل للمالك والمحرر.";
 
 type Row = {
   id: string;
@@ -40,6 +44,11 @@ function Landing() {
   // The build can refuse because the brain is missing the price or the name; then the way forward is
   // the brand brain itself, not a retry.
   const [needsBrain, setNeedsBrain] = useState(false);
+  // المساحة اللي بنقرا منها الدور. الشاشة كانت بتعرض «ابنِ الصفحة» لكل حد، والصلاحية كانت بتتقال بعد
+  // ما الفعل يتحاول — والزرار المخفي بدل المعطّل مش بيظهر في أي فحص، فأول ما الصلاحيات تتغيّر بيرجع
+  // يشتغل من غير ما حد ياخد باله.
+  const [workspaceId, setWorkspaceId] = useState("");
+  const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(workspaceId);
   const projectId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? "" : "";
 
   const load = useCallback(async () => {
@@ -49,6 +58,7 @@ function Landing() {
     // تانية كان بيتعرض بصفحاته ومخرجاته والتاجر فاكر إنه بيبني لمنتجه.
     const sb = supabase();
     const mine = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    setWorkspaceId(mine.id ?? "");
     const check = await projectInMyShop(sb as unknown as Parameters<typeof projectInMyShop>[0], projectId, mine.id);
     if (!check.ok) { setError(check.message); setRow(null); return; }
     const { data, error: readError } = await supabase()
@@ -65,6 +75,12 @@ function Landing() {
   useEffect(() => { void load(); }, [load]);
 
   async function build() {
+    // الصلاحية الأول، بعدها أي حاجة تانية: مش من حق «مشاهد» يبني، ومش معقول نوصّله لنداء موديل
+    // ونستنى السيرفر يرفضه.
+    if (!canEdit) {
+      setError(roleWhy ?? "دورك «مشاهد» — بيقرا الصفحة وفحوصها ومابيبنيش. البناء والتعديل للمالك والمحرر.");
+      return;
+    }
     setBusy(true); setError(null); setNote(null); setNeedsBrain(false);
     try {
       const { data } = await supabase().auth.getSession();
@@ -115,13 +131,32 @@ function Landing() {
         description="الصفحة اللي الكامبين بيوجّه عليها، وفحوصها جنبها: مطابقة الوعد، المخالفات، والتعارضات المفتوحة."
         actions={
           <>
-            <Button onClick={build} disabled={busy} loading={busy}>
+            {/* الزرار بيظهر لكل حد وبيتعطّل لصاحب الدور الأقل — مش بيختفي. المخفي مش بيظهر في فحص،
+                والمعطّل بيقول للمستخدم إن الشاشة موجودة وإنه مش من حقه. */}
+            <Button onClick={build} disabled={busy || roleLoading || !canEdit} loading={busy} title={canEdit ? undefined : roleWhy ?? CHECKING_ROLE}>
               {busy ? "بيبني…" : "ابني اللاندنج من الكامبين"}
             </Button>
+            {/* السبب مكتوب جنب الزرار، مش في `title` بس: على الموبايل مفيش hover، وقارئ الشاشة
+                مابيقراش الـtooltip كسبب. */}
+            {roleLoading || canEdit ? null : (
+              <span data-why={roleWhy ?? VIEWER_WHY} style={{ alignSelf: "center", maxWidth: 260, color: "var(--text-muted)", fontSize: "var(--text-12)", lineHeight: 1.6 }}>
+                {roleWhy ?? VIEWER_WHY}
+              </span>
+            )}
             {/* The editor lives on the pages screen now, and it opens on a page id — not on a project. */}
-            <Link href="/pages" style={quietLink}>
-              ابنِ الصفحة في المحرر
-            </Link>
+            {canEdit ? (
+              <Link href="/pages" style={quietLink}>
+                ابنِ الصفحة في المحرر
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                title={roleLoading ? CHECKING_ROLE : roleWhy ?? VIEWER_WHY}
+                style={{ ...quietLink, color: "var(--text-muted)", borderColor: "var(--border-default)", background: "var(--surface-sunken)", cursor: "not-allowed" }}
+              >
+                ابنِ الصفحة في المحرر
+              </span>
+            )}
           </>
         }
       />

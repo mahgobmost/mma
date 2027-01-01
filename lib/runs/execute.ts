@@ -562,7 +562,32 @@ export type StageCall = {
   durationMs: number | null;
   outcome: "ok" | "parse_error" | "http_error";
   errorText: string | null;
+  /**
+   * الرد الخام اللي رجع من الموديل، مش ملخّصه.
+   *
+   * «المخرج ناقص ١٣ حقل» جملة عن رد محدش شافه: مش عارفين هل الرد كان كائن صغير، ولا رجع فاضي، ولا
+   * الـparse رجّع `{}` من نص مش JSON. التشخيص من غير الرد نفسه تخمين، وده اللي وقّف `agent_11` ساعتين.
+   */
+  rawText: string | null;
+  /** طول الرد قبل القص — أطول من `rawText` معناها إنه اتقص، والفرق هو اللي ضاع. */
+  rawChars: number | null;
 };
+
+/** أطول رد بيتحفظ كامل؛ الأطول بيتحفظ طرفيه. */
+export const RAW_KEEP_CHARS = 2000;
+
+/**
+ * الرد زي ما رجع، أو طرفيه لو أطول من الحد.
+ *
+ * القطع بيبان في الآخر عادةً (سقف التوكنز)، وبيبان في الأول لما الموديل يفتح بسور كود أو شرح —
+ * فالطرفين الاتنين بيتحفظوا. الطول الأصلي بيتسجل في كل الحالات.
+ */
+export function rawOf(text: string | null | undefined): { rawText: string | null; rawChars: number | null } {
+  if (typeof text !== "string") return { rawText: null, rawChars: null };
+  const chars = text.length;
+  if (chars <= RAW_KEEP_CHARS * 2) return { rawText: text, rawChars: chars };
+  return { rawText: `${text.slice(0, RAW_KEEP_CHARS)}\n…\n${text.slice(-RAW_KEEP_CHARS)}`, rawChars: chars };
+}
 
 function tokenOrNull(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -937,11 +962,11 @@ export async function executeStage(
     tokensIn = result.tokensIn;
     tokensOut = result.tokensOut;
     provider = result.provider;
-    calls.push({ kind: "writer", round: 1, model: result.provider ?? null, promptTokens: tokenOrNull(result.tokensIn), completionTokens: tokenOrNull(result.tokensOut), durationMs: Date.now() - startedAt, outcome: "ok", errorText: null });
+    calls.push({ kind: "writer", round: 1, model: result.provider ?? null, promptTokens: tokenOrNull(result.tokensIn), completionTokens: tokenOrNull(result.tokensOut), durationMs: Date.now() - startedAt, outcome: "ok", errorText: null, ...rawOf(result.text) });
     lastShape = shape;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    calls.push({ kind: "writer", round: 1, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - startedAt, outcome: "http_error", errorText: message.slice(0, 500) });
+    calls.push({ kind: "writer", round: 1, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - startedAt, outcome: "http_error", errorText: message.slice(0, 500), ...rawOf(null) });
     if (err instanceof NoModelKeyError) {
       return { status: "failed", reason: "no_model_key", error: err.message, tokensIn: 0, tokensOut: 0, calls };
     }
@@ -1006,7 +1031,7 @@ export async function executeStage(
       const second = await deps.provider.generate({ system: corrective, prompt: buildUserPrompt(input), maxTokens: STAGE_MAX_TOKENS }, permit.permit);
       tokensIn += second.tokensIn;
       tokensOut += second.tokensOut;
-      calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null });
+      calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null, ...rawOf(second.text) });
       text = second.text;
       parsed = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(second.text), input);
       errors = [];
@@ -1032,7 +1057,7 @@ export async function executeStage(
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      calls.push({ kind: "repair", round: 2, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - repairStart, outcome: "http_error", errorText: message.slice(0, 500) });
+      calls.push({ kind: "repair", round: 2, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - repairStart, outcome: "http_error", errorText: message.slice(0, 500), ...rawOf(null) });
       errors = errors.length ? errors : ["retry_failed"];
     }
   }
@@ -1065,7 +1090,7 @@ export async function executeStage(
       );
       tokensIn += fill.tokensIn;
       tokensOut += fill.tokensOut;
-      calls.push({ kind: "repair", round: 4, model: fill.provider ?? null, promptTokens: tokenOrNull(fill.tokensIn), completionTokens: tokenOrNull(fill.tokensOut), durationMs: Date.now() - fillStart, outcome: "ok", errorText: null });
+      calls.push({ kind: "repair", round: 4, model: fill.provider ?? null, promptTokens: tokenOrNull(fill.tokensIn), completionTokens: tokenOrNull(fill.tokensOut), durationMs: Date.now() - fillStart, outcome: "ok", errorText: null, ...rawOf(fill.text) });
       const extra = (extractJson(fill.text) ?? lenientJson(fill.text.slice(fill.text.indexOf("{"), fill.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(fill.text)) as Record<string, unknown> | null;
       if (extra && typeof extra === "object") {
         parsed = { ...(parsed as Record<string, unknown>), ...extra };
@@ -1077,7 +1102,7 @@ export async function executeStage(
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      calls.push({ kind: "repair", round: 4, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - fillStart, outcome: "http_error", errorText: message.slice(0, 500) });
+      calls.push({ kind: "repair", round: 4, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - fillStart, outcome: "http_error", errorText: message.slice(0, 500), ...rawOf(null) });
     }
   }
 
@@ -1138,7 +1163,7 @@ export async function executeStage(
         tokensIn += more.tokensIn;
         tokensOut += more.tokensOut;
         const extra = extractJson(more.text) as AgentOutput | null;
-        calls.push({ kind: "writer", round: round + 3, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - start, outcome: extra ? "ok" : "parse_error", errorText: extra ? null : "batch_unparseable" });
+        calls.push({ kind: "writer", round: round + 3, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - start, outcome: extra ? "ok" : "parse_error", errorText: extra ? null : "batch_unparseable", ...rawOf(more.text) });
         if (!extra) break;
         const before = complete.length;
         rows = [...new Set([...rows, ...(extra.recommendations ?? []).map((row) => String(row ?? "").trim()).filter(Boolean)])];
@@ -1155,7 +1180,7 @@ export async function executeStage(
         if (grown <= before) break; // a batch that adds nothing is the model's answer: stop asking.
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        calls.push({ kind: "writer", round: round + 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - start, outcome: "http_error", errorText: message.slice(0, 300) });
+        calls.push({ kind: "writer", round: round + 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - start, outcome: "http_error", errorText: message.slice(0, 300), ...rawOf(null) });
         break;
       }
     }
@@ -1179,7 +1204,7 @@ export async function executeStage(
       const third = await deps.provider.generate({ system: minimal, prompt: buildUserPrompt(input), maxTokens: Math.min(STAGE_MAX_TOKENS, 2000) }, permit.permit);
       tokensIn += third.tokensIn;
       tokensOut += third.tokensOut;
-      calls.push({ kind: "repair", round: 3, model: third.provider ?? null, promptTokens: tokenOrNull(third.tokensIn), completionTokens: tokenOrNull(third.tokensOut), durationMs: Date.now() - lastStart, outcome: "ok", errorText: null });
+      calls.push({ kind: "repair", round: 3, model: third.provider ?? null, promptTokens: tokenOrNull(third.tokensIn), completionTokens: tokenOrNull(third.tokensOut), durationMs: Date.now() - lastStart, outcome: "ok", errorText: null, ...rawOf(third.text) });
       text = third.text;
       parsed = withLoadedSkills(extractJson(third.text) ?? lenientJson(third.text.slice(third.text.indexOf("{"), third.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(third.text), input);
       // الأخطاء بتتحسب من جديد على الرد التالت. من غير كده الرد المصلَّح كان بيعدّي وفيه «unparseable»
@@ -1191,7 +1216,7 @@ export async function executeStage(
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      calls.push({ kind: "repair", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - lastStart, outcome: "http_error", errorText: message.slice(0, 500) });
+      calls.push({ kind: "repair", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - lastStart, outcome: "http_error", errorText: message.slice(0, 500), ...rawOf(null) });
     }
   }
 
@@ -1269,6 +1294,7 @@ export async function executeStage(
     durationMs: Date.now() - judgeStart,
     outcome: judged.ok ? "ok" : "http_error",
     errorText: judged.ok ? null : String(judged.error).slice(0, 500),
+    ...rawOf(judged.raw),
   });
   if (!judged.ok) {
     return { status: "failed", reason: "judge_error", error: `judge_error: ${judged.error}`, tokensIn, tokensOut, calls };

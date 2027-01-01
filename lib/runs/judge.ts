@@ -31,8 +31,9 @@ export type JudgeVerdict = {
 };
 
 export type JudgeResult =
-  | { ok: true; verdict: JudgeVerdict; tokensIn: number; tokensOut: number }
-  | { ok: false; error: string; tokensIn: number; tokensOut: number };
+  /** `raw` هو رد المحكّم زي ما رجع: حكم اتسقط لازم يبقى معاه الأثر اللي اتسقط منه. */
+  | { ok: true; verdict: JudgeVerdict; tokensIn: number; tokensOut: number; raw: string }
+  | { ok: false; error: string; tokensIn: number; tokensOut: number; raw: string };
 
 export function judgeInstruction(profile: RubricProfile): string {
   const lines = profile.dimensions.map((d, i) => {
@@ -180,10 +181,13 @@ export async function judgeOutput(
   // Zero temperature on the judge only. The writer needs room to write; the judge needs to give
   // the same score to the same work twice, and a verdict that swings sixty points between runs is
   // not a measure of anything.
+  // الرد الأخير زي ما رجع. المحكّم بيسقط على حكم مش مفهوم، والرد هو الأثر الوحيد اللي يقول ليه.
+  let lastRaw = "";
   const attempt = async (sys: string) => {
     const res = await deps.provider.generate({ system: sys, prompt, temperature: 0 }, deps.permit);
     tokensIn += res.tokensIn;
     tokensOut += res.tokensOut;
+    lastRaw = res.text;
     return parseVerdict(extractJson(res.text), profile);
   };
 
@@ -191,18 +195,18 @@ export async function judgeOutput(
   try {
     parsed = await attempt(system);
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err), tokensIn, tokensOut };
+    return { ok: false, error: err instanceof Error ? err.message : String(err), tokensIn, tokensOut, raw: lastRaw };
   }
-  if ("verdict" in parsed) return { ok: true, verdict: { ...parsed.verdict, tokensIn, tokensOut }, tokensIn, tokensOut };
+  if ("verdict" in parsed) return { ok: true, verdict: { ...parsed.verdict, tokensIn, tokensOut }, tokensIn, tokensOut, raw: lastRaw };
 
   const corrective = `${system}\n\nإجابتك السابقة اترفضت: ${parsed.error}. رجّع الـJSON بالشكل المطلوب بالظبط، كل أبعاد المرحلة.`;
   try {
     parsed = await attempt(corrective);
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err), tokensIn, tokensOut };
+    return { ok: false, error: err instanceof Error ? err.message : String(err), tokensIn, tokensOut, raw: lastRaw };
   }
-  if ("verdict" in parsed) return { ok: true, verdict: { ...parsed.verdict, tokensIn, tokensOut }, tokensIn, tokensOut };
-  return { ok: false, error: parsed.error, tokensIn, tokensOut };
+  if ("verdict" in parsed) return { ok: true, verdict: { ...parsed.verdict, tokensIn, tokensOut }, tokensIn, tokensOut, raw: lastRaw };
+  return { ok: false, error: parsed.error, tokensIn, tokensOut, raw: lastRaw };
 }
 
 /** The weakest dimensions, so a refusal can say which ones fell short by name. */
