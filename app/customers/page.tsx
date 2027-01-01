@@ -99,7 +99,10 @@ function CustomersPage() {
   const query = params.get("q") ?? "";
   const sort = params.get("sort") ?? "spent";
   const only = params.get("only") ?? "";
-  const filtered = Boolean(query || only || sort !== "spent");
+  // The tag is the merchant's own filing on a customer (`store_customer_notes`, 0191): a note you can
+  // only read one customer at a time is a note she never comes back to.
+  const tag = params.get("tag") ?? "";
+  const filtered = Boolean(query || only || sort !== "spent" || tag);
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
     if (value.trim()) next.set(key, value.trim());
@@ -110,6 +113,9 @@ function CustomersPage() {
   // The numbers the desk has blocked, read once with the caller's own token so the button can say
   // what it will do instead of guessing. The write itself goes through the server route.
   const [blocked, setBlocked] = useState<Record<string, boolean>>({});
+  // What the merchant wrote on each number: the note (shown as a line on the row) and the tags (the
+  // filter). Read once for the whole list, keyed the way the list keys a customer.
+  const [notes, setNotes] = useState<Record<string, { note: string | null; tags: string[] }>>({});
   // The number the desk is about to block or unblock. Blocking is a decision about a person, so it is
   // asked in the app's own dialog, not in the browser's grey confirm box.
   const [pendingBlock, setPendingBlock] = useState<Customer | null>(null);
@@ -150,6 +156,18 @@ function CustomersPage() {
         // pill never come back after a reload — the write landed and the screen said otherwise.
         for (const row of (marks.data ?? []) as { phone: string }[]) map[normalizePhone(row.phone)] = true;
         setBlocked(map);
+      }
+      const written = await supabase()
+        .from("store_customer_notes")
+        .select("phone,note,tags")
+        .eq("workspace_id", workspace.id)
+        .is("deleted_at", null);
+      if (!written.error) {
+        const map: Record<string, { note: string | null; tags: string[] }> = {};
+        for (const row of (written.data ?? []) as { phone: string; note: string | null; tags: string[] | null }[]) {
+          map[normalizePhone(row.phone)] = { note: row.note, tags: Array.isArray(row.tags) ? row.tags : [] };
+        }
+        setNotes(map);
       }
     })();
   }, []);
@@ -229,12 +247,14 @@ function CustomersPage() {
     let rows = customers;
     if (only === "repeat") rows = rows.filter((row) => row.orders > 1);
     if (needle) rows = rows.filter((row) => row.phone.includes(needle) || row.name.toLowerCase().includes(needle) || row.governorate.includes(needle));
+    if (tag) rows = rows.filter((row) => (notes[normalizePhone(row.phone)]?.tags ?? []).includes(tag));
     if (sort === "orders") return [...rows].sort((a, b) => b.orders - a.orders);
     if (sort === "last") return [...rows].sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0));
     if (sort === "name") return [...rows].sort((a, b) => a.name.localeCompare(b.name, "ar"));
     return [...rows].sort((a, b) => b.spent - a.spent);
-  }, [customers, query, only, sort]);
+  }, [customers, query, only, sort, tag, notes]);
 
+  const noteTags = [...new Set(Object.values(notes).flatMap((entry) => entry.tags))].sort();
   const repeat = customers.filter((row) => row.orders > 1).length;
   const spentTotal = customers.reduce((sum, row) => sum + row.spent, 0);
 
@@ -279,6 +299,12 @@ function CustomersPage() {
               { value: "repeat", label: "اشترى أكتر من مرة" },
             ]}
           />
+          <Select
+            label="الوسم"
+            value={tag}
+            onChange={(next) => setParam("tag", next)}
+            options={[{ value: "", label: "الكل" }, ...noteTags.map((name) => ({ value: name, label: name }))]}
+          />
           <Button kind="secondary" onClick={() => router.replace("/customers/", { scroll: false })} disabled={!filtered}>امسحي الفلتر</Button>
         </div>
 
@@ -308,6 +334,20 @@ function CustomersPage() {
                   </div>
                   <div className="cust-phone" dir="ltr">{row.phone}</div>
                   <div className="cust-gov">{row.governorate}</div>
+                  {notes[normalizePhone(row.phone)] ? (
+                    <div className="cust-gov" style={{ display: "grid", gap: 2 }}>
+                      {(notes[normalizePhone(row.phone)]?.tags ?? []).length ? (
+                        <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                          {(notes[normalizePhone(row.phone)]?.tags ?? []).map((name) => (
+                            <Badge key={name} tone="info">{name}</Badge>
+                          ))}
+                        </span>
+                      ) : null}
+                      {notes[normalizePhone(row.phone)]?.note ? (
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{notes[normalizePhone(row.phone)]?.note}</span>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <div className="cust-orders">
                     {row.orders} أوردر{row.cancelled ? ` · ${row.cancelled} ملغي` : ""} · آخر أوردر {day(row.lastAt)}
                   </div>

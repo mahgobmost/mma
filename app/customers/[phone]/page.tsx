@@ -18,6 +18,7 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Badge, Banner, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 import { customerStats } from "@/lib/orders/customer-stats";
+import { CustomerNotes } from "../customer-notes";
 
 type OrderRow = {
   id: string;
@@ -135,6 +136,13 @@ export default function CustomerPage() {
 
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
         {state === "error" ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
+
+        {/* The merchant's own words about this number. It sits above the orders because it is what she
+            came back to read, and it is stored per shop per phone — the orders stay the only record of
+            what was bought. */}
+        <Card title="ملاحظتك على العميل" description="ملاحظة ووسوم بتتخزن على الرقم في متجرك — مش ظاهرة للعميل ولا في المتجر.">
+          <CustomerNotes phone={raw} />
+        </Card>
 
         {state === "loading" ? (
           <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بندوّر على الأوردرات…</p>
