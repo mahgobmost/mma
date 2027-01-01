@@ -23,7 +23,8 @@ describe("حفظ حقل البرين", () => {
   });
 
   it("الزر بيقفل بالأسباب، والسبب مكتوب جنبه", () => {
-    expect(page).toContain("const problems = validateWrite({ tag, source: source || null, value });");
+    expect(page).toContain("const problems = [...validateWrite({ tag, source: source || null, value })");
+    expect(page).toContain("اختار درجة الثقة");;
     expect(page).toContain("disabled={saving || problems.length > 0}");
     expect(page).toContain("{problems.length ? <span role=\"status\"");
     // والسبب مش سايب على بانر الصفحة لوحده.

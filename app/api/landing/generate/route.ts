@@ -25,12 +25,16 @@ import { readAllowance } from "@/lib/org/quota";
 
 export const dynamic = "force-dynamic";
 
+/** المرحلة اللي البناء واقف فيها — بتتكتب في `debug` عشان الرمية تبقى معروفة المكان. */
+type Trace = { stage: string };
+
 export async function POST(request: Request) {
   // الشبكة والمنطقة الحرجة: أي استثناء جوه البناء كان بيطلع 500 بجسم فاضي، والشاشة مابتقولش حاجة
   // — الزر شغال والريكوست بيتبعت ومفيش لا بانر ولا كلمة. الرد هنا دايمًا فيه جملة، والسبب الحقيقي
   // بيتكتب في السجل مرة واحدة.
+  const trace: Trace = { stage: "start" };
   try {
-    return await handlePost(request);
+    return await handlePost(request, trace);
   } catch (thrown) {
     const reason = thrown instanceof Error ? thrown.message : String(thrown);
     // السطر اللي وقع فيه، من الـstack: الرسالة لوحدها بتقول «إيه» ومش «فين»، وده اللي خلّى العيب ده
@@ -39,13 +43,13 @@ export async function POST(request: Request) {
     const frame = thrown instanceof Error && thrown.stack ? (thrown.stack.split("\n")[1] ?? "").trim().slice(0, 160) : "";
     console.error("[landing/generate] البناء وقع:", reason, frame);
     return NextResponse.json(
-      { ok: false, code: "generate_failed", message: `البناء وقع عندنا — جرّب تاني، ولو اتكرر ابعتلنا الوقت ده: ${reason.slice(0, 120)}`, debug: { reason: reason.slice(0, 200), frame } },
+      { ok: false, code: "generate_failed", message: `البناء وقع عندنا — جرّب تاني، ولو اتكرر ابعتلنا الوقت ده: ${reason.slice(0, 120)}`, debug: { stage: trace.stage, reason: reason.slice(0, 200), frame } },
       { status: 500 },
     );
   }
 }
 
-async function handlePost(request: Request) {
+async function handlePost(request: Request, trace: Trace) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "السيرفر مش متظبط دلوقتي (إعدادات قاعدة البيانات ناقصة) — البناء ماحصلش. كلّمنا وابعتلنا الوقت ده." }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
@@ -75,11 +79,13 @@ async function handlePost(request: Request) {
   const projectId = String(body.projectId ?? "").trim();
   if (!projectId) return NextResponse.json({ ok: false, code: "missing_project", message: "مفيش مشروع متحدد — افتح مشروع الأول وبعدها ابني اللاندنج." }, { status: 400 });
 
+  trace.stage = "project_read";
   const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
   if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
   if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found", message: "المشروع ده مش موجود (يمكن اتمسح أو مش من حقك) — افتح المشاريع واختار مشروع تاني." }, { status: 404 });
   const row = project.data as { product_name: string | null; workspace_id: string; organization_id: string };
 
+  trace.stage = "brain_load";
   const [brainRead, copiesRead, conflictsRead] = await Promise.all([
     sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null),
     sb.from("copy_drafts").select("hook,core_promise").eq("project_id", projectId).order("created_at", { ascending: false }).limit(24),
@@ -203,11 +209,13 @@ async function handlePost(request: Request) {
       { status: 400 },
     );
   }
+  trace.stage = "prompt_build";
   const { system, prompt } = buildLandingPrompt(campaign, String(row.product_name ?? ""));
 
   // This is the generator the product actually uses, and it was the one route that asked nothing: it went
   // straight from the brain to the model while the free allowance was the thing paying for it. The gate is
   // asked here now, and `provider.generate` will not run without the permit it hands back.
+  trace.stage = "quota";
   const today = await requestsToday(sb as never, row.workspace_id);
   if (today.error) {
     return NextResponse.json(
@@ -236,6 +244,7 @@ async function handlePost(request: Request) {
 
   let text = "";
   try {
+    trace.stage = "provider_call";
     const result = await provider.generate({ system, prompt, maxTokens: 1200 }, gate.permit);
     // الرد ممكن يوصل بلا نص (موديل رد بشكل مختلف، أو إجابة فاضية) — و`.trim()` على `undefined` كانت
     // بتوقع المسار كله. الرد الفاضي بيتقال، مش بيوقع.
@@ -259,6 +268,7 @@ async function handlePost(request: Request) {
   }
 
   const ctaHref = String(body.ctaHref ?? "").trim();
+  trace.stage = "render";
   const check = checkCampaignAgreement(slots, campaign);
   const page = renderLanding(slots, {
     brandName,
@@ -275,6 +285,7 @@ async function handlePost(request: Request) {
   const leaked = visibleSlotLabels(page.html);
   if (leaked.length) check.violations.push(`اسم_خانة_ظاهر: ${leaked.join(" · ")}`);
 
+  trace.stage = "persist";
   const stored = await sb.from("landing_pages").insert({
     workspace_id: row.workspace_id,
     organization_id: row.organization_id,

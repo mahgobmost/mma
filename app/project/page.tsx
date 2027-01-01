@@ -402,7 +402,9 @@ function FieldEditor({ field, row, saving, onSave, projectId, sectionKey }: { fi
       {/* الزر كان مفعّل والضغط مابيعملش حاجة: `validateWrite` بترجّع الأسباب، والسبب كان بيروح لبانر
           فوق الصفحة — بعيد عن الزرار اللي اتضغط. دلوقتي الزر مقفول بسبب مكتوب جنبه. */}
       {(() => {
-        const problems = validateWrite({ tag, source: source || null, value });
+        // نفس شروط الخادم + درجة الثقة: `bb_write` بيرفض من غيرها، والزر كان بيسيب الضغط يوصل لرفض
+        // بعيد عن الحقل. السبب هنا، والزر مقفول بيه.
+        const problems = [...validateWrite({ tag, source: source || null, value }), ...(confidence ? [] : ["اختار درجة الثقة — الحقل مابيتحفظش من غيرها."])];
         return (
           <div style={{ display: "grid", gap: 6 }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
