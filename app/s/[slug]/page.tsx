@@ -130,8 +130,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
-  const firstGroup = groups[0] ?? null;
-  const viewAllHref = firstGroup ? storePath(slug, `collection/${encodeURIComponent(firstGroup)}`) : storePath(slug);
+  // «شوف الكل» بيروح للكتالوج الكامل. كان بيرجّع للرئيسية لما مفيش مجموعة — يعني زرار بيقول «شوف
+  // الكل» ومش بيعرض كل حاجة. الصفحة نفسها بتحمل المجموعات كفلتر.
+  const viewAllHref = storePath(slug, "products");
 
   // The editorial block: one wide picture with one line on it. The merchant writes it in
   // options.editorial {image, title, line}; without an image, the shop's own second product photo
@@ -236,7 +237,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </section>
         ) : null}
 
-        <Shelf currency={shopCurrencyCode} id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel={firstGroup ? `شوف كل ${firstGroup}` : "شوف الكل"} />
+        <Shelf currency={shopCurrencyCode} id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
         {/* Only from delivered orders, and only when there are two of them to rank: the shelf used to be
             `rows.slice(4, 8)` — the fourth to eighth product in whatever order the read came back in —
             under a title that says people buy these most. */}

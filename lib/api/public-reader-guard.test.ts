@@ -41,6 +41,7 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "app/s/[slug]/cart/page.tsx": "store cart page; the slug decides the store",
   "app/s/[slug]/checkout/page.tsx": "store checkout page; the slug decides the store",
   "app/s/[slug]/collection/[name]/page.tsx": "store collection page; the slug decides the store",
+  "app/s/[slug]/products/page.tsx": "store catalogue page; the slug decides the store",
   "app/s/[slug]/orders/page.tsx": "store order lookup; the slug decides the store",
   "app/s/[slug]/p/[id]/page.tsx": "store product page; the slug decides the store",
   "app/s/[slug]/pages/[key]/page.tsx": "store content page; the slug decides the store",
