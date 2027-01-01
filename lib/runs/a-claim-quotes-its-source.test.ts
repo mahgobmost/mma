@@ -18,8 +18,9 @@ describe("الادعاء بيمشي مع مصدره", () => {
   });
 
   it("والادعاء اللي الحقل بيدعمه بيفضل FACT بمصدره", () => {
-    const claim = honestClaim({ text: "البراند اسمه XT Stores", tag: "FACT", source: "company.brand_name" }, brain);
-    expect(claim).toEqual({ text: "البراند اسمه XT Stores", tag: "FACT", source: "company.brand_name" });
+    const claim = honestClaim({ text: "البراند اسمه XT Stores", tag: "FACT", source: "company.brand_name", confidence: 100 }, brain);
+    // الوسم والمصدر زي ما هما، والثقة بتنزل لـ٩٥: الحقل بيدعم الجملة، ومفيش دليل بيدي ١٠٠٪.
+    expect(claim).toMatchObject({ text: "البراند اسمه XT Stores", tag: "FACT", source: "company.brand_name", confidence: 95 });
   });
 
   it("والقيمة اللي اتكتبت بصيغة تانية بتتطابق بالكلمات", () => {
@@ -27,8 +28,9 @@ describe("الادعاء بيمشي مع مصدره", () => {
   });
 
   it("والمصدر اللي مش حقل (مرحلة، كوبي صفحة) مابيتلمسش", () => {
-    const claim = { text: "الحضور ١٢ ألف", tag: "FACT", source: "المرحلة 8" };
-    expect(honestClaim(claim, brain)).toEqual(claim);
+    const claim = { text: "الحضور ١٢ ألف", tag: "FACT", source: "المرحلة 8", confidence: 100 };
+    // مصدره مش حقل براند برين، فمفيش تطابق نسأل عنه — بس ١٠٠٪ من غير حقل بيتهبط لـ٩٠.
+    expect(honestClaim(claim, brain)).toMatchObject({ tag: "FACT", source: "المرحلة 8", confidence: 90 });
   });
 
   it("والقائمة كلها بتتمشى مرة واحدة", () => {
@@ -40,6 +42,11 @@ describe("الادعاء بيمشي مع مصدره", () => {
       [{ field: "company.brand_name", value: "XT Stores" }],
     );
     expect(out.map((claim) => claim.tag)).toEqual(["MISSING", "FACT"]);
+  });
+
+  it("والادعاء بلا مصدر سقفه ٤٠٪، والغياب مفيش له ثقة", () => {
+    expect(honestClaim({ text: "السوق بينمو", tag: "FACT", confidence: 100 }, brain)).toMatchObject({ tag: "INFERENCE", confidence: 40 });
+    expect(honestClaim({ text: "بيانات السوق غير متوفرة", tag: "FACT", confidence: 100, source: "company.brand_name" }, brain)).toMatchObject({ tag: "MISSING", confidence: null });
   });
 
   it("واسم الحقل بيتلقط جوه نص المصدر", () => {

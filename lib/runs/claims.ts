@@ -36,19 +36,30 @@ const holds = (claim: string, value: string): boolean => {
   return words.length > 0 && words.every((word) => said.includes(word));
 };
 
+/** الثقة اللي بيقراها التاجر، محسوبة من الدليل اللي معاه — مش رقم الموديل زي ما هو. */
+const confidenceOf = (claim: Claim, cap: number): number | null => {
+  const asked = typeof claim.confidence === "number" ? claim.confidence : typeof claim.confidence === "string" ? Number(claim.confidence) : NaN;
+  if (!Number.isFinite(asked)) return cap === 0 ? null : Math.min(cap, 50);
+  if (cap === 0) return null;
+  return Math.max(0, Math.min(cap, Math.round(asked)));
+};
+
 export function honestClaim(claim: Claim, brain: Map<string, string>): Claim {
   const text = typeof claim.text === "string" ? claim.text : "";
   const tag = typeof claim.tag === "string" ? claim.tag : null;
   const source = typeof claim.source === "string" ? claim.source.trim() : "";
-  // كلام عن الغياب مش حقيقة من حقل، مهما كان مصدره.
-  if (saysItIsMissing(text)) return { ...claim, tag: "MISSING" };
-  if (!source) return claim;
+  // كلام عن الغياب مش حقيقة من حقل، مهما كان مصدره — ومفيش دليل يتّثق فيه، فمفيش رقم ثقة.
+  if (saysItIsMissing(text)) return { ...claim, tag: "MISSING", confidence: null };
+  if (!source) {
+    // ادعاء بلا مصدر: استنتاج، وسقفه ٤٠٪ مهما قال الموديل. ١٠٠٪ على كلام من غير دليل هي الكذبة نفسها.
+    return { ...claim, tag: tag === "FACT" || tag === null ? "INFERENCE" : tag, confidence: confidenceOf(claim, 40) };
+  }
   const field = fieldInSource(source, brain.keys());
-  if (!field) return claim;
+  if (!field) return { ...claim, confidence: confidenceOf(claim, 90) };
   const value = brain.get(field) ?? "";
-  if (holds(text, value)) return claim;
+  if (holds(text, value)) return { ...claim, confidence: confidenceOf(claim, 95) };
   // المصدر مش حامل الكلام: يتشال، والوسم يبقى استنتاج بدل ما يدّعي دليل.
-  return { ...claim, source: null, tag: tag === "FACT" || tag === null ? "INFERENCE" : tag };
+  return { ...claim, source: null, tag: tag === "FACT" || tag === null ? "INFERENCE" : tag, confidence: confidenceOf(claim, 40) };
 }
 
 /** كل ادعاءات المخرج بعد المراجعة، والحقول اللي البراند برين بيملكها. */

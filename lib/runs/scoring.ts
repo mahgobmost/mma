@@ -83,5 +83,12 @@ export function stageScore(percent: number | null | undefined, output?: Scorable
   if (typeof percent !== "number" || !Number.isFinite(percent)) return null;
   // الدرجة على وجود محتوى فعلي: مخرج فاضي أو «مفيش بيانات» مايتحسبش نجاح مهما قال المحكّم.
   if (output !== undefined && !hasRealContent(output)) return null;
-  return Math.min(10, Math.max(0, Math.round((percent / 10) * 10) / 10));
+  const raw = Math.min(10, Math.max(0, Math.round((percent / 10) * 10) / 10));
+  if (output === undefined || output === null) return raw;
+  // مخرج بيقول إنه محتاج مدخلات ناقصة، أو مخرج من غير ولا ادعاء، ماياخدش درجة عالية: «هبني التلات
+  // خيارات» من غير ما يسمّيهم شغل وصفي، والدرجة العالية عليه بتدّي إحساس كاذب بالجودة.
+  const facts = Array.isArray(output.facts) ? output.facts.length : Array.isArray(output.claims) ? output.claims.length : 0;
+  const admitted = Array.isArray(output.missing_information) ? output.missing_information.length : 0;
+  if (admitted > 0 || facts === 0) return Math.min(raw, 5);
+  return raw;
 }

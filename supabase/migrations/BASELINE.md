@@ -17,7 +17,12 @@
 ## البديل
 
 `0199_baseline_reconstructed.sql` — `pg_dump --schema-only` كامل، **مُعاد بناؤه مش تاريخ أصلي**، ومأخوذ بعد
-كل المايغريشنات. في أوله حماية `do $baseline_guard$` بتفحص `to_regclass('public.workspaces')` وبترمي
+كل المايغريشنات (md5 `1c9d569e8cb04fc82265eae78c14a134`، 517,710 بايت). اتبنى منه قاعدة فاضية من الأول
+للآخر: 1,495 كائن من غير خطأ، والـdiff بالاسم مع الحي رجع فاضي (95 جدول، 375 index، 202 سياسة RLS، 95 دالة،
+102 صلاحية جدول، 479 constraint، 85 trigger، 3 views، وproacl).
+
+**شرط تشغيل:** على مشروع Supabase حقيقي لازم الـextensions دي تكون مفعّلة قبل الملف: `pgcrypto`,
+`uuid-ossp`, `pg_cron`, `supabase_vault`. في أوله حماية `do $baseline_guard$` بتفحص `to_regclass('public.workspaces')` وبترمي
 exception لو الجداول موجودة — يعني **مستحيل يتنفذ على قاعدة فيها الجداول**، ومفيش DDL بيتنفذ قبل ما يقف.
 اتجرب على الحي: وقف عند سطر ٣٢، exit 3، عدد الجداول ٩٥ قبل وبعد.
 

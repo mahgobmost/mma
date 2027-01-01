@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 describe("الرد اللي مش JSON بيقول اللي رجع", () => {
   it("المخرج بياخد أول ٢٠٠ حرف", () => {
     const source = read("lib/runs/execute.ts");
-    expect(source).toContain('reason: "unparseable", error: `unparseable: بعد محاولتين');
+    expect(source).toContain('reason: "unparseable", error: `unparseable: بعد ٣ محاولات');
     expect(source).toContain("slice(0, 200)");
   });
 
@@ -22,6 +22,12 @@ describe("الرد اللي مش JSON بيقول اللي رجع", () => {
 
   it("ومن غير تفاصيل بترجع الجملة العامة", () => {
     expect(rejectionReason("unparseable")).toBe("الموديل رجّع نص مش JSON، فالمرحلة ما اتحفظتش.");
+  });
+
+  it("وفيه محاولة تالتة بالحد الأدنى قبل ما يستسلم", () => {
+    const source = read("lib/runs/execute.ts");
+    expect(source).toContain("round: 3");
+    expect(source).toContain('"summary": "<ملخص المخرج>"');
   });
 
   it("وفيه إعادة بمحاولة واحدة بتعليمة صيغة", () => {

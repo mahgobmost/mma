@@ -31,6 +31,12 @@ begin
 end
 $baseline_guard$;
 
+--
+-- ملاحظة: سطور ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin معطّلة (13 سطر).
+-- السبب: بتتطبق بدور postgres اللي مش مالك الـdefault ACL بتاع supabase_admin،
+-- فبترمي: permission denied to change default privileges.
+-- مش محتاجينها في البناء: الافتراضيات بتتظبط تلقائيًا لما الكائنات تتكريت بدور postgres.
+--
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists "uuid-ossp" with schema extensions;
 create extension if not exists pg_cron;
@@ -15371,10 +15377,14 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT,USAGE O
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO anon;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO anon;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO authenticated;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
 
 
 --
@@ -15389,10 +15399,14 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIO
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO service_role;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO authenticated;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON FUNCTIONS TO service_role;
 
 
 --
@@ -15409,10 +15423,14 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES 
 -- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO postgres;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO anon;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO postgres;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO anon;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
+-- [baseline] معطّل: postgres مش مالك الـdefault ACL بتاع supabase_admin، والسطر ده بيرمي permission denied
+-- ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO service_role;
 
 
 

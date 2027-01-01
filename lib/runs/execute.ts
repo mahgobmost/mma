@@ -1110,11 +1110,33 @@ export async function executeStage(
     }
   }
 
+  // محاولة أخيرة بالحد الأدنى: موديل رجّع نثر مرتين مش هيرجع الكائن الكامل تالت مرة، بس ممكن يرجّع كائن
+  // صغير. الطلب بيقلّص العقد لأصغر حاجة مفيدة بدل ما يعيد نفس اللي فشل.
   if (parsed === null) {
-    // «المخرج مش JSON» مش تشخيص: بعد محاولتين، اللي بيفيد إننا نشوف الموديل رجّع إيه. أول ٢٠٠ حرف
+    const minimal = [
+      "المخرج السابق مش JSON. رجّع كائن JSON واحد صغير وبس، من غير أي كلام قبله أو بعده:",
+      '{"summary": "<ملخص المخرج>", "facts": [{"text": "<ادعاء>", "tag": "FACT|INFERENCE|ASSUMPTION|MISSING", "source": "<من فين>", "confidence": 0}]}',
+      "ممنوع أسوار وممنوع شرح. لو المعلومة مش موجودة اكتبها في summary وحط facts فاضية.",
+    ].join("\n");
+    const lastStart = Date.now();
+    try {
+      const third = await deps.provider.generate({ system: minimal, prompt: buildUserPrompt(input), maxTokens: Math.min(STAGE_MAX_TOKENS, 2000) }, permit.permit);
+      tokensIn += third.tokensIn;
+      tokensOut += third.tokensOut;
+      calls.push({ kind: "repair", round: 3, model: third.provider ?? null, promptTokens: tokenOrNull(third.tokensIn), completionTokens: tokenOrNull(third.tokensOut), durationMs: Date.now() - lastStart, outcome: "ok", errorText: null });
+      text = third.text;
+      parsed = withLoadedSkills(extractJson(third.text) ?? lenientJson(third.text.slice(third.text.indexOf("{"), third.text.lastIndexOf("}") + 1)), input);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      calls.push({ kind: "repair", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - lastStart, outcome: "http_error", errorText: message.slice(0, 500) });
+    }
+  }
+
+  if (parsed === null) {
+    // «المخرج مش JSON» مش تشخيص: بعد تلات محاولات، اللي بيفيد إننا نشوف الموديل رجّع إيه. أول ٢٠٠ حرف
     // من الرد بيمشي مع الرسالة، و`stage-labels` بتعرضها للمستخدم بدل الجملة العامة.
     const head = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-    return { status: "failed", reason: "unparseable", error: `unparseable: بعد محاولتين، أول ٢٠٠ حرف من رد الموديل: «${head}»`, tokensIn, tokensOut, calls };
+    return { status: "failed", reason: "unparseable", error: `unparseable: بعد ٣ محاولات، أول ٢٠٠ حرف من رد الموديل: «${head}»`, tokensIn, tokensOut, calls };
   }
   if (errors.length > 0) {
     return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut, calls };

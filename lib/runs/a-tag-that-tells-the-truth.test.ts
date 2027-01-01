@@ -49,7 +49,9 @@ describe("الدرجة على وجود محتوى فعلي", () => {
 
   it("المخرج اللي فيه شغل بياخد درجته", () => {
     expect(stageScore(80, { summary: "بناء خيارات التموضع", facts: ["ثلاثة خيارات"] })).toBe(8);
-    expect(stageScore(65, { summary: "تحليل الجمهور", facts: [] })).toBe(6.5);
+    // مخرج من غير ولا ادعاء: سقفه ٥ مهما قال المحكّم — «هبني التلات خيارات» من غير ما يسمّيهم شغل وصفي.
+    expect(stageScore(65, { summary: "تحليل الجمهور", facts: [] })).toBe(5);
+    expect(stageScore(90, { summary: "تموضع", facts: ["خيار أول"], missing_information: ["البلد"] })).toBe(5);
   });
 
   it("والقص عند الحدين زي ما كان", () => {
