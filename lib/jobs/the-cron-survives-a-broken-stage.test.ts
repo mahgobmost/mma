@@ -25,9 +25,10 @@ describe("الكرون بيكمّل لو مرحلة فشلت", () => {
     expect(worker).toContain("last=${");
   });
 
-  it("الطابور بيصحى كل دقيقة", () => {
+  it("الطابور بيصحى بالجدول المثبت إنه بينفّذ (٥ دقايق)", () => {
     expect(worker).toContain("async scheduled(");
     const wrangler = readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8");
-    expect(wrangler).toContain('"* * * * *"');
+    // كل دقيقة اتجرّب واتشال: مفيش دليل إنه بيتنفّذ، و«سريع ومش شغّال» أسوأ من «بطيء وشغّال».
+    expect(wrangler).toContain('"*/5 * * * *"');
   });
 });

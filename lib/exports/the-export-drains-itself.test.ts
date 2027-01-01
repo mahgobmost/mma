@@ -47,10 +47,11 @@ describe("التصدير بيكمّل لحد آخر صف", () => {
     expect(handler.indexOf("requeue: true")).toBeLessThan(handler.length);
   });
 
-  it("الكرون بيصحّي الطابور كل دقيقة، مش كل ٥", () => {
+  it("الكرون بيصحّي الطابور بالجدول اللي بيتنفّذ فعلًا", () => {
+    // كل دقيقة اتجرّب على الحي: ولا مهمة بدأت. الجدول رجع ٥ دقايق، والسقف بقى على الدورة نفسها
+    // (عدد النداءات) — يعني ١٠٠ ألف بتخلص على دورات متتابعة، مش في نداء واحد.
     const wrangler = read("wrangler.jsonc");
     const crons = /"crons":\s*\[([^\]]*)\]/.exec(wrangler)?.[1] ?? "";
-    expect(crons).toContain('"* * * * *"');
-    expect(crons).not.toContain('"*/5 * * * *"');
+    expect(crons).toContain('"*/5 * * * *"');
   });
 });
