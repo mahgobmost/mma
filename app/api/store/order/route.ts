@@ -17,6 +17,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
+import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
@@ -104,7 +105,10 @@ export async function POST(request: Request) {
   // charged as zero, so an order to a governorate nobody priced went through with free shipping.
   const rateForPlace = rates[governorate];
   if (rateForPlace === undefined || rateForPlace === null || !Number.isFinite(Number(rateForPlace))) {
-    return fail(422, "no_rate", `مش بنوصّل لـ${governorate} دلوقتي — كلّمنا ونجهّزلك الشحن.`);
+    // «مش بنوصّل» و«لسه محددتش سعر» حاجتين مختلفتين: العميل بيفهم الأولى إن المتجر بيقفل بلده، والتاجر
+    // بيفتكر إنه قفل محافظة وهو ما لمسش حاجة.
+    const refusal = rateRefusal(governorate, rates);
+    return fail(422, refusal.code, refusal.message);
   }
 
   // The options this product is sold in. Only the live ones count: an option the shop stopped selling

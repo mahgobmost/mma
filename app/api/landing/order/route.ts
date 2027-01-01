@@ -5,6 +5,7 @@
 // page itself lists and the delivery rate the merchant set for that governorate. A number the server
 // cannot derive is refused with a reason — an order is never stored with an invented total.
 import { NextResponse } from "next/server";
+import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { liveRatesWithSource } from "@/lib/orders/shipping";
 import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
@@ -113,10 +114,8 @@ export async function POST(request: Request) {
   const pageCopy = (row?.body?.options?.shipping ?? null) as Record<string, number> | null;
   const rate = recordedRate(liveRatesForShop.rates, governorate);
   if (!rate.recorded || rate.price === null) {
-    return NextResponse.json(
-      { ok: false, code: "no_rate", message: `مش بنوصّل لـ${governorate} دلوقتي — كلّمنا ونجهّزلك الشحن.` },
-      { status: 422 },
-    );
+    const refusal = rateRefusal(governorate, liveRatesForShop.rates as Record<string, number | null>);
+    return NextResponse.json({ ok: false, code: refusal.code, message: refusal.message }, { status: 422 });
   }
   // The rate as a number, held in its own const: the narrowing above does not follow the value into the
   // callbacks below, and a `number | null` used in arithmetic is a compile error waiting to happen.
