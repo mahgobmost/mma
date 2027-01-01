@@ -33,7 +33,8 @@ import {
 } from "@/lib/orders/parity";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { useTeamRole } from "@/lib/auth/role";
-import { chosenWorkspace } from "@/lib/workspaces/active";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { supabase } from "@/lib/supabase";
 
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_PAGE_NOTE = false;
@@ -108,7 +109,16 @@ function OrdersDesk() {
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   // الدور: مشاهد بيشوف الأزرار ويدوسها، والسيرفر بيرفض الكتابة بصفر صفوف. الشاشة تسأل نفس السؤال قبل الرسم.
-  const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(chosenWorkspace());
+  // نفس المساحة اللي الشاشة بتقرا بيها — مش الكوكي على طول: الكوكي ممكن تكون فاضية، وساعتها الشاشة
+  // كانت بتقول «مفيش عضوية على المتجر ده» لصاحب المتجر وهو مالكه.
+  const [roleWorkspace, setRoleWorkspace] = useState<string | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const { id } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      setRoleWorkspace(id);
+    })();
+  }, []);
+  const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(roleWorkspace);
   // What came back per order on this page. The desk saw «تم الدفع» on a row whose money had returned:
   // the payment column answers «what was collected», and the refund is a different fact that has to be
   // said on the row, not only inside the order.

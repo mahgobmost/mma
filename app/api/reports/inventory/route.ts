@@ -316,6 +316,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    // نفس شكل باقي التقارير: الأرقام دي لمين، ومنين جت المساحة (مطلوبة ولا افتراضية).
+    workspace: { id: workspaceId, source: resolved.source },
     from: dayKey(from),
     to: dayKey(toRaw),
     capped,

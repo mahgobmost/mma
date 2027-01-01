@@ -15,6 +15,8 @@ import { SLOTS } from "@/lib/landing/render";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "@/components/ui/kit";
 import { ProjectPicker } from "@/components/project-picker";
 import { humanError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { projectInMyShop } from "@/lib/projects/in-my-shop";
 
 const SLOT_LABEL = new Map(SLOTS.map((s) => [s.key, s.label]));
 
@@ -43,6 +45,12 @@ function Landing() {
   const load = useCallback(async () => {
     // No id is the rail opening the screen, not a mistake: the picker below is the way in.
     if (!projectId) return;
+    // المشروع اللي في اللينك لازم يكون مشروع المساحة المفتوحة. `?id=` جاي من الريكوست، ومشروع مساحة
+    // تانية كان بيتعرض بصفحاته ومخرجاته والتاجر فاكر إنه بيبني لمنتجه.
+    const sb = supabase();
+    const mine = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    const check = await projectInMyShop(sb as unknown as Parameters<typeof projectInMyShop>[0], projectId, mine.id);
+    if (!check.ok) { setError(check.message); setRow(null); return; }
     const { data, error: readError } = await supabase()
       .from("landing_pages")
       .select("id,campaign_promise,headline,subheadline,body,promise_match,violations,conflicts,created_at")

@@ -268,7 +268,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    workspace: { id: workspace.id, source: asked ? "requested" : "default" },
+    workspace: { id: workspace.id, source: resolved.source },
     from: dayKey(from),
     to: dayKey(toRaw),
     capped,

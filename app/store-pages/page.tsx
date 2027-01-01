@@ -17,6 +17,7 @@ import {
   type StorePageSection,
 } from "@/lib/store/page-sections";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Body = {
   slug?: string;
@@ -54,9 +55,13 @@ export default function StorePagesScreen() {
   useEffect(() => {
     void (async () => {
       // The live page is the one with a slug: editing a draft would write words nobody sees.
+      // الصفحة الحيّة بتتقرا من مساحة المتجر المختار. القراية كانت بلا فلتر، فحساب في متجرين كان بيحرّر
+      // صفحات متجر تاني وهو شايف اسم متجره.
+      const mine = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
       const read = await supabase()
         .from("landing_pages")
         .select("id,headline,body")
+        .eq("workspace_id", mine.id ?? "00000000-0000-0000-0000-000000000000")
         .order("created_at", { ascending: false })
         .limit(60);
       if (read.error) {

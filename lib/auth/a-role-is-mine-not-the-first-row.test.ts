@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { roleFromRead } from "./role";
 
 const root = process.cwd();
 
@@ -50,5 +51,32 @@ describe("الدور بيتقرا لصاحبه مش لأول صف", () => {
     expect(switcher).not.toContain("listWorkspaces(");
     const active = readFileSync(join(root, "lib/workspaces/active.ts"), "utf8");
     expect(active).toContain('.from("memberships").select("workspace_id,role").eq("user_id", userId)');
+  });
+});
+
+describe("الدور بيتقرا على المساحة المفتوحة", () => {
+  it("القراية مفلترة بثلاثة: المستخدم، المساحة، والعضوية اللي لسه قايمة", () => {
+    const role = readFileSync(join(root, "lib/auth/role.ts"), "utf8");
+    expect(role).toContain('.eq("workspace_id", workspaceId)');
+    expect(role).toContain('.eq("user_id", uid)');
+    expect(role).toContain('.is("deleted_at", null)');
+  });
+
+  it("/orders بياخد المساحة من نفس دالة الشاشات مش من الكوكي على طول", () => {
+    const orders = readFileSync(join(root, "app/orders/page.tsx"), "utf8");
+    expect(orders).toContain("activeWorkspaceId(");
+    expect(orders).not.toContain("useTeamRole(chosenWorkspace())");
+  });
+
+  it("مالك على مساحة ومشاهد على التانية: الرسالتين مختلفتين", () => {
+    // الحالة الأولى: صف بالدور.
+    const owner = roleFromRead([{ role: "owner" }], null);
+    expect(owner.role).toBe("owner");
+    expect(owner.status).toBe("ready");
+    // الحالة التانية: مفيش صف خالص على المساحة دي — رسالة تانية خالص.
+    const none = roleFromRead([], null);
+    expect(none.status).toBe("no_rows");
+    expect(none.message).toContain("مفيش عضوية");
+    expect(none.message).not.toContain("مشاهد");
   });
 });

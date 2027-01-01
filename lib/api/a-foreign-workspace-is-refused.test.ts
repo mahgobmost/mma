@@ -55,6 +55,18 @@ describe("تقرير على مساحة مش بتاعتك بيترفض", () => {
     });
   }
 
+  for (const file of [
+    "app/api/reports/sales/route.ts",
+    "app/api/reports/reconciliation/route.ts",
+    "app/api/reports/inventory/route.ts",
+  ]) {
+    it(`${file}: الرد بيقول الأرقام دي لمين`, () => {
+      const source = readFileSync(join(root, file), "utf8");
+      // نفس الشكل في التلاتة: id + source. بدونه مفيش طريقة تعرف أرقام ده لمين.
+      expect(source).toMatch(/workspace: \{ id: \w+(?:\.id)?, source: (?:workspaceSource|resolved\.source) \}/);
+    });
+  }
+
   it("/bi مابياخدش مساحة من الريكوست خالص", () => {
     const bi = readFileSync(join(root, "app/bi/page.tsx"), "utf8");
     expect(bi).not.toContain('searchParams.get("workspace")');

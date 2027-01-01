@@ -12,8 +12,12 @@ type Reader = {
       order: (column: string, options: { ascending: boolean }) => {
         limit: (n: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
       };
+      eq?: (column: string, value: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+      in?: (column: string, values: string[]) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
     };
   };
+  /** The signed-in user, when the caller is a real client. Tests pass a bare reader and get the old read. */
+  auth?: { getUser?: () => PromiseLike<{ data?: { user?: { id?: string } | null } | null }> };
 };
 
 /** The workspace the person picked, as the cookie remembers it. Null on the server or before a pick. */
@@ -46,10 +50,11 @@ export function pickActive(rows: WorkspaceRow[] | null | undefined, chosen?: str
   const sorted = [...list].sort((a, b) => {
     const left = a.created_at ?? "";
     const right = b.created_at ?? "";
-    if (!left && !right) return 0;
+    if (!left && !right) return String(a.id).localeCompare(String(b.id));
     if (!left) return 1; // a row with no date sorts last, not first
     if (!right) return -1;
-    return left.localeCompare(right);
+    // ترتيب ثابت: التاريخ وبعده المعرّف. «أول صف» بلا ترتيب هو اللي بيدّي إجابة مختلفة في كل نداء.
+    return left === right ? String(a.id).localeCompare(String(b.id)) : left.localeCompare(right);
   });
   return sorted[0]?.id ?? null;
 }
@@ -116,9 +121,34 @@ export async function listMyWorkspaces(
   return { rows, error: null };
 }
 
-/** The same question asked of the database, in one place, so every screen answers it identically. */
+/**
+ * The same question asked of the database, in one place, so every screen answers it identically.
+ *
+ * The membership is the source, not the `workspaces` table. The rows a policy returns for that table are
+ * not the rows a person belongs to: a merchant whose shop was hidden from that read had her choice in the
+ * cookie dropped, and every screen quietly answered with the oldest shop she could see — a project of
+ * another shop on /projects, another shop's campaign on /campaign, while the picker said her own. One
+ * function, so the screens cannot disagree about which shop they are showing.
+ */
 export async function activeWorkspaceId(sb: Reader): Promise<{ id: string | null; error: string | null; count: number }> {
+  const chosen = chosenWorkspace();
+  const uid = await Promise.resolve(sb.auth?.getUser?.() ?? null)
+    .then((out) => out?.data?.user?.id ?? "")
+    .catch(() => "");
+  if (uid && sb.from("memberships").select("workspace_id,role") && typeof (sb.from("memberships").select("workspace_id,role") as { eq?: unknown }).eq === "function") {
+    const mine = await listMyWorkspaces(sb as unknown as MembershipReader, uid);
+    if (!mine.error && mine.rows.length) {
+      const ids = mine.rows.map((row) => row.id);
+      // The pick wins whenever it is really one of hers; otherwise the oldest of hers, from the same read
+      // that names them, so the answer does not depend on a second table's policy.
+      const picked = chosen && ids.includes(chosen) ? chosen : null;
+      if (picked) return { id: picked, error: null, count: ids.length };
+      const { rows, error } = await listWorkspaces(sb);
+      const ordered = rows.map((row) => String(row.id ?? "")).filter((id) => ids.includes(id));
+      return { id: ordered[0] ?? ids[0] ?? null, error, count: ids.length };
+    }
+  }
   const { rows, error } = await listWorkspaces(sb);
   if (error) return { id: null, error, count: 0 };
-  return { id: pickActive(rows, chosenWorkspace()), error: null, count: rows.length };
+  return { id: pickActive(rows, chosen), error: null, count: rows.length };
 }

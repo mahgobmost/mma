@@ -111,7 +111,15 @@ export function useTeamRole(workspaceId: string | null | undefined): {
       // the same workspace (the one signup wrote, and the one creating a store wrote). `maybeSingle()` turns
       // that into an error, the error turns into «viewer», and an owner is locked out of her own catalogue
       // by a duplicate row she cannot see. The first row is the answer.
-      const read = await sb.from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", uid).limit(1);
+      // `deleted_at` كان ناقص: عضوية اتشالت كانت لسه بتدّي دورها. الفلتر التلاتي هو الحكم: المستخدم ده،
+      // على المساحة دي، وعضويته لسه قايمة.
+      const read = await sb
+        .from("memberships")
+        .select("role")
+        .eq("workspace_id", workspaceId)
+        .eq("user_id", uid)
+        .is("deleted_at", null)
+        .limit(1);
       apply(roleFromRead(read.data, read.error));
     };
     apply(checkingState());

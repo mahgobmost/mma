@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
+import { callerOf } from "../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,15 @@ export async function GET(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  const project = await sb.from("projects").select("product_name").eq("id", projectId).maybeSingle();
+  // المشروع لازم يكون في مساحة المتصل: `?projectId=` جاي من الريكوست، ومشروع مساحة تانية كان بيتقرا
+  // ببرينه ومخرجاته والرد يقول «الحملة» من غير ما يذكر لمين.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const project = await sb.from("projects").select("product_name,workspace_id").eq("id", projectId).maybeSingle();
+  const projectRow = project.data as { product_name?: string | null; workspace_id?: string | null } | null;
+  if (projectRow && !guard.caller.workspaceIds.includes(String(projectRow.workspace_id ?? ""))) {
+    return NextResponse.json({ ok: false, code: "project_not_in_shop", message: "المشروع ده مش في مساحة عمل تابعة لحسابك." }, { status: 403 });
+  }
 
   return NextResponse.json({
     ok: true,

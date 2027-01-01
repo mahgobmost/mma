@@ -67,7 +67,17 @@ function DecisionsPage() {
     if (!id) {
       // The project chosen last time wins over the newest one: the desk is working on that one.
       const remembered = readActiveProject();
-      const newest = await sb.from("projects").select("id").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      // أحدث مشروع كان بياخد أول صف من غير فلتر مساحة: حساب في متجرين بيبني سلّم قرارات من مشروع متجر
+      // تاني. المشروع بيتقري من المساحة المختارة، زي كل شاشة تانية.
+      const mine = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      const newest = await sb
+        .from("projects")
+        .select("id")
+        .eq("workspace_id", mine.id ?? "00000000-0000-0000-0000-000000000000")
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
       id = remembered || ((newest.data as { id?: string } | null)?.id ?? "");
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
