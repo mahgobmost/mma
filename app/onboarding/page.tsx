@@ -120,8 +120,16 @@ function OnboardingPage() {
     const [fields, plan, runs, outputs, count, defs] = await Promise.all([
       projectId ? sb.from("brand_brain_fields").select("field_key,value").eq("project_id", projectId).limit(500) : Promise.resolve({ data: [], error: null }),
       projectId ? sb.from("project_plans").select("status").eq("project_id", projectId).eq("status", "approved").limit(1) : Promise.resolve({ data: [], error: null }),
-      projectId ? sb.from("runs").select("id", { count: "exact", head: true }).eq("project_id", projectId) : Promise.resolve({ count: 0, error: null }),
-      sb.from("stage_outputs").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
+      // تشغيلة ناجحة، مش صف تشغيلة: تشغيلتين فشلتا عند أول وكيل كانوا بيقفلوا الخطوة «خلص» على شاشة
+      // مافيهاش مخرج واحد. و`status = done` هي الحالة اللي `/api/runs` بيكتبها بعد آخر مرحلة.
+      projectId
+        ? sb.from("runs").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "done")
+        : Promise.resolve({ count: 0, error: null }),
+      // مخرج فعلي للمشروع ده: `stage_outputs` بصف لكل مرحلة خلصت، مش `run_stages` (الصف بيتكتب قبل
+      // المرحلة، فوجوده مش دليل إن فيه مخرج).
+      projectId
+        ? sb.from("stage_outputs").select("id", { count: "exact", head: true }).eq("project_id", projectId)
+        : Promise.resolve({ count: 0, error: null }),
       sb.from("projects").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
       // Last in the list, last in the destructuring: the same read `/project` makes for its own counter.
       sb.from("brand_brain_field_defs").select("field_key", { count: "exact", head: true }),
@@ -162,7 +170,7 @@ function OnboardingPage() {
         key: "run",
         title: "شغّل المشروع",
         done: state.runs > 0,
-        detail: state.runs > 0 ? `${state.runs} تشغيلة` : "لسه ماتشغّلش",
+        detail: state.runs > 0 ? `${state.runs} تشغيلة كاملة` : "لسه ماتشغّلش لتشغيلة كاملة",
         href: `/plan${q}`,
       },
       {
