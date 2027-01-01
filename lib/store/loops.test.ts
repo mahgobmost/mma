@@ -52,6 +52,10 @@ const KNOWN_BULK: string[] = [
   // The run's brain read: six columns, and the ceiling is the field catalogue itself (96 rows) — not a
   // collection a merchant can grow. It cannot be narrowed without dropping a column a stage needs.
   "app/api/runs/route.ts",
+  // كشف شركة الشحن بيقرا أوردرات نافذة زمنية كاملة عشان يحسب عمولة كل أوردر على حدة. القراية متقسّمة
+  // صفحات (`range`) مش نداء واحد، لكن الأعمدة كلها محتاجة (الحالة والتحصيل والشحن والمحافظة) — تقليصها
+  // بيسقّط صف من الحساب. الحد هنا هو نافذة المستخدم، مش حجم الكتالوج.
+  "app/api/reports/carrier/route.ts",
 ];
 
 function bulkReaders(): string[] {
