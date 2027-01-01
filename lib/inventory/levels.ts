@@ -14,10 +14,20 @@ export type Level = { kind: "variant" | "product"; id: string | null; label: str
 export type Summary = {
   /** Which counter a sale moves. */
   movesFrom: "variants" | "product";
-  /** The number the screen prints, or null when the moving level is not counted at all. */
+  /** The full total, or null when at least one moving level is not counted. */
   total: number | null;
+  /**
+   * The pieces that *are* counted — the sum of the levels with a number.
+   *
+   * «قطع في المخزون» is the number the merchant walks the shelf with, and an option nobody counted does
+   * not make the four pieces beside it disappear: it makes the total partial, and the report says so
+   * separately. Printing `total` alone said «٠ قطعة» over a shelf holding four.
+   */
+  counted: number | null;
   /** Every level that moves is counted (a null anywhere means «not counted», not zero). */
   tracked: boolean;
+  /** Levels with no count: the hole the total is missing. */
+  uncounted: number;
   levels: Level[];
 };
 
@@ -26,16 +36,21 @@ export function stockLevels(product: { id: string; stock: number | null }, varia
     return {
       movesFrom: "product",
       total: product.stock,
+      counted: product.stock,
       tracked: product.stock !== null,
+      uncounted: product.stock === null ? 1 : 0,
       levels: [{ kind: "product", id: null, label: "المنتج", stock: product.stock }],
     };
   }
   const tracked = variants.every((variant) => variant.stock !== null);
+  const counted = variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
   return {
     movesFrom: "variants",
     // A sum with a hole in it is not a total: one uncounted option makes the whole number unknown.
-    total: tracked ? variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0) : null,
+    total: tracked ? counted : null,
+    counted,
     tracked,
+    uncounted: variants.filter((variant) => variant.stock === null).length,
     levels: variants.map((variant) => ({ kind: "variant" as const, id: variant.id, label: variant.label, stock: variant.stock })),
   };
 }

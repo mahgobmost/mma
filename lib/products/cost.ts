@@ -31,8 +31,10 @@ function asNumber(value: unknown): number | null {
 export async function costMap(sb: Reader, workspaceId: string): Promise<Map<string, number>> {
   const map = new Map<string, number>();
   if (!workspaceId) return map;
+  // بلا فلتر مساحة عن قصد: صف التكلفة اللي بيتكتب على خيار ممكن يكون `workspace_id` فيه مختلف أو فاضي،
+  // والفلتر كان بيشيله في السكوت (صفر صفوف من غير error) فالشاشة تقع على العمود القديم. الصفوف مفاتيحها
+  // `product_id`/`variant_id` وهي معرّفات فريدة على مستوى القاعدة، والـRLS هو اللي بيحدد المساحات المسموحة.
   let query = sb.from("product_costs").select("product_id,variant_id,cost");
-  if (typeof query.eq === "function") query = query.eq("workspace_id", workspaceId);
   if (typeof query.limit === "function") query = query.limit(5000);
   const read = await query;
   if (read.error) return map;

@@ -220,31 +220,44 @@ export async function GET(request: Request) {
   // التكلفة الحقيقية بقت في `product_costs`، والعمود القديم هو الاحتياطي لحد ما النقل يخلص. القراية
   // المزدوجة هنا مرة واحدة لكل المساحة، مش لكل صنف.
   const costs = await costMap(sb as never, workspaceId);
-  const shelf = new Map<string, { total: number | null; value: number | null; missingCost: boolean; threshold: number }>();
+  const shelf = new Map<
+    string,
+    { total: number | null; counted: number | null; uncounted: number; value: number | null; missingCost: boolean; threshold: number }
+  >();
   for (const product of products) {
     const options = optionsOf.get(product.id) ?? [];
-    const total = stockLevels({ id: product.id, stock: product.stock }, options).total;
+    const summary = stockLevels({ id: product.id, stock: product.stock }, options);
     let value: number | null = null;
     let missingCost = false;
-    if (total !== null) {
+    if (summary.counted !== null) {
       if (options.length) {
+        // القيمة بتتحسب على الوحدات اللي ليها رصيد: الخيار اللي محدش عدّه مالوش قطع تتسعّر، وبيتقال
+        // إنه ناقص عدّ بدل ما يتسعّر بصفر.
         value = 0;
         for (const option of options) {
+          if (option.stock === null) continue;
           const cost = costOf(costs, product, option);
           if (cost === null) {
             missingCost = true;
             value = null;
             break;
           }
-          value += (option.stock ?? 0) * Number(cost);
+          value += option.stock * Number(cost);
         }
       } else {
         const only = costOf(costs, product, null);
         if (only === null) missingCost = true;
-        else value = total * only;
+        else value = summary.counted * only;
       }
     }
-    shelf.set(product.id, { total, value, missingCost, threshold: product.low_stock_at ?? 0 });
+    shelf.set(product.id, {
+      total: summary.total,
+      counted: summary.counted,
+      uncounted: summary.uncounted,
+      value,
+      missingCost,
+      threshold: product.low_stock_at ?? 0,
+    });
   }
 
   const reasons = new Map<string, Reason>();
@@ -290,7 +303,12 @@ export async function GET(request: Request) {
   );
 
   const tracked = [...shelf.values()].filter((row) => row.total !== null);
-  const pieces = tracked.reduce((sum, row) => sum + (row.total ?? 0), 0);
+  // «قطع في المخزون» مجموع اللي اتعدّ فعلًا. المنتج اللي فيه خيار محدش عدّه بيضيف قطعه المعدودة،
+  // و«ناقص عدّ» بيتقال جنبه — بدل ما الرقم كله يبقى صفر أو يتقال إنه كامل.
+  const countedRows = [...shelf.values()].filter((row) => row.counted !== null);
+  const pieces = countedRows.reduce((sum, row) => sum + (row.counted ?? 0), 0);
+  const partial = [...shelf.values()].filter((row) => row.counted !== null && row.total === null).length;
+  const uncountedOptions = [...shelf.values()].reduce((sum, row) => sum + row.uncounted, 0);
   // The value is summed over the rows that have a cost, and the report says how much of the shelf it had
   // to leave out. A product with no cost counted as zero is a smaller total that reads as the catalogue.
   const stock = stockValue(tracked);
@@ -342,6 +360,9 @@ export async function GET(request: Request) {
       tracked: tracked.length,
       untracked: products.length - tracked.length,
       pieces,
+      // منتجات فيها خيار/رصيد محدش عدّه: قطعها المعدودة داخلة في `pieces`، والباقي مش معروف.
+      partial,
+      uncountedOptions,
       value,
       missingCost,
       // How much of the shelf the value covers, in pieces: the merchant can see whether the number is the

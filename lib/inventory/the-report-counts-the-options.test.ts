@@ -55,3 +55,28 @@ describe("الوحدة اللي اتحركت", () => {
     expect(line.slice(0, 400)).not.toContain("move.product_id ?? variant?.product_id");
   });
 });
+
+// «قطع في المخزون» مجموع اللي اتعدّ فعلًا: خيار محدش عدّه بيمنع الرقم الكامل، بس مش بيصفّر القطع اللي
+// جانبها. الرقم اللي كان بيطلع «٠» على رف فيه ٤ قطع هو نفس العيب ده.
+describe("القطع المعدودة", () => {
+  it("خيار برصيد ٤ وخيار من غير رصيد = ٤ معدودة، والناقص بيتقال", () => {
+    const summary = stockLevels({ id: "p3", stock: null }, [
+      { id: "v1", label: "أسود · M", stock: 4 },
+      { id: "v2", label: "أسود · L", stock: null },
+    ]);
+    expect(summary.counted).toBe(4);
+    expect(summary.total).toBeNull();
+    expect(summary.uncounted).toBe(1);
+  });
+
+  it("منتج من غير خيارات ورصيده ٧ = ٧ معدودة", () => {
+    const summary = stockLevels({ id: "p2", stock: 7 }, []);
+    expect(summary.counted).toBe(7);
+    expect(summary.uncounted).toBe(0);
+  });
+
+  it("والتقرير بيجمع المعدود مش الكامل", () => {
+    expect(route).toContain("countedRows.reduce((sum, row) => sum + (row.counted ?? 0), 0)");
+    expect(route).toContain("uncountedOptions");
+  });
+});

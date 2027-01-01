@@ -38,6 +38,11 @@ function OptionsView() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [capped, setCapped] = useState(false);
+  // التكلفة اللي التاجر بيكتبها دلوقتي، لكل خيار على حدة. مفتاحها id الخيار.
+  const [costDraft, setCostDraft] = useState<Record<string, string>>({});
+  const [savingCost, setSavingCost] = useState<string | null>(null);
+  const [costError, setCostError] = useState<{ id: string; message: string } | null>(null);
+  const [costSaved, setCostSaved] = useState<string | null>(null);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
@@ -97,6 +102,40 @@ function OptionsView() {
     void load();
   }, [load]);
 
+  // الحفظ بيروح لـ`/api/products/cost`، والصف بيتكتب بمفتاح الخيار وبس. فاضية = مش متتبَّعة، وبتتشال.
+  const saveCost = async (productId: string, optionId: string, label: string) => {
+    const draft = costDraft[optionId];
+    if (draft === undefined) return;
+    setSavingCost(optionId);
+    setCostError(null);
+    setCostSaved(null);
+    try {
+      const session = await supabase().auth.getSession();
+      const access = session.data.session?.access_token ?? "";
+      const response = await fetch("/api/products/cost", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${access}` },
+        body: JSON.stringify({ productId, variantId: optionId, cost: draft.trim() === "" ? null : draft }),
+      });
+      const answer = (await response.json()) as { ok?: boolean; message?: string; cost?: number | null };
+      if (!response.ok || answer.ok !== true) {
+        setCostError({ id: optionId, message: answer.message ?? "التكلفة ماتحفظتش — جرّب تاني." });
+        return;
+      }
+      setVariants((current) => current.map((option) => (option.id === optionId ? { ...option, cost: answer.cost ?? null } : option)));
+      setCostDraft((current) => {
+        const next = { ...current };
+        delete next[optionId];
+        return next;
+      });
+      setCostSaved(answer.cost === null || answer.cost === undefined ? `تكلفة «${label}» بقت مش متتبَّعة.` : `تكلفة «${label}» بقت ${money(answer.cost)}.`);
+    } catch {
+      setCostError({ id: optionId, message: "التكلفة ماتحفظتش — الشبكة قطعت. جرّب تاني." });
+    } finally {
+      setSavingCost(null);
+    }
+  };
+
   const groups = useMemo(() => {
     const byProduct = new Map<string, Variant[]>();
     for (const variant of variants) {
@@ -155,6 +194,7 @@ function OptionsView() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="قراية الاختيارات فشلت">{error}</Banner> : null}
+        {costSaved ? <Banner tone="success" title="التكلفة اتحفظت" onClose={() => setCostSaved(null)}>{costSaved}</Banner> : null}
         {capped ? <Banner sticky tone="warning" title="الشاشة مش كاملة">الكتالوج أكبر من اللي الشاشة بتقراه في مرة واحدة — الفلتر بيشتغل على اللي اتقرا بس.</Banner> : null}
 
         {state === "loading" ? (
@@ -208,7 +248,32 @@ function OptionsView() {
                             <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
                               {option.stock === null ? "غير متتبَّع" : option.stock === 0 ? <Badge tone="warning">خلص</Badge> : option.stock.toLocaleString("en-US")}
                             </td>
-                            <td style={{ padding: "8px 10px", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>{option.cost === null ? "مفيش" : money(option.cost)}</td>
+                            <td style={{ padding: "8px 10px", textAlign: "end" }}>
+                              <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end" }}>
+                                <input
+                                  className="field-input"
+                                  style={{ width: 92, textAlign: "end", fontVariantNumeric: "tabular-nums" }}
+                                  inputMode="decimal"
+                                  aria-label={`تكلفة ${option.label}`}
+                                  value={costDraft[option.id] ?? (option.cost === null ? "" : String(option.cost))}
+                                  placeholder="مش متتبَّعة"
+                                  onChange={(event) => setCostDraft((current) => ({ ...current, [option.id]: event.target.value }))}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") void saveCost(group.product.id, option.id, option.label);
+                                  }}
+                                />
+                                {costDraft[option.id] !== undefined ? (
+                                  <Button size="sm" kind="secondary" onClick={() => void saveCost(group.product.id, option.id, option.label)} disabled={savingCost === option.id}>
+                                    {savingCost === option.id ? "بنحفظ…" : "احفظ"}
+                                  </Button>
+                                ) : null}
+                              </div>
+                              {costError && costError.id === option.id ? (
+                                <div style={{ color: "var(--danger-text, #b42318)", fontSize: "var(--text-xs)", marginTop: 4 }} role="alert">
+                                  {costError.message}
+                                </div>
+                              ) : null}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

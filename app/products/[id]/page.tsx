@@ -65,6 +65,12 @@ function ProductPage() {
   const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removeNote, setRemoveNote] = useState<string | null>(null);
+  // تكلفة المنتج نفسه. مكانها `product_costs` بمفتاح المنتج وبس — مش عمود على الصف.
+  const [cost, setCost] = useState<number | null>(null);
+  const [costDraft, setCostDraft] = useState<string | null>(null);
+  const [savingCost, setSavingCost] = useState(false);
+  const [costError, setCostError] = useState<string | null>(null);
+  const [costSaved, setCostSaved] = useState<string | null>(null);
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -78,6 +84,12 @@ function ProductPage() {
     setRow((read.data ?? null) as Row | null);
     const options = await supabase().from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", id);
     setHasOptions((options.count ?? 0) > 0);
+    // تكلفة المنتج: صف بمفتاح المنتج وبس. صف الخيار بيخص الخيار، ومش بيتقري هنا.
+    const priced = await supabase().from("product_costs").select("cost").eq("product_id", id).is("variant_id", null).limit(1);
+    const row2 = ((priced.data ?? [])[0] ?? null) as { cost?: unknown } | null;
+    const value = row2 && row2.cost !== null && row2.cost !== undefined ? Number(row2.cost) : null;
+    setCost(value !== null && Number.isFinite(value) ? value : null);
+    setCostDraft(null);
     setState("ready");
   }, [id]);
 
@@ -136,6 +148,40 @@ function ProductPage() {
     }
   };
 
+  /**
+   * حفظ تكلفة المنتج.
+   *
+   * الصف بيتكتب بمفتاح المنتج وبس، وفاضية = مش متتبَّعة (الصف بيتشال). والرد لازم يقول الرقم اللي اتكتب
+   * فعلًا — «اتحفظ» فوق رقم قديم هو نفس الغلط اللي التقرير بيعمله.
+   */
+  const saveCost = async () => {
+    if (!row || costDraft === null) return;
+    setSavingCost(true);
+    setCostError(null);
+    setCostSaved(null);
+    try {
+      const session = await supabase().auth.getSession();
+      const access = session.data.session?.access_token ?? "";
+      const response = await fetch("/api/products/cost", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${access}` },
+        body: JSON.stringify({ productId: row.id, cost: costDraft.trim() === "" ? null : costDraft }),
+      });
+      const answer = (await response.json()) as { ok?: boolean; message?: string; cost?: number | null };
+      if (!response.ok || answer.ok !== true) {
+        setCostError(answer.message ?? "التكلفة ماتحفظتش — جرّب تاني.");
+        return;
+      }
+      setCost(answer.cost ?? null);
+      setCostDraft(null);
+      setCostSaved(answer.cost === null || answer.cost === undefined ? "تكلفة المنتج بقت مش متتبَّعة." : `تكلفة المنتج بقت ${egp(answer.cost, row.currency ?? "EGP")}.`);
+    } catch {
+      setCostError("التكلفة ماتحفظتش — الشبكة قطعت. جرّب تاني.");
+    } finally {
+      setSavingCost(false);
+    }
+  };
+
   const saved = (next: SavedProduct) => {
     // The route answers with the row it wrote; the page shows that, not what the form hoped for.
     setRow((current) => (current ? { ...current, ...{ name: next.name, price: next.price, sale_price: next.salePrice, displayed_price: next.displayedPrice, currency: next.currency, image_url: next.imageUrl, collection: next.collection, description: next.description, images: next.images, active: next.active, low_stock_at: next.lowStockAt } } : current));
@@ -191,6 +237,37 @@ function ProductPage() {
                 </div>
                 <div>الكمية: {row.stock === null ? "غير متتبَّع" : row.stock.toLocaleString("en-US")}</div>
                 <div>حد التنبيه: {row.low_stock_at === null ? "مفيش" : row.low_stock_at.toLocaleString("en-US")}</div>
+                <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <span>التكلفة:</span>
+                    <input
+                      className="field-input"
+                      style={{ width: 120, textAlign: "end", fontVariantNumeric: "tabular-nums" }}
+                      inputMode="decimal"
+                      aria-label="تكلفة المنتج"
+                      placeholder="مش متتبَّعة"
+                      value={costDraft ?? (cost === null ? "" : String(cost))}
+                      onChange={(event) => setCostDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") void saveCost();
+                      }}
+                    />
+                    {costDraft !== null ? (
+                      <Button size="sm" kind="secondary" onClick={() => void saveCost()} disabled={savingCost}>
+                        {savingCost ? "بنحفظ…" : "احفظ التكلفة"}
+                      </Button>
+                    ) : null}
+                  </div>
+                  {costError ? (
+                    <div role="alert" style={{ color: "var(--danger-text, #b42318)", fontSize: "var(--text-xs)" }}>{costError}</div>
+                  ) : null}
+                  {costSaved ? <div style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}>{costSaved}</div> : null}
+                  {hasOptions ? (
+                    <div style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}>
+                      المنتج ده بيتسعّر من خياراته — تكلفة كل خيار بتتكتب في «كل الخيارات». الرقم ده للمنتج نفسه.
+                    </div>
+                  ) : null}
+                </div>
                 <div>المجموعة: {row.collection || "مفيش"}</div>
               </div>
             </Card>

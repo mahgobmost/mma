@@ -22,6 +22,9 @@ type Totals = {
   tracked: number;
   untracked: number;
   pieces: number;
+  /** منتجات فيها خيار/رصيد محدش عدّه: قطعها المعدودة داخلة في `pieces`، والناقص مش معروف. */
+  partial?: number;
+  uncountedOptions?: number;
   value: number | null;
   /** Products with no cost, and the pieces they stand for: a merchant counts the shelf in units. */
   missingCost: number;
@@ -193,7 +196,16 @@ function ReportView() {
         {state === "ready" && report && totals ? (
           <>
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
-              <Card title="قطع في المخزون"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.pieces.toLocaleString("en-US")}</div></Card>
+              <Card title="قطع في المخزون">
+                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.pieces.toLocaleString("en-US")}</div>
+                {/* الرقم ده مجموع اللي اتعدّ. لو فيه خيار محدش عدّه، القطع المعدودة بتفضل ظاهرة والناقص
+                    بيتقال، بدل ما الرقم كله يبقى صفر أو يتقال إنه كامل. */}
+                {(totals.partial ?? 0) > 0 ? (
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--warning)", marginTop: 4 }} data-uncounted>
+                    {(totals.partial ?? 0).toLocaleString("en-US")} صنف فيه {(totals.uncountedOptions ?? 0).toLocaleString("en-US")} خيار مش متتبَّع — مش داخل في العدّ.
+                  </div>
+                ) : null}
+              </Card>
               <Card title="قيمة المخزون (بالتكلفة)">
                 <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.value === null ? NOT_RECORDED : money(totals.value)}</div>
                 {/* The value covers the pieces that have a cost. What it left out is said in pieces, not
