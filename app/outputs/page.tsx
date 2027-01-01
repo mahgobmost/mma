@@ -4,12 +4,16 @@
 // A landing page and a set of channel posts are built here from text the run produced. The
 // screen does not invent a value: an empty slot comes back as its question, and a post that
 // breaks a channel rule comes back with the reason. What the owner sees is what will ship.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
+import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { activeProjectId } from "@/lib/projects/active";
+import { RunOutputs } from "@/components/outputs/run-outputs";
 
 type LandingResult = {
   ok?: boolean;
@@ -100,6 +104,21 @@ function Outputs() {
   const [social, setSocial] = useState<SocialResult | null>(null);
   const [socialBusy, setSocialBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  // المشروع اللي الشاشة بتعرض مخرجاته — نفس المصدر اللي باقي الشاشات بتقرا منه، مش من الريكوست.
+  const [projectId, setProjectId] = useState("");
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const sb = supabase();
+      const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      if (!workspaceId) return;
+      const project = await activeProjectId(sb as unknown as Parameters<typeof activeProjectId>[0], workspaceId);
+      if (alive) setProjectId(project.id ?? "");
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Chrome refuses to navigate a tab to a data: URL, so the preview is a blob the browser
   // makes from the page we were just given. It is the same HTML, opened as a document.
@@ -186,6 +205,7 @@ function Outputs() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-5)", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", alignItems: "start", minWidth: 0 }}>
+          <RunOutputs projectId={projectId} />
           <Card title="صفحة الهبوط" description="السلات بس — الصفحة نفسها قالب في الريبو، والموديل ما بيكتبش HTML.">
             <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
               {/* مسار واحد لبناء صفحة — قرار المستخدم. الشاشة دي كانت بتطلب من التاجر يكتب الهيدلاين

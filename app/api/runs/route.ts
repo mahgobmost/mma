@@ -19,6 +19,7 @@ import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
+import { retryMessage } from "../../../lib/runs/retry-reason";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
@@ -331,6 +332,10 @@ export async function POST(request: Request) {
         body: output.summary ?? "",
         self_score: output.self_critique ?? null,
         next_action: output.next_agent ?? null,
+        // الحقلين دول كانوا بيتولّدوا وبيضيعوا: الشاشة اللي بتقرا المخرج بتعرض «التفكير» و«التوصيات»،
+        // والاستئناف بيرجّع التوصيات للمرحلة اللي بعدها بدل قايمة فاضية.
+        reasoning: typeof output.reasoning === "string" ? output.reasoning : null,
+        recommendations: output.recommendations ?? [],
         created_by: me.data.user.id,
       }, { onConflict: "run_stage_id" }).select("id").maybeSingle();
       // The stage's answer has to be stored before the stage is called done: a «done» stage with no output
@@ -370,7 +375,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const message = result.status === "failed" ? result.error : `المرحلة رجّعت نتيجة مش مقبولة (${result.reason}).`;
+    // الرفض بيقول الشرط اللي فشل، مش الكود بس: `invalid_output` مش رسالة.
+    const message = result.status === "failed" ? result.error : retryMessage(result.status === "needs_retry" ? result.errors : [], String(result.reason));
     await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
     failure = { agentKey, message };
     break;
