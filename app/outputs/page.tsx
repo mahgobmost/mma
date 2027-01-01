@@ -12,7 +12,7 @@ import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from 
 import { toArabicDigits } from "@/lib/text/digits";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
-import { activeProjectId } from "@/lib/projects/active";
+import { activeProjectId, writeActiveProject } from "@/lib/projects/active";
 import { RunOutputs } from "@/components/outputs/run-outputs";
 
 type LandingResult = {
@@ -104,11 +104,21 @@ function Outputs() {
   const [social, setSocial] = useState<SocialResult | null>(null);
   const [socialBusy, setSocialBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  // المشروع اللي الشاشة بتعرض مخرجاته — نفس المصدر اللي باقي الشاشات بتقرا منه، مش من الريكوست.
+  // المشروع اللي الشاشة بتعرض مخرجاته — نفس المصدر اللي باقي الشاشات بتقرا منه.
+  //
+  // بس مش على طول: زرار «افتح المخرجات» في شاشة الخطة بيمشي بـ`?id=…`، والشاشة كانت بتتجاهله وتقرا
+  // المشروع المحفوظ في الكوكي — فبتقول «مفيش تشغيلة على المشروع ده» وهو فيه تشغيلة، وبتعرض مشروع تاني
+  // خالص. اللي في اللينك هو الأصدق، وبيتكتب في الكوكي عشان باقي الشاشات تكمّل عليه.
   const [projectId, setProjectId] = useState("");
   useEffect(() => {
     let alive = true;
     void (async () => {
+      const asked = new URLSearchParams(window.location.search).get("id")?.trim() ?? "";
+      if (asked) {
+        writeActiveProject(asked);
+        if (alive) setProjectId(asked);
+        return;
+      }
       const sb = supabase();
       const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
       if (!workspaceId) return;
