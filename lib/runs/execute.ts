@@ -990,6 +990,8 @@ export async function executeStage(
   // stage was refused for skills_not_declared on every attempt while the load was known exactly.
   parsed = withLoadedSkills(parsed, input);
   let errors: string[] = [];
+  /** مين رفض الرد: الشكل، ولا الاختبار الذاتي، ولا قواعد المرحلة. */
+  let rejectedBy = "none";
   if (parsed === null) {
     errors = ["unparseable"];
     if (calls.length) {
@@ -1003,9 +1005,20 @@ export async function executeStage(
   else {
     const validation = validateOutput(parsed);
     const test = selfTest(parsed);
-    if (!validation.ok || !test.passed) errors = [...validation.errors, ...test.failures];
-    else
+    if (!validation.ok || !test.passed) {
+      errors = [...validation.errors, ...test.failures];
+      rejectedBy = validation.ok ? "selftest" : "validate";
+    } else {
       errors = stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+      rejectedBy = "stage_rules";
+    }
+    // **مين رفض الرد**، مش إن الرد اترفض. رسالة الفشل اللي بتوصف آخر محاولة إنقاذ خلّت ساعتين يضيعوا
+    // على موديل رد رد كامل من أول مرة: النداء الأول كان `ok` وردّه 5,561 حرف وفيه كل الحقول، والرفض
+    // كان من قاعدة مرحلة مش من الشكل — ومحدش شاف ده في السجل.
+    if (errors.length && calls.length) {
+      const last = calls[calls.length - 1];
+      if (last) last.errorText = `rejected: by=${rejectedBy} errors=${errors.slice(0, 8).join(" | ")}`;
+    }
   }
 
 
@@ -1039,9 +1052,14 @@ export async function executeStage(
       tokensOut += second.tokensOut;
       calls.push({ kind: "repair", round: 2, model: second.provider ?? null, promptTokens: tokenOrNull(second.tokensIn), completionTokens: tokenOrNull(second.tokensOut), durationMs: Date.now() - repairStart, outcome: "ok", errorText: null, ...rawOf(second.text) });
       text = second.text;
-      parsed = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(second.text), input);
+      // الرد المصلَّح اللي مش JSON **ماياخدش مكان** رد سليم: الكائن اللي قبل النداء التصحيحي هو أحسن
+      // حاجة عندنا، ورميه كان بيخلّي محاولة الإنقاذ الأخيرة (كائن صغير) هي اللي بترسم رسالة الفشل —
+      // فالمستخدم يقرا «حقل مطلوب ناقص (business_goal)» عن كائن مالهوش علاقة برد الموديل.
+      const beforeRepair = parsed;
+      const repaired = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(second.text), input);
+      parsed = repaired ?? beforeRepair;
       errors = [];
-      if (parsed === null) {
+      if (repaired === null) {
         errors = ["unparseable"];
         if (calls.length) {
           const last = calls[calls.length - 1];
@@ -1050,7 +1068,7 @@ export async function executeStage(
             // The repair call is where the unparseable answers actually came from; measuring only
             // the writer pointed at the wrong call.
             // The opening characters come with the numbers: a reading beats a second guess.
-            last.errorText = `unparseable(repair): finish_reason=${second.finishReason ?? "unknown"} raw_len=${second.text.length} prompt_len=${corrective.length + buildUserPrompt(input).length} head=${JSON.stringify(second.text.slice(0, 160))}`;
+            last.errorText = `unparseable(repair): finish_reason=${second.finishReason ?? "unknown"} raw_len=${second.text.length} prompt_len=${corrective.length + buildUserPrompt(input).length} kept_previous=${beforeRepair !== null} head=${JSON.stringify(second.text.slice(0, 160))}`;
           }
         }
       }
