@@ -233,8 +233,7 @@ export async function GET(request: Request) {
   clock.mark("deleted");
   const variants: Variant[] = [];
   const productIds = products.map((product) => product.id);
-  // ٤٠٠ معرّف في النداء (≈١٤,٨٠٠ حرف) — تحت الحد المقيس بمسافة، وفوق الـ١٠٠ اللي كانت بتعمل
-  // ٢٠ نداء لمتجر ٢٠٠٠ منتج.
+  // ٤٠٠ معرّف في النداء (≈١٤,٨٠٠ حرف) — تحت الحد المقيس بمسافة، وأقل رحلات من الـ١٠٠ القديمة.
   const CHUNK = 400;
   const MIN_CHUNK = 100;
   let chunkSize = CHUNK;
