@@ -30,7 +30,7 @@ describe("الحقل الناقص بيتطلب لوحده", () => {
   });
 
   it("والنداء بيسأل عن الحقل بس — مفيش «صلّح الناقص»", () => {
-    const ask = (SCALAR_TOP_UPS.agent_11 ?? [])[0].ask;
+    const ask = (SCALAR_TOP_UPS.agent_11 ?? [])[0]?.ask ?? "";
     expect(ask).not.toContain("صلّح");
     expect(ask).toContain("من غير شرح");
   });
