@@ -796,7 +796,14 @@ function OrdersDesk() {
         </div>
       </section>
 
-      {error && <p className="eo-error">{error}</p>}
+      {/* فشل القراية مش «مفيش أوردرات». الشاشة كانت بتحط الجملة الحمرا فوق وتسيب الجدول فاضي،
+          فالجدول يقول «مفيش طلبات في «الكل»» — والاتنين مش ممكن يكونوا صح. */}
+      {error ? (
+        <div role="alert" data-error-line style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", border: "1px solid #f0b4ae", background: "#fdf1f0", color: "#b42318", borderRadius: 10, padding: "10px 12px", fontSize: 13, fontWeight: 700 }}>
+          <span>مقدرناش نقرا الأوردرات — {error}</span>
+          <Button size="sm" kind="secondary" onClick={() => void load()}>جرّب تاني</Button>
+        </div>
+      ) : null}
 
       <section className="eo-card">
         {/* The bar is always there, the way the reference has it: at zero it says why every action is
@@ -902,7 +909,7 @@ function OrdersDesk() {
                   <td colSpan={10 - (showPay ? 0 : 1) - (showCountry ? 0 : 1) - (showSource ? 0 : 1)} className="eo-empty">بيحمّل…</td>
                 </tr>
               )}
-              {!loading && rows.length === 0 && (
+              {!loading && rows.length === 0 && !error && (
                 <tr>
                   <td colSpan={10 - (showPay ? 0 : 1) - (showCountry ? 0 : 1) - (showSource ? 0 : 1)} className="eo-empty">
                     {/* An empty table says what is missing and offers the way out of it, instead of one

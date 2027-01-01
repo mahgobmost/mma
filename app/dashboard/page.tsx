@@ -338,6 +338,11 @@ export default function DashboardPage() {
             ))}
             <Button kind="secondary" size="sm" disabled={!orders?.length} onClick={() => void exportSheet()}>تصدير Sheets</Button>
             <Button kind="secondary" size="sm" disabled={!orders?.length} onClick={exportCsv}>تصدير CSV</Button>
+            {!orders?.length ? (
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }} data-why>
+                مفيش أوردرات في الفترة دي — التصدير بيفتح أول ما يبقى فيه صف.
+              </span>
+            ) : null}
           </>
         }
       />

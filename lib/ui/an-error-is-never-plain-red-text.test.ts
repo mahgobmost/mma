@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.cwd();
-const RED = /#a11\b|#b42318|#B42318|var\(--danger/;
+const RED = /#a11\b|#b42318|#B42318|#BD1F13|var\(--danger/i;
 const ERRORISH = /\{(error|failed|refusal|problems?|warn\w*|message|costError)\b/;
 const ALREADY_A_BOX = /role="alert"|Banner|ErrorLine|border|background/;
 
@@ -64,5 +64,15 @@ describe("ردود الـAPI", () => {
         });
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+// فشل قراية الأوردرات كان بيطلع جملة حمرا فوق جدول فاضي، والجدول يقول «مفيش طلبات في «الكل»» — قراءة
+// مرفوضة بتتقري كقايمة فاضية. القايمة الفاضية بقت بتتقال بس لما مفيش خطأ.
+describe("فشل القراية مش قايمة فاضية", () => {
+  it("الحالة الفاضية مربوطة بغياب الخطأ", () => {
+    const page = readFileSync(join(root, "app/orders/page.tsx"), "utf8");
+    expect(page).toContain("rows.length === 0 && !error");
+    expect(page).toContain('role="alert"');
   });
 });

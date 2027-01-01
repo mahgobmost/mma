@@ -7,7 +7,6 @@
   "app/collections/page.tsx": 2,
   "app/coupons/page.tsx": 1,
   "app/customers/page.tsx": 1,
-  "app/dashboard/page.tsx": 2,
   "app/distribution/page.tsx": 1,
   "app/experiments/page.tsx": 1,
   "app/inventory/page.tsx": 2,
