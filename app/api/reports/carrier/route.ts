@@ -19,14 +19,11 @@ import { COLLECTION_FEE_ALIAS, COLLECTION_FEE_COLUMN } from "@/lib/reports/order
 import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
 import { isCollectedStatus } from "@/lib/cod/revenue";
 import { normalizeStatus } from "@/lib/cod/lifecycle";
+import { fail } from "@/lib/api/report-fail";
 
 const PAGE = 1000;
 const MAX_PAGES = 5;
 const LINES_ON_SCREEN = 200;
-
-function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ ok: false, code, message }, { status });
-}
 
 type Row = {
   id: string;

@@ -19,16 +19,13 @@ import { profitReport, type FinanceSettings } from "@/lib/reports/profit";
 import { liveShippingRules } from "@/lib/orders/shipping";
 import { orderColumns } from "@/lib/reports/order-columns";
 import { costMapWithError } from "@/lib/products/cost";
+import { fail } from "@/lib/api/report-fail";
 
 /** How many rows one read takes, and how many reads before the report says it stopped. */
 const PAGE = 1000;
 const MAX_PAGES = 5;
 /** The rows the screen draws. The totals are over every order in the window, not over these. */
 const LINES_ON_SCREEN = 200;
-
-function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ ok: false, code, message }, { status });
-}
 
 
 function addDays(at: Date, days: number): Date {

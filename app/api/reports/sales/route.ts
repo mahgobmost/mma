@@ -23,6 +23,7 @@ import { loadSalesRefunds, type RefundReader } from "@/lib/reports/sales-refunds
 import { reportFromAggregate, type AggregateReport } from "@/lib/reports/sales-aggregate";
 import { csvStream } from "../csv-export";
 import { exportDecision } from "@/lib/reports/export-limit";
+import { fail } from "@/lib/api/report-fail";
 
 export const dynamic = "force-dynamic";
 
@@ -59,10 +60,6 @@ type Row = {
  * ومعدودين لوحدهم. قبل كده كانوا بيتحسبوا صفر، فاليوم اللي فيه أوردر بإجمالي مجهول كان بيقرا كأنه مكتمل.
  */
 type Bucket = { key: string; label: string; orders: number; revenue: number; unpriced: number };
-
-function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ ok: false, code, message }, { status });
-}
 
 
 /** لما النافذة تطلع فاضية: المتجر ده فيه أوردرات أصلًا؟ من امتى لامتى؟ وكام واحد جوّه النافذة؟ */

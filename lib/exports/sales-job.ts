@@ -91,14 +91,40 @@ export function exportProgressMessage(payload: SalesExportPayload, lastProgressA
 
 export type StallVerdict = { stalled: false } | { stalled: true; minutes: number };
 
-/** `running`/`queued` من غير نبضة من `EXPORT_STALL_MS` = ماتت، مش بتتجهّز. */
-export function exportStalled(input: { status: string; lastProgressAt?: string | null; now?: Date; stallMs?: number }): StallVerdict {
+/**
+ * **`running`** من غير نبضة ٣ دقايق = ماتت.
+ *
+ * **`queued`** حاجة تانية خالص: مهمة مرجوعة للطابور بتستنى الكرون اللي بعده (٥ دقايق)، فالحكم عليها بـ٣
+ * دقايق كان بيقتل مهمة شغالة صح — اتقاس: الدورة كتبت ١٥,٠٠٠ صف ورجّعت نفسها للطابور، وبعد ٣ دقايق
+ * الشاشة قالت `export_failed`. النافذة هنا **عشر دقايق** (دورتين كرون)، والمرجع `run_after` لو موجود.
+ */
+export const EXPORT_QUEUE_WAIT_MS = 10 * 60 * 1000;
+
+export function exportStalled(input: {
+  status: string;
+  lastProgressAt?: string | null;
+  runAfter?: string | null;
+  now?: Date;
+  stallMs?: number;
+  queueWaitMs?: number;
+}): StallVerdict {
   const status = String(input.status ?? "");
-  if (status !== "running" && status !== "queued") return { stalled: false };
-  const last = input.lastProgressAt ? Date.parse(input.lastProgressAt) : Number.NaN;
-  if (!Number.isFinite(last)) return { stalled: false };
   const now = (input.now ?? new Date()).getTime();
-  const stallMs = input.stallMs ?? EXPORT_STALL_MS;
-  if (now - last <= stallMs) return { stalled: false };
-  return { stalled: true, minutes: Math.floor((now - last) / 60000) };
+  if (status === "running") {
+    const last = input.lastProgressAt ? Date.parse(input.lastProgressAt) : Number.NaN;
+    if (!Number.isFinite(last)) return { stalled: false };
+    const stallMs = input.stallMs ?? EXPORT_STALL_MS;
+    if (now - last <= stallMs) return { stalled: false };
+    return { stalled: true, minutes: Math.floor((now - last) / 60000) };
+  }
+  if (status === "queued") {
+    // المهمة المستنية الكرون: المرجع أبعد وقت بين `run_after` و`lastProgressAt`، والنافذة أوسع.
+    const stamps = [input.runAfter, input.lastProgressAt].map((value) => (value ? Date.parse(value) : Number.NaN)).filter((value) => Number.isFinite(value));
+    if (!stamps.length) return { stalled: false };
+    const last = Math.max(...stamps);
+    const waitMs = input.queueWaitMs ?? EXPORT_QUEUE_WAIT_MS;
+    if (now - last <= waitMs) return { stalled: false };
+    return { stalled: true, minutes: Math.floor((now - last) / 60000) };
+  }
+  return { stalled: false };
 }

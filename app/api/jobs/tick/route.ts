@@ -453,7 +453,9 @@ export async function POST(request: Request) {
       // مش للتقسيم على دورات).
       const again = await sb
         .from("jobs")
-        .update({ status: "queued", run_after: new Date(Date.now() + 2000).toISOString(), payload: merged })
+        // `run_after` = دلوقتي: الكرون الواحد بياخد لحد ٦ دورات، والمهمة اللي رجّعت نفسها لازم تبقى
+        // مؤهّلة في الدوران اللي بعده فورًا. +٢ ثانية كانت بتخليها تستنى كرون كامل (٥ دقايق) كل ١٥ ألف صف.
+        .update({ status: "queued", run_after: new Date().toISOString(), payload: merged })
         .eq("id", row.id)
         .select("id");
       if (again.error || !(again.data ?? []).length) {

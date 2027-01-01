@@ -38,6 +38,24 @@ describe("المتجمّد بيتحكم عليه", () => {
     if (verdict.stalled) expect(verdict.minutes).toBe(5);
   });
 
+  it("مهمة في الطابور مستنية الكرون مش «ماتت» بعد ٣ دقايق", () => {
+    // اتقاس: دورة كتبت ١٥,٠٠٠ صف ورجّعت نفسها للطابور، والحكم بـ٣ دقايق قال `export_failed` على مهمة
+    // شغالة صح. المرجوع للطابور بيستنى كرون (٥ دقايق)، فالنافذة ١٠.
+    const verdict = exportStalled({ status: "queued", lastProgressAt: "2027-01-01T21:56:00Z", runAfter: "2027-01-01T21:56:00Z", now });
+    expect(verdict.stalled).toBe(false);
+    const late = exportStalled({ status: "queued", lastProgressAt: "2027-01-01T21:40:00Z", runAfter: "2027-01-01T21:40:00Z", now });
+    expect(late.stalled).toBe(true);
+  });
+
+  it("صف قديم بلا updated_at بيتحكم عليه من created_at", () => {
+    const route = readFileSync(join(root, "app/api/reports/sales/export/route.ts"), "utf8");
+    expect(route).toContain("job.updated_at ?? job.started_at ?? job.created_at");
+  });
+
+  it("والدورة بترجّع نفسها مؤهّلة فورًا", () => {
+    expect(tick).toContain('run_after: new Date().toISOString()');
+  });
+
   it("نبضة جديدة = لسه شغال", () => {
     expect(exportStalled({ status: "running", lastProgressAt: "2027-01-01T21:59:30Z", now }).stalled).toBe(false);
   });

@@ -37,7 +37,7 @@ function bearer(request: Request): string {
   return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
 }
 
-type JobRow = { id: string; status: string; last_error: string | null; workspace_id: string; created_at?: string | null; started_at?: string | null; updated_at?: string | null; payload: SalesExportPayload | null };
+type JobRow = { id: string; status: string; last_error: string | null; workspace_id: string; created_at?: string | null; started_at?: string | null; updated_at?: string | null; run_after?: string | null; payload: SalesExportPayload | null };
 
 export async function POST(request: Request) {
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
@@ -148,7 +148,7 @@ export async function GET(request: Request) {
   if (!jobId) return fail(400, "job_missing", "لازم رقم المهمة عشان نعرف نتكلم عن أنهي تصدير.");
 
   // القراية بجلسة اللي بيسأل: RLS بيدي مهمات مساحاته بس، فمهمة حد تاني مش هتترجع أصلًا.
-  const read = await sb.from("jobs").select("id,status,last_error,workspace_id,payload,created_at,started_at,updated_at").eq("id", jobId).maybeSingle();
+  const read = await sb.from("jobs").select("id,status,last_error,workspace_id,payload,created_at,started_at,updated_at,run_after").eq("id", jobId).maybeSingle();
   if (read.error) return fail(500, "job_read_failed", humanError(read.error, "مقدرناش نقرا المهمة."));
   const job = read.data as JobRow | null;
   if (!job) return fail(404, "job_not_found", "مفيش مهمة تصدير بالرقم ده في حسابك.");
@@ -165,7 +165,13 @@ export async function GET(request: Request) {
     }
     // حكم على المتجمّد: مهمة `running` من غير نبضة من ٣ دقايق ماتت — بتتقفل `failed` برسالة، مش تفضل
     // «بتتجهّز» للأبد. الشاشة اللي بتقول «بيتجهّز» على مهمة ميتة بتخلي التاجر يسيب متجره ويستنى.
-    const stalled = exportStalled({ status: job.status, lastProgressAt: job.updated_at ?? job.started_at ?? null });
+    // المرجع بالترتيب: `updated_at` ثم `started_at` ثم `created_at` — صف قديم بلا `updated_at` كان
+    // بيفلت من الحكم ويفضل `running` للأبد.
+    const stalled = exportStalled({
+      status: job.status,
+      lastProgressAt: job.updated_at ?? job.started_at ?? job.created_at ?? null,
+      runAfter: job.run_after ?? null,
+    });
     if (stalled.stalled) {
       const reason = `التصدير وقف — مفيش تقدّم من ${stalled.minutes} دقيقة (آخر صف اتكتب: ${payload.rows_done ?? 0}${typeof payload.total === "number" ? ` من ${payload.total}` : ""}). جرّب تصدير تاني، ولو اتكرر قسّم الفترة على شهور.`;
       const closed = await sb.from("jobs").update({ status: "failed", finished_at: new Date().toISOString(), last_error: reason }).eq("id", job.id).in("status", ["queued", "running"]).select("id");

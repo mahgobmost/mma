@@ -33,6 +33,7 @@ const MOVE_MAX_PAGES = 20;
 
 
 import { costMap, costOf } from "../../../../lib/products/cost";
+import { fail } from "@/lib/api/report-fail";
 
 type Variant = { id: string; product_id: string; label: string; stock: number | null };
 type Product = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
@@ -40,12 +41,6 @@ type Move = { variant_id: string | null; product_id?: string | null; delta: numb
 
 type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
 type ProductMove = { key: string; label: string; inQty: number; outQty: number };
-
-function fail(status: number, code: string, message: string, detail?: string | null) {
-  // `detail` = نص القاعدة الخام. بيتبعت في الرد (مش للشاشة): إخفاء سبب الخطأ كلّف ساعة مرّة،
-  // لأن «variants_read_failed» لوحدها مش بتقول إن السبب URL طويل.
-  return NextResponse.json({ ok: false, code, message, ...(detail ? { detail } : {}) }, { status });
-}
 
 /**
  * رفض بسبب قراية فشلت.

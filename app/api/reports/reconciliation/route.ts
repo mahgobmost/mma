@@ -19,6 +19,7 @@ import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
 import { readAllRows } from "@/lib/inventory/read-all";
+import { fail } from "@/lib/api/report-fail";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +40,6 @@ type OrderRow = {
 };
 
 type Check = { key: string; label: string; left: number; right: number; ok: boolean; note: string };
-
-function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ ok: false, code, message }, { status });
-}
 
 
 function addDays(at: Date, days: number): Date {
