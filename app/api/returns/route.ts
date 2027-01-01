@@ -8,7 +8,7 @@
 // Every refusal is named in Arabic. A merchant reading «الطلب ده مش موجود» knows what to do; a merchant
 // reading `PGRST116` does not.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { stripQuantity } from "@/lib/cod/return-caps";
@@ -18,6 +18,7 @@ import { callerOf } from "@/lib/api/workspace-guard";
 import { resolveReportWorkspace } from "@/lib/api/report-workspace";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { returnDaysFrom, returnWindow } from "@/lib/returns/window";
+import { paymentFromReturns } from "@/lib/orders/return-money";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,44 @@ const REASONS = ["defective", "damaged", "wrong_item", "not_as_described", "late
 type Status = (typeof STATUSES)[number];
 
 type Line = { productId?: string | null; variantId?: string | null; title?: string; quantity?: number; restock?: boolean };
+
+/**
+ * الحالة المالية للأوردر محسوبة من مرتجعاته، بعد أي حركة على المرتجع.
+ *
+ * العطل اللي بيمنعه: مرتجع `received` بمبلغ 260 على أوردر مدفوع، والكارت فضل «تم الدفع» ومفيش
+ * `refund_pending` — الفلوس في الإيد والبضاعة على الرف ومحدش طالب بيها. القراية واحدة (المرتجعات)،
+ * والقرار من `paymentFromReturns`، والكتابة بتتحقق بصف راجع: صفر صفوف = حد تاني سبقنا.
+ */
+async function settleOrderPayment(
+  sb: SupabaseClient,
+  returnId: string,
+): Promise<{ orderId: string | null; payment: string | null; error: string | null }> {
+  const own = await sb.from("store_returns").select("order_id").eq("id", returnId).maybeSingle();
+  const orderId = (own.data as { order_id?: string | null } | null)?.order_id ?? null;
+  if (own.error || !orderId) return { orderId, payment: null, error: own.error?.message ?? null };
+  const [orderRead, returnsRead] = await Promise.all([
+    sb.from("landing_orders").select("id,status,payment_status").eq("id", orderId).maybeSingle(),
+    sb.from("store_returns").select("id,status,amount").eq("order_id", orderId),
+  ]);
+  if (orderRead.error || !orderRead.data) return { orderId, payment: null, error: orderRead.error?.message ?? null };
+  if (returnsRead.error) return { orderId, payment: null, error: returnsRead.error.message };
+  const order = orderRead.data as { status: string | null; payment_status: string | null };
+  const next = paymentFromReturns({
+    status: order.status,
+    payment: order.payment_status,
+    returns: (returnsRead.data ?? []) as Array<{ status?: string | null; amount?: number | string | null }>,
+  });
+  if (!next) return { orderId, payment: null, error: null };
+  const written = await sb
+    .from("landing_orders")
+    .update({ payment_status: next })
+    .eq("id", orderId)
+    .eq("payment_status", order.payment_status ?? "")
+    .select("id,payment_status");
+  if (written.error) return { orderId, payment: null, error: written.error.message };
+  const saved = (written.data ?? []) as Array<{ payment_status: string | null }>;
+  return { orderId, payment: saved[0]?.payment_status ?? null, error: null };
+}
 
 function client(token: string) {
   return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -268,6 +307,10 @@ export async function POST(request: Request) {
         );
       }
     }
+    // الفلوس بتتحرك مع المرتجع، مش مع الأوردر بس: مرتجع مفتوح بمبلغ = «في انتظار الاسترداد»، وآخر
+    // مرتجع مفتوح بيتقفل أو يتشال = رجوع لـ«مدفوع» (لو الأوردر نفسه مش في حالة إرجاع).
+    const settled = await settleOrderPayment(sb, id);
+
     // هل الكميات رجعت فعلًا؟ المنتج اللي رصيده `null` (غير متتبَّع) مابيتغيّرش في الكتالوج، والرسالة
     // اللي بتقول «رجعت الكميات» على منتج غير متتبَّع رسالة بتكدب على شاشة. بنقرا الأرصدة قبل ما نقول.
     let restockTracked: boolean | null = null;
@@ -298,6 +341,11 @@ export async function POST(request: Request) {
       return: done.data,
       ...(next === "refunded" ? { amount: refund } : {}),
       ...(next === "received" ? { restockTracked } : {}),
+      ...(settled.payment ? { paymentStatus: settled.payment } : {}),
+      // المرتجع اتحرّك فعلًا، بس حالة الدفع ماتغيّرتش: الشاشة لازم تقول ده بدل ما تسكت.
+      ...(settled.error
+        ? { paymentWarning: "المرتجع اتسجل، بس حالة الدفع ماتغيّرتش — راجع الأوردر قبل ما تقول للعميل إن الفلوس مستنية." }
+        : {}),
     });
   }
 

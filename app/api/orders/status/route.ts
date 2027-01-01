@@ -12,7 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeStatus, stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 import { collectedInput, paymentAfterCollection } from "../../../../lib/cod/collection";
-import { paymentAfterReturn } from "@/lib/orders/return-money";
+import { paymentAfterReturn, paymentFromReturns } from "@/lib/orders/return-money";
 import { auditRow } from "@/lib/audit/events";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
@@ -246,6 +246,19 @@ export async function POST(request: Request) {
           // السحب نفسه بيقرا الصف اللي رجع: `delete` بلا `select` بيقول «تم» وهو ممكن مايمسحش حاجة.
           const rolled = await sb.from("store_returns").delete().eq("id", returnId).select("id");
           if (rolled.error) console.error(`orders/status: return_rollback_failed: ${rolled.error.message} (${returnId})`);
+          // المرتجع اتشال: لو كان هو اللي خلّى الحالة `refund_pending`، الفلوس رجعت «مدفوع» معاه.
+          // من غير ده الصف بيفضل «مستني رد» على مرتجع مش موجود.
+          if (!rolled.error && (rolled.data ?? []).length) {
+            const remaining = await sb.from("store_returns").select("id,status,amount").eq("order_id", orderId);
+            if (!remaining.error) {
+              const back = paymentFromReturns({
+                status: current.status,
+                payment: current.payment_status,
+                returns: (remaining.data ?? []) as Array<{ status?: string | null; amount?: number | string | null }>,
+              });
+              if (back) await sb.from("landing_orders").update({ payment_status: back }).eq("id", orderId).eq("payment_status", current.payment_status ?? "").select("id,payment_status");
+            }
+          }
           return NextResponse.json(
             {
               ok: false,
