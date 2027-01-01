@@ -18,5 +18,6 @@ export function rateRefusal(governorate: string, rates: RateTable): RateRefusal 
       message: `المتجر لسه محددش سعر شحن لمحافظة ${governorate} — السعر بيتحدد من إعدادات الشحن، وبعدها الأوردر بيكمل عادي.`,
     };
   }
-  return { code: "no_rate", message: `مش بنوصّل لـ${governorate} دلوقتي — كلّمنا ونجهّزلك الشحن.` };
+  // «لمحافظة» مكتوبة كلمة واحدة: «لـ» ملزوقة في اسم عربي بتطلع «لـأتلانتس» على الشاشة.
+  return { code: "no_rate", message: `مش بنوصّل لمحافظة ${governorate} دلوقتي — كلّمنا ونجهّزلك الشحن.` };
 }

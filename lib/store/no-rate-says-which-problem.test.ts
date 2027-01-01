@@ -21,7 +21,7 @@ describe("رفض الشحن بيقول السبب الحقيقي", () => {
   it("جدول فيه أسعار والمحافظة مش فيه: «مش بنوصّل»", () => {
     const refusal = rateRefusal("الجيزة", { القاهرة: 50, الإسكندرية: 65 });
     expect(refusal.code).toBe("no_rate");
-    expect(refusal.message).toContain("مش بنوصّل لـالجيزة");
+    expect(refusal.message).toContain("مش بنوصّل لمحافظة الجيزة");
   });
 
   it("تاجر قفل كل المحافظات (قيم null): ده قرار، مش إعداد ناقص", () => {
@@ -35,6 +35,8 @@ describe("رفض الشحن بيقول السبب الحقيقي", () => {
       expect(source, route).toContain("rateRefusal(governorate");
       // الرسالة القديمة الموحّدة مابقتش تتكتب في المسار نفسه.
       expect(source, route).not.toContain("مش بنوصّل لـ${governorate} دلوقتي");
+      // «لـ» ملزوقة في اسم عربي بتطلع «لـأتلانتس» على الشاشة.
+      expect(source, route).not.toContain("لـ${");
     }
   });
 
