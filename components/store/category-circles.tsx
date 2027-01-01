@@ -4,12 +4,11 @@
 // مقصوصة في دايرة — داتا حقيقية من المتجر، وصفر أيقونة مخترعة. مجموعة من غير صورة مايظهرش لها دايرة
 // فاضية: بتتشال.
 import Link from "next/link";
-import type { StoreTheme } from "../../lib/store/themes";
 import { storePath } from "../../lib/store/slice";
 
 export type CategoryTile = { name: string; image: string; count: number };
 
-export function CategoryCircles({ tiles, slug, theme }: { tiles: CategoryTile[]; slug: string; theme: StoreTheme }) {
+export function CategoryCircles({ tiles, slug }: { tiles: CategoryTile[]; slug: string }) {
   const shown = tiles.filter((tile) => Boolean(tile.image)).slice(0, 10);
   if (!shown.length) return null;
   return (

@@ -268,8 +268,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ]}
       />
       {/* أربع كروت عروض، وكروت أقسام دايرية: اللي المرجع بيبدأ بيهم قبل صفوف المنتجات. */}
-      <OfferCards products={rows} slug={slug} theme={theme} currency={shopCurrencyCode} />
-      <CategoryCircles tiles={groupTiles} slug={slug} theme={theme} />
+      <OfferCards products={rows} slug={slug} currency={shopCurrencyCode} />
+      <CategoryCircles tiles={groupTiles} slug={slug} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The shopper never reads an error. A failed read and an empty shelf look the same from the
             outside — the shop is not showing its products yet — and a shopper who sees
@@ -371,7 +371,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         <ReviewsCarousel theme={theme} items={[]} />
       </main>
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
-      <StoreBottomBar slug={slug} theme={theme} />
+      <StoreBottomBar slug={slug} />
       <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={(await storeOptions(slug)).currency} />
     </div>
   );

@@ -82,7 +82,7 @@ export async function StoreFrame({
           مش الرئيسية كانت تكتب «الأسعار بعملة غير محددة» — جملة كاذبة على متجر عملته محددة، وأسوأ من
           مفيش جملة. القيمة من نفس المصدر اللي الأسعار بتتقرا منه، وبترجع للجنيه لو المتجر مختارش. */}
       {/* شريط الموبايل السفلي: أربع أدوات في متناول الإبهام، زي المرجع. */}
-      <StoreBottomBar slug={slug} theme={theme} />
+      <StoreBottomBar slug={slug} />
       <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} currency={(await storeOptions(slug)).currency} />
     </div>
   );

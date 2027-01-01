@@ -5,7 +5,6 @@
 // ومنتجش عليه خصم حقيقي مش داخل في الشريط خالص: شريط عروض فيه منتج بسعره الكامل بيقول للعميل إن سعره
 // عرض، وده أرخص من إن الشريط يبقى قصير.
 import Link from "next/link";
-import type { StoreTheme } from "../../lib/store/themes";
 import { egp, shopCurrency, shownPrice } from "../../lib/store/money";
 import { storePath } from "../../lib/store/slice";
 
@@ -39,13 +38,11 @@ export function offerOf(product: OfferCardProduct): { now: number; was: number; 
 export function OfferCards({
   products,
   slug,
-  theme,
   currency = null,
   title = "عروض الأسبوع",
 }: {
   products: OfferCardProduct[];
   slug: string;
-  theme: StoreTheme;
   currency?: string | null;
   title?: string;
 }) {

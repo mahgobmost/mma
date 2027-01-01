@@ -8,7 +8,6 @@
 // بيظهر على الموبايل بس (≤٦٤٠px)، وخلفيته ورقة المتجر بشفافية + blur زي المرجع، والحركة بتتقفل للي
 // طالب حركة أقل.
 import Link from "next/link";
-import type { StoreTheme } from "../../lib/store/themes";
 import { storePath } from "../../lib/store/slice";
 import { cartLabel } from "@/lib/ui/cart-label";
 import { OPEN_CART_EVENT } from "./cart-drawer";
@@ -16,12 +15,10 @@ import { Icon } from "./icons";
 
 export function StoreBottomBar({
   slug,
-  theme,
   count = 0,
   hideCartButton = false,
 }: {
   slug: string;
-  theme: StoreTheme;
   count?: number;
   /** صفحة المنتج بتحط شريط الشراء مكانه — مفيش اتنين في نفس المكان. */
   hideCartButton?: boolean;
