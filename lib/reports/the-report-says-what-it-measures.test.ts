@@ -45,9 +45,11 @@ describe("الشاشات بتستعمل الأسماء دي", () => {
 });
 
 describe("تصدير الأوردرات", () => {
-  const orders = readFileSync("app/orders/page.tsx", "utf8");
+  // الملف بقى بيتولّد من الراوت (`/api/orders/export`) مش من مصفوفة في الصفحة: تصدير كل الصفوف
+  // مايقدرش يعيش في المتصفح، والعمود نفسه هو اللي بيتقاس.
+  const orders = readFileSync("app/api/orders/export/route.ts", "utf8");
   it("عمود المحصّل موجود بين الإجمالي والمردود", () => {
-    const header = orders.slice(orders.indexOf("const header = [\"رقم الأوردر\""), orders.indexOf("const header = [\"رقم الأوردر\"") + 400);
+    const header = orders.slice(orders.indexOf("const HEADER = ["), orders.indexOf("const HEADER = [") + 400);
     expect(header).toContain("المحصّل");
     expect(header.indexOf("المحصّل")).toBeGreaterThan(header.indexOf("الإجمالي"));
     expect(header.indexOf("المحصّل")).toBeLessThan(header.indexOf("المردود"));
@@ -55,5 +57,7 @@ describe("تصدير الأوردرات", () => {
   it("الصافي = محصّل − مردود، ومش معروف يفضل فاضي", () => {
     expect(orders).toContain("collected - refunded");
     expect(orders).toContain("collected ?? \"\"");
+    // مردود مجهول (مرتجع بلا مبلغ) = صافي مجهول، مش المبلغ كله.
+    expect(orders).toContain("collected === null || refunded === null ? null");
   });
 });

@@ -499,85 +499,65 @@ function OrdersDesk() {
     window.print();
   }
 
+  /**
+   * تصدير كل الأوردرات المطابقة للفلتر — مش الصفحة اللي على الشاشة.
+   *
+   * العيب المقيس: جدول «1-16 من 16» والملف 17 سطر، والعدد طابق بالحظ لأن كل الأوردرات كانت في صفحة
+   * واحدة. الملف بقى بيتولّد على السيرفر من نفس دالة الجدول (`orders_page`)، والزرار بيقول العدد
+   * اللي بيتصدّر قبل ما ينزّل.
+   */
   async function exportCsv() {
-    if (rows.length === 0) return;
     setExporting(true);
     setExported(null);
+    setNote("");
     try {
-      await buildCsvFile();
+      const { supabase } = await import("@/lib/supabase");
+      const { data } = await supabase().auth.getSession();
+      const access = data.session?.access_token ?? "";
+      const query = new URLSearchParams({
+        tab,
+        q: search.trim(),
+        status: filters.status ?? "",
+        payment: filters.payment ?? "",
+        from: filters.from ?? "",
+        to: filters.to ?? "",
+        sort,
+        workspace: roleWorkspace ?? "",
+      });
+      if (tab === "archived") query.set("archived", "1");
+
+      const counted = await fetch(`/api/orders/export?${query.toString()}&count=1`, { headers: { authorization: `Bearer ${access}` } });
+      const info = (await counted.json().catch(() => ({}))) as { ok?: boolean; total?: number; message?: string };
+      if (!counted.ok || info.ok !== true) {
+        setNote(`التصدير مامشيش — ${info.message ?? "جرّب تاني."}`);
+        return;
+      }
+      const total = Number(info.total ?? 0);
+      // العدد بيتقال قبل التنزيل: الملف اللي على 100 أوردر مش زي اللي على 16، والتاجر لازم يعرف.
+      setNote(`بيتجهّز — ${total} أوردر…`);
+
+      const file = await fetch(`/api/orders/export?${query.toString()}`, { headers: { authorization: `Bearer ${access}` } });
+      if (!file.ok) {
+        const refusal = (await file.json().catch(() => ({}))) as { message?: string };
+        setNote(`التصدير مامشيش — ${refusal.message ?? "جرّب تاني."}`);
+        return;
+      }
+      const blob = await file.blob();
+      const name = `orders-${sheetDate(new Date().toISOString()).slice(0, 10)}.csv`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(url);
+      setNote("");
+      setExported({ rows: total, name });
     } catch (thrown) {
       // The button sits in the bulk bar; a cut network used to end the press with no file and no word.
       setNote(`التصدير مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setExporting(false);
     }
-  }
-
-  async function buildCsvFile() {
-    const { supabase } = await import("@/lib/supabase");
-    // What came back, per order. The file used to carry the payment state alone, so an order with a
-    // refunded return still read «تم الدفع»: a merchant taking it to their accountant counted 798 collected
-    // where 399 came in. The dashboard already nets refunds off — the export has to answer the same way.
-    const refunds = new Map<string, number>();
-    const read = await supabase().from("store_returns").select("order_id,amount,status").eq("status", "refunded").in("order_id", rows.map((row) => row.id));
-    if (!read.error) {
-      for (const entry of (read.data ?? []) as Array<{ order_id: string | null; amount: number | string | null }>) {
-        if (!entry.order_id) continue;
-        const amount = entry.amount === null || entry.amount === undefined ? 0 : Number(entry.amount);
-        if (!Number.isFinite(amount)) continue;
-        refunds.set(entry.order_id, roundMoney((refunds.get(entry.order_id) ?? 0) + amount));
-      }
-    }
-    // «الدولة» was a column with no value in it: the shop sells to one country and the IP is not a fact
-    // about the customer. An empty column reads as missing data, so it is gone and the two money columns
-    // that were missing take its place.
-    // عمود العملة: الرقم في الملف كان بيطلع خام (`1064.97`) ومفيش حاجة تقول عملة إيه — ملف بيروح
-    // لمحاسب بيبقى ناقص. نفس عمود الأوردر في `0313`، وEGP لما الصف مش حامل عملة.
-    // «المحصّل» بين الإجمالي والمردود: صافي إيه لو مش عارف دخل كام؟ واللي مش مسجّل بيفضل فاضي، مش صفر.
-    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "العملة", "المحصّل", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "القناة", "التاريخ"];
-    const body = rows.map((row) => {
-      const total = row.total === null || row.total === undefined ? null : Number(row.total);
-      const refunded = refunds.get(row.id) ?? 0;
-      // «المحصّل» رقم لوحده، و«الصافي» = محصّل − مردود — نفس تعريف التقرير (`0324`) والمرتجعات،
-      // مش إجمالي − مردود. الإجمالي قيمة طلبات، مش فلوس دخلت.
-      const collected = row.cod_collected === null || row.cod_collected === undefined ? null : Number(row.cod_collected);
-      const net = collected === null ? null : roundMoney(collected - refunded);
-      // One calculation for the money line, the same one the order's own page uses: the export used to keep
-      // its own copy of the rule as string literals, so the file and the screen could disagree about the
-      // same order.
-      const label = paymentStateWithRefunds(paymentStateOf(row.payment_status), {
-        refunds: refunded > 0 ? 1 : 0,
-        refunded,
-        net,
-      }).label;
-      return [
-        row.order_no ?? "",
-        row.name,
-        row.phone,
-        row.address,
-        row.governorate,
-        total ?? "",
-        row.currency ?? "EGP",
-        collected ?? "",
-        refunded > 0 ? refunded : "",
-        net ?? "",
-        label,
-        orderStateOf(row.status).label,
-        channelLabel(row.channel),
-        sheetDate(row.created_at),
-      ];
-    });
-    const csv = [header, ...body].map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `orders-${sheetDate(new Date().toISOString()).slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    // What the file holds, said before and after: the table shows a page, the file holds every match.
-    setNote("");
-    setExported({ rows: rows.length, name: `orders-${sheetDate(new Date().toISOString()).slice(0, 10)}.csv` });
   }
 
   const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0]!, [tab]);
@@ -599,7 +579,7 @@ function OrdersDesk() {
         actions={
           <>
             <Button kind="secondary" size="sm" disabled={rows.length === 0 || exporting} loading={exporting} data-why={rows.length === 0 ? "مفيش أوردر في الفلتر ده عشان يتصدّر" : undefined} onClick={() => void exportCsv()}>
-              <ExportIcon /> {exporting ? "بيجهّز الملف…" : "تصدير"}
+              <ExportIcon /> {exporting ? "بيجهّز الملف…" : "تصدير الكل"}
             </Button>
             <Button size="sm" href="/orders/new" prefetch={false}>
                 <PlusIcon /> إنشاء طلب
