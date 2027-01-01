@@ -4,8 +4,8 @@ import { REQUIRED_FIELDS, REQUIRED_FIELD_COUNT } from "./required-fields";
 
 describe("the fourteen fields a run needs", () => {
   it("is fourteen, and no field is listed twice", () => {
-    expect(REQUIRED_FIELD_COUNT).toBe(14);
-    expect(new Set(REQUIRED_FIELDS.map((f) => f.field)).size).toBe(14);
+    expect(REQUIRED_FIELD_COUNT).toBe(17);
+    expect(new Set(REQUIRED_FIELDS.map((f) => f.field)).size).toBe(17);
   });
 
   it("names every field as section.field, with a label a person can read", () => {

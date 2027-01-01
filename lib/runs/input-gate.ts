@@ -24,6 +24,9 @@ const SYNONYMS: Record<string, string[]> = {
   "market.payment_reality": ["واقع الدفع", "الدفع عند الاستلام", "طرق الدفع"],
   "market.logistics_reality": ["واقع الشحن", "الشحن", "التوصيل"],
   "audience.persona": ["البيرسونا", "الجمهور", "الشخصية المستهدفة"],
+  "messaging.banned_words": ["الكلمات الممنوعة", "كلمات ممنوعة", "الممنوعات"],
+  "messaging.voice_guardrails": ["قواعد الصوت", "الguardrails", "قواعد الكتابة"],
+  "audience.language": ["لغة الجمهور", "اللغة", "لغة النص"],
 };
 
 const norm = (text: string): string => text.replace(/[\u0640\u064B-\u0652]/g, "").replace(/\s+/g, " ").trim();

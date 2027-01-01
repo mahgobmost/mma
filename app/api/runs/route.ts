@@ -19,7 +19,7 @@ import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { recordStageCalls } from "../../../lib/runs/call-log";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { isStaleRun } from "../../../lib/runs/stale";
-import { REQUIRED_FIELDS } from "../../../lib/brand/required-fields";
+import { REQUIRED_FIELDS, fieldsEveryStageNeeds } from "../../../lib/brand/required-fields";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
@@ -256,6 +256,23 @@ export async function POST(request: Request) {
   if (brandBrain.length === 0) {
     return NextResponse.json(
       { ok: false, code: "brain_empty", message: "البراند برين فاضي — مفيش حاجة نبني عليها. املأ البراند برين الأول، والتشغيل بيقرا منه." },
+      { status: 409 },
+    );
+  }
+
+  // البوابة قبل أول نداء. قبل كده كانت بتسأل **أثناء** التشغيل: مرحلة تقول «ناقص»، فالرن يقف بعد ما
+  // المستخدم بدأ واستنى. الحقول اللي أي مرحلة من العشرين بتقراها بتتطلب هنا، مرة واحدة، قبل ما نصرف
+  // أي توكنز — والرسالة بتسمّي كل حقل ناقص وليه.
+  const filledNow = brandBrain.map((field) => field.field);
+  const missingInputs = fieldsEveryStageNeeds().filter((need) => !filledNow.includes(need.field));
+  if (missingInputs.length > 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "needs_input",
+        message: `قبل ما نبدأ: ناقص ${missingInputs.map((need) => need.label).join(" · ")} — دي حقول مراحل التشغيل بتقراها، ولو بدأنا من غيرها الشغل هيقف في النص.`,
+        fields: missingInputs.map((need) => ({ field: need.field, label: need.label, why: need.why })),
+      },
       { status: 409 },
     );
   }

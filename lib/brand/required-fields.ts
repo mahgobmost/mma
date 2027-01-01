@@ -19,6 +19,22 @@ export const REQUIRED_FIELDS = [
   { field: "market.payment_reality", why: "واقع الدفع بيحدد إيه اللي ينفع تطلبه من العميل", label: "واقع الدفع" },
   { field: "market.logistics_reality", why: "واقع الشحن بيحدد وعد التوصيل اللي تكتبه", label: "واقع الشحن" },
   { field: "audience.persona", why: "من غير البيرسونا الرسالة بتتكلم مع حد مش موجود", label: "البيرسونا" },
+  // التلاتة دول مش من الـ١٤ اللي اتعتمدوا، بس المراحل بتقراهم من الكود: `messaging.banned_words` قاعدة
+  // على كل مرحلة (`execute.ts`)، و`messaging.voice_guardrails` بوابة `agent_24`، و`audience.language`
+  // بتحدد لغة النص. السؤال عنهم أثناء التشغيل معناه إن المستخدم بدأ واستنى وبعدين اتقاله «ناقص».
+  { field: "messaging.banned_words", why: "الكلمات الممنوعة قاعدة بتمشي على كل مرحلة، ومن غيرها مفيش بوابة تمنع", label: "الكلمات الممنوعة" },
+  { field: "messaging.voice_guardrails", why: "قواعد الصوت لازم تكون قابلة للتنفيذ، مش وصف", label: "قواعد الصوت" },
+  { field: "audience.language", why: "لغة الجمهور بتحدد لغة كل نص بيطلع", label: "لغة الجمهور" },
 ] as const;
+
+/**
+ * كل حقل أي مرحلة من العشرين بتقراه من البراند برين قبل ما تبدأ.
+ *
+ * البوابة القديمة كانت بتسأل أثناء التشغيل: مرحلة تقول «ناقص»، فالرن يقف، والمستخدم كان بدأ واستنى.
+ * دلوقتي الباب بيسأل قبل أول نداء — لا حقل يتطلب في النص.
+ */
+export function fieldsEveryStageNeeds(): ReadonlyArray<{ field: string; label: string; why: string }> {
+  return REQUIRED_FIELDS;
+}
 
 export const REQUIRED_FIELD_COUNT = REQUIRED_FIELDS.length;
