@@ -12,6 +12,7 @@ import Link from "next/link";
 import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart } from "../../lib/store/cart";
 import { storePath } from "../../lib/store/slice";
+import { saveCart } from "../../lib/store/cart-capture";
 
 export function QuickAdd({ slug, productId, theme, hasVariants }: { slug: string; productId: string; theme: StoreTheme; hasVariants: boolean }) {
   const key = `mma-cart:${slug}`;
@@ -48,6 +49,9 @@ export function QuickAdd({ slug, productId, theme, hasVariants }: { slug: string
       /* the count still moves on this screen even when storage refuses */
     }
     window.dispatchEvent(new CustomEvent("mma-cart-change", { detail: { count: next.reduce((sum, line) => sum + line.qty, 0) } }));
+    // One tap on the shelf is a cart the shop can see: without this the row only appeared if the shopper
+    // later opened the cart and changed something in it.
+    saveCart(slug, next);
     setAdded(true);
   };
 

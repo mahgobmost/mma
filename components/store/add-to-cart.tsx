@@ -12,6 +12,7 @@ import { VARIANT_EVENT } from "./sticky-buy";
 import { storePath } from "../../lib/store/slice";
 import { egp } from "../../lib/store/money";
 import { trackPixel } from "../../lib/store/track";
+import { saveCart } from "../../lib/store/cart-capture";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
 
@@ -50,6 +51,9 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
       /* the count still moves on this screen even when storage refuses */
     }
     setCount(next.reduce((sum, line) => sum + line.qty, 0));
+    // The shop hears about the bag the moment it changes: a shopper who adds and closes the tab is a cart
+    // the merchant could have called, and the write used to wait for the cart screen to be touched.
+    saveCart(slug, next);
     // The event belongs to the press, not to a later screen: the cart page can be opened without ever
     // adding anything, and a campaign optimised on that is optimised on nothing.
     trackPixel("AddToCart", { content_ids: [productId], content_type: "product", value: unit ?? 0, currency, num_items: 1 });
@@ -67,7 +71,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     <div style={{ display: "grid", gap: 10, marginTop: 4 }} data-add-cart>
       {variants.length ? (
         <div style={{ display: "grid", gap: 6 }} data-variant-picker>
-          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>{variants.length === 1 ? "Option" : "اختار الخيار"}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>{variants.length === 1 ? "الخيار" : "اختار الخيار"}</span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {variants.map((variant) => {
               const out = soldOut(variant);

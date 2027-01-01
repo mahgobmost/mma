@@ -325,7 +325,10 @@ export default function CartClient({
 
   // The phone is the half the merchant needs: typed at the data step, sent once it is a real number.
   useEffect(() => {
-    if (!ready || !phone) return;
+    // Opening the bag is a fact about the bag, not a change to it: a shopper who loads her cart and closes
+    // the tab was invisible, because the only beacon was a quantity button or a typed phone number. The
+    // cart screen reading its own storage is the moment the shop can first see what she is holding.
+    if (!ready || lines.length === 0) return;
     const timer = setTimeout(() => saveCart(slug, lines, phone), 700);
     return () => clearTimeout(timer);
   }, [phone, lines, ready, slug]);
