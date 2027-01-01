@@ -28,6 +28,7 @@ export default function StoreHeaderBar({
   menu = [],
   whatsapp = null,
   returnsDays = null,
+  announce = null,
 }: {
   slug: string;
   brand: string;
@@ -40,6 +41,8 @@ export default function StoreHeaderBar({
   whatsapp?: string | null;
   /** The returns window the merchant set. Unset means the shop promises nothing about returns. */
   returnsDays?: number | string | null;
+  /** نص شريط الإعلان اللي التاجر كتبه في اللوحة. فاضي = جملة المتجر عن الاسترجاع. */
+  announce?: string | null;
 }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -378,7 +381,7 @@ main>section{border-top:1px solid var(--st-line)}
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}
-      <div className="st-ann">{announcementLine(returnsDays)}</div>
+      <div className="st-ann">{announce ?? announcementLine(returnsDays)}</div>
       <header className={`st-header${stuck ? " is-stuck" : ""}`}>
         <div className="st-bar">
           <div className="st-side">

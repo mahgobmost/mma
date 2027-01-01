@@ -4830,6 +4830,50 @@
     "_css_var": "--st-motion-intro-ms",
     "_selector": "animation-duration",
     "_exists_today": true
+   },
+   {
+    "name": "copy_hero_title",
+    "_key": "copy.heroTitle",
+    "type": "text",
+    "description": "عنوان الهيرو — أول سطر بيقراه الزائر. فاضي = اسم المتجر",
+    "default": "",
+    "group": "نصوص الهيرو",
+    "_css_var": "",
+    "_selector": ".st-hero h1",
+    "_exists_today": true
+   },
+   {
+    "name": "copy_hero_line",
+    "_key": "copy.heroLine",
+    "type": "text",
+    "description": "السطر تحت العنوان",
+    "default": "",
+    "group": "نصوص الهيرو",
+    "_css_var": "",
+    "_selector": ".st-hero p",
+    "_exists_today": true
+   },
+   {
+    "name": "copy_hero_cta",
+    "_key": "copy.heroCta",
+    "type": "text",
+    "description": "نص زرار الهيرو",
+    "default": "",
+    "group": "نصوص الهيرو",
+    "_css_var": "",
+    "_selector": ".st-hero-cta",
+    "_exists_today": true
+   },
+   {
+    "name": "copy_announce",
+    "_key": "copy.announce",
+    "type": "text",
+    "description": "نص شريط الإعلان فوق. فاضي = جملة المتجر عن الاسترجاع",
+    "default": "",
+    "group": "شريط الإعلان",
+    "_css_var": "",
+    "_selector": ".st-ann",
+    "_exists_today": true
    }
   ]
  },

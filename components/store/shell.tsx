@@ -15,12 +15,12 @@ import StoreHeaderBar from "./header-client";
 import { whatsappHref } from "./whatsapp";
 import { returnsPromise } from "./promises";
 
-export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null }) {
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; announce?: string | null }) {
   // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
   // The menu arrives from the page that read the store, so the header holds no reader and no page can
   // end up with a different header from its neighbours.
   const menu = props.menu ?? [];
-  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} />;
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} announce={props.announce} />;
 }
 
 export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null, currency = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; /** عملة المتجر: جملة الفوتر بتتبني منها، مش نص ثابت. */ currency?: string | null }) {

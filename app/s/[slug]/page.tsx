@@ -18,6 +18,7 @@ import { storePath } from "../../../lib/store/slice";
 import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
+import { storeCopy } from "../../../lib/store/copy";
 import { bestsellers, deliveredCounts, productCountLabel } from "../../../lib/store/bestsellers";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
@@ -111,7 +112,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const writtenHero = (store.body.options as { hero?: { headline?: unknown; eyebrow?: unknown; line?: unknown } } | undefined)?.hero;
   const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
   const heroWritten = { headline: text(writtenHero?.headline), eyebrow: text(writtenHero?.eyebrow), line: text(writtenHero?.line) };
-  const heroHeadline = heroWritten.headline ?? brand;
+  // النصوص اللي التاجر كتبها في اللوحة بتغلب نص الصفحة القديم، والافتراضي آخر واحد.
+  const copy = storeCopy(storedOverrides as Parameters<typeof storeCopy>[0]);
+  const heroHeadline = copy.heroTitle ?? heroWritten.headline ?? brand;
   const heroEyebrow = heroWritten.eyebrow ?? "أهلاً بيك";
   const shipping = store.body.options?.shipping ?? null;
   const offer = store.body.options?.offer?.trim() || null;
@@ -127,7 +130,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const returnsDays = typeof returnsDaysRaw === "number" && Number.isFinite(returnsDaysRaw) && returnsDaysRaw > 0 ? Math.round(returnsDaysRaw) : null;
   // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
   // uses its own voice, and never a count of products or governorates.
-  const heroLine = heroWritten.line ?? "اتفرج على اللي في المتجر، واختار اللي يعجبك.";
+  const heroLine = copy.heroLine ?? heroWritten.line ?? "اتفرج على اللي في المتجر، واختار اللي يعجبك.";
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
@@ -184,7 +187,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
           visitor on a screen reader started the page with no heading at all. */}
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} announce={copy.announce} />
       <StorePixels pixels={await storePixels(slug)} />
       {/* الإنترو: صور المتجر اللي الهوم هيعرضها بعد لحظة، بتتحرك أول ما الصفحة تفتح. مرة واحدة في
           الجلسة، وبتتخطى بأي دوس، وبتقف خالص لو المستخدم طالب حركة أقل. */}
